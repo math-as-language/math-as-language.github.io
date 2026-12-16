@@ -29,7 +29,7 @@
   var h = Book.h;
   var nodes = Book.mapNodes;
   var SVG = 'http://www.w3.org/2000/svg';
-  var NODE_W = 206, NODE_H = 88, ROW_GAP = 44, PAD = 24, BAND_GAP = 52;
+  var NODE_W = 206, NODE_H = 88, ROW_GAP = 44, PAD = 24, BAND_GAP = 52, MIN_ROW = 6;
   var MIN_ZOOM = 0.04, MAX_ZOOM = 1.8;
   var READER_STATES = Object.keys(Book.readerLabel);
   var WRITING_STATES = Object.keys(Book.statusLabel);
@@ -69,6 +69,25 @@
     return edges;
   }
 
+  /* 선행 장이 없는 맨 윗줄(과정 보기에서는 앞 과정의 점선 칸)이 아래 줄들보다 길면, 가장 긴 아래 줄의 폭으로
+     여러 줄에 나눠 놓는다. 이 줄의 장끼리는 화살표가 없어서, 나눠도 화살표가 위로 거슬러 가지 않는다. */
+  function wrapSources(pages, depths, start) {
+    var sources = pages.filter(function (page) { return depths.get(page.id) === start; });
+    var counts = new Map();
+    pages.forEach(function (page) {
+      var row = depths.get(page.id);
+      if (row !== start) counts.set(row, (counts.get(row) || 0) + 1);
+    });
+    var widest = Math.max.apply(null, [MIN_ROW].concat(Array.from(counts.values())));
+    var parts = Math.ceil(sources.length / widest);
+    if (parts < 2) return;
+    pages.forEach(function (page) {
+      if (depths.get(page.id) !== start) depths.set(page.id, depths.get(page.id) + parts - 1);
+    });
+    sources.sort(function (a, b) { return a.order - b.order; });
+    sources.forEach(function (page, i) { depths.set(page.id, start + Math.floor(i * parts / sources.length)); });
+  }
+
   function layout(groups, prerequisites, edges) {
     var depths = new Map();
     var rows = [];
@@ -86,6 +105,7 @@
         return depths.get(id);
       }
       group.pages.forEach(function (page) { depth(page.id); });
+      wrapSources(group.pages, depths, start);
       var end = Math.max.apply(null, group.pages.map(function (page) { return depths.get(page.id); }));
       if (group.title) {
         headings.push({ title: group.title, y: y - PAD });
@@ -128,8 +148,13 @@
       }, 2 * PAD);
     }));
     rows.forEach(function (row) {
+      // 선행 장이 없는 칸은 차례대로 붙여 놓았을 때의 자리를 기준으로 삼아, 윗줄에서 내려오는 화살표가 칸 사이로 지나게 한다.
+      var roots = row.items.filter(function (item) { return !item.from.length; });
+      roots.sort(function (a, b) { return a.order - b.order; });
+      var left = (width - roots.length * (NODE_W + 20) + 20) / 2;
+      roots.forEach(function (item, i) { item.anchor = left + i * (NODE_W + 20) + NODE_W / 2; });
       row.items.forEach(function (item) {
-        item.anchor = item.from.length ? item.from.reduce(function (sum, parent) { return sum + parent.cx; }, 0) / item.from.length : width / 2;
+        if (item.from.length) item.anchor = item.from.reduce(function (sum, parent) { return sum + parent.cx; }, 0) / item.from.length;
       });
       row.items.sort(function (a, b) { return a.anchor - b.anchor || a.order - b.order; });
       var rowWidth = row.items.reduce(function (sum, item, i) {
@@ -292,7 +317,8 @@
         var saved = restoreZoom && Number(Book.store.get('map.zoom', 0));
         zoom = saved >= MIN_ZOOM && saved <= MAX_ZOOM ? saved : Math.max(0.86, Math.min(1, view.clientWidth / width));
         redraw();
-        view.scrollTo(first.cx * zoom, padY);
+        // 첫 장 위에 앞 과정의 점선 칸이 있으면, 첫 장이 화면 위쪽 3분의 1에 오도록 내려서 보인다.
+        view.scrollTo(first.cx * zoom, Math.max(padY, padY + first.y * zoom - view.clientHeight / 3));
       },
       center: function (node) {
         zoom = Math.max(0.9, zoom);
@@ -336,8 +362,12 @@
     var mode = Book.store.get('map.view', 'reader') === 'author' ? 'author' : 'reader';
     var first = data.chapters.find(function (page) { return page.id === recent; }) ||
       data.chapters.find(function (page) { return states[page.id] === 'open'; }) || data.chapters[0];
+    // 장이 하나도 없는 과정은 단추를 만들지 않는다(과정을 장보다 먼저 더한 경우).
+    var courses = data.courses.filter(function (entry) {
+      return data.chapters.some(function (page) { return data.courseOf(page).id === entry.id; });
+    });
     var course = Book.store.get('map.course', '');
-    if (course !== 'all' && !data.courses.some(function (entry) { return entry.id === course; })) course = data.courseOf(first).id;
+    if (course !== 'all' && !courses.some(function (entry) { return entry.id === course; })) course = data.courseOf(first).id;
 
     var graph, edges, entryId;
     var links = new Map(), arrowsTo = new Map();
@@ -437,7 +467,7 @@
       var before = new Map(shown.map(function (page) {
         return [page.id, ownIds.has(page.id) ? page.requires_pages.filter(function (id) { return visible.has(id); }) : []];
       }));
-      var groups = course === 'all' ? data.courses.map(function (entry) {
+      var groups = course === 'all' ? courses.map(function (entry) {
         return { title: entry.title, pages: shown.filter(function (page) { return data.courseOf(page).id === entry.id; }) };
       }) : [{ pages: shown }];
       graph = layout(groups, before, graphEdges(before));
@@ -462,7 +492,7 @@
       edges.forEach(function (edge) {
         if (!edge.shortcut) arrowsTo.get(edge.to).push(edge.from);
       });
-      var start = (course === 'all' ? own[0] : shown[0]).id;
+      var start = own[0].id;
       setEntry(start);
       viewport.load(graph, graph.positions.get(start), restoreZoom);
       if (target) setLocation(target);
@@ -544,7 +574,7 @@
       if (reveal) links.get(id).scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
 
-    data.courses.map(function (entry) { return [entry.id, entry.title]; }).concat([['all', TEXT.all]]).forEach(function (item) {
+    courses.map(function (entry) { return [entry.id, entry.title]; }).concat([['all', TEXT.all]]).forEach(function (item) {
       var button = h('button', { type: 'button', 'data-course': item[0], text: item[1] });
       button.addEventListener('click', function () {
         if (item[0] === course) return;
