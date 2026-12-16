@@ -5,12 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Derivatives of many functions: the chain rule and e · Math as Language</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:summary" content="How do we compute the rate of change of a function built by chaining functions together? Which function has a rate of change equal to itself?">
 <link rel="stylesheet" href="../../assets/css/book.css">
 <script src="../../assets/js/book.js"></script>
+<script src="../../assets/js/plot.js" defer></script>
 <meta name="description" content="How do we compute the rate of change of a function built by chaining functions together? Which function has a rate of change equal to itself?">
-<meta name="robots" content="noindex">
+<link rel="canonical" href="https://math-as-language.github.io/en/chapters/048-derivative-rules.html">
+<link rel="alternate" hreflang="ko" href="https://math-as-language.github.io/chapters/048-derivative-rules.html">
+<link rel="alternate" hreflang="en" href="https://math-as-language.github.io/en/chapters/048-derivative-rules.html">
+<link rel="alternate" hreflang="x-default" href="https://math-as-language.github.io/chapters/048-derivative-rules.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Math as Language">
 <meta property="og:title" content="Derivatives of many functions: the chain rule and e">
@@ -33,9 +37,537 @@
   <p class="lead">How do we compute the rate of change of a function built by chaining functions together? Which function has a rate of change equal to itself?</p>
 </header>
 
-<p class="planned-note">This page is not ready yet. It will answer the question above. Find the chapters you can read now on the <a href="../map.html">map</a>.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">How fast does the Ferris wheel car climb?</h2>
+
+<p>Let us ride the Ferris wheel from the <a href="031-trigonometric-functions.html">trigonometric functions</a> chapter again. Its radius is 20 m, its center is 22 m above the ground, and it turns once every 12 minutes. Start the clock when the car is level with the center and on its way up. After $t$ minutes, the car's height is</p>
+
+$$h(t) = 22 + 20\sin\frac{\pi t}{6}$$
+
+<p>The wheel turns 30°, or $\frac{\pi}{6}$ radians, each minute. That is why $\frac{\pi t}{6}$ sits inside the $\sin$. This formula gives the height at any time. After 1 minute the car is 32 m up, and after 3 minutes it is at the top, 42 m up.</p>
+
+<p>Now we ask something different. At exactly 1 minute, how fast is the car climbing? In the words of the <a href="046-derivative.html">derivatives</a> chapter: what is the instantaneous rate of change of the height, $h'(1)$? Height is a position on a vertical line, so this value is the car's vertical <a href="046-derivative.html">velocity</a>.</p>
+
+<p>We can ask the same question about the bacteria from the <a href="032-exponential-and-log.html">exponentials and logarithms</a> chapter. Start with 1000 bacteria that double every hour. After $t$ hours there are $N(t) = 1000 \times 2^t$. At the moment 3 hours have passed, how many bacteria per hour is the colony gaining?</p>
+
+<p>In the derivatives chapter, the power rule for $x^n$ and the rules for constant multiples, sums, differences and products let us differentiate any polynomial. But neither $\sin\frac{\pi t}{6}$ nor $2^t$ is a polynomial. Those rules do not apply here.</p>
+
+<p class="question">Can we find the rate of change of sine and exponential functions, and of functions built by chaining them, without working out a new limit for every function?</p>
+
+<h2 id="attempts">Trying what we already know</h2>
+
+<div class="box attempt">
+  <p class="box-label">Attempt 1 · Compute the limit from the definition</p>
+  <p>Go back to the definition from the derivatives chapter. Find the average rate of change from 1 minute to $1+h$ minutes, then let $h$ approach 0. A calculator gives this table.</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>$h$</th><th>Ferris wheel (m/min):<br>$\dfrac{h(1+h) - h(1)}{h}$</th><th>Bacteria (per hour):<br>$\dfrac{N(3+h) - N(3)}{h}$</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>7.3205</td><td>8000</td></tr>
+      <tr><td>0.1</td><td>8.9278</td><td>5741.9</td></tr>
+      <tr><td>0.01</td><td>9.0552</td><td>5564.4</td></tr>
+      <tr><td>0.001</td><td>9.0676</td><td>5547.1</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The values seem to approach about 9.07 and about 5545. But we cannot finish with algebra, as we did in the derivatives chapter. For a polynomial, expanding the numerator left a factor of $h$ in every term. We canceled $h$ and then let $h$ go to 0. Here the Ferris wheel numerator is $20\sin\frac{\pi(1+h)}{6} - 20\sin\frac{\pi}{6}$. There is no way to expand it, and no factor of $h$ to pull out.</p>
+  <p>The bacteria are a little better. By the laws of exponents, $2^{3+h} = 2^3 \times 2^h$, so</p>
+  $$\frac{N(3+h) - N(3)}{h} = 1000 \times 2^3 \times \frac{2^h - 1}{h}$$
+  <p>Yet the leftover factor $\frac{2^h - 1}{h}$ is 0.7177 at $h = 0.1$, 0.6956 at 0.01 and 0.6934 at 0.001. We can only estimate from the table which number it approaches.</p>
+  <p class="verdict"><b>Where it gets stuck.</b> We can estimate the limit, but we cannot get its exact value from a formula. And if the function changes even a little ($\sin\frac{\pi t}{3}$, $2^{3t}$), we must build the table again from scratch. <b>Clue:</b> for the bacteria, the current count $1000 \times 2^3$ comes out in front, and only one number, about 0.693, is left.</p>
+</div>
+
+<div class="box attempt">
+  <p class="box-label">Attempt 2 · Differentiate only the outside function</p>
+  <p>Many people have heard that "the derivative of sine is cosine." Trusting that, we replace $\sin$ by $\cos$ and get $h'(t) = 20\cos\frac{\pi t}{6}$. At $t = 1$ this is $20\cos\frac{\pi}{6} = 10\sqrt3 \approx 17.32$ m/min.</p>
+  <p>That value is impossible. In 1 minute the car travels one twelfth of the circumference along the rim: $20 \times \frac{\pi}{6} \approx 10.47$ m. Even if the car moved straight up, it could not climb faster than it travels along the rim. The answer also disagrees with the 9.07 in the table.</p>
+  <p class="verdict"><b>Where it gets stuck.</b> The answer is almost twice the value in the table. <b>Clue:</b> 17.32 times $\frac{\pi}{6} \approx 0.524$ is 9.07. And $\frac{\pi}{6}$ is how far the car's angle turns in 1 minute. Attempt 2 left out how fast the angle changes with time.</p>
+</div>
+
+<h2 id="idea">Find the building blocks once, then use rules for joining them</h2>
+
+<p>A similar problem came up when calculus was first being shaped. The methods of the time for finding tangent lines first had to clear every fraction and every root from the formula. In his 1684 paper on the differential calculus, Leibniz presented differentiation as a list of rules. There were rules for constants, sums and differences, products, quotients, and powers and roots. He wrote that these rules let him find tangents, maxima and minima without first removing fractions and roots, as the older methods required.</p>
+
+<aside class="margin-note">The title of Leibniz's paper is Latin for "A new method for maxima and minima, and for tangents, which is not hindered by fractions or irrational quantities, and a remarkable type of calculus for them." It appeared in October 1684 in the journal <i>Acta Eruditorum</i>.</aside>
+
+<p>The table in Attempt 1 shows why such rules are needed. There are endlessly many functions, but most of them are built from a few building blocks. We add, multiply, divide, chain and undo the blocks. The Ferris wheel height chains three steps: "multiply the time by $\frac{\pi}{6}$", "take the sine", and "multiply by 20 and add 22".</p>
+
+<div class="box key">
+  <p class="box-label">Key idea</p>
+  <p>Do not work out a new limit for each function. Find the derivatives of a few building blocks once, using limits. Then, for each way of joining blocks, compute with a fixed rule.</p>
+</div>
+
+<p>For that we need two things: the derivatives of the blocks, and a rule for each way of joining them. The Ferris wheel needs the block $\sin$ and the joining method "composition." The bacteria need the block $2^x$. We build them one at a time.</p>
+
+<h3>A building block: sine and cosine</h3>
+
+<p>First we find the derivative of $\sin x$. Here $x$ is an angle measured in radians. Picture a point going around a circle of radius 1 at a speed of 1 unit of distance per unit of time. A radian measures an angle by the arc length it cuts on a circle of radius 1. So at time $x$ the point has turned through $x$ radians, and its height is $\sin x$. The derivative of $\sin x$ is therefore the point's vertical velocity. As the derivatives chapter put it, the derivative of position on a line with respect to time is velocity, and its sign gives the direction. Height is a position on a vertical line. So when the derivative of the height is positive, the point is going up; when it is negative, the point is going down.</p>
+
+<p>A point moving on a circle moves, at each instant, at right angles to the radius. That is the direction of the tangent line from the <a href="020-circles.html">circles</a> chapter. After turning through angle $x$, the radius makes angle $x$ with the horizontal axis. So the direction of motion, at right angles to it, makes angle $x$ with the vertical axis. Draw a right triangle with the motion of length 1 as the hypotenuse. The vertical part is the side next to angle $x$, so it is $\cos x$. You can see this in the Ferris wheel figure below, in the arrows on the car. We saw the relationship for an acute angle, but it holds for every angle, with the signs set in the trigonometric functions chapter. When the car is on the left half of the circle, $\cos x$ is negative, and the car really is going down.</p>
+
+$$(\sin x)' = \cos x, \qquad (\cos x)' = -\sin x$$
+
+<p>Cosine is the same point's horizontal position. In the same right triangle, the size of the horizontal part is the side opposite angle $x$, so it is $\sin x$. When the angle is between 0 and $\frac{\pi}{2}$, the point moves left, so its horizontal position decreases. That is where the minus sign in $-\sin x$ comes from.</p>
+
+<p>At $x = 0$, the statement $(\sin x)' = \cos 0 = 1$ says that $\frac{\sin h}{h}$ approaches 1 as $h \to 0$. A table confirms it. For $h$ = 0.1, 0.01 and 0.001, $\frac{\sin h}{h}$ is 0.998334, 0.999983 and 0.99999983. With angles in degrees the story is different. $\frac{\sin h^\circ}{h}$ approaches $\frac{\pi}{180} \approx 0.017453$, not 1. The trigonometric functions chapter only said that radians have an advantage, and postponed what it is good for in calculus. Here it is. Only with radians is the derivative of sine exactly cosine, with no extra factor.</p>
+
+<details>
+  <summary>Computing it with the sum formula</summary>
+  <p>The sum formula from the trigonometric functions chapter, $\sin(x+h) = \sin x\cos h + \cos x\sin h$, splits the average rate of change into two parts.</p>
+  $$\frac{\sin(x+h) - \sin x}{h} = \sin x \cdot \frac{\cos h - 1}{h} + \cos x \cdot \frac{\sin h}{h}$$
+  <p>As $h \to 0$, $\frac{\sin h}{h} \to 1$ and $\frac{\cos h - 1}{h} \to 0$. These two limits are the derivatives of $\sin x$ and $\cos x$ at $x = 0$. So the computation at every $x$ comes down to two limits at $x = 0$. Proving those two limits rigorously, by comparing areas, is beyond this chapter.</p>
+</details>
+
+<h3>A joining rule: the chain rule</h3>
+
+<p>The Ferris wheel height is a <a href="030-function-operations.html">composite function</a> made of two steps. First the time $t$ sets the angle $\theta = \frac{\pi t}{6}$. Then the angle sets the height $h = 22 + 20\sin\theta$. Let us find the rate of change of each step separately.</p>
+
+<ul>
+  <li>The angle grows by $\frac{\pi}{6}$ radians each minute. Its rate of change is $\frac{\pi}{6}$ (radians/min).</li>
+  <li>Think of the height as a function of the angle. The rate of change of the height with respect to the angle is $20\cos\theta$ (m/radian). This means that when the angle grows by a small amount, the height changes by about $20\cos\theta$ times that amount; a negative value means the height goes down. It comes from the derivative of sine.</li>
+</ul>
+
+<p>Attempt 2 used only the second rate. If the angle turned 1 radian per minute, that answer would be right. In fact the angle turns only $\frac{\pi}{6}$ radians per minute. So the height also changes less in each minute, by that same factor. The units show how the two rates fit together.</p>
+
+$$20\cos\theta\ \frac{\text{m}}{\text{radian}} \times \frac{\pi}{6}\ \frac{\text{radians}}{\text{min}} = \frac{10\pi}{3}\cos\theta\ \frac{\text{m}}{\text{min}}$$
+
+<p>At $t = 1$, $\theta = \frac{\pi}{6}$, and $\frac{10\pi}{3}\cos\frac{\pi}{6} \approx 9.069$ m/min. This matches the value the table in Attempt 1 was approaching. It is also less than 10.47 m/min, the speed along the rim. Rates of change multiply, not add, as we pass from step to step. Multiplying makes sense: if the angle turns twice as fast, the height changes twice as fast.</p>
+
+<div class="box theorem">
+  <p class="box-label">The chain rule</p>
+  <p>Suppose $u = g(x)$ is differentiable at $x$ and $y = f(u)$ is differentiable at $u = g(x)$. Then the composite function $y = f(g(x))$ is differentiable at $x$, and</p>
+  $$[f(g(x))]' = f'(g(x))\,g'(x)$$
+  <p>Writing derivatives as $\frac{dy}{dx}$, this reads:</p>
+  $$\frac{dy}{dx} = \frac{dy}{du} \cdot \frac{du}{dx}$$
+</div>
+
+<p>In words: the rate of change of a chained function is the product of the rates of change of its steps. This rule is called the <b>chain rule</b>, because the steps link together like the links of a chain. Notice that the outer derivative $f'$ takes the inner value $g(x)$, not $x$. On the Ferris wheel, that is why we put $\frac{\pi t}{6}$ in place of $\theta$ in $20\cos\theta$.</p>
+
+<p>The chain rule is not a new agreement. It follows from the definition of the derivative. Here is the reason in brief. Suppose the inner value changes by $\Delta u$ and the outer value then changes by $\Delta y$. Then $\frac{\Delta y}{\Delta x} = \frac{\Delta y}{\Delta u} \cdot \frac{\Delta u}{\Delta x}$. As $\Delta x \to 0$, the two ratios approach $\frac{dy}{du}$ and $\frac{du}{dx}$. But when $\Delta u$ is 0, this division is not allowed, and that case needs separate care. A proof that fills in that case is beyond this chapter. For the same reason, $\frac{dy}{du} \cdot \frac{du}{dx}$ only looks like canceling fractions. We do not divide $dy$ and $du$ as if they were numbers.</p>
+
+<p>Check it in the figure below. Before you move the slider, predict: when does the car climb fastest? How fast is it climbing at 3 minutes, when it is at the top?</p>
+
+<figure class="interactive" id="fig-wheel">
+  <div class="small-multiples two">
+    <div class="plot-host" id="wheel-plot"></div>
+    <div class="plot-host" id="height-plot"></div>
+  </div>
+  <p class="readout" id="wheel-readout" aria-live="polite"></p>
+  <div class="controls">
+    <div class="control">
+      <label for="wheel-t">Time $t$ (min)</label>
+      <input type="range" id="wheel-t" min="0" max="12" step="0.1" value="1">
+    </div>
+  </div>
+  <figcaption><b>Speed along the rim and vertical velocity.</b> The first plot is the Ferris wheel. The colored arrow from the car is its velocity along the rim: 10.47 m/min, pointing at right angles to the radius. The warm-colored vertical arrow is the upward part of it, $10.47\cos\frac{\pi t}{6}$. The second plot is the graph of the height $h(t)$, and the colored line is the tangent line at that time. The slope of the tangent equals the length of the vertical arrow. At 0 and 6 minutes, when the car is level with the center, the arrow points straight up or down and the slope has its largest size, 10.47. At the top (3 minutes) and the bottom (9 minutes) the slope is 0.</figcaption>
+</figure>
+
+<p>The figure shows the same relationship as the picture we used for the derivative of sine. Only the radius changed from 1 to 20, and the turning speed from 1 to $\frac{\pi}{6}$. When something moves around a circle, a picture like this gives the answer too. The chain rule is useful because it works just as well when there is no picture. The inner function could be $t^2$ instead of $\frac{\pi t}{6}$, and the outer function need not be sine. The computation is still the same: "put the inner value into the outer derivative, then multiply by the inner derivative."</p>
+
+<div class="box try">
+  <p class="box-label">Try it</p>
+  <p>$y = (2x + 1)^2$ is a polynomial, so we can differentiate it with the method of the derivatives chapter or with the chain rule. For the chain rule, the inner function is $u = 2x + 1$ and the outer one is $y = u^2$. Before finding the derivative at $x = 1$ both ways, predict: if you forget to multiply by the inner derivative 2, how far off is the chain-rule answer?</p>
+  <details>
+    <summary>Show answer</summary>
+    <p>Expanded, $y = 4x^2 + 4x + 1$, so $y' = 8x + 4$, which is 12 at $x = 1$. With the chain rule, $\frac{dy}{du} = 2u = 2(2x+1)$ and $\frac{du}{dx} = 2$. So $y' = 2(2x+1) \times 2$, which at $x = 1$ is $6 \times 2 = 12$, the same. Leaving out the inner derivative 2 gives 6, half the true value. The inner part $2x + 1$ changes twice as fast as $x$, so the outer part does too.</p>
+  </details>
+</div>
+
+<h3>The quotient rule and tangent</h3>
+
+<p>The product rule from the derivatives chapter, $[f(x)g(x)]' = f'(x)g(x) + f(x)g'(x)$, works for functions that are not polynomials too. The computation behind it uses only the fact that $f$ and $g$ are differentiable. With the chain rule and the product rule, one new limit gives us a rule for dividing functions.</p>
+
+<p>The new limit we need is the derivative of $\frac{1}{x}$. Since $\frac{1}{x+h} - \frac{1}{x} = \frac{-h}{x(x+h)}$, the average rate of change is $\frac{-1}{x(x+h)}$. As $h \to 0$ it approaches $-\frac{1}{x^2}$ (for $x \ne 0$). Now $\frac{1}{g(x)}$ is a composite function with inner part $g(x)$ and outer part $\frac{1}{u}$. So by the chain rule, $\left[\frac{1}{g(x)}\right]' = -\frac{g'(x)}{[g(x)]^2}$. Apply the product rule to $\frac{f(x)}{g(x)} = f(x) \times \frac{1}{g(x)}$ and put everything over $[g(x)]^2$. This rule comes out:</p>
+
+$$\left[\frac{f(x)}{g(x)}\right]' = \frac{f'(x)g(x) - f(x)g'(x)}{[g(x)]^2} \quad (g(x) \ne 0)$$
+
+<p>This is called the <b>quotient rule</b>. Let us use it on tangent. Since $\tan x = \frac{\sin x}{\cos x}$,</p>
+
+$$(\tan x)' = \frac{\cos x \cdot \cos x - \sin x \cdot (-\sin x)}{\cos^2 x} = \frac{\cos^2 x + \sin^2 x}{\cos^2 x} = \frac{1}{\cos^2 x}$$
+
+<p>The last step used $\sin^2 x + \cos^2 x = 1$. For example, at $x = \frac{\pi}{4}$ the slope is $\frac{1}{(\sqrt2/2)^2} = 2$.</p>
+
+<p>Reciprocals of trigonometric functions like this come up often in calculus. So the three reciprocals get names. $\frac{1}{\cos x}$ is the <b>secant</b>, $\sec x$; $\frac{1}{\sin x}$ is the <b>cosecant</b>, $\csc x$; and $\frac{\cos x}{\sin x}$ is the <b>cotangent</b>, $\cot x$. Wherever $\tan x$ is defined and not 0, $\cot x = \frac{1}{\tan x}$. With these names, $(\tan x)' = \sec^2 x$. They are less new functions than short names for expressions we use often. The cotangent will appear again below, as the slope of the path the Ferris wheel car follows.</p>
+
+<h2 id="e">A function whose rate of change is proportional to itself</h2>
+
+<h3>The derivative of an exponential function</h3>
+
+<p>Now back to the bacteria. The computation in Attempt 1 works the same way at any time, not only at 3 hours. At any time $t$, $2^{t+h} = 2^t \times 2^h$, so</p>
+
+$$\frac{2^{t+h} - 2^t}{h} = 2^t \times \frac{2^h - 1}{h}$$
+
+<p>Call $L$ the number that $\frac{2^h - 1}{h}$ approaches as $h \to 0$. Then $(2^t)' = L \times 2^t$. From the table, $L$ is about 0.6931. With base 3 instead, the same computation gives $(3^t)' = 1.0986\cdots \times 3^t$.</p>
+
+<p>The result says something clear. The rate of change of an exponential function is proportional to its current value. The more bacteria there are, the faster they increase. The constant of proportionality depends on the base. It is the limit of $\frac{a^h - 1}{h}$, which is the slope of the tangent line to the graph $y = a^x$ at $(0, 1)$. The exponentials chapter described an exponential function as "the same factor over each equal stretch of time." In the language of derivatives, that becomes "at every instant, the rate of change is proportional to the current value."</p>
+
+<p>What remains is the constant. We have only estimated 0.6931… and 1.0986… from tables, and we do not yet know what they are. For sine, measuring angles in radians made the extra factor disappear. Can we choose a base that does the same for exponential functions? With base 2 the slope is less than 1, and with base 3 it is greater than 1. So somewhere between them there should be a base whose slope is exactly 1.</p>
+
+<p>Look for it in the figure below. Before you move the slider, predict: is the base with slope 1 greater or less than 2.5, halfway between 2 and 3?</p>
+
+<figure class="interactive" id="fig-base">
+  <div class="plot-host" id="base-plot"></div>
+  <p class="readout" id="base-readout" aria-live="polite"></p>
+  <div class="controls">
+    <div class="control">
+      <label for="base-a">Base $a$</label>
+      <input type="range" id="base-a" min="1.5" max="4" step="0.001" value="2">
+    </div>
+  </div>
+  <figcaption><b>Finding the base whose slope at $(0, 1)$ is 1.</b> The thick curve is $y = a^x$, the colored line is its tangent line at $(0, 1)$, and the dashed line is $y = x + 1$, which has slope 1. The slope of the tangent is the limit of $\frac{a^h - 1}{h}$. It is 0.6931 for base 2 and 1.0986 for base 3. As the base grows, the slope grows too. Near base 2.718 the tangent lies on top of the dashed line.</figcaption>
+</figure>
+
+<p>At 2.5 the slope is 0.9163, still less than 1. At 2.7 it is 0.9933, and at 2.72 it is 1.0006. Narrowing the range again and again, the base with slope exactly 1 is $2.718281828\cdots$.</p>
+
+<div class="box definition">
+  <p class="box-label">Definition · $e$</p>
+  <p>The base $a$ for which the graph $y = a^x$ has a tangent line of slope 1 at the point $(0, 1)$ is called $e$. That is,</p>
+  $$\lim_{h \to 0} \frac{e^h - 1}{h} = 1$$
+  <p>and $e = 2.718281828\cdots$.</p>
+</div>
+
+<p>Choosing this base is a definition, something we decided. What follows from it answers the second question of this chapter. In the computation above, the constant of proportionality is now 1, so</p>
+
+$$(e^x)' = e^x$$
+
+<p>At every point of the graph $y = e^x$, the slope of the tangent line equals the height of that point. It is the function whose rate of change equals itself. $e$ is an irrational number: its decimal digits go on forever without repeating. This chapter does not prove that fact.</p>
+
+<h3>The same number as in the limits chapter</h3>
+
+<p>The <a href="044-limits.html">limits</a> chapter looked at a savings account paying 100% interest a year. If the interest is split into $n$ payments over the year, the money grows by a factor of $\left(1 + \frac{1}{n}\right)^n$ after 1 year. For $n$ = 1, 12 and 365 the factors were 2, about 2.613 and about 2.715. That chapter only said that the limit as the number of payments grows without bound, $2.718\cdots$, is named $e$. That number agrees with the base we just found, digit after digit. This is no coincidence.</p>
+
+<p>Here is a short reason. The slope for base $a$ being 1 means that $\frac{a^h - 1}{h}$ is close to 1 when $h$ is close to 0. In other words, $a^h \approx 1 + h$. Raise both sides to the power $\frac{1}{h}$: $a \approx (1 + h)^{\frac{1}{h}}$. Put $h = \frac{1}{n}$, and $a \approx \left(1 + \frac{1}{n}\right)^n$. The larger $n$ is, the better the estimate. So the base with slope 1 equals the limit of $\left(1 + \frac{1}{n}\right)^n$. This chapter does not cover the rigorous step that turns "≈" into "=".</p>
+
+<p>So $e$ has two definitions. One is the number that compound interest reaches when it is split into ever smaller pieces. The other is the base whose exponential function has a rate of change equal to itself. They are two definitions of the same object, which can replace each other with no conditions. The first captures the number through money growing, the second through derivatives. The two paths meet at the same number because both describe the same kind of growth: "it grows in proportion to how much there is now." If interest is added infinitely often, then at every instant the money grows at a rate proportional to the money there is now.</p>
+
+<aside class="margin-note">Euler was the first to write this number with the letter $e$. It first appears in a manuscript he wrote in 1727 or 1728 (not published until 1862), and again in his 1736 book <i>Mechanica</i>.</aside>
+
+<h3>The natural logarithm</h3>
+
+<p>Let us go back to the exponential function with base 2. If we can write 2 as a power of $e$, then $(e^x)' = e^x$ and the chain rule will let us differentiate $2^x$. The $k$ with $e^k = 2$ is, in the words of the exponentials chapter, $\log_e 2$. Logarithms with base $e$ are used so often in calculus that they get their own name.</p>
+
+<div class="box definition">
+  <p class="box-label">Definition · Natural logarithm</p>
+  <p>The logarithm with base $e$, $\log_e x$, is called the <b>natural logarithm</b> and is written $\ln x$. So $\ln x$ is the power you must raise $e$ to in order to get $x$ ($x &gt; 0$).</p>
+</div>
+
+<p>Just as the common logarithm $\log x$ leaves out the base 10, $\ln x$ leaves out the base $e$. A calculator gives $\ln 2 \approx 0.6931$.</p>
+
+<p>Now $2 = e^{\ln 2}$, so $2^x = (e^{\ln 2})^x = e^{x \ln 2}$. This is a composite function with inner part $u = x\ln 2$ and outer part $e^u$. By the chain rule,</p>
+
+$$(2^x)' = e^{x\ln 2} \times \ln 2 = 2^x \ln 2$$
+
+<p>The 0.6931… that we could only estimate from a table in Attempt 1 is $\ln 2$. The 1.0986… for base 3 is $\ln 3$. In general, for $a &gt; 0$ and $a \ne 1$:</p>
+
+$$(a^x)' = a^x \ln a$$
+
+<p>Now we can answer the bacteria question. Since $N(t) = 1000 \times 2^t$, we get $N'(t) = 1000 \times 2^t \ln 2$. At 3 hours this is $8000 \ln 2 \approx 5545$ bacteria per hour. That is the value the table in Attempt 1 was approaching.</p>
+
+<h2 id="inverse">Undone functions, and curves not solved for y</h2>
+
+<h3>Differentiating an inverse: the natural logarithm</h3>
+
+<p>$y = \ln x$ is the <a href="030-function-operations.html">inverse function</a> of $y = e^x$. It swaps inputs and outputs, so its graph is the mirror image of the graph of $e^x$ across the line $y = x$. The mirror swaps horizontal and vertical. So at matching points, the slope of the tangent line changes from "vertical ÷ horizontal" to "horizontal ÷ vertical": it becomes the reciprocal.</p>
+
+<figure id="fig-inverse">
+  <div class="plot-host" id="inverse-plot"></div>
+  <figcaption><b>Reflecting a graph turns the slope into its reciprocal.</b> The thick curves are $y = e^x$ and $y = \ln x$, and the dashed line is $y = x$. At the point $(1, e)$ on $y = e^x$, the tangent line has slope $e \approx 2.718$. Reflecting that point across $y = x$ gives the point $(e, 1)$ on $y = \ln x$, where the tangent line has slope $\frac{1}{e} \approx 0.368$.</figcaption>
+</figure>
+
+<p>Algebra gives the same conclusion. For $x &gt; 0$, $e^{\ln x} = x$. That is the definition of the natural logarithm: raising $e$ to the power $\ln x$ gives back $x$. The left side is a composite function with inner part $\ln x$ and outer part $e^u$. The graph of $e^x$ has nonzero slope everywhere. So its mirror image, the graph of $\ln x$, has no point where the tangent line stands vertical. We therefore take $\ln x$ to be differentiable (the rigorous reason is beyond this chapter). Differentiating both sides with respect to $x$, the chain rule gives</p>
+
+$$e^{\ln x} \times (\ln x)' = 1, \qquad (\ln x)' = \frac{1}{e^{\ln x}} = \frac{1}{x}$$
+
+<p>The second equation divides both sides of the first by $e^{\ln x}$, then uses $e^{\ln x} = x$ again. The same idea, stated in general, goes like this. If $y = f^{-1}(x)$, then $x = f(y)$, and the derivative is $\frac{dy}{dx} = \frac{1}{dx/dy}$ (when $\frac{dx}{dy} \ne 0$). This is the rule for the derivative of an inverse function.</p>
+
+<p>The same path lets us differentiate $\sqrt{x}$. If $y = \sqrt{x}$, then $x = y^2$, so $\frac{dx}{dy} = 2y$ and $\frac{dy}{dx} = \frac{1}{2y} = \frac{1}{2\sqrt{x}}$. This is what the power rule $(x^n)' = nx^{n-1}$ gives with $n = \frac{1}{2}$. In fact, for $x &gt; 0$ and any real number $r$, $x^r = e^{r\ln x}$. So the chain rule gives $(x^r)' = e^{r \ln x} \times \frac{r}{x} = rx^{r-1}$. The rule we used for positive whole-number exponents in the derivatives chapter extends to all real exponents.</p>
+
+<h3>Parametric and implicit: the slope of the car's path</h3>
+
+<p>In the Ferris wheel figure, the colored arrow points along the tangent to the circle the car travels on. What is its slope? The circle is not the graph of a single function, so we cannot use the method of the derivatives chapter directly. Each horizontal position has two heights on the circle. The rules of this chapter open up two paths.</p>
+
+<p>The first path goes through time. Put the origin on the ground directly below the center of the wheel. After $t$ minutes, the car is at</p>
+
+$$x = 20\cos\frac{\pi t}{6}, \qquad y = 22 + 20\sin\frac{\pi t}{6}$$
+
+<p>Instead of writing $x$ and $y$ in terms of each other, we wrote both in terms of a third variable, $t$. A variable used this way is called a <b>parameter</b>, and equations like these are called <b>parametric equations</b>. Suppose that in a short time $\Delta t$ the car moves $\Delta x$ horizontally and $\Delta y$ vertically. Then the slope of its path is $\frac{\Delta y}{\Delta x} = \frac{\Delta y / \Delta t}{\Delta x / \Delta t}$. As $\Delta t \to 0$,</p>
+
+$$\frac{dy}{dx} = \frac{dy/dt}{dx/dt} = \frac{\frac{10\pi}{3}\cos\frac{\pi t}{6}}{-\frac{10\pi}{3}\sin\frac{\pi t}{6}} = -\cot\frac{\pi t}{6}$$
+
+<p>We found the numerator and the denominator each with the chain rule. At $t = 1$ the slope is $-\cot\frac{\pi}{6} = -\sqrt3 \approx -1.732$. That fits the arrow, which points steeply up and to the left.</p>
+
+<p>The second path skips time and starts from the equation of the circle. The car is always 20 m from the center $(0, 22)$. Writing the distance between the two points with the <a href="015-pythagorean-theorem.html">Pythagorean theorem</a> gives</p>
+
+$$x^2 + (y - 22)^2 = 400$$
+
+<p>This equation is not solved for $y$ in terms of $x$. Still, near the car's position, each $x$ fixes exactly one $y$. A function given this way, by an equation relating $x$ and $y$, is said to be <b>defined implicitly</b>: it is not shown openly but hidden inside the equation. Treat $y$ as a function of $x$ and differentiate both sides with respect to $x$. This is called <b>implicit differentiation</b>. $(y - 22)^2$ is a composite function with inner part $y - 22$, so by the chain rule its derivative is $2(y - 22) \cdot y'$.</p>
+
+$$2x + 2(y - 22)\,y' = 0, \qquad y' = -\frac{x}{y - 22}$$
+
+<p>The second equation solves the first for $y'$. At 1 minute the car is at $x = 10\sqrt3$, $y = 32$, so $y' = -\frac{10\sqrt3}{10} = -\sqrt3$. The two paths agree. At the top ($t = 3$, $x = 0$), the first path's fraction $\frac{dy/dt}{dx/dt}$ is $\frac{0}{-10\pi/3} = 0$, and the second path also gives 0. The simplified form agrees: $-\cot\frac{\pi}{2} = -\frac{\cos(\pi/2)}{\sin(\pi/2)} = 0$. As the circles chapter said, the tangent at the top is perpendicular to the vertical radius, so it lies flat.</p>
+
+<p>There are also places where neither path gives an answer: 0 and 6 minutes, when the car is level with the center. On the first path the denominator $\frac{dx}{dt}$ is 0; on the second, the denominator $y - 22$ is 0. At those moments the car moves straight up or down, so the tangent is a vertical line, and a vertical line has no slope. The second path shows one more thing. Near these points, each $x$ has two heights, one above and one below. So $y$ cannot be treated as a function of $x$ there. Implicit differentiation itself tells us where it cannot be used.</p>
+
+<h2 id="say">What we can say now</h2>
+
+<p>Attempt 1 could only estimate limits from a table, and it had to start over whenever the function changed. Attempt 2 left out the change of the inner function. Now the derivatives of the building blocks and the joining rules give exact values, as a formula good for every instant. The chain rule multiplies in the inner rate of change, so the factor missing from Attempt 2 is filled in.</p>
+
+<h3>The two opening questions</h3>
+
+<p>The vertical velocity of the Ferris wheel car at any moment is $h'(t) = \frac{10\pi}{3}\cos\frac{\pi t}{6}$ (m/min). At 1 minute it is $\frac{5\sqrt3\pi}{3} \approx 9.069$ m/min. The car climbs fastest, at 10.47 m/min, at 0 and 12 minutes, and goes down fastest, at the same speed, at 6 minutes. The bacteria increase at the rate $N'(t) = 1000 \times 2^t \ln 2$ (bacteria/hour), which at 3 hours is $8000\ln 2 \approx 5545$ bacteria per hour. From the tables we could only say "about 9.07" and "about 5545".</p>
+
+<h3>Building blocks and joining rules</h3>
+
+<p>Collecting what this chapter and the derivatives chapter found gives two tables. We found the derivatives of the blocks once with limits, and the joining rules follow from the definition of the derivative.</p>
+
+<div class="table-wrap">
+<table class="explain">
+  <thead><tr><th>Building block</th><th>Derivative</th><th>Where it came from</th></tr></thead>
+  <tbody>
+    <tr><td>$x^r$</td><td>$rx^{r-1}$</td><td>Derivatives chapter (positive whole numbers $r$); this chapter (real $r$, $x &gt; 0$)</td></tr>
+    <tr><td>$\sin x$, $\cos x$</td><td>$\cos x$, $-\sin x$</td><td>Velocity of a point going around a circle; $x$ in radians</td></tr>
+    <tr><td>$\tan x$</td><td>$\sec^2 x$</td><td>Quotient rule</td></tr>
+    <tr><td>$e^x$</td><td>$e^x$</td><td>Definition of $e$</td></tr>
+    <tr><td>$a^x$</td><td>$a^x \ln a$</td><td>$a^x = e^{x \ln a}$ and the chain rule</td></tr>
+    <tr><td>$\ln x$</td><td>$\frac{1}{x}$</td><td>Derivative of an inverse function</td></tr>
+  </tbody>
+</table>
+</div>
+
+<div class="table-wrap">
+<table class="explain">
+  <thead><tr><th>Way of joining</th><th>Rule</th></tr></thead>
+  <tbody>
+    <tr><td>Constant multiple, sum, difference</td><td>The derivative is the same constant multiple, sum, difference (derivatives chapter)</td></tr>
+    <tr><td>Product</td><td>$(fg)' = f'g + fg'$ (derivatives chapter)</td></tr>
+    <tr><td>Quotient</td><td>$\left(\frac{f}{g}\right)' = \frac{f'g - fg'}{g^2}$</td></tr>
+    <tr><td>Composition</td><td>$[f(g(x))]' = f'(g(x))\,g'(x)$ (chain rule)</td></tr>
+    <tr><td>Undoing</td><td>$\frac{dy}{dx} = \frac{1}{dx/dy}$ (derivative of an inverse function)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Even a function you have never seen needs no new limit, as long as it is built from these blocks. For example, take a lamp 3 m above the floor and a person standing $x$ m from the spot directly below it. The distance between them is $y = \sqrt{x^2 + 9}$. Split it into the inner part $u = x^2 + 9$ and the outer part $\sqrt{u}$. Then $y' = \frac{1}{2\sqrt{x^2 + 9}} \times 2x = \frac{x}{\sqrt{x^2 + 9}}$. When the person is 4 m away, $y' = \frac{4}{5} = 0.8$. If they move a little farther from there, the distance to the lamp grows by about 0.8 times the extra distance they moved.</p>
+
+<h3>Things whose rate of change is proportional to the current amount</h3>
+
+<p>The bacteria count satisfies $N' = (\ln 2)N$. Bacteria are not the only things that change in proportion to the current amount.</p>
+
+<ul>
+  <li><b>Carbon-14.</b> As in the exponentials chapter, with a half-life of about 5730 years, the amount left is $M(t) = M_0 \left(\frac{1}{2}\right)^{\frac{t}{5730}}$. Differentiating with $(a^x)' = a^x \ln a$ and the chain rule gives $M' = -\frac{\ln 2}{5730} M \approx -0.000121M$. It decreases at a rate of about 0.0121% of the current amount per year.</li>
+  <li><b>Interest added without pause.</b> Suppose an annual interest rate of 3% is added at every instant instead of once a year. Then at every instant the money grows at a rate of 3% of the money there is now. Money that is $e^{0.03t}$ times the starting amount meets this condition. (As shown below, $(e^{0.03t})' = 0.03e^{0.03t}$. That no other amount of money meets it is shown in the differential equations chapter.) After 1 year the money is about 1.030455 times the start, a little more than the 1.03 times from adding interest once. This is called <b>continuously compounded interest</b>.</li>
+</ul>
+
+<p>All three cases have the form $y' = ky$. When $k$ is positive the amount grows, and when $k$ is negative it shrinks. And $y = Ce^{kt}$ always has this form, because by the chain rule $(Ce^{kt})' = Ce^{kt} \times k = ky$. For the bacteria, $k = \ln 2$ and $C = 1000$, and $1000e^{t \ln 2} = 1000 \times 2^t$. The exponentials chapter described such amounts as "the same factor over each equal stretch of time." Now we can describe the same amounts as "at every instant, the rate of change is proportional to the current amount." The first description belongs to a table with fixed time steps. The second describes a single instant.</p>
+
+<div class="box try">
+  <p class="box-label">Try it</p>
+  <p>Is the rate of change of $y = e^{2x}$ proportional to itself too? If so, predict the constant before you compute it. What about $y = e^{x^2}$?</p>
+  <details>
+    <summary>Show answer</summary>
+    <p>$e^{2x}$ is a composite function with inner part $2x$, so $(e^{2x})' = e^{2x} \times 2 = 2y$. The constant is 2. The graph is the graph of $e^x$ squeezed to half its width, so at the same height the slope is twice as large. For $e^{x^2}$, $(e^{x^2})' = e^{x^2} \times 2x = 2x \cdot y$. The ratio of the rate of change to the current value, $2x$, changes with $x$. So the rate is not proportional to the value. The form $y' = ky$ needs the ratio to be a constant.</p>
+  </details>
+</div>
+
+<h3>Where the rules cannot be used</h3>
+
+<p>The chain rule came with a condition. The inner function must be differentiable at the point, and the outer function must be differentiable at the inner value. Using the formula without checking the condition leads to mistakes. Look at $y = \sqrt{x^2}$. The inner part $u = x^2$ is differentiable everywhere, but the outer part $\sqrt{u}$ is not differentiable at $u = 0$, because the graph of $y = \sqrt{u}$ stands vertical at the origin. So we cannot use the chain rule at $x = 0$, and putting 0 into the formula $\frac{x}{\sqrt{x^2}}$ gives $\frac{0}{0}$. In fact $\sqrt{x^2} = |x|$, whose graph has a sharp corner at the origin, so it is not differentiable there.</p>
+
+<p>In the same way, $\ln x$ is defined only for $x &gt; 0$. The quotient rule applies only where the denominator is not 0, and the rule for inverse functions only where $\frac{dx}{dy} \ne 0$. The slope of the Ferris wheel car's path at 0 and 6 minutes, which we could not state, is an example.</p>
+
+<h2 id="uses">Where this language is used</h2>
+
+<div class="box uses">
+  <p class="box-label">Fields that speak with the chain rule and $e$</p>
+  <ul>
+    <li><b>Artificial intelligence.</b> A neural network is a function made by chaining simple functions tens or hundreds of layers deep. To train it, we need to know how much the error changes when each number in the network changes a little. We find these rates by applying the chain rule again and again, multiplying backward from the last step. This method is called backpropagation. The <a href="083-neural-networks.html">neural networks</a> chapter covers it.</li>
+    <li><b>Dating and medicine.</b> A radioactive element decays at a rate proportional to the amount present. Dating bones and wood with carbon-14 relies on this. The rate at which a drug leaves the body is also roughly proportional to the amount left, and dosing intervals are set with that in mind.</li>
+    <li><b>Finance.</b> Continuously compounded interest is computed with $e^{rt}$. It is also used to estimate, with one simple formula, interest that is added a very large number of times.</li>
+    <li><b>Physics and engineering.</b> Some quantities rise and fall like a sine wave, such as an object on a spring or an alternating voltage. The chain rule gives their velocity directly. If the position is $\sin \omega t$, the velocity is $\omega \cos \omega t$. So the faster it oscillates (the larger $\omega$), the faster it moves, even with the same amplitude.</li>
+  </ul>
+</div>
+
+<h2 id="pitfalls">Common confusions</h2>
+
+<h3>$(\sin x)' = \cos x$ only in radians</h3>
+
+<p>If the angle is in degrees, $x^\circ = \frac{\pi x}{180}$ radians, so by the chain rule $(\sin x^\circ)' = \frac{\pi}{180}\cos x^\circ$. Set a scientific calculator to degree mode and measure the slope of sine, and you get about 0.0175 times cosine. In formulas you differentiate, write angles in radians.</p>
+
+<h3>Do not differentiate $2^x$ like $x^2$</h3>
+
+<p>$(x^2)' = 2x$ is the rule for a function whose base varies while the exponent 2 stays fixed. In $2^x$ the base 2 stays fixed and the exponent varies. Writing $(2^x)'$ as $x \cdot 2^{x-1}$ is wrong. At $x = 1$ that expression gives 1, but the true slope is $2\ln 2 \approx 1.386$.</p>
+
+<h3>The constant 0.693 does not mean "69.3% per hour"</h3>
+
+<p>For the bacteria, $N' = 0.693\cdots \times N$. But in one hour the count grows by 100%, not 69.3%. The 0.693 is the rate at that instant divided by the current count. New bacteria start multiplying right away, so over one hour the growth builds up to a factor of $e^{0.693\cdots} = 2$. For the same reason, continuous compounding at 3% grows a little more than 3% in a year.</p>
+
+<h2 id="open">Questions still open</h2>
+
+<ul>
+  <li><b>Can we go backward?</b> Finding the original function from its derivative is the work of the <a href="049-integral.html">integrals</a> chapter. Reading this chapter's table of building blocks backward gives the integrals of $e^x$ and $\sin x$ at once. Running the chain rule backward also gives a way to compute integrals.</li>
+  <li><b>Is $Ce^{kt}$ the only function that satisfies $y' = ky$?</b> It is. That fact, and general ways to find a function from its rule of change, are in the college-level <a href="062-differential-equations.html">differential equations</a> chapter.</li>
+  <li><b>Can we write $e^x$ like a polynomial?</b> Writing it as an endless sum, $e^x = 1 + x + \frac{x^2}{2} + \frac{x^3}{6} + \cdots$, is in the <a href="050-infinite-series.html">infinite series</a> chapter.</li>
+  <li><b>What if there are several variables?</b> When the inner function takes several variables, the "product" in the chain rule becomes a product of rates of change laid out in tables. The <a href="058-multivariable-derivative.html">derivatives in several variables</a> chapter covers this.</li>
+  <li>This chapter did not prove that $\frac{\sin h}{h} \to 1$ rigorously, did not handle the case in the chain rule where the inner change is 0, and did not prove that the two definitions of $e$ agree.</li>
+</ul>
+
+<h2 id="recap">Looking back</h2>
+
+<div class="box recap">
+  <p class="box-label">What to take from this chapter</p>
+  <ul>
+    <li>Do not work out a new limit for each function. Find the derivatives of the building blocks once, then compute with a fixed rule for each way of joining: sum, product, quotient, composition and undoing.</li>
+    <li>The chain rule: the rate of change of a chained function is the product of the rates of change of its steps. $\frac{dy}{dx} = \frac{dy}{du} \cdot \frac{du}{dx}$. Use it only when both the inner and the outer function are differentiable.</li>
+    <li>With angles in radians, $(\sin x)' = \cos x$ and $(\cos x)' = -\sin x$.</li>
+    <li>The rate of change of an exponential function is proportional to its current value. The base for which the constant is 1 is $e = 2.718\cdots$ (a definition), and so $(e^x)' = e^x$ (a consequence). $e$ is the same number that $\left(1 + \frac{1}{n}\right)^n$ approaches in the limits chapter.</li>
+    <li>With the natural logarithm $\ln x = \log_e x$, $(a^x)' = a^x \ln a$ and $(\ln x)' = \frac{1}{x}$.</li>
+    <li>For a curve given by parametric equations, $\frac{dy}{dx} = \frac{dy/dt}{dx/dt}$. For a curve given implicitly, differentiate both sides with respect to $x$ to find the slope.</li>
+  </ul>
+</div>
+
+<h3>Check questions</h3>
+
+<div class="box try">
+  <p class="box-label">Question 1</p>
+  <p>A friend says, "The derivative of $\sin 3x$ is $\cos 3x$." Is the size (absolute value) of the friend's answer larger or smaller than the true derivative? Explain what is missing, using the Ferris wheel.</p>
+  <details>
+    <summary>Show answer</summary>
+    <p>The true derivative is $3\cos 3x$, so the friend's answer is one third the size. The derivative 3 of the inner part $3x$ is missing. On the Ferris wheel, the angle turns 3 times as fast as the clock, but the friend computed as if it turned at the same rate as the clock. If the angle turns 3 times as fast, the height changes 3 times as fast.</p>
+  </details>
+</div>
+
+<div class="box try">
+  <p class="box-label">Question 2</p>
+  <p>The exponentials and logarithms chapter used the common logarithm, with base 10, for computing. Why does calculus use $e$ instead of base 10? How is this like measuring angles in radians instead of degrees?</p>
+  <details>
+    <summary>Show answer</summary>
+    <p>With base $a$, $(a^x)' = a^x \ln a$, so the constant $\ln a$ always tags along. For base 10 it is $\ln 10 \approx 2.303$. Choosing base $e$ makes it $\ln e = 1$, so the constant disappears. Radians are the same. In degrees a factor of $\frac{\pi}{180}$ tags along, and in radians it disappears. In both cases the mathematics did not change. We chose the unit so that derivatives come out with no extra factor.</p>
+  </details>
+</div>
+
+<div class="box try">
+  <p class="box-label">Question 3</p>
+  <p>We cannot state the slope of the car's path at the point it passes at 6 minutes. Does that mean the car is not moving at that moment?</p>
+  <details>
+    <summary>Show answer</summary>
+    <p>It is moving. At 6 minutes the car is at the left edge of the circle, going straight down at 10.47 m/min. The rate of change of the horizontal position, $\frac{dx}{dt}$, is 0, and the rate of change of the vertical position is not 0. So the tangent is a vertical line. A vertical line simply has no slope. "We cannot state the slope" and "it is not moving" are different statements.</p>
+  </details>
+</div>
+<!-- BODY:END -->
 
 </article>
 </main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  function trim(n, digits) { return String(Number(n.toFixed(digits))); }
+  var PI = Math.PI;
+
+  /* Ferris wheel: h(t) = 22 + 20 sin(pi t / 6), h'(t) = (10 pi / 3) cos(pi t / 6) */
+  var RIM = 20 * PI / 6;
+  function height(t) { return 22 + 20 * Math.sin(PI * t / 6); }
+  function rise(t) { return RIM * Math.cos(PI * t / 6); }
+  var tInput = document.getElementById('wheel-t');
+  var wheelReadout = document.getElementById('wheel-readout');
+
+  var wheel = Plot.create(document.getElementById('wheel-plot'), {
+    x: [-34, 34], y: [0, 46], aspect: 0.72,
+    xTicks: [-20, 0, 20], yTicks: [2, 22, 42],
+    xLabel: 'x (m)', yLabel: 'height (m)',
+    label: 'The Ferris wheel and its car. The arrow from the car shows its velocity along the rim, 10.47 m/min, at right angles to the radius; the vertical arrow is the upward part of it.'
+  }, function (fig) {
+    var t = Number(tInput.value), th = PI * t / 6;
+    fig.curve(function (x) { return 22 + Math.sqrt(Math.max(0, 400 - x * x)); }, { cls: 'muted', from: -20, to: 20 });
+    fig.curve(function (x) { return 22 - Math.sqrt(Math.max(0, 400 - x * x)); }, { cls: 'muted', from: -20, to: 20 });
+    var cx = 20 * Math.cos(th), cy = 22 + 20 * Math.sin(th);
+    fig.line([0, 22], [cx, cy], { cls: 'muted dashed' });
+    var vx = -RIM * Math.sin(th), vy = RIM * Math.cos(th);
+    fig.line([cx, cy], [cx + vx, cy + vy], { cls: 'accent' });
+    if (Math.abs(vy) > 0.05) {
+      fig.line([cx, cy], [cx, cy + vy], { cls: 'warm' });
+      fig.point([cx, cy + vy], { cls: 'warm', r: 3 });
+    }
+    fig.point([cx + vx, cy + vy], { cls: 'accent', r: 3 });
+    fig.point([0, 22], { cls: 'muted', r: 3 });
+    fig.point([cx, cy], { cls: 'curve', label: 'car', dx: 8, dy: 16 });
+  });
+
+  var heightPlot = Plot.create(document.getElementById('height-plot'), {
+    x: [0, 12], y: [0, 46], aspect: 0.72,
+    xTicks: [0, 3, 6, 9, 12], yTicks: [2, 22, 42],
+    xLabel: 'time t (min)', yLabel: 'height h (m)',
+    label: 'Graph of the car height over time and the tangent line at the chosen time'
+  }, function (fig) {
+    var t = Number(tInput.value);
+    fig.curve(height, { cls: 'curve' });
+    fig.line([t, height(t)], [t + 1, height(t) + rise(t)], { cls: 'accent', extend: true });
+    fig.point([t, height(t)], { cls: 'accent' });
+  });
+
+  function updateWheel() {
+    var t = Number(tInput.value);
+    var deg = (30 * t) % 360;
+    var r = rise(t);
+    if (Math.abs(r) < 1e-9) r = 0;
+    wheelReadout.innerHTML =
+      '<span>t = ' + trim(t, 1) + ' min</span>' +
+      '<span>angle turned ' + trim(deg, 1) + '°</span>' +
+      '<span>height ' + trim(height(t), 2) + ' m</span>' +
+      '<span>vertical velocity <b>' + trim(r, 2) + '</b> m/min</span>';
+    wheel.redraw();
+    heightPlot.redraw();
+  }
+  tInput.addEventListener('input', updateWheel);
+  updateWheel();
+
+  /* base a: slope at (0, 1) = limit of (a^h - 1)/h; the figure uses h = 0.000001 */
+  var aInput = document.getElementById('base-a');
+  var baseReadout = document.getElementById('base-readout');
+  function slopeAt0(a) { var h = 1e-6; return (Math.pow(a, h) - 1) / h; }
+  var basePlot = Plot.create(document.getElementById('base-plot'), {
+    x: [-2, 2], y: [0, 5], aspect: 0.62,
+    xTicks: [-2, -1, 0, 1, 2], yTicks: [1, 2, 3, 4, 5],
+    xLabel: 'x', yLabel: 'y',
+    label: 'Graph of an exponential function with adjustable base, its tangent line at (0, 1), and the line with slope 1'
+  }, function (fig) {
+    var a = Number(aInput.value), m = slopeAt0(a);
+    fig.line([0, 1], [1, 2], { cls: 'muted dashed', extend: true });
+    fig.curve(function (x) { return Math.pow(a, x); }, { cls: 'curve' });
+    fig.line([0, 1], [1, 1 + m], { cls: 'accent', extend: true });
+    fig.point([0, 1], { cls: 'accent' });
+  });
+  function updateBase() {
+    var a = Number(aInput.value), m = slopeAt0(a);
+    var near = Math.abs(m - 1) < 0.0005;
+    baseReadout.innerHTML =
+      '<span>base a = ' + trim(a, 3) + '</span>' +
+      '<span>slope at (0, 1): <b>' + m.toFixed(4) + '</b></span>' +
+      '<span>' + (near ? 'very close to 1' : (m < 1 ? 'less than 1' : 'greater than 1')) + '</span>';
+    basePlot.redraw();
+  }
+  aInput.addEventListener('input', updateBase);
+  updateBase();
+
+  /* e^x and ln x: two graphs reflected across y = x, with tangent lines at matching points */
+  var E = Math.E;
+  Plot.create(document.getElementById('inverse-plot'), {
+    x: [-2, 4], y: [-2, 4], aspect: 0.9,
+    xTicks: [-2, -1, 1, 2, 3, 4], yTicks: [-2, -1, 1, 2, 3, 4],
+    xLabel: 'x', yLabel: 'y',
+    label: 'Graphs of y = e^x and y = ln x, the line y = x, and the tangent lines at (1, e) and (e, 1)'
+  }, function (fig) {
+    fig.line([0, 0], [1, 1], { cls: 'muted dashed', extend: true });
+    fig.curve(Math.exp, { cls: 'curve', to: 1.45 });
+    fig.curve(Math.log, { cls: 'curve', from: 0.12 });
+    fig.line([1, E], [2, 2 * E], { cls: 'accent', extend: true });
+    fig.line([E, 1], [E + 1, 1 + 1 / E], { cls: 'accent', extend: true });
+    fig.point([1, E], { cls: 'accent', label: '(1, e)', dx: 8, dy: -6 });
+    fig.point([E, 1], { cls: 'accent', label: '(e, 1)', dx: 4, dy: 18 });
+    fig.text([1.9, 3.2], 'y = eˣ', { cls: 'label' });
+    fig.text([3.1, 1.55], 'y = ln x', { cls: 'label' });
+  });
+});
+</script>
 </body>
 </html>
