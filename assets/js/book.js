@@ -80,7 +80,24 @@
       supplementContents: '이 보충의 차례',
       toTop: '맨 위로',
       headingLink: '이 소제목의 주소',
-      courseProgress: '본문이 있는 장 {total}개 가운데 {read}개를 읽었습니다.'
+      courseProgress: '본문이 있는 장 {total}개 가운데 {read}개를 읽었습니다.',
+      search: '찾기',
+      searchTitle: '책에서 찾기',
+      searchShortcut: '찾기 (/ 또는 {key})',
+      searchPlaceholder: '장 번호, 제목, 질문, 본문의 낱말',
+      searchHint: '띄어쓰기와 대소문자는 가리지 않습니다. 낱말을 띄어 여러 개 쓰면 모두 들어 있는 곳을 찾습니다.',
+      searchClose: '찾기 닫기',
+      searchResults: '찾은 것',
+      searchPages: '장과 보충',
+      searchBody: '본문',
+      searchCount: '장과 보충 {pages}개, 본문 {places}곳',
+      searchNone: '찾은 것이 없습니다.',
+      searchMore: '본문은 앞의 {shown}곳만 보입니다. 낱말을 더 쓰면 좁혀집니다.',
+      searchLoading: '본문을 불러오는 중입니다. 그동안은 장 번호, 제목, 질문만 찾습니다.',
+      searchLocal: '이 사본에서는 장 번호, 제목, 질문만 찾습니다. 본문까지 찾으려면 공개 사이트에서 찾으세요.',
+      searchFailed: '본문을 불러오지 못해 장 번호, 제목, 질문만 찾습니다.',
+      searchNoIndex: '색인을 읽지 못해 찾을 수 없습니다.',
+      chapterNumber: /^(\d{1,3})\s*장?$/
     },
     en: {
       book: 'Math as Language',
@@ -122,7 +139,24 @@
       supplementContents: 'In this supplement',
       toTop: 'Back to top',
       headingLink: 'Link to this section',
-      courseProgress: '{read} of {total} written chapters read.'
+      courseProgress: '{read} of {total} written chapters read.',
+      search: 'Search',
+      searchTitle: 'Search the book',
+      searchShortcut: 'Search (/ or {key})',
+      searchPlaceholder: 'Chapter number, title, question or words',
+      searchHint: 'Capital letters and spacing do not matter. With several words, you get the places that have all of them.',
+      searchClose: 'Close search',
+      searchResults: 'Results',
+      searchPages: 'Chapters and supplements',
+      searchBody: 'In the text',
+      searchCount: 'Chapters and supplements: {pages}. Places in the text: {places}.',
+      searchNone: 'No results.',
+      searchMore: 'Showing the first {shown} places in the text. Add words to narrow it down.',
+      searchLoading: 'Loading the text. Until then, only chapter numbers, titles and questions are searched.',
+      searchLocal: 'This copy searches only chapter numbers, titles and questions. Use the public site to search the text too.',
+      searchFailed: 'Could not load the text, so only chapter numbers, titles and questions are searched.',
+      searchNoIndex: 'Could not load the index, so search does not work here.',
+      chapterNumber: /^(?:chapter|ch\.?)?\s*(\d{1,3})$/
     }
   }[LANG];
   var STATUS_LABEL = TEXT.status;
@@ -644,6 +678,457 @@
     };
   }
 
+  /* ---------- 찾기 ---------- */
+
+  var SEARCH_ICON = 'M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Zm5-2 4.5 4.5';
+  var PAGE_LIMIT = 12;
+  var PLACE_LIMIT = 30;
+  var SNIPPET_MAX = 180;
+  var INLINE_MATH = /\$[^$]*\$/g;
+  var SENTENCE_END = /[.?!。][”"'’)\]]*(?=\s|$)/g;
+
+  /* 찾을 때 견주는 꼴. 수식($...$)은 글자 하나(\u0001)로 줄이고, 띄어쓰기를 지우고, 소문자로 쓴다.
+   * 그래서 띄어쓰기와 대소문자는 결과를 바꾸지 않고, 수식 안의 글자나 수식을 가로지르는 말은 맞지 않는다. */
+  function foldText(text) {
+    return text.normalize('NFC').replace(INLINE_MATH, '\u0001').replace(/\s+/g, '').toLowerCase();
+  }
+
+  /* 찾는 말을 띄어 쓴 낱말로 나눈다. 결과는 낱말이 모두 들어 있는 곳이다. */
+  function searchTerms(query) {
+    return query.normalize('NFC').toLowerCase().split(/\s+/).map(function (term) {
+      return term.replace(/[$\u0001]/g, '');
+    }).filter(Boolean);
+  }
+
+  function mathSpans(text) {
+    var spans = [], m;
+    INLINE_MATH.lastIndex = 0;
+    while ((m = INLINE_MATH.exec(text))) spans.push([m.index, m.index + m[0].length]);
+    return spans;
+  }
+
+  /* text에서 낱말이 맞는 자리 [시작, 끝)들. foldText와 같은 꼴로 견주고, 그 꼴의 글자마다 text의 자리를 적어 되돌린다. */
+  function matchRanges(text, terms) {
+    var math = mathSpans(text);
+    var folded = '', at = [], k = 0;
+    for (var i = 0; i < text.length; i++) {
+      if (k < math.length && i === math[k][0]) {
+        folded += '\u0001';
+        at.push(i);
+        i = math[k][1] - 1;
+        k++;
+        continue;
+      }
+      if (/\s/.test(text[i])) continue;
+      var low = text[i].toLowerCase();
+      for (var j = 0; j < low.length; j++) { folded += low[j]; at.push(i); }
+    }
+    var ranges = [];
+    terms.forEach(function (term) {
+      for (var from = 0, n; (n = folded.indexOf(term, from)) >= 0; from = n + term.length) {
+        ranges.push([at[n], at[n + term.length - 1] + 1]);
+      }
+    });
+    ranges.sort(function (a, b) { return a[0] - b[0]; });
+    var merged = [];
+    ranges.forEach(function (r) {
+      var last = merged[merged.length - 1];
+      if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]);
+      else merged.push(r);
+    });
+    return { ranges: merged, math: math };
+  }
+
+  /* el에 text를 넣고 맞는 자리를 <mark>로 둘러싼 뒤 수식을 그린다. 맞는 자리는 수식 가운데에서 시작하거나 끝나지 않는다. */
+  function fillMarked(el, text, ranges) {
+    var pos = 0;
+    ranges.forEach(function (r) {
+      if (r[0] > pos) el.appendChild(document.createTextNode(text.slice(pos, r[0])));
+      el.appendChild(h('mark', { text: text.slice(r[0], r[1]) }));
+      pos = r[1];
+    });
+    if (pos < text.length) el.appendChild(document.createTextNode(text.slice(pos)));
+    if (text.indexOf('$') >= 0 && window.renderMathInElement) {
+      window.renderMathInElement(el, {
+        delimiters: [{ left: '$', right: '$', display: false }], macros: MACROS, throwOnError: false
+      });
+    }
+    return el;
+  }
+
+  function marked(attrs, text, terms) {
+    return fillMarked(h('span', attrs), text, matchRanges(text, terms).ranges);
+  }
+
+  /* 단위(문단, 목록 항목 등) 하나에서 처음 맞는 곳이 든 문장을 고른다. 그 문장이 짧으면 앞 문장을 붙이고, 길면 맞는 곳
+   * 앞뒤만 남긴다. 수식은 자르지 않고, '…'는 문장 가운데를 자른 쪽에만 붙인다. */
+  function snippet(block, terms) {
+    var found = matchRanges(block, terms);
+    var math = found.math;
+    var first = found.ranges.length ? found.ranges[0][0] : 0;
+    function inMath(i) { return math.some(function (s) { return i > s[0] && i < s[1]; }); }
+    var start = 0, end = block.length, m;
+    SENTENCE_END.lastIndex = 0;
+    while ((m = SENTENCE_END.exec(block))) {
+      if (inMath(m.index)) continue;
+      var cut = m.index + m[0].length;
+      if (cut <= first) start = cut;
+      else { end = cut; break; }
+    }
+    if (end - start < 70 && start > 0) {
+      var before = 0;
+      SENTENCE_END.lastIndex = 0;
+      while ((m = SENTENCE_END.exec(block)) && m.index + m[0].length < start) {
+        if (!inMath(m.index)) before = m.index + m[0].length;
+      }
+      if (end - before <= SNIPPET_MAX) start = before;
+    }
+    while (start < end && /\s/.test(block[start])) start++;
+    var sentenceStart = start, sentenceEnd = end;
+    if (end - start > SNIPPET_MAX) {
+      var from = Math.max(start, first - 60);
+      // 영어에서 낱말 가운데를 자르지 않도록 다음 띄어쓰기까지 민다.
+      var space = block.slice(from, first).search(/\s/);
+      if (from > start && space >= 0) from += space + 1;
+      start = from;
+      end = Math.min(end, start + SNIPPET_MAX);
+      var back = block.slice(first, end).search(/\s\S*$/);
+      if (end < block.length && back > 0) end = first + back;
+    }
+    math.forEach(function (s) {
+      if (start > s[0] && start < s[1]) start = s[0];
+      if (end > s[0] && end < s[1]) end = s[1];
+    });
+    while (start < end && /\s/.test(block[start])) start++;
+    var lead = start > sentenceStart ? '…' : '', tail = end < sentenceEnd ? '…' : '';
+    var ranges = found.ranges.filter(function (r) { return r[1] > start && r[0] < end; }).map(function (r) {
+      return [Math.max(r[0], start) - start + lead.length, Math.min(r[1], end) - start + lead.length];
+    });
+    return fillMarked(h('span', { class: 'search-result-text' }), lead + block.slice(start, end).trimEnd() + tail, ranges);
+  }
+
+  /* 낱말이 가장 잘 맞는 단위. 낱말을 이은 말이 그대로 든 단위, 낱말이 모두 든 단위, 가장 많이 든 단위 순으로 고른다. */
+  function bestBlock(place, terms) {
+    var joined = terms.join('');
+    var best = 0, bestScore = -1;
+    place.folds.forEach(function (f, i) {
+      var score = f.indexOf(joined) >= 0 ? terms.length + 1
+        : terms.filter(function (t) { return f.indexOf(t) >= 0; }).length;
+      if (score > bestScore) { best = i; bestScore = score; }
+    });
+    return place.blocks[best] || '';
+  }
+
+  function buildSearch() {
+    var input = h('input', {
+      type: 'text', class: 'search-input', id: 'book-search-input', role: 'combobox', autocomplete: 'off',
+      autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search', placeholder: TEXT.searchPlaceholder,
+      'aria-labelledby': 'book-search-title', 'aria-describedby': 'book-search-hint', 'aria-autocomplete': 'list',
+      'aria-expanded': 'false', 'aria-controls': 'book-search-results'
+    });
+    var close = h('button', { type: 'button', class: 'search-close', 'aria-label': TEXT.searchClose }, [
+      icon('m6 6 12 12M18 6 6 18', 'control-icon')
+    ]);
+    var hint = h('p', { class: 'search-hint', id: 'book-search-hint', text: TEXT.searchHint });
+    var status = h('p', { class: 'search-status', role: 'status' });
+    var results = h('div', { class: 'search-results', id: 'book-search-results', role: 'listbox', 'aria-label': TEXT.searchResults });
+    var note = h('p', { class: 'search-note', hidden: '' });
+    var body = h('div', { class: 'search-body' }, [hint, status, results, note]);
+    var dialog = h('dialog', { class: 'search-dialog', 'aria-labelledby': 'book-search-title' }, [
+      h('div', { class: 'search-box' }, [
+        h('div', { class: 'search-head' }, [
+          h('h2', { class: 'visually-hidden', id: 'book-search-title', text: TEXT.searchTitle }),
+          icon(SEARCH_ICON, 'control-icon'), input, close
+        ]),
+        body
+      ])
+    ]);
+    document.body.appendChild(dialog);
+    var toggle = h('button', {
+      type: 'button', class: 'search-toggle', 'aria-haspopup': 'dialog',
+      title: TEXT.searchShortcut.replace('{key}', /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl+K'),
+      'aria-expanded': 'false', 'aria-keyshortcuts': '/ Control+K Meta+K'
+    }, [icon(SEARCH_ICON, 'control-icon'), h('span', { class: 'search-text', text: TEXT.search })]);
+
+    // 찾을 거리: 색인의 페이지(번호, 제목, 질문)와, 공개본에만 있는 본문(data/search.json).
+    var pages = null, places = null, placesState = 'idle', prepared = null;
+    var options = [], active = -1, timer = 0, opener = null;
+
+    function prepare() {
+      if (prepared) return prepared;
+      prepared = Promise.all([loadIndex(), mapNodes()]).then(function (r) {
+        var data = r[1].catalog(r[0]);
+        function where(page) {
+          var parent = page.kind === 'supplement' ? data.byId.get(page.parent) : null;
+          return { number: data.numbers.get(page.id) || null, order: (parent || page).order + (parent ? .5 : 0) };
+        }
+        pages = r[0].pages.map(function (page) {
+          var w = where(page);
+          return { page: page, number: w.number, order: w.order, title: foldText(page.title), summary: foldText(page.summary) };
+        });
+        var meta = document.querySelector('meta[name="search-data"]');
+        if (!meta) {
+          placesState = 'local';
+          return;
+        }
+        placesState = 'loading';
+        fetch(HOME + meta.content).then(function (res) {
+          if (!res.ok) throw new Error(meta.content + ': HTTP ' + res.status);
+          return res.json();
+        }).then(function (json) {
+          var list = [];
+          json.pages.forEach(function (item) {
+            var page = data.byId.get(item.id);
+            if (!page) return;
+            var w = where(page);
+            item.sections.forEach(function (s, i) {
+              var blocks = s[2] ? s[2].split('\n') : [];
+              var folds = blocks.map(foldText);
+              list.push({
+                page: page, number: w.number, order: w.order + i / 1000, id: s[0], heading: s[1],
+                headingFold: foldText(s[1]), blocks: blocks, folds: folds, fold: folds.join('\n')
+              });
+            });
+          });
+          places = list;
+          placesState = 'ready';
+        }).catch(function (err) {
+          placesState = 'failed';
+          console.warn('찾기에 쓸 본문을 불러오지 못했습니다.', err);
+        }).then(render);
+      }).catch(function (err) {
+        pages = false;
+        console.warn('찾기에 쓸 색인을 읽지 못했습니다.', err);
+      }).then(render);
+      return prepared;
+    }
+
+    function findPages(terms, query) {
+      var joined = terms.join('');
+      var number = TEXT.chapterNumber.exec(query.trim().toLowerCase());
+      number = number ? Number(number[1]) : null;
+      var hits = [];
+      pages.forEach(function (p) {
+        function all(f) { return terms.every(function (t) { return f.indexOf(t) >= 0; }); }
+        var score = 0;
+        if (number !== null && p.number === number) score = 100;
+        else if (all(p.title)) score = p.title.indexOf(joined) === 0 ? 60 : p.title.indexOf(joined) > 0 ? 50 : 40;
+        else if (all(p.summary)) score = p.summary.indexOf(joined) >= 0 ? 20 : 15;
+        else if (terms.every(function (t) { return p.title.indexOf(t) >= 0 || p.summary.indexOf(t) >= 0; })) score = 10;
+        if (score) hits.push({ item: p, score: score + (p.page.status === 'planned' ? 0 : 1) });
+      });
+      hits.sort(function (a, b) { return b.score - a.score || a.item.order - b.item.order; });
+      return hits.map(function (x) { return x.item; });
+    }
+
+    /* 본문의 절. 소제목에 맞는 절, 이은 말이 그대로 든 절, 낱말이 흩어져 든 절 순으로 놓는다.
+     * 제목에 낱말이 든 장의 절을 조금 앞에 두고, 같은 자리에서는 이은 말이 여러 번 나오는 절을 앞에 둔다. */
+    function findPlaces(terms) {
+      var joined = terms.join('');
+      var titles = new Map(pages.map(function (p) { return [p.page.id, p.title]; }));
+      var hits = [];
+      places.forEach(function (s) {
+        if (!terms.every(function (t) { return s.fold.indexOf(t) >= 0 || s.headingFold.indexOf(t) >= 0; })) return;
+        var score = s.headingFold.indexOf(joined) >= 0 ? 30
+          : terms.every(function (t) { return s.headingFold.indexOf(t) >= 0; }) ? 20
+            : s.fold.indexOf(joined) >= 0 ? 10 : 1;
+        var title = titles.get(s.page.id) || '';
+        if (terms.every(function (t) { return title.indexOf(t) >= 0; })) score += 5;
+        score += Math.min(9, s.fold.split(joined).length - 1) / 10;
+        hits.push({ item: s, score: score });
+      });
+      hits.sort(function (a, b) { return b.score - a.score || a.item.order - b.item.order; });
+      return hits.map(function (x) { return x.item; });
+    }
+
+    function option(href, children) {
+      var el = h('div', { class: 'search-option', role: 'option', id: 'book-search-option-' + options.length, 'aria-selected': 'false' }, [
+        h('a', { class: 'search-result', href: href, tabindex: '-1' }, children)
+      ]);
+      options.push(el);
+      return el;
+    }
+
+    function pageOption(p, terms) {
+      return option(pageUrl(p.page), [
+        h('span', { class: 'search-result-head' }, [
+          p.page.kind === 'supplement'
+            ? h('span', { class: 'search-result-kind', text: TEXT.supplement })
+            : h('span', { class: 'search-result-number', text: String(p.number) }),
+          marked({ class: 'search-result-title' }, p.page.title, terms),
+          p.page.status === 'planned' ? h('span', { class: 'search-result-label', text: STATUS_LABEL.planned }) : null
+        ]),
+        marked({ class: 'search-result-text' }, p.page.summary, terms)
+      ]);
+    }
+
+    function placeOption(s, terms) {
+      return option(pageUrl(s.page) + (s.id ? '#' + encodeURIComponent(s.id) : ''), [
+        h('span', { class: 'search-result-where' }, [
+          s.page.kind === 'supplement'
+            ? h('span', { class: 'search-result-kind', text: TEXT.supplement })
+            : h('span', { class: 'search-result-number', text: String(s.number) }),
+          h('span', { class: 'search-result-page', text: s.page.title })
+        ]),
+        s.heading ? marked({ class: 'search-result-title' }, s.heading, terms) : null,
+        s.blocks.length ? snippet(bestBlock(s, terms), terms) : null
+      ]);
+    }
+
+    function group(name, items) {
+      return h('div', { class: 'search-group', role: 'group', 'aria-label': name }, [
+        h('p', { class: 'search-group-label', 'aria-hidden': 'true', text: name })
+      ].concat(items));
+    }
+
+    function setActive(i, scroll) {
+      if (options[active]) options[active].setAttribute('aria-selected', 'false');
+      active = options[i] ? i : -1;
+      if (active < 0) {
+        input.removeAttribute('aria-activedescendant');
+        return;
+      }
+      options[active].setAttribute('aria-selected', 'true');
+      input.setAttribute('aria-activedescendant', options[active].id);
+      if (scroll !== false) options[active].scrollIntoView({ block: 'nearest' });
+    }
+
+    function render() {
+      clearTimeout(timer);
+      timer = 0;
+      var query = input.value;
+      var terms = searchTerms(query);
+      options = [];
+      active = -1;
+      input.removeAttribute('aria-activedescendant');
+      results.replaceChildren();
+      hint.hidden = Boolean(terms.length);
+      var noteText = { loading: TEXT.searchLoading, local: TEXT.searchLocal, failed: TEXT.searchFailed }[placesState];
+      note.textContent = noteText || '';
+      note.hidden = !noteText;
+      if (pages === false) {
+        status.textContent = TEXT.searchNoIndex;
+        note.hidden = true;
+        return;
+      }
+      if (!pages || !terms.length) {
+        status.textContent = '';
+        input.setAttribute('aria-expanded', 'false');
+        return;
+      }
+      var foundPages = findPages(terms, query);
+      var foundPlaces = places ? findPlaces(terms) : [];
+      if (foundPages.length) {
+        results.appendChild(group(TEXT.searchPages, foundPages.slice(0, PAGE_LIMIT).map(function (p) { return pageOption(p, terms); })));
+      }
+      if (foundPlaces.length) {
+        results.appendChild(group(TEXT.searchBody, foundPlaces.slice(0, PLACE_LIMIT).map(function (s) { return placeOption(s, terms); })));
+        if (foundPlaces.length > PLACE_LIMIT) {
+          results.appendChild(h('p', { class: 'search-more', text: TEXT.searchMore.replace('{shown}', PLACE_LIMIT) }));
+        }
+      }
+      status.textContent = options.length
+        ? TEXT.searchCount.replace('{pages}', foundPages.length).replace('{places}', foundPlaces.length)
+        : TEXT.searchNone;
+      input.setAttribute('aria-expanded', String(options.length > 0));
+      body.scrollTop = 0;
+    }
+
+    function open() {
+      if (dialog.open) return;
+      opener = document.activeElement;
+      dialog.showModal();
+      document.documentElement.setAttribute('data-search-open', '');
+      toggle.setAttribute('aria-expanded', 'true');
+      input.focus();
+      input.select();
+      render();
+      prepare();
+    }
+
+    function closeSearch(restoreFocus) {
+      if (!dialog.open) return;
+      dialog.close();
+      document.documentElement.removeAttribute('data-search-open');
+      toggle.setAttribute('aria-expanded', 'false');
+      if (!restoreFocus) return;
+      var back = opener && opener !== document.body && opener.isConnected && opener.getClientRects().length ? opener : toggle;
+      back.focus({ preventScroll: true });
+    }
+
+    /* 결과를 연다. 같은 페이지의 절이면 창만 닫고 그 절로 옮긴다. */
+    function go(link) {
+      var url = new URL(link.href);
+      closeSearch(false);
+      if (url.href.split('#')[0] !== location.href.split('#')[0]) {
+        location.href = url.href;
+        return;
+      }
+      if (!url.hash) window.scrollTo(0, 0);
+      else if (url.hash === location.hash) {
+        var target = document.getElementById(decodeURIComponent(url.hash.slice(1)));
+        if (target) target.scrollIntoView();
+      } else location.hash = url.hash;
+    }
+
+    toggle.addEventListener('click', open);
+    close.addEventListener('click', function () { closeSearch(true); });
+    input.addEventListener('input', function () {
+      clearTimeout(timer);
+      timer = setTimeout(render, 60);
+    });
+    input.addEventListener('keydown', function (e) {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!options.length) return;
+        var step = e.key === 'ArrowDown' ? 1 : -1;
+        setActive(active < 0 ? (step > 0 ? 0 : options.length - 1) : (active + step + options.length) % options.length);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (timer) render();
+        var chosen = options[active] || options[0];
+        if (chosen) go(chosen.querySelector('a'));
+      }
+    });
+    results.addEventListener('click', function (e) {
+      var link = e.target.closest('a.search-result');
+      if (!link || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      go(link);
+    });
+    results.addEventListener('mousemove', function (e) {
+      var opt = e.target.closest('.search-option');
+      if (opt && options.indexOf(opt) !== active) setActive(options.indexOf(opt), false);
+    });
+    dialog.addEventListener('cancel', function (e) {
+      e.preventDefault();
+      closeSearch(true);
+    });
+    dialog.addEventListener('click', function (e) {
+      if (e.target === dialog) closeSearch(true);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.defaultPrevented || e.isComposing || e.altKey) return;
+      var slash = e.key === '/' && !e.ctrlKey && !e.metaKey;
+      var shortcut = (e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey) && !e.shiftKey;
+      if (!slash && !shortcut) return;
+      if (dialog.open) {
+        if (shortcut) {
+          e.preventDefault();
+          input.select();
+        }
+        return;
+      }
+      // 글을 쓰는 칸과 다른 창(휴대폰의 차례 창 등)이 열려 있을 때는 '/'를 그대로 둔다.
+      if (slash && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) return;
+      if (document.querySelector('dialog[open]')) return;
+      e.preventDefault();
+      open();
+    });
+    return toggle;
+  }
+
   /* 지금 페이지의 다른 언어판 주소. */
   function otherLanguageUrl() {
     return ROOT + (LANG === 'en' ? PATH.slice(EDITION.length) : 'en/' + PATH);
@@ -656,6 +1141,7 @@
     var bar = h('header', { class: 'topbar' }, [
       h('div', { class: 'topbar-start' }, [contentsToggle, h('a', { class: 'brand', href: HOME + 'index.html', text: TEXT.book })]),
       h('nav', { class: 'topnav', 'aria-label': TEXT.nav }, [
+        buildSearch(),
         h('a', { href: HOME + 'map.html', text: TEXT.map }),
         buildSettings(),
         h('a', { class: 'lang-switch', href: otherLanguageUrl(), hreflang: TEXT.other.lang, lang: TEXT.other.lang, text: TEXT.other.label })
