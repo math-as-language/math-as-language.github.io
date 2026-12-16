@@ -13,7 +13,6 @@
   /* 화면에 보이는 글자. 영어판(<html lang="en">)은 en을 쓴다. */
   var TEXT = {
     ko: {
-      reader: { read: '읽음', current: '읽는 중', open: '지금 읽을 수 있음', later: '먼저 읽을 장이 남음', planned: '준비 중' },
       all: '전체',
       pickHint: '장을 누르면 그 장에 이르는 길과 그 장이 여는 장을 보여 줍니다.',
       clear: '선택 풀기',
@@ -38,7 +37,6 @@
       failed: '지도를 그리지 못했습니다. 이 폴더에서 로컬 서버를 띄워 여세요: uv run python -m http.server -d site 8000'
     },
     en: {
-      reader: { read: 'Read', current: 'Reading', open: 'Ready to read', later: 'Read earlier chapters first', planned: 'In preparation' },
       all: 'All',
       pickHint: 'Tap a chapter to see the path that leads to it and the chapters it opens up.',
       clear: 'Clear selection',
@@ -65,7 +63,7 @@
       failed: 'Could not draw the map. Open the site through a local server: uv run python -m http.server -d site 8000'
     }
   }[Book.lang];
-  var READER_LABEL = TEXT.reader;
+  var READER_LABEL = Book.readerLabel;
   var READER_ORDER = ['read', 'current', 'open', 'later', 'planned'];
   var AUTHOR_ORDER = ['planned', 'draft', 'review', 'verified', 'published'];
 
