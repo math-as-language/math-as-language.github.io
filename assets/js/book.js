@@ -1,7 +1,7 @@
 /* 모든 페이지가 공유하는 스크립트.
  * - 읽기 설정(화면 밝기, 본문 글꼴, 글자 크기)을 적용한다.
  * - 글꼴과 KaTeX를 고정된 버전으로 불러와 $...$, $$...$$ 수식을 렌더링한다.
- * - data/index.json을 읽어 차례, 선행 장 목록, 이전/다음 장 이동을 만든다.
+ * - data/index.json을 읽어 차례, 선행 장 목록, 장 끝의 지도와 이전/다음 장 이동을 만든다.
  * - 읽은 장을 localStorage에 기록한다.
  * - 같은 페이지의 다른 언어판(한국어판 site/, 영어판 site/en/)으로 가는 링크를 단다. 두 판은 파일 이름이 같다.
  * <head>에서 defer 없이 불러야 한다. 화면이 그려지기 전에 밝기 설정을 적용하기 위해서다.
@@ -69,11 +69,13 @@
       marked: '읽음으로 표시했습니다 (누르면 취소)',
       mark: '여기까지 읽었습니다',
       goNext: '다음에 갈 곳',
+      following: '이 장이 여는 장',
+      noBefore: '없습니다. 이 장부터 읽어도 됩니다.',
+      noAfter: '아직 없습니다.',
       backToChapter: '본문으로 돌아가기',
       prevChapter: '이전 장',
       nextChapter: '다음 장',
-      wholeBook: '전체 보기',
-      whereAmI: '지도에서 내 위치 보기'
+      fullMap: '지도 전체에서 보기'
     },
     en: {
       book: 'Math as Language',
@@ -104,11 +106,13 @@
       marked: 'Marked as read (tap to undo)',
       mark: 'I have read this far',
       goNext: 'Where to go next',
+      following: 'Chapters this one opens',
+      noBefore: 'None. You can start here.',
+      noAfter: 'None yet.',
       backToChapter: 'Back to the chapter',
       prevChapter: 'Previous chapter',
       nextChapter: 'Next chapter',
-      wholeBook: 'Whole book',
-      whereAmI: 'See where you are on the map'
+      fullMap: 'See it on the full map'
     }
   }[LANG];
   var STATUS_LABEL = TEXT.status;
@@ -176,8 +180,10 @@
     return new Promise(function (resolve, reject) {
       var s = document.createElement('script');
       s.src = src;
-      s.integrity = integrity;
-      s.crossOrigin = 'anonymous';
+      if (integrity) {
+        s.integrity = integrity;
+        s.crossOrigin = 'anonymous';
+      }
       s.onload = resolve;
       s.onerror = function () { reject(new Error('불러오지 못함: ' + src)); };
       document.head.appendChild(s);
@@ -629,48 +635,246 @@
       head.appendChild(box);
     }
 
-    if (page.status === 'planned') return;
-
     var foot = h('footer', { class: 'chapter-foot' });
-    var readBtn = h('button', { type: 'button', class: 'read-toggle' });
-    function paint() {
-      var isRead = Boolean(getProgress().read[page.id]);
-      readBtn.textContent = isRead ? TEXT.marked : TEXT.mark;
-      readBtn.setAttribute('aria-pressed', String(isRead));
-    }
-    readBtn.addEventListener('click', function () {
-      setRead(page.id, !getProgress().read[page.id]);
+    var footMap = null;
+    if (page.status !== 'planned') {
+      var readBtn = h('button', { type: 'button', class: 'read-toggle' });
+      var paint = function () {
+        var isRead = Boolean(getProgress().read[page.id]);
+        readBtn.textContent = isRead ? TEXT.marked : TEXT.mark;
+        readBtn.setAttribute('aria-pressed', String(isRead));
+      };
+      readBtn.addEventListener('click', function () {
+        setRead(page.id, !getProgress().read[page.id]);
+        paint();
+        if (footMap) footMap.refresh();
+      });
       paint();
-    });
-    paint();
-    foot.appendChild(readBtn);
-
-    var links = h('nav', { class: 'foot-links', 'aria-label': TEXT.goNext });
-    if (page.kind === 'supplement') {
-      links.appendChild(footLink(TEXT.backToChapter, byId[page.parent]));
-    } else {
-      var chapters = index.pages.filter(function (p) { return p.kind === 'chapter'; });
-      var i = chapters.map(function (p) { return p.id; }).indexOf(page.id);
-      if (i > 0) links.appendChild(footLink(TEXT.prevChapter, chapters[i - 1]));
-      if (i < chapters.length - 1) links.appendChild(footLink(TEXT.nextChapter, chapters[i + 1]));
-      page.supplements.forEach(function (id) { links.appendChild(footLink(TEXT.supplement, byId[id])); });
+      foot.appendChild(readBtn);
+      if (page.kind === 'chapter') setCurrent(page.id);
     }
-    links.appendChild(h('a', { class: 'foot-link', href: HOME + 'map.html' }, [
-      h('span', { class: 'foot-kind', text: TEXT.wholeBook }),
-      h('span', { class: 'foot-title', text: TEXT.whereAmI })
-    ]));
-    foot.appendChild(links);
-    article.appendChild(foot);
 
-    if (page.kind === 'chapter') setCurrent(page.id);
+    var center = page.kind === 'supplement' ? byId[page.parent] : page;
+    var mapHost = h('div', { class: 'foot-map' });
+    foot.appendChild(h('nav', { class: 'foot-nav', 'aria-label': TEXT.goNext }, [mapHost, footLine(index, page, center)]));
+    article.appendChild(foot);
+    mapNodes().then(function (nodes) {
+      footMap = drawFootMap(nodes, index, page, center, mapHost);
+    }).catch(function (err) {
+      console.warn('장 끝의 지도를 그리지 못했습니다.', err);
+    });
   }
 
-  function footLink(kind, page) {
-    var planned = page.status === 'planned';
-    return h('a', { class: 'foot-link' + (planned ? ' is-planned' : ''), href: pageUrl(page) }, [
-      h('span', { class: 'foot-kind', text: kind + (planned ? ' · ' + STATUS_LABEL.planned : '') }),
-      h('span', { class: 'foot-title', text: page.title })
-    ]);
+  /* 장 칸과 안내 창(map-nodes.js). 지도 페이지는 이 파일을 직접 불러 둔다. */
+  function mapNodes() {
+    if (window.Book.mapNodes) return Promise.resolve(window.Book.mapNodes);
+    return loadScript(ROOT + 'assets/js/map-nodes.js').then(function () { return window.Book.mapNodes; });
+  }
+
+  /* 제목에서 쌍점 앞부분. "거듭제곱: 같은 수를 거듭 곱하는 말"이면 "거듭제곱". */
+  function shortTitle(page) {
+    return page.title.split(':')[0];
+  }
+
+  /* 지도 아래의 한 줄: 차례 순서의 이전 장과 다음 장, 지도 전체로 가는 링크. */
+  function footLine(index, page, center) {
+    var chapters = index.pages.filter(function (p) { return p.kind === 'chapter'; });
+    chapters.sort(function (a, b) { return a.order - b.order; });
+    function link(kind, target, side) {
+      var planned = target.status === 'planned';
+      return h('a', { class: 'foot-line-link is-' + side + (planned ? ' is-planned' : ''), href: pageUrl(target), title: target.title }, [
+        side === 'prev' ? h('span', { class: 'foot-line-arrow', 'aria-hidden': 'true', text: '←' }) : null,
+        h('span', { class: 'foot-line-kind', text: kind }),
+        h('span', { class: 'foot-line-title', text: (chapters.indexOf(target) + 1) + ' ' + shortTitle(target) }),
+        planned ? statusMark('planned') : null,
+        planned ? h('span', { class: 'visually-hidden', text: STATUS_LABEL.planned }) : null,
+        side === 'next' ? h('span', { class: 'foot-line-arrow', 'aria-hidden': 'true', text: '→' }) : null
+      ]);
+    }
+    var items = [];
+    if (page.kind === 'supplement') {
+      items.push(link(TEXT.backToChapter, center, 'prev'));
+    } else {
+      var i = chapters.indexOf(page);
+      if (i > 0) items.push(link(TEXT.prevChapter, chapters[i - 1], 'prev'));
+      if (i < chapters.length - 1) items.push(link(TEXT.nextChapter, chapters[i + 1], 'next'));
+    }
+    items.push(h('a', { class: 'foot-line-link is-map', href: HOME + 'map.html#' + encodeURIComponent(center.id), text: TEXT.fullMap }));
+    return h('p', { class: 'foot-line' }, items);
+  }
+
+  /* 장 끝의 지도. 가운데에 지금 장, 한쪽에 먼저 읽으면 좋은 장, 다른 쪽에 이 장이 여는 장을 두고 화살표로 잇는다.
+   * 넓은 화면에서는 세 부분을 나란히, 좁은 화면에서는 위에서 아래로 놓는다(book.css). */
+  function drawFootMap(nodes, index, page, center, host) {
+    var SVG = 'http://www.w3.org/2000/svg';
+    var data = nodes.catalog(index);
+    var popup = nodes.popup(data);
+    var states = readerStates(index);
+    var all = [];
+
+    function rank(p) { return p.kind === 'supplement' ? data.byId.get(p.parent).order + 0.5 : p.order; }
+    function pagesOf(ids) {
+      return ids.filter(function (id) { return data.byId.has(id); })
+        .map(function (id) { return data.byId.get(id); })
+        .sort(function (a, b) { return rank(a) - rank(b); });
+    }
+    function node(p) {
+      var link = nodes.chapterLink(data, p, states[p.id], '');
+      if (p === page) {
+        // 지금 읽는 페이지는 링크가 아니라 표시다.
+        link.removeAttribute('href');
+        link.removeAttribute('aria-describedby');
+        link.setAttribute('aria-current', 'page');
+        link.classList.add('is-here');
+      }
+      all.push(link);
+      return link;
+    }
+    function side(kind, label, pages, empty) {
+      var id = 'foot-map-' + kind;
+      return h('div', { class: 'foot-map-side is-' + kind }, [
+        h('p', { class: 'foot-map-label', id: id }, [
+          h('span', { class: 'map-key-' + kind, 'aria-hidden': 'true' }), h('span', { text: label })
+        ]),
+        pages.length
+          ? h('ul', { class: 'foot-map-list', role: 'list', 'aria-labelledby': id }, pages.map(function (p) {
+            return h('li', {}, [node(p)]);
+          }))
+          : h('p', { class: 'foot-map-empty', text: empty })
+      ]);
+    }
+
+    var before = side('before', TEXT.readFirst, pagesOf(center.requires_pages), TEXT.noBefore);
+    var after = side('after', TEXT.following, pagesOf(data.following.get(center.id) || []), TEXT.noAfter);
+    var hub = node(center);
+    var supplements = pagesOf(center.supplements);
+    var middle = h('div', { class: 'foot-map-center' }, [hub, supplements.length
+      ? h('ul', { class: 'foot-map-supplements', role: 'list' }, supplements.map(function (p) { return h('li', {}, [node(p)]); }))
+      : null]);
+    var lines = document.createElementNS(SVG, 'svg');
+    lines.setAttribute('class', 'foot-map-lines');
+    lines.setAttribute('aria-hidden', 'true');
+    var grid = h('div', { class: 'foot-map-grid' }, [before, middle, after]);
+    grid.appendChild(lines);
+    host.appendChild(grid);
+
+    function svg(tag, attrs, parent) {
+      var el = document.createElementNS(SVG, tag);
+      Object.keys(attrs).forEach(function (key) { el.setAttribute(key, attrs[key]); });
+      parent.appendChild(el);
+      return el;
+    }
+    function drawLines() {
+      var box = grid.getBoundingClientRect();
+      lines.replaceChildren();
+      if (!box.width) return;
+      lines.setAttribute('width', box.width);
+      lines.setAttribute('height', box.height);
+      lines.setAttribute('viewBox', '0 0 ' + box.width + ' ' + box.height);
+      var defs = svg('defs', {}, lines);
+      ['before', 'after'].forEach(function (kind) {
+        var marker = svg('marker', {
+          id: 'foot-arrow-' + kind, class: 'foot-arrow is-' + kind, viewBox: '0 0 8 8', refX: 7, refY: 4,
+          markerWidth: 7, markerHeight: 7, markerUnits: 'userSpaceOnUse', orient: 'auto'
+        }, defs);
+        svg('path', { d: 'M1 1l5 3-5 3' }, marker);
+      });
+      function at(el) {
+        var r = el.getBoundingClientRect();
+        return {
+          left: r.left - box.left, right: r.right - box.left, top: r.top - box.top, bottom: r.bottom - box.top,
+          x: (r.left + r.right) / 2 - box.left, y: (r.top + r.bottom) / 2 - box.top
+        };
+      }
+      function line(kind, d, arrow) {
+        var attrs = { class: 'foot-map-line is-' + kind, d: d };
+        if (arrow) attrs['marker-end'] = 'url(#foot-arrow-' + kind + ')';
+        svg('path', attrs, lines);
+      }
+      var c = at(hub);
+      var befores = Array.from(before.querySelectorAll('.map-node'));
+      var afters = Array.from(after.querySelectorAll('.map-node'));
+      if (at(before).right <= c.left) {
+        // 나란히 놓였을 때: 장마다 짧은 가지를 세로줄 하나에 모아 지금 장으로 잇고, 지금 장에서 나온 세로줄을 여는 장마다 나눈다.
+        var r = 8;
+        var spine = (at(before).right + c.left) / 2;
+        befores.forEach(function (el) {
+          var p = at(el), dy = c.y - p.y, turn = Math.min(r, Math.abs(dy)) * Math.sign(dy);
+          line('before', 'M' + (p.right + 4) + ' ' + p.y + 'H' + (spine - Math.abs(turn)) +
+            'Q' + spine + ' ' + p.y + ' ' + spine + ' ' + (p.y + turn) + 'V' + c.y);
+        });
+        if (befores.length) line('before', 'M' + spine + ' ' + c.y + 'H' + (c.left - 3), true);
+        spine = (c.right + at(after).left) / 2;
+        if (afters.length) line('after', 'M' + (c.right + 3) + ' ' + c.y + 'H' + spine);
+        afters.forEach(function (el) {
+          var p = at(el), dy = p.y - c.y, turn = Math.min(r, Math.abs(dy)) * Math.sign(dy);
+          line('after', 'M' + spine + ' ' + c.y + 'V' + (p.y - turn) +
+            'Q' + spine + ' ' + p.y + ' ' + (spine + Math.abs(turn)) + ' ' + p.y + 'H' + (p.left - 4), true);
+        });
+      } else {
+        // 위에서 아래로 놓였을 때: 묶음 사이에 화살표 하나씩.
+        if (befores.length) line('before', 'M' + c.x + ' ' + (at(before).bottom + 6) + 'V' + (c.top - 4), true);
+        if (afters.length) line('after', 'M' + c.x + ' ' + (at(middle).bottom + 6) + 'V' + (at(after).top - 4), true);
+      }
+    }
+    var frame = 0;
+    function queueLines() {
+      if (!frame) frame = requestAnimationFrame(function () { frame = 0; drawLines(); });
+    }
+    new ResizeObserver(queueLines).observe(grid);
+    if (document.fonts) document.fonts.ready.then(queueLines);
+
+    // 마우스를 올리거나 키보드로 옮기면 안내 창을 띄운다. 휴대폰에서는 누르면 바로 열린다.
+    var shown = null, timer = 0;
+    function linkOf(target) {
+      var link = target instanceof Element ? target.closest('a.map-node[href]') : null;
+      return link && host.contains(link) ? link : null;
+    }
+    function show(link) {
+      clearTimeout(timer);
+      shown = link;
+      popup.show(link, data.byId.get(link.dataset.id), null);
+    }
+    function hide() {
+      clearTimeout(timer);
+      shown = null;
+      popup.hide();
+    }
+    function hideSoon() {
+      clearTimeout(timer);
+      // 장과 안내 창 사이의 작은 틈을 마우스로 건널 시간을 둔다.
+      timer = setTimeout(hide, 160);
+    }
+    host.addEventListener('pointerover', function (event) {
+      var link = linkOf(event.target);
+      if (link && event.pointerType !== 'touch' && link !== linkOf(event.relatedTarget)) show(link);
+    });
+    host.addEventListener('pointerout', function (event) {
+      var link = linkOf(event.target);
+      if (link && link !== linkOf(event.relatedTarget)) hideSoon();
+    });
+    popup.element.addEventListener('pointerenter', function () { clearTimeout(timer); });
+    popup.element.addEventListener('pointerleave', hideSoon);
+    host.addEventListener('focusin', function (event) {
+      var link = linkOf(event.target);
+      if (link && link.matches(':focus-visible')) show(link);
+    });
+    host.addEventListener('focusout', function (event) {
+      if (!linkOf(event.relatedTarget)) hide();
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape' || !shown || event.defaultPrevented || document.querySelector('dialog[open]')) return;
+      event.preventDefault();
+      hide();
+    });
+
+    return {
+      // 읽음을 바꾸면 이 장과 이어진 장의 상태가 바뀐다.
+      refresh: function () {
+        states = readerStates(index);
+        all.forEach(function (link) { nodes.setState(link, states[link.dataset.id]); });
+      }
+    };
   }
 
   function init() {
