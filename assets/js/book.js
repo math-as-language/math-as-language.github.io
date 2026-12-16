@@ -785,6 +785,22 @@
     return h('p', { class: 'foot-line' }, items);
   }
 
+  /* 이 장이 여는 장 가운데, 목록의 다른 장에서 길을 따라 닿는 장을 뺀 목록. */
+  function readableNext(data, id) {
+    var direct = data.following.get(id) || [];
+    var later = new Set();
+    var stack = [];
+    direct.forEach(function (x) { stack.push.apply(stack, data.following.get(x) || []); });
+    while (stack.length) {
+      var y = stack.pop();
+      if (!later.has(y)) {
+        later.add(y);
+        stack.push.apply(stack, data.following.get(y) || []);
+      }
+    }
+    return direct.filter(function (x) { return !later.has(x); });
+  }
+
   /* 장 끝의 지도. 가운데에 지금 장, 한쪽에 먼저 읽으면 좋은 장, 다른 쪽에 이 장이 여는 장을 두고 화살표로 잇는다.
    * 넓은 화면에서는 세 부분을 나란히, 좁은 화면에서는 위에서 아래로 놓는다(book.css). */
   function drawFootMap(nodes, index, page, center, host) {
@@ -827,7 +843,7 @@
     }
 
     var before = side('before', TEXT.readFirst, pagesOf(center.requires_pages), TEXT.noBefore);
-    var after = side('after', TEXT.following, pagesOf(data.following.get(center.id) || []), TEXT.noAfter);
+    var after = side('after', TEXT.following, pagesOf(readableNext(data, center.id)), TEXT.noAfter);
     var hub = node(center);
     var supplements = pagesOf(center.supplements);
     var middle = h('div', { class: 'foot-map-center' }, [hub, supplements.length

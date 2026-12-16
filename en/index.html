@@ -38,7 +38,7 @@
 
   <h2>The English edition</h2>
 
-  <p>The book is written in Korean first. English chapters come later. Each one will be rewritten for English readers from the same plan, not translated line by line. Until then, the <a href="map.html">map</a> shows every planned chapter and the question it will answer. The “한국어” link at the top of every page opens the Korean edition of the same page.</p>
+  <p>The book is written in Korean first. Each English chapter is rewritten for English readers from the same plan, not translated line by line. Chapters that are not in English yet are marked “In preparation” on the <a href="map.html">map</a>, which shows every planned chapter and the question it will answer. The “한국어” link at the top of every page opens the Korean edition of the same page.</p>
 
   <h2>How to read this book</h2>
 
@@ -50,7 +50,7 @@
 
   <p><b>There is a map.</b> The whole book is a graph that grows from a single root. The <a href="map.html">map</a> shows what to read before a chapter, and how far you have come. The chapters you have read are recorded in this browser.</p>
 
-  <p id="cover-status" class="planned-note">The Korean edition is being written course by course, starting with middle school. With 22 middle school chapters, 26 high school chapters, and 52 university chapters, it goes as far as an undergraduate math major.</p>
+  <p id="cover-status" class="planned-note">The book is being written course by course, starting with middle school, and it goes as far as an undergraduate math major.</p>
 
   <p><small>© 2026 Math as language. Anyone may share and adapt the text and figures for non-commercial purposes, with credit, and must share adapted versions under the same terms (<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>). The code is released under the MIT License.</small></p>
 
@@ -60,10 +60,15 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   Book.loadIndex().then(function (index) {
-    var written = index.pages.filter(function (p) { return p.kind === 'chapter' && p.status !== 'planned'; });
-    var planned = index.pages.filter(function (p) { return p.kind === 'chapter'; }).length;
-    document.getElementById('cover-status').textContent += ' Of the ' + planned + ' planned chapters, ' +
-      written.length + (written.length === 1 ? ' is' : ' are') + ' ready to read in English.';
+    var chapters = index.pages.filter(function (p) { return p.kind === 'chapter'; });
+    var written = chapters.filter(function (p) { return p.status !== 'planned'; });
+    var courses = index.courses.map(function (c) {
+      return chapters.filter(function (p) { return p.order >= c.first_order && p.order <= c.last_order; }).length +
+        ' ' + c.title.toLowerCase() + ' chapters';
+    });
+    document.getElementById('cover-status').textContent += ' The plan has ' + courses.slice(0, -1).join(', ') +
+      ' and ' + courses[courses.length - 1] + ', ' + chapters.length + ' in all. Of these, ' + written.length +
+      (written.length === 1 ? ' is' : ' are') + ' ready to read in English.';
 
     // 영어로 읽을 수 있는 장이 생기면, 마지막으로 펼친 장이나 지금 읽을 수 있는 첫 장으로 보내는 단추를 앞에 둔다.
     var states = Book.readerStates(index);

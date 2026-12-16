@@ -49,7 +49,7 @@
 
   <p><b>지도가 있다.</b> 책 전체는 뿌리 하나에서 자라는 그래프다. 어떤 장을 읽으려면 무엇을 먼저 읽으면 좋은지, 지금 어디까지 왔는지를 <a href="map.html">지도</a>에서 본다. 읽은 장은 이 브라우저에 기록된다.</p>
 
-  <p id="cover-status" class="planned-note">지금은 중학 과정부터 과정 순서로 쓰고 있다. 중학 22장, 고교 26장, 대학 52장으로 학부 수학과 수준까지 간다.</p>
+  <p id="cover-status" class="planned-note">지금은 중학 과정부터 과정 순서로 쓰고 있고, 학부 수학과 수준까지 간다.</p>
 
   <p><small>© 2026 Math as language. 글과 그림은 출처를 밝히면 누구나 비영리 목적으로 나누고 고칠 수 있고, 고친 글도 같은 조건으로 나눈다(<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.ko">CC BY-NC-SA 4.0</a>). 코드는 MIT 라이선스로 공개한다.</small></p>
 
@@ -59,10 +59,13 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   Book.loadIndex().then(function (index) {
-    var written = index.pages.filter(function (p) { return p.kind === 'chapter' && p.status !== 'planned'; });
-    var planned = index.pages.filter(function (p) { return p.kind === 'chapter'; }).length;
-    document.getElementById('cover-status').textContent +=
-      ' 계획한 ' + planned + '장 가운데 ' + written.length + '장을 읽을 수 있다.';
+    var chapters = index.pages.filter(function (p) { return p.kind === 'chapter'; });
+    var written = chapters.filter(function (p) { return p.status !== 'planned'; });
+    var courses = index.courses.map(function (c) {
+      return c.title + ' ' + chapters.filter(function (p) { return p.order >= c.first_order && p.order <= c.last_order; }).length + '장';
+    });
+    document.getElementById('cover-status').textContent += ' 계획한 장은 ' + courses.join(', ') + '으로 모두 ' +
+      chapters.length + '장이고, 지금 ' + written.length + '장을 읽을 수 있다.';
 
     // 마지막으로 펼친 장이 있으면 거기로, 없으면 지금 읽을 수 있는 첫 장으로 보낸다.
     var states = Book.readerStates(index);
