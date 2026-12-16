@@ -1,588 +1,674 @@
-/* 지도 페이지: 장 사이의 선행 관계를 뿌리에서 아래로 자라는 그래프로, 영역별 장 목록을 목록으로 보여 준다.
- * 독자 보기는 읽은 정도를, 작성 현황 보기는 각 페이지의 작성 상태를 같은 그림 위에 칠한다.
- * 장을 고르면 그 장에 이르는 길(먼저 읽을 장 전부)과 그 장이 여는 장을 칠한다. 확대와 축소는 그림의 크기만 바꾼다.
- * 과정을 고르면 그 과정의 장과, 그 장들이 바로 딛는 앞 과정의 장(흐리게)만 그린다. 장이 100개를 넘으면 한 그림으로는 읽히지 않기 때문이다.
- */
+/* 장 사이의 화살표를 그리고, 같은 장을 아래 목록에서도 보여 준다. */
 (function () {
   'use strict';
 
-  var NS = 'http://www.w3.org/2000/svg';
-  var NODE_W = 178, NODE_H = 54, LANE_W = 14, GAP_X = 26, GAP_Y = 48, PAD = 10;
-  var ARROW = 8, ZOOM_MIN = 0.25, ZOOM_MAX = 1.6, ZOOM_READABLE = 0.7;
-
-  /* 화면에 보이는 글자. 영어판(<html lang="en">)은 en을 쓴다. */
   var TEXT = {
     ko: {
-      all: '전체',
-      pickHint: '장을 누르면 그 장에 이르는 길과 그 장이 여는 장을 보여 줍니다.',
-      clear: '선택 풀기',
-      open: '이 장 열기',
-      before: function (n) { return '바로 앞에 읽을 장' + (n ? ' (뿌리에서 여기까지 ' + n + '개 장)' : ''); },
-      noBefore: '먼저 읽을 장이 없습니다. 여기서 시작할 수 있습니다.',
-      opens: '이 장이 여는 장',
-      noOpens: '아직 이어지는 장이 없습니다.',
-      mapLabel: '장 사이의 선행 관계. 화살표는 먼저 읽을 장에서 다음 장으로 향한다. 같은 내용이 아래 목록에 글로 있다.',
-      earlier: function (course) { return '앞 과정 · ' + course; },
-      supplements: function (n) { return '보충 ' + n; },
-      supplement: '보충 · ',
-      readerSummary: function (written, read, total) {
-        return '지금 읽을 수 있는 글은 ' + written + '편이고, 그 가운데 ' + read + '편을 읽었습니다. 계획된 글은 모두 ' +
-          total + '편입니다. 점선으로 그린 장은 아직 준비 중입니다.';
-      },
-      authorSummary: function (written, total) {
-        return '계획된 글 ' + total + '편 가운데 ' + written + '편을 썼습니다. 상태는 각 페이지의 book:status 값입니다.';
-      },
-      onlyCourse: function (course) { return course + '의 장만 보입니다. 모든 장을 보려면 지도 위에서 "전체"를 고르세요.'; },
-      emptyPart: '아직 지도에 올리지 않은 영역입니다.',
-      failed: '지도를 그리지 못했습니다. 이 폴더에서 로컬 서버를 띄워 여세요: uv run python -m http.server -d site 8000'
+      all: '전체', recent: '마지막으로 펼친 장 보기', noRecent: '아직 펼친 장이 없습니다.',
+      mapLabel: '장 사이의 관계. 방향키로 옮기고 Enter로 장을 엽니다.',
+      mouseHelp: '끌어서 옮기고 Ctrl 또는 ⌘와 휠로 확대합니다.',
+      touchHelp: '두 손가락으로 지도를 옮기거나 확대합니다.',
+      previous: '먼저 읽으면 좋은 장', following: '이 장이 여는 장', supplement: '보충',
+      readerSummary: function (written, read) { return '지금 읽을 수 있는 글 ' + written + '편 가운데 ' + read + '편을 읽었습니다.'; },
+      authorSummary: function (written, total) { return '계획한 글 ' + total + '편 가운데 ' + written + '편을 썼습니다.'; },
+      onlyCourse: function (course) { return course + '의 장입니다. 모든 장은 위에서 ‘전체’를 눌러 보세요.'; },
+      emptyPart: '아직 지도에 올리지 않은 영역입니다.', failed: '지도를 불러오지 못했습니다.'
     },
     en: {
-      all: 'All',
-      pickHint: 'Tap a chapter to see the path that leads to it and the chapters it opens up.',
-      clear: 'Clear selection',
-      open: 'Open this chapter',
-      before: function (n) {
-        return 'Read just before' + (n ? ' (' + n + (n === 1 ? ' chapter' : ' chapters') + ' from the root to here)' : '');
-      },
-      noBefore: 'Nothing to read first. You can start here.',
-      opens: 'Chapters this one opens',
-      noOpens: 'No chapters follow this one yet.',
-      mapLabel: 'Prerequisites between chapters. Arrows point from the chapter to read first to the next chapter. The list below gives the same information in words.',
-      earlier: function (course) { return 'Earlier course · ' + course; },
-      supplements: function (n) { return n === 1 ? '1 supplement' : n + ' supplements'; },
-      supplement: 'Supplement · ',
-      readerSummary: function (written, read, total) {
-        return written + (written === 1 ? ' page is' : ' pages are') + ' ready to read, and you have read ' + read +
-          ' of them. ' + total + ' pages are planned in all. Chapters drawn with dashed lines are still in preparation.';
-      },
-      authorSummary: function (written, total) {
-        return written + ' of the ' + total + ' planned pages have been written. Each status is the page’s book:status value.';
-      },
-      onlyCourse: function (course) { return 'Showing only the ' + course.toLowerCase() + ' chapters. To see every chapter, choose “All” above the map.'; },
-      emptyPart: 'No chapters in this area are on the map yet.',
-      failed: 'Could not draw the map. Open the site through a local server: uv run python -m http.server -d site 8000'
+      all: 'All', recent: 'Show last opened chapter', noRecent: 'You have not opened a chapter yet.',
+      mapLabel: 'Chapter connections. Use the arrow keys to move and Enter to open a chapter.',
+      mouseHelp: 'Drag to pan. Use Ctrl or ⌘ with the wheel to zoom.',
+      touchHelp: 'Use two fingers to move or zoom the map.',
+      previous: 'Good to read first', following: 'Chapters this one opens', supplement: 'Supplement',
+      readerSummary: function (written, read) { return 'You have read ' + read + ' of the ' + written + ' pages ready to read.'; },
+      authorSummary: function (written, total) { return written + ' of the ' + total + ' planned pages have been written.'; },
+      onlyCourse: function (course) { return 'Showing ' + course.toLowerCase() + ' chapters. Choose “All” to see every chapter.'; },
+      emptyPart: 'No chapters in this area are on the map yet.', failed: 'Could not load the map.'
     }
   }[Book.lang];
-  var READER_LABEL = Book.readerLabel;
-  var READER_ORDER = ['read', 'current', 'open', 'later', 'planned'];
-  var AUTHOR_ORDER = ['planned', 'draft', 'review', 'verified', 'published'];
+  var h = Book.h;
+  var nodes = Book.mapNodes;
+  var SVG = 'http://www.w3.org/2000/svg';
+  var NODE_W = 206, NODE_H = 88, ROW_GAP = 44, PAD = 24, BAND_GAP = 52;
+  var MIN_ZOOM = 0.04, MAX_ZOOM = 1.8;
+  var READER_STATES = Object.keys(Book.readerLabel);
+  var WRITING_STATES = Object.keys(Book.statusLabel);
 
   function svg(tag, attrs, parent) {
-    var node = document.createElementNS(NS, tag);
-    Object.keys(attrs || {}).forEach(function (k) { node.setAttribute(k, attrs[k]); });
-    if (parent) parent.appendChild(node);
-    return node;
+    var el = document.createElementNS(SVG, tag);
+    Object.keys(attrs).forEach(function (key) { el.setAttribute(key, attrs[key]); });
+    if (parent) parent.appendChild(el);
+    return el;
   }
 
-  /* 칸에 글자를 맞춘다. 장 이름이 칸보다 길면(영어 이름에서 생긴다) 두 줄로 나누고, 그래도 긴 줄과
-   * 보충 수와 겹치는 영역 이름은 글자 폭을 줄인다. 폭은 글꼴에 따라 달라지므로 글꼴을 불러온 뒤 다시 부른다. */
-  var TEXT_W = NODE_W - 28;
-  function squeeze(el, width) {
-    el.setAttribute('textLength', width);
-    el.setAttribute('lengthAdjust', 'spacingAndGlyphs');
-  }
-  function fitNode(g) {
-    var title = g.querySelector('.node-title');
-    var label = title.getAttribute('data-label');
-    var tops = g.querySelectorAll('.node-part');
-    var supp = g.querySelector('.node-supp');
-    title.textContent = label;
-    title.classList.remove('is-two');
-    tops.forEach(function (t) {
-      t.setAttribute('y', 21);
-      t.removeAttribute('textLength');
-      t.removeAttribute('lengthAdjust');
-    });
-    var room = TEXT_W - (supp ? supp.getComputedTextLength() + 10 : 0);
-    if (tops[0].getComputedTextLength() > room) squeeze(tops[0], room);
-    if (title.getComputedTextLength() <= TEXT_W) return;
-    var words = label.split(' ');
-    if (words.length < 2) { squeeze(title, TEXT_W); return; }
-    var best = null;
-    for (var i = 1; i < words.length; i++) {
-      var lines = [words.slice(0, i).join(' '), words.slice(i).join(' ')];
-      var longer = Math.max(lines[0].length, lines[1].length);
-      if (!best || longer <= best.longer) best = { lines: lines, longer: longer }; // 같으면 윗줄이 긴 쪽
-    }
-    title.textContent = '';
-    title.classList.add('is-two');
-    tops.forEach(function (t) { t.setAttribute('y', 16); });
-    best.lines.forEach(function (line, k) {
-      var span = svg('tspan', { x: 14, y: k ? 46 : 32 }, title);
-      span.textContent = line;
-      if (span.getComputedTextLength() > TEXT_W) squeeze(span, TEXT_W);
-    });
-  }
-
-  /* 장을 층으로 나누고 자리를 정한다.
-   * 1) 선행 장이 없으면 0층, 있으면 가장 깊은 선행 장의 다음 층에 둔다.
-   * 2) 뒤따르는 장이 한참 아래에 있으면 그 바로 위층까지 내린다(선이 짧아진다).
-   * 3) 여러 층을 건너는 선은 중간 층마다 좁은 자리를 하나씩 잡아, 다른 장을 가로지르지 않게 한다. */
-  function layout(chapters, byId, edges) {
-    var depth = {};
-    function depthOf(id) {
-      if (depth[id] === undefined) {
-        depth[id] = 0; // 순환이 있어도 멈추도록 먼저 채운다. 순환은 validate.py가 잡는다.
-        var deps = byId[id].requires_pages;
-        depth[id] = deps.length ? 1 + Math.max.apply(null, deps.map(depthOf)) : 0;
-      }
-      return depth[id];
-    }
-    chapters.forEach(function (p) { depthOf(p.id); });
-    chapters.slice().sort(function (a, b) { return depth[b.id] - depth[a.id]; }).forEach(function (p) {
-      var below = edges.filter(function (e) { return e[0] === p.id; }).map(function (e) { return depth[e[1]]; });
-      if (below.length) depth[p.id] = Math.max(depth[p.id], Math.min.apply(null, below) - 1);
-    });
-
-    var layers = [];
-    var items = {};
-    function place(item, d) {
-      items[item.id] = item;
-      (layers[d] = layers[d] || []).push(item);
-    }
-    chapters.forEach(function (p) {
-      place({ id: p.id, width: NODE_W, order: p.order, from: [] }, depth[p.id]);
-    });
-    var routes = [];
-    edges.forEach(function (e) {
-      var chain = [e[0]];
-      for (var d = depth[e[0]] + 1; d < depth[e[1]]; d++) {
-        var via = { id: e[0] + '>' + e[1] + '@' + d, width: LANE_W, order: byId[e[1]].order, from: [chain[chain.length - 1]] };
-        place(via, d);
-        chain.push(via.id);
-      }
-      items[e[1]].from.push(chain[chain.length - 1]);
-      chain.push(e[1]);
-      routes.push({ ends: e, chain: chain });
-    });
-
-    var rowWidths = layers.map(function (layer) {
-      return layer.reduce(function (sum, item) { return sum + item.width + GAP_X; }, -GAP_X);
-    });
-    var width = Math.max.apply(null, rowWidths) + PAD * 2;
-    var pos = {};
-    layers.forEach(function (layer, d) {
-      // 위층에서 이어지는 자리들의 가로 위치 평균으로 줄을 세워 선이 덜 엇갈리게 한다.
-      layer.forEach(function (item) {
-        var xs = item.from.map(function (id) { return pos[id].cx; });
-        item.bary = xs.length ? xs.reduce(function (a, b) { return a + b; }, 0) / xs.length : width / 2;
+  function reachable(start, neighbors) {
+    var queue = Array.from(start);
+    var seen = new Set(queue);
+    for (var i = 0; i < queue.length; i++) {
+      (neighbors.get(queue[i]) || []).forEach(function (id) {
+        if (!seen.has(id)) {
+          queue.push(id);
+          seen.add(id);
+        }
       });
-      layer.sort(function (a, b) { return a.bary - b.bary || a.order - b.order; });
-      var x = (width - rowWidths[d]) / 2;
-      layer.forEach(function (item) {
-        pos[item.id] = { x: x, cx: x + item.width / 2, y: PAD + d * (NODE_H + GAP_Y) };
-        x += item.width + GAP_X;
-      });
-    });
-    return { pos: pos, routes: routes, width: width, height: PAD * 2 + layers.length * (NODE_H + GAP_Y) - GAP_Y };
+    }
+    return seen;
   }
 
-  /* 다른 선행 장을 거쳐서도 이어지는 선은 그리지 않는다(그림에서만 생략한다). */
-  function directEdges(chapters, byId) {
-    var ancestors = {};
-    function ancestorsOf(id) {
-      if (!ancestors[id]) {
-        var set = {};
-        byId[id].requires_pages.forEach(function (dep) {
-          set[dep] = true;
-          Object.keys(ancestorsOf(dep)).forEach(function (a) { set[a] = true; });
-        });
-        ancestors[id] = set;
-      }
-      return ancestors[id];
-    }
+  function graphEdges(prerequisites) {
+    var ancestors = new Map();
+    prerequisites.forEach(function (_, id) { ancestors.set(id, reachable([id], prerequisites)); });
     var edges = [];
-    chapters.forEach(function (p) {
-      p.requires_pages.forEach(function (dep) {
-        var implied = p.requires_pages.some(function (other) {
-          return other !== dep && ancestorsOf(other)[dep];
-        });
-        if (!implied) edges.push([dep, p.id]);
+    prerequisites.forEach(function (before, after) {
+      before.forEach(function (id) {
+        // 다른 선행 장을 거쳐 갈 수 있는 화살표는 출발 장을 살필 때만 보여 준다.
+        var shortcut = before.some(function (other) { return other !== id && ancestors.get(other).has(id); });
+        edges.push({ from: id, to: after, shortcut: shortcut });
       });
     });
     return edges;
   }
 
-  function render(index) {
-    var h = Book.h;
-    var byId = {};
-    index.pages.forEach(function (p) { byId[p.id] = p; });
-    var chapters = index.pages.filter(function (p) { return p.kind === 'chapter'; });
-    var partTitle = {};
-    index.parts.forEach(function (part) { partTitle[part.id] = part.title; });
-
-    var view = Book.store.get('map.view', 'reader');
-    var zoom = Number(Book.store.get('map.zoom', 0)) || 0; // 0이면 처음 그릴 때 화면에 맞추어 정한다
-    var selected = null;   // 눌러서 고른 장
-    var hovered = null;    // 마우스를 올린 장
-    var mapHost = document.getElementById('map');
-    var infoHost = document.getElementById('map-info');
-    var legendHost = document.getElementById('map-legend');
-    var summaryHost = document.getElementById('map-summary');
-    var routeHost = document.getElementById('route');
-    var buttons = document.querySelectorAll('.view-switch button[data-view]');
-    var courseHost = document.getElementById('course-switch');
-    var courses = index.courses || [];
-    function courseOf(page) {
-      var c = courses.filter(function (x) { return page.order >= x.first_order && page.order <= x.last_order; })[0];
-      return c ? c.id : 'all';
-    }
-
-    /* 처음에는 독자가 지금 읽을 장이 있는 과정을 보인다. */
-    var course = Book.store.get('map.course', '');
-    if (course !== 'all' && !courses.some(function (c) { return c.id === course; })) {
-      var states0 = Book.readerStates(index);
-      var next0 = chapters.slice().sort(function (a, b) { return a.order - b.order; }).filter(function (p) {
-        return states0[p.id] === 'current' || states0[p.id] === 'open';
-      })[0];
-      course = next0 ? courseOf(next0) : (courses[0] ? courses[0].id : 'all');
-    }
-
-    var shown = [], shownIds = {}, outer = {}, geometry = null;
-    /* 고른 과정의 장과 그 장들이 바로 딛는 앞 과정의 장을 고르고 자리를 다시 정한다. */
-    function prepare() {
-      var own = chapters.filter(function (p) { return course === 'all' || courseOf(p) === course; });
-      var ownIds = {};
-      own.forEach(function (p) { ownIds[p.id] = true; });
-      outer = {};
-      own.forEach(function (p) {
-        p.requires_pages.forEach(function (dep) { if (!ownIds[dep]) outer[dep] = true; });
-      });
-      shown = chapters.filter(function (p) { return ownIds[p.id] || outer[p.id]; });
-      shownIds = {};
-      shown.forEach(function (p) { shownIds[p.id] = true; });
-      var local = {};
-      shown.forEach(function (p) {
-        local[p.id] = {
-          id: p.id, order: p.order,
-          requires_pages: outer[p.id] ? [] : p.requires_pages.filter(function (d) { return shownIds[d]; })
-        };
-      });
-      var list = shown.map(function (p) { return local[p.id]; });
-      geometry = layout(list, local, directEdges(list, local));
-    }
-    prepare();
-
-    /* 선행 관계를 양쪽으로 따라갈 수 있게 정리한다. before: 먼저 읽을 장 전부, next: 바로 이어지는 장 */
-    var nextOf = {};
-    chapters.forEach(function (p) { nextOf[p.id] = []; });
-    chapters.forEach(function (p) {
-      p.requires_pages.forEach(function (dep) { if (nextOf[dep]) nextOf[dep].push(p.id); });
-    });
-    function beforeOf(id) {
-      var seen = {};
-      (function walk(at) {
-        byId[at].requires_pages.forEach(function (dep) {
-          if (!seen[dep]) { seen[dep] = true; walk(dep); }
-        });
-      })(id);
-      return seen;
-    }
-
-    var nodeEls = {}, edgeEls = [], svgRoot = null;
-
-    function stateOf(states, page) {
-      return view === 'reader' ? states[page.id] : page.status;
-    }
-    function labelOf(state) {
-      return view === 'reader' ? READER_LABEL[state] : Book.statusLabel[state];
-    }
-
-    function applyZoom() {
-      svgRoot.setAttribute('width', Math.round(geometry.width * zoom));
-      svgRoot.setAttribute('height', Math.round(geometry.height * zoom));
-    }
-
-    /* 고른 장(없으면 마우스를 올린 장)에 이르는 길과 그 장이 여는 장을 칠하고 나머지를 흐리게 한다. */
-    function applyFocus() {
-      var focus = hovered || selected;
-      var before = focus ? beforeOf(focus) : {};
-      var next = {};
-      if (focus) nextOf[focus].forEach(function (id) { next[id] = true; });
-      shown.forEach(function (p) {
-        var cls = nodeEls[p.id].classList;
-        cls.toggle('is-focus', p.id === focus);
-        cls.toggle('is-pre', !!before[p.id]);
-        cls.toggle('is-next', !!next[p.id]);
-        cls.toggle('is-dim', !!focus && p.id !== focus && !before[p.id] && !next[p.id]);
-      });
-      edgeEls.forEach(function (edge) {
-        var from = edge.ends[0], to = edge.ends[1];
-        var pre = !!focus && before[from] && (before[to] || to === focus);
-        var nxt = !!focus && from === focus;
-        edge.el.classList.toggle('is-pre', !!pre);
-        edge.el.classList.toggle('is-next', nxt);
-        edge.el.classList.toggle('is-dim', !!focus && !pre && !nxt);
-      });
-    }
-
-    function chipList(ids, emptyText) {
-      if (!ids.length) return h('p', { class: 'map-info-empty', text: emptyText });
-      var list = h('ul', { class: 'map-chips' });
-      ids.slice().sort(function (a, b) { return byId[a].order - byId[b].order; }).forEach(function (id) {
-        var chip = h('button', { type: 'button', class: 'map-chip', text: byId[id].title.split(':')[0] });
-        chip.addEventListener('click', function () { select(id, true); });
-        list.appendChild(h('li', {}, [chip]));
-      });
-      return list;
-    }
-
-    function drawInfo(states) {
-      infoHost.textContent = '';
-      if (!selected) {
-        infoHost.appendChild(h('p', { class: 'map-info-empty', text: TEXT.pickHint }));
-        return;
-      }
-      var page = byId[selected];
-      var before = Object.keys(beforeOf(selected)).length;
-      var clear = h('button', { type: 'button', class: 'map-chip', text: TEXT.clear });
-      clear.addEventListener('click', function () { select(null); });
-      infoHost.appendChild(h('div', { class: 'map-info-head' }, [
-        h('div', {}, [
-          h('p', { class: 'map-info-part', text: (partTitle[page.part] || '') + ' · ' + labelOf(stateOf(states, page)) }),
-          h('h3', { text: page.title })
-        ]),
-        h('div', { class: 'map-info-actions' }, [
-          h('a', { class: 'button', href: Book.pageUrl(page), text: TEXT.open }),
-          clear
-        ])
-      ]));
-      infoHost.appendChild(h('p', { class: 'map-info-q', text: page.summary }));
-      infoHost.appendChild(h('div', { class: 'map-info-cols' }, [
-        h('div', { class: 'is-pre' }, [
-          h('p', { class: 'map-info-label', text: TEXT.before(before) }),
-          chipList(page.requires_pages, TEXT.noBefore)
-        ]),
-        h('div', { class: 'is-next' }, [
-          h('p', { class: 'map-info-label', text: TEXT.opens }),
-          chipList(nextOf[selected], TEXT.noOpens)
-        ])
-      ]));
-    }
-
-    function select(id, reveal) {
-      if (id && !shownIds[id]) {
-        // 지금 보이지 않는 과정의 장을 고르면 그 과정으로 옮긴다.
-        setCourse(courseOf(byId[id]));
-      }
-      selected = id;
-      hovered = null;
-      applyFocus();
-      drawInfo(Book.readerStates(index));
-      if (id && reveal) {
-        var at = geometry.pos[id];
-        mapHost.scrollLeft = (at.cx * zoom) - mapHost.clientWidth / 2;
-        nodeEls[id].scrollIntoView({ block: 'nearest' });
-      }
-    }
-
-    function drawMap(states) {
-      mapHost.textContent = '';
-      nodeEls = {};
-      edgeEls = [];
-      svgRoot = svg('svg', {
-        class: 'map-svg', viewBox: '0 0 ' + geometry.width + ' ' + geometry.height,
-        role: 'img', 'aria-label': TEXT.mapLabel
-      }, mapHost);
-      applyZoom();
-      svgRoot.addEventListener('click', function (event) {
-        if (event.target === svgRoot && selected) select(null);
-      });
-      geometry.routes.forEach(function (route) {
-        // 선은 위 장의 아래 가운데에서 나와, 중간 층의 좁은 자리를 곧게 지나, 아래 장의 위 가운데로 들어간다.
-        var d = '', end = null;
-        route.chain.forEach(function (id, i) {
-          var at = geometry.pos[id];
-          if (i === 0) { d += 'M' + at.cx + ' ' + (at.y + NODE_H); return; }
-          var prev = geometry.pos[route.chain[i - 1]];
-          var last = i === route.chain.length - 1;
-          var y0 = prev.y + NODE_H, y1 = last ? at.y - ARROW : at.y, bend = (y1 - y0) / 2;
-          d += 'C' + prev.cx + ' ' + (y0 + bend) + ' ' + at.cx + ' ' + (y1 - bend) + ' ' + at.cx + ' ' + y1;
-          if (!last) d += 'V' + (at.y + NODE_H);
-          else end = at;
-        });
-        var lit = view === 'reader' && states[route.ends[0]] === 'read' && states[route.ends[1]] === 'read';
-        var g = svg('g', { class: 'edge-g' + (lit ? ' is-lit' : '') }, svgRoot);
-        svg('path', { class: 'edge', d: d }, g);
-        // 화살촉: 선이 어느 장에서 어느 장으로 가는지 보인다.
-        svg('path', { class: 'head', d: 'M' + (end.cx - 5) + ' ' + (end.y - ARROW) + 'h10L' + end.cx + ' ' + (end.y - 1) + 'Z' }, g);
-        edgeEls.push({ ends: route.ends, el: g });
-      });
-      shown.forEach(function (p) {
-        var at = geometry.pos[p.id];
-        var state = stateOf(states, p);
-        var link = svg('a', { href: Book.pageUrl(p) }, svgRoot);
-        var g = svg('g', { class: 'node s-' + state + (outer[p.id] ? ' is-outer' : ''), 'data-id': p.id, transform: 'translate(' + at.x + ',' + at.y + ')' }, link);
-        svg('title', {}, g).textContent = p.title + ' (' + labelOf(state) + ')';
-        svg('rect', { width: NODE_W, height: NODE_H, rx: 12 }, g);
-        svg('text', { class: 'node-part', x: 14, y: 21 }, g).textContent = outer[p.id]
-          ? TEXT.earlier(courseTitle(courseOf(p))) : (partTitle[p.part] || '');
-        var label = p.title.split(':')[0];
-        svg('text', { class: 'node-title', x: 14, y: 40, 'data-label': label }, g).textContent = label;
-        if (p.supplements.length) {
-          svg('text', { class: 'node-part node-supp', x: NODE_W - 12, y: 21, 'text-anchor': 'end' }, g)
-            .textContent = TEXT.supplements(p.supplements.length);
+  function layout(groups, prerequisites, edges) {
+    var depths = new Map();
+    var rows = [];
+    var headings = [];
+    var y = PAD;
+    groups.forEach(function (group) {
+      var start = rows.length;
+      var ids = new Set(group.pages.map(function (page) { return page.id; }));
+      function depth(id) {
+        if (!depths.has(id)) {
+          depths.set(id, start);
+          var before = prerequisites.get(id).filter(function (dep) { return ids.has(dep); });
+          if (before.length) depths.set(id, Math.max.apply(null, before.map(depth)) + 1);
         }
-        nodeEls[p.id] = g;
-        // 처음 누르면 고르고, 고른 장을 한 번 더 누르면 그 장으로 간다.
-        link.addEventListener('click', function (event) {
-          if (selected === p.id) return;
-          event.preventDefault();
-          select(p.id);
-        });
-        link.addEventListener('mouseenter', function () { hovered = p.id; applyFocus(); });
-        link.addEventListener('mouseleave', function () { hovered = null; applyFocus(); });
+        return depths.get(id);
+      }
+      group.pages.forEach(function (page) { depth(page.id); });
+      var end = Math.max.apply(null, group.pages.map(function (page) { return depths.get(page.id); }));
+      if (group.title) {
+        headings.push({ title: group.title, y: y - PAD });
+        y += BAND_GAP;
+      }
+      for (var i = start; i <= end; i++) {
+        rows.push({ y: y, items: [] });
+        y += NODE_H + ROW_GAP;
+      }
+    });
+
+    var positions = new Map();
+    function add(id, row, width, order) {
+      var item = { y: rows[row].y, width: width, order: order, from: [] };
+      rows[row].items.push(item);
+      positions.set(id, item);
+      return item;
+    }
+    groups.forEach(function (group) {
+      group.pages.forEach(function (page) { add(page.id, depths.get(page.id), NODE_W, page.order); });
+    });
+    var routes = edges.map(function (edge) {
+      var source = edge.from, target = edge.to;
+      var chain = [positions.get(source)];
+      // 여러 줄을 건너는 화살표는 장 사이의 좁은 자리를 지난다.
+      for (var row = depths.get(source) + 1; row < depths.get(target); row++) {
+        var via = add(source + '>' + target + '@' + row, row, 7, positions.get(target).order);
+        via.from.push(chain[chain.length - 1]);
+        chain.push(via);
+      }
+      positions.get(target).from.push(chain[chain.length - 1]);
+      chain.push(positions.get(target));
+      return { from: source, to: target, shortcut: edge.shortcut, chain: chain };
+    });
+
+    function gap(a, b) { return a.width === NODE_W && b.width === NODE_W ? 20 : 5; }
+    var width = Math.max.apply(null, rows.map(function (row) {
+      return row.items.reduce(function (sum, item, i) {
+        return sum + item.width + (i ? gap(row.items[i - 1], item) : 0);
+      }, 2 * PAD);
+    }));
+    rows.forEach(function (row) {
+      row.items.forEach(function (item) {
+        item.anchor = item.from.length ? item.from.reduce(function (sum, parent) { return sum + parent.cx; }, 0) / item.from.length : width / 2;
       });
-      shown.forEach(function (p) { fitNode(nodeEls[p.id]); });
-      applyFocus();
-    }
+      row.items.sort(function (a, b) { return a.anchor - b.anchor || a.order - b.order; });
+      var rowWidth = row.items.reduce(function (sum, item, i) {
+        return sum + item.width + (i ? gap(row.items[i - 1], item) : 0);
+      }, 0);
+      var x = (width - rowWidth) / 2;
+      row.items.forEach(function (item, i) {
+        if (i) x += gap(row.items[i - 1], item);
+        item.x = x;
+        item.cx = x + item.width / 2;
+        x += item.width;
+      });
+    });
+    return { positions: positions, routes: routes, headings: headings, width: width, height: y - ROW_GAP + PAD };
+  }
 
-    function courseTitle(id) {
-      var c = courses.filter(function (x) { return x.id === id; })[0];
-      return c ? c.title : '';
-    }
+  function drawEdges(graph, stage) {
+    var layer = svg('svg', { class: 'map-edges', width: graph.width, height: graph.height, 'aria-hidden': 'true' }, stage);
+    var markers = svg('defs', {}, layer);
+    ['normal', 'before', 'after'].forEach(function (kind) {
+      var marker = svg('marker', {
+        id: 'map-arrow-' + kind, viewBox: '0 0 8 8', refX: 7, refY: 4,
+        markerWidth: 7, markerHeight: 7, markerUnits: 'userSpaceOnUse', orient: 'auto', class: 'map-arrow-' + kind
+      }, markers);
+      svg('path', { d: 'M1 1l5 3-5 3' }, marker);
+    });
+    graph.headings.forEach(function (heading, i) {
+      if (i) svg('path', { class: 'map-band-rule', d: 'M0 ' + heading.y + 'H' + graph.width }, layer);
+    });
+    var lines = svg('g', { class: 'map-lines' }, layer);
+    var highlighted = svg('g', {}, layer);
+    return graph.routes.map(function (route) {
+      var first = route.chain[0];
+      var path = 'M' + first.cx + ' ' + (first.y + NODE_H);
+      for (var i = 1; i < route.chain.length; i++) {
+        var previous = route.chain[i - 1], step = route.chain[i];
+        var last = i === route.chain.length - 1;
+        var fromY = previous.y + NODE_H;
+        var toY = step.y - (last ? 2 : 0);
+        var bend = (toY - fromY) / 2;
+        path += 'C' + previous.cx + ' ' + (fromY + bend) + ' ' + step.cx + ' ' + (toY - bend) + ' ' + step.cx + ' ' + toY;
+        if (!last) path += 'V' + (step.y + NODE_H);
+      }
+      if (!route.shortcut) svg('path', { class: 'map-edge', d: path, 'marker-end': 'url(#map-arrow-normal)' }, lines);
+      return { from: route.from, to: route.to, shortcut: route.shortcut, lit: svg('path', { d: path, hidden: '' }, highlighted) };
+    });
+  }
 
-    function drawCourseSwitch() {
-      courseHost.textContent = '';
-      courses.map(function (c) { return [c.id, c.title]; }).concat([['all', TEXT.all]]).forEach(function (item) {
-        var b = h('button', { type: 'button', 'data-course': item[0], 'aria-pressed': String(item[0] === course), text: item[1] });
-        b.addEventListener('click', function () {
-          if (item[0] === course) return;
-          setCourse(item[0]);
-          selected = null;
-          draw();
-        });
-        courseHost.appendChild(b);
+  function mapViewport(view, stage, art, labels) {
+    var zoom = 1, width = 0, height = 0;
+    var padX = 0, padY = 0;
+    var drag = null, pinch = null, suppressClick = false, wheelTimer = 0;
+
+    function point(event) {
+      var rect = view.getBoundingClientRect();
+      return { x: event.clientX - rect.left - view.clientLeft, y: event.clientY - rect.top - view.clientTop };
+    }
+    function viewCenter() { return { x: view.clientWidth / 2, y: view.clientHeight / 2 }; }
+
+    function redraw() {
+      padX = view.clientWidth / 2;
+      padY = view.clientHeight / 2;
+      stage.style.width = Math.ceil(width * zoom + 2 * padX) + 'px';
+      stage.style.height = Math.ceil(height * zoom + 2 * padY) + 'px';
+      art.style.left = padX + 'px';
+      art.style.top = padY + 'px';
+      art.style.transform = 'scale(' + zoom + ')';
+      labels.forEach(function (item) {
+        item.element.style.cssText = 'left:' + padX + 'px;top:' + (padY + item.y * zoom) + 'px;width:' + width * zoom + 'px';
       });
     }
 
-    function initialZoom() {
-      // 처음에는 전체가 보이게 줄이되, 글자를 읽을 수 있는 크기 아래로는 줄이지 않는다.
-      return Math.max(ZOOM_READABLE, Math.min(1, (mapHost.clientWidth - 26) / geometry.width));
+    function zoomAt(value, from, to) {
+      var worldX = (view.scrollLeft + from.x - padX) / zoom;
+      var worldY = (view.scrollTop + from.y - padY) / zoom;
+      zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, value));
+      redraw();
+      view.scrollTo(padX + worldX * zoom - to.x, padY + worldY * zoom - to.y);
     }
 
-    function setCourse(id) {
-      course = id;
-      Book.store.set('map.course', course);
-      prepare();
-      zoom = initialZoom();
-      drawMap(Book.readerStates(index));
-      centerMap();
-      drawCourseSwitch();
-      drawRoute(Book.readerStates(index));
-    }
+    function rememberZoom() { Book.store.set('map.zoom', zoom); }
 
-    function drawLegend(states) {
-      legendHost.textContent = '';
-      var order = view === 'reader' ? READER_ORDER : AUTHOR_ORDER;
-      var counts = {};
-      index.pages.forEach(function (p) {
-        var s = stateOf(states, p);
-        counts[s] = (counts[s] || 0) + 1;
-      });
-      order.forEach(function (s) {
-        legendHost.appendChild(h('li', {}, [
-          h('span', { class: 'swatch s-' + s }),
-          h('span', { text: labelOf(s) + ' ' + (counts[s] || 0) })
-        ]));
-      });
-      var written = index.pages.filter(function (p) { return p.status !== 'planned'; });
-      if (view === 'reader') {
-        var read = written.filter(function (p) { return states[p.id] === 'read'; }).length;
-        summaryHost.textContent = TEXT.readerSummary(written.length, read, index.pages.length);
-      } else {
-        summaryHost.textContent = TEXT.authorSummary(written.length, index.pages.length);
+    view.addEventListener('wheel', function (event) {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      var at = point(event);
+      var delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? view.clientHeight : 1);
+      zoomAt(zoom * Math.exp(-delta * 0.008), at, at);
+      clearTimeout(wheelTimer);
+      wheelTimer = setTimeout(rememberZoom, 150);
+    }, { passive: false });
+
+    view.addEventListener('pointerdown', function (event) {
+      suppressClick = false;
+      if (event.pointerType === 'touch' || event.button !== 0 || !event.isPrimary) return;
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: view.scrollLeft, top: view.scrollTop };
+    });
+    view.addEventListener('pointermove', function (event) {
+      if (!drag || event.pointerId !== drag.id) return;
+      var dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+      if (!suppressClick && Math.hypot(dx, dy) < 5) return;
+      if (!suppressClick) {
+        suppressClick = true;
+        view.classList.add('is-moving');
+        view.setPointerCapture(drag.id);
+      }
+      view.scrollTo(drag.left - dx, drag.top - dy);
+    });
+    function finishDrag(event) {
+      if (drag && event.pointerId === drag.id) {
+        drag = null;
+        view.classList.remove('is-moving');
+      }
+    }
+    window.addEventListener('pointerup', finishDrag);
+    window.addEventListener('pointercancel', finishDrag);
+    view.addEventListener('click', function (event) {
+      if (suppressClick && event.detail) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }, true);
+
+    function fingers(event) {
+      var a = point(event.touches[0]), b = point(event.touches[1]);
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, span: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
+    }
+    view.addEventListener('touchstart', function (event) {
+      if (event.touches.length !== 2) return;
+      event.preventDefault();
+      pinch = fingers(event);
+      view.classList.add('is-moving');
+    }, { passive: false });
+    view.addEventListener('touchmove', function (event) {
+      if (!pinch || event.touches.length !== 2) return;
+      event.preventDefault();
+      var next = fingers(event);
+      zoomAt(zoom * next.span / pinch.span, pinch, next);
+      pinch = next;
+    }, { passive: false });
+    function finishPinch() {
+      if (pinch) rememberZoom();
+      pinch = null;
+      view.classList.remove('is-moving');
+    }
+    view.addEventListener('touchend', finishPinch);
+    view.addEventListener('touchcancel', finishPinch);
+
+    new ResizeObserver(function () {
+      // 지도 가운데에 있던 자리를 창 크기가 바뀐 뒤에도 가운데에 둔다.
+      var x = view.scrollLeft, y = view.scrollTop;
+      redraw();
+      view.scrollTo(x, y);
+    }).observe(view);
+
+    return {
+      load: function (graph, first, restoreZoom) {
+        width = graph.width;
+        height = graph.height;
+        var saved = restoreZoom && Number(Book.store.get('map.zoom', 0));
+        zoom = saved >= MIN_ZOOM && saved <= MAX_ZOOM ? saved : Math.max(0.86, Math.min(1, view.clientWidth / width));
+        redraw();
+        view.scrollTo(first.cx * zoom, padY);
+      },
+      center: function (node) {
+        zoom = Math.max(0.9, zoom);
+        redraw();
+        view.scrollTo(node.cx * zoom, (node.y + NODE_H / 2) * zoom);
+      },
+      zoom: function (action) {
+        var at = viewCenter();
+        if (action === 'fit') {
+          zoom = Math.max(MIN_ZOOM, Math.min(1, (view.clientWidth - 16) / width, (view.clientHeight - 16) / height));
+          redraw();
+          view.scrollTo(width * zoom / 2, height * zoom / 2);
+        } else {
+          zoomAt(action === 'reset' ? 1 : zoom * (action === 'in' ? 1.25 : 0.8), at, at);
+        }
+        rememberZoom();
+      }
+    };
+  }
+
+  function render(index) {
+    var data = nodes.catalog(index);
+    var states = Book.readerStates(index);
+    var chapterIds = new Set(data.chapters.map(function (page) { return page.id; }));
+    var view = document.getElementById('map');
+    var stage = h('div', { class: 'map-stage' });
+    var art = h('div', { class: 'map-art' });
+    stage.appendChild(art);
+    view.appendChild(stage);
+    view.setAttribute('aria-label', TEXT.mapLabel);
+    var labels = [];
+    var viewport = mapViewport(view, stage, art, labels);
+    var popup = nodes.popup(data);
+    var courseHost = document.getElementById('course-switch');
+    var legend = document.getElementById('map-legend');
+    var summary = document.getElementById('map-summary');
+    var route = document.getElementById('route');
+    var mapViews = document.querySelectorAll('.map-tools [data-view]');
+    var recent = Book.getProgress().current;
+    var recentButton = document.getElementById('map-recent');
+    var mode = Book.store.get('map.view', 'reader') === 'author' ? 'author' : 'reader';
+    var first = data.chapters.find(function (page) { return page.id === recent; }) ||
+      data.chapters.find(function (page) { return states[page.id] === 'open'; }) || data.chapters[0];
+    var course = Book.store.get('map.course', '');
+    if (course !== 'all' && !data.courses.some(function (entry) { return entry.id === course; })) course = data.courseOf(first).id;
+
+    var graph, edges, entryId;
+    var links = new Map(), arrowsTo = new Map();
+    var hovered = null, focused = null, located = null, dismissed = null, byPointer = false;
+    var hoverTimer = 0;
+
+    function stateOf(page) { return mode === 'author' ? page.status : states[page.id]; }
+
+    function targetAtHash() {
+      try {
+        var id = decodeURIComponent(location.hash.slice(1));
+        return chapterIds.has(id) ? id : null;
+      } catch (_) {
+        return null;
       }
     }
 
-    function routeItem(page, states) {
-      var state = stateOf(states, page);
-      return h('li', page.kind === 'supplement' ? { class: 'is-supplement' } : {}, [
+    function chapterNames(ids) {
+      return ids.map(function (id) {
+        return (data.numbers.has(id) ? data.numbers.get(id) + ' ' : '') + data.byId.get(id).title;
+      }).join(', ');
+    }
+
+    function relationships(page) {
+      var next = data.following.get(page.id) || [];
+      return [page.requires_pages.length ? TEXT.previous + ' · ' + chapterNames(page.requires_pages) : '',
+        next.length ? TEXT.following + ' · ' + chapterNames(next) : ''].filter(Boolean).join('. ');
+    }
+
+    function showPaths(id) {
+      var before = id ? reachable([id], arrowsTo) : new Set();
+      var direct = new Set(id ? data.following.get(id) : []);
+      art.classList.toggle('has-path', Boolean(id));
+      links.forEach(function (link, chapter) {
+        link.classList.toggle('is-preview', chapter === id);
+        link.classList.toggle('is-before', chapter !== id && before.has(chapter));
+        link.classList.toggle('is-after', direct.has(chapter));
+      });
+      edges.forEach(function (edge) {
+        var kind = edge.from === id ? 'after'
+          : !edge.shortcut && before.has(edge.from) && before.has(edge.to) ? 'before' : '';
+        edge.lit.toggleAttribute('hidden', !kind);
+        if (kind) {
+          edge.lit.setAttribute('class', 'map-edge map-path-' + kind);
+          edge.lit.setAttribute('marker-end', 'url(#map-arrow-' + kind + ')');
+        }
+      });
+    }
+
+    function previewId() { return byPointer ? hovered || focused : focused || hovered; }
+    function refreshPreview() {
+      var id = previewId();
+      if (id === dismissed) id = null;
+      showPaths(id || located);
+      if (id) popup.show(links.get(id), data.byId.get(id), view);
+      else popup.hide();
+    }
+
+    function clearPreview() {
+      clearTimeout(hoverTimer);
+      hovered = focused = dismissed = null;
+      popup.hide();
+    }
+
+    function setEntry(id) {
+      if (links.has(entryId)) links.get(entryId).tabIndex = -1;
+      entryId = id;
+      links.get(id).tabIndex = 0;
+    }
+
+    function setLocation(id) {
+      if (links.has(located)) links.get(located).removeAttribute('aria-current');
+      located = id;
+      if (links.has(id)) {
+        links.get(id).setAttribute('aria-current', 'location');
+        setEntry(id);
+        viewport.center(graph.positions.get(id));
+      }
+      refreshPreview();
+    }
+
+    function drawGraph(target, restoreZoom) {
+      clearPreview();
+      located = null;
+      art.replaceChildren();
+      labels.splice(0).forEach(function (item) { item.element.remove(); });
+      links.clear();
+      arrowsTo.clear();
+
+      var own = data.chapters.filter(function (page) { return course === 'all' || data.courseOf(page).id === course; });
+      var ownIds = new Set(own.map(function (page) { return page.id; }));
+      var visible = new Set(ownIds);
+      own.forEach(function (page) {
+        page.requires_pages.forEach(function (id) { if (chapterIds.has(id)) visible.add(id); });
+      });
+      var shown = data.chapters.filter(function (page) { return visible.has(page.id); });
+      var before = new Map(shown.map(function (page) {
+        return [page.id, ownIds.has(page.id) ? page.requires_pages.filter(function (id) { return visible.has(id); }) : []];
+      }));
+      var groups = course === 'all' ? data.courses.map(function (entry) {
+        return { title: entry.title, pages: shown.filter(function (page) { return data.courseOf(page).id === entry.id; }) };
+      }) : [{ pages: shown }];
+      graph = layout(groups, before, graphEdges(before));
+      art.style.width = graph.width + 'px';
+      art.style.height = graph.height + 'px';
+      edges = drawEdges(graph, art);
+      graph.headings.forEach(function (heading) {
+        var element = h('div', { class: 'map-band-label', 'aria-hidden': 'true' }, [h('span', { text: heading.title })]);
+        stage.appendChild(element);
+        labels.push({ element: element, y: heading.y });
+      });
+      shown.forEach(function (page) {
+        var pos = graph.positions.get(page.id);
+        var link = nodes.chapterLink(data, page, stateOf(page), relationships(page));
+        link.tabIndex = -1;
+        link.style.cssText = 'left:' + pos.x + 'px;top:' + pos.y + 'px;width:' + NODE_W + 'px;height:' + NODE_H + 'px';
+        link.classList.toggle('is-earlier', !ownIds.has(page.id));
+        art.appendChild(link);
+        links.set(page.id, link);
+        arrowsTo.set(page.id, []);
+      });
+      edges.forEach(function (edge) {
+        if (!edge.shortcut) arrowsTo.get(edge.to).push(edge.from);
+      });
+      var start = (course === 'all' ? own[0] : shown[0]).id;
+      setEntry(start);
+      viewport.load(graph, graph.positions.get(start), restoreZoom);
+      if (target) setLocation(target);
+    }
+
+    function drawLegend() {
+      legend.replaceChildren.apply(legend, (mode === 'reader' ? READER_STATES : WRITING_STATES).map(function (state) {
+        return h('li', {}, [Book.statusMark(state), h('span', { text: nodes.stateLabel(state) })]);
+      }));
+      var written = index.pages.filter(function (page) { return page.status !== 'planned'; });
+      summary.textContent = mode === 'reader' ? TEXT.readerSummary(written.length, written.filter(function (page) {
+        return states[page.id] === 'read';
+      }).length) : TEXT.authorSummary(written.length, index.pages.length);
+    }
+
+    function routeItem(page) {
+      var state = stateOf(page), supplement = page.kind === 'supplement';
+      return h('li', supplement ? { class: 'is-supplement' } : {}, [
         h('a', { class: 'route-item', href: Book.pageUrl(page) }, [
-          h('span', { class: 'swatch s-' + state }),
+          Book.statusMark(state),
           h('span', {}, [
-            h('span', { class: 'route-title', text: (page.kind === 'supplement' ? TEXT.supplement : '') + page.title }),
-            h('span', { class: 'route-q', text: page.summary })
+            h('span', { class: 'route-title', text: (supplement ? TEXT.supplement + ' · ' : data.numbers.get(page.id) + ' · ') + page.title }),
+            h('span', { class: 'route-q', text: page.summary }),
+            h('span', { class: 'visually-hidden', text: relationships(page) })
           ]),
-          h('span', { class: 'route-state', text: labelOf(state) })
+          h('span', { class: 'route-state', text: nodes.stateLabel(state) })
         ])
       ]);
     }
 
-    function drawRoute(states) {
-      routeHost.textContent = '';
+    function drawRoute() {
+      route.replaceChildren();
       if (course !== 'all') {
-        routeHost.appendChild(h('p', { class: 'route-empty', text: TEXT.onlyCourse(courseTitle(course)) }));
+        var name = data.courses.find(function (entry) { return entry.id === course; }).title;
+        route.appendChild(h('p', { class: 'route-filter', text: TEXT.onlyCourse(name) }));
       }
       index.parts.forEach(function (part) {
-        var own = chapters.filter(function (p) {
-          return p.part === part.id && (course === 'all' || courseOf(p) === course);
+        var own = data.chapters.filter(function (page) {
+          return page.part === part.id && (course === 'all' || data.courseOf(page).id === course);
         });
-        // 과정을 골랐을 때는 그 과정에 장이 없는 영역을 숨긴다.
         if (!own.length && course !== 'all') return;
-        var section = h('section', { class: 'route-part' + (own.length ? '' : ' is-empty') }, [
+        var section = h('section', { class: 'route-part' }, [
           h('h3', {}, [h('span', { text: part.title }), h('span', { class: 'level', text: part.level })]),
           h('p', { text: part.summary })
         ]);
         if (own.length) {
           var list = h('ul', { class: 'route-list' });
-          own.forEach(function (p) {
-            list.appendChild(routeItem(p, states));
-            p.supplements.forEach(function (id) { list.appendChild(routeItem(byId[id], states)); });
+          own.forEach(function (page) {
+            list.appendChild(routeItem(page));
+            page.supplements.forEach(function (id) { list.appendChild(routeItem(data.byId.get(id))); });
           });
           section.appendChild(list);
         } else {
           section.appendChild(h('p', { class: 'route-empty', text: TEXT.emptyPart }));
         }
-        routeHost.appendChild(section);
+        route.appendChild(section);
       });
     }
 
-    function centerMap() {
-      // 지도가 화면보다 넓으면 뿌리가 보이도록 가운데에서 시작한다.
-      mapHost.scrollLeft = (mapHost.scrollWidth - mapHost.clientWidth) / 2;
+    function drawControls() {
+      courseHost.querySelectorAll('button').forEach(function (button) {
+        button.setAttribute('aria-pressed', String(button.dataset.course === course));
+      });
+      mapViews.forEach(function (button) { button.setAttribute('aria-pressed', String(mode === button.dataset.view)); });
     }
 
-    function draw() {
-      var states = Book.readerStates(index);
-      if (!zoom) zoom = initialZoom();
-      buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-view') === view)); });
-      drawCourseSwitch();
-      drawMap(states);
-      centerMap();
-      drawInfo(states);
-      drawLegend(states);
-      drawRoute(states);
+    function showChapter(id, reveal) {
+      if (!id) return;
+      clearPreview();
+      var targetCourse = data.courseOf(data.byId.get(id)).id;
+      if (targetCourse !== course) {
+        course = targetCourse;
+        drawGraph(id);
+        drawControls();
+        drawRoute();
+      } else {
+        setLocation(id);
+      }
+      if (reveal) links.get(id).scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
 
-    buttons.forEach(function (b) {
-      b.addEventListener('click', function () {
-        view = b.getAttribute('data-view');
-        Book.store.set('map.view', view);
-        draw();
+    data.courses.map(function (entry) { return [entry.id, entry.title]; }).concat([['all', TEXT.all]]).forEach(function (item) {
+      var button = h('button', { type: 'button', 'data-course': item[0], text: item[1] });
+      button.addEventListener('click', function () {
+        if (item[0] === course) return;
+        course = item[0];
+        Book.store.set('map.course', course);
+        drawGraph();
+        drawControls();
+        drawRoute();
+      });
+      courseHost.appendChild(button);
+    });
+    mapViews.forEach(function (button) {
+      button.addEventListener('click', function () {
+        mode = button.dataset.view;
+        Book.store.set('map.view', mode);
+        links.forEach(function (link, id) { nodes.setState(link, stateOf(data.byId.get(id))); });
+        drawControls();
+        drawLegend();
+        drawRoute();
       });
     });
-
-    document.querySelectorAll('.map-zoom button').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var kind = b.getAttribute('data-zoom');
-        var fit = (mapHost.clientWidth - 26) / geometry.width;
-        if (kind === 'in') zoom = zoom * 1.25;
-        else if (kind === 'out') zoom = zoom / 1.25;
-        else if (kind === 'fit') zoom = fit;
-        else zoom = 1;
-        zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoom));
-        Book.store.set('map.zoom', zoom);
-        applyZoom();
-        centerMap();
+    document.querySelectorAll('.map-zoom button').forEach(function (button) {
+      button.addEventListener('click', function () {
+        clearPreview();
+        refreshPreview();
+        viewport.zoom(button.dataset.zoom);
       });
     });
-    draw();
-    if (document.fonts) {
-      document.fonts.ready.then(function () {
-        Object.keys(nodeEls).forEach(function (id) { fitNode(nodeEls[id]); });
-      });
+    recentButton.textContent = TEXT.recent;
+    recentButton.disabled = !chapterIds.has(recent);
+    recentButton.hidden = false;
+    if (recentButton.disabled) recentButton.title = TEXT.noRecent;
+    recentButton.addEventListener('click', function () { showChapter(recent, true); });
+    document.getElementById('map-help').textContent = matchMedia('(pointer: coarse)').matches ? TEXT.touchHelp : TEXT.mouseHelp;
+    document.getElementById('map-path-key').replaceChildren(
+      h('li', {}, [h('span', { class: 'map-key-before', 'aria-hidden': 'true' }), h('span', { text: TEXT.previous })]),
+      h('li', {}, [h('span', { class: 'map-key-after', 'aria-hidden': 'true' }), h('span', { text: TEXT.following })])
+    );
+
+    function fromNode(target) { return target instanceof Element ? target.closest('.map-node') : null; }
+    function endHover() {
+      clearTimeout(hoverTimer);
+      // 장과 안내 창 사이의 작은 틈을 마우스로 건널 시간을 둔다.
+      hoverTimer = setTimeout(function () {
+        hovered = null;
+        refreshPreview();
+      }, 160);
     }
+    view.addEventListener('pointerover', function (event) {
+      var link = fromNode(event.target);
+      if (!link || event.pointerType === 'touch' || view.classList.contains('is-moving') || link === fromNode(event.relatedTarget)) return;
+      clearTimeout(hoverTimer);
+      if (link.dataset.id !== hovered) dismissed = null;
+      hovered = link.dataset.id;
+      byPointer = true;
+      refreshPreview();
+    });
+    view.addEventListener('pointerout', function (event) {
+      var link = fromNode(event.target);
+      if (link && link !== fromNode(event.relatedTarget)) endHover();
+    });
+    view.addEventListener('pointermove', function () {
+      if (hovered && view.classList.contains('is-moving')) {
+        hovered = null;
+        refreshPreview();
+      }
+    });
+    popup.element.addEventListener('pointerenter', function () { clearTimeout(hoverTimer); });
+    popup.element.addEventListener('pointerleave', endHover);
+
+    view.addEventListener('focusin', function (event) {
+      var link = fromNode(event.target);
+      if (!link) return;
+      setEntry(link.dataset.id);
+      if (!link.matches(':focus-visible')) return;
+      focused = link.dataset.id;
+      dismissed = null;
+      byPointer = false;
+      refreshPreview();
+    });
+    view.addEventListener('focusout', function (event) {
+      if (fromNode(event.relatedTarget)) return;
+      focused = null;
+      refreshPreview();
+    });
+    view.addEventListener('keydown', function (event) {
+      var link = fromNode(event.target);
+      var directions = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+      var direction = directions[event.key];
+      if (!link || !direction || event.altKey || event.ctrlKey || event.metaKey) return;
+      event.preventDefault();
+      var from = graph.positions.get(link.dataset.id);
+      var closest = null, best = Infinity;
+      links.forEach(function (candidate, id) {
+        var point = graph.positions.get(id);
+        var x = point.cx - from.cx, y = point.y - from.y;
+        var forward = x * direction[0] + y * direction[1];
+        var across = x * direction[1] - y * direction[0];
+        if (forward <= 0) return;
+        var distance = forward + Math.abs(across) * 2;
+        if (distance < best) { best = distance; closest = candidate; }
+      });
+      if (closest) closest.focus();
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog[open]')) return;
+      if (!previewId() || previewId() === dismissed) return;
+      event.preventDefault();
+      dismissed = previewId();
+      refreshPreview();
+    });
+    window.addEventListener('hashchange', function () {
+      var target = targetAtHash();
+      if (target) showChapter(target, true);
+      else setLocation(null);
+    });
+
+    var target = targetAtHash();
+    if (target) course = data.courseOf(data.byId.get(target)).id;
+    drawGraph(target, true);
+    drawControls();
+    drawLegend();
+    drawRoute();
+    if (target) links.get(target).scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
   document.addEventListener('DOMContentLoaded', function () {

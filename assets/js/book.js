@@ -370,18 +370,22 @@
     return h('a', attrs, children);
   }
 
-  var CONTENTS_MARKS = {
+  var STATUS_MARKS = {
     read: 'm5 12 4 4L19 6',
     current: 'M18 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z',
     open: 'M18 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z',
     later: 'M6 12h12',
-    planned: 'M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z'
+    planned: 'M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
+    draft: 'm7 17 10-10',
+    review: 'M7 7h10v10H7z',
+    verified: 'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM8 12l3 3 5-6',
+    published: 'M7 7h10v10H7z'
   };
 
-  function contentsMark(state, tooltip) {
-    var attrs = { class: 'contents-mark', 'data-state': state, 'aria-hidden': 'true' };
-    if (tooltip) attrs.title = TEXT.reader[state];
-    return h('span', attrs, [icon(CONTENTS_MARKS[state], 'control-icon')]);
+  function statusMark(state, tooltip) {
+    var attrs = { class: 'status-mark', 'data-state': state, 'aria-hidden': 'true' };
+    if (tooltip) attrs.title = TEXT.reader[state] || STATUS_LABEL[state];
+    return h('span', attrs, [icon(STATUS_MARKS[state], 'control-icon')]);
   }
 
   function contentsPageLink(page, number, state) {
@@ -393,7 +397,7 @@
         h('span', { class: 'contents-title', text: page.title }),
         h('span', { class: 'visually-hidden', text: TEXT.reader[state] })
       ]),
-      contentsMark(state, true)
+      statusMark(state, true)
     ]);
   }
 
@@ -402,8 +406,8 @@
       h('p', { class: 'contents-message', role: 'status', text: TEXT.contentsLoading })
     ]);
     var key = h('ul', { class: 'contents-key', role: 'list', 'aria-label': TEXT.contentsKey, hidden: '' },
-      Object.keys(CONTENTS_MARKS).map(function (state) {
-        return h('li', {}, [contentsMark(state, false), h('span', { text: TEXT.reader[state] })]);
+      Object.keys(TEXT.reader).map(function (state) {
+        return h('li', {}, [statusMark(state), h('span', { text: TEXT.reader[state] })]);
       }));
     var nav = h('nav', { 'aria-label': TEXT.contents, class: 'contents-nav' }, [
       h('div', { class: 'contents-home' }, [
@@ -711,6 +715,7 @@
     readerStates: readerStates,
     readerLabel: TEXT.reader,
     statusLabel: STATUS_LABEL,
+    statusMark: statusMark,
     store: store,
     h: h,
     pageUrl: pageUrl
