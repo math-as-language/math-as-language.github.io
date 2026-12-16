@@ -69,17 +69,20 @@
     return edges;
   }
 
-  /* 선행 장이 없는 맨 윗줄(과정 보기에서는 앞 과정의 점선 칸)이 아래 줄들보다 길면, 가장 긴 아래 줄의 폭으로
-     여러 줄에 나눠 놓는다. 이 줄의 장끼리는 화살표가 없어서, 나눠도 화살표가 위로 거슬러 가지 않는다. */
-  function wrapSources(pages, depths, start) {
-    var sources = pages.filter(function (page) { return depths.get(page.id) === start; });
+  function widestRow(pages, depths, except) {
     var counts = new Map();
     pages.forEach(function (page) {
       var row = depths.get(page.id);
-      if (row !== start) counts.set(row, (counts.get(row) || 0) + 1);
+      if (row !== except) counts.set(row, (counts.get(row) || 0) + 1);
     });
-    var widest = Math.max.apply(null, [MIN_ROW].concat(Array.from(counts.values())));
-    var parts = Math.ceil(sources.length / widest);
+    return Math.max.apply(null, [MIN_ROW].concat(Array.from(counts.values())));
+  }
+
+  /* 선행 장이 없는 맨 윗줄이 아래 줄들보다 길면, 가장 긴 아래 줄의 폭으로 여러 줄에 나눠 놓는다.
+     이 줄의 장끼리는 화살표가 없어서, 나눠도 화살표가 위로 거슬러 가지 않는다. */
+  function wrapSources(pages, depths, start) {
+    var sources = pages.filter(function (page) { return depths.get(page.id) === start; });
+    var parts = Math.ceil(sources.length / widestRow(pages, depths, start));
     if (parts < 2) return;
     pages.forEach(function (page) {
       if (depths.get(page.id) !== start) depths.set(page.id, depths.get(page.id) + parts - 1);
@@ -88,14 +91,25 @@
     sources.forEach(function (page, i) { depths.set(page.id, start + Math.floor(i * parts / sources.length)); });
   }
 
-  function layout(groups, prerequisites, edges) {
+  /* 과정 보기에서 앞 과정의 장(점선 칸)은 맨 위에 차례대로 모으고, 가장 긴 아래 줄의 폭으로 여러 줄에 나눠 놓는다.
+     이 칸에서 나가는 화살표는 장을 살필 때만 보이므로, 아래 줄의 깊이와 자리를 정하는 데 쓰지 않는다. */
+  function shelve(upper, lower, depths, start) {
+    var parts = Math.ceil(upper.length / widestRow(lower, depths));
+    lower.forEach(function (page) { depths.set(page.id, depths.get(page.id) + parts); });
+    upper.sort(function (a, b) { return a.order - b.order; });
+    upper.forEach(function (page, i) { depths.set(page.id, start + Math.floor(i * parts / upper.length)); });
+  }
+
+  function layout(groups, prerequisites, edges, shelf) {
     var depths = new Map();
     var rows = [];
     var headings = [];
     var y = PAD;
     groups.forEach(function (group) {
       var start = rows.length;
-      var ids = new Set(group.pages.map(function (page) { return page.id; }));
+      var lower = group.pages.filter(function (page) { return !shelf.has(page.id); });
+      var upper = group.pages.filter(function (page) { return shelf.has(page.id); });
+      var ids = new Set(lower.map(function (page) { return page.id; }));
       function depth(id) {
         if (!depths.has(id)) {
           depths.set(id, start);
@@ -104,8 +118,9 @@
         }
         return depths.get(id);
       }
-      group.pages.forEach(function (page) { depth(page.id); });
-      wrapSources(group.pages, depths, start);
+      lower.forEach(function (page) { depth(page.id); });
+      wrapSources(lower, depths, start);
+      if (upper.length) shelve(upper, lower, depths, start);
       var end = Math.max.apply(null, group.pages.map(function (page) { return depths.get(page.id); }));
       if (group.title) {
         headings.push({ title: group.title, y: y - PAD });
@@ -130,15 +145,18 @@
     var routes = edges.map(function (edge) {
       var source = edge.from, target = edge.to;
       var chain = [positions.get(source)];
-      // 여러 줄을 건너는 화살표는 장 사이의 좁은 자리를 지난다.
-      for (var row = depths.get(source) + 1; row < depths.get(target); row++) {
-        var via = add(source + '>' + target + '@' + row, row, 7, positions.get(target).order);
-        via.from.push(chain[chain.length - 1]);
-        chain.push(via);
+      var quiet = shelf.has(source);
+      // 여러 줄을 건너는 화살표는 장 사이의 좁은 자리를 지난다. 점선 칸에서 나가는 화살표는 살필 때만 보이므로 좁은 자리 없이 한 번에 잇는다.
+      if (!quiet) {
+        for (var row = depths.get(source) + 1; row < depths.get(target); row++) {
+          var via = add(source + '>' + target + '@' + row, row, 7, positions.get(target).order);
+          via.from.push(chain[chain.length - 1]);
+          chain.push(via);
+        }
+        positions.get(target).from.push(chain[chain.length - 1]);
       }
-      positions.get(target).from.push(chain[chain.length - 1]);
       chain.push(positions.get(target));
-      return { from: source, to: target, shortcut: edge.shortcut, chain: chain };
+      return { from: source, to: target, shortcut: edge.shortcut, quiet: quiet, chain: chain };
     });
 
     function gap(a, b) { return a.width === NODE_W && b.width === NODE_W ? 20 : 5; }
@@ -198,7 +216,7 @@
         path += 'C' + previous.cx + ' ' + (fromY + bend) + ' ' + step.cx + ' ' + (toY - bend) + ' ' + step.cx + ' ' + toY;
         if (!last) path += 'V' + (step.y + NODE_H);
       }
-      if (!route.shortcut) svg('path', { class: 'map-edge', d: path, 'marker-end': 'url(#map-arrow-normal)' }, lines);
+      if (!route.shortcut && !route.quiet) svg('path', { class: 'map-edge', d: path, 'marker-end': 'url(#map-arrow-normal)' }, lines);
       return { from: route.from, to: route.to, shortcut: route.shortcut, lit: svg('path', { d: path, hidden: '' }, highlighted) };
     });
   }
@@ -470,7 +488,10 @@
       var groups = course === 'all' ? courses.map(function (entry) {
         return { title: entry.title, pages: shown.filter(function (page) { return data.courseOf(page).id === entry.id; }) };
       }) : [{ pages: shown }];
-      graph = layout(groups, before, graphEdges(before));
+      var shelf = new Set(course === 'all' ? [] : shown.filter(function (page) {
+        return !ownIds.has(page.id);
+      }).map(function (page) { return page.id; }));
+      graph = layout(groups, before, graphEdges(before), shelf);
       art.style.width = graph.width + 'px';
       art.style.height = graph.height + 'px';
       edges = drawEdges(graph, art);
