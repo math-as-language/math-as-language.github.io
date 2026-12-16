@@ -247,6 +247,7 @@
           throwOnError: false
         });
         glueParticles();
+        fitDisplayMath();
         document.documentElement.setAttribute('data-math', 'done');
       })
       .catch(function (err) {
@@ -280,6 +281,69 @@
         next.nodeValue = next.nodeValue.slice(lead[0].length);
       }
     });
+  }
+
+  /* 칸보다 조금 넓은 따로 놓은 식은 칸 폭에 맞게 줄인다. 둘레 글자보다 작게는 줄이지 않으므로,
+     그보다 넓은 식은 지금처럼 그 자리에서 가로로 밀어 본다. */
+  var refitDisplayMath = function () {};
+  function fitDisplayMath() {
+    // 표 칸은 안의 식에 따라 폭이 바뀌어, 식을 줄이면 칸이 다시 좁아진다. 표 안의 식은 표와 함께 밀어 본다.
+    var boxes = Array.prototype.slice.call(document.querySelectorAll('.katex-display'))
+      .filter(function (box) { return !box.closest('td, th'); });
+    if (!boxes.length) return;
+    function keyOf(box) {
+      return box.clientWidth + '/' + getComputedStyle(box.parentElement).fontSize;
+    }
+    function fit(list) {
+      list.forEach(function (box) { box.style.fontSize = ''; });
+      var sizes = list.map(function (box) {
+        var math = box.querySelector('.katex');
+        return {
+          key: keyOf(box), have: box.clientWidth, need: box.scrollWidth,
+          least: math ? parseFloat(getComputedStyle(box.parentElement).fontSize) / parseFloat(getComputedStyle(math).fontSize) : 1
+        };
+      });
+      list.forEach(function (box, i) {
+        var s = sizes[i];
+        box.fitKey = s.key;
+        if (!s.have || s.need <= s.have || s.least >= 1) return;
+        // 식의 폭은 글자 크기에 꼭 비례하지 않는다(글자 폭을 픽셀에 맞추는 화면이 있다). 그래서 비율로 한 번에 정하지 않고
+        // 들어갈 때까지 조금씩 더 줄여 본다. 둘레 글자 크기까지 줄여도 넘치면 원래 크기로 두고 밀어 보게 한다.
+        var scale = Math.max(s.least, s.have / s.need);
+        for (var n = 0; n < 20; n++) {
+          box.style.fontSize = Math.floor(scale * 1000) / 10 + '%';
+          var need = box.scrollWidth;
+          if (need <= s.have) return;
+          if (scale <= s.least) break;
+          scale = Math.max(s.least, Math.min(scale - 0.005, scale * s.have / need));
+        }
+        box.style.fontSize = '';
+      });
+    }
+    fit(boxes);
+    // 읽기 설정의 글꼴은 자간을 바꾸어 칸의 크기는 그대로 둔 채 식의 폭을 바꾼다.
+    refitDisplayMath = function () { requestAnimationFrame(function () { fit(boxes); }); };
+    // 창 폭, 읽기 설정의 글자 크기, 접힌 칸이 바뀌면 다시 맞춘다. 다음 화면에서 맞춰야 관찰이 끝없이 되풀이되지 않는다.
+    var pending = new Set(), frame = 0;
+    var observer = new ResizeObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (keyOf(entry.target) !== entry.target.fitKey) pending.add(entry.target);
+      });
+      if (pending.size && !frame) {
+        frame = requestAnimationFrame(function () {
+          frame = 0;
+          var list = Array.from(pending);
+          pending.clear();
+          fit(list);
+        });
+      }
+    });
+    boxes.forEach(function (box) { observer.observe(box); });
+    // KaTeX 글꼴이 늦게 오면 식의 폭이 바뀐다.
+    if (document.fonts) {
+      document.fonts.ready.then(function () { fit(boxes); });
+      document.fonts.addEventListener('loadingdone', function () { fit(boxes); });
+    }
   }
 
   /* ---------- 책의 색인과 진도 ---------- */
@@ -374,6 +438,7 @@
         btn.addEventListener('click', function () {
           store.set('pref.' + name, opt[0]);
           applyPrefs();
+          refitDisplayMath();
           group.querySelectorAll('button').forEach(function (b) {
             b.setAttribute('aria-pressed', String(b === btn));
           });
