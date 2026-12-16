@@ -7,7 +7,8 @@
  *     fig.curve(function (t) { return 5 * t * t; }, { cls: 'curve' });
  *     fig.point([1, 5], { cls: 'accent', label: 'P' });
  *   });
- * 반환값의 redraw()를 부르면 그림을 다시 그린다. 화면 폭이 바뀌면 스스로 다시 그린다.
+ * 그림의 폭은 그림이 놓인 칸의 폭에 맞춘다(opts.maxWidth까지). 높이는 폭 × opts.aspect다.
+ * 반환값의 redraw()를 부르면 그림을 다시 그린다. 칸의 폭이 바뀌면 스스로 다시 그린다.
  * 범위나 눈금(opts.x, opts.y, opts.xTicks, opts.yTicks)을 바꾼 뒤에는 rebuild()를 부른다.
  * 눈금 숫자를 쓰는 법은 opts.xFormat, opts.yFormat 함수로 바꿀 수 있다.
  * cls에 쓸 수 있는 이름: curve, accent, warm, muted, dashed, hollow, fill-accent, fill-warm, band (조합 가능)
@@ -29,6 +30,8 @@
   }
 
   var count = 0;
+  /* 칸이 이보다 좁을 때만 그림을 줄여 보인다. */
+  var MIN_WIDTH = 160;
 
   function create(container, opts, draw) {
     var id = 'plot-' + (++count);
@@ -100,7 +103,7 @@
 
     function build() {
       var avail = container.clientWidth || 640;
-      W = Math.max(280, Math.min(opts.maxWidth || 640, avail));
+      W = Math.max(MIN_WIDTH, Math.min(opts.maxWidth || 640, avail));
       H = Math.round(W * (opts.aspect || 0.66));
       while (svg.firstChild) svg.removeChild(svg.firstChild);
       svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
@@ -139,13 +142,23 @@
 
     build();
     fig.rebuild = build;
+    /* 칸의 폭은 창 크기 말고도 글자 크기 설정이나 접힌 칸을 펼칠 때 바뀐다. 숨은 칸(폭 0)에서는 다시 그리지 않는다.
+       ResizeObserver 안에서 다시 그리면 칸의 높이가 바뀌어 브라우저가 오류를 알리므로, 다음 화면에서 다시 그린다. */
     var lastWidth = container.clientWidth;
-    window.addEventListener('resize', function () {
-      if (container.clientWidth !== lastWidth) {
-        lastWidth = container.clientWidth;
+    var frame = 0;
+    function refit() {
+      frame = 0;
+      var width = container.clientWidth;
+      if (width && width !== lastWidth) {
+        lastWidth = width;
         build();
       }
-    });
+    }
+    function fit() {
+      if (!frame) frame = window.requestAnimationFrame(refit);
+    }
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(container);
+    else window.addEventListener('resize', fit);
     return fig;
   }
 
