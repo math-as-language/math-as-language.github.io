@@ -75,7 +75,12 @@
       backToChapter: '본문으로 돌아가기',
       prevChapter: '이전 장',
       nextChapter: '다음 장',
-      fullMap: '지도 전체에서 보기'
+      fullMap: '지도 전체에서 보기',
+      chapterContents: '이 장의 차례',
+      supplementContents: '이 보충의 차례',
+      toTop: '맨 위로',
+      headingLink: '이 소제목의 주소',
+      courseProgress: '본문이 있는 장 {total}개 가운데 {read}개를 읽었습니다.'
     },
     en: {
       book: 'Math as Language',
@@ -112,7 +117,12 @@
       backToChapter: 'Back to the chapter',
       prevChapter: 'Previous chapter',
       nextChapter: 'Next chapter',
-      fullMap: 'See it on the full map'
+      fullMap: 'See it on the full map',
+      chapterContents: 'In this chapter',
+      supplementContents: 'In this supplement',
+      toTop: 'Back to top',
+      headingLink: 'Link to this section',
+      courseProgress: '{read} of {total} written chapters read.'
     }
   }[LANG];
   var STATUS_LABEL = TEXT.status;
@@ -260,6 +270,7 @@
     if (isRead) p.read[pageId] = new Date().toISOString().slice(0, 10);
     else delete p.read[pageId];
     store.set('progress', p);
+    window.dispatchEvent(new Event('book:progress'));
   }
 
   function setCurrent(pageId) {
@@ -396,12 +407,12 @@
 
   function contentsPageLink(page, number, state) {
     var isSupplement = page.kind === 'supplement';
-    return makeContentsLink(page.path, { class: 'contents-link', 'data-state': state }, [
+    return makeContentsLink(page.path, { class: 'contents-link', 'data-id': page.id, 'data-state': state }, [
       isSupplement ? null : h('span', { class: 'contents-number', text: String(number) }),
       h('span', { class: 'contents-label' }, [
         isSupplement ? h('span', { class: 'contents-supplement-label', text: TEXT.supplement }) : null,
         h('span', { class: 'contents-title', text: page.title }),
-        h('span', { class: 'visually-hidden', text: TEXT.reader[state] })
+        h('span', { class: 'contents-state visually-hidden', text: TEXT.reader[state] })
       ]),
       statusMark(state, true)
     ]);
@@ -444,6 +455,18 @@
       if (row.top < bounds.top + headingHeight + 8 || row.bottom > bounds.bottom - 8) {
         nav.scrollTop += row.top - bounds.top - (nav.clientHeight + headingHeight - row.height) / 2;
       }
+      revealItem(nav.querySelector('.contents-section[aria-current]'));
+    }
+
+    /* 지금 읽는 소제목이 차례 창 밖에 있으면 차례를 조금만 움직여 보이게 한다. */
+    function revealItem(el) {
+      if (!el || !el.getClientRects().length) return;
+      var bounds = nav.getBoundingClientRect();
+      var row = el.getBoundingClientRect();
+      var course = el.closest('.contents-course');
+      var top = bounds.top + (course ? course.querySelector('h3').offsetHeight : 0) + 4;
+      if (row.top < top) nav.scrollTop -= top - row.top;
+      else if (row.bottom > bounds.bottom - 4) nav.scrollTop += row.bottom - bounds.bottom + 4;
     }
 
     function closeDrawer() {
@@ -491,6 +514,24 @@
       revealCurrent();
     });
     close.addEventListener('click', closeDrawer);
+    nav.addEventListener('click', function (e) {
+      var link = e.target.closest('a.contents-section');
+      if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var isTop = link.classList.contains('is-top');
+      // 넓은 화면의 소제목 링크는 브라우저가 옮긴다. 차례 창은 먼저 닫아야 본문이 움직인다.
+      if (!drawer.open && !isTop) return;
+      e.preventDefault();
+      if (drawer.open) closeDrawer();
+      if (isTop) {
+        window.scrollTo(0, 0);
+        main.focus({ preventScroll: true });
+        if (location.hash) history.replaceState(null, '', location.href.split('#')[0]);
+        return;
+      }
+      var id = link.getAttribute('href').slice(1);
+      if (location.hash === '#' + id) document.getElementById(id).scrollIntoView();
+      else location.hash = id;
+    });
     drawer.addEventListener('cancel', function (e) {
       e.preventDefault();
       closeDrawer();
@@ -511,6 +552,34 @@
     WIDE_CONTENTS.addEventListener('change', placePanel);
     placePanel();
 
+    /* 읽기 상태가 바뀌면 차례의 표시와 과정마다 읽은 장 수를 다시 칠한다. */
+    var filled = null;
+    function paintProgress() {
+      if (!filled) return;
+      var states = readerStates(filled.index);
+      var read = getProgress().read;
+      nav.querySelectorAll('.contents-link[data-id]').forEach(function (link) {
+        var state = states[link.dataset.id];
+        if (!state || link.dataset.state === state) return;
+        link.dataset.state = state;
+        link.querySelector('.status-mark').replaceWith(statusMark(state, true));
+        link.querySelector('.contents-state').textContent = TEXT.reader[state];
+      });
+      filled.rows.forEach(function (row) {
+        var written = row.chapters.filter(function (p) { return p.status !== 'planned'; });
+        var done = written.filter(function (p) { return read[p.id]; }).length;
+        var sentence = TEXT.courseProgress.replace('{total}', written.length).replace('{read}', done);
+        row.count.hidden = !written.length;
+        row.count.textContent = done + '/' + written.length;
+        row.count.title = sentence;
+        row.sentence.textContent = written.length ? ', ' + sentence : '';
+      });
+    }
+    window.addEventListener('book:progress', paintProgress);
+    window.addEventListener('storage', function (e) {
+      if (e.key === 'mathbook.progress') paintProgress();
+    });
+
     return {
       fill: function (index, page) {
         var byId = {};
@@ -521,6 +590,7 @@
         chapters.sort(function (a, b) { return a.order - b.order; });
 
         courses.replaceChildren();
+        var rows = [];
         index.courses.forEach(function (course, i) {
           function includes(p) { return p.order >= course.first_order && p.order <= course.last_order; }
           var items = [];
@@ -535,9 +605,12 @@
             items.push(item);
           });
           var list = h('ol', { class: 'contents-list', id: 'contents-' + course.id, role: 'list' }, items);
+          var count = h('span', { class: 'contents-progress', 'aria-hidden': 'true', hidden: '' });
+          var sentence = h('span', { class: 'visually-hidden' });
           var button = h('button', { class: 'contents-course-toggle', type: 'button', 'aria-controls': list.id }, [
-            h('span', { text: course.title }), icon('m7 10 5 5 5-5', 'control-icon')
+            h('span', { text: course.title }), sentence, count, icon('m7 10 5 5 5-5', 'control-icon')
           ]);
+          rows.push({ chapters: chapters.filter(includes), count: count, sentence: sentence });
           function setOpen(open) {
             button.setAttribute('aria-expanded', String(open));
             list.hidden = !open;
@@ -553,9 +626,18 @@
           courses.appendChild(h('section', { class: 'contents-course' }, [h('h3', {}, [button]), list]));
         });
         key.hidden = false;
+        filled = { index: index, rows: rows };
+        paintProgress();
         revealCurrent();
         if (document.fonts) document.fonts.ready.then(revealCurrent);
       },
+      showSections: function (items, label) {
+        var current = nav.querySelector('.contents-link[aria-current="page"]');
+        if (!current) return;
+        current.after(h('ol', { class: 'contents-sections', role: 'list', 'aria-label': label }, items));
+        revealCurrent();
+      },
+      revealItem: revealItem,
       fail: function () {
         courses.replaceChildren(h('p', { class: 'contents-message', role: 'status', text: TEXT.contentsFailed }));
       }
@@ -877,7 +959,76 @@
     };
   }
 
+  /* 이 장의 차례. 소제목(h2)마다 주소 링크를 달고, 왼쪽 차례의 지금 장 아래와 장 머리에 소제목 목록을 둔다.
+   * 장 머리의 목록은 왼쪽 차례가 옆에 없을 때만 보인다(book.css). */
+  function buildPageContents(page, contents) {
+    var article = document.querySelector('article');
+    var head = article && article.querySelector('.chapter-head');
+    if (!head) return;
+    var headings = Array.from(article.querySelectorAll('h2[id]')).filter(function (el) {
+      return !el.closest('.chapter-head, .chapter-foot, details');
+    });
+    if (headings.length < 2) return;
+    var label = page.kind === 'supplement' ? TEXT.supplementContents : TEXT.chapterContents;
+
+    // 소제목의 글을 그대로 옮긴다. 수식은 KaTeX가 본문 전체를 그릴 때 함께 그려진다.
+    function sectionLink(heading, attrs) {
+      attrs.href = '#' + heading.id;
+      var link = h('a', attrs);
+      heading.childNodes.forEach(function (node) { link.appendChild(node.cloneNode(true)); });
+      return link;
+    }
+    var main = document.querySelector('main');
+    var toTop = h('a', { class: 'contents-section is-top', href: '#' + main.id }, [
+      icon('M12 19V5m-6 6 6-6 6 6', 'control-icon'), h('span', { text: TEXT.toTop })
+    ]);
+    var panelLinks = headings.map(function (heading) { return sectionLink(heading, { class: 'contents-section' }); });
+    contents.showSections([toTop].concat(panelLinks).map(function (link) { return h('li', {}, [link]); }), label);
+
+    var headLinks = headings.map(function (heading) { return sectionLink(heading, {}); });
+    head.appendChild(h('details', { class: 'page-toc' }, [
+      h('summary', {}, [h('span', { text: label }), icon('m7 10 5 5 5-5', 'control-icon')]),
+      h('ol', { class: 'page-toc-list', role: 'list' }, headLinks.map(function (link) { return h('li', {}, [link]); }))
+    ]));
+
+    // 소제목 옆의 주소 링크는 마우스로 쓰는 것이다. 키보드와 화면 읽기 도구는 위의 목록으로 같은 주소에 간다.
+    headings.forEach(function (heading) {
+      heading.appendChild(h('a', {
+        class: 'heading-link', href: '#' + heading.id, title: TEXT.headingLink, 'aria-hidden': 'true', tabindex: '-1'
+      }, [icon('M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71', 'control-icon')]));
+    });
+
+    // 지금 읽는 소제목은 화면 위쪽 30% 선을 지난 마지막 소제목이다.
+    var active = -1, frame = 0;
+    function mark() {
+      frame = 0;
+      var line = Math.max(100, window.innerHeight * 0.3);
+      var next = -1;
+      for (var i = 0; i < headings.length && headings[i].getBoundingClientRect().top <= line; i++) next = i;
+      if (next === active) return;
+      [panelLinks, headLinks].forEach(function (links) {
+        if (active >= 0) links[active].removeAttribute('aria-current');
+        if (next >= 0) links[next].setAttribute('aria-current', 'location');
+      });
+      active = next;
+      if (active >= 0) contents.revealItem(panelLinks[active]);
+    }
+    function queueMark() {
+      if (!frame) frame = requestAnimationFrame(mark);
+    }
+    window.addEventListener('scroll', queueMark, { passive: true });
+    window.addEventListener('resize', queueMark);
+    mark();
+  }
+
+  /* 탭 아이콘. 공개본은 <head> 끝(이 스크립트 뒤)에 아이콘 링크를 넣으므로, 문서를 다 읽은 뒤에 없을 때만 더한다. */
+  function addIcon() {
+    if (document.querySelector('link[rel~="icon"]')) return;
+    document.head.appendChild(h('link', { rel: 'icon', type: 'image/svg+xml', href: ROOT + 'assets/icon.svg' }));
+  }
+
   function init() {
+    addIcon();
     var main = document.querySelector('main');
     var toggle = h('button', { type: 'button', class: 'contents-toggle' }, [
       icon('M3 5h18v14H3zM9 5v14', 'control-icon'), h('span', { text: TEXT.contents })
@@ -891,6 +1042,7 @@
         decoratePage(index, page);
       }
       contents.fill(index, page);
+      if (page) buildPageContents(page, contents);
     }).catch(function (err) {
       contents.fail();
       // file://로 열면 fetch가 막힌다. 본문은 그대로 읽을 수 있으므로 안내만 남긴다.
@@ -901,12 +1053,6 @@
 
   applyPrefs();
   applyContentsPref();
-  var favicon = document.createElement('link');
-  favicon.rel = 'icon';
-  favicon.href = 'data:image/svg+xml,' + encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0d6a61"/>' +
-    '<text x="32" y="47" font-size="42" font-family="Georgia,serif" text-anchor="middle" fill="#fffdf8">∀</text></svg>');
-  document.head.appendChild(favicon);
   FONT_CSS.forEach(function (href) { addStylesheet(href); });
   addStylesheet(KATEX_BASE + KATEX_FILES.css[0], KATEX_FILES.css[1]);
 
