@@ -2,6 +2,7 @@
  * - 읽기 설정(화면 밝기, 본문 글꼴, 글자 크기)을 적용한다.
  * - 글꼴과 KaTeX를 고정된 버전으로 불러와 $...$, $$...$$ 수식을 렌더링한다.
  * - data/index.json을 읽어 차례, 선행 장 목록, 장 끝의 지도와 이전/다음 장 이동을 만든다.
+ * - 장과 보충의 소제목에 절 번호(1, 1.1, …)를 붙인다.
  * - 읽은 장을 localStorage에 기록한다.
  * - 같은 페이지의 다른 언어판(한국어판 site/, 영어판 site/en/)으로 가는 링크를 단다. 두 판은 파일 이름이 같다.
  * <head>에서 defer 없이 불러야 한다. 화면이 그려지기 전에 밝기 설정을 적용하기 위해서다.
@@ -1539,10 +1540,17 @@
     var label = page.kind === 'supplement' ? TEXT.supplementContents : TEXT.chapterContents;
 
     // 소제목의 글을 그대로 옮긴다. 수식은 KaTeX가 본문 전체를 그릴 때 함께 그려진다.
+    // 링크는 flex라서, 글과 수식을 한 span에 묶어야 한 줄의 글로 흐른다. 절 번호는 그 앞에 따로 둔다.
     function sectionLink(heading, attrs) {
       attrs.href = '#' + heading.id;
       var link = h('a', attrs);
-      heading.childNodes.forEach(function (node) { link.appendChild(node.cloneNode(true)); });
+      var text = h('span', { class: 'section-title' });
+      heading.childNodes.forEach(function (node) {
+        var copy = node.cloneNode(true);
+        if (node.nodeType === 1 && node.classList.contains('section-number')) link.appendChild(copy);
+        else text.appendChild(copy);
+      });
+      link.appendChild(text);
       return link;
     }
     var main = document.querySelector('main');
@@ -1594,8 +1602,28 @@
     document.head.appendChild(h('link', { rel: 'icon', type: 'image/svg+xml', href: ROOT + 'assets/icon.svg' }));
   }
 
+  /* 장과 보충의 소제목에 번호를 붙인다. h2는 1, 2, …, h3은 그 h2 아래에서 1.1, 1.2, …다.
+   * 장 머리 안의 소제목과 펼쳐 보기 안의 소제목은 세지 않는다. 이 장의 차례는 소제목을 그대로 옮기므로 번호도 함께 보인다. */
+  function numberSections() {
+    var article = document.querySelector('article');
+    if (!article || !article.querySelector('.chapter-head')) return;
+    var major = 0, minor = 0;
+    article.querySelectorAll('h2, h3').forEach(function (heading) {
+      if (heading.closest('.chapter-head, .chapter-foot, details, aside, figure')) return;
+      var number;
+      if (heading.tagName === 'H2') {
+        major += 1; minor = 0; number = String(major);
+      } else {
+        if (!major) return;
+        minor += 1; number = major + '.' + minor;
+      }
+      heading.insertBefore(h('span', { class: 'section-number', text: number }), heading.firstChild);
+    });
+  }
+
   function init() {
     addIcon();
+    numberSections();
     var main = document.querySelector('main');
     var toggle = h('button', { type: 'button', class: 'contents-toggle' }, [
       icon('M3 5h18v14H3zM9 5v14', 'control-icon'), h('span', { text: TEXT.contents })
