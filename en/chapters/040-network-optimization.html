@@ -54,7 +54,7 @@
   <figcaption><b>The new town's network.</b> Circles are places, lines are roads, and the number next to a line is the road's length in km. All three questions are asked on this picture.</figcaption>
 </figure>
 
-<p>In the <a href="039-graph-theory.html#idea">graph theory</a> chapter, places are vertices and roads are edges. A trail follows edges without using any twice, and a circuit returns to its start. A path is a trail that visits no vertex twice. Now attach a number to each edge, such as a length, cost or time. That number is the edge’s <b>weight</b>, and the result is a weighted graph.</p>
+<p>In the <a href="039-graph-theory.html#idea">graph theory</a> chapter, places are vertices and roads are edges. A <a href="039-graph-theory.html#def-trail">trail</a> follows edges without using any twice, and a circuit returns to its start. Staying at a single vertex counts as a circuit of length zero. A path is a trail that visits no vertex twice. Now attach a number to each edge, such as a length, cost or time. That number is the edge’s <b>weight</b>, and the result is a weighted graph.</p>
 
 <p>Suppose someone says, “This is the shortest route from S to T.” A listener can ask, “How do you know there is no shorter one?”</p>
 
@@ -94,8 +94,8 @@
       </tbody>
     </table>
   </div>
-  <p>Each time $n$ grows by 1, the number of routes grows by a factor close to 4. As the <a href="038-algorithms.html#speed">algorithms</a> chapter showed, procedures whose work grows like $2^n$ soon become impractical. In 1958, R. Bellman wrote that listing every possible route among $N$ cities cannot be carried out once $N$ is about 20.</p>
-  <p class="verdict"><b>Where it breaks.</b> The number of routes grows far faster than the network. Also, the only evidence that the listed answer is best is the whole list. To convince someone else, you would have to show them all 137 billion routes.</p>
+  <p>Each time $n$ grows by 1, the number of routes grows by a factor close to 4. As the <a href="038-algorithms.html#speed">algorithms</a> chapter showed, procedures whose work grows like $2^n$ soon become impractical. In 1958, R. Bellman wrote that when every pair of cities is directly linked, listing every possible route among $N$ cities cannot be carried out once $N$ is about 20.</p>
+  <p class="verdict"><b>Where it breaks.</b> The number of routes grows far faster than the network. Checking the answer by enumeration alone would mean checking all 137 billion routes.</p>
 </div>
 
 <div class="box attempt" id="attempt-greedy">
@@ -191,6 +191,8 @@
 
 <h3 id="dag">With no circuits: fill in the earlier numbers first</h3>
 
+<p>Here, having no circuits means that no directed circuit uses at least one edge.</p>
+
 <p>Return to the <a href="#attempt-list">one-way grid whose routes we counted</a>. In the <a href="#fig-grid">intersection-filling figure</a>, each road is labeled in minutes. There are 16 intersections in the 3-by-3-block grid. Start at the bottom left and finish at the top right.</p>
 
 <p>Except in the bottom row and the left column, only two streets enter an intersection. One comes from the intersection to its left, and one comes from the intersection below it. A shortest route to that intersection must arrive on one of these two streets. Its earlier part is also a shortest path to the left (or lower) intersection. So the number at an intersection is the smaller of these two:</p>
@@ -248,9 +250,9 @@
 
 <h3 id="dijkstra">With circuits: settle the nearest places first</h3>
 
-<p>The roads in the <a href="#fig-town">new town</a> go both ways, so there are circuits. To find the shortest distance to A, we must consider coming through B, and vice versa. The fixed filling order of the <a href="#dag">one-way grid</a> is gone.</p>
+<p>The roads in the <a href="#fig-town">new town</a> go both ways. For finding distances we treat each such road as two arrows pointing in opposite directions, so there are directed circuits such as A → B → A. To find the shortest distance to A, we must consider coming through B, and vice versa. The fixed filling order of the <a href="#dag">one-way grid</a> is gone.</p>
 
-<p>Settle places in order of distance. Settle S at 0 first, since nonnegative edges cannot give a shorter distance to S. Keep the shortest distance found so far as a temporary number for each place. Settle the smallest temporary number among unsettled places, then check whether roads from the newly settled place reduce any neighbor’s number. A place with no known route yet has no number.</p>
+<p>Settle places in order of distance. Settle S at 0 first, since nonnegative edges cannot give a shorter distance to S. Keep the shortest distance found so far as a temporary number for each place. Settle the smallest temporary number among unsettled places, then check whether roads from the newly settled place reduce any neighbor’s number. A place with no known route yet has no number. Stop when no unsettled place has a temporary number. Any place still without a number is unreachable from S.</p>
 
 <p>Why can a settled number never change? Let X have the smallest temporary number. A supposedly shorter route to X must cross the <a href="#fig-settled-boundary">boundary between settled and unsettled places</a>. Call the first unsettled place it reaches Y.</p>
 
@@ -321,7 +323,7 @@
 
 <p>The <a href="#problem">second question</a> only asks us to connect all six places. In the early 1920s, the West Moravian Power Company in Brno, Czechoslovakia, faced the same problem when planning a power grid. O. Borůvka gave a solution in 1926.</p>
 
-<p>If the pipes form a circuit, remove one pipe and use the rest of the circuit to keep the places connected. With positive pipe costs, removing it saves money. The cheapest connection therefore has no circuit. The <a href="039-graph-theory.html#more">graph theory</a> chapter called such a connected graph a tree. A tree has one more vertex than edges.</p>
+<p>If the pipes form a circuit, remove one pipe and use the rest of the circuit to keep the places connected. With positive pipe costs, removing it saves money. The cheapest connection therefore has no circuit. The <a href="039-graph-theory.html#tree">graph theory</a> chapter called such a connected graph a tree. A tree has one more vertex than edges.</p>
 
 <div class="box definition" id="def-tree">
   <p class="box-label">Definition · Spanning tree, minimum spanning tree</p>
@@ -344,7 +346,7 @@
   <figcaption><b>Cheapest pipes first; skip any pipe that closes a circuit.</b> Dark lines are chosen pipes, dashed lines are skipped pipes. Each of the three skipped pipes (5, 6, 8) forms a circuit with pipes already chosen, and is the most expensive pipe in that circuit. Five pipes are chosen, with a total of 17 km.</figcaption>
 </figure>
 
-<p><a href="#fig-kruskal">Choosing cheapest first</a> gives S–A, A–C, B–D, C–D and B–T, for $1 + 2 + 3 + 4 + 7 = 17$. Why is it cheapest? Each skipped pipe closes a circuit with previously chosen pipes. Those pipes cost less, so <em>the skipped pipe is the most expensive in that circuit.</em></p>
+<p><a href="#fig-kruskal">Choosing cheapest first</a> gives S–A, A–C, B–D, C–D and B–T, for $1 + 2 + 3 + 4 + 7 = 17$. Why is it cheapest? Each skipped pipe closes a circuit with previously chosen pipes. Here the costs are all distinct, so those pipes cost less, and <em>the skipped pipe is the most expensive in that circuit.</em></p>
 
 <p>Consider a spanning tree that uses a pipe more expensive than all the others in some circuit. In the <a href="#fig-exchange">pipe exchange</a>, removing S–B (5) splits the tree into two groups. The circuit containing S–B crosses between the groups again, so another pipe of that circuit crosses the boundary. It costs less. Adding it reconnects the groups at a lower cost.</p>
 
@@ -394,7 +396,7 @@
   </table>
 </div>
 
-<p>In the <a href="#attempt-greedy">greedy route</a>, going to A ruled out taking the direct road S → B next. With pipes, a skipped edge never becomes necessary later, because it remains the most expensive edge in its circuit even after we choose more pipes.</p>
+<p>In the <a href="#attempt-greedy">greedy route</a>, going to A ruled out taking the direct road S → B next. With pipes, a skipped edge never becomes necessary later, because the chosen pipes already provide a less expensive path around it.</p>
 
 <h2 id="flow">The largest flow</h2>
 
@@ -526,7 +528,9 @@
 
 <p>To increase a flow along such a route, compare the room on forward pipes with the amounts already sent on pipes to be undone. Change the flow by the smallest of those numbers.</p>
 
-<p>When no further route to T exists, even by undoing flow, collect all places still reachable from S by such steps. T is outside this group. Every pipe leaving the group is full and every pipe entering it is empty. Otherwise we could send more through that pipe or undo flow on it, expanding the group. No flow crosses back and every forward pipe is full, so the flow equals the capacity of this cut. After sending 6 tons in the new town, S → A and A → C have 1 ton of room each. The group {S, A, C} gives the <a href="#fig-cut">cut of capacity 6</a>. Thus <em>the value of the largest flow equals the capacity of the smallest cut.</em> In these integer-capacity examples, starting from zero, each increase sends at least 1 more ton. The source has finite capacity, so the procedure eventually stops.</p>
+<p>When all capacities are nonnegative integers, as here, start with zero flow. Each change is an integer because the remaining capacities and the amounts sent are integers. Each increase adds at least 1 to the flow value. The total capacity leaving S is finite, so there can only be finitely many increases.</p>
+
+<p>When no further route to T exists, even by undoing flow, collect all places still reachable from S by such steps. T is outside this group. Every pipe leaving the group is full and every pipe entering it is empty. Otherwise we could send more through that pipe or undo flow on it, expanding the group. No flow crosses back and every forward pipe is full, so the flow equals the capacity of this cut. After sending 6 tons in the new town, S → A and A → C have 1 ton of room each. The group {S, A, C} gives the <a href="#fig-cut">cut of capacity 6</a>. Thus <em>the value of the largest flow equals the capacity of the smallest cut.</em> This theorem also holds for finite networks with nonnegative real capacities. The termination argument above applies to integer capacities.</p>
 
 <aside class="margin-note">Harris and Ross's 1955 report was a secret report for the US Air Force. It reduced the railway network of the western Soviet Union and Eastern Europe to 44 vertices and 105 edges. It marked the smallest cut as "the bottleneck". The two authors cared more about the cut than the flow: the places a bombing could sever.</aside>
 
@@ -624,7 +628,7 @@
     <circle class="dot hollow" cx="330" cy="105" r="15"/>
     <text class="label" x="330" y="110" text-anchor="middle" style="font-size:15px">T</text>
   </svg>
-  <figcaption><b>People and jobs as a flow.</b> Every pipe has capacity 1. Two solid routes make two pairs. The orange edges leaving the filled vertices, S → Maya and job 1 → T, have total capacity 2.</figcaption>
+  <figcaption><b>People and jobs as a flow.</b> Every pipe has capacity 1. Solid teal and orange lines carry 1, forming two matched pairs. Dashed lines carry 0. The two solid orange pipes leave the cut group, S → Maya and job 1 → T. Their total capacity is 2.</figcaption>
 </figure>
 
 <h2 id="uses">Where this language is used</h2>
@@ -633,8 +637,8 @@
   <p class="box-label">Fields that speak with this</p>
   <ul>
     <li><b>Route finding and the internet.</b> Navigation apps compute shortest paths on road networks. On the internet, OSPF is one of the protocols that decide which way data travels. Each router keeps a map of the network and computes shortest paths by <a href="#dijkstra">settling the nearest places first</a>.</li>
-    <li><b>Designing power and communication networks.</b> Connecting many places as cheaply as possible is a <a href="#tree">minimum spanning tree</a> problem. Borůvka, who first solved it, got the question from a power grid.</li>
-    <li><b>Railways and shipping.</b> We find both the most a network can move per hour and the bottleneck (smallest cut) that limits it. The bottleneck is where capacity should be added. It is also where a break would do the most damage.</li>
+    <li><b>Designing power and communication networks.</b> Connecting many places as cheaply as possible is a <a href="#tree">minimum spanning tree</a> problem. The problem arose in designing a power grid, and Borůvka gave a solution in 1926.</li>
+    <li><b>Railways and shipping.</b> We find both the most a network can move per hour and the bottleneck (smallest cut) that limits it. A bottleneck cut identifies candidates for capacity expansion. Other cuts may also limit the flow, so expanding a single pipe need not increase the maximum flow.</li>
     <li><b>Bioinformatics.</b> To measure how alike two DNA sequences are, they are lined up against each other. The calculation fills a table with the best alignment score for the beginnings of the two sequences. It uses the same method as the <a href="#dag">grid table</a>.</li>
     <li><b>Reinforcement learning.</b> When a robot or a game program chooses actions over many steps, it starts from an equation. For each situation, "the best value you can get from here to the end" is written in terms of the values of the next situations. This equation has the same shape as the one Bellman used for shortest paths.</li>
   </ul>
@@ -666,8 +670,12 @@
       <figcaption><b>A negative length can make settling premature.</b> S → A costs 2, while S → B → A costs 3 − 2 = 1.</figcaption>
     </figure>
   </li>
-  <li><b>If some edges have equal weights, there can be more than one minimum spanning tree.</b> <a href="#tree">Choosing cheapest first</a> still gives one of them. Which one you get depends only on which of the equal pipes you look at first.</li>
-  <li><b>"Flow ≤ cut" and "largest flow = smallest cut" say different things.</b> <a href="#fig-cut">Flow ≤ cut</a> holds for every flow and every cut, since water must cross the boundary. <a href="#flow">Largest flow = smallest cut</a> says a flow and a cut with equal values always exist.</li>
+  <li><b>If some edges have equal weights, there can be more than one minimum spanning tree.</b> <a href="#tree">Choosing cheapest first</a> still gives one of them. The order of equally priced pipes can affect which tree you get. A cheapest tree can always be kept that includes the choices made so far, by swapping equally priced edges when needed.
+    <details>
+      <summary>Why equal costs still work</summary>
+      <p>Suppose some cheapest tree contains all the edges chosen so far. If the next chosen edge is already in the tree, keep the tree. Otherwise inserting it creates a circuit. Another edge on the circuit joins two different groups of the edges chosen so far. It has not yet been considered, and cannot cost less than the next chosen edge. Remove that other edge. The new tree is still cheapest and includes the newly chosen edge. At first no edges have been chosen. Repeat the exchange after every choice. Since the network is connected, when no more edges can be added without a circuit all vertices are connected. The chosen edges form a spanning tree, and the cheapest tree containing them is precisely that tree.</p>
+    </details></li>
+  <li><b>"Flow ≤ cut" and "largest flow = smallest cut" say different things.</b> <a href="#fig-cut">Flow ≤ cut</a> holds for every flow and every cut, since water must cross the boundary. <a href="#flow">Largest flow = smallest cut</a> says they always have equal optimal values in a finite network with nonnegative capacities. The preceding termination proof covers integer capacities.</li>
 </ul>
 
 <h2 id="symbols">In the language of mathematics</h2>
@@ -692,7 +700,7 @@ $$d(s) = 0, \qquad d(v) = \min_{(u,\,v)} \{\, d(u) + w(u, v) \,\} \quad (v \ne s
       <tr><td>Cheapest pipes first; skip any pipe that closes a circuit</td><td>Kruskal's algorithm (Kruskal, 1956)</td></tr>
       <tr><td>Picking whatever looks best right now</td><td>Greedy algorithm</td></tr>
       <tr><td>A route that sends more, possibly by undoing part of the flow</td><td>Augmenting path. Repeating this is the Ford–Fulkerson method</td></tr>
-      <tr><td>Value of the largest flow = capacity of the smallest cut</td><td>Max-flow min-cut theorem. Ford and Fulkerson proved it in the 1950s</td></tr>
+      <tr><td>For a finite network with nonnegative capacities, value of the largest flow = capacity of the smallest cut</td><td>Max-flow min-cut theorem. Ford and Fulkerson proved it in the 1950s</td></tr>
       <tr><td>Matching people with jobs</td><td>Bipartite matching</td></tr>
     </tbody>
   </table>
@@ -713,7 +721,7 @@ $$d(s) = 0, \qquad d(v) = \min_{(u,\,v)} \{\, d(u) + w(u, v) \,\} \quad (v \ne s
   <ul>
     <li>Listing whole routes soon becomes impractical. <a href="#idea">Write one number at each place, the shortest distance to it</a>, and compute it from the numbers of the places before it. With no circuits, the work shrinks to about one step per road. The method is correct because the first part of a shortest route is also a shortest route.</li>
     <li>With no circuits, <a href="#dag">fill in the numbers in an order that respects the arrows</a>. With circuits and nonnegative lengths, <a href="#dijkstra">settle the nearest places first</a>.</li>
-    <li>The cheapest way to connect every place is a <a href="#tree">minimum spanning tree</a>. Choose edges from cheapest up, skipping any that would close a circuit. A skipped edge is the most expensive edge in the circuit it closes, so it is never needed later. The same greed fails in route finding.</li>
+    <li>With a connected network and positive costs, the cheapest way to connect every place is a <a href="#tree">minimum spanning tree</a>. Choose edges from cheapest up, skipping any that would close a circuit. When all costs differ, as in our example, a skipped edge is the most expensive edge in the circuit it closes and is never needed later. The same greed fails in route finding.</li>
     <li><a href="#fig-cut">The value of a flow never exceeds the capacity of any cut.</a> When no more can be sent, even by <a href="#fig-reroute">undoing part of the flow</a>, there is a cut whose capacity equals the flow's value.</li>
     <li>"This is the best" is shown by short evidence, not a whole list: a table of distances, a circuit for each unused edge, a cut with the same capacity.</li>
   </ul>
@@ -745,6 +753,15 @@ $$d(s) = 0, \qquad d(v) = \min_{(u,\,v)} \{\, d(u) + w(u, v) \,\} \quad (v \ne s
   <details>
     <summary>Show answer</summary>
     <p>In the <a href="#fig-grid">grid</a>, an intersection in the top row uses the number below it. If the row below has not been filled, there is nothing to compare. In the <a href="#fig-town">new town</a>, two places can each come before the other, as with road A–B. So the arrows alone do not say which one to fill in first. That is why we use <a href="#dijkstra">distance order, settling the smallest first</a>.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-distance-certificate">
+  <p class="box-label">Question 4</p>
+  <p>Suppose the road D–T becomes 3 km long instead of 8 km. Does the old <a href="#distance-table">distance table</a> still certify a shortest distance of 12 km from S to T? Find a route to test your answer.</p>
+  <details>
+    <summary>Answer</summary>
+    <p>No. The old values at D and T differ by 5, more than the new road length 3. The route S → A → C → D → T now has length $1+2+4+3=10$ km, so the old distance 12 cannot be shortest. The values S 0, A 1, C 3, B 5, D 7, T 10 satisfy all eight road inequalities and certify 10 km.</p>
   </details>
 </div>
 
@@ -933,7 +950,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var states = [{ text: '<span>Fill from the bottom row up, left to right</span><span>Press "One more intersection"</span>' }];
     cells.forEach(function (rc, i) {
       var t = '<span>Row ' + (rc[0] + 1) + ' from the bottom, intersection ' + (rc[1] + 1) + ' from the left</span><span>' + notes[i] + '</span>';
-      if (i === cells.length - 1) t += '<span>Finish: <b>' + d[n][n] + ' minutes</b>. Following the dark streets backward: up, up, right, right, right, up</span>';
+      if (i === cells.length - 1) t += '<span>Finish: <b>' + d[n][n] + ' minutes</b>. Trace the dark streets backward to find the route. Read from the start: up, up, right, right, right, up</span>';
       states.push({ text: t });
     });
     function road(svg, x1, y1, x2, y2, cls, label, lx, ly, anchor) {
