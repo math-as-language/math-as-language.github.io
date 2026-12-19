@@ -5,16 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>orthogonality와 projection: 가장 가까운 답 찾기 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="linear-algebra">
 <meta name="book:order" content="640">
 <meta name="book:concepts" content="least-squares, norm">
-<meta name="book:requires" content="vector-space, dot-product, orthogonal-projection, column-space">
+<meta name="book:requires" content="vector-space,dot-product,orthogonal-projection,column-space">
 <meta name="book:summary" content="풀리지 않는 Ax = b에 가장 가까운 답은 무엇인가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
 <meta name="description" content="풀리지 않는 Ax = b에 가장 가까운 답은 무엇인가?">
-<meta name="robots" content="noindex">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/058-orthogonality.html">
+<link rel="alternate" hreflang="ko" href="https://math-as-language.github.io/chapters/058-orthogonality.html">
+<link rel="alternate" hreflang="en" href="https://math-as-language.github.io/en/chapters/058-orthogonality.html">
+<link rel="alternate" hreflang="x-default" href="https://math-as-language.github.io/chapters/058-orthogonality.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
 <meta property="og:title" content="orthogonality와 projection: 가장 가까운 답 찾기">
@@ -38,7 +41,864 @@
   <p class="lead">풀리지 않는 Ax = b에 가장 가까운 답은 무엇인가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+<h2 id="problem">네 번의 관측에 직선 하나를 맞추려면</h2>
+
+<p>직선 위로 움직이는 작은 카트의 위치를 1초마다 기록했다. 이 장에서 생각해 볼 자료다. 출발 위치를 $c$ m, 일정한 속도를 $d$ m/s로 두면 $t$초에서 위치의 예측값은 $y=c+dt$다. 네 관측을 담은 하나의 직선을 찾아 보자.</p>
+
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>시각 $t$ (s)</th><th>관측 위치 (m)</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>3</td></tr>
+      <tr><td>1</td><td>4</td></tr>
+      <tr><td>2</td><td>7</td></tr>
+      <tr><td>3</td><td>12</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<p>첫 관측과 마지막 관측에 맞추면 $c=3$이고 $3+3d=12$이므로 $d=3$이다. 중간 두 시각의 예측값은 6과 9지만 관측값은 4와 7이다. 관측값 네 개를 모두 정확히 지나는 직선은 없다. 관측의 차이는 측정 과정에서도, 일정한 속도라는 모형의 조건에서도 생길 수 있다.</p>
+
+<p>각 시각에서 <em>관측값에서 예측값을 뺀 차이</em>를 <b>residual(잔차)</b>이라고 한다. 위의 직선에서 residual은 차례로 $0,-2,-2,0$이다. 직선 전체를 1 m 아래로 내리면 어떤 일이 생길까? 이때는 $c=2,d=3$이고 residual이 $1,-1,-1,1$이 된다. 처음과 마지막의 예측이 1만큼 빗나가지만, 가장 큰 오차는 2에서 1로 줄어든다.</p>
+
+<figure id="fig-fit">
+  <div class="small-multiples two">
+    <div>
+      <p class="cell-title">첫째·넷째 관측에 맞춘 직선</p>
+      <svg class="plot" viewBox="0 0 300 220" width="300" height="220" role="img" aria-label="네 관측점 (0,3),(1,4),(2,7),(3,12). y=3+3t 직선은 첫째와 넷째 점을 지나며 중간 두 점에서 각각 2만큼 위에 있다.">
+        <path class="grid" d="M35 142 H274 M35 94 H274 M35 46 H274"/>
+        <path class="axis" fill="none" d="M35 25 V190 H278"/>
+        <path class="line warm" d="M35 154 L251 46"/>
+        <path class="line warm dashed" d="M107 118 V142 M179 82 V106"/>
+        <g class="dot curve">
+          <circle cx="35" cy="154" r="4"/>
+          <circle cx="107" cy="142" r="4"/>
+          <circle cx="179" cy="106" r="4"/>
+          <circle cx="251" cy="46" r="4"/>
+        </g>
+        <text class="label warm" x="65" y="35">y = 3 + 3t</text>
+        <text class="axis-label" x="14" y="18">y (m)</text>
+        <g class="tick" text-anchor="end">
+          <text x="27" y="146">4</text><text x="27" y="98">8</text><text x="27" y="50">12</text>
+        </g>
+        <g class="tick" text-anchor="middle">
+          <text x="35" y="207">0</text><text x="107" y="207">1</text><text x="179" y="207">2</text><text x="251" y="207">3</text>
+        </g>
+        <text class="axis-label" x="288" y="185" text-anchor="end">t (s)</text>
+      </svg>
+    </div>
+    <div>
+      <p class="cell-title">위치를 1만큼 낮춘 직선</p>
+      <svg class="plot" viewBox="0 0 300 220" width="300" height="220" role="img" aria-label="같은 관측점들과 y=2+3t 직선. 각 시각에서 관측값과 직선의 예측값 차이는 1,-1,-1,1이다.">
+        <path class="grid" d="M35 142 H274 M35 94 H274 M35 46 H274"/>
+        <path class="axis" fill="none" d="M35 25 V190 H278"/>
+        <path class="line accent" d="M35 166 L251 58"/>
+        <path class="line accent dashed" d="M35 166 V154 M107 130 V142 M179 94 V106 M251 58 V46"/>
+        <g class="dot curve">
+          <circle cx="35" cy="154" r="4"/>
+          <circle cx="107" cy="142" r="4"/>
+          <circle cx="179" cy="106" r="4"/>
+          <circle cx="251" cy="46" r="4"/>
+        </g>
+        <text class="label accent" x="65" y="35">y = 2 + 3t</text>
+        <text class="axis-label" x="14" y="18">y (m)</text>
+        <g class="tick" text-anchor="end">
+          <text x="27" y="146">4</text><text x="27" y="98">8</text><text x="27" y="50">12</text>
+        </g>
+        <g class="tick" text-anchor="middle">
+          <text x="35" y="207">0</text><text x="107" y="207">1</text><text x="179" y="207">2</text><text x="251" y="207">3</text>
+        </g>
+        <text class="axis-label" x="288" y="185" text-anchor="end">t (s)</text>
+      </svg>
+    </div>
+  </div>
+  <figcaption><b>네 관측을 함께 고려한다.</b> 같은 점들에 두 직선을 그었다. 시각을 고정하고 세로 방향으로 관측값과 예측값의 차이를 잰다. 주황 직선에서 이 차이의 제곱합은 $0+4+4+0=8$이고 청록 직선에서는 $1+1+1+1=4$다.</figcaption>
+</figure>
+
+<p><a href="019-correlation.html#say">상관관계</a> 장에서는 관측값과 직선의 예측값 차이를 제곱해 더하고, 그 합이 가장 작은 직선을 골랐다. 이번에는 왜 그 직선이 한 공간의 그림자가 되는지, 어떤 linear system(연립일차방정식)에도 이 생각을 쓸 수 있는지 알아보자.</p>
+
+<p>두 coefficient(계수) $c,d$를 vector(벡터) $x$에 넣고, 관측값 네 개를 vector $b$에 넣는다. 네 시각에서 모형의 값은 matrix(행렬) $A$를 곱해 얻을 수 있다.</p>
+
+$$A=\begin{pmatrix}1&amp;0\\1&amp;1\\1&amp;2\\1&amp;3\end{pmatrix}.$$
+
+$$
+x=\begin{pmatrix}c\\d\end{pmatrix},\qquad
+b=\begin{pmatrix}3\\4\\7\\12\end{pmatrix}.
+$$
+
+$$Ax=c\begin{pmatrix}1\\1\\1\\1\end{pmatrix}
++d\begin{pmatrix}0\\1\\2\\3\end{pmatrix}.$$
+
+<p>곱셈에서는 vector를 column vector(열벡터)로 쓰고 성분 목록을 $(3,4,7,12)$처럼 가로로 간단히 적기도 한다. $c,d$는 실수 전체에서 고른다. 시간-위치 graph에서는 직선 하나를 그렸고, 지금은 그 직선의 네 예측값을 모아 $\mathbb R^4$의 vector 하나로 보았다. 그래서 직선을 고르는 문제가 네 성분의 공간에서 $Ax$를 고르는 문제로 바뀐다.</p>
+
+<p><a href="056-fundamental-subspaces.html#def-column-space">column space(열공간)</a> $C(A)$는 두 column(열) $a_1=(1,1,1,1),a_2=(0,1,2,3)$으로 만들 수 있는 모든 linear combination(일차결합)을 모은 공간이다. 모든 $Ax$가 이 공간 안에 있다. 정확한 solution(해)이 없다면 결국 $b$는 이 공간 밖에 있다는 뜻이다.</p>
+
+<p class="question">이제 $Ax$가 꼭 $b$와 같아야 한다는 조건을 내려놓자. $C(A)$ 안에서 $b$와 가장 가까운 vector는 무엇일까? 먼저 네 성분의 공간에서 가까움을 어떻게 재야 할까?</p>
+
+<h2 id="length">가까움을 재는 여러 방법</h2>
+
+<p>예측과 관측을 비교하는 vector는 $e=b-Ax$다. 각 성분이 residual 하나다. 이 차이를 하나의 크기로 나타내면 서로 다른 예측을 비교할 수 있다.</p>
+
+<p><a href="033-vectors.html#components">vector의 성분으로 길이를 계산하던 생각</a>을 $\mathbb R^n$으로 넓히자. vector $u=(u_1,\ldots,u_n)$의 <b>Euclidean norm(유클리드 노름)</b>을 다음과 같이 쓴다.</p>
+
+$$\|u\|_2=\sqrt{u_1^2+\cdots+u_n^2}.$$
+
+<p>수의 절댓값에는 막대 한 줄을, vector의 길이에는 두 줄을 쓴다. 첨자 2는 각 성분을 제곱해 더한 뒤 제곱근을 취한다는 뜻이다. $\mathbb R^2$에서 $(3,4)$의 Euclidean norm은 5로, 피타고라스 정리에서 얻은 그 길이와 같다. 두 vector 사이의 거리는 차의 norm이다. 따라서 두 직선에서 빗나간 양을 제곱해 더한 8과 4는 각각 $\|e\|_2^2$였다. 제곱근은 크기의 순서를 유지하므로 norm을 최소화할 때 그 제곱을 최소화해도 같은 답을 얻는다.</p>
+
+<p>길이를 재는 법 자체를 정할 수도 있다. 예를 들어 도로가 바둑판처럼 놓인 도시를 생각하자. 동쪽으로 3블록, 북쪽으로 4블록인 지점까지 도로를 따라 이동할 수 있는 최단 거리는 7블록이다. 평면에서 같은 성분의 vector를 두고 두 가지 크기를 쓰게 된다. 어떤 크기를 norm이라고 부르려면 어떤 성질을 요구해야 할까?</p>
+
+<div class="box definition" id="def-norm">
+  <p class="box-label">정의 · norm</p>
+  <p>실수 <a href="055-vector-spaces.html#def-vector-space">vector space(벡터 공간)</a> $V$의 각 vector $u$에 실수 $\|u\|$를 대응시키는 함수가 아래 조건을 만족하면 <b>norm</b>이라고 한다. 여기서 $u,v$는 $V$의 임의의 vector, $k$는 임의의 실수다.</p>
+  <ol>
+    <li>크기는 음이 아니며, zero vector(영벡터)만 크기가 0이다.<br>$\|u\|\ge0$, 그리고 $\|u\|=0$일 때 그리고 그때에만 $u=0$이다.</li>
+    <li>크기는 늘인 비율의 절댓값만큼 변한다.<br>$\|ku\|=|k|\|u\|$.</li>
+    <li>두 걸음을 한 번에 가는 길이는 각각의 길이의 합 이하다.<br>$\|u+v\|\le\|u\|+\|v\|$.</li>
+  </ol>
+  <p>셋째 조건을 <b>triangle inequality(삼각부등식)</b>라고 한다.</p>
+</div>
+
+<p>성분이 $n$개인 실수 vector에는 다음 세 norm을 자주 쓴다.</p>
+
+<div class="table-wrap">
+  <table class="explain">
+    <thead><tr><th>이름</th><th>정의</th><th>$u=(3,-4)$</th></tr></thead>
+    <tbody>
+      <tr><td>$\ell^1$ norm</td><td>$\|u\|_1=\sum_{i=1}^n |u_i|$</td><td>7</td></tr>
+      <tr><td>Euclidean norm ($\ell^2$ norm)</td><td>$\|u\|_2=\sqrt{\sum_{i=1}^n u_i^2}$</td><td>5</td></tr>
+      <tr><td>$\ell^\infty$ norm</td><td>$\|u\|_\infty=\max_{1\le i\le n}|u_i|$</td><td>4</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<p>$\ell^1$ norm은 모든 성분의 절댓값을 더한다. 택시 거리에서 본 이동량의 합과 같은 생각이다. $\ell^\infty$ norm은 그중 가장 큰 절댓값 한 개를 고른다. 첨자 $\infty$는 여기서 norm의 이름을 나타낸다. 예를 들어 모든 residual의 크기가 1 이하여야 한다는 조건은 $\|e\|_\infty\le1$이라고 간단히 쓸 수 있다. 성분마다 크기가 같아야 한다는 조건은 없다.</p>
+
+<figure id="fig-unit-balls">
+  <div class="small-multiples">
+    <div>
+      <p class="cell-title">$\|u\|_1\le1$</p>
+      <svg class="plot" viewBox="0 0 200 190" width="200" height="190" role="img" aria-label="1-norm이 1 이하인 점의 집합. (1,0),(0,1),(-1,0),(0,-1)을 잇는 마름모와 내부.">
+        <polygon class="fill-accent" points="38,90 100,28 162,90 100,152"/>
+        <path class="axis" fill="none" d="M18 90 H184 M100 14 V166 M38 85 V95 M162 85 V95 M95 28 H105 M95 152 H105"/>
+        <g class="tick">
+          <text x="31" y="109" text-anchor="end">−1</text><text x="169" y="109">1</text>
+          <text x="91" y="22" text-anchor="end">1</text><text x="91" y="170" text-anchor="end">−1</text>
+          <text x="184" y="83" text-anchor="end">u₁</text><text x="111" y="13">u₂</text>
+        </g>
+      </svg>
+    </div>
+    <div>
+      <p class="cell-title">$\|u\|_2\le1$</p>
+      <svg class="plot" viewBox="0 0 200 190" width="200" height="190" role="img" aria-label="2-norm이 1 이하인 점의 집합. 원점을 중심으로 반지름이 1인 원과 내부.">
+        <circle class="fill-accent" cx="100" cy="90" r="62"/>
+        <path class="axis" fill="none" d="M18 90 H184 M100 14 V166 M38 85 V95 M162 85 V95 M95 28 H105 M95 152 H105"/>
+        <g class="tick">
+          <text x="31" y="109" text-anchor="end">−1</text><text x="169" y="109">1</text>
+          <text x="91" y="22" text-anchor="end">1</text><text x="91" y="170" text-anchor="end">−1</text>
+          <text x="184" y="83" text-anchor="end">u₁</text><text x="111" y="13">u₂</text>
+        </g>
+      </svg>
+    </div>
+    <div>
+      <p class="cell-title">$\|u\|_\infty\le1$</p>
+      <svg class="plot" viewBox="0 0 200 190" width="200" height="190" role="img" aria-label="무한대 norm이 1 이하인 점의 집합. 두 성분 모두 -1 이상 1 이하인 정사각형.">
+        <rect class="fill-accent" x="38" y="28" width="124" height="124"/>
+        <path class="axis" fill="none" d="M18 90 H184 M100 14 V166 M38 85 V95 M162 85 V95 M95 28 H105 M95 152 H105"/>
+        <g class="tick">
+          <text x="31" y="109" text-anchor="end">−1</text><text x="169" y="109">1</text>
+          <text x="91" y="22" text-anchor="end">1</text><text x="91" y="170" text-anchor="end">−1</text>
+          <text x="184" y="83" text-anchor="end">u₁</text><text x="111" y="13">u₂</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+  <figcaption><b>같은 평면에서 크기 1 이하인 집합.</b> norm이 1 이하인 vector들의 집합을 <b>unit ball(단위 공)</b>이라고 한다. 세 그림의 축척은 같다. 예를 들어 $(1,1)$은 마지막 그림의 모서리에 들어가고 첫째와 둘째 그림에서는 색칠한 영역 밖에 있다.</figcaption>
+</figure>
+
+<p>이 세 함수가 norm의 조건을 만족하는 이유를 살펴보자. 0이 아닌 성분 하나라도 있으면 크기는 양수이고, 모든 성분에 같은 실수 $k$를 곱하면 크기는 $|k|$배가 된다. triangle inequality도 성립한다. $\ell^1$ norm과 $\ell^\infty$ norm은 수의 절댓값에서 출발해 증명할 수 있다. Euclidean norm의 부등식은 <a href="#cauchy-schwarz">inner product의 중요한 부등식</a>에서 얻겠다.</p>
+
+<div class="box proof" id="proof-norms">
+  <p class="box-label">증명 · 1-norm과 최대 norm의 triangle inequality</p>
+  <details>
+    <summary>성분마다 길이를 비교하기</summary>
+    <ol>
+      <li>
+        <p>수를 더한 뒤 절댓값을 취하면 $|u_i+v_i|\le |u_i|+|v_i|$이다. 이를 모든 성분에 대해 더하면</p>
+        $$\sum_i|u_i+v_i|\le\sum_i|u_i|+\sum_i|v_i|.$$
+        <p>즉 $\|u+v\|_1\le\|u\|_1+\|v\|_1$이다.</p>
+      </li>
+      <li>
+        <p>각 $i$에서 $|u_i|\le\|u\|_\infty$, $|v_i|\le\|v\|_\infty$다. 따라서</p>
+        $$|u_i+v_i|\le\|u\|_\infty+\|v\|_\infty.$$
+        <p>왼쪽에서 가장 큰 값을 골라도 같은 부등식이 성립한다. 이것이 $\|u+v\|_\infty\le\|u\|_\infty+\|v\|_\infty$다.</p>
+      </li>
+    </ol>
+  </details>
+</div>
+
+<div class="box try" id="try-norms">
+  <p class="box-label">직접 해 보기</p>
+  <p>세 식의 residual이 $e=(-2,3,6)$인 예측이 있다. 세 norm을 각각 구해 보자. 모든 residual의 절댓값이 5 이하이어야 한다는 조건은 만족할까?</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>$\|e\|_1=2+3+6=11$, $\|e\|_2=\sqrt{4+9+36}=7$, $\|e\|_\infty=6$이다. 마지막 residual이 6이므로 최대 norm이 5 이하여야 한다는 조건을 만족하지 못한다.</p>
+  </details>
+</div>
+
+<h2 id="inner-product">길이와 직각을 함께 만드는 연산</h2>
+
+<p>Euclidean norm을 만들 때는 각 성분을 자기 자신과 곱해 더했다. 서로 다른 vector를 같은 방법으로 계산하면 <a href="033-vectors.html#dot-components">dot product(내적)</a>가 된다. 실수 vector의 성분 수가 $n$개일 때</p>
+
+$$u^Tv=u_1v_1+\cdots+u_nv_n.$$
+
+<p>$T$는 <a href="056-fundamental-subspaces.html#transpose">transpose(전치)</a>를 가리킨다. $u^Tv$는 먼저 $u$를 가로로 놓고 $v$와 곱한 수 하나다. 특히 $u^Tu=\|u\|_2^2$이고, 서로 직각인 두 방향은 $u^Tv=0$으로 나타낼 수 있었다.</p>
+
+<p><a href="055-vector-spaces.html#space-examples">vector space</a>에서는 수의 목록과 function(함수)을 같은 연산 규칙 안에 두었다. 여기서도 그 사고방식을 쓸 수 있다. 성분을 일일이 곱하는 방법에서 길이와 직각을 결정하던 성질을 뽑아내고, 다른 vector space에서 쓸 수 있게 정의를 넓히자.</p>
+
+<div class="box definition" id="def-inner-product">
+  <p class="box-label">정의 · inner product</p>
+  <p>실수 vector space $V$의 두 vector $u,v$를 받아 실수 $\langle u,v\rangle$를 돌려주는 연산을 생각하자. 모든 $u,v,w\in V$와 실수 $\alpha,\beta$에 대해 다음을 만족하면 <b>inner product(내적)</b>라고 한다.</p>
+  <ol>
+    <li>두 vector의 순서를 바꾸어도 같다.<br>$\langle u,v\rangle=\langle v,u\rangle$.</li>
+    <li>한쪽의 linear combination을 그대로 밖으로 꺼낼 수 있다.
+      $$\langle\alpha u+\beta v,w\rangle=\alpha\langle u,w\rangle+\beta\langle v,w\rangle.$$
+      <p>첫째 조건에 의해 다른 쪽에서도 같은 성질이 성립한다.</p>
+    </li>
+    <li>자신과의 inner product는 0 이상이다. 그 값이 0인 vector는 zero vector뿐이다.</li>
+  </ol>
+  <p>이 연산을 갖춘 vector space를 <b>inner product space(내적공간)</b>라고 한다. $\mathbb R^n$의 보통 dot product $u^Tv$가 그 한 예다.</p>
+</div>
+
+<p>어떤 inner product를 정하면 길이가 $\|u\|=\sqrt{\langle u,u\rangle}$로 함께 정해진다. 그리고 두 vector $u,v$가 <b>orthogonal(직교)</b>하다는 말을 $\langle u,v\rangle=0$이라는 식으로 정의한다. zero vector도 모든 vector와 orthogonal이다.</p>
+
+<p>두 vector를 더한 것의 길이를 제곱해 보자. 위 정의의 대칭과 linear combination 법칙으로 다음 식을 얻는다.</p>
+
+$$
+\begin{aligned}
+\|u+v\|^2&amp;=\langle u+v,u+v\rangle\\
+&amp;=\|u\|^2+2\langle u,v\rangle+\|v\|^2.
+\end{aligned}
+$$
+
+<p>두 vector가 orthogonal이면 가운데 항이 0이 된다. 따라서 $\|u+v\|^2=\|u\|^2+\|v\|^2$다. vector의 성분이 몇 개든, 심지어 vector가 function이어도 같은 Pythagorean theorem(피타고라스 정리)이 성립한다.</p>
+
+<h3 id="cauchy-schwarz">내적 하나가 두 길이의 곱을 넘을 수 있을까</h3>
+
+<p>고교에서 두 vector의 dot product를 크기와 사잇각의 cosine(코사인)으로 표시했다. 이제 눈으로 각을 볼 수 없는 공간에서도 같은 식으로 각을 정하고 싶다. 그러려면 길이의 곱으로 나눈 inner product의 값이 항상 $-1$과 $1$ 사이에 있어야 한다.</p>
+
+<div class="box theorem" id="thm-cauchy">
+  <p class="box-label">정리 · Cauchy–Schwarz inequality(코시–슈바르츠 부등식)</p>
+  <p>실수 inner product space의 임의의 $u,v$에 대해</p>
+  $$|\langle u,v\rangle|\le\|u\|\|v\|.$$
+  <p>두 vector가 linearly dependent(일차종속)일 때 그리고 그때에만 등호가 성립한다. 한 vector가 다른 vector의 실수 배인 경우가 여기에 해당한다. 둘 중 하나가 0인 경우도 포함한다.</p>
+</div>
+
+<p>생각의 출발점은 <a href="033-vectors.html#dot">한 방향 위로의 orthogonal projection(정사영)</a>이다. $v\ne0$일 때 $u$를 $v$와 같은 직선 위의 부분 $tv$와 그 직선에 수직인 부분 $u-tv$로 나눈다. 수직이라는 조건은 $\langle u-tv,v\rangle=0$이다. 이 조건에서 $t=\langle u,v\rangle/\|v\|^2$가 결정된다. 두 부분이 orthogonal이므로 $tv$의 길이는 $u$의 길이를 넘지 않는다. 이 말이 곧 위의 부등식이다.</p>
+
+<div class="box proof" id="proof-cauchy">
+  <p class="box-label">증명 · 직교하는 분해와 길이의 비교</p>
+  <details>
+    <summary>부등식과 등호 조건을 확인하기</summary>
+    <ol>
+      <li>
+        <p>$v=0$이면 양변은 모두 0이다. $v\ne0$이라고 하자. $\|v\|^2&gt;0$이므로 $t=\langle u,v\rangle/\|v\|^2$를 정할 수 있다. $r=u-tv$라고 두면</p>
+        $$\langle r,v\rangle=\langle u,v\rangle-t\|v\|^2=0.$$
+      </li>
+      <li>
+        <p>$u=tv+r$이고 $tv$와 $r$은 orthogonal이다. Pythagorean theorem에 의해</p>
+        $$\|u\|^2=t^2\|v\|^2+\|r\|^2\ge \frac{\langle u,v\rangle^2}{\|v\|^2}.$$
+        <p>양변에 $\|v\|^2$를 곱하고 음이 아닌 제곱근을 취하면 원하는 부등식이 나온다.</p>
+      </li>
+      <li><p>등호는 $\|r\|^2=0$, 즉 $r=0$일 때만 생긴다. 이때 $u=tv$다. $v=0$일 때도 두 vector는 linearly dependent다.</p></li>
+    </ol>
+  </details>
+</div>
+
+<p>이제 inner product가 정한 $\|u\|$가 정말 <a href="#def-norm">norm의 세 조건</a>을 만족한다는 것도 알 수 있다. 첫 조건은 inner product의 양수 조건에서 나온다. 두 번째는 $\langle ku,ku\rangle=k^2\langle u,u\rangle$의 양변에서 음이 아닌 제곱근을 취해 얻는다. 남은 triangle inequality는 다음처럼 얻는다.</p>
+
+$$
+\begin{aligned}
+\|u+v\|^2
+&amp;=\|u\|^2+2\langle u,v\rangle+\|v\|^2\\
+&amp;\le\|u\|^2+2\|u\|\|v\|+\|v\|^2\\
+&amp;=(\|u\|+\|v\|)^2.
+\end{aligned}
+$$
+
+<p>양변의 음이 아닌 제곱근을 취하면 $\|u+v\|\le\|u\|+\|v\|$다. 따라서 dot product로 만든 Euclidean norm도 norm이다. 길이가 0이 아닌 두 vector는 다음 식으로 사잇각 $\theta$를 정할 수 있다.</p>
+
+$$\cos\theta=\frac{\langle u,v\rangle}{\|u\|\|v\|},\qquad 0\le\theta\le\pi.$$
+
+<p>Cauchy–Schwarz inequality에 의해 오른쪽 값은 언제나 $[-1,1]$ 안에 있다. 특히 inner product가 0이면 각은 $90^\circ$다. zero vector에서는 위 식으로 각을 정할 수 없지만 orthogonal이라는 식은 성립한다.</p>
+
+<h3 id="holder">두 가지 norm으로 내적의 크기를 재기</h3>
+
+<p>성분 중 가장 큰 오차를 알고 있을 때는 모든 성분을 자세히 계산하지 않고도 dot product의 크기를 제한할 수 있다. 실수 성분 공간에서</p>
+
+$$
+\begin{aligned}
+|u^Tv|&amp;=\left|\sum_i u_iv_i\right|\\
+&amp;\le\sum_i |u_i||v_i|\\
+&amp;\le\left(\sum_i|u_i|\right)\|v\|_\infty\\
+&amp;=\|u\|_1\|v\|_\infty.
+\end{aligned}
+$$
+
+<p>각 $|v_i|$가 최대 norm 이하라는 사실을 썼다. 이것을 <b>Hölder inequality(횔더 부등식)의 $(1,\infty)$인 경우</b>라고 한다. 예를 들어 residual 네 개의 절댓값이 모두 0.2 이하이고 곱할 가중치 $u$의 절댓값 합이 3이면, 가중합 $u^Te$의 절댓값은 0.6 이하다. Cauchy–Schwarz에서는 두 Euclidean norm을 써서, 여기서는 두 종류의 norm을 써서 같은 dot product의 최대 크기를 제한한다.</p>
+
+<h3 id="functions">함수에도 직각이 있다</h3>
+
+<p>앞의 inner product 정의를 실수 coefficient의 polynomial(다항식) 공간 $\mathcal P_2$에 써 보자. degree(차수)가 2 이하인 두 polynomial $f,g$에 대해 다음처럼 정할 수 있다.</p>
+
+$$\langle f,g\rangle=\int_{-1}^{1} f(t)g(t)\,dt.$$
+
+<p>곱셈의 대칭과 integral(정적분)의 선형성으로 앞의 첫 두 조건이 성립한다. $\langle f,f\rangle$는 제곱함수의 적분이다. $f$가 zero polynomial이 아니면 degree가 2 이하이므로 근이 많아야 2개다. 따라서 $(-1,1)$ 안에서 $f$가 0이 아닌 점이 있고, 연속이므로 그 점 근처의 구간에서 $f(t)^2$가 양수다. 이 적분은 양수다. 따라서 inner product의 셋째 조건도 만족한다.</p>
+
+<p>함수 $f(t)=1$과 $g(t)=t$를 넣어 보자. $\langle1,t\rangle=\int_{-1}^1t\,dt=0$이다. 그래서 두 함수는 이 inner product에서 orthogonal이다. 길이는 각각 $\sqrt2$, $\sqrt{2/3}$이다. 어떤 vector space에 inner product를 주면 길이와 직각이라는 기하의 언어를 그 대상에 옮길 수 있다.</p>
+
+<h2 id="projection">가장 가까운 점은 수직으로 내린 발이다</h2>
+
+<p>이제 실수 성분 공간 $\mathbb R^m$에서 dot product와 Euclidean norm을 사용하자. <a href="056-fundamental-subspaces.html#orthogonal-pairs">네 subspaces(부분공간)의 직교 관계</a>를 배울 때 보았던 matrix를 다시 불러오자.</p>
+
+$$D=\begin{pmatrix}1&amp;1&amp;0\\2&amp;2&amp;0\end{pmatrix},\qquad b_D=(0,5).$$
+
+<p>$u=(1,2)$라 하면 $C(D)$는 $u$의 모든 실수 배가 놓인 직선이다. 다음 직교 분해를 앞 장에서 이미 얻었다.</p>
+
+$$b_D=(2,4)+(-2,1).$$
+
+<p>첫 vector $p=(2,4)=2u$는 $C(D)$에 속한다. 남은 vector $e=(-2,1)$는 $e^Tu=-2+2=0$이므로 $C(D)$의 <em>모든 방향</em>과 orthogonal이다. 이처럼 한 subspace $W$의 모든 vector와 orthogonal인 vector의 모임을 <b>orthogonal complement(직교여공간)</b> $W^\perp$라고 했었다. 앞 장에서 $C(D)^\perp=N(D^T)$, 곧 left null space(왼쪽 영공간)라는 것도 보았다.</p>
+
+<figure id="fig-projection">
+  <svg class="plot" viewBox="0 0 340 258" width="340" height="258" role="img" aria-label="직선 W는 원점에서 (1,2)를 향한다. bD=(0,5)에서 W로 내린 수선의 발은 p=(2,4)다. W 위의 다른 점 w=(1,2)를 고르면 p에서 bD로 가는 선분과 p에서 w로 가는 선분이 직각을 이룬다.">
+    <path class="axis" d="M18 222 H320 M145 244 V20"/>
+    <line class="line accent" x1="139" y1="234" x2="246" y2="20"/>
+    <path class="line curve dashed" d="M145 62 L177 158"/>
+    <line class="line warm" x1="209" y1="94" x2="145" y2="62"/>
+    <path class="line muted" d="M204.5 102.9 L195.6 98.5 L200.1 89.5"/>
+    <circle class="dot curve" cx="145" cy="222" r="3.5"/>
+    <circle class="dot curve" cx="145" cy="62" r="4.5"/>
+    <circle class="dot accent" cx="209" cy="94" r="4.5"/>
+    <circle class="dot accent" cx="177" cy="158" r="4"/>
+    <text class="label" x="133" y="60" text-anchor="end">bᴅ = (0, 5)</text>
+    <text class="label accent" x="221" y="100">p = (2, 4)</text>
+    <text class="label accent" x="190" y="170">w = (1, 2)</text>
+    <text class="label warm" x="184" y="69">e</text>
+    <text class="label" x="129" y="116" text-anchor="end">bᴅ − w</text>
+    <text class="label accent" x="250" y="25">W</text>
+    <text class="tick" x="132" y="235" text-anchor="end">0</text>
+  </svg>
+  <figcaption><b>가장 짧은 잔차가 직선에 수직이다.</b> 청록 직선 $W=C(D)$의 임의의 다른 점 $w$에서 $b_D$로 가면 빗변의 길이를 얻게 된다. 그중 수직으로 남는 주황 vector $e=b_D-p$는 모든 선택에 공통이다. $w=p$일 때 직선을 따라 이동하는 양이 사라진다.</figcaption>
+</figure>
+
+<p>이 사실을 subspace 전체에 넓히자. $W$가 $\mathbb R^m$의 subspace라면, $W$의 <a href="055-vector-spaces.html#def-basis">basis(기저)</a>를 열로 세워 만든 matrix $B$에 대해 $W=C(B)$라고 쓸 수 있다. 이때 <a href="056-fundamental-subspaces.html#thm-orthogonal-pairs">직교 분해 정리</a>에 의해 임의의 $b$를 $b=p+e$로 유일하게 나눌 수 있다. $p$는 $W$에 있고 $e$는 $W^\perp=N(B^T)$에 있다. $W=\{0\}$인 경우에는 $p=0,e=b$로 두면 같은 말이 성립한다.</p>
+
+<div class="box definition" id="def-projection">
+  <p class="box-label">정의 · subspace 위로의 orthogonal projection</p>
+  <p>위와 같이 $b$를 $W$ 안의 부분 $p$와 $W$의 모든 방향에 직교하는 부분 $e$로 나눌 때</p>
+  $$b=p+e,\qquad p\in W,\quad e\in W^\perp$$
+  <p>$p$를 $b$의 $W$ 위로의 orthogonal projection이라 하고 $\operatorname{proj}_W b$라고 쓴다. $b$가 이미 $W$ 안에 있으면 그림자는 $b$ 자신이고 $e=0$이다.</p>
+</div>
+
+<p>고교에서 한 vector 위로 내린 orthogonal projection도 이 정의에 들어간다. $u\ne0$이고 $W=\operatorname{span}(u)$라면 $p=tu$이므로 $(b-tu)^Tu=0$을 풀어</p>
+
+$$\operatorname{proj}_W b=\frac{u^Tb}{u^Tu}\,u$$
+
+<p>를 얻는다. $D$의 예에서도 $u^Tb_D=10$이고 $u^Tu=5$이므로 $p=2u=(2,4)$다.</p>
+
+<div class="box theorem" id="thm-projection">
+  <p class="box-label">정리 · 가장 가까운 vector</p>
+  <p>$W$가 $\mathbb R^m$의 subspace이고 $p=\operatorname{proj}_W b$라 하자. 임의의 $w\in W$에 대해</p>
+  $$\|b-w\|_2^2=\|b-p\|_2^2+\|p-w\|_2^2.$$
+  <p>따라서 $p$가 $W$ 안에서 $b$와 Euclidean distance가 가장 작은 유일한 vector다.</p>
+</div>
+
+<div class="box proof" id="proof-projection">
+  <p class="box-label">증명 · 빗변에 피타고라스 정리 쓰기</p>
+  <details>
+    <summary>두 부분이 직교하는 이유와 최소점 확인하기</summary>
+    <ol>
+      <li><p>$b-w$를 $(b-p)+(p-w)$로 쓴다. $b-p$는 $W^\perp$에 속하고 $p,w$가 모두 $W$에 속하므로 $p-w\in W$이다. 따라서 두 vector는 orthogonal이다.</p></li>
+      <li><p><a href="#inner-product">Pythagorean theorem</a>에 따라 합의 norm 제곱이 각각의 norm 제곱의 합이다. 첫 항 $\|b-p\|_2^2$는 모든 $w$에 대해 고정되어 있고 둘째 항은 음이 아니다.</p></li>
+      <li><p>둘째 항이 0인 경우, 곧 $w=p$일 때만 제곱합이 가장 작다. 따라서 최소점은 하나다.</p></li>
+    </ol>
+  </details>
+</div>
+
+<p><a href="#fig-projection">그림의 직각</a>을 이 증명이 성분 수가 많아도 보존한다. 가장 가까운 후보가 무엇인지 알아내려면 모든 후보의 거리를 직접 비교할 필요가 없다. $W$에 속하고 남는 차이가 $W$의 모든 방향과 orthogonal인 점을 찾으면 된다.</p>
+
+<div class="box try" id="try-distance">
+  <p class="box-label">직접 해 보기</p>
+  <p>$D$의 예에서 $p=(2,4)$와 $b_D=(0,5)$의 거리를 $\ell^1$ norm으로 재면 $|-2|+|1|=3$이다. 직선 위의 $(5/2,5)$를 택하면 이 거리가 어떻게 될까? 최대 norm에서는 $(5/3,10/3)$도 살펴보자.</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>$(5/2,5)$에서 residual은 $(-5/2,0)$이고 1-norm은 $5/2$다. 이는 3보다 작다. $(5/3,10/3)$에서 residual은 $(-5/3,5/3)$이고 최대 norm은 $5/3$이다. $p$에서의 최대 norm인 2보다 작다. 가장 가까운 점은 우리가 고른 norm에 따라 달라질 수 있다. 직교하는 분해에서 얻은 최소점 정리는 inner product가 만드는 norm에 관한 결과다.</p>
+  </details>
+</div>
+
+<h2 id="least-squares">풀리지 않는 방정식에 가장 가까운 답을 주기</h2>
+
+<p>실수 $m\times n$ matrix $A$와 $b\in\mathbb R^m$를 생각하자. 각각의 $x\in\mathbb R^n$가 주는 residual이 $e=b-Ax$다. 이 장에서는 Euclidean norm으로 잰 제곱 길이를 작게 만드는 $x$를 찾는다.</p>
+
+<div class="box definition" id="def-least-squares">
+  <p class="box-label">정의 · least squares(최소제곱법)</p>
+  <p>$\|b-Ax\|_2^2$가 가장 작아지도록 $x$를 고르는 문제를 <b>least squares problem</b>이라고 한다. 그러한 $x$를 <b>least squares solution</b>이라 하고 $\hat x$($x$ hat)로 쓴다.</p>
+</div>
+
+<aside class="margin-note">
+  <p>여러 관측을 동시에 설명할 필요는 오래전 천문학에도 있었다. Legendre(르장드르)는 혜성의 궤도를 구하는 1805년 책의 부록에서 관측 식의 오차 제곱합을 최소화하는 방법을 발표했다. Gauss(가우스)는 1809년 천체 운동을 다룬 책에서 이 방법에 확률적 근거를 제시했다. 이 장의 카트 예는 그런 계산의 구조를 볼 수 있도록 만든 예다.</p>
+</aside>
+
+<p>$Ax$가 움직일 수 있는 곳은 $C(A)$ 전체다. 그러므로 <a href="#thm-projection">가장 가까운 vector 정리</a>를 그대로 적용할 수 있다. 가장 잘 맞는 예측값은 $p=\operatorname{proj}_{C(A)}b$이며 $A\hat x=p$를 만족시키는 $\hat x$를 고르면 된다. 남는 residual $e=b-p$는 $C(A)^\perp$의 vector이다.</p>
+
+<div class="box key" id="key-normal">
+  <p class="box-label">핵심 생각</p>
+  <p>오차의 제곱합을 가장 작게 하려면 남은 오차가 우리가 만들 수 있는 모든 출력의 방향과 직교하게 하면 된다.</p>
+</div>
+
+<p>각 column의 방향으로만 직교를 검사하면 충분하다. 모든 column과의 dot product가 0이면 그들의 모든 linear combination과의 dot product도 0이기 때문이다. $A$의 columns를 $a_1,\ldots,a_n$이라 하자. 다음 여러 식을 한 번에 쓰면 $A^T(b-A\hat x)=0$이다.</p>
+
+$$
+\begin{aligned}
+a_1^T(b-A\hat x)&amp;=0,\\
+&amp;\ \vdots\\
+a_n^T(b-A\hat x)&amp;=0.
+\end{aligned}
+$$
+
+<p>$A^T$의 각 행이 $A$의 column을 가로로 세운 것이어서 제$i$성분이 바로 위의 제$i$식이다. 괄호를 풀어 양변을 옮기면</p>
+
+<div class="box theorem" id="thm-normal-equations">
+  <p class="box-label">정리 · normal equations(정규방정식)</p>
+  <p>실수 $m\times n$ matrix $A$와 $b\in\mathbb R^m$에서 $\hat x$가 least squares solution일 필요충분조건은 다음과 같다.</p>
+  $$A^TA\hat x=A^Tb.$$
+</div>
+
+<p>위 식은 실제로 언제나 풀 수 있다. $b$를 column space에 속하는 $p$와 그 공간에 직교하는 $e$의 합으로 이미 나눌 수 있고, $p\in C(A)$라서 $A\hat x=p$를 만드는 $\hat x$가 있기 때문이다. 거꾸로 normal equations의 solution을 얻으면 $A^T(b-A\hat x)=0$이다. $\hat x$에서 남긴 residual이 column space 전체에 직교한다. 따라서 $A\hat x=p$이고 이 $\hat x$가 제곱합을 최소화한다. $b\in C(A)$이면 $p=b$이고 정확한 solution 전체가 least squares solution이다.</p>
+
+<p>이렇게 $Ax=b$의 양변에 $A^T$를 곱한 모양의 방정식이 생겼다. 그 곱에서 <em>어떤 정보가 사라졌는지</em>를 기억하자. $e$는 left null space에 속해서 $A^Te=0$이다. 만들 수 있는 부분 $p$를 정확히 만족시키는 문제를 얻게 된 것이다.</p>
+
+<h3 id="fit-line">관측에 맞는 직선을 계산한다</h3>
+
+<p>장 처음의 카트로 돌아가자. $A^TA$의 각 성분은 $A$의 두 columns 사이의 dot product다. $A^Tb$의 성분은 각 column과 $b$의 dot product다.</p>
+
+$$
+A^TA=
+\begin{pmatrix}4&amp;6\\6&amp;14\end{pmatrix},
+\qquad A^Tb=\begin{pmatrix}26\\54\end{pmatrix}.
+$$
+
+<p>예를 들어 $a_2^Ta_2=0^2+1^2+2^2+3^2=14$이고 $a_2^Tb=0\cdot3+1\cdot4+2\cdot7+3\cdot12=54$다. 그래서 normal equations는</p>
+
+$$
+\begin{aligned}
+4c+6d&amp;=26,\\
+6c+14d&amp;=54.
+\end{aligned}
+$$
+
+<p>둘째 식의 두 배에서 첫째 식의 세 배를 빼면 $10d=30$이다. $d=3$을 첫째 식에 넣어 $c=2$를 얻는다. $p=A\hat x=(2,5,8,11)$이고 남은 residual은 $e=(1,-1,-1,1)$이다. 직접 두 column과의 직교를 검사해 보자.</p>
+
+$$
+\begin{aligned}
+a_1^Te&amp;=1-1-1+1=0,\\
+a_2^Te&amp;=0-1-2+3=0.
+\end{aligned}
+$$
+
+<p>그래서 <a href="#fig-fit">두 번째로 그린 직선</a> $y=2+3t$가 모든 직선 가운데 가장 작은 residual의 제곱합 4를 준다. 처음에는 시간과 위치의 graph에서 두 직선을 비교했다. 지금은 네 성분의 공간에서 $b$와 $C(A)$의 직교 관계로 모든 후보를 한꺼번에 비교했다.</p>
+
+<h3 id="uniqueness">가장 가까운 예측과 그 예측을 만드는 계수</h3>
+
+<p>projection $p$는 하나로 정해진다. $\hat x$는 몇 개일까? <a href="056-fundamental-subspaces.html#all-solutions">앞 장의 solution 전체</a>를 결정하던 생각이 여기에서도 통한다. $A x=p$를 만족하는 어떤 vector $x_p$를 하나 잡으면 least squares solution 전체는</p>
+
+$$x=x_p+z,\qquad z\in N(A)$$
+
+<p>이다. 같은 예측값을 만드는 계수 사이의 차이가 null space(영공간) $N(A)$에 들어가기 때문이다. $N(A)=\{0\}$일 때는 계수도 유일하다.</p>
+
+<div class="box theorem" id="thm-unique-ls">
+  <p class="box-label">정리 · full column rank일 때</p>
+  <p>실수 $m\times n$ matrix $A$의 열들이 linearly independent(일차독립)라면, 즉 rank(계수)가 $n$인 full column rank라면, $A^TA$는 inverse matrix(역행렬)를 가진다. 따라서 유일한 least squares solution은</p>
+  $$\hat x=(A^TA)^{-1}A^Tb.$$
+</div>
+
+<div class="box proof" id="proof-full-column-rank">
+  <p class="box-label">증명 · 두 matrix의 null space가 같다</p>
+  <details>
+    <summary>Ax가 0인 방향으로만 AᵀAx도 0임을 보이기</summary>
+    <ol>
+      <li><p>$Az=0$이면 $A^TAz=0$이다.</p></li>
+      <li>
+        <p>거꾸로 $A^TAz=0$이면 왼쪽에 $z^T$를 곱해</p>
+        $$0=z^TA^TAz=(Az)^T(Az)=\|Az\|_2^2.$$
+        <p>길이가 0이므로 $Az=0$이다. 따라서 $N(A^TA)=N(A)$이다.</p>
+      </li>
+      <li><p>columns가 독립일 때 $Az=0$을 만족하는 $z$는 0뿐이다. $M=A^TA$는 $n\times n$ square matrix(정사각행렬)이며 null space가 $\{0\}$이므로 <a href="056-fundamental-subspaces.html#say">rank가 $n$</a>이다. 따라서 모든 우변에 대해 $Mz=y$가 유일하게 풀린다. $I_n$은 $n\times n$ identity matrix(단위행렬)이다. $I_n$의 각 column을 우변으로 놓고 얻은 solution들을 열로 모은 matrix를 $S$라 하면 $MS=I_n$이다.</p></li>
+      <li>
+        <p>곱의 순서를 바꾸어도 identity matrix가 되는지 확인하자. $MS=I_n$이므로</p>
+        $$M(SM-I_n)=MSM-M=0.$$
+        <p>따라서 $SM-I_n$의 각 열은 $N(M)$에 속한다. $N(M)=\{0\}$이므로 그 열들은 모두 0이고 $SM=I_n$이다. 이로써 $S$가 <a href="034-vectors-and-matrices.html#def-inverse">역행렬</a> $M^{-1}$임을 알 수 있다. normal equations의 양변에 이 역행렬을 왼쪽에서 곱하면 위의 식이 나온다.</p>
+      </li>
+    </ol>
+  </details>
+</div>
+
+<p>식에는 중요한 활용법이 하나 더 있다. columns가 독립인 matrix $B$로 $W=C(B)$를 나타냈다면 $B(B^TB)^{-1}B^Tb$가 $b$의 $W$ 위로의 projection이다. 따라서 행렬 $B(B^TB)^{-1}B^T$를 곱하는 일이 바로 사영이다. 이제 이 행렬을 훨씬 간단히 표현하는 방법을 알아보자.</p>
+
+<div class="box try" id="try-nonunique">
+  <p class="box-label">직접 해 보기</p>
+  <p><a href="#projection">$D$의 예</a>에서 주어진 $b_D=(0,5)$에 가장 가까운 출력은 $(2,4)$였다. 이 출력을 만드는 서로 다른 계수 vector를 두 개 찾아 보자. $D^TD$의 역행렬이 존재할까?</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>$D x=(x_1+x_2,2(x_1+x_2))$이므로 모든 $x_1+x_2=2$에서 같은 최적의 출력이 나온다. 예를 들어 $(2,0,0)$과 $(1,1,5)$가 모두 least squares solution이다. $D$의 열들이 서로 종속이어서 $N(D)\ne\{0\}$이고, 위 증명에 의해 $D^TD$의 역행렬은 존재하지 않는다.</p>
+  </details>
+</div>
+
+<h2 id="orthonormal-basis">그림자의 성분을 하나씩 바로 읽는 basis</h2>
+
+<p>관측 예제의 두 column $a_1,a_2$에 $b$의 그림자를 각각 내린 뒤 더해 보면 어떨까? 한 방향씩 projection하기는 쉽다. $a_1$ 위로는 $\frac{26}{4}a_1$, $a_2$ 위로는 $\frac{54}{14}a_2$다. 이 둘을 더한 뒤의 residual이 $a_1$과 직교하는지 확인해 보자. <a href="#fit-line">앞서 구한 dot product</a>를 넣으면</p>
+
+$$
+\begin{aligned}
+&amp;a_1^T\left(b-\frac{26}{4}a_1-\frac{54}{14}a_2\right)\\
+&amp;\quad=26-\frac{26}{4}\cdot4-\frac{54}{14}\cdot6\\
+&amp;\quad=26-26-\frac{54}{14}\cdot6\ne0.
+\end{aligned}
+$$
+
+<p>첫 그림자를 빼면 $a_1$과의 dot product가 0이 된다. 하지만 두 방향이 비스듬해서 둘째 그림자를 빼는 순간 그 값이 다시 달라졌다. 두 방향이 orthogonal하면 서로의 dot product가 0이므로 이런 일이 생기지 않는다. 각 방향의 길이도 1로 맞추면 계산은 더욱 간단해진다.</p>
+
+<div class="box definition" id="def-orthonormal">
+  <p class="box-label">정의 · orthonormal basis(정규직교기저)</p>
+  <p>inner product space의 basis $q_1,\ldots,q_r$가 쌍마다 orthogonal이고 각 norm이 1이면 <b>orthonormal basis</b>라고 한다. 즉</p>
+  $$
+  \langle q_i,q_j\rangle=
+  \begin{cases}1&amp;\text{if }i=j,\\0&amp;\text{if }i\ne j.\end{cases}
+  $$
+  <p>길이만 맞추려면 0이 아닌 vector $u$를 $u/\|u\|$로 바꾸면 된다. 이를 normalize(정규화)한다고 한다.</p>
+</div>
+
+<p>예를 들어 $\mathbb R^2$의 standard basis(표준기저) $(1,0),(0,1)$은 이미 orthonormal basis다. $(1,1)/\sqrt2,\,(-1,1)/\sqrt2$도 각각 길이 1이며 두 방향의 dot product가 0이다. 좌표축을 돌려 같은 평면의 또 다른 orthonormal basis를 얻었다.</p>
+
+<p>어떤 subspace $W$에 orthonormal basis $q_1,\ldots,q_r$가 있다고 하자. $w$가 $W$에 속하면 basis의 정의에 따라 $w=c_1q_1+\cdots+c_rq_r$로 쓸 수 있다. 양변에 $q_j$와의 inner product를 취하면 $c_j$가 붙은 항만 남는다.</p>
+
+$$\langle w,q_j\rangle=c_j.$$
+
+<p>좌표마다 여러 연립방정식을 풀던 일이 inner product 한 번씩으로 바뀌었다. 또한 $w$의 norm의 제곱은 $c_1^2+\cdots+c_r^2$다. 같은 basis에서 $z=\sum_i d_iq_i$라 하면 두 vector 사이의 inner product도 $\langle w,z\rangle=\sum_i c_id_i$이다. 이 basis를 쓰면 익숙한 성분 계산으로 길이와 각을 구할 수 있다.</p>
+
+<div class="box theorem" id="thm-orthonormal-projection">
+  <p class="box-label">정리 · orthonormal basis로 projection 계산하기</p>
+  <p>실수 inner product space의 subspace $W$에 orthonormal basis $q_1,\ldots,q_r$가 있으면, 임의의 $b$에서 $W$로 내린 orthogonal projection은</p>
+  $$p=\sum_{i=1}^r\langle b,q_i\rangle q_i.$$
+</div>
+
+<p>이 $p$는 basis의 linear combination이므로 $W$ 안에 있다. 그리고 어느 $j$에서나 $\langle p,q_j\rangle=\langle b,q_j\rangle$이다. 따라서 $\langle b-p,q_j\rangle=0$이고, $b-p$는 $W$ 전체와 orthogonal이다. 이 두 조건으로 $p$는 <a href="#thm-projection">가장 가까운 vector</a>가 된다. 피타고라스 정리를 이용한 증명은 이 inner product에서도 그대로 성립한다. $W=\{0\}$이면 더할 basis vector가 없어 $p=0$이다.</p>
+
+<h3 id="projection-matrix">여러 방향의 성분을 matrix 한 번으로</h3>
+
+<p>보통의 dot product를 inner product로 쓰는 실수 성분 공간 $\mathbb R^m$에서 $W$의 orthonormal basis를 열로 모은 $m\times r$ matrix를 $Q$라 하자. $Q^TQ$의 $(i,j)$ 성분은 $q_i^Tq_j$이고 이는 대각선에서만 1이다. 따라서 $Q^TQ=I_r$이다. $I_r$는 $r\times r$ identity matrix(단위행렬)다.</p>
+
+<p>$Q^Tb$에는 각각의 $q_i^Tb$가 차례로 놓인다. 여기에 다시 $Q$를 곱하면 각 성분만큼 basis vector들을 더한다. 그래서 사영은</p>
+
+$$p=Q(Q^Tb)=(QQ^T)b.$$
+
+<p>$m\times m$ matrix $P_W=QQ^T$를 $W$ 위로의 <b>orthogonal projection matrix(정사영 행렬)</b>라고 한다. $Q$는 열마다 길이가 1이고 서로 orthogonal한 것만으로 이 관계를 만족한다.</p>
+
+<p>한 번 $W$에 내려간 vector를 다시 $W$에 사영하면 제자리에 머문다. 식으로 $P_W^2=P_W$이다. 실제로 $(QQ^T)(QQ^T)=Q I_r Q^T=QQ^T$다. 행과 열을 바꾸어도 $(QQ^T)^T=QQ^T$이므로 $P_W^T=P_W$다. $P_W$의 출력은 $W$ 전체이고, $W^\perp$의 vector는 $P_W$를 곱하면 0이 된다.</p>
+
+<h2 id="gram-schmidt">서로 비스듬한 방향을 직각으로 바꿀 수 있다</h2>
+
+<p>이미 orthonormal basis를 알고 있으면 계산하기 쉽다. 관측 예제의 원래 columns는 $a_1^Ta_2=6$이라 서로 비스듬하다. 이 두 vector와 같은 공간 안에서 orthonormal basis를 새로 만들자.</p>
+
+<p>첫 번째 vector는 그대로 방향을 받아들여 길이만 1로 만든다. $\|a_1\|_2=2$이므로</p>
+
+$$q_1=\frac{a_1}{2}=\frac12(1,1,1,1).$$
+
+<p>이제 $a_2=(0,1,2,3)$에서 이미 얻은 $q_1$의 방향 성분을 빼자. $q_1^Ta_2=3$이므로 그 방향 위로 내린 그림자는 $3q_1$다. 남은 vector $v_2$는</p>
+
+$$
+\begin{aligned}
+v_2&amp;=a_2-3q_1\\
+&amp;=\left(-\frac32,-\frac12,\frac12,\frac32\right).
+\end{aligned}
+$$
+
+<p>네 성분의 합이 0이어서 $q_1^Tv_2=0$이다. $v_2$의 길이는 $\sqrt5$이므로 $q_2=v_2/\sqrt5$로 정규화한다. 이렇게 얻은 $q_1,q_2$는 서로 orthogonal이고 길이가 1이다.</p>
+
+<figure id="fig-gram-schmidt">
+  <svg class="plot" viewBox="0 0 340 254" width="340" height="254" role="img" aria-label="a1과 a2가 span하는 평면에서 a1은 q1 방향의 길이 2인 벡터이며 a2는 q1 방향의 길이 3인 성분과 그에 직교하는 길이 루트5인 성분 v2의 합이다.">
+    <path class="line accent" d="M44 208 H254"/>
+    <path class="line curve" d="M44 208 L254 51.48"/>
+    <path class="line warm" d="M254 208 V51.48 M44 208 V138"/>
+    <path class="line muted" d="M244 208 V198 H254"/>
+    <path class="line muted" d="M44 198 H54 V208"/>
+    <circle class="dot curve" cx="44" cy="208" r="3.5"/>
+    <circle class="dot accent" cx="114" cy="208" r="3.5"/>
+    <circle class="dot warm" cx="44" cy="138" r="3.5"/>
+    <circle class="dot accent" cx="184" cy="208" r="4"/>
+    <circle class="dot accent" cx="254" cy="208" r="4"/>
+    <circle class="dot curve" cx="254" cy="51.48" r="4.5"/>
+    <text class="label" x="32" y="224" text-anchor="end">0</text>
+    <text class="label accent" x="114" y="196" text-anchor="middle">q₁</text>
+    <text class="label accent" x="184" y="230" text-anchor="middle">a₁</text>
+    <text class="label accent" x="254" y="230" text-anchor="middle">3q₁</text>
+    <text class="label warm" x="32" y="141" text-anchor="end">q₂</text>
+    <text class="label warm" x="266" y="125">v₂</text>
+    <text class="label" x="266" y="48">a₂</text>
+  </svg>
+  <figcaption><b>이미 얻은 방향의 성분을 뺀다.</b> 두 원래 vector가 놓인 평면을 정면에서 보았다. $a_1$은 $2q_1$이다. $a_2$에서 $q_1$ 방향의 성분 $3q_1$을 빼면 주황 방향의 $v_2$가 남는다. $v_2=\sqrt5q_2$이고 $a_2=3q_1+\sqrt5q_2$다. 원래 두 방향이 만들던 공간을 두 직각 방향으로 다시 채웠다.</figcaption>
+</figure>
+
+<p>왜 여전히 같은 공간을 만드는지도 보인다. $a_1,a_2$의 조합으로 $q_1,q_2$를 만들었고, 거꾸로 $a_1=2q_1$, $a_2=3q_1+\sqrt5q_2$이므로 새 basis의 조합으로 원래 columns를 다시 만들 수 있다.</p>
+
+<p>방향이 세 개 이상이어도 같은 생각을 반복할 수 있다. 이미 직각으로 만든 모든 방향의 성분을 빼고 남은 것을 길이 1로 만든다.</p>
+
+<div class="box theorem" id="thm-gram-schmidt">
+  <p class="box-label">정리 · Gram–Schmidt process(그람–슈미트 과정)</p>
+  <p>실수 inner product space에서 linearly independent인 vector 목록 $a_1,\ldots,a_n$을 다음 순서로 orthonormal vector 목록 $q_1,\ldots,q_n$으로 바꿀 수 있다.</p>
+  <ol>
+    <li>$v_1=a_1$, $q_1=v_1/\|v_1\|$로 첫 방향을 정한다.</li>
+    <li>
+      <p>앞의 $q_1,\ldots,q_{k-1}$을 이미 얻었다고 하자. $a_k$에서 앞 방향들 위로의 projection을 뺀다.</p>
+      $$v_k=a_k-\sum_{i=1}^{k-1}\langle a_k,q_i\rangle q_i.$$
+      <p>남은 것을 $q_k=v_k/\|v_k\|$로 정규화한다.</p>
+    </li>
+  </ol>
+  <p>각 단계까지의 span이 보존된다. 즉 모든 $k=1,\ldots,n$에 대해</p>
+  $$\operatorname{span}(q_1,\ldots,q_k)=\operatorname{span}(a_1,\ldots,a_k).$$
+</div>
+
+<div class="box proof" id="proof-gram-schmidt">
+  <p class="box-label">증명 · 수직으로 남는 방향과 같은 span</p>
+  <details>
+    <summary>각 단계가 항상 가능한 이유 확인하기</summary>
+    <ol>
+      <li>
+        <p>첫 단계에서는 $a_1\ne0$이다. $q_1$은 길이 1이고 $a_1$과 같은 span을 갖는다. 이제 $k$번째에 앞 $k-1$개의 vector가 orthonormal이고 같은 span을 갖는다고 가정하자. $j&lt;k$에 대해 $v_k$와 $q_j$의 inner product를 구한다. 합에서 $i=j$인 항만 살아남으므로</p>
+        $$\langle v_k,q_j\rangle=\langle a_k,q_j\rangle-\langle a_k,q_j\rangle=0.$$
+      </li>
+      <li><p>$v_k=0$이라면 $a_k$가 앞 $q_1,\ldots,q_{k-1}$의 조합, 따라서 앞 $a_1,\ldots,a_{k-1}$의 조합이다. 이는 원래 목록의 독립성과 모순이다. 그러므로 $\|v_k\|&gt;0$이고, 정규화한 $q_k$는 길이가 1이며 앞 방향들과 orthogonal이다.</p></li>
+      <li><p>식에 따라 $q_k$는 $a_1,\ldots,a_k$의 조합이다. 식을 옮겨 쓰면 $a_k$도 $v_k=\|v_k\|q_k$와 앞 $q_i$들의 조합이다. 앞 단계의 span이 같으므로 이번 단계에도 같다. 이를 차례로 적용하면 전체 목록을 얻는다.</p></li>
+    </ol>
+  </details>
+</div>
+
+<p>orthonormal vector들의 목록은 언제나 독립이다. 그 조합이 0이면 각 $q_j$와의 inner product를 취하여 모든 계수 $c_j=0$을 얻는다. 유한 차원인 실수 inner product space에는 basis가 있고, 그 basis는 Gram–Schmidt process를 거쳐 orthonormal basis가 된다. 따라서 유한 차원의 subspace $W$에는 언제나 앞에서 얻은 <a href="#thm-orthonormal-projection">projection 계산법</a>을 적용할 수 있다. $W$가 더 큰 실수 inner product space에 들어 있어도 $W$의 basis가 유한하면 같은 방법으로 $b=p+e$의 직교 분해와 내적이 정한 거리에서의 유일한 최소점 $p$를 얻는다.</p>
+
+<div class="box try" id="try-coordinates">
+  <p class="box-label">직접 해 보기</p>
+  <p>관측 예제의 새 두 basis vector가 주어졌다. $q_1^Tb=13$이다. $q_2^Tb$를 계산하고 $\operatorname{proj}_{C(A)}b$를 찾아 보자.</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>$q_2=(-3/2,-1/2,1/2,3/2)/\sqrt5$이다. 따라서</p>
+    $$q_2^Tb=\frac{-9/2-4/2+7/2+36/2}{\sqrt5}=3\sqrt5.$$
+    <p>그래서 $p=13q_1+3\sqrt5q_2=\frac{13}{2}(1,1,1,1)+\frac32(-3,-1,1,3)=(2,5,8,11)$이다. normal equations를 풀었을 때와 같은 예측값이다.</p>
+  </details>
+</div>
+
+<h2 id="orthogonal-matrix">직각과 길이를 보존하는 matrix</h2>
+
+<p>orthonormal basis를 matrix로 읽을 때 특별한 경우가 하나 있다. 지금까지 $Q$는 어떤 subspace의 basis를 열로 모은 직사각형 matrix일 수 있었다. $\mathbb R^n$ 전체의 orthonormal basis를 열로 모으면 $Q$는 $n\times n$ square matrix다.</p>
+
+<div class="box definition" id="def-orthogonal-matrix">
+  <p class="box-label">정의 · orthogonal matrix(직교행렬)</p>
+  <p>실수 $n\times n$ square matrix $U$의 columns가 orthonormal이면 $U$를 <b>orthogonal matrix</b>라고 한다. 즉 $U^TU=I_n$이다.</p>
+</div>
+
+<p>이 matrix는 독립인 열 $n$개를 가지므로 역행렬이 존재한다. $U^TU=I_n$의 오른쪽에 $U^{-1}$을 곱하면 $U^T=U^{-1}$이다. 따라서 $UU^T=I_n$도 성립한다.</p>
+
+<p>아무 두 vector $x,y\in\mathbb R^n$에 $U$를 곱해 보면</p>
+
+$$
+(Ux)^T(Uy)=x^TU^TUy=x^Ty.
+$$
+
+<p>dot product가 그대로다. 특히 $y=x$를 넣으면 $\|Ux\|_2^2=\|x\|_2^2$이다. 길이와 dot product가 같으므로 0이 아닌 두 vector 사이의 각도 보존된다.</p>
+
+<p>예를 들어 다음 matrix는 두 표준기저 vector를 각각 반시계 방향으로 $45^\circ$ 돌린다.</p>
+
+$$U=\frac1{\sqrt2}\begin{pmatrix}1&amp;-1\\1&amp;1\end{pmatrix}.$$
+
+<p>$x=(3,4)$를 곱하면 $Ux=(-1,7)/\sqrt2$이다. 새 vector의 길이 제곱은 $(1+49)/2=25$로 원래의 $3^2+4^2=25$와 같다. orthogonal matrix는 회전뿐 아니라 반사도 표현할 수 있다. 두 방향 사이의 각과 vector의 크기를 보존하는 성질은 같다.</p>
+
+<p>반면 관측 예제의 $Q$는 $4\times2$이고 $Q^TQ=I_2$다. $QQ^T$를 곱하면 네 성분 vector에 대한 projection이 된다. 예를 들어 $QQ^Tb=p$이므로 $QQ^T$는 $I_4$와 다르다. 모든 길이를 보존하는 $Q$와 그 basis 위로 성분을 읽는 $Q^T$의 역할을 구분하자. square matrix일 때 두 matrix는 서로의 inverse가 된다.</p>
+
+<h2 id="qr">직교하는 방향과 계산할 계수를 따로 모으기</h2>
+
+<p>카트 관측의 Gram–Schmidt process에서는 원래 columns를 다음과 같이 다시 쓸 수 있었다.</p>
+
+$$
+\begin{aligned}
+a_1&amp;=2q_1,\\
+a_2&amp;=3q_1+\sqrt5q_2.
+\end{aligned}
+$$
+
+<p>이 계수를 원래 column의 순서에 맞춰 세로로 모으자. 왼쪽 matrix $Q$는 새 방향을 담고 오른쪽 matrix $R$은 그 방향들을 어떤 비율로 더해야 하는지를 담는다.</p>
+
+$$A=\underbrace{(\,q_1\ q_2\,)}_{Q}\underbrace{\begin{pmatrix}2&amp;3\\0&amp;\sqrt5\end{pmatrix}}_{R}=QR.$$
+
+<p>첫째 원래 column은 첫째 새 방향만으로 나타내고, 둘째 원래 column은 새 방향 두 개로 나타낸다. $R$에서 첫 column의 아래쪽 성분이 0인 까닭이다. 이 사실을 임의의 $n$개 columns로 넓힐 수 있다.</p>
+
+<div class="box theorem" id="thm-qr">
+  <p class="box-label">정리 · QR factorization(QR 분해)</p>
+  <p>실수 $m\times n$ matrix $A$의 columns가 linearly independent라 하자. 그러면 $m\ge n$이며 $A=QR$로 분해할 수 있다. 여기서</p>
+  <ul>
+    <li>$Q$는 $m\times n$ matrix이고 columns가 orthonormal이다. 즉 $Q^TQ=I_n$이다.</li>
+    <li>$R$은 $n\times n$ matrix로 대각선보다 아래의 성분이 모두 0이고 대각 성분은 양수다. 대각선 아래의 성분이 모두 0인 정사각행렬을 <b>upper triangular matrix(위 삼각행렬)</b>라고 한다.</li>
+  </ul>
+  <p>이 크기의 $Q,R$을 쓰는 분해를 <b>thin QR factorization</b>이라고도 한다.</p>
+</div>
+
+<p>왜 이 분해가 항상 가능한지 확인하자. <a href="#thm-gram-schmidt">Gram–Schmidt process</a>에 따라 $a_j$를 $q_1,\ldots,q_j$만의 조합으로 나타낼 수 있다. 그 계수를 $r_{ij}=q_i^Ta_j$로 두면 $r_{ij}=0$인 자리는 $i&gt;j$인 곳이다. $r_{jj}=\|v_j\|_2&gt;0$이 된다. 즉 $R=Q^TA$는 대각선 아래가 0인 matrix이며, 각 column의 표현을 한 번에 쓰면 $A=QR$이 성립한다.</p>
+
+<p>$Q$의 열들이 $\mathbb R^m$ 전체를 span하지 않을 때는 직교하는 단위 길이의 방향을 더 보태 $m\times m$ orthogonal matrix로 완성할 수 있다. 예를 들어 아직 span에 속하지 않는 standard basis vector를 하나 골라 앞 방향들에 내린 projection을 빼고 정규화한다. 전체를 채울 때까지 반복하고 $R$ 아래에 $m-n$개의 0인 행을 붙이면 <b>full QR factorization</b>이 된다. 여기서는 필요한 방향 수만큼 가진 thin QR를 사용한다.</p>
+
+<details id="qr-general">
+  <summary>columns가 서로 종속이거나 열 수가 더 많을 때</summary>
+  <p>임의의 실수 $m\times n$ matrix에서도 $m\times m$ orthogonal matrix $Q$를 사용하는 full QR가 존재한다. $a_j$에서 이전의 $q_i$ 방향 성분을 빼고 정규화하는 계산을 $j=1,\ldots,\min(m,n)$까지 진행한다. 남은 vector가 0이면 $a_j$는 이미 앞 방향들의 span에 있다. 이 단계에서는 앞 방향들에 직교하는 아무 단위 vector를 새 $q_j$로 골라도 된다. 이전에 고른 방향이 $j-1&lt;m$개뿐이라 그런 방향이 존재한다.</p>
+  <p>$Q$의 열이 $m$개가 되도록 나머지 방향을 보태면 $R=Q^TA$의 크기는 $m\times n$이며 $i&gt;j$인 성분 $r_{ij}$는 모두 0이다. 열이 $m$개보다 많아도 뒤의 모든 열은 $Q$ 전체의 조합이다. $QQ^T=I_m$이므로 $A=QR$이다. 열들이 종속일 때에는 $R$의 대각 성분이 0이 될 수 있으므로 뒤에서 다룰 유일한 solution의 계산에는 full column rank라는 조건을 사용한다.</p>
+</details>
+
+<h3 id="qr-solve">삼각형의 방정식만 풀면 된다</h3>
+
+<p>columns가 독립인 실수 matrix $A$의 thin QR factorization $A=QR$로 돌아가자. $Q$의 열들이 $C(A)$의 orthonormal basis이므로 $C(A)=C(Q)$다. 따라서 least squares solution에서 남는 residual $b-QR\hat x$는 $Q$의 모든 column과 orthogonal이어야 한다.</p>
+
+$$
+\begin{aligned}
+Q^T(b-QR\hat x)&amp;=0,\\
+Q^Tb-Q^TQ R\hat x&amp;=0,\\
+R\hat x&amp;=Q^Tb.
+\end{aligned}
+$$
+
+<p>마지막 식의 왼쪽은 upper triangular matrix 곱이다. 대각 성분이 0이 아니므로 맨 아래 식에서 마지막 미지수를 구하고 위쪽으로 하나씩 대입해 풀면 된다. 이를 <b>back substitution(후진 대입)</b>이라고 한다.</p>
+
+<p>관측 예제에서는 $Q^Tb=(13,3\sqrt5)$이고 $R$의 성분을 이미 얻었다. 따라서</p>
+
+$$
+\begin{pmatrix}2&amp;3\\0&amp;\sqrt5\end{pmatrix}
+\begin{pmatrix}c\\d\end{pmatrix}
+=\begin{pmatrix}13\\3\sqrt5\end{pmatrix}.
+$$
+
+<p>아래 식에서 $d=3$, 위 식에서 $2c+9=13$이어서 $c=2$다. 다시 같은 직선 $y=2+3t$를 얻는다. $A^TA$를 만들거나 역행렬을 계산하는 과정 없이 residual의 직교 조건을 쓸 수 있게 되었다.</p>
+
+<aside class="margin-note" id="roundoff">
+  <p><b>컴퓨터에서는 왜 이 차이가 중요할까.</b> $\varepsilon=10^{-4}$인 작은 예를 보자.</p>
+  $$
+  A_\varepsilon=\begin{pmatrix}1&amp;1\\0&amp;\varepsilon\\0&amp;0\end{pmatrix},
+  \qquad
+  A_\varepsilon^TA_\varepsilon=
+  \begin{pmatrix}1&amp;1\\1&amp;1+\varepsilon^2\end{pmatrix}.
+  $$
+  <p>원래 두 columns는 독립이다. 그런데 여섯 자리 유효숫자로만 계산해 $1+10^{-8}$을 반올림하면 1이 된다. 그 결과의 두 열은 같아져 독립성이 사라진다. 이 예의 thin QR에서 $Q$는 처음 두 표준기저 vector를 열로 갖고 $R$의 대각 성분은 $1,\varepsilon$이므로 작은 $\varepsilon$이 그대로 드러난다. 수치 계산에서는 직교성을 가능한 한 잘 유지하는 방법이 중요하다. Gram–Schmidt에서도 반올림 오차로 직교성이 약해질 수 있어 실제 QR 계산에는 Householder reflection 같은 방법도 널리 쓰인다.</p>
+</aside>
+
+<h2 id="say">이제 할 수 있는 말</h2>
+
+<p>같은 네 관측을 보면서 일정한 속도라는 모형을 바꾸어 보자. <a href="055-vector-spaces.html#space-examples">polynomial을 vector로</a> 보았던 생각을 쓰면 $y=c+dt+ft^2$의 예측값을 다음 matrix로 적을 수 있다.</p>
+
+$$
+\begin{pmatrix}1&amp;0&amp;0\\1&amp;1&amp;1\\1&amp;2&amp;4\\1&amp;3&amp;9\end{pmatrix}
+\begin{pmatrix}c\\d\\f\end{pmatrix}.
+$$
+
+<p>새로운 column $(0,1,4,9)$이 들어왔다. 원래 가능한 예측은 $f=0$이면 여전히 얻을 수 있으므로 새 모형의 column space는 앞서의 $C(A)$를 포함한다. 따라서 새 모형에서 얻을 수 있는 가장 작은 residual은 예전보다 길어질 수 없다.</p>
+
+<p>실제로 $b=3(1,1,1,1)+(0,1,4,9)$다. $c=3,d=0,f=1$일 때 이차 모형 $y=3+t^2$은 관측한 네 시각의 위치에 정확히 들어맞는다. 새 공간 위로의 projection은 $b$ 자신이다. 이 모형이 $t=4$에서 내놓는 예측은 $3+4^2=19$ m다. 4초에서 새로 위치를 재면 이 예측도 맞을까?</p>
+
+<p>관측을 어떻게 설명할지 정할 때 어떤 columns를 고르느냐, 곧 어떤 모형을 세우느냐가 중요한 이유다. 다른 관측 관계에서도 가능한 예측값이 미지수의 linear combination으로 표현되면 같은 방법으로 가장 가까운 답을 찾을 수 있다. 새 관측 자료로 예측의 정확도를 평가하는 문제는 <a href="120-regression.html">regression(회귀)</a> 장에서 이어간다.</p>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="box-uses">
+  <p class="box-label">이 표현으로 말하는 분야들</p>
+  <ul>
+    <li><b>실험 자료의 분석.</b> 관측한 온도, 압력, 시간 등의 열을 모아 $A$를 만든다. 예측값 $Ax$와 관측값 $b$ 사이의 residual을 최소화하면 여러 변수의 계수를 함께 고를 수 있다. <a href="120-regression.html">regression</a>에서는 그 계수의 의미와 관측 오차, 모형을 평가하는 법까지 다룬다.</li>
+    <li><b>소리와 파형.</b> function들의 inner product를 정하면 파형을 직교하는 여러 함수 방향으로 projection할 수 있다. <a href="090-fourier-series.html">Fourier series</a>에서는 주기적인 파형을 sine과 cosine 성분으로 나누고 그 성분으로 근사한다.</li>
+    <li><b>컴퓨터의 자료 압축.</b> $m$개의 수로 기록한 vector를 적은 수의 orthonormal directions 위로 projection하고 해당 좌표만 저장할 수 있다. 복원 후 남는 거리의 제곱은 projection에서 버린 성분의 길이 제곱이다. <a href="065-singular-values.html">singular value decomposition</a>에서는 matrix 자료의 근사에 적합한 방향들을 찾아낸다.</li>
+    <li><b>큰 연립방정식의 수치 계산.</b> 큰 matrix 때문에 원하는 해를 한 번에 계산하기 어렵다면 적은 수의 direction으로 만든 후보 공간에서 residual의 크기를 줄여 나갈 수 있다. <a href="265-sparse-linear-systems.html">GMRES</a>에서는 basis를 직교하게 만드는 계산이 이런 최소화 문제를 다루는 데 쓰인다.</li>
+  </ul>
+</div>
+
+<h2 id="symbols">수학의 문장으로 옮기면</h2>
+
+<p>처음의 질문에 답하는 조건을 이제 한 줄의 문장으로 읽을 수 있다. 여기서 $A$는 실수 $m\times n$ matrix이고 $b\in\mathbb R^m$이다.</p>
+
+$$
+\begin{aligned}
+&amp;\|b-A\hat x\|_2^2\le\|b-Ax\|_2^2
+\quad\text{for all }x\in\mathbb R^n\\
+&amp;\qquad\Longleftrightarrow\quad A^T(b-A\hat x)=0.
+\end{aligned}
+$$
+
+<p>왼쪽은 '어떤 계수 vector $x$를 고르더라도 $\hat x$에서의 residual 제곱합보다 작아질 수 없다'라는 말이다. 오른쪽은 '$\hat x$에서의 residual을 $A$의 모든 column과 내적하면 각각 0이다'라는 말이다. 이 두 말을 동치로 만드는 것이 <a href="#thm-projection">가장 가까운 vector 정리</a>다.</p>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<ul>
+  <li><b>어떤 matrix에는 처음부터 직교하는 중심 방향들이 있을까.</b> <a href="064-symmetric-matrices.html">spectral theorem</a>에서 symmetric matrix의 orthonormal eigenbasis를 얻고, <a href="065-singular-values.html">singular value decomposition</a>에서는 일반 matrix를 orthonormal directions를 사용하여 분해한다.</li>
+  <li><b>길이와 dot product 중 어디까지 주어져야 가까움을 말할 수 있을까.</b> <a href="169-metric-spaces.html">metric space</a>에서는 두 점 사이의 distance 자체를 정의하며, <a href="175-hilbert-spaces.html">Hilbert space</a>에서는 basis vector가 무한히 많을 수 있을 때도 inner product와 projection의 사고방식을 넓힌다.</li>
+  <li><b>관측과 맞는 정도는 항상 제곱합으로 재야 할까.</b> 다른 norm의 선택으로 새로운 최적화 문제를 만들 수 있다. 여러 관측에 서로 다른 가중치를 주는 문제도 있다. 후속 <a href="120-regression.html">regression</a>에서는 관측의 성질에 맞게 모형을 더 자세히 정한다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="box-recap">
+  <p class="box-label">이 장에서 가져갈 것</p>
+  <ul>
+    <li>norm은 vector의 크기를 재는 함수다. 모든 inner product는 $\|u\|=\sqrt{\langle u,u\rangle}$로 norm을 만들며 Cauchy–Schwarz inequality는 각과 길이의 비교를 가능하게 한다.</li>
+    <li>inner product가 정한 거리에서 유한 차원 subspace 위의 유일한 최단점은 orthogonal projection이다. 실수 matrix $A$의 least squares solution은 $A^T(b-A\hat x)=0$을 만족한다. 가장 가까운 출력은 하나이며 계수의 유일성은 $N(A)=\{0\}$ 조건에 달려 있다.</li>
+    <li>orthonormal basis에서는 inner product로 좌표를 바로 읽는다. 보통의 dot product를 쓰는 $\mathbb R^m$에서 그 basis를 열로 갖는 matrix $Q$는 $Q^TQ=I$를 만족하고 projection matrix는 $QQ^T$이다.</li>
+    <li>Gram–Schmidt process로 같은 span의 orthonormal basis를 만든다. columns가 독립인 실수 matrix $A$를 thin QR factorization $A=QR$로 표현하면 위 삼각행렬의 방정식 $R\hat x=Q^Tb$를 풀어 least squares solution을 얻는다.</li>
+  </ul>
+</div>
+
+<h3 id="check">확인 질문</h3>
+
+<div class="box try" id="question-1">
+  <p class="box-label">1. 부등식의 등호</p>
+  <p>$u=(2,-2)$, $v=(-1,1)$일 때 $|u^Tv|$, $\|u\|_2\|v\|_2$, $\|u\|_1\|v\|_\infty$를 비교하자. 두 vector가 향하는 방향이 반대인데 Cauchy–Schwarz inequality에서 등호가 성립해도 될까?</p>
+  <details>
+    <summary>힌트와 풀이</summary>
+    <p><a href="#cauchy-schwarz">부등식의 등호 조건</a>에서 'linearly dependent'를 다시 읽어 보자. $u^Tv=-4$이므로 절댓값은 4다. Euclidean norm의 곱은 $\sqrt8\sqrt2=4$, 그리고 1-norm과 최대 norm의 곱은 $4\cdot1=4$다. $u=-2v$이므로 두 vector는 종속이며 Cauchy–Schwarz inequality에서 등호가 성립한다.</p>
+  </details>
+</div>
+
+<div class="box try" id="question-2">
+  <p class="box-label">2. 출력 공간으로 보기</p>
+  <p>실수 matrix $B$와 $b$가 다음과 같다.</p>
+  $$B=\begin{pmatrix}2&amp;0\\0&amp;0\\0&amp;1\end{pmatrix},\qquad b=(4,3,5).$$
+  <p>$C(B)$의 모양으로부터 $B\hat x$와 잔차를 먼저 예측하자. $\hat x$도 구하자.</p>
+  <details>
+    <summary>힌트와 풀이</summary>
+    <p>두 번째 성분은 언제나 0이 된다. 첫째와 셋째 성분을 각각 독립적으로 정할 수 있다. 따라서 $C(B)$는 두 번째 성분이 0인 평면이고, $p=(4,0,5)$가 $b$의 projection이다. $e=(0,3,0)$은 두 열과 직교한다. $B\hat x=p$를 풀면 $\hat x=(2,5)$이고 최소 제곱합은 9다. <a href="#thm-normal-equations">normal equations</a>를 사용해도 같은 결과를 얻는다.</p>
+  </details>
+</div>
+
+<div class="box try" id="question-3">
+  <p class="box-label">3. 예측을 정하는 조건과 계수를 정하는 조건</p>
+  <p>어떤 관측 모형에서 두 column이 모두 $(1,2)$일 때 $b=(0,5)$에 대한 least squares solution은 유일할까? 만들 수 있는 가장 가까운 출력은 몇 개일까?</p>
+  <details>
+    <summary>힌트와 풀이</summary>
+    <p>출력은 $(x_1+x_2)(1,2)$이다. $W=\operatorname{span}((1,2))$로 내린 projection은 $(2,4)$로 하나뿐이다. 그러나 $x_1+x_2=2$를 만족하는 $(x_1,x_2)$는 무한히 많다. 두 열이 종속이어서 $N(A)$에는 0 아닌 방향이 있다. <a href="#uniqueness">계수의 유일성</a>과 예측의 유일성을 구별하면 된다.</p>
+  </details>
+</div>
+
+<div class="box try" id="question-4">
+  <p class="box-label">4. QR로 풀기</p>
+  <p>다음 $B$의 두 column에 Gram–Schmidt process를 적용해 $B=QR$을 만들고, least squares solution을 구하자. $QQ^T$와 $Q^TQ$의 크기도 생각해 보자.</p>
+  $$B=\begin{pmatrix}2&amp;1\\0&amp;4\\0&amp;3\end{pmatrix},\qquad b=(4,0,5).$$
+  <details>
+    <summary>힌트와 풀이</summary>
+    <p>첫 column은 길이 2라 $q_1=(1,0,0)$이다. 둘째 column에서 $q_1$ 방향 성분을 빼면 $(0,4,3)$이고 길이는 5다. 따라서 $q_2=(0,4/5,3/5)$이며</p>
+    $$R=\begin{pmatrix}2&amp;1\\0&amp;5\end{pmatrix},\qquad Q^Tb=\begin{pmatrix}4\\3\end{pmatrix}.$$
+    <p><a href="#qr-solve">삼각형의 방정식</a> $R\hat x=Q^Tb$를 뒤에서부터 푼다. $x_2=3/5$, $2x_1+3/5=4$이므로 $x_1=17/10$이다. $B\hat x=(4,12/5,9/5)$이며 residual은 $(0,-12/5,16/5)$다. 이 residual은 두 column과 orthogonal이며 길이는 4다. $Q$는 $3\times2$이고 $Q^TQ=I_2$이다. $QQ^T$는 $3\times3$의 orthogonal projection matrix다.</p>
+  </details>
+</div>
+<!-- BODY:END -->
 
 </article>
 </main>
