@@ -1,11 +1,11 @@
 # 라이선스
 
-"수학이라는 언어"(https://math-as-language.github.io/)는 글과 코드를 서로 다른 라이선스로 공개한다.
+"수학이라는 언어"(https://math-as-language.github.io/)의 이 공개본(공개 사이트와 공개 저장소)에 있는 파일에 아래 라이선스가 적용된다. 2026-12-15부터 공개한 판에 이 조건이 적용된다.
 
 | 무엇 | 라이선스 |
 |---|---|
 | 글과 그림: HTML 페이지의 글, 그림, 책의 구조 정보(`data/`) | CC BY-NC-SA 4.0 |
-| 코드: JavaScript, CSS, Python 스크립트 | MIT |
+| 코드: JavaScript, CSS | MIT |
 
 ## 글과 그림
 

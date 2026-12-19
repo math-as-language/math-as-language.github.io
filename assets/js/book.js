@@ -29,7 +29,7 @@
     'https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&display=swap'
   ];
 
-  /* 책 전체가 함께 쓰는 수식 매크로. 뜻은 docs/glossary.md의 "표기" 절에 적는다. */
+  /* 책 전체가 함께 쓰는 수식 매크로. */
   var MACROS = {
     '\\R': '\\mathbb{R}',
     '\\N': '\\mathbb{N}',
