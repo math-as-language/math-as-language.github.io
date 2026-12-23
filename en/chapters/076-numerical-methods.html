@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Numerical analysis: how far can we trust an approximate answer? · Math as Language</title>
+<meta name="book:kind" content="chapter">
+<meta name="book:status" content="review">
+<meta name="book:summary" content="A computer stores real numbers to only a fixed number of digits. How much can those rounding errors shake the solution of a system of equations, and how can we tell whether the problem or the method is to blame?">
+<link rel="stylesheet" href="../../assets/css/book.css">
+<script src="../../assets/js/book.js"></script>
+<meta name="description" content="A computer stores real numbers to only a fixed number of digits. How much can those rounding errors shake the solution of a system of equations, and how can we tell whether the problem or the method is to blame?">
+<link rel="canonical" href="https://math-as-language.github.io/en/chapters/076-numerical-methods.html">
+<link rel="alternate" hreflang="ko" href="https://math-as-language.github.io/chapters/076-numerical-methods.html">
+<link rel="alternate" hreflang="en" href="https://math-as-language.github.io/en/chapters/076-numerical-methods.html">
+<link rel="alternate" hreflang="x-default" href="https://math-as-language.github.io/chapters/076-numerical-methods.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Math as Language">
+<meta property="og:title" content="Numerical analysis: how far can we trust an approximate answer?">
+<meta property="og:description" content="A computer stores real numbers to only a fixed number of digits. How much can those rounding errors shake the solution of a system of equations, and how can we tell whether the problem or the method is to blame?">
+<meta property="og:url" content="https://math-as-language.github.io/en/chapters/076-numerical-methods.html">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://math-as-language.github.io/assets/preview-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Math as Language: Math from middle school through graduate school, explored slowly, the way you read a book">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../assets/icon.svg" type="image/svg+xml">
+<meta name="search-data" content="data/search.json">
+</head>
+<body>
+<main class="page">
+<article class="chapter">
+
+<header class="chapter-head">
+  <h1>Numerical analysis: how far can we trust an approximate answer?</h1>
+  <p class="lead">A computer stores real numbers to only a fixed number of digits. How much can those rounding errors shake the solution of a system of equations, and how can we tell whether the problem or the method is to blame?</p>
+</header>
+
+<!-- BODY:START -->
+<h2 id="problem">A small change in the totals, a large change in the prices</h2>
+
+<p>Recall the problem of <a href="064-fundamental-subspaces.html#problem">recovering prices from receipts</a>. There are two receipts for orders containing slightly different quantities of two products. The first order contains 21 items of one kind and 19 of the other. The second contains 19 and 21. Both totals are 40. If the respective unit prices are $x_1,x_2$, the system of equations is</p>
+
+$$
+\begin{aligned}
+21x_1+19x_2&amp;=40,\\
+19x_1+21x_2&amp;=40.
+\end{aligned}
+$$
+
+<p>Add the equations to get $40(x_1+x_2)=80$ and subtract the second from the first to get $2(x_1-x_2)=0$. Thus $x_1+x_2=2$ and $x_1-x_2=0$. Both prices are 1.</p>
+
+<p>Suppose a slight error occurs when someone records the totals. Instead of 40 and 40, we have 41 and 39. The sum of the equations stays the same, while the right side of their difference is now 2. The sum of the two prices is still 2 and their difference is 1. The new answer is $(1.5,0.5)$. A change of 2.5% in each receipt has produced a change of 50% in each price.</p>
+
+<figure id="fig-receipts">
+  <svg class="plot" viewBox="0 0 348 208" width="348" height="208" role="img" aria-label="A pair of nearly parallel lines with right-hand sides 40 and 40 intersects at (1,1). When the right-hand sides become 41 and 39, the intersection moves to (1.5,0.5). Both panels use the same scale.">
+    <text class="label" x="91" y="19" text-anchor="middle">Totals 40, 40</text>
+    <text class="label" x="263" y="19" text-anchor="middle">Totals 41, 39</text>
+    <path class="grid" d="M24 111 H167 M89 33 V176 M196 111 H339 M261 33 V176" fill="none"/>
+    <path class="axis" d="M24 33 V176 H167 M196 33 V176 H339" fill="none"/>
+    <path class="line accent" d="M24 39.1579 L147.8095 176 M196 35.7368 L322.9048 176" fill="none"/>
+    <path class="line warm" d="M24 52.1905 L160.8421 176 M196 55.2857 L329.4211 176" fill="none"/>
+    <circle class="dot curve" cx="89" cy="111" r="4"/>
+    <circle class="dot curve" cx="293.5" cy="143.5" r="4"/>
+    <text class="label" x="96" y="102">(1, 1)</text>
+    <text class="label" x="337" y="124" text-anchor="end">(1.5, 0.5)</text>
+    <text class="tick" x="18" y="50" text-anchor="end">2</text>
+    <text class="tick" x="18" y="115" text-anchor="end">1</text>
+    <text class="tick" x="190" y="50" text-anchor="end">2</text>
+    <text class="tick" x="190" y="115" text-anchor="end">1</text>
+    <text class="tick" x="24" y="194" text-anchor="middle">0</text>
+    <text class="tick" x="89" y="194" text-anchor="middle">1</text>
+    <text class="tick" x="154" y="194" text-anchor="middle">2</text>
+    <text class="tick" x="196" y="194" text-anchor="middle">0</text>
+    <text class="tick" x="261" y="194" text-anchor="middle">1</text>
+    <text class="tick" x="326" y="194" text-anchor="middle">2</text>
+    <text class="label" x="7" y="32">x₂</text>
+    <text class="label" x="179" y="32">x₂</text>
+    <text class="label" x="162" y="169">x₁</text>
+    <text class="label" x="330" y="169">x₁</text>
+  </svg>
+  <figcaption><b>Nearly parallel lines.</b> The first equation gives the teal line and the second gives the orange line. On the right the slopes are unchanged and the lines have moved a little in opposite directions. Their intersection moves much farther than either line.</figcaption>
+</figure>
+
+<p>All the arithmetic so far has been exact. The answer changed because the data changed. Even if we enter the original receipts correctly, an error can arise during the computation. When we <a href="043-algorithms.html#correct">proved an algorithm correct</a>, we assumed the calculations at every step were exact. The numbers a computer works with have one more constraint.</p>
+
+<p class="question">Why does a small error sometimes remain small and sometimes grow enormously? Could we measure the sensitivity of the problem itself and the errors introduced by the computational procedure?</p>
+
+<h2 id="floating-point">Store the significant figures and the scale separately</h2>
+
+<p>Imagine building a calculator with room for only three significant digits. It stores $1.237$ as $1.24$, the closest three-digit representation. It stores $1237$ as $1240$. Both use the same number of significant figures, but the sizes of the errors differ. In <a href="006-powers.html#scale">scientific notation</a> the two representations have the following form.</p>
+
+$$
+1.24\times10^0,\qquad 1.24\times10^3.
+$$
+
+<p>The first part holds the three significant figures we decided to keep. The second part supplies a power that sets the scale of the number. By changing the exponent, we can represent very small and very large numbers while storing the same three digits. The position of the decimal point moves to suit the scale.</p>
+
+<div class="box definition" id="def-floating-point">
+  <p class="box-label">Definition · floating point</p>
+  <p>A representation of real numbers using a <b>floating-point</b> format has a significand with a limited number of digits and an exponent with a limited range. Our small calculator can store zero, and positive and negative numbers of the form below, with an integer exponent $e$ in the allowed range.</p>
+  $$\pm(d_0.d_1d_2)\times10^e.$$
+  <p>The digit $d_0$ is between 1 and 9. Each of $d_1,d_2$ is between 0 and 9. A real number lying between two representable numbers is rounded to the nearest one. Real calculators can implement the same idea in binary with a specified number of bits.</p>
+</div>
+
+<figure id="fig-floating-spacing">
+  <svg class="plot" viewBox="0 0 348 196" width="348" height="196" role="img" aria-label="Two number lines for three-digit floating point. The upper line has spacing 0.01 from 1.20 to 1.25, and 1.237 rounds to 1.24. The lower line has spacing 10 from 1200 to 1250, and 1237 rounds to 1240.">
+    <text class="label" x="20" y="17">Spacing 0.01</text>
+    <text class="label" x="20" y="111">Spacing 10</text>
+    <path class="axis" d="M15 57 H333 M15 151 H333" fill="none"/>
+    <path class="axis" d="M24 51 V63 M84 51 V63 M144 51 V63 M204 51 V63 M264 48 V66 M324 51 V63 M24 145 V157 M84 145 V157 M144 145 V157 M204 145 V157 M264 142 V160 M324 145 V157" fill="none"/>
+    <circle class="dot accent" cx="264" cy="57" r="4.5"/>
+    <circle class="dot accent" cx="264" cy="151" r="4.5"/>
+    <circle class="dot warm" cx="246" cy="57" r="4"/>
+    <circle class="dot warm" cx="246" cy="151" r="4"/>
+    <path class="line warm" d="M246 51 V44 H264 M260 40 L264 44 L260 48 M246 145 V138 H264 M260 134 L264 138 L260 142" fill="none"/>
+    <text class="label warm" x="246" y="33" text-anchor="middle">1.237</text>
+    <text class="label warm" x="246" y="127" text-anchor="middle">1237</text>
+    <text class="tick" x="24" y="81" text-anchor="middle">1.20</text>
+    <text class="tick" x="84" y="81" text-anchor="middle">1.21</text>
+    <text class="tick" x="144" y="81" text-anchor="middle">1.22</text>
+    <text class="tick" x="204" y="81" text-anchor="middle">1.23</text>
+    <text class="label accent" x="264" y="81" text-anchor="middle">1.24</text>
+    <text class="tick" x="324" y="81" text-anchor="middle">1.25</text>
+    <text class="tick" x="24" y="175" text-anchor="middle">1200</text>
+    <text class="tick" x="84" y="175" text-anchor="middle">1210</text>
+    <text class="tick" x="144" y="175" text-anchor="middle">1220</text>
+    <text class="tick" x="204" y="175" text-anchor="middle">1230</text>
+    <text class="label accent" x="264" y="175" text-anchor="middle">1240</text>
+    <text class="tick" x="324" y="175" text-anchor="middle">1250</text>
+  </svg>
+  <figcaption><b>Spacing changes with the scale.</b> The numbers on the lower line are 1000 times those on the upper line. The spacing between representable numbers also grows a thousandfold. Each orange point is rounded to the teal one.</figcaption>
+</figure>
+
+<p>Rounding $1.237$ to $1.24$ gives an absolute error of $0.003$. Rounding $1237$ to $1240$ gives an absolute error of 3. Divide each error by the size of the original number and we get about 0.24% in both cases. That ratio is what we want to measure.</p>
+
+<div class="box definition" id="def-relative-error">
+  <p class="box-label">Definition · relative error</p>
+  <p>For an approximation $\hat z$ to a nonzero exact number $z$, we measure the <b>relative error</b> as the absolute error divided by the magnitude of the exact number.</p>
+  $$\frac{|\hat z-z|}{|z|}.$$
+  <p>For vectors and matrices we use norms in place of absolute values.</p>
+</div>
+
+<p>Write $\operatorname{fl}(z)$ for the result of rounding a real number $z$ to the nearest floating-point number. In our three-digit decimal calculator the relative error is at most 0.005 for all nonzero numbers in its normal range. A standard bound on the relative error of a single rounding is called the <b>unit roundoff</b>, denoted by $u$. In our three-digit model, $u=\tfrac12\cdot10^{-2}$. Including the sign of the error gives the following model.</p>
+
+<div class="box key" id="rounding-model">
+  <p class="box-label">The model for one rounding step</p>
+  $$\operatorname{fl}(z)=z(1+\delta),\qquad |\delta|\le u.$$
+  <p>The signed quantity $\delta$ describes the relative change in this particular rounding step. When $z=0$, we store zero exactly. Numbers well outside the normal range require separate treatment.</p>
+</div>
+
+<details class="box proof" id="proof-roundoff">
+  <summary>Proof · why the unit roundoff of the three-digit model is 0.005</summary>
+  <ol>
+    <li><p>Suppose $10^e\le |z|&lt;10^{e+1}$. The spacing between consecutive three-digit numbers in this range is $10^{e-2}$. The right endpoint $10^{e+1}$ can also be represented, using the next exponent (we assume it lies in the normal range).</p></li>
+    <li><p>Choosing the nearest number incurs an error of at most half the spacing. Thus</p>
+      $$|\operatorname{fl}(z)-z|\le\tfrac12\,10^{e-2}.$$
+    </li>
+    <li><p>Since $|z|\ge10^e$, dividing by $|z|$ gives</p>
+      $$\frac{|\operatorname{fl}(z)-z|}{|z|}\le\tfrac12\,10^{-2}.$$
+      <p>Set $\delta=(\operatorname{fl}(z)-z)/z$ to obtain the <a href="#rounding-model">rounding model above</a>.</p>
+    </li>
+  </ol>
+</details>
+
+<p>The commonly used IEEE 754 binary64 format has 53 significant binary digits in its normal range. With rounding to nearest its unit roundoff is $u=2^{-53}\approx1.11\times10^{-16}$. Under the convention that <b>machine epsilon</b> is the gap between 1 and the next larger floating-point number, it is $2^{-52}$. Some textbooks use machine epsilon to mean the unit roundoff, so check the definition when using the value.</p>
+
+<p>When we add, subtract, multiply, or divide two stored numbers, we have to store the result again. If the exact result of the operation is $w$ in the normal range, we model the computer as returning $\operatorname{fl}(w)$. A result that is too large can cause overflow. Below the normal range, we have to account for underflow and reduced relative precision. In the calculations below, we assume each operation produces a result rounded to the nearest three-digit number within the normal range.</p>
+
+<div class="box try" id="try-order">
+  <p class="box-label">Try it · moving the parentheses</p>
+  <p>Use the three-digit floating-point calculator for the following two expressions. Around 650, consecutive representable numbers are spaced one unit apart. Compute the part in parentheses first and round it before storing it.</p>
+  $$(650+0.4)-650,\qquad (650-650)+0.4.$$
+  <details>
+    <summary>Show answer</summary>
+    <p>In the first expression, $650.4$ rounds to $650$. The subtraction then leaves 0. In the second expression we store 0 first, then add $0.4$ and get $0.4$. With exact arithmetic, both expressions would give $0.4$. The small term lost in the first calculation cannot be recovered by a later operation. When close numbers are subtracted, errors already present in them can be large relative to the difference. This is called cancellation.</p>
+  </details>
+</div>
+
+<h2 id="conditioning">How much can errors in the data grow?</h2>
+
+<p>We have a bound for a single rounding error. After many operations, however, the amount of accumulated error is difficult to see. Suppose for now that we can do exact arithmetic. Let's find out how far the answer moves when we change the input slightly.</p>
+
+<p>Write the matrix and column vector of the <a href="#problem">receipt problem</a> as follows.</p>
+
+$$
+A=\begin{pmatrix}21&amp;19\\19&amp;21\end{pmatrix},\qquad
+b=\begin{pmatrix}40\\40\end{pmatrix}.
+$$
+
+<p>More generally, let $A$ be an invertible real $n\times n$ matrix and let $b\ne0$. Call the exact solution of $Ax=b$ the vector $x$. As in the receipt problem, change only the right-hand side, to $b+\Delta b$, and write $\Delta x$ for the change in the solution.</p>
+
+$$
+\begin{aligned}
+A(x+\Delta x)&amp;=b+\Delta b,\\
+Ax&amp;=b.
+\end{aligned}
+$$
+
+<p>Subtract the second equation from the first to get $A\Delta x=\Delta b$. Therefore $\Delta x=A^{-1}\Delta b$. To become an error in the solution, an error in the input passes through the transformation $A^{-1}$.</p>
+
+<p>When we defined the <a href="070-singular-values.html#matrix-norm">spectral norm of a matrix</a>, we looked for the greatest factor by which it stretches a vector. Using the Euclidean norm, we have $\|\Delta x\|_2\le\|A^{-1}\|_2\|\Delta b\|_2$. We want to compare errors with the sizes of the original vectors. Since $b=Ax$, we can also use $\|b\|_2\le\|A\|_2\|x\|_2$. Combining these bounds brings out a single number.</p>
+
+<div class="box definition" id="def-condition-number">
+  <p class="box-label">Definition · condition number</p>
+  <p>The <b>condition number</b> of an invertible matrix $A$ is the product of its induced matrix norm and that of its inverse, using the same underlying vector norm. In this chapter we mostly use the spectral norm.</p>
+  $$\kappa_2(A)=\|A\|_2\|A^{-1}\|_2.$$
+  <p>By convention the condition number of a singular matrix is infinite. In this case, a unique solution for arbitrary right-hand sides cannot be found.</p>
+</div>
+
+<div class="box theorem" id="thm-condition">
+  <p class="box-label">Theorem · bound on the relative effect of a right-hand-side error</p>
+  <p>With the same invertible matrix $A$, compare the solution $x$ for $b\ne0$ and the solution $x+\Delta x$ for $b+\Delta b$. Then</p>
+  $$\frac{\|\Delta x\|_2}{\|x\|_2}
+  \le\kappa_2(A)\frac{\|\Delta b\|_2}{\|b\|_2}.$$
+  <p>The left-hand side measures the relative change in the solution. The right-hand side is the relative change in the data multiplied by the condition number.</p>
+</div>
+
+<details class="box proof" id="proof-condition">
+  <summary>Proof · put the two growth factors together</summary>
+  <ol>
+    <li><p>Using $\Delta x=A^{-1}\Delta b$ and the property of the induced matrix norm, we obtain</p>
+      $$\|\Delta x\|_2\le\|A^{-1}\|_2\|\Delta b\|_2.$$
+    </li>
+    <li><p>Divide by $\|x\|_2$. Multiply and divide the right-hand side by $\|b\|_2$ so that the relative change in the data appears.</p>
+      $$\frac{\|\Delta x\|_2}{\|x\|_2}
+      \le \|A^{-1}\|_2
+      \frac{\|b\|_2}{\|x\|_2}
+      \frac{\|\Delta b\|_2}{\|b\|_2}.$$
+    </li>
+    <li><p>Because $b=Ax$, the middle ratio $\|b\|_2/\|x\|_2$ is at most $\|A\|_2$. Substitute this bound to obtain the theorem.</p></li>
+  </ol>
+</details>
+
+<h3 id="singular-values">The ratio of the greatest stretch to the least</h3>
+
+<p>In the <a href="070-singular-values.html#svd">singular value decomposition</a> $A=U\Sigma V^T$, the largest factor by which a vector's length changes is $\sigma_1$, and the smallest is $\sigma_n$. For the square invertible matrices in this chapter, all the singular values are positive.</p>
+
+<p>The inverse takes us from the output directions back to the input directions. Replace each scale factor by its reciprocal to obtain $A^{-1}=V\Sigma^{-1}U^T$. The greatest stretch in this transformation is $1/\sigma_n$. Hence</p>
+
+$$\kappa_2(A)=\frac{\sigma_1}{\sigma_n}\ge1.$$
+
+<p>When this ratio is large, the relative distortion can be large. Imagine that the original input to the matrix points along the most stretched direction, giving a large $b$, and that the error in the right-hand side is then amplified as it travels back along the least stretched direction. Choose $x=v_1$, $b=\sigma_1u_1$, and $\Delta b=t u_n$ with $t\ne0$. Then $\Delta x=(t/\sigma_n)v_n$. The ratio of the two relative changes is $\sigma_1/\sigma_n$. So the <a href="#thm-condition">bound in the theorem</a> is the maximum ratio when we fix $A$ and allow any nonzero $b$ and any nonzero $\Delta b$.</p>
+
+<p>If the problem already has a particular value of $b$, the <a href="#proof-condition">second step of the proof</a> gives the maximum amplification for that input. It is attained by choosing an error in the direction in which $A^{-1}$ stretches a vector the most.</p>
+
+$$\|A^{-1}\|_2\frac{\|b\|_2}{\|x\|_2}\le\kappa_2(A).$$
+
+<p>For a given $b$, even the greatest possible amplification can be smaller than the condition number.</p>
+
+<p>Let's return to the matrix for the two receipts. Choose two unit vectors and see what the matrix does to them.</p>
+
+$$
+\begin{aligned}
+v_+&amp;=\frac1{\sqrt2}\begin{pmatrix}1\\1\end{pmatrix}, &amp; Av_+&amp;=40v_+,\\[2pt]
+v_-&amp;=\frac1{\sqrt2}\begin{pmatrix}1\\-1\end{pmatrix}, &amp; Av_-&amp;=2v_-.
+\end{aligned}
+$$
+
+<p>The perpendicular eigenvectors of this symmetric matrix both have positive eigenvalues, so its singular values are 40 and 2. Its condition number is 20. Our original $x=(1,1)^T$ and $b=(40,40)^T$ both point along $v_+$. The error $\Delta b=(1,-1)^T$ points along $v_-$. The change in the solution is $\Delta x=(0.5,-0.5)^T$.</p>
+
+$$
+\begin{aligned}
+\frac{\|\Delta b\|_2}{\|b\|_2}&amp;=\frac{\sqrt2}{40\sqrt2}=0.025,\\
+\frac{\|\Delta x\|_2}{\|x\|_2}&amp;=\frac{0.5\sqrt2}{\sqrt2}=0.5.
+\end{aligned}
+$$
+
+<p>A 2.5% change in the data has grown twentyfold, to 50%. We can now describe the sensitivity of the intersection of our nearly parallel lines with one number. Suppose this time that both totals increase by 1. Which way does the error point?</p>
+
+<div class="box try" id="try-direction">
+  <p class="box-label">Try it · an error in another direction</p>
+  <p>Keep the original $b$ and let $\Delta b=(1,1)^T$. Find $\Delta x$. We have changed the input by the same amount as before. Does the solution move by the same amount?</p>
+  <details>
+    <summary>Show answer</summary>
+    <p>The scale factor in the $v_+$ direction is 40, so $\Delta x=(1/40,1/40)^T$. The relative changes in the data and in the solution are both 2.5%. The relative error passes through with a factor of one in this case. The condition number 20 was the greatest possible amplification factor.</p>
+  </details>
+</div>
+
+<p>We call a problem with a condition number close to 1 <b>well-conditioned</b> and one with a large condition number <b>ill-conditioned</b>. Writing $I$ for the identity matrix, a matrix $A=cI$ with $c\ne0$ has $\kappa_2(A)=1$. All singular values share the same scale factor, so their ratio stays the same. An <a href="066-orthogonality.html#orthogonal-matrix">orthogonal matrix</a> also has condition number 1. How small a condition number we need depends on the errors in the data and the required accuracy of the answer.</p>
+
+<h2 id="stability">For which problem is the computed answer exactly right?</h2>
+
+<p>Now suppose we entered the original equation $Ax=b$ and tried to solve it. Let $\hat x$ be the approximate solution returned by the computer. If we know the exact solution $x$, we can measure $\|\hat x-x\|_2$, or divide it by $\|x\|_2$ to obtain the relative error. An error measured in the answer itself is called the <b>forward error</b>. In a real problem, we often begin the computation precisely because we do not yet know $x$.</p>
+
+<p>Substitute $\hat x$ into the original equation instead. How far are we from making the equation hold?</p>
+
+$$r=b-A\hat x.$$
+
+<p>This vector is the <a href="066-orthogonality.html#least-squares"><b>residual</b></a>. Rearrange the equation as $A\hat x=b-r$. We can regard the computed result as the exact solution of the problem obtained by changing the right-hand side by $-r$. The relative <b>backward error</b> when $A$ is fixed is therefore $\|r\|_2/\|b\|_2$. A backward error measures how far the input data must change for our computed answer to be exactly right.</p>
+
+<p>Return to the <a href="#problem">first receipt example</a>. Imagine that the computer gave us $\hat x=(1.5,0.5)^T$. Then $A\hat x=(41,39)^T$ and $r=(-1,1)^T$. The relative residual is 2.5% and the relative forward error is 50%. The computed result solves a problem close to the original one exactly, yet it lies quite far from the original solution. The condition number of 20 explains the relation between these errors.</p>
+
+<div class="box key" id="error-relation">
+  <p class="box-label">Key idea</p>
+  <p>The condition number measures the potential growth of an error due to the problem. The backward error measures the size of the input change attributable to the calculation. With $A$ fixed, the two kinds of error are connected by the inequality</p>
+  $$\frac{\|\hat x-x\|_2}{\|x\|_2}
+  \le\kappa_2(A)\frac{\|r\|_2}{\|b\|_2}.$$
+</div>
+
+<p>Computer arithmetic can affect more than the right-hand side. We want to know whether the effects of storing the entries of the matrix and performing elimination can also be represented as a change in the input.</p>
+
+<div class="box definition" id="def-stability">
+  <p class="box-label">Definition · backward stability</p>
+  <p>Under normal-range finite-precision arithmetic, an algorithm is <b>backward stable</b> if, for every admissible input, the solution $\hat x$ it produces can be regarded as the exact solution for slightly perturbed input data.</p>
+  $$(A+\Delta A)\hat x=b+\Delta b.$$
+  <p>The relative perturbations to the matrix and the right-hand side (for nonzero $b$) must satisfy bounds such as</p>
+  $$\frac{\|\Delta A\|_2}{\|A\|_2}\le Cu,\qquad
+  \frac{\|\Delta b\|_2}{\|b\|_2}\le Cu$$
+  <p>where $u$ is the unit roundoff. The constant $C$ may depend on the dimensions of the problem, but is independent of the working precision and is expected to be modest in practice. Backward stability is one strong criterion for <b>numerical stability</b>.</p>
+</div>
+
+<details class="box proof" id="proof-perturbed-matrix">
+  <summary>Further detail · a bound when both A and b change</summary>
+  <p>Put $\epsilon_A=\|\Delta A\|_2/\|A\|_2$ and $\epsilon_b=\|\Delta b\|_2/\|b\|_2$. Suppose $A$ is invertible, $b\ne0$, and $\kappa_2(A)\epsilon_A&lt;1$. Then $A+\Delta A$ is invertible too. Write $\tilde x$ for the exact solution of the perturbed problem. We have</p>
+  $$\frac{\|\tilde x-x\|_2}{\|x\|_2}
+  \le \frac{\kappa_2(A)(\epsilon_A+\epsilon_b)}
+  {1-\kappa_2(A)\epsilon_A}.$$
+  <ol>
+    <li><p>First, suppose $(A+\Delta A)w=0$. Then $w=-A^{-1}\Delta A w$. Taking norms gives $\|w\|_2\le\kappa_2(A)\epsilon_A\|w\|_2$. The factor is less than 1, so only $w=0$ is possible. Thus $A+\Delta A$ is invertible.</p></li>
+    <li><p>Subtract $Ax=b$ from $(A+\Delta A)\tilde x=b+\Delta b$ and multiply by $A^{-1}$.</p>
+      $$\tilde x-x=A^{-1}(\Delta b-\Delta A\tilde x).$$
+    </li>
+    <li><p>Let $E=\|\tilde x-x\|_2/\|x\|_2$. Use $\|\tilde x\|_2\le\|x\|_2+\|\tilde x-x\|_2$ and $\|b\|_2\le\|A\|_2\|x\|_2$ to obtain</p>
+      $$\begin{aligned}
+      E&amp;\le\|A^{-1}\|_2
+      \left(\frac{\|\Delta b\|_2}{\|x\|_2}
+      +\|\Delta A\|_2\frac{\|\tilde x\|_2}{\|x\|_2}\right)\\
+      &amp;\le\kappa_2(A)\big(\epsilon_b+\epsilon_A(1+E)\big).
+      \end{aligned}$$
+      <p>Move the term involving $E$ to the left and divide by the positive quantity $1-\kappa_2(A)\epsilon_A$ to get the claimed bound.</p>
+    </li>
+  </ol>
+  <p>When the product of the condition number and relative perturbation to the matrix is very small, the denominator is close to 1. The bound is then close to the condition number times the sum of the two relative input errors.</p>
+</details>
+
+<p>A backward stable algorithm can still have a large forward error on an ill-conditioned system. On a well-conditioned system, a small backward error guarantees a small forward error. How can we use this criterion in a computation? Let's solve the same problem twice with the same precision.</p>
+
+<h2 id="pivoting">Which equation should we use first in elimination?</h2>
+
+<p>Try a new system on the three-digit floating-point calculator. This time all the input entries can be represented exactly in three digits.</p>
+
+$$
+A_0=\begin{pmatrix}0.0004&amp;2\\1&amp;3\end{pmatrix},\qquad
+b_0=\begin{pmatrix}2\\4\end{pmatrix}.
+$$
+
+<p>With exact arithmetic, $x_1=5000/4997$ and $x_2=4996/4997$, approximately $1.0006$ and $0.9998$, respectively. The matrix has determinant $-1.9988$, and the condition number $\kappa_2(A_0)$ computed from its singular values is about 6.86. This modest condition number means that small input errors can still allow a fairly accurate solution.</p>
+
+<p>In <a href="039-vectors-and-matrices.html#elimination">Gaussian elimination</a>, we use the first equation to remove the $x_1$ term from the second equation. The entry we divide by is called the pivot. In the matrix above, the first pivot is 0.0004.</p>
+
+<div class="box attempt" id="attempt-small-pivot">
+  <p class="box-label">Attempt · use the first row as it is</p>
+  <p>Subtract $1/0.0004=2500$ times the first row from the second, keeping three significant digits after each operation.</p>
+  $$
+  \begin{pmatrix}0.0004&amp;2\\1&amp;3\end{pmatrix}
+  \begin{pmatrix}x_1\\x_2\end{pmatrix}
+  =\begin{pmatrix}2\\4\end{pmatrix}.
+  $$
+  <p>The coefficient of $x_1$ in the second equation becomes exactly zero. The second coefficient and the right-hand side are rounded as follows.</p>
+  $$\begin{aligned}
+  3-2500\cdot2&amp;=-4997\longmapsto-5000,\\
+  4-2500\cdot2&amp;=-4996\longmapsto-5000.
+  \end{aligned}$$
+  <p>The stored second equation is $-5000x_2=-5000$, which gives $x_2=1$. Substitute that in the first equation to obtain $0.0004x_1=2-2=0$, so $x_1=0$.</p>
+  <p class="verdict"><b>What went wrong.</b> After dividing by the small pivot, we had to work with numbers around 5000. Consecutive representable numbers at this scale are spaced 10 units apart. The difference between 3 and 4 in the second equation disappeared. We lost the entire first component of the solution.</p>
+</div>
+
+<p>Now start by exchanging the two equations, and eliminate with the larger pivot of 1. Subtract $0.0004$ times the first row from the second.</p>
+
+$$
+\begin{pmatrix}1&amp;3\\0.0004&amp;2\end{pmatrix}
+\begin{pmatrix}x_1\\x_2\end{pmatrix}
+=\begin{pmatrix}4\\2\end{pmatrix}.
+$$
+
+<p>Using the same rounding rules, the new second coefficient and right-hand side are</p>
+
+$$\begin{aligned}
+2-0.0004\cdot3&amp;=1.9988\longmapsto2.00,\\
+2-0.0004\cdot4&amp;=1.9984\longmapsto2.00.
+\end{aligned}$$
+
+<p>Thus $x_2=1$ and $x_1=4-3=1$. To see how well these two results satisfy the original equation, let's evaluate their residuals, this time with exact arithmetic.</p>
+
+<div class="table-wrap">
+  <table class="explain">
+    <thead><tr><th scope="col">Quantity</th><th scope="col">No swap</th><th scope="col">Swap</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Solution</th><td>(0, 1)<sup>T</sup></td><td>(1, 1)<sup>T</sup></td></tr>
+      <tr><th scope="row">Residual</th><td>(0, 1)<sup>T</sup></td><td>(−0.0004,<wbr> 0)<sup>T</sup></td></tr>
+      <tr><th scope="row">Relative<br>residual</th><td>≈22.36%</td><td>≈0.00894%</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<p>For example, in the first calculation we have $A_0\hat x=(2,3)^T$ and $b_0=(2,4)^T$, giving $\|r\|_2=1$. Divide by $\|b_0\|_2=\sqrt{20}$ to get 22.36%. In the second calculation, only the first component of the right-hand side differs, by 0.0004. Dividing by the same denominator gives about 0.00894%. The second solution is also much closer to the exact $x$.</p>
+
+<p>Rounding can also occur while evaluating the residual. If we check the solution $\hat x=(1,1)^T$ we obtained with the row exchange using the same three-digit calculator, the first component of $A_0\hat x$ becomes $\operatorname{fl}(0.0004+2)=2.00$. The second component is stored as 4.00. The calculator therefore returns a residual of $(0,0)^T$. The exact residual was $(-0.0004,0)^T$. To reveal this difference, we can evaluate the residual using the original $A_0,b_0$ in higher precision.</p>
+
+<details id="joint-backward-example">
+  <summary>Does allowing an error in the matrix help explain the first result?</summary>
+  <p>For the first result $\hat x=(0,1)^T$, suppose $(A_0+\Delta A)\hat x=b_0+\Delta b$. Then $r=\Delta A\hat x-\Delta b$. Assume the two relative input perturbations are both at most $\eta$. We obtain</p>
+  $$\|r\|_2\le\eta(\|A_0\|_2\|\hat x\|_2+\|b_0\|_2).$$
+  <p>Here $\|r\|_2=1$, $\|\hat x\|_2=1$, $\|A_0\|_2\approx3.70$, and $\|b_0\|_2=\sqrt{20}$. Hence $\eta$ must be at least about 0.122. Even if the error can be shared between $A$ and $b$, at least one of the relative perturbations must be about 12% or greater. That is large compared with our calculator's unit roundoff of 0.5%.</p>
+</details>
+
+<div class="box definition" id="def-partial-pivoting">
+  <p class="box-label">Definition · partial pivoting</p>
+  <p>At step $k$ of Gaussian elimination, compare entries of the current column $k$ from row $k$ to the last row. Choose the entry with the largest absolute value (the first such row in case of a tie), exchange its entire row with row $k$, and make the same exchange on the right-hand side. This technique is called <b>partial pivoting</b>.</p>
+  <p>Write the pivot after the exchange as $a_{kk}$. The multiplier for eliminating an entry below it is $m_{ik}=a_{ik}/a_{kk}$ for $i&gt;k$. The denominator has the largest absolute value among the candidates, so $|m_{ik}|\le1$. When we apply the procedure to a square invertible matrix in exact arithmetic, a nonzero pivot is available at every step.</p>
+</div>
+
+<p>If we record the row exchanges as well as the steps in <a href="039-vectors-and-matrices.html#elimination">LU factorization</a>, we obtain $PA=LU$. Here $P$ is a permutation matrix representing the row exchanges, $L$ is a lower triangular matrix with ones on the diagonal, and $U$ is upper triangular. We obtain $P$ by applying each row exchange to $I$ in the same order as in elimination. When exchanging rows at step $k$, also exchange the entries of those two rows in the first $k-1$ columns of $L$ that we have already recorded. This keeps the earlier multipliers associated with their rows.</p>
+
+<p>A row exchange just reorders the components of a vector, preserving its length. Thus $P$ is orthogonal and $\kappa_2(PA)=\kappa_2(A)$. The equation $Ax=b$ becomes $LUx=Pb$. Solve $Ly=Pb$ from top to bottom, then $Ux=y$ from bottom to top.</p>
+
+<p>Partial pivoting prevents tiny pivots from creating enormous multipliers. Over successive steps of elimination, however, the entries of the matrix itself can grow. The <b>growth factor</b> is the ratio of the largest coefficient matrix entry magnitude reached during elimination to the largest magnitude in the original matrix. It can be very large for some problems. The backward error bound for elimination depends on this growth factor as well as the rounding precision. Partial pivoting usually provides a stable practical method, with large growth factors calling for a check on the accuracy.</p>
+
+<h2 id="cholesky">When symmetry comes with positive pivots</h2>
+
+<p>When we know more about a matrix, we can use that information to help control errors. In our <a href="069-symmetric-matrices.html#positive-tests">tests for positive definiteness of symmetric matrices</a>, every pivot in elimination without row exchanges was positive in the positive definite case. In this case, the symmetric halves of the matrix contain the same information, and we can exploit that.</p>
+
+<p>For example, we would like to preserve the relationship between the lower and upper triangular parts while factoring this positive definite matrix.</p>
+
+$$S=\begin{pmatrix}9&amp;-6\\-6&amp;8\end{pmatrix}.$$
+
+<p>Its first diagonal entry is positive and its determinant is 36, so it is positive definite. One way to produce a symmetric product is to multiply a lower triangular matrix $L$ by its transpose. Let's choose positive diagonal entries for $L$.</p>
+
+$$
+\begin{pmatrix}a&amp;0\\c&amp;d\end{pmatrix}
+\begin{pmatrix}a&amp;c\\0&amp;d\end{pmatrix}
+=\begin{pmatrix}a^2&amp;ac\\ac&amp;c^2+d^2\end{pmatrix}.
+$$
+
+<p>Compare the entries with those of $S$. From the first entry we get $a^2=9$, giving $a=3$. Next, $ac=-6$ gives $c=-2$. Finally $c^2+d^2=8$ gives $d=2$. In this order we can determine every entry of $L$.</p>
+
+<div class="box theorem" id="thm-cholesky">
+  <p class="box-label">Theorem · Cholesky decomposition</p>
+  <p>A real symmetric positive definite matrix $S$ has a unique decomposition of the form</p>
+  $$S=LL^T.$$
+  <p>Here $L$ is lower triangular with positive diagonal entries. This is also called the <b>Cholesky factorization</b>. Conversely, a matrix admitting such a factorization is symmetric positive definite.</p>
+</div>
+
+<p>We can turn the comparison of entries into a procedure for a large matrix. Call the leading diagonal entry of the current matrix $a$, the vector below it $c$, and the remaining square block $B$.</p>
+
+<ol>
+  <li>Set the first diagonal entry of the factor to $\sqrt a$.</li>
+  <li>Divide every entry below it by $\sqrt a$ and put the resulting vector $w=c/\sqrt a$ in the same column.</li>
+  <li>Subtract $ww^T$ from the remaining matrix $B$ and repeat the three steps on that smaller matrix.</li>
+</ol>
+
+<p>At each step the remaining matrix is symmetric positive definite. The procedure works because the square root we need at each step exists and is positive.</p>
+
+<details class="box proof" id="proof-cholesky">
+  <summary>Proof · a positive square root exists at each step</summary>
+  <p>We determine the first column and show that the remaining matrix is also positive definite, then use induction.</p>
+  <ol>
+    <li><p>For a $1\times1$ matrix, the positive number $a$ has a unique positive square root $\sqrt a$. For an $n\times n$ matrix, write</p>
+      $$S=\begin{pmatrix}a&amp;c^T\\c&amp;B\end{pmatrix}$$
+      <p>in blocks. The first entry $a$ is positive by positive definiteness. To match the first column of $LL^T=S$, the top entry of $L$ must be $\sqrt a$ and the vector of entries below it must be $c/\sqrt a$.</p>
+    </li>
+    <li><p>The matrix we need to factor in the remaining block is $T=B-cc^T/a$, the <a href="075-block-matrices.html#schur-complement">Schur complement</a>. For any nonzero $(n-1)$-dimensional vector $z$, put</p>
+      $$w=\begin{pmatrix}-c^Tz/a\\z\end{pmatrix},\qquad
+      z^TTz=w^TSw&gt;0.$$
+      <p>The inequality follows because $w$ is nonzero and $S$ is positive definite. So $T$ is also symmetric positive definite.</p>
+    </li>
+    <li><p>By induction, there is a unique triangular factor $L_2$ with positive diagonal such that $T=L_2L_2^T$. Set</p>
+      $$L=\begin{pmatrix}\sqrt a&amp;0\\c/\sqrt a&amp;L_2\end{pmatrix}.$$
+      <p>Direct multiplication gives $LL^T=S$. The first column and the remaining factor are determined uniquely at successive steps, so $L$ is unique.</p>
+    </li>
+  </ol>
+  <p>Conversely, suppose $S=LL^T$ with $L$ lower triangular and positive diagonal entries. Then $L$ is invertible. For any $x\ne0$ we have $x^TSx=\|L^Tx\|_2^2&gt;0$, and $S$ is symmetric. Thus it is positive definite.</p>
+</details>
+
+<p>For the matrix $S$ above, $L=\begin{pmatrix}3&amp;0\\-2&amp;2\end{pmatrix}$. Let's solve $Sx=b$ when $b=(12,-4)^T$. We have $LL^Tx=b$. Write $z=L^Tx$ for an intermediate vector and solve $Lz=b$ first.</p>
+
+$$
+\begin{aligned}
+3z_1&amp;=12,\\
+-2z_1+2z_2&amp;=-4.
+\end{aligned}
+$$
+
+<p>We first find $z_1=4$, then $z_2=2$. Solving a lower triangular system from the top equation down is called <b>forward substitution</b>. Next, solve $L^Tx=z$ from the bottom equation up using <a href="066-orthogonality.html#qr-solve">back substitution</a>.</p>
+
+$$
+\begin{aligned}
+3x_1-2x_2&amp;=4,\\
+2x_2&amp;=2.
+\end{aligned}
+$$
+
+<p>The last equation gives $x_2=1$ and the preceding one gives $x_1=2$. Once the factorization has been computed, a new right-hand side requires only these two triangular solves.</p>
+
+<p>When eliminating a dense matrix, suppose $r$ rows and columns remain to be updated at a step. General LU factorization updates $r^2$ entries. Exploiting symmetry, Cholesky updates just $r(r+1)/2$ entries. There is one multiplication and one subtraction for each update. Add the update costs for $r=n-1$ down to 1. For large $n$ we have
+</p>
+$$\begin{aligned}\text{LU: }\quad 2\sum_{r=1}^{n-1}r^2&amp;\sim\frac23n^3,\\\text{Cholesky: }\quad\sum_{r=1}^{n-1}r(r+1)&amp;\sim\frac13n^3.\end{aligned}$$
+<p>Other operations, such as divisions and square roots, cost less in total order, so these are the leading terms in the factorization costs. The triangular solves cost on the order of $n^2$ operations in both cases.</p>
+
+<p>The positive pivots in exact arithmetic ensure that each square root and division can be carried out. Under the standard rounding model, Cholesky uses no row exchanges. A backward error analysis shows that on successful completion the computed factor $\hat L$ satisfies $S+\Delta S=\hat L\hat L^T$, where the relative perturbation is bounded by a quantity on the order of the unit roundoff with a dimension-dependent factor. When $S$ is very close to singularity, rounding can produce a nonpositive pivot and the computation may fail. Such a small perturbation can already change positive definiteness.</p>
+
+<aside class="margin-note">
+  <p><b>When people did the calculations.</b> In a manuscript dated December 2, 1910, Cholesky recorded using his method on a system of 56 equations arising in the adjustment of elevations in a survey of Algeria. He also described solving and checking a system of 10 unknowns to five-digit accuracy in four to five hours. <a href="https://www.numdam.org/item/10.24033/rhm.30.pdf#page=25">Cholesky's manuscript, reproduced in 2005, p. 229</a>.</p>
+</aside>
+
+<h2 id="householder">Build a triangular matrix with length-preserving transformations</h2>
+
+<p>In Gaussian elimination, we subtract multiples of rows to produce zeros below a pivot. The intermediate entries may change substantially in magnitude. Can we turn the entries below the top of a column into zeros while keeping the length of the column unchanged?</p>
+
+<p>Take the first column to be $a=(5,12)^T$. Its length is 13. If we could send it to $(-13,0)^T$, also at distance 13 from the origin, its second component would disappear. What mirror would reflect it to that point?</p>
+
+<p>The direction between the two points is $v=a-(-13,0)^T=(18,12)^T$. Choose a line through the origin perpendicular to $v$ as the mirror. Check by taking the dot product with $v$ that the midpoint $(-4,6)^T$ is on the mirror.</p>
+
+<figure id="fig-householder">
+  <svg class="plot" viewBox="0 0 348 248" width="348" height="248" role="img" aria-label="The vectors a=(5,12) and its reflection Ha=(-13,0) have the same length. The midpoint (-4,6) of the line segment between their tips is on the mirror line y=-1.5x through the origin. The segment is perpendicular to the mirror.">
+    <defs>
+      <marker id="num-arrow-accent" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--accent)"/></marker>
+      <marker id="num-arrow-warm" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--warm)"/></marker>
+    </defs>
+    <path class="axis" d="M19 180 H326 M210 24 V240" fill="none"/>
+    <path class="line curve" d="M122 48 L248.5 237.75" fill="none"/>
+    <path class="line muted dashed" d="M67 180 L265 48" fill="none"/>
+    <path class="line accent" d="M210 180 L265 48" marker-end="url(#num-arrow-accent)" fill="none"/>
+    <path class="line warm" d="M210 180 L67 180" marker-end="url(#num-arrow-warm)" fill="none"/>
+    <path class="line muted" d="M161.562 107.344 L168.218 102.906 L172.656 109.562" fill="none"/>
+    <circle class="dot curve" cx="166" cy="114" r="3.5"/>
+    <circle class="dot accent" cx="265" cy="48" r="4"/>
+    <circle class="dot warm" cx="67" cy="180" r="4"/>
+    <text class="label accent" x="270" y="38">a = (5,12)</text>
+    <text class="label warm" x="67" y="201" text-anchor="middle">Ha = (−13,0)</text>
+    <text class="label" x="96" y="40">Mirror</text>
+    <text class="label" x="107" y="126">(−4,6)</text>
+    <text class="tick" x="202" y="195" text-anchor="end">0</text>
+    <text class="label" x="329" y="175">x₁</text>
+    <text class="label" x="217" y="22">x₂</text>
+  </svg>
+  <figcaption><b>The length stays the same and the second component is zero.</b> Reflect across a mirror perpendicular to the segment between the two endpoints. The component along the mirror stays the same and the component perpendicular to it changes sign.</figcaption>
+</figure>
+
+<p>We can express the reflection using <a href="066-orthogonality.html#projection">orthogonal projection</a>. The projection of any vector $y$ in the direction $v$ is $v(v^Ty)/(v^Tv)$. Subtract that component once to reach the mirror, and subtract it once more to reach the reflected point.</p>
+
+<div class="box definition" id="def-householder">
+  <p class="box-label">Definition · Householder transformation</p>
+  <p>Given a nonzero real $n$-dimensional column vector $v$ perpendicular to the mirror, the matrix of the <b>Householder transformation</b>, also called a Householder reflection, is</p>
+  $$H=I-\frac{2vv^T}{v^Tv}.$$
+  <p>For any vector $y$ we have $Hy=y-2v(v^Ty)/(v^Tv)$. Since $H^T=H$ and $H^TH=I$, the matrix $H$ is orthogonal. It preserves lengths and inner products and is its own inverse.</p>
+</div>
+
+<details class="box proof" id="proof-householder">
+  <summary>Proof · why the reflection can send a vector to the first axis</summary>
+  <ol>
+    <li><p>The matrix $P=vv^T/(v^Tv)$ is the projection matrix in the direction $v$. Projecting an already projected vector leaves it unchanged, giving $P^2=P$, and $P^T=P$. Thus $H=I-2P$ is also symmetric, and</p>
+      $$H^TH=(I-2P)^2=I-4P+4P^2=I.$$
+    </li>
+    <li><p>We want to send $a$ to a vector $\alpha e_1$ of the same length on the first axis. Here $e_1=(1,0,\ldots,0)^T$, so choose $|\alpha|=\|a\|_2$. If $v=a-\alpha e_1$ is nonzero, then</p>
+      $$v^Tv=2(\|a\|_2^2-\alpha a_1)=2v^Ta.$$
+      <p>Consequently $Ha=a-v=\alpha e_1$. We can keep one coordinate and send all the remaining ones to zero.</p>
+    </li>
+  </ol>
+</details>
+
+<p>In our example, computing $H$ from $v=(18,12)^T$ gives</p>
+
+$$H=\frac1{13}\begin{pmatrix}-5&amp;-12\\-12&amp;5\end{pmatrix}.$$
+
+<p>Multiplying $a$ by $H$ gives $Ha=(-13,0)^T$. Apply the same reflection to a whole matrix $M$ with two columns.</p>
+
+$$M=\begin{pmatrix}5&amp;2\\12&amp;10\end{pmatrix}.$$
+
+$$
+HM=\begin{pmatrix}-13&amp;-10\\0&amp;2\end{pmatrix}=R.
+$$
+
+<p>We have produced a zero beneath the first entry of the first column. In this case $R$ is already upper triangular. Since $H^{-1}=H$, we have $M=HR$. Set $Q=H$ to obtain $M=QR$, another way of computing a <a href="066-orthogonality.html#qr">QR factorization</a>. If desired, we can make the diagonal entries of $R$ positive by changing the signs of the corresponding columns of $Q$ and rows of $R$ together.</p>
+
+<p>For a general matrix, gather the entries of the current column $k$, from row $k$ to the last row, into a vector $a$. We want to send its entries below the first component to zero.</p>
+
+<ol>
+  <li>If $a$ is already on the first coordinate axis or is zero, use the identity matrix for this step.</li>
+  <li>Otherwise set the magnitude of the target $\alpha$ to $\|a\|_2$ and form $v=a-\alpha e_1$. The reflection $H$ constructed from the formula above satisfies $Ha=\alpha e_1$.</li>
+  <li>Apply $H$ to the part of the current matrix from row $k$ down to the last row. Write $H_k$ for the full reflection that leaves the first $k-1$ rows unchanged. The zeros already created below the diagonal of earlier columns are preserved.</li>
+</ol>
+
+<p>Repeat this for each column of a real $m\times n$ matrix $M$ with $m\ge n$.</p>
+
+$$
+\begin{aligned}
+H_n\cdots H_2H_1M&amp;=R,\\
+M&amp;=(H_1H_2\cdots H_n)R=QR.
+\end{aligned}
+$$
+
+<p>Every reflection is its own inverse, and their product $Q$ is orthogonal. The entries of $R$ below the diagonal are all zero, with additional zero rows at the bottom when $m&gt;n$. In practice we only need the vector $v$ and inner products to transform each column, so we can avoid forming $H$ explicitly.</p>
+
+<p>The sign of our target $\alpha$ matters in finite precision. Whenever a vector $a$ needs a reflection, choose $\alpha=-\|a\|_2$ if $a_1$ is nonnegative and $\alpha=\|a\|_2$ if it is negative. The two magnitudes in the first component of $v=a-\alpha e_1$ then add. This avoids amplification of the relative error when nearly equal numbers are subtracted.</p>
+
+<p>Multiplication by an orthogonal matrix preserves vector lengths, so $\kappa_2(QA)=\kappa_2(A)$ for square invertible $A$. In the standard floating-point rounding model, a backward error analysis of Householder QR shows that the computed $\hat R$ and an exactly orthogonal matrix $\tilde Q$ defined by the stored reflectors satisfy $\tilde Q\hat R=M+\Delta M$. The relative perturbation $\|\Delta M\|_2/\|M\|_2$ is bounded by a dimension-dependent constant times the unit roundoff (for $M\ne0$). In this sense Householder QR is backward stable. Computing and storing every entry of $Q$ explicitly involves rounding as well.</p>
+
+<aside class="margin-note">
+  <p>Householder's 1958 paper showed that a triangular matrix could be obtained using a reflection for each column, where Givens's method used a sequence of plane rotations. His starting point was to preserve the advantage of the orthogonal transformations while reducing the number of square roots needed for the computation. <a href="https://web.stanford.edu/class/cme324/classics/householder.pdf">Original paper, pp. 339–340</a>.</p>
+</aside>
+
+<h2 id="say">What we can say now</h2>
+
+<p>In the receipt problem the condition number is 20, so a small relative error in the totals can become a large relative error in the prices. In the <a href="#pivoting">small-pivot example</a>, the condition number is about 6.86, but the error introduced in the calculation depends heavily on the elimination order. To understand numerical errors in a solution, we need both conditioning and backward stability. A stable method, together with a residual and a condition-number estimate, gives us a way to judge the accuracy of an answer.</p>
+
+<p>Look at the two computational approaches to <a href="066-orthogonality.html#least-squares">least squares</a> from this viewpoint. For a real $m\times n$ matrix $M$ of full column rank, we can solve the normal equations $M^TMx=M^Tb$. Express $M=U\Sigma V^T$ using the <a href="070-singular-values.html#svd">SVD</a> and multiply the two matrices to obtain</p>
+
+$$M^TM=V\Sigma^T\Sigma V^T.$$
+
+<p>The diagonal entries $\sigma_1^2,\ldots,\sigma_n^2$ of $\Sigma^T\Sigma$ are all positive. These are the eigenvalues of $M^TM$ and thus its singular values. For a rectangular matrix of full column rank, we can also define its condition number as the ratio of its largest and smallest singular values (or $\|M\|_2\|M^+\|_2$ using the <a href="070-singular-values.html#pseudoinverse">pseudoinverse</a> $M^+$). Therefore</p>
+
+$$
+\kappa_2(M^TM)=\frac{\sigma_1^2}{\sigma_n^2}
+=\kappa_2(M)^2.
+$$
+
+<p>If the condition number of $M$ is 1000, that of the matrix in the normal equations is a million. Forming $M^TM$ may also destroy information about small differences, as in an <a href="066-orthogonality.html#roundoff">earlier example</a>.</p>
+
+<p>Suppose we obtained $M=QR$ from Householder QR. The bottom $m-n$ rows of $R$ are all zero. Calling the first $n$ columns of $Q$ the matrix $Q_1$ and the first $n$ rows of $R$ the matrix $R_1$, we have $M=Q_1R_1$. Because the columns of $M$ are linearly independent, $R_1$ is an invertible upper triangular matrix. Recall how to <a href="066-orthogonality.html#qr-solve">solve a least squares problem with QR</a>. First compute $Q_1^Tb$, then solve the following triangular equation by back substitution.</p>
+
+$$R_1\hat x=Q_1^Tb.$$
+
+<p>The columns of $Q_1$ are mutually orthogonal unit vectors. For any $y\in\mathbb R^n$ we have</p>
+
+$$\|My\|_2=\|Q_1R_1y\|_2=\|R_1y\|_2.$$
+
+<p>Hence the largest and smallest stretch factors are respectively the same, giving $\kappa_2(R_1)=\kappa_2(M)$. With Householder QR we avoid forming $M^TM$ and squaring the condition number of the matrix in the resulting system. The original sensitivity of the data still matters.</p>
+
+<h2 id="uses">Where this language is used</h2>
+
+<div class="box uses" id="applications">
+  <ul>
+    <li><b>Observations and statistics.</b> When observed predictors vary together, estimating their separate coefficients can be sensitive to small errors in the data. In <a href="133-regression.html">regression</a>, singular values and condition numbers can help diagnose this sensitivity, and QR or SVD can be used to compute the coefficients.</li>
+    <li><b>Calculating temperatures.</b> To find a steady temperature distribution with prescribed boundary temperatures and internal heat sources, we can describe the relations among values on a grid as a system of equations. With prescribed boundary temperatures, centered finite differences for the negative Laplacian on a uniform rectangular grid give a symmetric positive definite matrix to which Cholesky can be applied. The chapter on <a href="105-finite-differences.html">finite differences</a> develops such systems from derivatives.</li>
+    <li><b>Optimization.</b> When moving downhill on a quadratic function given by a positive definite matrix, a large ratio of curvatures along different axes can make rapid progress difficult with a single step size. In <a href="161-gradient-descent.html">gradient descent</a> we will see how the condition number is also related to the rate of convergence.</li>
+    <li><b>Numerical software.</b> LAPACK's linear equation solvers include factorizations chosen to suit the structure of the matrix, condition-number estimation, and techniques for estimating forward and backward errors. The accuracy of the solution as well as the solution itself can be assessed numerically. See the <a href="https://www.netlib.org/lapack/lug/node26.html">LAPACK Users' Guide, Linear Equations</a>.</li>
+  </ul>
+</div>
+
+<h2 id="pitfalls">Points that are easy to confuse</h2>
+
+<p>A condition number compares relative changes in the input and output for a given problem and norm. For example, the determinant of $A=cI$ becomes small when $c$ is very small. Yet this matrix always has condition number 1 for $c\ne0$. Use the ratio of singular values to assess relative sensitivity.</p>
+
+<p>Higher working precision reduces the rounding error in a single operation and can reduce the backward error of a stable method. Errors already present in the observed data remain. To find a more accurate answer to an ill-conditioned problem, we may need additional independent observations or a better way of representing the information in the problem.</p>
+
+<h2 id="open">Questions still open</h2>
+
+<p>Given observations at a few points, what happens to their errors when we use them to construct a smooth curve? We will return to that question in <a href="077-interpolation.html">interpolation</a>. Using QR factorization to make triangular matrices leads to the <a href="078-qr-algorithm.html">QR algorithm</a> for computing eigenvalues. In <a href="276-eigenvalue-perturbation.html">eigenvalue perturbation</a>, we will look more closely at the effects of small changes on eigenvalues and eigenvectors.</p>
+
+<h2 id="recap">Looking back</h2>
+
+<div class="box recap" id="summary">
+  <ul>
+    <li>Floating-point numbers have finite significands and a finite exponent range. In the normal range, the relative error of a single rounding to nearest is bounded by the unit roundoff.</li>
+    <li>With the invertible matrix $A$ fixed and any nonzero $b$ and $\Delta b$ allowed, $\kappa_2(A)=\sigma_1/\sigma_n$ is the maximum amplification factor for relative errors in the right-hand side. For a given $b$, the greatest possible factor can be smaller, and the actual change also depends on the direction of the error.</li>
+    <li>The forward error measures the difference between the computed and exact solutions, while the backward error measures the input change that makes the computed solution exact. The residual $b-A\hat x$ gives the backward error in the right-hand side.</li>
+    <li>Partial pivoting bounds the elimination multipliers. Cholesky factorization provides an efficient way to solve symmetric positive definite systems. Householder transformations preserve lengths and eliminate entries below the diagonal to produce QR factorization.</li>
+  </ul>
+</div>
+
+<h3 id="questions">Check your understanding</h3>
+
+<div class="box try" id="check-rounding">
+  <p class="box-label">1. The order of rounding</p>
+  <p>In our three-digit calculator, work out $(870+0.2)-870$ and $0.2+(870-870)$. Where do rounding errors arise, and what is the relative error in each result?</p>
+  <details>
+    <summary>Hint and answer</summary>
+    <p>Check the <a href="#fig-floating-spacing">spacing between stored numbers</a>. Near 870 the spacing is 1. The number $870.2$ rounds to 870, so the first expression gives 0. The second gives 0.2. Both exact answers are 0.2, so the relative errors are 1 (100%) and 0, respectively.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-condition">
+  <p class="box-label">2. Same magnitude, different direction</p>
+  <p>Let $D=\begin{pmatrix}60&amp;0\\0&amp;3\end{pmatrix}$ and $b=(60,0)^T$. Find $\kappa_2(D)$ and compare the relative changes in the solution when $\Delta b=(0,0.3)^T$ and when $\Delta b=(0.3,0)^T$.</p>
+  <details>
+    <summary>Hint and answer</summary>
+    <p>The <a href="#singular-values">two scale factors</a> are 60 and 3, so the condition number is 20. The original solution is $(1,0)^T$. Both errors in the data have length 0.3, giving a relative perturbation of 0.005 (0.5%). In the first case $D^{-1}\Delta b=(0,0.1)^T$, so the relative change in the solution is 10%. In the second case it is $(0.005,0)^T$, giving 0.5%. The first case amplifies the relative error by exactly the condition number.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-pivot">
+  <p class="box-label">3. When a small residual can be trusted</p>
+  <p>For $B=\begin{pmatrix}0.002&amp;1\\-2&amp;1\end{pmatrix}$, find the multiplier in the first elimination step without a row exchange and with partial pivoting. Does exchanging the rows change $\kappa_2(B)$? In another invertible system, we know that $\kappa_2=60$ and the relative residual is $10^{-5}$. What upper bound can we give for the relative forward error?</p>
+  <details>
+    <summary>Hint and answer</summary>
+    <p>Choose the larger magnitude <a href="#def-partial-pivoting">within the same column</a>. Without the exchange the multiplier is $-2/0.002=-1000$. With the exchange it is $0.002/(-2)=-0.001$. Exchanging rows multiplies the matrix by an orthogonal permutation matrix, so it preserves the condition number. In the last question, use the <a href="#error-relation">error bound</a> to get $60\times10^{-5}=0.0006$, or 0.06%. We have assumed the residual was evaluated exactly for the original system.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-factors">
+  <p class="box-label">4. Making triangular matrices</p>
+  <p>Consider a matrix and a vector.</p>
+  $$
+  S=\begin{pmatrix}16&amp;-8\\-8&amp;8\end{pmatrix},\quad
+  v=\begin{pmatrix}1\\1\end{pmatrix}.
+  $$
+  <p>Find the lower triangular matrix $L$ with positive diagonal entries such that $S=LL^T$. Then form the Householder matrix $H$ with normal vector $v$ and apply it to $(0,2)^T$.</p>
+  <details>
+    <summary>Hint and answer</summary>
+    <p>In the <a href="#thm-cholesky">Cholesky method</a>, the first diagonal entry is $\sqrt{16}=4$. The entry below it is $-8/4=-2$, and the second diagonal entry is $\sqrt{8-4}=2$. Thus $L=\begin{pmatrix}4&amp;0\\-2&amp;2\end{pmatrix}$, which you can verify by multiplying. For the <a href="#def-householder">reflection formula</a>, we have $v^Tv=2$. Therefore</p>
+    $$H=\begin{pmatrix}0&amp;-1\\-1&amp;0\end{pmatrix},\qquad H\begin{pmatrix}0\\2\end{pmatrix}=\begin{pmatrix}-2\\0\end{pmatrix}.$$
+    <p>The first method exploits symmetry and positive definiteness. The second uses an orthogonal reflection to preserve the length of the vector while zeroing the lower component.</p>
+  </details>
+</div>
+<!-- BODY:END -->
+
+</article>
+</main>
+</body>
+</html>

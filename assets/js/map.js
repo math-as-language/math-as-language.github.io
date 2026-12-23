@@ -6,30 +6,38 @@
     ko: {
       all: '전체', recent: '마지막으로 펼친 장 보기', noRecent: '아직 펼친 장이 없습니다.',
       mapLabel: '장 사이의 관계. 방향키로 옮기고 Enter로 장을 엽니다.',
-      mouseHelp: '끌어서 옮기고 Ctrl 또는 ⌘와 휠로 확대합니다.',
+      mouseHelp: '끌어서 옮기고 Ctrl 또는 ⌘와 휠로 확대합니다. 점선 칸의 화살표는 장에 마우스를 올리거나 키보드로 옮길 때 보입니다.',
       touchHelp: '두 손가락으로 지도를 옮기거나 확대합니다.',
       previous: '먼저 읽으면 좋은 장', following: '이 장이 여는 장', supplement: '보충',
       readerSummary: function (written, read) { return '지금 읽을 수 있는 글 ' + written + '편 가운데 ' + read + '편을 읽었습니다.'; },
       authorSummary: function (written, total) { return '계획한 글 ' + total + '편 가운데 ' + written + '편을 썼습니다.'; },
       onlyCourse: function (course) { return course + '의 장입니다. 모든 장은 위에서 ‘전체’를 눌러 보세요.'; },
+      noSubject: '고르지 않음',
+      subjectName: function (group, subject) { return group + ' ' + subject; },
+      subjectNote: function (name) { return name + '의 내용이 조금이라도 든 장을 모두 보입니다. 한 장에 다른 내용이 함께 있을 수도 있습니다.'; },
+      onlySubject: function (name) { return name + '의 장입니다. 모든 장은 위에서 ‘전체’를 눌러 보세요.'; },
       emptyPart: '아직 지도에 올리지 않은 영역입니다.', failed: '지도를 불러오지 못했습니다.'
     },
     en: {
       all: 'All', recent: 'Show last opened chapter', noRecent: 'You have not opened a chapter yet.',
       mapLabel: 'Chapter connections. Use the arrow keys to move and Enter to open a chapter.',
-      mouseHelp: 'Drag to pan. Use Ctrl or ⌘ with the wheel to zoom.',
+      mouseHelp: 'Drag to pan. Use Ctrl or ⌘ with the wheel to zoom. Arrows from the dashed boxes appear when you point to a chapter or move to it with the keyboard.',
       touchHelp: 'Use two fingers to move or zoom the map.',
       previous: 'Good to read first', following: 'Chapters this one opens', supplement: 'Supplement',
       readerSummary: function (written, read) { return 'You have read ' + read + ' of the ' + written + ' pages ready to read.'; },
       authorSummary: function (written, total) { return written + ' of the ' + total + ' planned pages have been written.'; },
       onlyCourse: function (course) { return 'Showing ' + course.toLowerCase() + ' chapters. Choose “All” to see every chapter.'; },
+      noSubject: 'None',
+      subjectName: function (group, subject) { return subject + ' (' + group + ')'; },
+      subjectNote: function (name) { return 'Showing every chapter that teaches something from ' + name + '. A chapter may teach other things too.'; },
+      onlySubject: function (name) { return 'Showing the chapters for ' + name + '. Choose “All” to see every chapter.'; },
       emptyPart: 'No chapters in this area are on the map yet.', failed: 'Could not load the map.'
     }
   }[Book.lang];
   var h = Book.h;
   var nodes = Book.mapNodes;
   var SVG = 'http://www.w3.org/2000/svg';
-  var NODE_W = 206, NODE_H = 88, ROW_GAP = 44, PAD = 24, BAND_GAP = 52, MIN_ROW = 6;
+  var NODE_W = 206, NODE_H = 88, ROW_GAP = 44, PAD = 24, BAND_GAP = 52, MIN_ROW = 5;
   var MIN_ZOOM = 0.04, MAX_ZOOM = 1.8;
   var READER_STATES = Object.keys(Book.readerLabel);
   var WRITING_STATES = Object.keys(Book.statusLabel);
@@ -222,8 +230,10 @@
   }
 
   function mapViewport(view, stage, art, labels) {
-    var zoom = 1, width = 0, height = 0;
+    var zoom = 1, width = 0, height = 0, viewId = '';
     var padX = 0, padY = 0;
+    var place = { x: 0, y: 0 };
+    var opened = null; // 연 뒤 독자가 아직 움직이지 않은 지도의 첫 장과 배율. 움직이면 null이다.
     var drag = null, pinch = null, suppressClick = false, wheelTimer = 0;
 
     function point(event) {
@@ -245,15 +255,36 @@
       });
     }
 
+    function keepPlace() { place = { x: view.scrollLeft, y: view.scrollTop }; }
+    function putAt(x, y) {
+      view.scrollTo(x, y);
+      keepPlace();
+    }
+    function moveTo(x, y) {
+      opened = null;
+      putAt(x, y);
+    }
+
+    function showFirst() {
+      var first = opened.first;
+      zoom = opened.zoom || Math.max(0.86, Math.min(1, view.clientWidth / width));
+      redraw();
+      // 첫 장이 든 줄이 창에 다 들어가면 가운데에, 더 길면 첫 장부터 보인다.
+      var left = Math.min(width * zoom / 2, padX + first.x * zoom - PAD);
+      // 첫 장 위에 점선 칸이 있으면, 첫 장이 화면 위쪽 3분의 1에 오도록 내려서 보인다. 지도의 아래 끝보다 더 내리지 않는다.
+      var top = Math.min(first.y * zoom - view.clientHeight / 3, height * zoom - view.clientHeight);
+      putAt(left, padY + Math.max(0, top));
+    }
+
     function zoomAt(value, from, to) {
       var worldX = (view.scrollLeft + from.x - padX) / zoom;
       var worldY = (view.scrollTop + from.y - padY) / zoom;
       zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, value));
       redraw();
-      view.scrollTo(padX + worldX * zoom - to.x, padY + worldY * zoom - to.y);
+      moveTo(padX + worldX * zoom - to.x, padY + worldY * zoom - to.y);
     }
 
-    function rememberZoom() { Book.store.set('map.zoom', zoom); }
+    function rememberZoom() { Book.store.set('map.zoom', { view: viewId, zoom: zoom }); }
 
     view.addEventListener('wheel', function (event) {
       if (!event.ctrlKey && !event.metaKey) return;
@@ -279,7 +310,7 @@
         view.classList.add('is-moving');
         view.setPointerCapture(drag.id);
       }
-      view.scrollTo(drag.left - dx, drag.top - dy);
+      moveTo(drag.left - dx, drag.top - dy);
     });
     function finishDrag(event) {
       if (drag && event.pointerId === drag.id) {
@@ -321,34 +352,55 @@
     view.addEventListener('touchend', finishPinch);
     view.addEventListener('touchcancel', finishPinch);
 
+    // 키보드로 장을 옮기면 브라우저가 지도를 움직인다. 창 크기가 바뀌고 아직 다시 그리지 않았으면 브라우저가 줄인 자리이므로 적지 않는다.
+    view.addEventListener('scroll', function () {
+      var resized = padX !== view.clientWidth / 2 || padY !== view.clientHeight / 2;
+      if (resized || Math.hypot(view.scrollLeft - place.x, view.scrollTop - place.y) < 1) return;
+      opened = null;
+      keepPlace();
+    }, { passive: true });
     new ResizeObserver(function () {
-      // 지도 가운데에 있던 자리를 창 크기가 바뀐 뒤에도 가운데에 둔다.
-      var x = view.scrollLeft, y = view.scrollTop;
-      redraw();
-      view.scrollTo(x, y);
+      if (opened) {
+        showFirst();
+      } else {
+        // 지도 가운데에 있던 자리를 창 크기가 바뀐 뒤에도 가운데에 둔다. 창이 넓어지면 브라우저가 이보다 먼저 스크롤 자리를 줄이므로 적어 둔 자리를 쓴다.
+        var x = place.x, y = place.y;
+        redraw();
+        putAt(x, y);
+      }
+      // 키보드로 옮겨 간 장은 창이 좁아져도 보이게 한다. scrollIntoView는 페이지까지 움직이므로 지도만 옮긴다.
+      var focused = view.querySelector(':focus-visible');
+      if (focused) {
+        var box = focused.getBoundingClientRect(), edge = view.getBoundingClientRect();
+        view.scrollBy(
+          Math.max(0, box.right + 8 - edge.right) + Math.min(0, box.left - 8 - edge.left),
+          Math.max(0, box.bottom + 8 - edge.bottom) + Math.min(0, box.top - 8 - edge.top)
+        );
+      }
     }).observe(view);
 
     return {
-      load: function (graph, first, restoreZoom) {
+      load: function (graph, first, id, restoreZoom) {
         width = graph.width;
         height = graph.height;
-        var saved = restoreZoom && Number(Book.store.get('map.zoom', 0));
-        zoom = saved >= MIN_ZOOM && saved <= MAX_ZOOM ? saved : Math.max(0.86, Math.min(1, view.clientWidth / width));
-        redraw();
-        // 첫 장 위에 앞 과정의 점선 칸이 있으면, 첫 장이 화면 위쪽 3분의 1에 오도록 내려서 보인다.
-        view.scrollTo(first.cx * zoom, Math.max(padY, padY + first.y * zoom - view.clientHeight / 3));
+        viewId = id;
+        // 다른 보기에서 정한 크기는 쓰지 않는다.
+        var saved = restoreZoom && Book.store.get('map.zoom', null);
+        var usable = saved && saved.view === id && saved.zoom >= MIN_ZOOM && saved.zoom <= MAX_ZOOM;
+        opened = { first: first, zoom: usable ? saved.zoom : 0 };
+        showFirst();
       },
       center: function (node) {
         zoom = Math.max(0.9, zoom);
         redraw();
-        view.scrollTo(node.cx * zoom, (node.y + NODE_H / 2) * zoom);
+        moveTo(node.cx * zoom, (node.y + NODE_H / 2) * zoom);
       },
       zoom: function (action) {
         var at = viewCenter();
         if (action === 'fit') {
           zoom = Math.max(MIN_ZOOM, Math.min(1, (view.clientWidth - 16) / width, (view.clientHeight - 16) / height));
           redraw();
-          view.scrollTo(width * zoom / 2, height * zoom / 2);
+          moveTo(width * zoom / 2, height * zoom / 2);
         } else {
           zoomAt(action === 'reset' ? 1 : zoom * (action === 'in' ? 1.25 : 0.8), at, at);
         }
@@ -357,7 +409,7 @@
     };
   }
 
-  function render(index) {
+  function render(index, subjectGroups) {
     var data = nodes.catalog(index);
     var states = Book.readerStates(index);
     var chapterIds = new Set(data.chapters.map(function (page) { return page.id; }));
@@ -371,6 +423,8 @@
     var viewport = mapViewport(view, stage, art, labels);
     var popup = nodes.popup(data);
     var courseHost = document.getElementById('course-switch');
+    var subjectSelect = document.getElementById('subject-select');
+    var subjectNote = document.getElementById('map-subject-note');
     var legend = document.getElementById('map-legend');
     var summary = document.getElementById('map-summary');
     var route = document.getElementById('route');
@@ -384,8 +438,12 @@
     var courses = data.courses.filter(function (entry) {
       return data.chapters.some(function (page) { return data.courseOf(page).id === entry.id; });
     });
+    function isCourse(id) { return id === 'all' || courses.some(function (entry) { return entry.id === id; }); }
     var course = Book.store.get('map.course', '');
-    if (course !== 'all' && !courses.some(function (entry) { return entry.id === course; })) course = data.courseOf(first).id;
+    if (!isCourse(course)) course = data.courseOf(first).id;
+    // 과정 대신 고른 학년이나 과목의 id. 고르지 않았으면 ''이고, 그때 course를 보인다.
+    var subject = '';
+    var subjects = new Map();
 
     var graph, edges, entryId;
     var links = new Map(), arrowsTo = new Map();
@@ -393,6 +451,9 @@
     var hoverTimer = 0;
 
     function stateOf(page) { return mode === 'author' ? page.status : states[page.id]; }
+    function inView(page) {
+      return subject ? subjects.get(subject).chapters.has(page.id) : course === 'all' || data.courseOf(page).id === course;
+    }
 
     function targetAtHash() {
       try {
@@ -475,7 +536,8 @@
       links.clear();
       arrowsTo.clear();
 
-      var own = data.chapters.filter(function (page) { return course === 'all' || data.courseOf(page).id === course; });
+      var whole = !subject && course === 'all';
+      var own = data.chapters.filter(inView);
       var ownIds = new Set(own.map(function (page) { return page.id; }));
       var visible = new Set(ownIds);
       own.forEach(function (page) {
@@ -485,10 +547,10 @@
       var before = new Map(shown.map(function (page) {
         return [page.id, ownIds.has(page.id) ? page.requires_pages.filter(function (id) { return visible.has(id); }) : []];
       }));
-      var groups = course === 'all' ? courses.map(function (entry) {
+      var groups = whole ? courses.map(function (entry) {
         return { title: entry.title, pages: shown.filter(function (page) { return data.courseOf(page).id === entry.id; }) };
       }) : [{ pages: shown }];
-      var shelf = new Set(course === 'all' ? [] : shown.filter(function (page) {
+      var shelf = new Set(whole ? [] : shown.filter(function (page) {
         return !ownIds.has(page.id);
       }).map(function (page) { return page.id; }));
       graph = layout(groups, before, graphEdges(before), shelf);
@@ -515,7 +577,7 @@
       });
       var start = own[0].id;
       setEntry(start);
-      viewport.load(graph, graph.positions.get(start), restoreZoom);
+      viewport.load(graph, graph.positions.get(start), subject || course, restoreZoom);
       if (target) setLocation(target);
     }
 
@@ -546,15 +608,14 @@
 
     function drawRoute() {
       route.replaceChildren();
-      if (course !== 'all') {
-        var name = data.courses.find(function (entry) { return entry.id === course; }).title;
-        route.appendChild(h('p', { class: 'route-filter', text: TEXT.onlyCourse(name) }));
+      var whole = !subject && course === 'all';
+      if (!whole) {
+        route.appendChild(h('p', { class: 'route-filter', text: subject ? TEXT.onlySubject(subjects.get(subject).name)
+          : TEXT.onlyCourse(data.courses.find(function (entry) { return entry.id === course; }).title) }));
       }
       index.parts.forEach(function (part) {
-        var own = data.chapters.filter(function (page) {
-          return page.part === part.id && (course === 'all' || data.courseOf(page).id === course);
-        });
-        if (!own.length && course !== 'all') return;
+        var own = data.chapters.filter(function (page) { return page.part === part.id && inView(page); });
+        if (!own.length && !whole) return;
         var section = h('section', { class: 'route-part' }, [
           h('h3', {}, [h('span', { text: part.title }), h('span', { class: 'level', text: part.level })]),
           h('p', { text: part.summary })
@@ -575,37 +636,91 @@
 
     function drawControls() {
       courseHost.querySelectorAll('button').forEach(function (button) {
-        button.setAttribute('aria-pressed', String(button.dataset.course === course));
+        button.setAttribute('aria-pressed', String(!subject && button.dataset.course === course));
       });
+      subjectSelect.value = subject;
+      subjectSelect.classList.toggle('is-chosen', Boolean(subject));
+      subjectNote.textContent = subject && TEXT.subjectNote(subjects.get(subject).name);
       mapViews.forEach(function (button) { button.setAttribute('aria-pressed', String(mode === button.dataset.view)); });
     }
 
-    function showChapter(id, reveal) {
-      if (!id) return;
-      clearPreview();
-      var targetCourse = data.courseOf(data.byId.get(id)).id;
-      if (targetCourse !== course) {
-        course = targetCourse;
-        drawGraph(id);
-        drawControls();
-        drawRoute();
-      } else {
-        setLocation(id);
+    function show(nextSubject, nextCourse, target, restoreZoom) {
+      subject = nextSubject;
+      course = nextCourse;
+      drawGraph(target, restoreZoom);
+      drawControls();
+      drawRoute();
+    }
+
+    function remember() {
+      Book.store.set('map.subject', subject);
+      Book.store.set('map.course', course);
+    }
+
+    /* 고른 것을 주소에 적고 보인다. 이 브라우저에도 남긴다. */
+    function choose(nextSubject, nextCourse, replace) {
+      var address = location.pathname + (nextSubject && '?course=' + nextSubject);
+      history[replace ? 'replaceState' : 'pushState']({ course: nextCourse }, '', address);
+      followAddress(false);
+      remember();
+    }
+
+    function askedSubject() { return new URLSearchParams(location.search).get('course') || ''; }
+
+    /* 주소가 가리키는 것을 보인다. 장의 주소(#similarity)는 그 장이 주소의 과목에 있으면 그 과목에서, 없으면 그 장이 속한 과정에서 연다. */
+    function followAddress(opening) {
+      var target = targetAtHash();
+      var nextSubject = subjects.has(askedSubject()) ? askedSubject() : '';
+      var nextCourse = history.state && isCourse(history.state.course) ? history.state.course : course;
+      if (target && !(nextSubject && subjects.get(nextSubject).chapters.has(target))) {
+        nextSubject = '';
+        nextCourse = data.courseOf(data.byId.get(target)).id;
       }
-      if (reveal) links.get(id).scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if (nextSubject) Book.store.set('map.subject', nextSubject);
+      if (opening || nextSubject !== subject || nextCourse !== course) {
+        show(nextSubject, nextCourse, target, opening);
+      } else {
+        clearPreview();
+        setLocation(target);
+      }
+      if (target) links.get(target).scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      history.replaceState({ course: course }, '');
+      var otherEdition = document.querySelector('.lang-switch');
+      otherEdition.search = location.search;
+      otherEdition.hash = location.hash;
     }
 
     courses.map(function (entry) { return [entry.id, entry.title]; }).concat([['all', TEXT.all]]).forEach(function (item) {
       var button = h('button', { type: 'button', 'data-course': item[0], text: item[1] });
       button.addEventListener('click', function () {
-        if (item[0] === course) return;
-        course = item[0];
-        Book.store.set('map.course', course);
-        drawGraph();
-        drawControls();
-        drawRoute();
+        if (subject || item[0] !== course) choose('', item[0]);
       });
       courseHost.appendChild(button);
+    });
+    subjectSelect.appendChild(h('option', { value: '', text: TEXT.noSubject }));
+    subjectGroups.forEach(function (group) {
+      var list = h('optgroup', { label: group.title });
+      group.subjects.forEach(function (entry) {
+        if (!data.chapters.some(function (page) { return entry.chapters.has(page.id); })) return;
+        subjects.set(entry.id, { name: TEXT.subjectName(group.title, entry.title), chapters: entry.chapters });
+        list.appendChild(h('option', { value: entry.id, text: entry.title }));
+      });
+      subjectSelect.appendChild(list);
+    });
+    subjectSelect.parentNode.hidden = !subjects.size;
+    // 목록을 열지 않고 방향키로 훑으면 지나는 것마다 보인다. 이어서 훑은 것은 방문 기록 하나로 남겨, 뒤로 가기 한 번에 돌아간다.
+    // 훑을 때는 키를 누른 바로 그때 값이 바뀐다. 열린 목록에서 고를 때는 나중에 바뀐다.
+    var keyDown = false, stepped = false;
+    ['keydown', 'keypress'].forEach(function (type) {
+      subjectSelect.addEventListener(type, function () {
+        keyDown = true;
+        setTimeout(function () { keyDown = false; });
+      });
+    });
+    subjectSelect.addEventListener('blur', function () { stepped = false; });
+    subjectSelect.addEventListener('change', function () {
+      choose(subjectSelect.value, course, keyDown && stepped);
+      stepped = keyDown;
     });
     mapViews.forEach(function (button) {
       button.addEventListener('click', function () {
@@ -628,7 +743,10 @@
     recentButton.disabled = !chapterIds.has(recent);
     recentButton.hidden = false;
     if (recentButton.disabled) recentButton.title = TEXT.noRecent;
-    recentButton.addEventListener('click', function () { showChapter(recent, true); });
+    recentButton.addEventListener('click', function () {
+      if (location.hash !== '#' + recent) history.pushState(null, '', '#' + recent);
+      followAddress(false);
+    });
     document.getElementById('map-help').textContent = matchMedia('(pointer: coarse)').matches ? TEXT.touchHelp : TEXT.mouseHelp;
     document.getElementById('map-path-key').replaceChildren(
       h('li', {}, [h('span', { class: 'map-key-before', 'aria-hidden': 'true' }), h('span', { text: TEXT.previous })]),
@@ -707,23 +825,48 @@
       dismissed = previewId();
       refreshPreview();
     });
-    window.addEventListener('hashchange', function () {
-      var target = targetAtHash();
-      if (target) showChapter(target, true);
-      else setLocation(null);
+    window.addEventListener('hashchange', function () { followAddress(false); });
+    window.addEventListener('popstate', function (event) {
+      stepped = false;
+      followAddress(false);
+      // 뒤로 가기로 돌아온 보기도 이 브라우저에 남긴다. 장의 주소나 목록에 없는 이름으로 연 보기는 고른 것이 아니므로 남기지 않는다.
+      if (event.state && !targetAtHash() && askedSubject() === subject) remember();
     });
 
+    // 주소에 과목이 없으면 이 브라우저에 남은 과목을 주소에 적고 연다. 새로고침이나 뒤로 가기로 온 주소는 그대로 따른다.
+    var kept = Book.store.get('map.subject', '');
     var target = targetAtHash();
-    if (target) course = data.courseOf(data.byId.get(target)).id;
-    drawGraph(target, true);
-    drawControls();
+    if (!history.state && !askedSubject() && subjects.has(kept) && (!target || subjects.get(kept).chapters.has(target))) {
+      history.replaceState(null, '', '?course=' + kept + location.hash);
+    }
+    followAddress(true);
     drawLegend();
-    drawRoute();
-    if (target) links.get(target).scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  /* 학년이나 과목마다 그 내용을 가르치는 장의 목록. 두 언어판이 함께 쓴다. 파일이 없거나 꼴이 틀리면 학년이나 과목을 고르는 칸만 없다. */
+  function loadSubjectGroups() {
+    return fetch(Book.root + 'data/courses.json').then(function (res) {
+      if (!res.ok) throw new Error('data/courses.json: HTTP ' + res.status);
+      return res.json();
+    }).then(function (list) {
+      return list.groups.map(function (group) {
+        return {
+          title: group.title[Book.lang],
+          subjects: group.courses.map(function (entry) {
+            return { id: entry.id, title: entry.title[Book.lang], chapters: new Set(entry.chapters) };
+          })
+        };
+      });
+    }).catch(function (err) {
+      console.warn('학년이나 과목의 목록을 읽지 못했습니다.', err);
+      return [];
+    });
   }
 
   document.addEventListener('DOMContentLoaded', function () {
-    Book.loadIndex().then(render).catch(function (err) {
+    Promise.all([Book.loadIndex(), loadSubjectGroups()]).then(function (loaded) {
+      render(loaded[0], loaded[1]);
+    }).catch(function (err) {
       document.getElementById('map-summary').textContent = TEXT.failed;
       console.error(err);
     });

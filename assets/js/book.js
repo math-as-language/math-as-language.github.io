@@ -2,7 +2,7 @@
  * - 읽기 설정(화면 밝기, 본문 글꼴, 글자 크기)을 적용한다.
  * - 글꼴과 KaTeX를 고정된 버전으로 불러와 $...$, $$...$$ 수식을 렌더링한다.
  * - data/index.json을 읽어 차례, 선행 장 목록, 장 끝의 지도와 이전/다음 장 이동을 만든다.
- * - 장과 보충의 소제목에 절 번호(1, 1.1, …)를 붙인다.
+ * - 장과 딸린 페이지의 소제목에 절 번호(1, 1.1, …)를 붙인다.
  * - 읽은 장을 localStorage에 기록한다.
  * - 같은 페이지의 다른 언어판(한국어판 site/, 영어판 site/en/)으로 가는 링크를 단다. 두 판은 파일 이름이 같다.
  * <head>에서 defer 없이 불러야 한다. 화면이 그려지기 전에 밝기 설정을 적용하기 위해서다.
@@ -62,8 +62,11 @@
       reader: { read: '읽음', current: '읽는 중', open: '지금 읽을 수 있음', later: '먼저 읽을 장이 남음', planned: '준비 중' },
       other: { lang: 'en', label: 'English' },
       supplement: '보충',
+      exercises: '연습문제',
+      answers: '정답',
       readerOf: '읽는 사람: ',
       parentChapter: '이 보충이 딸린 장',
+      practiceChapter: '이 문제가 딸린 장',
       readFirst: '먼저 읽으면 좋은 장',
       plannedNote: ' (준비 중)',
       readNote: ' (읽음)',
@@ -121,8 +124,11 @@
       reader: { read: 'Read', current: 'Reading', open: 'Ready to read', later: 'Read earlier chapters first', planned: 'In preparation' },
       other: { lang: 'ko', label: '한국어' },
       supplement: 'Supplement',
+      exercises: 'Exercises',
+      answers: 'Answers',
       readerOf: 'Written for: ',
       parentChapter: 'This supplement belongs to',
+      practiceChapter: 'These exercises belong to',
       readFirst: 'Good to read first',
       plannedNote: ' (in preparation)',
       readNote: ' (read)',
@@ -506,11 +512,10 @@
   }
 
   function contentsPageLink(page, number, state) {
-    var isSupplement = page.kind === 'supplement';
     return makeContentsLink(page.path, { class: 'contents-link', 'data-id': page.id, 'data-state': state }, [
-      isSupplement ? null : h('span', { class: 'contents-number', text: String(number) }),
+      page.parent ? null : h('span', { class: 'contents-number', text: String(number) }),
       h('span', { class: 'contents-label' }, [
-        isSupplement ? h('span', { class: 'contents-supplement-label', text: TEXT.supplement }) : null,
+        page.kind === 'supplement' ? h('span', { class: 'contents-supplement-label', text: TEXT.supplement }) : null,
         h('span', { class: 'contents-title', text: page.title }),
         h('span', { class: 'contents-state visually-hidden', text: TEXT.reader[state] })
       ]),
@@ -684,7 +689,7 @@
       fill: function (index, page) {
         var byId = {};
         index.pages.forEach(function (p) { byId[p.id] = p; });
-        var current = page && (page.kind === 'supplement' ? byId[page.parent] : page);
+        var current = page && (page.parent ? byId[page.parent] : page);
         var states = readerStates(index);
         var chapters = index.pages.filter(function (p) { return p.kind === 'chapter'; });
         chapters.sort(function (a, b) { return a.order - b.order; });
@@ -697,10 +702,11 @@
           chapters.forEach(function (p, j) {
             if (!includes(p)) return;
             var item = h('li', {}, [contentsPageLink(p, j + 1, states[p.id])]);
-            if (p.supplements.length) {
-              item.appendChild(h('ul', { class: 'contents-supplements' }, p.supplements.map(function (id) {
-                return h('li', {}, [contentsPageLink(byId[id], null, states[id])]);
-              })));
+            var below = p.supplements.map(function (id) { return contentsPageLink(byId[id], null, states[id]); });
+            // 연습문제와 정답은 지금 그 페이지를 볼 때만 딸린 장 아래에 보인다.
+            if (isPractice(page) && current === p) below.push(contentsPageLink(page, null, 'current'));
+            if (below.length) {
+              item.appendChild(h('ul', { class: 'contents-supplements' }, below.map(function (link) { return h('li', {}, [link]); })));
             }
             items.push(item);
           });
@@ -1231,7 +1237,40 @@
     update();
   }
 
-  /* 본문 페이지(장, 보충)에 색인에서 온 정보를 붙인다. */
+  function isPractice(page) {
+    return Boolean(page) && (page.kind === 'exercises' || page.kind === 'answers');
+  }
+
+  /* 연습문제와 정답 페이지는 색인에 없다. 딸린 장은 파일 이름에서, 상태는 meta 태그에서 읽는다. */
+  function practicePage(index) {
+    var match = PATH.match(/^(?:en\/)?(exercises|answers)\/\d{3}-([a-z0-9-]+)-\1\.html$/);
+    var parent = match && index.pages.find(function (p) { return p.id === match[2]; });
+    if (!parent) return undefined;
+    return {
+      id: match[2] + '-' + match[1], path: PATH, kind: match[1], parent: parent.id, part: parent.part, order: null,
+      status: document.querySelector('meta[name="book:status"]').content,
+      title: document.querySelector('h1').textContent
+    };
+  }
+
+  /* 연습문제와 정답 페이지의 끝: 장으로 돌아가는 링크와, 연습문제와 정답을 오가는 링크.
+     준비 중이면 짝도 준비 중이므로 장으로 돌아가는 링크만 둔다. */
+  function practiceFoot(page, parent) {
+    var other = page.kind === 'exercises' ? 'answers' : 'exercises';
+    return h('p', { class: 'foot-line' }, [
+      h('a', { class: 'foot-line-link is-prev', href: pageUrl(parent) }, [
+        h('span', { class: 'foot-line-arrow', 'aria-hidden': 'true', text: '←' }),
+        h('span', { class: 'foot-line-kind', text: TEXT.backToChapter }),
+        h('span', { class: 'foot-line-title', text: shortTitle(parent) })
+      ]),
+      page.status === 'planned' ? null : h('a', { class: 'foot-line-link is-next', href: ROOT + page.path.split(page.kind).join(other) }, [
+        h('span', { class: 'foot-line-title', text: TEXT[other] }),
+        h('span', { class: 'foot-line-arrow', 'aria-hidden': 'true', text: '→' })
+      ])
+    ]);
+  }
+
+  /* 본문 페이지(장, 보충, 연습문제, 정답)에 색인에서 온 정보를 붙인다. */
   function decoratePage(index, page) {
     var article = document.querySelector('article');
     var head = article.querySelector('.chapter-head');
@@ -1243,7 +1282,7 @@
     })[0];
 
     var eyebrow = h('p', { class: 'eyebrow' }, [
-      h('span', { text: (part ? part.title : '') + (page.kind === 'supplement' ? ' · ' + TEXT.supplement : '') }),
+      h('span', { text: (part ? part.title : '') + (page.parent ? ' · ' + TEXT[page.kind] : '') }),
       course ? h('span', { class: 'course', title: TEXT.readerOf + course.reader, text: course.title }) : null,
       page.status !== 'published'
         ? h('span', { class: 'status status-' + page.status, text: STATUS_LABEL[page.status] })
@@ -1251,10 +1290,10 @@
     ]);
     head.insertBefore(eyebrow, head.firstChild);
 
-    if (page.kind === 'supplement') {
+    if (page.parent) {
       var parent = byId[page.parent];
       head.appendChild(h('p', { class: 'prereq' }, [
-        h('span', { class: 'prereq-label', text: TEXT.parentChapter }),
+        h('span', { class: 'prereq-label', text: isPractice(page) ? TEXT.practiceChapter : TEXT.parentChapter }),
         h('a', { href: pageUrl(parent), text: parent.title })
       ]));
     } else if (page.requires_pages.length) {
@@ -1270,6 +1309,11 @@
     }
 
     var foot = h('footer', { class: 'chapter-foot' });
+    if (isPractice(page)) {
+      foot.appendChild(h('nav', { class: 'foot-nav', 'aria-label': TEXT.goNext }, [practiceFoot(page, parent)]));
+      article.appendChild(foot);
+      return;
+    }
     var footMap = null;
     if (page.status !== 'planned') {
       var readBtn = h('button', { type: 'button', class: 'read-toggle' });
@@ -1537,7 +1581,7 @@
       return !el.closest('.chapter-head, .chapter-foot, details');
     });
     if (headings.length < 2) return;
-    var label = page.kind === 'supplement' ? TEXT.supplementContents : TEXT.chapterContents;
+    var label = isPractice(page) ? TEXT.contents : page.kind === 'supplement' ? TEXT.supplementContents : TEXT.chapterContents;
 
     // 소제목의 글을 그대로 옮긴다. 수식은 KaTeX가 본문 전체를 그릴 때 함께 그려진다.
     // 링크는 flex라서, 글과 수식을 한 span에 묶어야 한 줄의 글로 흐른다. 절 번호는 그 앞에 따로 둔다.
@@ -1632,7 +1676,7 @@
     var contents = buildContents(toggle, main);
     var mathDone = renderMath();
     loadIndex().then(function (index) {
-      var page = index.pages.find(function (p) { return p.path === PATH; });
+      var page = index.pages.find(function (p) { return p.path === PATH; }) || practicePage(index);
       if (page && document.querySelector('article .chapter-head')) {
         decoratePage(index, page);
       }
