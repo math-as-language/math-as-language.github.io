@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>minimum-cost flow와 total unimodularity: linear programming이 integer 답을 주는 때 · 수학이라는 언어</title>
+<meta name="book:kind" content="chapter">
+<meta name="book:status" content="review">
+<meta name="book:part" content="optimization">
+<meta name="book:order" content="694">
+<meta name="book:summary" content="transportation problem과 flow problem은 linear programming으로 풀어도 답이 저절로 integer였다. 그 까닭을 matrix의 어떤 성질로 말할 수 있나? 이 구조를 쓰면 simplex method를 얼마나 빨리 돌릴 수 있나?">
+<link rel="stylesheet" href="../assets/css/book.css">
+<script src="../assets/js/book.js"></script>
+<meta name="description" content="transportation problem과 flow problem은 linear programming으로 풀어도 답이 저절로 integer였다. 그 까닭을 matrix의 어떤 성질로 말할 수 있나? 이 구조를 쓰면 simplex method를 얼마나 빨리 돌릴 수 있나?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/097-min-cost-flow-and-unimodularity.html">
+<link rel="alternate" hreflang="ko" href="https://math-as-language.github.io/chapters/097-min-cost-flow-and-unimodularity.html">
+<link rel="alternate" hreflang="en" href="https://math-as-language.github.io/en/chapters/097-min-cost-flow-and-unimodularity.html">
+<link rel="alternate" hreflang="x-default" href="https://math-as-language.github.io/chapters/097-min-cost-flow-and-unimodularity.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="수학이라는 언어">
+<meta property="og:title" content="minimum-cost flow와 total unimodularity: linear programming이 integer 답을 주는 때">
+<meta property="og:description" content="transportation problem과 flow problem은 linear programming으로 풀어도 답이 저절로 integer였다. 그 까닭을 matrix의 어떤 성질로 말할 수 있나? 이 구조를 쓰면 simplex method를 얼마나 빨리 돌릴 수 있나?">
+<meta property="og:url" content="https://math-as-language.github.io/chapters/097-min-cost-flow-and-unimodularity.html">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="수학이라는 언어: 중학교에서 대학원까지, 책 읽듯이 천천히 탐험하는 수학">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<meta name="search-data" content="data/search.json">
+</head>
+<body>
+<main class="page">
+<article class="chapter">
+
+<header class="chapter-head">
+  <h1>minimum-cost flow와 total unimodularity: linear programming이 integer 답을 주는 때</h1>
+  <p class="lead">transportation problem과 flow problem은 linear programming으로 풀어도 답이 저절로 integer였다. 그 까닭을 matrix의 어떤 성질로 말할 수 있나? 이 구조를 쓰면 simplex method를 얼마나 빨리 돌릴 수 있나?</p>
+</header>
+
+<!-- BODY:START -->
+<h2 id="problem">상자를 쪼개지 않고 가장 싸게 보내려면</h2>
+
+<p>두 작업장 A, B에 같은 종류의 물건이 각각 상자 6개, 4개만큼 있다. 도서관 P와 Q에 상자를 5개씩 보내야 한다. <a href="#fig-transport">배송망 그림</a>에서 화살표 옆의 수는 해당 길로 상자 하나를 보내는 비용(달러)이다.</p>
+
+<figure id="fig-transport">
+  <svg class="plot" viewBox="0 0 340 214" width="340" height="214" role="img" aria-label="A 공급 6, B 공급 4, P와 Q 수요 각각 5. 상자당 비용은 A→P 1, A→Q 4, B→P 3, B→Q 8이다.">
+    <defs><marker id="transport-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink)"/></marker></defs>
+    <g class="line curve">
+      <path d="M87 54H253" marker-end="url(#transport-arrow)"/><path d="M70 71V149" marker-end="url(#transport-arrow)"/>
+      <path d="M270 149V71" marker-end="url(#transport-arrow)"/><path d="M253 166H87" marker-end="url(#transport-arrow)"/>
+    </g>
+    <g fill="var(--paper)" stroke="var(--muted)" stroke-width="1.6">
+      <circle cx="70" cy="54" r="17"/><circle cx="270" cy="54" r="17"/><circle cx="70" cy="166" r="17"/><circle cx="270" cy="166" r="17"/>
+    </g>
+    <g class="label" text-anchor="middle" style="font-size:15px">
+      <text x="70" y="59">A</text><text x="270" y="59">P</text><text x="70" y="171">Q</text><text x="270" y="171">B</text>
+      <text class="label accent" x="70" y="23">공급 6</text><text x="270" y="23">수요 5</text>
+      <text x="70" y="201">수요 5</text><text class="label accent" x="270" y="201">공급 4</text>
+      <text x="170" y="43">1</text><text x="87" y="115">4</text><text x="253" y="115">3</text><text x="170" y="155">8</text>
+    </g>
+  </svg>
+  <figcaption><b>네 가지 배송 경로.</b> 각각의 화살표에 비용이 붙어 있다. 모든 상자를 보내고 두 도서관이 요구한 양을 정확히 받도록 화살표마다 보낼 수량을 정한다.</figcaption>
+</figure>
+
+<div class="box attempt" id="attempt-cheapest">
+  <p class="box-label">시도 · 가장 싼 길부터 채운다</p>
+  <p>운송비가 1달러인 A→P로 5상자를 보낸다. P의 요구량을 채웠으므로 A에서 남은 1상자와 B의 4상자는 모두 Q로 보낸다. 비용은</p>
+  $$5\cdot1+1\cdot4+4\cdot8=41$$
+  <p>달러다. 그런데 A→P로 보내던 상자 하나를 Q로 돌리고 B→Q의 상자 하나를 P로 돌려도 공급과 수요가 그대로 맞는다. 비용은 A에서 $4-1=3$달러 늘고 B에서 $8-3=5$달러 줄어 총 2달러를 아낀다.</p>
+  <p class="verdict"><b>막힌 곳.</b> 가장 싼 경로를 많이 사용한 계획도 다른 경로와 함께 살펴보면 개선할 수 있다.</p>
+</div>
+
+<p><a href="095-integer-programming.html#relaxation">integer programming(정수계획법)</a>에서 배운 것처럼 상자 수에 붙은 integer(정수) 조건을 잠시 풀어 주면 linear programming(선형계획법)으로 풀 수 있다. 앞 장에서는 그렇게 얻은 real number(실수) 좌표를 반올림할 때 제약을 어기는 경우도 보았다. 이번 배송 문제는 어떨까?</p>
+
+<p class="question">상자 수가 분수여도 된다고 허용한 문제에서 최적의 vertex(꼭짓점)를 구하면, 왜 통째로 보낼 수 있는 계획이 나올 때가 있을까?</p>
+
+<h2 id="transportation">공급지에서도, 수요지에서도 합을 맞춘다</h2>
+
+<p>A에서 P로 보내는 상자 수를 $x_{AP}$라고 쓰자. 나머지 세 경로에도 각각 $x_{AQ},x_{BP},x_{BQ}$를 둔다. 먼저 A와 B에서 보낼 양의 합을 맞춘다.</p>
+
+$$x_{AP}+x_{AQ}=6,\qquad x_{BP}+x_{BQ}=4.$$
+
+<p>이번에는 P와 Q가 받을 양의 합을 맞춘다.</p>
+
+$$x_{AP}+x_{BP}=5,\qquad x_{AQ}+x_{BQ}=5.$$
+
+<p>네 변수는 모두 0 이상이어야 한다. 최소화할 총비용은 각 경로의 양과 단위 비용을 곱한 합이다.</p>
+
+$$z=x_{AP}+4x_{AQ}+3x_{BP}+8x_{BQ}.$$
+
+<div class="box definition" id="def-transportation">
+  <p class="box-label">정의 · transportation problem</p>
+  <p>여러 공급지에서 여러 수요지로 직접 물품을 보내되 각 공급량과 수요량을 맞추면서 총비용을 가장 작게 만드는 문제를 <b>transportation problem(수송 문제)</b>이라 한다. 한 공급지 $i$의 공급량을 $s_i$, 한 수요지 $j$의 수요량을 $d_j$, 한 상자당 비용을 $c_{ij}$, 보낼 양을 $x_{ij}$라 하자. 모든 경로를 사용할 수 있고 공급을 전부 보내는 경우의 linear program은</p>
+  $$\begin{aligned}
+  \text{minimize }&amp;\sum_i\sum_j c_{ij}x_{ij}\\
+  \text{subject to }&amp;\sum_jx_{ij}=s_i\quad(\text{각 }i),\\
+  &amp;\sum_ix_{ij}=d_j\quad(\text{각 }j),\\
+  &amp;x_{ij}\ge0.
+  \end{aligned}$$
+  <p>이 등식들은 전체 공급량과 수요량이 같아야 함을 뜻한다. 사용할 수 없는 경로는 해당 변수를 빼거나 0으로 고정한다.</p>
+</div>
+
+<p>우리 예에서는 B에서 P로 보낼 양 $x_{BP}$를 정하면 나머지 세 양도 하나씩 정해진다. $x_{BP}=t$라 놓고 P의 수요부터 맞추어 보자.</p>
+
+$$\begin{aligned}
+ x_{AP}&amp;=5-t,\\
+ x_{AQ}&amp;=6-(5-t)=1+t,\\
+ x_{BQ}&amp;=4-t.
+\end{aligned}$$
+
+<p>이렇게 정하면 Q에 가는 양의 합도 $(1+t)+(4-t)=5$가 된다. 네 값이 모두 0 이상이 되려면 $0\le t\le4$이어야 한다. 이 구간의 모든 real $t$에 대해 네 등식과 부등식을 만족한다. $t$를 두 값 사이에서 섞으면 배송 계획도 같은 비율로 섞인다. 따라서 네 변수로 나타낸 feasible region(가능 영역)은 선분이며 양쪽 끝이 vertex다. 이제 비용을 대입하면</p>
+
+$$\begin{aligned}
+ z(t)&amp;=(5-t)+4(1+t)+3t+8(4-t)\\
+ &amp;=41-2t.
+\end{aligned}$$
+
+<p>따라서 가능한 $t$ 중 가장 큰 값인 $t=4$일 때 비용이 가장 작다. 이 문제에서는 네 변수를 실수로 둔 뒤 계산했는데도 $x_{AP}=1$, $x_{AQ}=5$, $x_{BP}=4$, $x_{BQ}=0$을 얻었다. 비용은 33달러다.</p>
+
+<figure id="fig-relaxation">
+  <svg class="plot" viewBox="0 0 340 206" width="340" height="206" role="img" aria-label="t가 0에서 4까지 증가하면 비용이 41에서 33까지 직선으로 감소한다. t=0,1,2,3,4의 채운 점은 정수 계획이며, t=1.5도 실수 계획으로 가능하다.">
+    <path class="grid" fill="none" d="M43 34H303 M43 96H303 M43 158H303 M108 34V170 M173 34V170 M238 34V170 M303 34V170"/>
+    <path class="axis" fill="none" d="M43 22V170H318"/>
+    <path class="line accent" style="stroke-width:2.8" d="M43 34L303 158"/>
+    <g class="tick" text-anchor="end"><text x="34" y="38">41</text><text x="34" y="100">37</text><text x="34" y="162">33</text></g>
+    <g class="tick" text-anchor="middle"><text x="43" y="190">0</text><text x="108" y="190">1</text><text x="173" y="190">2</text><text x="238" y="190">3</text><text x="303" y="190">4</text></g>
+    <g class="dot curve"><circle cx="43" cy="34" r="4.5"/><circle cx="108" cy="65" r="4.5"/><circle cx="173" cy="96" r="4.5"/><circle cx="238" cy="127" r="4.5"/></g>
+    <circle class="dot hollow" cx="140.5" cy="80.5" r="4.5"/><circle class="dot warm" cx="303" cy="158" r="5.5"/>
+    <text class="axis-label" x="50" y="17">비용 z</text><text class="axis-label" x="328" y="174" text-anchor="end">t</text>
+    <text class="label" x="140.5" y="65" text-anchor="middle">1.5</text><text class="label warm" x="302" y="143" text-anchor="end">최적</text>
+  </svg>
+  <figcaption><b>실수 가능 영역은 선분이다.</b> 가로축에서 $t$는 0부터 4까지 자유롭게 변한다. 비용을 가장 작게 하는 끝점은 채운 integer 점 중 하나다. 빈 점처럼 분수로 된 배송 계획도 실수 문제에서는 허용된다.</figcaption>
+</figure>
+
+<div class="box try" id="try-fractional-plan">
+  <p class="box-label">직접 해 보기</p>
+  <p>$t=3/2$로 놓고 P와 Q의 수요를 실제로 맞출 수 있는지, 비용은 얼마인지 계산해 보자.</p>
+  <details><summary>답 보기</summary>
+    <p>AP, AQ, BP, BQ의 양은 차례로 $(7/2,5/2,3/2,5/2)$다. A와 B에서 6, 4를 보내고 P와 Q는 각각 5를 받는다. 비용은 $41-2\cdot(3/2)=38$이다. 공급과 수요는 맞지만 나누지 않은 상자의 수로 사용할 수는 없다.</p>
+  </details>
+</div>
+
+<p><a href="091-simplex-method.html#optimal-vertex">simplex method(단체법)</a>에서 linear objective의 최적값을 vertex에서 얻을 수 있음을 배웠다. 이제 조사할 것은 이 문제의 두 vertex가 왜 integer였는가이다. 이 예는 그 이유를 알아보기 위해 만든 것이다. 실제로는 이미 1930년 톨스토이(A. N. Tolstoĭ)가 철도 수송 계획에서 순환을 이용한 비용 개선을 연구했고, 히치콕과 쿠프만스도 1940년대에 수송 문제를 연구했다. 1951년 단치히는 수송 문제에 simplex method를 적용한 방법을 발표했다. <a href="https://homepages.cwi.nl/~lex/files/histco.pdf#page=11">Schrijver의 역사 연구</a>, <a href="https://cowles.yale.edu/sites/default/files/2022-09/m13-all.pdf#page=373">Dantzig (1951)</a></p>
+
+<h2 id="minimum-cost-flow">중간 창고와 용량이 있는 배송망도 같은 말로 쓴다</h2>
+
+<p>수송망에 중간 창고가 있다면 한 상자가 두 개 이상의 화살표를 지나갈 수 있다. 중간 지점마다 들어오는 양과 나가는 양이 같아야 한다는 <a href="045-network-optimization.html#flow">flow(흐름)의 보존 조건</a>이 쓰이는 자리다. 앞 장에서는 출발점과 도착점 사이에 보낼 수 있는 최대량을 구했다. 지금은 공급과 수요에 의해 보낼 총량이 정해져 있고 비용을 낮추는 것이 목표다. 여기에 지점마다 공급과 수요를, 길마다 운송 비용과 보낼 수 있는 최대량을 붙이자.</p>
+
+<figure id="fig-transshipment">
+  <svg class="plot" viewBox="0 0 340 178" width="340" height="178" role="img" aria-label="S는 공급 3, H는 중간 창고, T는 수요 3. S→H의 비용과 용량 1과 2, H→T의 비용과 용량 1과 3, S→T의 비용과 용량 5와 3이다.">
+    <defs><marker id="relay-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--accent)"/></marker><marker id="relay-direct" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink)"/></marker></defs>
+    <path class="line accent" d="M55 116L155 56" marker-end="url(#relay-arrow)"/>
+    <path class="line accent" d="M185 56L285 116" marker-end="url(#relay-arrow)"/>
+    <path class="line curve" d="M57 125H283" marker-end="url(#relay-direct)"/>
+    <g fill="var(--paper)" stroke="var(--muted)" stroke-width="1.6"><circle cx="40" cy="125" r="17"/><circle cx="170" cy="47" r="17"/><circle cx="300" cy="125" r="17"/></g>
+    <g class="label" text-anchor="middle" style="font-size:15px">
+      <text x="40" y="130">S</text><text x="170" y="52">H</text><text x="300" y="130">T</text>
+      <text x="40" y="159">공급 3</text><text x="170" y="20">중간 지점</text><text x="300" y="159">수요 3</text>
+      <text class="label accent" x="87" y="68">1 / 2</text><text class="label accent" x="253" y="68">1 / 3</text><text x="170" y="114">5 / 3</text>
+    </g>
+  </svg>
+  <figcaption><b>중간 창고를 거치는 길.</b> 화살표 옆의 두 수는 각각 단위 비용과 capacity(용량)다. S→H→T로 보내면 상자 하나에 2달러가 들지만 S→H의 용량은 2다. T에 3상자를 모두 보내려면 다른 길도 써야 한다.</figcaption>
+</figure>
+
+<p>이제 일반적인 모형을 만든다. 유한한 directed graph(유향그래프)의 지점을 node(꼭짓점), 화살표 하나를 arc(방향 있는 변)라 하자. 자기 자신으로 가는 arc는 제외하고, 같은 두 node 사이에 여러 arc가 있으면 각각 따로 센다. Node $v$에서 공급되는 양은 양수, 소비되는 수요량은 음수로 표시한 값 $b_v$를 둔다. 공급도 수요도 없는 중간 지점에서는 $b_v=0$이다. 이를 그 지점의 net supply(순공급량)라 한다.</p>
+
+<p>각 arc $e$에는 다음 세 수를 붙인다.</p>
+<ul>
+  <li>$x_e$는 실제로 보낼 양이다. 먼저 실수 variable로 둔다.</li>
+  <li>$c_e$는 그 arc로 한 단위의 양을 보낼 때의 비용이다. 음수도 허용한다.</li>
+  <li>$u_e$는 0 이상인 그 arc의 capacity다. $0\le x_e\le u_e$를 만족해야 한다. 상한이 없는 길은 $u_e=\infty$로 쓴다.</li>
+</ul>
+
+<p>$v$에서 나가는 arc들의 집합을 $\delta^+(v)$, $v$로 들어오는 arc들의 집합을 $\delta^-(v)$라고 쓰자. 공급과 수요까지 포함한 흐름을 표현하려면 나가는 양에서 들어오는 양을 뺀 값이 $b_v$와 같아야 한다.</p>
+
+<div class="box definition" id="def-min-cost-flow">
+  <p class="box-label">정의 · minimum-cost flow problem</p>
+  <p>Node마다 공급·수요 조건을 맞추고 모든 arc의 용량을 지키며 총 흐름 비용을 최소화하는 문제를 <b>minimum-cost flow problem(최소 비용 흐름 문제)</b>이라 한다.</p>
+  $$\begin{aligned}
+   \text{minimize }&amp;\sum_{e\in E}c_ex_e\\
+   \text{subject to }&amp;\sum_{e\in\delta^+(v)}x_e-\sum_{e\in\delta^-(v)}x_e=b_v,\\
+   &amp;0\le x_e\le u_e.
+  \end{aligned}$$
+  <p>$E$는 모든 arc의 집합이다. 첫 제약은 모든 node의 <b>flow balance(흐름 균형)</b>, 둘째는 모든 arc에 대한 조건이다.</p>
+</div>
+
+<p>모든 node의 balance 식을 더하면 각 arc가 한 번씩 양쪽에서 지워진다. 따라서 가능해가 있으려면 $\sum_v b_v=0$이어야 한다. 전체 공급과 수요가 같더라도 필요한 길로 충분한 양을 보낼 수 있어야 한다. Transportation problem은 공급지에서 수요지로 직접 보내는 특별한 경우다.</p>
+
+<div class="box try" id="try-transshipment">
+  <p class="box-label">직접 해 보기</p>
+  <p><a href="#fig-transshipment">중간 창고 그림</a>의 H를 거치는 양을 $q$라 할 때, ST로 직접 보낼 양과 총비용을 $q$의 식으로 나타내 보자. 각 용량을 지키면서 비용을 가장 낮게 할 수 있는 $q$는 얼마인가?</p>
+  <details><summary>풀이 보기</summary>
+    <p>H에서는 들어온 양이 그대로 나가므로 $x_{SH}=x_{HT}=q$이고, S의 공급량이 3이므로 $x_{ST}=3-q$이다. SH의 용량이 2이므로 $0\le q\le2$ 범위에서 가능한 양을 고른다. 비용은 $q+q+5(3-q)=15-3q$다. $q=2$일 때 최소가 되어 SH로 2, HT로 2, ST로 1을 보내고 비용은 9달러다.</p>
+  </details>
+</div>
+
+<p>이 창고 예에서는 $0\le q\le2$ 범위에서 비용이 $15-3q$가 된다. 그래서 $q=2$일 때 세 길의 양이 $(2,2,1)$, 최소 비용이 9달러다.</p>
+
+<h2 id="incidence">하나의 화살표를 matrix의 한 열로 읽는다</h2>
+
+<p>Node A에서 P로 보내는 양 $x_{AP}$를 1만큼 늘리면 어떤 balance 식이 달라지는가? A에서 나가는 양은 1 늘고, P에서 나가는 양−들어오는 양은 1 줄어든다. B와 Q의 식에는 변화가 없다. 네 node의 balance 식에서 $x_{AP}$에 붙는 계수를 차례로 읽으면 $(1,0,-1,0)^T$이다.</p>
+
+<figure id="fig-incidence">
+  <svg class="plot" viewBox="0 0 340 168" width="340" height="168" role="img" aria-label="A에서 P로 향하는 arc가 강조되었고 AP 열의 A행은 +1, B행은 0, P행은 −1, Q행은 0이다.">
+    <defs><marker id="inc-focus" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--accent)"/></marker><marker id="inc-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--muted)"/></marker></defs>
+    <path class="line accent" style="stroke-width:3" d="M52 53H132" marker-end="url(#inc-focus)"/>
+    <path class="line muted" d="M37 68V116" marker-end="url(#inc-muted)"/><path class="line muted" d="M147 116V68" marker-end="url(#inc-muted)"/><path class="line muted" d="M132 131H52" marker-end="url(#inc-muted)"/>
+    <g fill="var(--paper)" stroke="var(--muted)" stroke-width="1.4"><circle cx="37" cy="53" r="15"/><circle cx="147" cy="53" r="15"/><circle cx="37" cy="131" r="15"/><circle cx="147" cy="131" r="15"/></g>
+    <g class="label" text-anchor="middle"><text x="37" y="58">A</text><text x="147" y="58">P</text><text x="37" y="136">Q</text><text x="147" y="136">B</text></g>
+    <text class="label accent" x="92" y="39" text-anchor="middle">AP</text>
+    <path class="line curve" d="M258 28H252V151H258 M299 28H305V151H299"/>
+    <g class="label" text-anchor="middle" style="font-size:15px"><text x="279" y="17">AP 열</text><text x="230" y="49">A</text><text x="230" y="80">B</text><text x="230" y="111">P</text><text x="230" y="142">Q</text><text class="label accent" x="279" y="49">+1</text><text x="279" y="80">0</text><text class="label warm" x="279" y="111">−1</text><text x="279" y="142">0</text></g>
+  </svg>
+  <figcaption><b>화살표의 양 끝이 한 열에 들어간다.</b> AP의 열에는 A의 순유출 증가에 대한 +1, P의 순유출 감소에 대한 −1이 있다. 이 부호는 비용이나 실제로 보내는 양과 무관하게 정해진다.</figcaption>
+</figure>
+
+<p>이 처리를 나머지 arc에도 반복하면 한 node에 한 행, 한 arc에 한 열을 둔 matrix(행렬)를 얻는다.</p>
+
+<div class="box definition" id="def-incidence">
+  <p class="box-label">정의 · incidence matrix</p>
+  <p>방향 있는 graph의 연결 관계를 기록한 <b>incidence matrix(근접행렬)</b> $A$를 다음과 같이 쓰자. 그 열 하나는 arc $e:i\to j$에 대응하며, $i$행에 $1$, $j$행에 $-1$, 다른 행에 $0$을 둔다. Node가 $n$개, arc가 $m$개이면 $A$는 $n\times m$ matrix다.</p>
+</div>
+
+<p><a href="044-graph-theory.html#adjacency">adjacency matrix(인접행렬)</a>에서는 행과 열이 모두 node를 나타냈다. 여기서 열은 arc를 나타낸다. <a href="074-principal-components.html#laplacian">graph Laplacian을 만들 때</a>도 incidence matrix(부착 행렬) $B$를 썼다. 거기서는 arc가 행이었고 시작점에 $-1$을 두었다. 같은 화살표 방향을 사용한다면 그 matrix와 이 장의 matrix는 $A=-B^T$의 관계다.</p>
+
+<p>수송 예에서 $A$의 행 순서는 A, B, P, Q, 열 순서는 AP, AQ, BP, BQ다. 양의 공급과 음의 수요를 순서대로 $b$에 모은다.</p>
+
+$$A=\begin{pmatrix}
+ 1&amp;1&amp;0&amp;0\\
+ 0&amp;0&amp;1&amp;1\\
+ -1&amp;0&amp;-1&amp;0\\
+ 0&amp;-1&amp;0&amp;-1
+ \end{pmatrix}.$$
+
+$$b=\begin{pmatrix}6\\4\\-5\\-5\end{pmatrix}.$$
+
+<p>$Ax=b$에서 P에 해당하는 셋째 행은 $-x_{AP}-x_{BP}=-5$이다. 곧 P로 들어오는 양은 5라는 뜻이다. 이제 최소 비용 흐름의 제약들을 짧게 쓸 수 있다.</p>
+
+$$\text{minimize }c^Tx\quad\text{with }Ax=b,\ 0\le x\le u.$$
+
+<p>$x,c,u$는 각각 arc별 값들을 모은 vector(벡터)다. 이때 $A$의 모든 행을 더하면 성분이 모두 0인 행이 된다. 각 열의 두 성분 $+1,-1$이 서로 지워지기 때문이다. 이 특이한 행렬이 정수성의 이유를 품고 있다.</p>
+
+<h2 id="determinants">연립방정식에서 분수가 생기는 자리를 찾는다</h2>
+
+<p><a href="091-simplex-method.html#bases">basic feasible solution(기저 가능해)</a>을 구할 때 독립인 등식을 남기고 독립인 열을 골라 basis(기저)로 삼아 정사각 matrix를 만든다. 여기서 integer coefficient를 가진 등식이라도 해에 분수가 나올 수 있음을 기억하자. 예를 들어</p>
+
+$$\begin{pmatrix}1&amp;1\\1&amp;-1\end{pmatrix}\begin{pmatrix}x_1\\x_2\end{pmatrix}=\begin{pmatrix}1\\0\end{pmatrix}$$
+
+<p>의 해는 $x_1=x_2=1/2$이다. 두 식을 더하면 $2x_1=1$이 되기 때문이다. 계수들은 모두 $1$ 또는 $-1$이고 우변도 integer다. 그런데 나누어야 할 수가 2였다.</p>
+
+<p><a href="070-determinants.html#cramer">Cramer's rule(크래머 공식)</a>은 분수가 생기는 자리를 직접 보여 준다. 가역인 정사각 matrix $B$에 대한 식 $Bx=d$의 해에서 $k$번째 성분은</p>
+
+$$x_k=\frac{\det B_k(d)}{\det B}.$$
+
+<p>$B_k(d)$는 $B$의 $k$번째 열을 $d$로 바꾼 matrix다. $B$와 $d$의 성분이 integer이면 분자의 determinant(행렬식)는 integer들의 곱과 합으로 이루어져 integer다. 따라서 분모인 $\det B$의 값이 $1$이나 $-1$이면 해의 모든 성분이 integer다. 위의 예에서는 $\det B=-2$였다.</p>
+
+<div class="box theorem" id="thm-unimodular-basis">
+  <p class="box-label">정리 · 가역 matrix의 정수해 조건</p>
+  <p>성분이 integer인 가역 정사각 matrix $B$를 고정하자. 다음 세 조건은 동치다.</p>
+  <ol>
+    <li>$\det B=1$ 또는 $-1$이다.</li>
+    <li>$B^{-1}$의 모든 성분이 integer다.</li>
+    <li>모든 integer 우변 vector $d$에 대해 $Bx=d$의 해 $x$가 integer vector다.</li>
+  </ol>
+</div>
+
+<div class="box proof" id="proof-unimodular-basis">
+  <p class="box-label">증명 · 우변을 바꾸어 inverse의 각 열을 읽는다</p>
+  <details><summary>세 조건의 관계 확인하기</summary>
+    <ol>
+      <li>조건 1에서 조건 3을 얻는다. 앞에서 본 Cramer's rule로 분자들은 integer이고 분모는 $\pm1$이다.</li>
+      <li>조건 3에서 조건 2를 얻는다. 우변으로 $j$번째 성분만 1이고 나머지가 0인 vector $e_j$를 고르면 해 $B^{-1}e_j$는 $B^{-1}$의 $j$번째 열이다. 이 우변들은 모두 integer이므로 inverse의 모든 열의 성분이 integer다.</li>
+      <li>조건 2에서 조건 1을 얻는다. Integer 성분의 matrix $B^{-1}$의 determinant도 integer다. $\det B\cdot\det(B^{-1})=1$이며 두 determinant가 모두 integer이므로 $\det B=\pm1$이다.</li>
+    </ol>
+  </details>
+</div>
+
+<p>이 정리는 모든 integer 우변을 대상으로 한다. 우변 하나를 고정하면 해가 integer가 되기 위해 $\det B=\pm1$일 필요는 없다. 앞의 determinant가 $-2$인 예에서도 우변을 $(2,0)^T$로 바꾸면 두 성분이 1인 해를 얻는다.</p>
+
+<p>수송 예로 돌아가자. 공급과 수요를 모두 더한 값이 같으므로 네 balance 식 중 Q의 식을 빼도 된다. BP의 양을 0으로 둔 계획에서는 AP, AQ, BQ의 세 열을 고른 다음 세 행만 남기면</p>
+
+$$B=\begin{pmatrix}
+ 1&amp;1&amp;0\\0&amp;0&amp;1\\-1&amp;0&amp;0
+ \end{pmatrix},\qquad d=\begin{pmatrix}6\\4\\-5\end{pmatrix}$$
+
+<p>이다. 둘째 행으로 <a href="070-determinants.html#cofactor-expansion">cofactor expansion(여인수 전개)</a>을 하면 $\det B=-1$이다. 첫 열을 $d$로 바꾸면 determinant는 $-5$가 된다. 첫 variable의 값은 $(-5)/(-1)=5$이다. 다른 두 값도 같은 분모로 구한다.</p>
+
+<p>Simplex method에서는 다른 vertex를 찾을 때 다른 열을 고른다. 가능한 모든 가역 basis matrix의 determinant가 $1$ 또는 $-1$이면 어떤 integer 우변에 대해서도 그 basis에서 계산한 해가 integer다. 행과 열을 어느 크기로 골라도 가역인 정사각 부분 matrix의 determinant가 $1$ 또는 $-1$이라는 더 강한 조건을 생각하자. 가역성이 없는 정사각 부분까지 함께 고려하면 determinant 값이 $0,1,-1$ 가운데 하나라는 조건을 얻는다.</p>
+
+<h2 id="tu">어디서 정사각 부분을 뽑아도 determinant가 세 값 중 하나다</h2>
+
+<div class="box definition" id="def-tu">
+  <p class="box-label">정의 · total unimodularity</p>
+  <p>Matrix $M$이 가지는 모든 정사각 부분 matrix의 determinant가 $0,1,-1$ 중 하나이면 $M$이 <b>totally unimodular</b>라고 한다. 이 성질을 <b>total unimodularity(완전 단모듈성, TU)</b>라 한다. 행과 열을 각각 같은 수만큼 고르면 된다. 선택한 행과 열은 연속할 필요가 없다.</p>
+</div>
+
+<p>예를 들어 <a href="#incidence">수송 예의 $A$</a>에서 A, P 두 행과 AP, BP 두 열을 고르면</p>
+
+$$\det\begin{pmatrix}1&amp;0\\-1&amp;-1\end{pmatrix}=-1.$$
+
+<p>1×1 부분 matrix도 검사 대상이다. 1×1에서 성분이 모두 $0,1,-1$이라는 조건을 얻는다. <a href="#determinants">해가 $1/2$이던 앞의 matrix</a>는 2×2 전체의 determinant가 $-2$였으므로 TU가 성립하지 않는다.</p>
+
+<p>그렇다면 몇 천 행이나 되는 network의 incidence matrix에서 수많은 정사각 부분들을 일일이 확인해야 할까? 두 끝의 부호가 서로 반대라는 점을 써 보자. 어떤 행을 지워도 한 열에는 $+1,-1$ 가운데 둘 다, 하나만, 또는 아무것도 남지 않는다. 둘 다 남긴 열은 두 성분의 합이 0이다. 하나만 남긴 열은 그 열을 따라 더 작은 determinant 하나로 줄일 수 있다.</p>
+
+<div class="box theorem" id="thm-incidence-tu">
+  <p class="box-label">정리 · incidence matrix의 total unimodularity</p>
+  <p>모든 유향 graph의 node–arc incidence matrix $A$는 TU다.</p>
+</div>
+
+<div class="box proof" id="proof-incidence-tu">
+  <p class="box-label">증명 · 부분 matrix의 크기를 하나 줄인다</p>
+  <details><summary>증명 보기</summary>
+    <p>크기에 대한 mathematical induction(수학적 귀납법)을 쓴다. 크기가 1×1이면 각 성분이 $0,1,-1$이므로 성립한다. $(k-1)\times(k-1)$ 이하에서 성립한다고 가정하고 임의의 $k\times k$ 부분 matrix $C$를 고르자.</p>
+    <ol>
+      <li><b>0인 열이 있을 때.</b> 그 열로 determinant를 전개하면 $\det C=0$이다.</li>
+      <li><b>모든 열에 $+1,-1$이 둘 다 있을 때.</b> 모든 행을 더하면 0이므로 행들이 linearly dependent(일차종속)이다. 따라서 $\det C=0$이다.</li>
+      <li><b>그 밖의 경우.</b> $+1$ 또는 $-1$ 한 개만 남은 열이 있다. 그 열에서 cofactor expansion을 하면 $\det C$는 행과 열 하나씩을 지운 작은 부분 matrix의 determinant에 $1$ 또는 $-1$을 곱한 값이다. 귀납 가정에 의해 작은 determinant는 $0,1,-1$ 중 하나이므로 $\det C$도 세 값 중 하나다.</li>
+    </ol>
+    <p>모든 크기에서 같은 결론을 얻으므로 $A$는 TU다.</p>
+  </details>
+</div>
+
+<div class="box key" id="key-tu">
+  <p class="box-label">핵심 생각</p>
+  <p>한 단위의 흐름이 두 node의 balance에 서로 반대 부호로 들어간다는 구조 덕분에 가역 basis의 determinant, 곧 Cramer's rule로 vertex를 계산하는 식의 분모가 $1$ 또는 $-1$이 된다.</p>
+</div>
+
+<h2 id="integrality">TU이면 실수로 풀어도 integer 최적점을 얻는다</h2>
+
+<p>1956년 호프먼과 크루스칼은 수송 문제 등에서 이미 관찰된 integer 해의 성질을 일반적인 matrix의 성질로 설명했다. 다음은 그 정리를 linear programming에 맞게 쓴 형태다. <a href="https://sites.math.washington.edu/~thomas/teaching/m514_web/50YearsIP.pdf#page=68">Hoffman·Kruskal (1956)</a></p>
+
+<div class="box theorem" id="thm-integrality">
+  <p class="box-label">정리 · Hoffman–Kruskal 정리</p>
+  <p>Integer 성분의 matrix $M$에 대해 다음 두 조건은 동치다.</p>
+  <ol>
+    <li>$M$은 TU다.</li>
+    <li>모든 integer vector $d$에 대하여 $Mx\le d,\ x\ge0$으로 정한 feasible region(가능 영역)의 모든 vertex의 성분이 integer다.</li>
+  </ol>
+  <p>특히 TU이고 우변이 integer인 이런 linear program에서 가능해가 있고 목적값이 아래로 유계이면, 적어도 하나의 integer vertex에서 최소값을 얻는다.</p>
+</div>
+
+<p>왜 부등식이 있는 경우에도 Cramer's rule을 이용할 수 있을까? <a href="091-simplex-method.html#standard-form">standard form(표준형)</a>을 만들 때와 같이 각 부등식의 남은 양을 slack variable(여유변수)로 나타낸다. 그러면 등식과 0 이상의 변수들만 남는다.</p>
+
+<div class="box proof" id="proof-integrality">
+  <p class="box-label">증명 · TU와 정수 꼭짓점</p>
+  <details><summary>TU에서 integer vertex를 얻기</summary>
+    <ol>
+      <li><b>등식으로 옮긴다.</b> 남는 양을 $s=d-Mx$라 하면 $Mx\le d,\ x\ge0$은 $Mx+s=d,\ x,s\ge0$과 동등하다. $s$에 대응하는 열이 $I$(identity matrix, 단위행렬)의 열들이므로 새 계수 matrix는 $[M\ I]$이다. 새 열을 포함한 정사각 부분의 determinant는 그 열로 전개할 때 0이 되거나 작은 determinant 하나로 줄어든다. 새 열에 성분 하나만 1이고 나머지는 0이기 때문이다. 따라서 $[M\ I]$도 TU이며, identity 열들 덕분에 행들이 독립이다.</li>
+      <li><b>Basis의 분모를 읽는다.</b> 변수 $x,s$를 합친 vector를 $w$라 하자. 이 표준형의 basic feasible solution은 선택한 정사각 basis matrix $B$에 대해 $Bw_B=d$를 푼 것과 나머지 좌표를 0으로 둔 것이다. TU인 matrix에서 고른 가역 부분이므로 $\det B=\pm1$이다. Cramer's rule의 분자도 integer여서 모든 basic 성분이 integer다. nonbasic variable(비기저변수)의 값 0도 integer다.</li>
+      <li><b>원래 문제로 돌아간다.</b> $x$를 고르면 $s=d-Mx$가 하나로 결정된다. 두 가능해를 섞을 때 남은 양도 같은 비율로 섞이므로 $x$의 vertex와 $(x,s)$의 vertex가 서로 대응한다. 표준형의 vertex는 basic feasible solution이고, <a href="091-simplex-method.html#optimal-vertex">linear programming의 기본 정리</a>에 따라 유한한 최적값은 그중 한 점에서 얻는다. 최소화의 경우 비용의 부호를 바꾸어 이 정리를 쓸 수 있다.</li>
+    </ol>
+  </details>
+  <details><summary>모든 integer 우변에 대한 정수성에서 TU를 얻기</summary>
+    <p>거꾸로 $M$이 TU가 아니라고 하자. 성분이 integer이므로 $|\det C|&gt;1$인 정사각 부분 matrix $C$가 있다. 이 부분 matrix로부터 분수 좌표를 갖는 vertex가 나타나는 integer 우변을 만들 수 있다.</p>
+    <ol>
+      <li>$\det(C^{-1})=1/\det C$는 integer가 아니다. 따라서 $C^{-1}$의 성분 중 하나 이상도 integer가 아니다. 그런 성분이 있는 열을 $v$라 하자. $Cv$는 identity matrix의 한 열이므로 integer vector다.</li>
+      <li>$v$에 충분히 큰 integer vector $w$를 더하여 $v+w\ge0$으로 만든다. 그중 분수였던 성분은 여전히 분수다. 이 값들을 $M$에서 $C$를 골랐던 열들의 variable에 넣고, 나머지 variable를 0으로 두어 $x$를 만든다.</li>
+      <li>$C$를 골랐던 행에서는 $Mx$의 해당 성분이 $C(v+w)=Cv+Cw$로 모두 integer다. 그 값으로 우변 $d$의 해당 성분을 정한다. 다른 행에서는 $Mx$의 성분 이상인 integer를 하나씩 고른다. 이 $d$에 대해 $x$는 가능해다.</li>
+      <li>$x$가 두 가능해 $y,z$의 조합 $(1-t)y+tz$ ($0&lt;t&lt;1$)이라고 하자. 0인 좌표는 두 가능해에서도 모두 0이어야 한다. 등식을 맞춘 행에서는 $My,Mz$의 해당 성분이 모두 우변 이하이고 두 성분의 가중평균이 우변이다. 그러므로 두 가능해 모두 그 등식을 만족한다. $C$가 가역이므로 $y=z=x$이다. 그래서 $x$는 vertex인데 분수 좌표를 가진다. 모든 integer 우변에서 vertex가 integer라는 조건과 모순이다.</li>
+    </ol>
+  </details>
+</div>
+
+<h3 id="flow-integrality">용량 조건을 붙인 흐름 문제에도 적용한다</h3>
+
+<p>우리의 $Ax=b$는 등식이고, 각 arc에는 상한도 있을 수 있다. 이를 위 정리의 형태로 옮길 수 있다. 등식은 $Ax\le b$와 $-Ax\le-b$를 동시에 만족한다는 말이다. 유한한 상한 $x_e\le u_e$ 하나는 identity matrix의 한 행을 더하는 조작이다. 따라서 모든 상한이 유한한 경우에는</p>
+
+$$\begin{pmatrix}A\\-A\\I\end{pmatrix}x\le\begin{pmatrix}b\\-b\\u\end{pmatrix},\qquad x\ge0$$
+
+<p>이 된다. 상한이 없는 arc에 해당하는 $I$의 행은 빼면 된다.</p>
+
+<p>$A$는 이미 TU다. 부호를 바꾼 같은 행을 함께 고른 부분 matrix의 determinant는 0이고, 그중 한 행만 남겨 고르면 원래 부분 matrix의 determinant에 부호만 바뀐다. Identity의 행을 더해도 그 행에서 cofactor expansion을 하면 작은 determinant 하나로 줄어들거나 0이 된다. 따라서 위의 전체 부등식 계수 matrix는 TU를 유지한다.</p>
+
+<div class="box theorem" id="thm-flow-integrality">
+  <p class="box-label">정리 · 흐름의 integer 최적해</p>
+  <p>모든 node의 순공급량 $b_v$와 지정된 모든 유한 capacity $u_e$가 integer인 minimum-cost flow problem을 생각하자. 가능해가 있고 비용이 아래로 유계이면 integer flow를 갖는 최적해가 적어도 하나 있다. 모든 vertex는 integer flow다. 단위 비용 $c_e$는 실수여도 된다.</p>
+</div>
+
+<p>용량의 정수 가정이 쓰이는 까닭은 <a href="#try-transshipment">창고를 거치는 예</a>에서도 볼 수 있다. SH를 거쳐 보낼 수 있는 양이 $3/2$로 줄었다고 하자. 그러면 가능한 범위는 $0\le q\le3/2$다. 비용이 $15-3q$이므로 이를 가장 낮추는 $q=3/2$에서 세 arc의 양이 모두 $3/2$가 되고 최소 비용은 $15-3\cdot(3/2)=21/2$달러다. 공급과 수요는 그대로 integer이고 용량의 가정이 달라졌다. 이때 integer 수량으로 제한하면 $q\le1$이어야 하므로 얻을 수 있는 최소 비용은 $15-3\cdot1=12$달러다.</p>
+
+<p>모든 상한이 유한하면 가능한 흐름의 집합은 유계다. 상한이 없는 arc들이 있을 때는 음의 비용을 가진 순환을 따라 끝없이 흐름을 더하여 비용을 한없이 낮출 수 있는 경우도 있다. 이때는 최적점이 생기려면 비용의 아래쪽 한계가 필요하다.</p>
+
+<details id="lower-bounds">
+  <summary>하한이 있는 흐름</summary>
+  <p>최소한 $\ell_e$만큼 보내야 한다는 조건 $\ell\le x\le u$가 있으면 $x=\ell+y$로 옮겨 $Ay=b-A\ell$, $0\le y\le u-\ell$로 쓴다. $\ell$도 integer이면 새 우변과 유한 상한이 모두 integer다. $c^T\ell$은 고정 비용이므로 $c^Ty$를 최소화한 뒤 $\ell$을 더한다.</p>
+</details>
+
+<h2 id="tree-basis">계산에 쓰는 basis는 graph의 나무가 된다</h2>
+
+<p>이제 integer 조건을 풀어 준 배송 문제를 실제로 계산할 이유가 생겼다. <a href="#determinants">초기 배송 계획의 basis</a>는 AP, AQ, BQ에 대응하는 세 열이었다. 네 지점을 그 세 arc로 이어 보면 화살표의 방향을 잠시 무시했을 때 <a href="045-network-optimization.html#tree">spanning tree(생성수형도)</a>가 된다. 모든 node가 이어지고 닫힌 순환이 없는 graph다.</p>
+
+<p>이제 용량이 0인 arc는 항상 flow가 0이므로 계산 전에 제거하자. 이 관계는 방향을 무시하면 연결된 network에 일반적으로 성립한다. Node 수가 $n$이면 balance matrix의 모든 행을 더하여 0을 얻고, 독립인 행은 $n-1$개다. 먼저 $\sum_v b_v=0$인지 확인하자. 이 합이 0일 때에는 어느 한 node의 balance 식도 나머지 식들의 합에 $-1$을 곱한 식과 같으므로, 그 행을 빼도 전체 balance 조건을 유지한다. 삭제한 node를 root(뿌리)라고 하자.</p>
+
+<div class="box theorem" id="thm-tree">
+  <p class="box-label">정리 · basis와 spanning tree</p>
+  <p>화살표 방향을 무시하면 연결되어 있는 graph를 생각하자. $n$개 node의 incidence matrix에서 한 행을 지운 matrix는 rank(계수)가 $n-1$이다. 그 matrix의 독립인 열 $n-1$개가 이루는 basis와 graph의 spanning tree가 정확히 대응한다.</p>
+</div>
+
+<div class="box proof" id="proof-tree">
+  <p class="box-label">증명 · tree에서는 끝에서 풀고 순환에서는 선형관계가 생긴다</p>
+  <details><summary>증명 보기</summary>
+    <ol>
+      <li><b>Tree가 basis임을 보인다.</b> 연결된 graph에는 spanning tree가 존재한다. 이 tree의 열만 모아 root의 행을 지우자. 우변이 0인 연립방정식에서 root가 아닌 leaf(잎), 곧 tree arc가 하나만 닿은 node를 고르면 그 arc의 coefficient는 $+1$ 또는 $-1$이므로 그 variable의 값은 0이다. root 이외의 node가 남아 있는 동안에는 항상 root가 아닌 leaf를 고를 수 있다. 이 leaf와 arc를 지우고 같은 일을 반복하면 모든 variable의 값이 0이다. 따라서 이 $n-1$개의 열은 독립이고 지운 matrix의 rank도 $n-1$이다.</li>
+      <li><b>순환이 있으면 열들이 종속임을 보인다.</b> 방향을 무시하여 생긴 순환을 한쪽 방향으로 돈다. 원래 arc의 화살표를 따라가는 곳에서는 그 열에 $+1$, 거꾸로 가는 곳에서는 $-1$을 곱해 더한다. 각 node마다 순환을 따라 들어오는 양과 나가는 양이 1씩 있으므로 이 합은 0이다. 즉, 순환의 열들은 종속이다.</li>
+      <li><b>Basis가 tree임을 보인다.</b> Basis는 독립인 $n-1$개의 열로 이루어져 있으므로 그 arc들 사이에 순환이 없다. 순환 없는 graph가 $k$개의 연결 성분을 가지면 각각의 tree에 대해 arc 수가 node 수보다 하나씩 작아 전체 arc 수는 $n-k$다. 지금은 $n-1$개이므로 $k=1$, 곧 spanning tree다.</li>
+    </ol>
+  </details>
+</div>
+
+<p>용량이 있는 경우에도 balance matrix의 열에서 basis를 고를 수 있다. <a href="092-revised-simplex-and-degeneracy.html#bounded-variables">bounded-variable simplex method</a>에서처럼 nonbasic arc의 flow는 0 또는 그 유한 상한에 고정한다. 나머지 balance를 맞추는 tree arc의 양은 하나로 정해진다. 그 양들이 capacity 안에 있으면 feasible tree 해다. Basic arc도 자기 bound에 닿을 수 있다.</p>
+
+<p>임의의 vertex를 이런 tree로 표현할 수 있다. 양쪽 bound 사이에 있는 arc들에 순환이 있으면 그 순환을 따라 조금 늘린 flow와 조금 줄인 flow가 둘 다 가능해이고, 원래 flow는 두 해의 중간점이 된다. 이는 vertex의 성질과 모순이다. 따라서 이 arc들은 순환 없는 graph를 이룬다. 연결된 network에서는 다른 arc를 더해 spanning tree로 완성할 수 있고, tree 밖에 남은 arc들의 flow는 이미 bound에 있다. 이 장의 tree 계산은 이런 연결된 network를 대상으로 한다. 여러 연결 성분으로 나뉜 경우에는 각 성분에서 순공급량의 합이 0인지 확인하고 성분마다 같은 계산을 한다.</p>
+
+<p>처음의 수송 예에서 BP를 0으로 고정한 채 나머지 세 arc를 tree로 두면 P–A–Q–B 순서의 경로가 된다. 그 양끝의 P와 B는 tree arc가 하나씩만 닿은 leaf다. P의 수요가 5이므로 $x_{AP}=5$이고 B의 공급이 4이므로 $x_{BQ}=4$이다. 이 두 leaf를 처리한 뒤 A의 남은 공급은 $x_{AQ}=6-5=1$이다. <a href="#fig-tree-pivot">아래 tree 그림</a>에서 $\theta=0$인 장면에 해당한다. 일반적으로도 nonbasic arc의 기여를 balance 식에서 먼저 빼면 leaf에는 모르는 tree flow가 하나만 남는다. 그 값을 구한 뒤 이웃 node의 balance 식에서 그 flow의 기여를 빼고 leaf와 arc를 지운다. 이어서 나타나는 leaf에서도 같은 계산을 한다. 순공급량과 고정한 nonbasic flow가 integer이면 이 덧셈과 뺄셈만으로 basic flow도 모두 integer가 된다.</p>
+
+<h2 id="pivot">새 arc 하나를 더하면 움직일 방향이 보인다</h2>
+
+<p>BP는 아직 쓰지 않는 길이다. 이 길을 통해 $\theta$만큼 보내면 어떤 tree arc들을 바꾸어야 할까? P의 수요는 그대로여야 하므로 AP로 보내던 양을 $\theta$만큼 줄인다. A가 덜 보낸 양은 Q로 돌린다. Q의 수요를 넘기면 안 되므로 BQ로 보내던 양을 $\theta$만큼 줄인다. 그러면 B의 공급도 맞는다.</p>
+
+<p>Graph에서 같은 일을 볼 수 있다. spanning tree에는 두 node 사이에 방향을 무시한 단순 경로가 하나뿐이다. 그래서 nonbasic arc 하나를 더하면 그 arc와 tree 경로가 닫힌 순환을 정확히 하나 만든다. 이렇게 생긴 순환을 <b>fundamental cycle(기본 순환)</b>이라 한다. 추가한 arc가 tree의 한 arc와 같은 두 node를 잇는다면 그 둘만으로도 방향을 무시한 순환이 생긴다. B→P→A→Q→B 방향으로 순환할 때 실제 화살표를 따라가면 보내는 양의 변화에 $+$, 거꾸로 따라가면 $-$를 붙인다. 순환 전체에서 각 node의 변화한 순유출은 0이다.</p>
+
+<figure id="fig-tree-pivot">
+  <div class="small-multiples two">
+    <div>
+      <p class="cell-title">BP로 흐름을 더할 때</p>
+      <svg class="plot" viewBox="0 0 340 192" width="340" height="192" role="img" aria-label="초기 tree는 AP, AQ, BQ이다. BP는 추가할 arc다. 새 흐름 AP 5−θ, AQ 1+θ, BP θ, BQ 4−θ.">
+        <defs><marker id="pivot-old-tree" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--accent)"/></marker><marker id="pivot-enter" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--warm)"/></marker></defs>
+        <path class="line accent" d="M80 43H260" marker-end="url(#pivot-old-tree)"/><path class="line accent" d="M63 60V134" marker-end="url(#pivot-old-tree)"/><path class="line accent" d="M260 151H80" marker-end="url(#pivot-old-tree)"/>
+        <path class="line warm dashed" style="stroke-width:2.8" d="M277 134V60" marker-end="url(#pivot-enter)"/>
+        <g fill="var(--paper)" stroke="var(--muted)" stroke-width="1.5"><circle cx="63" cy="43" r="17"/><circle cx="277" cy="43" r="17"/><circle cx="63" cy="151" r="17"/><circle cx="277" cy="151" r="17"/></g>
+        <g class="label" style="font-size:15px" text-anchor="middle"><text x="63" y="48">A</text><text x="277" y="48">P</text><text x="63" y="156">Q</text><text x="277" y="156">B</text><text x="170" y="32">5 − θ</text><text x="102" y="102">1 + θ</text><text class="label warm" x="256" y="102">θ</text><text x="170" y="140">4 − θ</text></g>
+        <g class="tick" text-anchor="middle"><text x="63" y="17">+6</text><text x="277" y="17">−5</text><text x="63" y="183">−5</text><text x="277" y="183">+4</text></g>
+      </svg>
+    </div>
+    <div>
+      <p class="cell-title">4만큼 고친 뒤</p>
+      <svg class="plot" viewBox="0 0 340 192" width="340" height="192" role="img" aria-label="θ=4 뒤의 tree는 AP, AQ, BP로 바뀐다. 흐름은 AP 1, AQ 5, BP 4, BQ 0이다.">
+        <defs><marker id="pivot-new-tree" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--accent)"/></marker><marker id="pivot-leave" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--muted)"/></marker></defs>
+        <path class="line accent" d="M80 43H260" marker-end="url(#pivot-new-tree)"/><path class="line accent" d="M63 60V134" marker-end="url(#pivot-new-tree)"/><path class="line accent" d="M277 134V60" marker-end="url(#pivot-new-tree)"/>
+        <path class="line muted dashed" d="M260 151H80" marker-end="url(#pivot-leave)"/>
+        <g fill="var(--paper)" stroke="var(--muted)" stroke-width="1.5"><circle cx="63" cy="43" r="17"/><circle cx="277" cy="43" r="17"/><circle cx="63" cy="151" r="17"/><circle cx="277" cy="151" r="17"/></g>
+        <g class="label" style="font-size:15px" text-anchor="middle"><text x="63" y="48">A</text><text x="277" y="48">P</text><text x="63" y="156">Q</text><text x="277" y="156">B</text><text x="170" y="32">1</text><text x="85" y="102">5</text><text x="255" y="102">4</text><text class="label muted" x="170" y="140">0</text></g>
+        <g class="tick" text-anchor="middle"><text x="63" y="17">+6</text><text x="277" y="17">−5</text><text x="63" y="183">−5</text><text x="277" y="183">+4</text></g>
+      </svg>
+    </div>
+  </div>
+  <figcaption><b>Basis의 교환.</b> 실선으로 이어진 세 arc가 현재 tree다. 처음에는 BP가 점선이며, $\theta$만큼 순환을 따라 flow를 고치면 BQ의 flow가 먼저 0에 닿아 tree에서 빠진다. 마지막에는 BP가 실선, BQ가 점선이다. 네 node의 순공급량(바깥의 수)은 그대로다.</figcaption>
+</figure>
+
+<p>이 이동을 따라가면 상자 하나당 비용이 $3-1+4-8=-2$달러 변한다. 따라서 $\theta$를 가능한 만큼 크게 하면 좋다. 감소하는 AP의 양은 5, BQ의 양은 4이므로</p>
+
+$$\theta=\min(5,4)=4$$
+
+<p>까지 가능하다. BQ가 0에 닿았고 BP는 tree에 들어왔다. 비용은 $41-2\cdot4=33$이다. 이 과정은 <a href="091-simplex-method.html#pivot">simplex pivot</a>의 basis 열 하나를 다른 열로 바꾸는 계산을 graph 위에서 수행한 것이다.</p>
+
+<h2 id="potentials">어느 arc를 넣으면 더 싸지는지 node의 값으로 계산한다</h2>
+
+<p>Network에 nonbasic arc가 수천 개 있으면 하나를 넣을 때마다 순환을 찾아 비용을 전부 더해야 할까? 앞 장에서 사용한 <a href="091-simplex-method.html#general-step">reduced cost(감소비용)</a>의 계산을 graph에서 읽어 보자. 지금은 balance 등식 한 개에 dual variable(쌍대변수) 한 개를 두어 node에 수를 붙인다. 이 수를 <b>node potential(꼭짓점의 포텐셜)</b> $\pi_v$라고 한다.</p>
+
+<p>Incidence matrix에서 arc $i\to j$의 열에는 $i$행의 $+1$과 $j$행의 $-1$만 있다. 따라서 이 arc의 incidence matrix 열을 $a_e$라 하면 $\pi^Ta_e=\pi_i-\pi_j$다. <a href="092-revised-simplex-and-degeneracy.html#revised-simplex">revised simplex의 pricing vector</a>와 같은 방식으로 reduced cost를 쓰면</p>
+
+$$r_e=c_e-\pi_i+\pi_j$$
+
+<p>이다. 앞 장에서는 basis matrix에 대해 가격을 $y^TB=c_B^T$로 정했다. 여기서는 행 하나를 뺀 balance matrix에 대해 같은 식으로 potential을 구하고 생략한 root의 potential을 0으로 둔다. 그러면 tree에 속한 모든 $i\to j$에서 $\pi_i-\pi_j=c_e$이고, 따라서 모든 basic arc에서 $r_e=0$이다. Root의 potential 하나를 0으로 정하면 tree를 따라 나머지 potential을 모두 계산할 수 있다. 예를 들어 Q에 0을 붙이고 처음 tree의 세 등식을 쓰자.</p>
+
+$$\begin{aligned}
+ \pi_A-\pi_Q=4&amp;\quad\Longrightarrow\quad\pi_A=4,\\
+ \pi_B-\pi_Q=8&amp;\quad\Longrightarrow\quad\pi_B=8,\\
+ \pi_A-\pi_P=1&amp;\quad\Longrightarrow\quad\pi_P=3.
+\end{aligned}$$
+
+<p>계산하고 나면 BP의 비용 변화를 곧바로 읽을 수 있다.</p>
+
+$$r_{BP}=3-8+3=-2.$$
+
+<p>앞서 직접 순환을 돌며 구한 값과 같다. 순환에서 각 potential의 차이를 화살표에 맞춰 더하면 모두 상쇄된다. Tree arc들의 reduced cost는 0이고, 추가하는 arc의 reduced cost만 남는다. 따라서 그 arc를 증가시키는 순환 방향의 단위 비용 변화율은 $r_e$가 된다. 용량까지 찬 nonbasic arc를 감소시키는 방향에서는 거꾸로 순환하므로 단위 비용 변화율은 $-r_e$이다.</p>
+
+<p><a href="093-constrained-optimization.html#signs">linear programming duality(선형계획의 쌍대성)</a>에서 등식의 dual variable은 어느 부호든 가질 수 있었다. 모든 node potential에 같은 상수를 더해도 차이는 유지된다. Root의 값을 0으로 정한 것은 이 자유를 사용한 것이다.</p>
+
+<div class="box theorem" id="thm-optimality">
+  <p class="box-label">정리 · node potential과 최적성</p>
+  <p>현재 tree와 nonbasic arc의 bound 값으로 구한 feasible flow가 있다고 하자. 상한이 0인 arc는 미리 제외한다. Tree arc의 reduced cost가 모두 0이고 다음 조건들이 성립하면 현재 flow는 최소 비용을 준다.</p>
+  <ul>
+    <li>0에 고정된 nonbasic arc에서는 $r_e\ge0$이다.</li>
+    <li>유한한 상한에 고정된 nonbasic arc에서는 $r_e\le0$이다.</li>
+  </ul>
+</div>
+
+<p>0인 nonbasic flow는 증가시키는 쪽을, 용량에 닿은 nonbasic flow는 감소시키는 쪽을 고려한다. 위의 조건은 이런 움직임에서 비용이 감소하지 않는다는 뜻이며, 다른 모든 가능해와 비교하여 현재 flow의 최적성을 보장하는 충분조건이다.</p>
+
+<div class="box proof" id="proof-optimality">
+  <p class="box-label">증명 · 다른 모든 feasible flow와 비용을 비교한다</p>
+  <details><summary>증명 보기</summary>
+    <ol>
+      <li>현재 flow를 $x$, 임의의 다른 feasible flow를 $y$라 하면 $Ax=Ay=b$이므로 $A(y-x)=0$이다.</li>
+      <li>$\pi^TA(y-x)=0$을 총비용의 차에서 빼고 $r_e=c_e-\pi^Ta_e$를 사용한다.
+        $$c^T(y-x)=\sum_{e\in E}r_e(y_e-x_e).$$
+      </li>
+      <li>Basic arc의 항은 $r_e=0$이라 0이다. Nonbasic arc가 0이면 $y_e-x_e\ge0$이고 $r_e\ge0$이다. Nonbasic arc가 상한에 있으면 $y_e-x_e\le0$이고 $r_e\le0$이다. 어느 항도 음수가 될 수 없어서 $c^Ty\ge c^Tx$다. 임의의 $y$에 대해 이 부등식이 성립하므로 $x$가 최적이다.</li>
+    </ol>
+  </details>
+</div>
+
+<p>배송 예의 새 tree는 AP, AQ, BP다. Q에 다시 potential 0을 두면 AQ에서 $\pi_A=4$, AP에서 $\pi_P=3$, BP에서 $\pi_B=6$을 얻는다. 이제 nonbasic arc BQ의 reduced cost는 $8-6+0=2$다. BQ의 flow가 0이고 이 값이 양수이므로 현재 계획은 최적이다.</p>
+
+<p>이 node potential은 <a href="093-constrained-optimization.html#weak-duality">weak duality의 certificate(최적성의 증거)</a>도 준다. 네 arc에 대해 $\pi_i-\pi_j\le c_e$이므로 각각의 부등식에 실제 보내는 양 $x_e\ge0$을 곱해 더할 수 있다. 왼쪽은 node마다 balance가 곱해진 $b^T\pi$이다. 그 값은</p>
+
+$$6\cdot4+4\cdot6-5\cdot3-5\cdot0=33.$$
+
+<p>어떤 배송 계획도 33달러 아래로 내려갈 수 없고 방금 찾은 계획은 33달러를 달성했다.</p>
+
+<div class="box try" id="try-upper-bound">
+  <p class="box-label">직접 해 보기 · 꽉 찬 arc의 reduced cost</p>
+  <p><a href="#fig-transshipment">중간 창고 예</a>의 최적점 $(x_{SH},x_{HT},x_{ST})=(2,2,1)$을 생각하자. HT와 ST를 tree arc로 두고 SH를 유한 상한에 있는 nonbasic으로 둔다. $\pi_T=0$에서 다른 potential과 $r_{SH}$를 구해 최적성을 확인해 보자.</p>
+  <details><summary>답 보기</summary>
+    <p>HT의 비용이 1이므로 $\pi_H=1$, ST의 비용이 5이므로 $\pi_S=5$이다. $r_{SH}=1-5+1=-3$이다. SH는 용량 2까지 쓰고 있으므로 감소시키는 방향의 비용 변화율은 $-r_{SH}=3$이다. Tree arc 둘의 reduced cost는 0이고 nonbasic SH의 $r_{SH}\le0$이므로 이 flow는 최소 비용을 준다.</p>
+    <p>비용의 아래쪽 한계를 수치로 직접 읽을 수도 있다. 순공급량과 potential의 곱을 더하면 $b^T\pi=3\cdot5-3\cdot0=15$이다. $Ax=b$를 만족하는 임의의 흐름 $x$에 대하여</p>
+    $$\begin{aligned}
+    c^Tx&amp;=b^T\pi+\sum_{e\in E}r_ex_e\\
+    &amp;=15-3x_{SH}\ge9.
+    \end{aligned}$$
+    <p>마지막 부등식은 $x_{SH}\le2$에서 나온다. 지금 flow는 $x_{SH}=2$이므로 실제로 이 하한 9를 달성한다.</p>
+  </details>
+</div>
+
+<h2 id="algorithm">network simplex method</h2>
+
+<div class="box definition" id="def-network-simplex">
+  <p class="box-label">정의 · network simplex method</p>
+  <p>Minimum-cost flow의 balance matrix에서 spanning tree를 basis로 이용해, graph 위에서 reduced cost와 이동량 및 basis 교환을 계산하는 simplex method를 <b>network simplex method(네트워크 단체법)</b>라 한다.</p>
+</div>
+
+<p>이제 하나의 iteration(반복 단계)을 정리하자. 현재 가능해를 나타내는 tree와 nonbasic arc들의 bound 위치를 알고 있다고 하자.</p>
+
+<ol>
+  <li><b>가격을 계산한다.</b> Root를 선택하고 tree를 따라 $\pi_i-\pi_j=c_e$를 푼다. 모든 nonbasic arc의 $r_e$를 계산한다. <a href="#thm-optimality">최적성 조건</a>이 성립하면 현재 flow가 최적이다.</li>
+  <li><b>이동 방향을 고른다.</b> 0에 있고 $r_e&lt;0$인 arc는 늘릴 후보이고, 유한 상한에 있고 $r_e&gt;0$인 arc는 줄일 후보다. 그중 하나를 tree에 더해 유일한 순환을 만든다. 늘리려면 후보 arc의 화살표 방향, 줄이려면 반대 방향으로 순환을 돈다.</li>
+  <li><b>이동량을 정한다.</b> 순환을 따라 원래 화살표 방향과 같은 arc의 양은 모두 $\theta$만큼 늘리고, 반대인 arc의 양은 모두 $\theta$만큼 줄인다. 각 arc $e$가 허용하는 이동량의 한도 $L_e$는 증가 방향이면 $u_e-x_e$, 감소 방향이면 $x_e$이다. 추가할 후보도 포함해 순환 위의 한도를 모두 비교하여 $\theta=\min_e L_e$만큼 움직인다. 유한한 한도가 하나도 없다면 그 개선 방향으로 비용을 한없이 낮출 수 있다.</li>
+  <li><b>Basis를 고친다.</b> 순환 위에서 방향별 한도가 $L_e=\theta$인 arc 중 하나를 고른다. 그 arc가 tree에 있었다면 내보내고 후보를 넣는다. 감소하던 arc는 0에, 증가하던 arc는 유한 상한에 고정한다. 후보 자체의 반대쪽 bound가 주는 한도도 최솟값(또는 공동 최솟값)이 될 수 있다. 이때 후보를 골랐다면 tree를 유지하고 후보의 bound 위치만 반대로 바꾼다. 갱신한 상태로 첫 단계에 돌아간다.</li>
+</ol>
+
+<p>처음 가능해를 찾는 데에는 <a href="092-revised-simplex-and-degeneracy.html#phase-one">Phase I</a>을 이용할 수 있다. 예를 들어 임시 node 하나를 두어 공급지에서 그 node로, 그 node에서 수요지로 보내는 artificial arc(인공변)를 만들면 초기 흐름을 쉽게 구성할 수 있다. 순공급량이 0인 node도 이 임시 node와 어느 방향으로든 arc 하나를 만들어 0의 흐름으로 연결하면 star 모양 tree를 이룬다. 전체 순공급량 합이 0이면 이 임시 node의 balance도 0이다. Artificial arc에는 이 흐름을 허용할 만큼 충분히 큰 양의 용량을 준다. 모든 실제 arc의 임시 비용은 0, artificial arc의 비용은 1로 두고 최소화한다. 최솟값이 0이면 모든 artificial flow가 0이어서 실제 arc만으로 조건을 만족하는 흐름을 얻은 것이다. 최솟값이 양수이면 원래 문제에 가능해가 없다.</p>
+
+<p>최솟값 0을 얻으면 <a href="092-revised-simplex-and-degeneracy.html#remove-artificial">0인 artificial variable을 제거하는 방법</a>을 tree 위에서 적용할 수 있다. 임시 node와 그 artificial arc들을 지우면 원래의 모든 node에 실제 tree arc만 남겨 순환 없는 forest(수형도들의 모임)를 얻는다. 그 밖의 실제 arc는 이미 bound에 있다. 원래 graph가 연결되어 있으므로 forest의 서로 다른 성분을 잇는 실제 arc를 하나씩 고르면 spanning tree로 완성할 수 있다. 새로 basic이 된 arc들의 양도 기존 bound 값 그대로 두면 된다. 모든 흐름을 보존하면서 실제 arc만으로 이루어진 feasible tree를 얻었으므로 원래 비용을 최소화할 단계로 넘어간다.</p>
+
+<h3 id="degenerate-pivot">이동량이 0이어도 tree는 바뀔 수 있다</h3>
+
+<p>위 규칙에서 $\theta&gt;0$만큼 움직일 때마다 비용은 엄밀히 감소한다. 가능한 tree는 유한 개이고 각 tree 밖 arc의 bound 위치를 고르는 방법도 유한 개다. 각각의 tree와 bound 위치 조합은 하나의 flow를 결정하므로 비용이 엄밀히 감소하면 이전 조합으로 돌아올 수 없다. 모든 step의 이동량이 양수라면 유한 번 뒤에 최적성을 확인하거나 비용이 무한히 감소하는 방향을 발견한다.</p>
+
+<p>하지만 앞 장의 <a href="092-revised-simplex-and-degeneracy.html#degeneracy">degeneracy(퇴화)</a>도 발생한다. 같은 배송망에서 A의 공급을 10으로, B의 공급을 0으로 바꾸어 보자. P와 Q의 수요는 여전히 5다. 가능한 배송 계획은 AP, AQ가 각각 5이고 BP, BQ가 0인 한 가지뿐이어서 이미 최적이다. 비용은 $5+4\cdot5=25$달러다.</p>
+
+<p>처음처럼 AP, AQ, BQ를 tree로 고르면 단위 비용들이 그대로라서 $r_{BP}=-2$이다. BP를 늘리는 순환에서 AP와 BQ를 감소시켜야 한다. 그런데 BQ는 이미 0이라서 $\theta=\min(5,0)=0$이다. 양을 바꾸지 않고 BQ 대신 BP를 tree에 넣으면, 새 tree의 유일한 nonbasic arc BQ의 reduced cost가 $2$가 되어 최적성 조건을 확인할 수 있다.</p>
+
+<p>Reduced cost의 부호 조건은 현재 tree에서 최적임을 확인하는 충분조건이다. 방금 예처럼 최적점에서도 어떤 tree는 조건을 어길 수 있다. 이동량이 0일 때에는 비용이 유지되어 이전 tree와 bound 조합을 반복하는 cycling이 생길 수 있다. 이를 막는 선택 규칙까지 정해야 유한 종료를 보장할 수 있다.</p>
+
+<details id="network-bland">
+  <summary>Bland's rule을 이 경우에 적용하는 방법</summary>
+  <p>앞 장의 <a href="092-revised-simplex-and-degeneracy.html#thm-bland">Bland 유한 종료 정리</a>를 적용하기 위해 capacity를 포함하는 문제를 standard form으로 표현한다. 양의 유한 용량을 가진 arc들의 집합을 $F$라 하자. $e\in F$마다 남은 용량을 나타내는 variable $s_e=u_e-x_e$를 붙인다. 상한이 무한대인 arc는 flow variable $x_e$만 사용한다. Root 행을 지운 balance matrix와 우변을 $\widehat A,\widehat b$라 하면</p>
+  $$\begin{aligned}
+  \widehat A x&amp;=\widehat b,\\
+  x_e+s_e&amp;=u_e\quad(e\in F),\\
+  x,s&amp;\ge0.
+  \end{aligned}$$
+  <p>Tree의 basic 여부와 두 variable의 상태를 다음처럼 대응시킨다.</p>
+  <ul>
+    <li>Tree arc는 $x_e$가 basic이고 유한 상한이 있으면 $s_e$도 basic이다.</li>
+    <li>Tree 밖에서 flow가 0인 arc는 $x_e$가 nonbasic이고 유한 상한이 있으면 $s_e$가 basic이다.</li>
+    <li>Tree 밖에서 유한 상한까지 흐르는 arc는 $s_e$가 nonbasic이고 $x_e$가 basic이다.</li>
+  </ul>
+  <p>Tree arc마다 $x_e$를 하나씩 basic으로 두고 유한 용량을 가진 arc마다 거기에 하나씩 더 두므로 basic variable 수는 등식의 행 수인 $n-1+|F|$와 같다. 선택한 basic 열이 가역인지는 우변을 모두 0으로 바꾸고 nonbasic variable을 0에 고정하여 확인한다. Tree 밖에서는 capacity 등식이나 0에 고정된 $x_e$로부터 모든 flow가 0이다. Tree에서는 $\widehat A$의 tree 열들이 가역인 정사각 matrix를 이루므로 남은 flow도 0이다. Capacity 등식에서 남은 $s_e$도 0이 된다. 따라서 이 선택은 standard form의 basis를 이룬다.</p>
+  <p>이 standard form에서 nonbasic 하나를 $\theta$만큼 늘리고 다른 nonbasic을 0에 고정하면 basic variable의 변화는 가역 basis를 풀어 하나로 정해진다. 앞에서의 순환 방향은 balance를 유지하고 $s_e$의 변화량을 $x_e$의 변화량과 반대로 두어 capacity 등식도 유지한다. 따라서 바로 그 standard form의 이동 방향이다.</p>
+  <p>이제 $x_e$와 $s_e$ 모두에 고정된 번호를 붙이고 최소화에서 다음 두 선택을 한다.</p>
+  <ol>
+    <li>Tree 밖의 arc에서 $x_e$를 증가시키는 경우의 reduced cost는 $r_e$, $s_e$를 증가시키는 경우의 reduced cost는 $-r_e$다. 후자는 $x_e$를 감소시키는 방향이다. 음의 reduced cost를 가진 nonbasic variable 중 번호가 가장 작은 $x_e$ 또는 $s_e$를 들인다.</li>
+    <li>순환에 따라 감소하는 basic variable들이 허용하는 이동량은 각각 현재의 $x_e$ 또는 $s_e$ 값이다. 선택된 nonbasic의 증가에 따라 감소하는 basic 중 최솟값 $\theta$를 주는 variable의 번호를 비교하여 가장 작은 것을 내보낸다. 그것이 tree arc의 variable이면 그 arc를 내보내고 후보 arc를 넣는다. 후보 arc 자체의 다른 variable이면 tree를 유지하고 $x_e$와 $s_e$의 basic 여부를 서로 바꾼다. 이때 후보의 bound 위치가 바뀐다.</li>
+  </ol>
+  <p>이 두 선택은 목적함수의 부호를 바꾸어 최대화할 때 <a href="092-revised-simplex-and-degeneracy.html#def-bland">Bland's rule</a>과 정확히 일치한다. 각각의 network pivot이 standard form의 simplex pivot에 해당하므로, 가능해를 나타내는 tree에서 출발해 정확한 연산으로 이 규칙을 적용하면 유한 번 뒤 최적성을 확인하거나 아래로 무한한 비용 감소 방향을 발견한다.</p>
+</details>
+
+<h3 id="speed">얼마나 계산이 줄어들까</h3>
+
+<p>Node 수를 $n$, arc 수를 $m$이라 하자. Graph에서 각 node에 닿은 arc들을 목록으로 저장하고 사칙연산을 한 번의 연산으로 센다. Tree에는 arc가 $n-1$개만 있다. Root부터 tree를 한 차례 돌면 potential을 $O(n)$번의 연산으로 얻는다. 각 arc의 reduced cost는 두 potential과 자체 비용만 알면 계산되므로 전체를 조사하는 데에 $O(m)$번의 연산이 든다. Tree를 한 차례 탐색하여 후보 arc의 양끝을 잇는 경로를 찾으면 유일한 순환을 얻는다. 그 길이는 최대 $n$이다. 그 위를 한 차례 돌며 flow 및 tree를 고치고 필요하면 tree의 연결 정보를 다시 계산할 수 있다.</p>
+
+<p>그러므로 tree의 인접 정보를 써서 한 번의 반복 단계를 $O(n+m)$ 연산으로 구현할 수 있다. Bland 규칙의 번호 비교도 reduced cost와 이동 한도를 조사하는 과정에서 함께 할 수 있다. 현재 nonbasic의 양에서 모든 node의 남은 순공급량을 다시 계산하고 tree의 leaf부터 basic flow를 새로 계산하는 데에도 같은 상한이면 충분하다. 여기서 $O$는 <a href="043-algorithms.html#symbols">계산 단계의 수가 자라는 꼴</a>을 나타낸다.</p>
+
+<p>일반 simplex에서 $n-1$개의 독립 등식과 $m$개의 variable을 가진 dense(빽빽한) tableau를 관리하면 한 pivot의 갱신 연산은 보통 $nm$에 비례한다. <a href="092-revised-simplex-and-degeneracy.html#update-basis">revised simplex</a>도 희소 구조와 기존 계산의 정보를 활용할 수 있다. 예를 들어 node가 1,000개이고 arc가 5,000개이면 $n+m=6{,}000$, $nm=5{,}000{,}000$으로 연산량을 비교하는 식의 규모가 다르다. 실제 전체 실행시간에는 한 pivot에 드는 연산과 그런 pivot이 몇 번 필요한지가 함께 들어간다. Network simplex에는 최악의 경우 반복 횟수의 다항식 상한이 성립하지 않는 pivot 규칙도 있다.</p>
+
+<h2 id="say">이제 할 수 있는 말</h2>
+
+<p>지금까지 물건을 나누지 않고 보내는 문제에서 시작하여 비용을 줄이는 방법과 integer 해를 갖는 까닭을 얻었다. 실제로 서로 다른 두 집합의 물건을 하나씩 짝지으려 할 때에도 같은 언어를 쓸 수 있다.</p>
+
+<p>예를 들어 사람마다 일 하나씩, 일마다 사람 하나씩 배정한다고 하자. 할당 가능한 사람과 일 사이에 화살표를 만들고 모든 공급과 수요를 1로 둔다. 가능한 배정이 있다고 하자. 각 arc의 flow는 0과 1 사이이므로 가능 영역은 유계이고 비용도 아래로 유계다. <a href="#thm-flow-integrality">정수 최적해 정리</a>에 따라 minimum-cost flow의 integer 최적해가 존재한다. 사람마다 나가는 양의 합은 1이고 각 양은 0 이상의 integer이므로 개별 arc의 flow는 0 또는 1이다. 1인 arc를 고르면 최적 배정을 얻는다.</p>
+
+<p>Integer programming 모형을 세웠을 때 matrix와 우변을 살피면, 어떤 경우에는 정수 탐색 없이도 linear program의 vertex에서 답을 얻을 수 있다. 수송이나 짝짓기를 graph에서 표현하면 vertex를 만드는 basis의 움직임까지도 이해할 수 있다.</p>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses">
+  <p class="box-label">이 표현으로 말하는 분야들</p>
+  <ul>
+    <li><b>물류와 유통.</b> 생산지별 물량, 배송 지역별 요구량, 운송 용량을 알고 있을 때 경로별 배송량과 전체 비용을 함께 계산한다.</li>
+    <li><b>생산·재고 계획.</b> 한 창고를 오늘의 node와 내일의 node로 나누어 물건을 보관하는 행위를 두 node 사이의 arc로 표현할 수 있다. 그 arc의 capacity와 단위 비용은 보관 한도와 보관비다.</li>
+    <li><b>일대일 배정.</b> 사람과 일의 비용이나 점수를 arc에 기록하여 <a href="099-assignment-and-hungarian-method.html">assignment problem</a>을 푼다. Binary 최적해가 생기는 이유를 integer flow로 설명할 수 있다.</li>
+    <li><b>확률 분포 비교.</b> 이산 분포의 각 지점에 놓인 질량을 다른 분포로 옮기는 양을 transportation plan으로 쓸 수 있다. 두 확률분포의 질량이 각각 1이고 두 지점 사이의 거리가 단위 비용이면 최소 비용에서 두 분포 사이의 <a href="292-quantile-regression-and-wasserstein.html">Wasserstein distance</a>(1-Wasserstein)를 얻는다.</li>
+  </ul>
+</div>
+
+<h2 id="pitfalls">헷갈리기 쉬운 곳</h2>
+
+<ul>
+  <li><b>모든 실수 해를 integer로 읽으면 안 된다.</b> <a href="#fig-relaxation">수송 예</a>의 네 단위 비용을 모두 1로 바꾸면 어떤 배송 계획의 비용도 10이다. $t=3/2$인 분수 계획도 LP에서 최적이다. TU에서 보장하는 것은 모든 vertex의 정수성과 적어도 하나의 integer 최적해다.</li>
+  <li><b>특정 우변과 모든 integer 우변.</b> <a href="#determinants">determinant가 $-2$인 예</a>에서도 우변을 $(2,0)^T$로 바꾸면 해는 $(1,1)^T$가 된다. Matrix가 TU이면 주어진 모든 integer 우변에서 정수성을 보장한다. TU가 성립하지 않는 matrix도 특정 우변에서는 integer 해를 가질 수 있다.</li>
+  <li><b>Tree와 현재 flow의 크기.</b> Tree 밖의 arc도 용량만큼 흐를 수 있고 tree 안의 arc도 0일 수 있다. Tree는 balance를 풀기 위해 선택한 독립인 열들의 graph 구조다.</li>
+</ul>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>한 종류의 물건 대신 여러 종류가 같은 도로의 용량을 나누어 쓰면 어떤 일이 일어날까? 모든 물건의 flow를 합한 새로운 제약이 생긴다. <a href="098-multicommodity-and-generalized-flows.html">multicommodity flow</a>에서는 이 변화가 matrix의 구조와 정수성에 어떤 영향을 미치는지 조사한다.</p>
+
+<p>Network simplex에서는 현재 tree에 arc 하나를 더해 순환을 만들었다. Tree를 유지하지 않고 현재 flow에서 가능한 모든 방향의 비용을 읽어서 최적성을 직접 판정할 수 있을까? <a href="224-min-cost-flow-algorithms.html">minimum-cost flow algorithms</a>에서 이 문제를 다시 살핀다. 모든 정수 꼭짓점이 같은 방식의 incidence 구조에서 생기는 것은 아니다. <a href="308-matching-and-matroids.html">matching과 matroid</a>에서도 integer 최적화가 효율적으로 풀리는 다른 구조를 찾는다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap">
+  <p class="box-label">이 장에서 가져갈 것</p>
+  <ul>
+    <li>Minimum-cost flow에서는 node balance를 $Ax=b$, 각 arc의 용량을 $0\le x\le u$, 비용을 $c^Tx$로 표현한다.</li>
+    <li>Incidence matrix의 열에는 $+1$과 $-1$이 하나씩 있다. 이 구조가 total unimodularity를 보장하여 가역 basis의 determinant를 $\pm1$로 만든다. 이 값이 Cramer's rule의 분모다. 순공급량 및 모든 유한 capacity가 integer이고 가능해가 있으며 비용이 아래로 유계이면 integer 최적 vertex를 얻을 수 있다.</li>
+    <li>연결된 network에서 balance matrix의 basis는 spanning tree다. Nonbasic arc를 더하면 순환이 하나 생기고 flow의 덧셈과 뺄셈으로 simplex pivot을 계산할 수 있다.</li>
+    <li>Tree의 node potential로 $r_e=c_e-\pi_i+\pi_j$를 계산한다. Nonbasic arc들의 bound에 알맞은 부호를 확인하면 최소 비용임을 증명할 수 있다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+<div class="box try" id="try-recap">
+  <p class="box-label">스스로 설명해 보기</p>
+  <ol>
+    <li>A에서 P로 보내는 양을 1 늘리면 왜 incidence matrix의 해당 열에는 $+1,-1$이 들어가는가? 그 열을 이용해 모든 balance의 합이 0인 까닭을 말해 보자.</li>
+    <li>성분이 모두 $0,1,-1$인 matrix는 모두 TU인가? Minimum-cost flow 문제에서 공급, 수요, 모든 유한 용량이 integer이고 가능해가 있으며 비용이 아래로 유계라고 하자. Integer 최적해의 존재를 위해 단위 비용도 반드시 integer여야 하는가?</li>
+    <li>처음 tree에 BP를 넣어 순환을 만들고 $\theta=4$만큼 움직일 때 BQ가 나가는 까닭을 설명해 보자. 비용도 얼마나 달라지는가?</li>
+    <li>유한 상한에 있는 nonbasic arc의 reduced cost가 $-3$이다. 그 arc의 양을 줄이는 순환 방향의 단위 비용 변화는 얼마인가? 이 arc가 최적성 조건을 만족하는가?</li>
+  </ol>
+  <details><summary>답 보기</summary>
+    <ol>
+      <li>A에서 나가는 양−들어오는 양이 1 늘고 P에서는 1 줄어든다. 한 arc의 기여가 전체 node에 걸쳐 $1-1=0$으로 상쇄되므로 모든 balance 식을 더하면 $\sum_v b_v=0$이다.</li>
+      <li><a href="#determinants">2×2 반례</a>에서 전체 determinant가 $-2$다. 흐름의 incidence matrix는 TU다. 위의 공급·수요 및 유한 용량이 integer인 조건과 가능해·비용의 유계 조건 아래 integer 최적해가 존재한다. 단위 비용은 실수여도 된다.</li>
+      <li>감소하는 AP에는 5상자, BQ에는 4상자가 있다. 처음 bound에 닿는 BQ가 0으로 고정되고 BP가 새 basic arc가 된다. 순환에 따라 단위 비용이 2달러 줄어 4상자를 돌리면 8달러 줄어든다.</li>
+      <li>한 단위 줄일 때의 비용 변화는 $-(-3)=3$이다. Upper bound에 있는 nonbasic arc의 최적성 조건 $r_e\le0$을 만족한다. 나머지 arc들의 조건까지 맞으면 최적이다.</li>
+    </ol>
+  </details>
+</div>
+<!-- BODY:END -->
+
+</article>
+</main>
+</body>
+</html>

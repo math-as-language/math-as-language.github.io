@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Newton&#x27;s method: solving equations that have no formula · Math as Language</title>
+<meta name="book:kind" content="chapter">
+<meta name="book:status" content="review">
+<meta name="book:summary" content="How do we find a root of an equation such as x = cos x, which has no formula for its roots? How do we know that repeating the same calculation brings us closer to the root?">
+<link rel="stylesheet" href="../../assets/css/book.css">
+<script src="../../assets/js/book.js"></script>
+<script src="../../assets/js/plot.js" defer></script>
+<meta name="description" content="How do we find a root of an equation such as x = cos x, which has no formula for its roots? How do we know that repeating the same calculation brings us closer to the root?">
+<link rel="canonical" href="https://math-as-language.github.io/en/chapters/063-root-finding.html">
+<link rel="alternate" hreflang="ko" href="https://math-as-language.github.io/chapters/063-root-finding.html">
+<link rel="alternate" hreflang="en" href="https://math-as-language.github.io/en/chapters/063-root-finding.html">
+<link rel="alternate" hreflang="x-default" href="https://math-as-language.github.io/chapters/063-root-finding.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Math as Language">
+<meta property="og:title" content="Newton&#x27;s method: solving equations that have no formula">
+<meta property="og:description" content="How do we find a root of an equation such as x = cos x, which has no formula for its roots? How do we know that repeating the same calculation brings us closer to the root?">
+<meta property="og:url" content="https://math-as-language.github.io/en/chapters/063-root-finding.html">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://math-as-language.github.io/assets/preview-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Math as Language: Math from middle school through graduate school, explored slowly, the way you read a book">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../assets/icon.svg" type="image/svg+xml">
+<meta name="search-data" content="data/search.json">
+</head>
+<body>
+<main class="page">
+<article class="chapter">
+
+<header class="chapter-head">
+  <h1>Newton&#x27;s method: solving equations that have no formula</h1>
+  <p class="lead">Somewhere there is an angle whose measure equals its own cosine. What is the root of the equation $x=\cos x$? If a calculation produces nine decimal places, how many of those places can we trust?</p>
+</header>
+
+<!-- BODY:START -->
+<h2 id="problem">What number makes the equation true?</h2>
+
+<p>In the chapter on <a href="062-taylor-series.html#standard-series">Taylor series</a>, we found a way to calculate $\cos x$ by addition and multiplication given the value of $x$. Now we need to find the input $x$ itself. When $x$ is 0, $\cos x$ is 1. When $x$ is 1, $\cos x$ is about 0.54. We measure all angles in radians.</p>
+
+<p>Writing the difference between the two sides as a single function lets us see which side is larger.</p>
+
+$$f(x)=x-\cos x$$
+
+<p>A value of $x$ for which $f(x)=0$ is a root of the original equation. Here we have no familiar formula like the quadratic formula to find $x$. But we can try different values and narrow down the range containing the answer.</p>
+
+<p>The function $f$ is continuous, with $f(0)=-1$ and $f(1)=1-\cos 1&gt;0$. By the <a href="050-continuity.html#intermediate">intermediate value theorem</a>, somewhere between 0 and 1 the value of $f$ is 0.</p>
+
+<p>Let us call that number $r$. Using the <a href="053-derivative-rules.html#sine-cosine">derivatives of trigonometric functions</a>, we get $f'(x)=1+\sin x$. Since $f'(x)\ge1$ for $0\le x\le1$, the function is increasing there. The root in that interval is unique. Every real root must in fact satisfy $|x|\le1$, and cosine takes positive values in that range. Thus $r$ is the only real root.</p>
+
+<p class="question">Without knowing the exact value of $r$, can we find a number whose distance from it is less than $0.000001$? How many times would we have to repeat a calculation?</p>
+
+<h2 id="bisection">Closing in from both sides</h2>
+
+<p>Let us start with the fact that the root lies between 0 and 1. At the midpoint $0.5$, we get $f(0.5)\approx-0.378$. Since $f(1)$ is positive, there is a root in $[0.5,1]$. The length of the interval has just halved.</p>
+
+<p>The next midpoint is $0.75$, where $f(0.75)\approx0.0183$ is positive. This time we keep $[0.5,0.75]$. At its midpoint $0.625$, the value $f(0.625)\approx-0.186$ lets us narrow it further to $[0.625,0.75]$.</p>
+
+<figure id="fig-bisection">
+  <svg class="plot" viewBox="0 0 360 240" width="420" role="img" aria-label="The successive intervals are 0 to 1, 0.5 to 1, 0.5 to 0.75, and 0.625 to 0.75. Their left endpoints have negative function values and their right endpoints have positive function values, enclosing the root.">
+    <line class="line muted dashed" x1="258.5093" y1="20" x2="258.5093" y2="214"/>
+    <text class="label muted" x="258.5093" y="14" text-anchor="middle">r</text>
+
+    <text class="label" x="8" y="49">n = 0</text>
+    <line class="line accent" x1="56" y1="45" x2="330" y2="45"/>
+    <circle class="dot accent" cx="56" cy="45" r="4"/>
+    <circle class="dot warm" cx="330" cy="45" r="4"/>
+    <text class="label accent" x="56" y="34" text-anchor="middle">−</text>
+    <text class="label warm" x="330" y="34" text-anchor="middle">+</text>
+
+    <text class="label" x="8" y="92">n = 1</text>
+    <line class="line accent" x1="193" y1="88" x2="330" y2="88"/>
+    <circle class="dot accent" cx="193" cy="88" r="4"/>
+    <circle class="dot warm" cx="330" cy="88" r="4"/>
+    <text class="label accent" x="193" y="77" text-anchor="middle">−</text>
+    <text class="label warm" x="330" y="77" text-anchor="middle">+</text>
+
+    <text class="label" x="8" y="135">n = 2</text>
+    <line class="line accent" x1="193" y1="131" x2="261.5" y2="131"/>
+    <circle class="dot accent" cx="193" cy="131" r="4"/>
+    <circle class="dot warm" cx="261.5" cy="131" r="4"/>
+    <text class="label accent" x="193" y="120" text-anchor="middle">−</text>
+    <text class="label warm" x="269" y="120">+</text>
+
+    <text class="label" x="8" y="178">n = 3</text>
+    <line class="line accent" x1="227.25" y1="174" x2="261.5" y2="174"/>
+    <circle class="dot accent" cx="227.25" cy="174" r="4"/>
+    <circle class="dot warm" cx="261.5" cy="174" r="4"/>
+    <text class="label accent" x="223" y="163" text-anchor="middle">−</text>
+    <text class="label warm" x="269" y="163">+</text>
+
+    <line class="axis" x1="56" y1="214" x2="330" y2="214"/>
+    <path class="axis" d="M56 210 V218 M193 210 V218 M261.5 210 V218 M330 210 V218"/>
+    <text class="tick" x="56" y="233" text-anchor="middle">0</text>
+    <text class="tick" x="193" y="233" text-anchor="middle">0.5</text>
+    <text class="tick" x="261.5" y="233" text-anchor="middle">0.75</text>
+    <text class="tick" x="330" y="233" text-anchor="middle">1</text>
+  </svg>
+  <figcaption><b>The interval containing the root keeps halving in length.</b> The minus and plus signs describe the value of $f$ at each endpoint. The vertical dashed line marks the position of the root $r$ that we are seeking.</figcaption>
+</figure>
+
+<p>This is the idea from <a href="043-algorithms.html#binary-search">searching by halves</a> (binary search), where we halve a range containing the desired value. Here we preserve opposite signs at the two endpoints.</p>
+
+<div class="box definition" id="def-bisection">
+  <p class="box-label">Definition · bisection method</p>
+  <p>Suppose $f$ is continuous on a closed interval $[a,b]$ and the two values $f(a),f(b)$ have opposite signs. If $f(m)=0$ at the midpoint $m=(a+b)/2$, we have found a root. Otherwise, keep the half with opposite signs at its endpoints and repeat the calculation.</p>
+  <p>If either of the original endpoint values is 0, that endpoint gives a root immediately.</p>
+</div>
+
+<h3 id="bisect-bound">How many halvings are enough?</h3>
+
+<p>Write the initial interval as $[a_0,b_0]$ and the interval after $n$ halvings as $[a_n,b_n]$. Call its midpoint $m_n$. The length halves each time, so</p>
+
+$$b_n-a_n=\frac{b_0-a_0}{2^n}$$
+
+<p>holds. If the root $r$ is inside the interval, its distance from the midpoint is at most half the length. This distance is the <b>absolute error</b>, the magnitude of the difference between an approximate value and the true value, as in <a href="006-powers.html#error">Powers</a>. Thus</p>
+
+$$|m_n-r|\le\frac{b_n-a_n}{2}=\frac{b_0-a_0}{2^{n+1}}$$
+
+<p>holds. The number on the right is an upper bound on the error. We can calculate it without knowing $r$ exactly. This bound halves with each step.</p>
+
+<p>In our example, $m_1=0.75$ and the next guess was $m_2=0.625$. The value of $f$ at the following midpoint, $0.6875$, is negative, so we know $r&gt;0.6875$. Thus $m_2$ is farther from $r$ than $m_1$ is. The error bounds for these guesses, $1/4$ and $1/8$, keep decreasing. The endpoints of the interval also approach the same limit.</p>
+
+<div class="box proof" id="proof-bisection">
+  <details>
+    <summary>Proof · why the intervals converge to one root even when there are several</summary>
+    <ol>
+      <li><b>The endpoints continue to enclose a root.</b> If an endpoint gives a root, we stop. Otherwise, we always choose the half with opposite signs, preserving the conditions of the intermediate value theorem.</li>
+      <li><b>The endpoints approach the same limit.</b> Within the original interval the left endpoint $a_n$ stays the same or increases, and the right endpoint $b_n$ stays the same or decreases. By the <a href="061-infinite-series.html#monotone-convergence">monotone convergence theorem</a>, both sequences converge. Their difference is $(b_0-a_0)/2^n$, which tends to 0, so they converge to the same number $r$.</li>
+      <li><b>At that number, $f$ is 0.</b> Suppose $f(a_n)&lt;0&lt;f(b_n)$ for every $n$. By continuity both function values tend to $f(r)$. The limit of the left values is at most 0 and the limit of the right values is at least 0. Hence $f(r)=0$. The argument works with the signs reversed too. This $r$ is therefore a root contained in every remaining interval, and the error bound for the midpoints holds.</li>
+    </ol>
+  </details>
+</div>
+
+<p>We can write the bisection method as an algorithm. Let the desired error tolerance be $\varepsilon&gt;0$.</p>
+
+<ol id="bisect-algorithm">
+  <li>Prepare an initial interval $[a,b]$ on which $f$ is continuous. If $f=0$ at an endpoint, return it. If the two values have the same sign, the method requires a different starting interval.</li>
+  <li>Calculate $m=(a+b)/2$. If $(b-a)/2\le\varepsilon$, return $m$ and the error bound $(b-a)/2$.</li>
+  <li>If $f(m)=0$, return $m$. Otherwise choose the half, $[a,m]$ or $[m,b]$, whose endpoints give opposite signs. Use its endpoints as the new $a,b$.</li>
+  <li>Repeat from step 2.</li>
+</ol>
+
+<p>If the initial length is 1, the absolute error of the midpoint after $n$ halvings is at most $2^{-(n+1)}$. For $n=19$, we have $2^{-20}\approx9.53674\times10^{-7}$, which is less than our target of $10^{-6}$. We halve the interval 19 times and take its new midpoint.</p>
+
+<p>Continuing our example gives $m_{19}\approx0.73908519744873$. We have reached the accuracy we asked for. For a smaller error, we can halve the interval further.</p>
+
+<div class="box try" id="try-bisection">
+  <p class="box-label">Try it</p>
+  <p>Suppose the original interval containing the root has length 8. After 5 halvings, what is the greatest possible error in the midpoint?</p>
+  <details>
+    <summary>Hint and answer</summary>
+    <p>The interval length is $8/2^5=1/4$. The distance from the midpoint to either endpoint is half that length, $1/8=0.125$. The absolute error is at most this number.</p>
+  </details>
+</div>
+
+<h2 id="fixed-point">Make the output the next input</h2>
+
+<p>Look at the original equation $x=\cos x$. If we take the cosine of the number $r$ we are seeking, we must get $r$ again. What happens if we take the cosine of our current guess to get our next guess?</p>
+
+<p>Start with $x_0=1/4=0.25$. Its cosine is $x_1$, and the cosine of that value is $x_2$.</p>
+
+$$x_{n+1}=\cos x_n\qquad(n=0,1,2,\ldots)$$
+
+<p>The subscript $n$ records how many times we have done the calculation. This process of repeatedly applying the same calculation to the last result is called <b>iteration</b>. The value $x_0$ is our initial guess, before any iterations.</p>
+
+<div class="table-wrap" id="table-fixed">
+  <table>
+    <thead><tr><th>$n$</th><th>Approximate $x_n$</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>0.25000000</td></tr>
+      <tr><td>1</td><td>0.96891242</td></tr>
+      <tr><td>2</td><td>0.56619632</td></tr>
+      <tr><td>3</td><td>0.84394747</td></tr>
+      <tr><td>4</td><td>0.66451818</td></tr>
+      <tr><td>5</td><td>0.78721400</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<p>The table shows the calculated values rounded to eight decimal places. The iterations themselves used more digits. The values go back and forth around 0.739 or so.</p>
+
+<p>Let's follow this calculation on the curve $y=\cos x$ and the line $y=x$. From $(x_n,x_n)$ on the line, move vertically to the curve. The height is now $\cos x_n=x_{n+1}$. Then move horizontally back to the line. The horizontal coordinate is now $x_{n+1}$. That gives us the next input.</p>
+
+<p>The figure shows the first calculation from $x_0=0.25$. Before increasing the number of steps, predict whether the next iterate will fall to the left or to the right of the intersection.</p>
+
+<figure class="interactive" id="fig-fixed-point">
+  <div class="plot-host" id="fixed-point-plot"></div>
+  <p class="readout" aria-live="polite"><span>$x_{n-1}\approx$ <b id="fixed-previous">0.25000000</b></span><span>$x_n\approx$ <b id="fixed-current">0.96891242</b></span></p>
+  <div class="controls">
+    <div class="control">
+      <label for="fixed-steps">Iterations $n$ = <b id="fixed-step-value">1</b></label>
+      <input type="range" id="fixed-steps" min="1" max="8" step="1" value="1">
+    </div>
+  </div>
+  <figcaption><b>Moving between the two graphs gives successive guesses.</b> The solid curve is $y=\cos x$ and the dashed line is $y=x$. Each pair of vertical and horizontal segments represents one calculation of cosine. Orange shows the last step, and green shows earlier steps. This is called a cobweb diagram.</figcaption>
+</figure>
+
+<p>The horizontal coordinate of the intersection of the two graphs is $r$. There the output of the calculation equals the input exactly. Giving that property a name lets us ask the same question for functions besides cosine.</p>
+
+<div class="box definition" id="def-fixed-point">
+  <p class="box-label">Definition · fixed point and fixed-point iteration</p>
+  <p>If a function $g$ returns the same value that we put into it, that value is a <b>fixed point</b>. In symbols, $r$ is a fixed point when $r=g(r)$.</p>
+  <p>To solve an equation $f(x)=0$, rewrite it in an equivalent form $x=g(x)$. Choose a starting value $x_0$ and repeat</p>
+  $$x_{n+1}=g(x_n)$$
+  <p>in an attempt to find a fixed point. This is called <b>fixed-point iteration</b>.</p>
+</div>
+
+<p>If this sequence converges to $r$ and $g$ is continuous at $r$, we can take limits on both sides. The left side, $x_{n+1}$, approaches $r$, and the right side, $g(x_n)$, approaches $g(r)$. Thus $r=g(r)$. We still need conditions that establish convergence.</p>
+
+<h3 id="fixed-convergence">What if the magnitude of the derivative is less than 1?</h3>
+
+<p>Let us look at the difference between $x_n$ and $r$. Write the signed error as $e_n=x_n-r$. The new error is $e_{n+1}=x_{n+1}-r$. Using the iteration rule and $g(r)=r$ gives</p>
+
+$$e_{n+1}=g(x_n)-g(r)$$
+
+<p>If the conditions of the <a href="052-extrema.html#mean-value">mean value theorem</a> hold, there is some number $c$ between $x_n$ and $r$ such that</p>
+
+$$e_{n+1}=g'(c)(x_n-r)=g'(c)e_n$$
+
+<p>(If $x_n=r$, the error is already 0.) One iteration multiplies the error by the derivative at some point. If $|g'(c)|$ is always at most a fixed number $q$ smaller than 1, the new absolute error is at most $q$ times the current one.</p>
+
+<div class="box theorem" id="thm-fixed-point">
+  <p class="box-label">Theorem · convergence of fixed-point iteration</p>
+  <p>Let $a&lt;b$, and suppose $g$ is continuous on $[a,b]$ and differentiable in its interior. Suppose the following two conditions hold.</p>
+  <ul>
+    <li>For every $x$ in $[a,b]$, the value $g(x)$ also lies in $[a,b]$.</li>
+    <li>There is a fixed number $0\le q&lt;1$ for which $|g'(x)|\le q$ at every interior point.</li>
+  </ul>
+  <p>Then the interval contains exactly one fixed point $r$. From any starting value $x_0$ in the interval, the sequence $x_{n+1}=g(x_n)$ converges to $r$. The errors satisfy</p>
+  $$|e_{n+1}|\le q|e_n|,\qquad |e_n|\le q^n|e_0|$$
+  <p>at every step.</p>
+</div>
+
+<p>The first condition keeps each new guess inside the same interval. That means the derivative bound in the second condition remains available in the next iteration.</p>
+
+<div class="box proof" id="proof-fixed-point">
+  <details>
+    <summary>Proof · existence, uniqueness, and convergence</summary>
+    <ol>
+      <li><b>A fixed point exists.</b> Consider $h(x)=g(x)-x$. The first condition gives $g(a)\ge a$ and $g(b)\le b$, so $h(a)\ge0$ and $h(b)\le0$. Either an endpoint gives 0 or the intermediate value theorem gives a point in the interior with $h(r)=0$. That is, $g(r)=r$.</li>
+      <li><b>It is unique.</b> Applying the mean value theorem to any two distinct numbers $u,v$ in the interval gives
+        $$|g(u)-g(v)|\le q|u-v|$$
+        If both numbers were fixed points, we would have $|u-v|\le q|u-v|$. Dividing by $|u-v|&gt;0$ would give $1\le q$, contradicting the hypothesis.</li>
+      <li><b>The error shrinks.</b> The first condition ensures that every iterate stays inside the interval. Taking $u=x_n$ and $v=r$ in the inequality from step 2 gives
+        $$|x_{n+1}-r|\le q|x_n-r|$$
+        Repetition gives $|e_n|\le q^n|e_0|$ ($n\ge1$). Since $0\le q&lt;1$, the right side tends to 0, so the sequence converges to $r$.</li>
+    </ol>
+  </details>
+</div>
+
+<p>Suppose we already have a fixed point $r$ and $g'$ is continuous near it. Then the condition $|g'(r)|&lt;1$ is also useful. Choose a sufficiently small closed interval $[r-\delta,r+\delta]$ so that a common bound $q&lt;1$ holds throughout its interior. By the mean value theorem, every input $x$ in this interval satisfies $|g(x)-r|\le q|x-r|\le q\delta$. The output stays in the same interval. Thus iterations starting sufficiently close to $r$ converge to it.</p>
+
+<p>For cosine, $g(x)=\cos x$ takes inputs in $[0,1]$ to outputs in $[\cos 1,1]$. Since $g'(x)=-\sin x$, an upper bound on its magnitude in this interval is $q=\sin 1\approx0.84147$, which is less than 1. Both conditions of the theorem hold.</p>
+
+<p>From $x_0=1/4$ and $0&lt;r&lt;1$, we get $|e_0|\le3/4$. Hence</p>
+
+$$|x_n-r|\le\frac34(\sin 1)^n$$
+
+<p>holds. Substituting $n=79$ on the right gives about $8.98\times10^{-7}$. The <a href="062-taylor-series.html#accuracy">seventh-degree Taylor polynomial and remainder bound from the previous chapter</a> also give $\sin 1&lt;0.842$, and $(3/4)(0.842)^{79}&lt;10^{-6}$. Before doing the iterations, we know that 79 of them will achieve our target accuracy.</p>
+
+<p>There is another useful expression for deciding when to stop. By $|e_{n+1}|\le q|e_n|$ and the triangle inequality for distances,</p>
+
+$$\begin{aligned}
+|e_n|&amp;\le |x_n-x_{n+1}|+|e_{n+1}|\\
+&amp;\le |x_n-x_{n+1}|+q|e_n|
+\end{aligned}$$
+
+<p>Moving $q|e_n|$ to the left and rearranging gives</p>
+
+$$|x_n-r|\le\frac{|x_{n+1}-x_n|}{1-q}$$
+
+<p>To use this test in a calculation, compute $x_{n+1}$ and check whether the bound on the right is at most the desired tolerance $\varepsilon$. If it is, return $x_n$ together with its error bound. This still requires both conditions of the theorem and the value of $q$.</p>
+
+<h3 id="different-iterations">One equation can give different iterations</h3>
+
+<p>Earlier we asked how the shape of a <a href="016-irrational-numbers.html#fig-paper">sheet of paper</a> can be preserved when we fold it in half. If the long side of a rectangle is $x$ times the short side, folding it in half (for $1&lt;x&lt;2$) gives the new ratio $2/x$. The positive number that preserves the shape satisfies $x=2/x$, or $x^2=2$. It is $\sqrt{2}$.</p>
+
+<p>We can make a fixed-point iteration directly from that equation. Try starting at $x_0=5/4$.</p>
+
+$$x_1=\frac{2}{5/4}=\frac85,\qquad x_2=\frac{2}{8/5}=\frac54$$
+
+<p>The next two calculations give the same pair of numbers. The sequence cycles between these two values forever. For $g(x)=2/x$, the derivative at $\sqrt{2}$ is $-2/(\sqrt{2})^2=-1$. There is no bound $q&lt;1$ as required by the <a href="#thm-fixed-point">convergence theorem</a> in a neighborhood of this root.</p>
+
+<p>The choice of $g$ determines how the new guesses move toward a root. Can we construct a function $g$ that takes advantage of the derivative at the current guess?</p>
+
+<h2 id="newton">Solve the tangent-line equation at the current point</h2>
+
+<p>We got a clue for solving $f(x)=0$ in the <a href="062-taylor-series.html#applications">previous chapter</a>. The first-degree Taylor polynomial that has the same value and slope as $f$ at the current guess $x_n$ is</p>
+
+$$L(x)=f(x_n)+f'(x_n)(x-x_n)$$
+
+<p>This is the equation of the <a href="051-derivative.html#tangent-equation">tangent line</a>. The curve and the line match closely near the current point. Although we are still searching for the place where $f$ is 0, we can find the zero of $L$ by solving a linear equation. Let's take that zero as our next guess $x_{n+1}$.</p>
+
+$$0=f(x_n)+f'(x_n)(x_{n+1}-x_n)$$
+
+<p>Move $f(x_n)$ to the left and, provided $f'(x_n)\ne0$, divide both sides by the derivative.</p>
+
+$$x_{n+1}-x_n=-\frac{f(x_n)}{f'(x_n)}$$
+
+<div class="box definition" id="def-newton">
+  <p class="box-label">Definition · Newton's method</p>
+  <p>If $f(x_n)=0$ at the current approximation, stop. If $f(x_n)\ne0$ and $f'(x_n)$ exists and is nonzero, choose the point where the tangent line at $x_n$ intersects the $x$-axis as the next guess.</p>
+  $$x_{n+1}=x_n-\frac{f(x_n)}{f'(x_n)}$$
+  <p>Repeat this calculation at the new guess. The method is also called the Newton–Raphson method.</p>
+</div>
+
+<figure id="fig-newton">
+  <div class="plot-host" id="newton-plot"></div>
+  <figcaption><b>Solve the equation of the line to get the next guess.</b> The curve is $f(x)=x-\cos x$ and the orange dashed line is its tangent at $x_0=1/4$. The height and slope at $P$ give the line's $x$-intercept, $x_1\approx0.826327$. The root $r$ of the curve lies a little to its left.</figcaption>
+</figure>
+
+<p>Returning to the original problem, we have $f'(x)=1+\sin x$. The iteration is</p>
+
+$$x_{n+1}=x_n-\frac{x_n-\cos x_n}{1+\sin x_n}$$
+
+<p>Start at $x_0=0.25$, just as before. Each iteration calculates a new tangent line at the current point.</p>
+
+<div class="table-wrap" id="table-newton">
+  <table>
+    <thead><tr><th>$n$</th><th>Approximate $x_n$</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>0.250000000</td></tr>
+      <tr><td>1</td><td>0.826326872</td></tr>
+      <tr><td>2</td><td>0.740616901</td></tr>
+      <tr><td>3</td><td>0.739085650</td></tr>
+      <tr><td>4</td><td>0.739085133</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<p>The table shows the calculated values rounded to nine decimal places. We get close to $r$ in far fewer steps than in the cosine iteration.</p>
+
+<p>Newton's method is itself a fixed-point iteration. Define $g(x)=x-f(x)/f'(x)$ at points where $f'(x)$ exists and is nonzero. Check each new guess for an exact root first and stop if it is one. For any other guess, $g$ must be defined for the next step to proceed. Why does this particular choice of $g$ converge so quickly near the root?</p>
+
+<p class="margin-note">Several mathematicians contributed to the formula used today. By 1669, Isaac Newton had refined a method for approximating corrections in polynomial equations by linear equations. In 1690, Joseph Raphson proposed computing successive corrections directly from the original polynomial. In 1740, Thomas Simpson introduced the form based on derivatives and extended it to systems of equations. Our explanation uses the tangent line and Taylor polynomial that we already know.</p>
+
+<h2 id="quadratic">Squaring the error</h2>
+
+<p>A Newton step solves a linear equation. From <a href="062-taylor-series.html#thm-taylor">Taylor's theorem</a>, we know that the error when a sufficiently smooth function is approximated by a linear function contains the square of the distance from the point of approximation. This time center the approximation at the current guess $x_n$ and evaluate at the exact root $r$. If $x_n\ne r$, for some $\xi_n$ between the two points,</p>
+
+$$\begin{aligned}
+f(r)&amp;=f(x_n)+f'(x_n)(r-x_n)\\
+&amp;\quad+\frac{f''(\xi_n)}2(r-x_n)^2
+\end{aligned}$$
+
+<p>holds. Here $f''$ is the second derivative. Since $r$ is a root, the left side is 0. The Newton step has the same first two terms, evaluated at the next guess.</p>
+
+$$0=f(x_n)+f'(x_n)(x_{n+1}-x_n)$$
+
+<p>Subtract the second equation from the first. The terms $f(x_n)$ and $-f'(x_n)x_n$ cancel.</p>
+
+$$0=f'(x_n)(r-x_{n+1})+\frac{f''(\xi_n)}2(r-x_n)^2$$
+
+<p>Since $f'(x_n)\ne0$, rearranging and writing $e_n=x_n-r$ gives</p>
+
+$$e_{n+1}=\frac{f''(\xi_n)}{2f'(x_n)}e_n^2$$
+
+<p>The new error is the square of the previous error multiplied by the coefficient written as a fraction.</p>
+
+<div class="box key" id="key-newton">
+  <p class="box-label">Key idea</p>
+  <p>A Newton step makes the linear approximation of the function equal to 0. Subtracting from the equation at the exact root cancels the linear error, leaving the squared error term from Taylor's theorem to determine the new error.</p>
+</div>
+
+<p>To take advantage of this property, we need to keep the denominator from getting too small near the root. A root with $f(r)=0$ and $f'(r)\ne0$ is called a <b>simple root</b>.</p>
+
+<div class="box theorem" id="thm-newton">
+  <p class="box-label">Theorem · local convergence of Newton's method</p>
+  <p>Suppose $r$ is a simple root of $f$, and $f$ is twice differentiable with continuous derivatives $f', f''$ on an open interval containing $r$. If $x_0$ is sufficiently close to $r$, Newton's method converges to $r$.</p>
+  <p>There is a constant $C\ge0$ such that the errors in this process satisfy</p>
+  $$|e_{n+1}|\le C|e_n|^2$$
+  <p>If the calculation reaches the exact root in finitely many steps, it stops there.</p>
+</div>
+
+<p>Read the bound on the right as $C|e_n|\cdot |e_n|$. When the error is nonzero and we are close enough to the root that $C|e_n|&lt;1$, the magnitude of the new error is smaller. If we start within a sufficiently small interval around the root, the next guess stays in that interval, so the same error bound continues to apply.</p>
+
+<div class="box proof" id="proof-newton">
+  <details>
+    <summary>Proof · choose a starting point so that the next guess stays nearby</summary>
+    <ol>
+      <li><b>Bound the coefficient in the error equation.</b> Since $f'(r)\ne0$ and $f'$ is continuous, we can choose a small closed interval around $r$ and a constant $m&gt;0$ so that $|f'(x)|\ge m$ in the interval. The second derivative is also continuous, so we can choose a constant $M\ge0$ with $|f''(x)|\le M$ there. The error equation gives
+        $$|e_{n+1}|\le\frac{M}{2m}|e_n|^2$$
+        Let's write $C=M/(2m)$.</li>
+      <li><b>Narrow the interval further.</b> Choose a positive number $\delta$ so that $[r-\delta,r+\delta]$ lies within the interval of step 1 and $C\delta&lt;1$. If $|e_n|\le\delta$, then
+        $$|e_{n+1}|\le C\delta|e_n|\le\delta$$
+        by the error bound, so the new guess stays in the same interval.</li>
+      <li><b>The conditions hold at every step.</b> If $|e_0|\le\delta$, step 2 ensures that every subsequent guess lies in the same interval. Since $C\delta$ is less than 1, the bound $|e_n|\le(C\delta)^n|e_0|$ tends to 0. Thus $x_n$ converges to $r$, and the squared error bound holds at each step.</li>
+    </ol>
+  </details>
+</div>
+
+<p>Now we can describe how fast convergence occurs. For a convergent sequence with continually nonzero errors, if the ratio $|e_{n+1}|/|e_n|$ approaches a constant strictly between 0 and 1, we call this <b>linear convergence</b>. In the cosine iteration, the mean value theorem shows that this ratio tends to $|g'(r)|=\sin r\approx0.674$.</p>
+
+<p>In Newton's method, $x_n\to r$. Since $\xi_n$ lies between $x_n$ and $r$, we also have $\xi_n\to r$. If the calculation keeps going without reaching the exact root, the error equation gives</p>
+
+$$\lim_{n\to\infty}\frac{|e_{n+1}|}{|e_n|^2}=\frac{|f''(r)|}{2|f'(r)|}$$
+
+<p>If $f''(r)\ne0$, the right side is a positive finite number. When the magnitude of the error approaches a constant positive multiple of the preceding error's square in this sense, we call this <b>quadratic convergence</b>. If $f''(r)=0$, convergence can be even faster.</p>
+
+<p>For example, the square of an error of $10^{-3}$ is $10^{-6}$. Squaring again gives $10^{-12}$. Allowing for the constant multiplying each square, the number of accurate decimal places approximately doubles in one step once the error is sufficiently small.</p>
+
+<h3 id="cosine-error">An explicit error bound for the cosine problem</h3>
+
+<p>For $f(x)=x-\cos x$, the second derivative is $f''(x)=\cos x$. On $[0,1]$ we have $|f'|\ge1$ and $|f''|\le1$. In the theorem's calculation we can use $C=1/2$. In our <a href="#bisection">earlier interval calculation</a>, we found $0.5&lt;r&lt;0.75$, so the absolute error of $x_0=1/4$ is at most $1/2$.</p>
+
+<p>Since we do not know the exact root, let $B_n$ be a computable bound on the absolute error. Start with $B_0=1/2$. As long as the current guess is in $[0,1]$, the squared error inequality gives the next bound.</p>
+
+$$B_{n+1}=\frac12 B_n^2$$
+
+<p>Since $x_0=1/4$ lies in $[0,1]$, we obtain $B_1=1/8$. The guess $x_1$ is within $1/8$ of $r$, and $0.5&lt;r&lt;0.75$, so $x_1$ also lies in $[0,1]$. The bounds $B_n$ continue decreasing from $1/8$. Checking at each step that the new guess stays in $[0,1]$ in this way lets us use the same $C=1/2$ every time.</p>
+
+<div class="table-wrap" id="table-newton-bound">
+  <table>
+    <thead><tr><th>$n$</th><th>Bound $B_n$</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>$1/2$</td></tr>
+      <tr><td>1</td><td>$1/8$</td></tr>
+      <tr><td>2</td><td>$1/128$</td></tr>
+      <tr><td>3</td><td>$1/32768$</td></tr>
+      <tr><td>4</td><td>$2^{-31}$</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<p>We have $2^{-31}\approx4.66\times10^{-10}$. Even before knowing the exact root, we can guarantee that four iterations give an error far smaller than our original target of $10^{-6}$.</p>
+
+<h3 id="square-root">Calculating the paper's ratio again</h3>
+
+<p>Earlier, iterating $x=2/x$ made our guesses cycle between two values. Now apply Newton's method to $f(x)=x^2-2$. For $x_n&gt;0$, we have $f'(x_n)=2x_n$.</p>
+
+$$\begin{aligned}
+x_{n+1}&amp;=x_n-\frac{x_n^2-2}{2x_n}\\
+&amp;=\frac12\left(x_n+\frac{2}{x_n}\right)
+\end{aligned}$$
+
+<p>This formula takes the average of the current guess $x_n$ and the output $2/x_n$ of our earlier method. Starting again with $x_0=5/4$ gives</p>
+
+$$x_1=\frac12\left(\frac54+\frac85\right)=\frac{57}{40}=1.425$$
+
+<p>Next we get $6449/4560\approx1.414254386$, and in the third iteration about $1.414213563$. We can use this averaging calculation, obtained from the tangent line, to compute a square root.</p>
+
+<p>We can obtain an error equation for this calculation directly. Let $r=\sqrt{2}$ and suppose $x_n&gt;0$. Then</p>
+
+$$x_{n+1}-r=\frac{x_n^2-2rx_n+r^2}{2x_n}=\frac{(x_n-r)^2}{2x_n}$$
+
+<p>The right side is nonnegative, so after the first iteration the guesses are at least $r$. In that range $0\le x_n-r\le x_n$, and the magnitude of the next error is $e_n^2/(2x_n)\le e_n/2$. Hence the iteration converges to $r$ from any positive starting value.</p>
+
+<div class="box try" id="try-square-root">
+  <p class="box-label">Try it</p>
+  <p>The function $f(x)=x^2-3$ has $\sqrt{3}$ as its positive root. Find its Newton iteration and calculate the first iterate if $x_0=2$.</p>
+  <details>
+    <summary>Hint and solution</summary>
+    <p>Use $f'(x)=2x$.</p>
+    $$x_{n+1}=x_n-\frac{x_n^2-3}{2x_n}=\frac12\left(x_n+\frac3{x_n}\right)$$
+    <p>Thus $x_1=(2+3/2)/2=7/4=1.75$. The square root is between 1 and 2, and our new guess is a little larger than $\sqrt{3}$ because $1.75^2=3.0625$.</p>
+  </details>
+</div>
+
+<h2 id="newton-limits">When the tangent line points somewhere unexpected</h2>
+
+<p>Under the smoothness conditions of the theorem, Newton's method works very quickly when started sufficiently close to a simple root. What can happen if we start farther away? Consider this function.</p>
+
+$$f(x)=x^4-4x^2+x-1$$
+
+<p>Since $f(1)=-3$ and $f(2)=1$, there is a root between 1 and 2. But if we start at $x_0=0$, then $f(0)=-1$ and $f'(0)=1$, so</p>
+
+$$x_1=0-\frac{-1}{1}=1$$
+
+<p>Because $f(1)=-3$ and $f'(1)=-3$, the next guess is</p>
+
+$$x_2=1-\frac{-3}{-3}=0$$
+
+<p>Every subsequent iteration alternates between 0 and 1. From this starting point the method fails to converge to a root.</p>
+
+<figure id="fig-newton-cycle">
+  <div class="plot-host" id="newton-cycle-plot"></div>
+  <figcaption><b>The two tangent lines lead back to each other's starting points.</b> The green segment is part of the tangent at $x=0$, and the orange dashed segment is part of the tangent at $x=1$. Following their $x$-intercepts gives $0\to1\to0$. The curve crosses the $x$-axis between 1 and 2.</figcaption>
+</figure>
+
+<p>For another example, consider $f(x)=x^3-1$ and choose $x_0=0$. Here $f(0)=-1$ but $f'(0)=0$. The tangent is horizontal and the denominator of the Newton step is 0. We need a different starting point.</p>
+
+<p>The derivative condition needed for the squared error bound can fail even close to the root. The function $f(x)=(x-1)^2$ has a double root at 1 with $f'(1)=0$. For $x_n\ne1$, the Newton step gives</p>
+
+$$x_{n+1}=x_n-\frac{(x_n-1)^2}{2(x_n-1)}=\frac{x_n+1}{2}$$
+
+<p>Writing $e_n=x_n-1$ gives $e_{n+1}=e_n/2$, so convergence is linear.</p>
+
+<h2 id="say">What we can now say</h2>
+
+<p>We wanted to solve $x=\cos x$ by calculation and guarantee the accuracy of our answer. We have obtained error bounds from the number of halvings or iterations. To compare the three methods at a common target accuracy, we will develop one more expression.</p>
+
+<h3 id="residual">Use a vertical difference to find a horizontal error</h3>
+
+<p>Substitute the approximate root $s$ into $f$. The resulting value $f(s)$ is called the <b>residual</b> for the equation $f(x)=0$. Its magnitude $|f(s)|$ tells us how closely the equation is satisfied. What is its relationship to the horizontal distance $|s-r|$ from the true root?</p>
+
+<p>For $s\ne r$, if the mean value theorem applies on the interval joining the two points, then at some point $c$ between them,</p>
+
+$$f(s)-f(r)=f'(c)(s-r)$$
+
+<p>holds. Since $f(r)=0$, if we have a positive lower bound $|f'(x)|\ge m&gt;0$ on that interval, then</p>
+
+$$|f(s)|\ge m|s-r|,\qquad |s-r|\le\frac{|f(s)|}{m}$$
+
+<p>holds. It also holds when $s=r$. Suppose $f$ is continuous on a closed interval containing both $s$ and $r$ and differentiable in its interior, and we know a lower bound $|f'|\ge m&gt;0$ there in the interior. We can then divide the residual's magnitude by $m$ to obtain an upper bound on the actual error.</p>
+
+<p>For $f(x)=x-\cos x$, we can take $m=1$ on $[0,1]$. For $s$ in this interval, $|s-r|\le |s-\cos s|$. We can compare the results of the three methods as follows. All have the target of an absolute error smaller than $10^{-6}$. For bisection we use the interval length. For the other two we use the residual to confirm the error.</p>
+
+<div class="table-wrap" id="table-comparison">
+  <table class="explain">
+    <thead><tr><th>Method and steps</th><th>Approximation and bound</th></tr></thead>
+    <tbody>
+      <tr><td>bisection<br>19 halvings, then midpoint</td><td>0.739085197<br>$9.55\times10^{-7}$</td></tr>
+      <tr><td>fixed-point iteration<br>34 iterations</td><td>0.739084618<br>$8.64\times10^{-7}$</td></tr>
+      <tr><td>Newton's method<br>3 iterations</td><td>0.739085650<br>$8.66\times10^{-7}$</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<p>The numbers in the table are displayed to nine decimal places, and the bounds apply to those displayed approximations. For bisection we added the rounding error of at most $5\times10^{-10}$ to the midpoint's bound. For the other approximations, we bounded the residual using the <a href="#stop">error check with a Taylor polynomial</a>.</p>
+
+<p>Our earlier error bounds established, before doing the iterations, that from $x_0=1/4$, 79 fixed-point iterations and 4 Newton steps would be sufficient. The counts of 34 and 3 in the table come from evaluating the residual after obtaining the guesses and confirming that the target accuracy has been reached.</p>
+
+<p>Bisection maintains an interval guaranteed to contain a root. In fixed-point iteration, the choice of $g$ determines the speed of convergence. Newton's method becomes extremely fast near the root and needs the values of both $f$ and $f'$ at each step. The table gives step counts for this equation. The cost of each step matters as well.</p>
+
+<h3 id="stop">Deciding when a computer should stop</h3>
+
+<p>When implementing an iteration, specify how to make decisions, as we did when considering <a href="043-algorithms.html#correct">algorithm correctness</a>. If a root is found exactly, return it. Once one of the error bounds established above meets the target, return the approximation with its bound. If the desired accuracy has not been guaranteed by the maximum number of steps or the derivative for a Newton step is zero or undefined, report the current status and failure. We can reconsider the interval's signs or the choice of initial guess and try again.</p>
+
+<p>The arguments for convergence assumed that function values, signs, and calculations were exact. In practice, we can approximate $\cos x$ by the following polynomial $P_{12}(x)$.</p>
+
+$$P_{12}(x)=\sum_{k=0}^{6}\frac{(-1)^k x^{2k}}{(2k)!}$$
+
+<p>From <a href="062-taylor-series.html#thm-taylor">Taylor's theorem</a>, the error is bounded as follows.</p>
+
+$$|\cos x-P_{12}(x)|\le\frac{|x|^{13}}{13!}$$
+
+<p>For $0\le x\le1$, the right side is at most $1/13!&lt;1.61\times10^{-10}$. Thus if the magnitude of $x-P_{12}(x)$ exceeds that bound, $x-\cos x$ has the same sign. For the midpoints $m_0,\ldots,m_{18}$ checked in our 19 halvings, we verified using exact rational arithmetic that every $|m_n-P_{12}(m_n)|$ exceeds $1.48\times10^{-6}$. This guarantees all 19 sign decisions.</p>
+
+<p>Also, $|x-P_{12}(x)|+1/13!$ is an upper bound on $|x-\cos x|$. For example, substituting the third Newton approximation $s=0.739085650$ from the table gives</p>
+
+$$P_{12}(s)\approx0.7390847851027437$$
+
+$$|s-P_{12}(s)|+\frac{1}{13!}&lt;8.66\times10^{-7}$$
+
+<p>We can check this inequality using exact rational arithmetic. Since $m=1$ in our residual error bound, we can guarantee $|s-r|&lt;8.66\times10^{-7}$.</p>
+
+<p>At the start we asked how many of nine decimal places we could trust. At the fourth Newton approximation, $s=0.739085133$, we have $0&lt;s&lt;0.75$. Thus we can use a smaller bound, $0.75^{13}/13!$, for the cosine approximation error. Exact rational arithmetic gives</p>
+
+$$\begin{aligned}
+|s-r|&amp;\le|s-P_{12}(s)|+\frac{0.75^{13}}{13!}\\
+&amp;&lt;3.65\times10^{-10}
+\end{aligned}$$
+
+<p>This is less than $5\times10^{-10}$, half the distance between adjacent numbers with nine decimal places. The exact root $r$, rounded to nine decimal places, is therefore 0.739085133.</p>
+
+<p>The third Newton approximation, 0.739085650, also had an absolute error less than $10^{-6}$. Rounding it to six decimal places gives 0.739086. The actual root that we have just bounded rounds to 0.739085 to those same six places. To obtain a correctly rounded answer, check the position of the error interval.</p>
+
+<h2 id="uses">Where this language is used</h2>
+
+<div class="box uses" id="applications">
+  <p class="box-label">Fields that use this language</p>
+  <ul>
+    <li><b>Astronomy.</b> Kepler's equation $E-e\sin E=M$ describes an elliptical orbit. Given the angle $M$ and the eccentricity $e$, solve for the angle $E$. For $0\le e&lt;1$, the derivative of the left side with respect to $E$ is $1-e\cos E\ge1-e&gt;0$. This property also helps us assess the error of an approximation.</li>
+    <li><b>Fitting functions to data.</b> We form a loss function to evaluate the difference between model predictions and observations. We can vary one parameter and find values at which the derivative of this loss function is 0. Which of those points actually gives the smallest loss is a further question. This kind of iteration is relevant in <a href="137-weighted-and-robust-regression.html">weighted least squares and robust regression</a>.</li>
+    <li><b>Solving systems of equations.</b> Later we will study functions whose inputs and outputs are vectors. With derivatives from <a href="162-matrix-calculus.html">matrix calculus</a>, we can approximate a function by a system of linear equations around the current guess and solve for corrections to several variables at once.</li>
+    <li><b>Constrained optimization.</b> In <a href="168-penalty-and-barrier-methods.html">penalty and barrier methods</a> and <a href="302-ellipsoid-and-interior-point.html">interior-point methods</a>, Newton steps are extended to several variables to solve equations expressing optimality conditions.</li>
+  </ul>
+</div>
+
+<h2 id="pitfalls">Places to be careful</h2>
+
+<h3 id="sign-condition">The hypotheses behind finding roots by signs</h3>
+
+<p>The function $f(x)=(x-1)^2$ is positive at both endpoints of $[0,2]$, and 1 is a root in between. The sign change required for bisection is a sufficient condition for a root to exist. Also consider the function with value $-1$ for $x&lt;0$ and value 1 for $x\ge0$. It changes sign, but no point gives 0. Continuity is needed to guarantee a root from a sign change.</p>
+
+<h3 id="small-residual">The residual and the error in the root</h3>
+
+<p>The exact root of $f(x)=10^{-8}(x-1)$ is 1. At $s=0$, the magnitude of the residual is $10^{-8}$, while the actual error is 1. The function has a very shallow slope. In the <a href="#residual">error bound from the residual</a>, here we must divide by $m=10^{-8}$.</p>
+
+<p>When the difference between two successive iterates has become small, also look for a justification that bounds the error. A calculation displayed with finitely many decimal places can show the same number for two different values.</p>
+
+<h2 id="open">Questions still open</h2>
+
+<p>We can combine the two methods by narrowing an interval containing the root using bisection and then accelerating the calculation using Newton's method. In a computation we may also choose the method based on both the next Newton guess and the interval conditions.</p>
+
+<p>How do we account for errors when a computer calculates with a limited number of digits? How do we solve systems with several variables entangled in the equations? These questions lead to <a href="079-numerical-methods.html">numerical methods</a> and <a href="162-matrix-calculus.html">matrix calculus</a>.</p>
+
+<h2 id="recap">Looking back</h2>
+
+<div class="box recap" id="recap-main">
+  <p class="box-label">What to take away from this chapter</p>
+  <ul>
+    <li>For a continuous function with opposite signs at two endpoints, we can repeatedly keep the half containing a root. The bisection method bounds the midpoint's error by half the interval length.</li>
+    <li>Fixed-point iteration makes the output the next input. If the interval is preserved and the derivative's magnitude has a common bound $q$ smaller than 1, the new absolute error is at most $q$ times the previous one.</li>
+    <li>Newton's method takes the current tangent line's $x$-intercept as the next guess. Near a simple root of a sufficiently smooth function, the new absolute error is bounded by a constant times the square of the preceding absolute error.</li>
+    <li>Interval and derivative information can establish the accuracy of a computed approximation and give stopping conditions.</li>
+  </ul>
+</div>
+
+<h3 id="check-questions">Check your understanding</h3>
+
+<div class="box try" id="check-1">
+  <p class="box-label">1</p>
+  <p>For a continuous function $f$, we have $f(2)&lt;0&lt;f(6)$. At the midpoint 4 we find $f(4)&gt;0$. Which interval should we keep? How far at most is the midpoint of that interval from a root in it?</p>
+  <details>
+    <summary>Answer</summary>
+    <p>The values $f(2)$ and $f(4)$ have opposite signs, so keep $[2,4]$. The distance from its midpoint 3 to either endpoint is 1, so the absolute error is at most 1.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-2">
+  <p class="box-label">2</p>
+  <p>Consider the iteration $x_{n+1}=(x_n+3)/2$ starting at $x_0=0$. Find the fixed point and explain precisely why the iteration converges.</p>
+  <details>
+    <summary>Hint and solution</summary>
+    <p>Solving $r=(r+3)/2$ gives $r=3$. On $[0,3]$, the outputs of $g(x)=(x+3)/2$ lie in $[1.5,3]$ and $|g'|=1/2$. Both conditions of the <a href="#thm-fixed-point">convergence theorem</a> hold, so the iteration converges to 3. Writing $x_{n+1}-3=(x_n-3)/2$ directly also shows why the errors halve.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-3">
+  <p class="box-label">3</p>
+  <p>Find the Newton iteration for $f(x)=x^3-5$. Calculate $x_1$ for $x_0=2$.</p>
+  <details>
+    <summary>Hint and solution</summary>
+    <p>For $x_n\ne0$, substitute $f'(x)=3x^2$ into the <a href="#def-newton">Newton step</a>.</p>
+    $$\begin{aligned}
+    x_{n+1}&amp;=x_n-\frac{x_n^3-5}{3x_n^2}\\
+    &amp;=\frac13\left(2x_n+\frac5{x_n^2}\right)
+    \end{aligned}$$
+    <p>Thus $x_1=2-3/12=7/4=1.75$.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-4">
+  <p class="box-label">4</p>
+  <p>Two successive Newton iterates look identical on the display. Let $s$ be the last displayed approximation. We confirmed that $|f(s)|&lt;10^{-6}$. What other information would justify claiming that the distance from $s$ to a root is less than $10^{-6}$?</p>
+  <details>
+    <summary>Answer</summary>
+    <p>Matching displays can indicate that two calculated values are very close. To establish accuracy we need a bound on the error. For example, suppose $f$ is continuous on a closed interval containing $s$ and a true root $r$, is differentiable in its interior, and we know $|f'|\ge1$ throughout the interior. The mean value theorem gives $|s-r|\le |f(s)|&lt;10^{-6}$. If we have already found a narrow enough interval containing both $s$ and a root, we can use that interval to bound the distance.</p>
+  </details>
+</div>
+
+<!-- BODY:END -->
+
+</article>
+</main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const slider = document.getElementById('fixed-steps');
+  const start = 0.25;
+  const values = [start];
+  for (let i = 0; i < Number(slider.max); i++) {
+    values.push(Math.cos(values[i]));
+  }
+  let steps = Number(slider.value);
+  const cobweb = Plot.create(document.getElementById('fixed-point-plot'), {
+    x: [0, 1.1], y: [0, 1.1], xTicks: [0, 0.5, 1], yTicks: [0.5, 1],
+    xLabel: 'x', yLabel: 'y', maxWidth: 430, aspect: 0.95,
+    label: 'Cobweb diagram of successive iterations between the cosine curve and y=x'
+  }, function (fig) {
+    fig.curve(Math.cos, { cls: 'curve' });
+    fig.line([0, 0], [1.1, 1.1], { cls: 'muted dashed' });
+    fig.text([0.12, 1.035], 'y = cos x');
+    fig.text([0.33, 0.25], 'y = x', { cls: 'muted' });
+    for (let i = 0; i < steps; i++) {
+      const x = values[i], next = values[i + 1];
+      const cls = i === steps - 1 ? 'warm' : 'accent';
+      fig.line([x, x], [x, next], { cls: cls });
+      fig.line([x, next], [next, next], { cls: cls });
+    }
+    fig.point([start, start], { cls: 'accent', r: 3.5 });
+    fig.text([start, start], 'x₀', { cls: 'accent', dx: -8, dy: 5, anchor: 'end' });
+    fig.point([values[steps], values[steps]], { cls: 'warm', r: 3.5 });
+    fig.text([values[1], values[1]], 'x₁', { dx: 4, dy: -8, anchor: 'end' });
+  });
+  slider.addEventListener('input', function () {
+    steps = Number(slider.value);
+    document.getElementById('fixed-step-value').textContent = steps;
+    document.getElementById('fixed-previous').textContent = values[steps - 1].toFixed(8);
+    document.getElementById('fixed-current').textContent = values[steps].toFixed(8);
+    cobweb.redraw();
+  });
+
+  const f = x => x - Math.cos(x);
+  const derivative = x => 1 + Math.sin(x);
+  const next = start - f(start) / derivative(start);
+  const root = 0.7390851332151606;
+  Plot.create(document.getElementById('newton-plot'), {
+    x: [0, 1.08], y: [-1.06, 0.58], xTicks: [0, 0.25, 0.5, 1],
+    yTicks: [-1, -0.5, 0.5], xLabel: 'x', yLabel: 'y', maxWidth: 500, aspect: 0.83,
+    label: 'The tangent at x=0.25, its x-intercept, and the actual root'
+  }, function (fig) {
+    fig.curve(f, { cls: 'curve' });
+    fig.line([start, f(start)], [next, 0], { cls: 'warm dashed', extend: true });
+    fig.line([start, 0], [start, f(start)], { cls: 'muted dashed' });
+    fig.point([start, f(start)], { cls: 'curve', label: 'P', dx: -12, dy: -7 });
+    fig.point([root, 0], { cls: 'accent', r: 3.5 });
+    fig.text([root, 0], 'r', { cls: 'accent', dx: -9, dy: -12 });
+    fig.point([next, 0], { cls: 'warm', r: 4 });
+    fig.text([next, 0], 'x₁', { cls: 'warm', dy: 18, anchor: 'middle' });
+    fig.text([start, 0], 'x₀', { dx: -8, dy: -9 });
+    fig.text([0.6, 0.25], 'y = f(x)');
+  });
+
+  const cycle = x => x ** 4 - 4 * x * x + x - 1;
+  Plot.create(document.getElementById('newton-cycle-plot'), {
+    x: [-0.15, 2.12], y: [-4.3, 2], xTicks: [0, 1, 2], yTicks: [-3, -1, 1],
+    xLabel: 'x', yLabel: 'y', maxWidth: 500, aspect: 0.8,
+    label: 'A curve whose tangents at 0 and 1 have x-intercepts 1 and 0 respectively'
+  }, function (fig) {
+    fig.curve(cycle, { cls: 'curve' });
+    fig.line([0, cycle(0)], [1, 0], { cls: 'accent' });
+    fig.line([1, cycle(1)], [0, 0], { cls: 'warm dashed' });
+    fig.point([0, cycle(0)], { cls: 'accent' });
+    fig.point([1, cycle(1)], { cls: 'warm' });
+    fig.point([1, 0], { cls: 'accent', r: 3.5 });
+    fig.point([0, 0], { cls: 'warm', r: 3.5 });
+  });
+});
+</script>
+</body>
+</html>
