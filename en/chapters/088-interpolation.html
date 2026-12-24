@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interpolation: estimating values and areas from a few points · Math as Language</title>
+<meta name="book:kind" content="chapter">
+<meta name="book:status" content="review">
+<meta name="book:summary" content="When we know a function&#x27;s values at only a few points, how do we estimate the values in between and the area under its graph? Does using more points always make the estimate better?">
+<link rel="stylesheet" href="../../assets/css/book.css">
+<script src="../../assets/js/book.js"></script>
+<script src="../../assets/js/plot.js" defer></script>
+<meta name="description" content="When we know a function&#x27;s values at only a few points, how do we estimate the values in between and the area under its graph? Does using more points always make the estimate better?">
+<link rel="canonical" href="https://math-as-language.github.io/en/chapters/088-interpolation.html">
+<link rel="alternate" hreflang="ko" href="https://math-as-language.github.io/chapters/088-interpolation.html">
+<link rel="alternate" hreflang="en" href="https://math-as-language.github.io/en/chapters/088-interpolation.html">
+<link rel="alternate" hreflang="x-default" href="https://math-as-language.github.io/chapters/088-interpolation.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Math as Language">
+<meta property="og:title" content="Interpolation: estimating values and areas from a few points">
+<meta property="og:description" content="When we know a function&#x27;s values at only a few points, how do we estimate the values in between and the area under its graph? Does using more points always make the estimate better?">
+<meta property="og:url" content="https://math-as-language.github.io/en/chapters/088-interpolation.html">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://math-as-language.github.io/assets/preview-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Math as Language: Math from middle school through graduate school, explored slowly, the way you read a book">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../assets/icon.svg" type="image/svg+xml">
+<meta name="search-data" content="data/search.json">
+</head>
+<body>
+<main class="page">
+<article class="chapter">
+
+<header class="chapter-head">
+  <h1>Interpolation: estimating values and areas from a few points</h1>
+  <p class="lead">When we know a function&#x27;s values at only a few points, how do we estimate the values in between and the area under its graph? Does using more points always make the estimate better?</p>
+</header>
+
+<!-- BODY:START -->
+<h2 id="problem">Only three speed readings remain</h2>
+
+<p>In the <a href="056-integral.html#problem">problem of finding a car's distance from its speed</a>, we knew a formula for the changing speed. Suppose this time the recording device has saved only three readings. The time $t$ is measured in seconds, and the speed in meters per second.</p>
+
+<div class="table-wrap" id="table-speed"><table>
+  <thead><tr><th>Time $t$ (s)</th><th>Speed (m/s)</th></tr></thead>
+  <tbody>
+    <tr><td>0</td><td>2</td></tr>
+    <tr><td>1</td><td>5</td></tr>
+    <tr><td>2</td><td>4</td></tr>
+  </tbody>
+</table></div>
+
+<p class="question">How much can this table tell us about the speed at 0.5 seconds and the distance traveled in the first two seconds?</p>
+
+<p>If the speed increases at a constant rate between the first two points, its graph is a line. Recall the <a href="056-integral.html#attempt-average">attempt to average the two endpoint speeds</a>. Halfway between the two readings, the speed at 0.5 seconds is $(2+5)/2=3.5$ m/s. We can connect every pair of neighboring points with line segments this way. At the middle point, however, the slope suddenly changes from 3 to $-1$. If we expect the speed to vary smoothly, we could also draw a parabola through all three points.</p>
+
+<figure id="fig-data">
+  <div class="plot-host" id="data-plot"></div>
+  <figcaption><b>Two candidates that fit the same table.</b> The filled dots are the recorded speeds. The orange dashed line segments join successive points. The teal curve is the quadratic we will construct in the <a href="#polynomial">next section</a>. The curves agree at the three points and differ between them.</figcaption>
+</figure>
+
+<p>Constructing a function that matches all the given values and using it to estimate values in between is called <b>interpolation</b>. Each input $x_i$ is called a <b>node</b>, with a given value $y_i$ at that node. The car's actual speed function is still unknown. We need to decide what kind of function to choose and what would justify trusting its estimates.</p>
+
+<aside class="margin-note">Newton also constructed polynomial curves to find intermediate values. In Book III, Lemma V of the <i>Principia</i>, he presented a method for finding a polynomial curve through given points and proposed using its area to estimate the area under the original curve. In Lemma VI, he used observations of a comet to find its position at an intermediate time. <a href="https://kirkmcd.princeton.edu/17centurymaths/contents/newton/book3s4.pdf#page=7">Newton's text and English translation</a></aside>
+
+<h2 id="polynomial">Let each piece of the formula take care of one point</h2>
+
+<p>Let's choose a polynomial $p_2(t)$ of degree at most 2 to pass through the three points. We could write $p_2(t)=a_0+a_1t+a_2t^2$, substitute the coordinates of the three points, and solve for the three unknown coefficients. There is another way to write down the formula directly, regardless of the number of points.</p>
+
+<p>Start with a polynomial $L_1(t)$ dedicated to the middle point $(1,5)$. We want the contribution from this height of 5 to vanish at the other two points. Let's require $L_1(0)=L_1(2)=0$ and $L_1(1)=1$.</p>
+
+<p>By the <a href="028-polynomials.html#thm-remainder">Factor Theorem</a>, a polynomial with roots $0$ and $2$ has factors $t$ and $t-2$. The product $t(t-2)$ vanishes at the desired two inputs and gives $-1$ at $t=1$. Dividing by $-1$ gives the function we need. Thus $L_1(t)=t(2-t)$. The polynomial $5L_1(t)$ now contributes a height of 5 at the middle point and zero at the other recording times.</p>
+
+<p>Construct $L_0$ and $L_2$ in the same way. We want $L_0$ to be zero at $t=1,2$ and one at $t=0$. Take $(t-1)(t-2)$ and divide by its value 2 at $t=0$. For $L_2$, the zeroes are at $t=0,1$ and the value at $t=2$ must be one. Divide $t(t-1)$ by its value 2 at $t=2$.</p>
+
+$$
+\begin{aligned}
+L_0(t)&amp;=\frac{(t-1)(t-2)}{2},\\
+L_1(t)&amp;=t(2-t),\\
+L_2(t)&amp;=\frac{t(t-1)}{2}.
+\end{aligned}
+$$
+
+<figure id="fig-basis">
+  <div class="small-multiples">
+    <div><p class="cell-title">$L_0(t)$</p><div class="plot-host" data-basis="0"></div></div>
+    <div><p class="cell-title">$L_1(t)$</p><div class="plot-host" data-basis="1"></div></div>
+    <div><p class="cell-title">$L_2(t)$</p><div class="plot-host" data-basis="2"></div></div>
+  </div>
+  <figcaption><b>Each reaches height 1 at its own node.</b> Read the heights at $t=0,1,2$ in each graph. Multiply $L_0,L_1,L_2$ by the respective heights we require, then add. The sum takes the desired value at every node.</figcaption>
+</figure>
+
+<p>Now multiply by the respective speeds $2,5,4$ and add. Expanding and collecting terms of the same degree gives</p>
+
+$$
+\begin{aligned}
+p_2(t)&amp;=2L_0(t)+5L_1(t)+4L_2(t)\\
+&amp;=2+5t-2t^2.
+\end{aligned}
+$$
+
+<p>Substitute $t=0,1,2$ to get $2,5,4$, respectively. At $t=0.5$, we have $p_2(0.5)=2+2.5-0.5=4$ m/s. This is the teal curve in our <a href="#fig-data">opening figure</a>.</p>
+
+<div class="box key" id="key-interpolation">
+  <p class="box-label">Key idea</p>
+  <p>Construct polynomials that contribute height 1 at their own node and height 0 at every other node. The interpolating polynomial is the sum of these polynomials weighted by the given heights.</p>
+</div>
+
+<h3 id="lagrange">The same method works with more points</h3>
+
+<p>Let $x_0,\ldots,x_n$ be distinct real numbers and let $y_0,\ldots,y_n$ be the given real values there. Here $n$ is a positive integer. Finding a polynomial with real coefficients of degree at most $n$ (allowing the zero polynomial too) that passes through these $n+1$ points is called <b>polynomial interpolation</b>. Writing the desired polynomial as $p_n$, our conditions are</p>
+
+$$p_n(x_i)=y_i\qquad(i=0,\ldots,n).$$
+
+<p>First construct the polynomial that is 1 at node $i$ and zero at all the others. Multiply the $n$ factors $x-x_j$, leaving out $x-x_i$. This product vanishes at the other nodes. Divide by the value of the product at $x=x_i$ to obtain 1 there.</p>
+
+<div class="box theorem" id="thm-lagrange">
+  <p class="box-label">Theorem · Lagrange interpolation formula</p>
+  <p>For distinct nodes $x_0,\ldots,x_n$, there is a unique polynomial of degree at most $n$ (including the zero polynomial) satisfying $p_n(x_i)=y_i$. It is given by</p>
+  $$
+  \begin{aligned}
+  L_i(x)&amp;=\prod_{\substack{0\le j\le n\\j\ne i}}
+          \frac{x-x_j}{x_i-x_j},\\
+  p_n(x)&amp;=\sum_{i=0}^n y_iL_i(x).
+  \end{aligned}
+  $$
+  <p>This is the <b>Lagrange interpolation formula</b>, and the $L_i$ are called the <b>Lagrange basis polynomials</b>.</p>
+</div>
+
+<p>The symbol $\prod$ means to multiply the indicated terms together. Here $j$ runs from 0 to $n$, skipping $i$. All the nodes are distinct, so every denominator is nonzero. We have $L_i(x_i)=1$. At any other node $x_k$ with $k\ne i$, the factor $x-x_k$ vanishes, giving $L_i(x_k)=0$. Each $L_i$ takes care of the value at its own node.</p>
+
+<details class="box proof" id="proof-lagrange">
+  <summary>Proof · existence and uniqueness</summary>
+  <ol>
+    <li><b>Use the formula to produce a polynomial satisfying the conditions.</b> Each $L_i$ has degree $n$. Hence their weighted sum $p_n$ has degree at most $n$, or is the zero polynomial. When we substitute $x_k$, the $k$th term gives $y_k$ and all other terms vanish. Thus $p_n$ satisfies the conditions.</li>
+    <li><b>Use the number of roots to rule out a second solution.</b> Suppose another polynomial $q_n$ of degree at most $n$ satisfies the same conditions. The difference $r=p_n-q_n$ also has degree at most $n$, or is the zero polynomial. Since $r(x_i)=y_i-y_i=0$, it has $n+1$ distinct roots. A nonzero polynomial of degree at most $n$ has <a href="028-polynomials.html#count">at most $n$ distinct roots</a>. Therefore $r$ is the zero polynomial, and $p_n=q_n$.</li>
+  </ol>
+</details>
+
+<p>Consider the vector space of polynomials with real coefficients of degree at most $n$, including the zero polynomial. For any polynomial $q$ in this space, set $y_i=q(x_i)$. Uniqueness tells us that the interpolating polynomial must be $q$ itself, so</p>
+
+$$q(x)=\sum_{i=0}^n q(x_i)L_i(x).$$
+
+<p>This expresses every $q$ as a linear combination of the $L_i$. Moreover, if $\sum_i c_iL_i=0$, substituting $x_j$ gives $c_j=0$, so every coefficient vanishes. Thus $L_0,\ldots,L_n$ form a <a href="074-vector-spaces.html#basis">basis</a> of this space.</p>
+
+<p>In particular, when $q$ is the constant 1, we have $q(x_i)=1$. Thus for every $x$,</p>
+
+$$L_0(x)+\cdots+L_n(x)=1.$$
+
+<p>Thus we can read $p_n(x)$ as a weighted sum of the $y_i$. Individual weights can be negative. At $t=1/2$ in the speed example, the weights are $3/8,3/4,-1/8$.</p>
+
+<div class="box try" id="try-basis">
+  <p class="box-label">Try it · what if a distant reading increases?</p>
+  <p>Change only the third reading from 4 to 8 m/s. Will the interpolated speed at 0.5 seconds increase or decrease? Do we need to reconstruct the polynomial from scratch?</p>
+  <details>
+    <summary>Hint and answer</summary>
+    <p>At $t=1/2$, $L_2=-1/8$. Add $4L_2$ to the original polynomial to preserve the heights at the other two nodes. The estimate decreases to $4+4(-1/8)=3.5$ m/s.</p>
+  </details>
+</div>
+
+<details id="newton-form">
+  <summary>Another calculation · adding a node with the Newton form</summary>
+  <p>Suppose $p_{k-1}$ already interpolates the first $k$ nodes. When we add the new node $x_k$, adding a multiple of $(x-x_0)\cdots(x-x_{k-1})$ preserves the values at all the old nodes. Substitute $x=x_k$ to determine the constant $d_k$ that matches the new value.</p>
+  $$
+  \begin{aligned}
+  p_k(x)&amp;=p_{k-1}(x)+d_k\prod_{j=0}^{k-1}(x-x_j),\\
+  d_k&amp;=\frac{y_k-p_{k-1}(x_k)}
+              {\prod_{j=0}^{k-1}(x_k-x_j)}.
+  \end{aligned}
+  $$
+  <p>Starting with $p_0(x)=y_0$ and repeating this process gives the form of <b>Newton interpolation</b>. It gives the same polynomial as the Lagrange formula.</p>
+  <p>For the first two speed readings, $p_1(t)=2+3t$. We have $p_1(2)=8$, while the new reading is 4. Thus $d_2=(4-8)/(2\cdot1)=-2$, and</p>
+  $$p_2(t)=2+3t-2t(t-1).$$
+  <p>Expanding gives our earlier polynomial. The first <b>divided difference</b> is the slope between two nodes. For the first two points it is 3, and for the next two it is $-1$. The difference of these slopes divided by the distance between the outer nodes, $(-1-3)/(2-0)=-2$, is the second divided difference. It equals the $d_2$ we just found. In general, the coefficients in the Newton form can be calculated by repeating this process of taking divided differences.</p>
+</details>
+
+<h2 id="accuracy">Does matching the points tell us the error in between?</h2>
+
+<p>We found a polynomial $p_2$ that passes through the three speed readings. But this function also passes through those points.</p>
+
+$$p_2(t)+c\,t(2-t)(t-1)^2.$$
+
+<p>We can choose any real constant $c$. Since the added term vanishes at $t=0,1,2$, the three readings stay exactly the same. At $t=1/2$, the added value is $3c/16$. Large positive values of $c$ make the speed and the area under the graph larger. There is no finite upper bound on the error in the intermediate values or the integral from the table alone. We need information about how smoothly the actual function varies.</p>
+
+<p>If the actual function is itself a polynomial of degree at most $n$, uniqueness guarantees that interpolation recovers it exactly. Taking $n+1$ derivatives of a polynomial of degree at most $n$ gives zero. A bound on the size of the $(n+1)$st derivative of the actual function gives us a way to estimate the error.</p>
+
+<div class="box theorem" id="thm-remainder">
+  <p class="box-label">Theorem · polynomial interpolation error</p>
+  <p>Suppose $f$ has continuous derivatives up to order $n+1$ on $[a,b]$, and $x$ and all $n+1$ distinct nodes lie in this interval. Let $p_n$ be the exact polynomial interpolating $y_i=f(x_i)$. If $x$ differs from the nodes, there is a point $\xi$ between the smallest and largest input among $x$ and the nodes such that</p>
+  $$f(x)-p_n(x)=\frac{f^{(n+1)}(\xi)}{(n+1)!}\prod_{j=0}^n(x-x_j).$$
+  <p>Here $f^{(n+1)}$ means the $(n+1)$st derivative of $f$. If $x$ is a node, the error is zero.</p>
+</div>
+
+<p>The formula contains two factors involving the product of differences from the nodes and a derivative. Even if we do not know where $\xi$ is, given an upper bound $M_{n+1}$ on $|f^{(n+1)}|$ we have</p>
+
+$$
+|f(x)-p_n(x)|\le
+\frac{M_{n+1}}{(n+1)!}
+\left|\prod_{j=0}^n(x-x_j)\right|.
+$$
+
+<p>Estimating the value at $x$ to the left of the leftmost node or to the right of the rightmost node is called <b>extrapolation</b>. The same error formula applies provided we have information about the derivatives over an interval containing all the nodes and the point of interest. The product of the absolute differences from the nodes can grow as we move farther away.</p>
+
+<details class="box proof" id="proof-remainder">
+  <summary>Proof · arrange one more zero</summary>
+  <p>By <a href="052-extrema.html#theorem-rolle">Rolle's Theorem</a>, if a continuous function has equal values at two ends and is differentiable in between, its derivative vanishes somewhere between the ends. Let's apply this fact repeatedly to find the error.</p>
+  <ol>
+    <li><b>Construct a function that vanishes at the nodes and at the point of interest.</b>
+      <p>Let $w(t)=\prod_{j=0}^n(t-x_j)$. This polynomial has degree $n+1$ and leading coefficient 1. Since $x$ differs from the nodes, $w(x)\ne 0$. Define $C$ and $g(t)$ as follows.</p>
+      $$
+      \begin{aligned}
+      C&amp;=\frac{f(x)-p_n(x)}{w(x)},\\
+      g(t)&amp;=f(t)-p_n(t)-Cw(t).
+      \end{aligned}
+      $$
+      <p>We have $g(x_i)=0$, and our choice of $C$ also gives $g(x)=0$. Thus there are $n+2$ distinct zeroes.</p>
+    </li>
+    <li><b>Apply Rolle's Theorem repeatedly.</b> There is a zero of $g'$ between every successive pair of zeroes of $g$, giving at least $n+1$ distinct zeroes. Similarly $g''$ has at least $n$ zeroes. The hypotheses let us continue this argument with each derivative. There is at least one point $\xi$ where $g^{(n+1)}$ vanishes.</li>
+    <li><b>Evaluate the $(n+1)$st derivative there.</b>
+      <p>Since $p_n^{(n+1)}=0$ and $w^{(n+1)}=(n+1)!$, we have</p>
+      $$0=f^{(n+1)}(\xi)-C(n+1)!.$$
+      <p>Thus $C=f^{(n+1)}(\xi)/(n+1)!$. By definition, $f(x)-p_n(x)=Cw(x)$. Substituting the expression for $C$ proves the formula.</p>
+    </li>
+  </ol>
+</details>
+
+<p>Consider the line connecting just two nodes $a,b$. Write $h=b-a$ for the distance between them, and suppose $|f''|\le M_2$. The absolute interpolation error is at most $M_2(x-a)(b-x)/2$. Letting $u=x-a$, we get $(x-a)(b-x)=u(h-u)=h^2/4-(u-h/2)^2$. Thus this product is at most $h^2/4$, so between the two nodes,</p>
+
+$$|f(x)-p_1(x)|\le\frac{M_2h^2}{8}.$$
+
+<p>For a fixed $M_2$, halving the largest gap between points reduces this upper bound on the error of the piecewise linear interpolant to at most one quarter of its old value. When we increase the polynomial degree over the whole interval, the error involves a higher derivative and a product of many factors.</p>
+
+<h2 id="conditioning">How should we represent the same polynomial?</h2>
+
+<p>We saw that we could find the interpolating polynomial by giving each power an unknown coefficient and solving a system of equations. For the three speed readings, substituting $t=0,1,2$ into $a_0+a_1t+a_2t^2$ gives the system</p>
+
+$$
+\begin{pmatrix}
+1&amp;0&amp;0\\
+1&amp;1&amp;1\\
+1&amp;2&amp;4
+\end{pmatrix}
+\begin{pmatrix}a_0\\a_1\\a_2\end{pmatrix}
+=\begin{pmatrix}2\\5\\4\end{pmatrix}.
+$$
+
+<p>In general, if $p_n(x)=a_0+a_1x+\cdots+a_nx^n$, row $i$ of the matrix is $(1,x_i,\ldots,x_i^n)$, with indices starting at zero. A matrix constructed from powers of the nodes is called a <b>Vandermonde matrix</b> $V$. Let the column vector $a$ contain the unknown coefficients and the vector $y$ contain the given values. Then</p>
+
+$$
+\begin{aligned}
+V_{i0}&amp;=1,\\
+V_{ij}&amp;=x_i^j\quad(j=1,\ldots,n),\\
+Va&amp;=y.
+\end{aligned}
+$$
+
+<p>The <a href="#thm-lagrange">interpolation theorem</a> shows that a unique $a$ exists for every $y$. Hence $V$ is invertible. In fact, its determinant is the product of the differences between the nodes.</p>
+
+$$\det V=\prod_{0\le j&lt;i\le n}(x_i-x_j).$$
+
+<details class="box proof" id="proof-vandermonde">
+  <summary>Proof · change the polynomial basis</summary>
+  <p>Instead of each $x^j$, use $b_j(x)=(x-x_0)\cdots(x-x_{j-1})$, with $b_0=1$. The degree of $b_j$ is $j$ and its leading coefficient is 1. Place the coefficients in powers of $x$ of these polynomials in the columns of a matrix $B$. It is upper triangular with every diagonal entry equal to 1, so $\det B=1$.</p>
+  <p>The entry $i,j$ of $VB$ is $b_j(x_i)$. If $i&lt;j$, the product has a vanishing factor $x_i-x_i$. The diagonal entry is $b_i(x_i)=\prod_{j=0}^{i-1}(x_i-x_j)$ (1 when $i=0$). Thus $VB$ is lower triangular. Multiply its diagonal entries and use $\det(VB)=\det V\cdot\det B=\det V$ to obtain the stated formula.</p>
+</details>
+
+<p>A system can be difficult to solve numerically even when its determinant is nonzero. Recall how small changes in the data of a system with a large <a href="087-numerical-methods.html#conditioning">condition number</a> could produce large changes in the solution.</p>
+
+<p>To make the numerical example easy to reproduce, use the <a href="081-singular-values.html#matrix-norm">infinity norm</a> this time. For a vector, this is the largest absolute value of its components, $\|z\|_\infty=\max_i|z_i|$. The corresponding matrix norm is the largest of the sums of absolute values of entries in each row. For instance, at the three nodes $x_0=-1,x_1=0,x_2=1$, the Vandermonde matrix and its inverse are</p>
+
+$$
+\begin{aligned}
+V&amp;=\begin{pmatrix}1&amp;-1&amp;1\\1&amp;0&amp;0\\1&amp;1&amp;1\end{pmatrix},\\
+V^{-1}&amp;=\begin{pmatrix}0&amp;1&amp;0\\-1/2&amp;0&amp;1/2\\1/2&amp;-1&amp;1/2\end{pmatrix}.
+\end{aligned}
+$$
+
+<p>The largest absolute row sums are 3 and 2, respectively. Therefore $\kappa_\infty(V)=\|V\|_\infty\|V^{-1}\|_\infty=6$. Place equally spaced nodes $x_i=-1+2i/n$ in the same interval $[-1,1]$ and perform the calculation for higher degrees. Each column of $V^{-1}$ comes from solving a system with the corresponding coordinate unit vector as the right-hand side. The following table was calculated using exact fractions.</p>
+
+<div class="table-wrap" id="table-condition"><table>
+  <thead><tr><th>Nodes $n+1$</th><th>$\kappa_\infty(V)$</th></tr></thead>
+  <tbody>
+    <tr><td>3</td><td>6</td></tr>
+    <tr><td>5</td><td>$160/3\approx53.33$</td></tr>
+    <tr><td>9</td><td>$32768/5=6553.6$</td></tr>
+  </tbody>
+</table></div>
+
+<p>With $V$ fixed and $y\ne0$, if the data change by $\Delta y$, the change in the exact coefficient solution satisfies the same argument as the <a href="087-numerical-methods.html#thm-condition">relative-error bound from the previous chapter</a>.</p>
+
+$$\frac{\|\Delta a\|_\infty}{\|a\|_\infty}
+\le\kappa_\infty(V)\frac{\|\Delta y\|_\infty}{\|y\|_\infty}.$$
+
+<p>For the last matrix in the table, small changes in certain directions can become greatly amplified in the coefficients of the powers of $x$. Changing the locations of the nodes, the scale of $x$, or the basis in which we express the polynomial can change this condition number.</p>
+
+<h3 id="data-error">How errors in the table reach intermediate values</h3>
+
+<p>We also want to quantify the sensitivity of the interpolated value at a particular $x$. The exact Lagrange formula lets us analyze this directly. With the nodes fixed, let $p_n$ interpolate the original values $y_i$ and $\widetilde p_n$ interpolate the perturbed values $y_i+\delta_i$. The change in the interpolated value is</p>
+
+$$
+\begin{aligned}
+\Delta p_n(x)&amp;=\widetilde p_n(x)-p_n(x)\\
+&amp;=\sum_{i=0}^n\delta_iL_i(x).
+\end{aligned}
+$$
+
+<p>If all $|\delta_i|$ are at most $\varepsilon$, the triangle inequality gives</p>
+
+$$|\Delta p_n(x)|\le \varepsilon\sum_{i=0}^n|L_i(x)|.$$
+
+<p>For a fixed $x$, this bound is attainable. Choose $\delta_i=\varepsilon$ or $-\varepsilon$ to agree with the sign of $L_i(x)$ so that all the nonzero terms add in the same direction. Thus $\sum_i|L_i(x)|$ measures the maximum possible amplification of the absolute errors in the node values at this particular $x$.</p>
+
+<p>For $t=1/2$ in the speed table, the factor is $|3/8|+|3/4|+|-1/8|=5/4$. If the error in each reading is at most 0.05 m/s, the interpolants of the actual node values and of the recorded values can differ at 0.5 seconds by at most 0.0625 m/s. To compare the actual speed with the polynomial interpolating the actual node values, we still need the <a href="#thm-remainder">interpolation error formula</a>.</p>
+
+<details id="barycentric-form">
+  <summary>Numerical evaluation · barycentric formula</summary>
+  <p>We can evaluate the interpolating polynomial without solving a large Vandermonde system. Precompute $w_i=1/\prod_{j\ne i}(x_i-x_j)$, and let $P(x)=\prod_j(x-x_j)$. Away from the nodes, $L_i(x)=P(x)w_i/(x-x_i)$. Dividing the Lagrange formula by $\sum_iL_i(x)=1$ cancels the common factor $P(x)$, giving</p>
+  $$p_n(x)=
+  \frac{\sum_{i=0}^n \frac{w_i y_i}{x-x_i}}
+       {\sum_{i=0}^n \frac{w_i}{x-x_i}}.$$
+  <p>This is the <b>barycentric interpolation formula</b>. When $x=x_i$, return $y_i$ directly. This form is commonly used for numerical evaluation. For the same nodes and values $y_i$, it represents the same polynomial $p_n$ exactly.</p>
+</details>
+
+<h2 id="runge">Sometimes more points make interpolation worse even in exact arithmetic</h2>
+
+<p>Consider a situation with exact data and exact calculations. We know the function below on $[-1,1]$. We take its values at selected nodes, interpolate them, and compare the result with the original function.</p>
+
+$$f(x)=\frac{1}{1+25x^2}.$$
+
+<p>Its graph reaches height 1 at the center and falls toward both ends. First form $p_4$ on the five equally spaced nodes $-1,-1/2,0,1/2,1$. Next halve the spacing to form $p_8$ on nine nodes. All the previous nodes are still present, with four new nodes between them. Will the polynomial be closer to the actual function? Before looking at the figure, make a prediction for a point near an end, such as $x=0.9$.</p>
+
+<figure id="fig-runge">
+  <div class="small-multiples two">
+    <div><p class="cell-title">5 equally spaced nodes</p><div class="plot-host" id="runge-four"></div></div>
+    <div><p class="cell-title">9 equally spaced nodes</p><div class="plot-host" id="runge-eight"></div></div>
+  </div>
+  <figcaption><b>The oscillations near the ends grow with more nodes.</b> The filled dots are the true function values, the dashed curve is $f$, and the solid teal curve is the interpolating polynomial. The two plots use the same ranges on their axes.</figcaption>
+</figure>
+
+<div class="table-wrap" id="table-runge"><table>
+  <thead><tr><th>At $x=0.9$</th><th>Value</th><th>Absolute error</th></tr></thead>
+  <tbody>
+    <tr><td>$f$</td><td>0.04706</td><td>0</td></tr>
+    <tr><td>$p_4$</td><td>−0.28912</td><td>0.33618</td></tr>
+    <tr><td>$p_8$</td><td>−0.96006</td><td>1.00712</td></tr>
+  </tbody>
+</table></div>
+
+<p>Every $x_i,y_i$ in this example and the evaluation point $x$ are rational numbers. The products and sums in the <a href="#thm-lagrange">Lagrange formula</a> were calculated with exact fractions before writing the decimals in the table. Although the error is zero at each node, at this intermediate point it has nearly tripled. The oscillations that can worsen, particularly near the ends of an interval, in high-degree polynomial interpolation at equally spaced nodes are known as the <b>Runge phenomenon</b>.</p>
+
+<aside class="margin-note">In his 1901 paper, Runge started from the observation that even exact measurements leave the intermediate values undetermined. Near the end of the paper, he studied an example of interpolating $1/(1+z^2)$ at equally spaced nodes in $[-5,5]$, where errors near the ends grew with increasing numbers of nodes. Our example rescales the horizontal axis by setting $z=5x$. <a href="https://hat.net.technion.ac.il/files/2021/02/run3.pdf">Runge 1901, pp.224–225, 242–243</a></aside>
+
+<p>The condition number of the Vandermonde system measures the sensitivity of the coefficient solution to changes in the input. Runge's example concerns the accuracy of the exact interpolating polynomial as an approximation to the original function. Other formulas with the same nodes and values give the same polynomial mathematically. We must consider how to select the nodes and what kind of function to use.</p>
+
+<h2 id="chebyshev">Where should we place the nodes?</h2>
+
+<p>In the error formula, the locations of the nodes determine the size of $\prod_j(x-x_j)$. If we can obtain data wherever we like, can we choose those locations to keep this product small throughout the interval?</p>
+
+<p>Take evenly spaced angles $\theta$ and calculate $x=\cos\theta$. As $\theta$ ranges from 0 to $\pi$, $x$ ranges from 1 to $-1$. The magnitude of the derivative $-\sin\theta$ becomes small near 0 and $\pi$. Thus even though the angles are evenly spaced, the gaps between their cosine values shrink near the ends. There is a family of polynomials that fits this idea.</p>
+
+<div class="box definition" id="def-chebyshev">
+  <p class="box-label">Definition · Chebyshev polynomial</p>
+  <p>For $x=\cos\theta$, the function $T_k(x)$ defined by the following relation is called the <b>Chebyshev polynomial</b> of degree $k$ ($0\le\theta\le\pi,\ k=0,1,2,\ldots$).</p>
+  $$T_k(\cos\theta)=\cos(k\theta).$$
+</div>
+
+<p>Why is this a polynomial? The addition formulas in <a href="035-triangle-laws-and-addition-formulas.html#addition">the triangle laws and addition formulas chapter</a> give</p>
+
+$$
+\begin{aligned}
+&amp;\cos((k+1)\theta)+\cos((k-1)\theta)\\
+&amp;\quad=2\cos\theta\cos(k\theta).
+\end{aligned}
+$$
+
+<p>Starting with $T_0(x)=1$, $T_1(x)=x$, we can therefore calculate the polynomials successively by</p>
+
+$$T_{k+1}(x)=2xT_k(x)-T_{k-1}(x)\qquad(k\ge1).$$
+
+<p>For example, $T_2(x)=2x^2-1$. This recurrence gives a polynomial $T_k$ of degree $k$, whose leading coefficient for $k\ge1$ is $2^{k-1}$. Indeed, $2xT_k$ is one degree higher and $T_{k-1}$ cannot change its leading term. The recurrence defines the polynomial for all real $x$ as well.</p>
+
+<p>To select $n+1$ nodes for interpolation, choose the roots of $T_{n+1}$. Solving $\cos((n+1)\theta)=0$ gives the $n+1$ distinct numbers</p>
+
+$$x_i=\cos\frac{(2i+1)\pi}{2(n+1)},\qquad i=0,\ldots,n.$$
+
+<p>These locations, clustering toward both ends, are called <b>Chebyshev nodes</b>. The product of the node factors, with the leading coefficient adjusted to 1, is</p>
+
+$$\prod_{i=0}^n(x-x_i)=2^{-n}T_{n+1}(x).$$
+
+<p>Since $|T_{n+1}(x)|\le1$ on $[-1,1]$, the absolute value of this product never exceeds $2^{-n}$ there. This choice keeps the node product as small as possible in maximum absolute value over the interval.</p>
+
+<details class="box proof" id="proof-chebyshev">
+  <summary>Proof · the roots that minimize the maximum absolute node product</summary>
+  <p>Suppose some other polynomial $Q$ of degree $n+1$ with leading coefficient 1 satisfies $|Q(x)|&lt;2^{-n}$ throughout $[-1,1]$.</p>
+  <ol>
+    <li><p>Substituting $x=\cos(j\pi/(n+1))$ for $j=0,\ldots,n+1$ gives $2^{-n}T_{n+1}(x)=2^{-n}(-1)^j$. At these $n+2$ points, the signs of $D(x)=Q(x)-2^{-n}T_{n+1}(x)$ alternate.</p></li>
+    <li><p>Polynomials are continuous, so $D$ has at least one root between each pair of successive points. This gives $n+1$ distinct roots.</p></li>
+    <li><p>The leading terms of the two polynomials are the same, so $D$ has degree at most $n$. Because $D$ is nonzero at the displayed points, it cannot be the zero polynomial. This contradicts the number of roots. Thus $\max_{[-1,1]}|Q(x)|$ must be at least $2^{-n}$. The product constructed from the Chebyshev roots attains this value.</p></li>
+  </ol>
+</details>
+
+<figure id="fig-chebyshev">
+  <div class="plot-host" id="chebyshev-plot"></div>
+  <figcaption><b>The same number of nodes, in different locations.</b> This plot uses the nine roots of $T_9$ and the same axis ranges as the <a href="#fig-runge">equally spaced example</a>. The dots are more closely packed near the ends. The teal polynomial is much closer to the dashed curve $f$.</figcaption>
+</figure>
+
+<p>On the same Runge function, rebuilding $p_8$ at the nine Chebyshev nodes gives $p_8(0.9)\approx0.00277$. At this point the difference from the actual value 0.04706 has shrunk to about 0.04429. The error formula also involves the size of higher derivatives, which must be considered too.</p>
+
+<p>The nodes we used are the roots of $T_{n+1}$ and lie inside the interval, excluding the endpoints $-1,1$. When the endpoints themselves must be interpolated, another widely used choice is the extrema of $T_n$, where it reaches $1$ or $-1$ (for $n\ge1$).</p>
+
+$$x_i=\cos(i\pi/n),\qquad i=0,\ldots,n.$$
+
+<p>Both methods use evenly spaced angles.</p>
+
+<h2 id="spline">Join smooth pieces of low degree</h2>
+
+<p>Sometimes the measurement times are already fixed, as in the car example. We can use a separate low-degree polynomial between each pair of neighboring nodes.</p>
+
+<p>Line segments match the values at their common endpoint, but may have different slopes there. Let's match the value, first derivative, and second derivative at each junction. A quadratic polynomial has a constant second derivative. Matching this as well as the slopes and heights between quadratic pieces would produce a single quadratic over the whole interval. For a cubic polynomial, the second derivative is linear and can vary within each interval. Let's choose pieces of degree at most 3.</p>
+
+<div class="box definition" id="def-spline">
+  <p class="box-label">Definition · cubic spline interpolation</p>
+  <p>Given $x_0&lt;x_1&lt;\cdots&lt;x_n$ and values $y_i$, construct one function $S$ by putting a polynomial $S_i$ of degree at most 3 on each small interval $[x_i,x_{i+1}]$, with the following conditions.</p>
+  <ul>
+    <li>At every node, $S(x_i)=y_i$. These joining points are called <b>knots</b>.</li>
+    <li>At each interior knot, the values, first derivatives, and second derivatives of both adjacent pieces agree. Thus $S$ and its first two derivatives are continuous across the whole interval (using the derivatives from within the interval at the endpoints).</li>
+  </ul>
+  <p>Interpolating by joining pieces of low-degree polynomials smoothly is called <b>spline interpolation</b>. The function $S$ described here is a <b>cubic spline</b>.</p>
+</div>
+
+<p>With $n$ intervals and four coefficients per piece, we have $4n$ unknowns. Prescribing the two endpoint values of each piece gives $2n$ equations. Matching the two derivatives at the interior knots gives another $2(n-1)$. We need two more conditions. For example, a <b>clamped cubic spline</b> specifies the first derivatives at both outer endpoints. Here we use a <b>natural cubic spline</b>, which sets the second derivatives to zero at both outer endpoints.</p>
+
+<h3 id="natural-example">Two pieces for the speed table</h3>
+
+<p>Place a cubic on each of $[0,1]$ and $[1,2]$. Since the left piece satisfies $S_0(0)=2$ and $S_0''(0)=0$, it has the form $2+at+bt^3$. The initial value 2 is the constant term, and a nonzero $t^2$ term would make the second derivative nonzero at the left endpoint.</p>
+
+<p>For the right piece, measure the distance leftward from $t=2$, using $2-t$ as the variable. This lets us satisfy $S_1(2)=4$ and $S_1''(2)=0$ in the same simple form.</p>
+
+$$
+\begin{aligned}
+S_0(t)&amp;=2+at+bt^3,\\
+S_1(t)&amp;=4+c(2-t)+d(2-t)^3.
+\end{aligned}
+$$
+
+<p>Four numbers remain to be determined, $a,b,c,d$. At $t=1$, both pieces must have the value 5, so</p>
+
+$$a+b=3,\qquad c+d=1.$$
+
+<p>In the right piece, differentiating $2-t$ gives $-1$. Therefore $S_1'(t)=-c-3d(2-t)^2$ and $S_1''(t)=6d(2-t)$. For the left piece, $S_0'(t)=a+3bt^2$ and $S_0''(t)=6bt$. Matching the derivatives at $t=1$ gives</p>
+
+$$a+3b=-c-3d,\qquad 6b=6d.$$
+
+<p>The last equation gives $d=b$, and the value conditions give $a=3-b$, $c=1-b$. Substituting into the slope condition gives $3+2b=-1-2b$, so $b=-1$. The two pieces are therefore</p>
+
+$$
+\begin{aligned}
+S_0(t)&amp;=2+4t-t^3\\
+&amp;\qquad(0\le t\le1),\\
+S_1(t)&amp;=4+2(2-t)-(2-t)^3\\
+&amp;\qquad(1\le t\le2).
+\end{aligned}
+$$
+
+<p>Joining these two pieces gives the function $S$. At $t=1$, both values are 5, both slopes are 1, and both second derivatives are $-6$. At $t=0.5$, we get $S(0.5)=2+2-1/8=3.875$ m/s.</p>
+
+<figure id="fig-spline">
+  <div class="plot-host" id="spline-plot"></div>
+  <figcaption><b>The pieces share a tangent at the knot.</b> The filled dots are the readings and the muted dashed lines are the segments between them. The teal and orange curves are the left and right cubic pieces. They share the tangent indicated by the short dashed line through the middle knot. Their second derivatives also agree at the junction.</figcaption>
+</figure>
+
+<p>We chose the natural boundary conditions ourselves. The actual second derivative of the car's speed at both ends is unknown. Splines give us a way to preserve smoothness. Other boundary conditions may be appropriate for a particular measurement model.</p>
+
+<details class="box proof" id="spline-system">
+  <summary>General calculation and proof · determining a natural cubic spline</summary>
+  <p>With more nodes, a system involving four coefficients per interval quickly grows. We can simplify it by first finding the second derivatives $M_i=S''(x_i)$ at the knots. Write $h_i=x_{i+1}-x_i&gt;0$ for the width of each interval.</p>
+  <ol>
+    <li><b>Construct one piece from its endpoint values and second derivatives.</b>
+      <p>Write $u=(x-x_i)/h_i$, so that $u=0$ at the left endpoint and $u=1$ at the right. Consider the formula</p>
+      $$
+      \begin{aligned}
+      S_i(x)={}&amp;(1-u)y_i+u y_{i+1}\\
+       &amp;+\frac{h_i^2}{6}M_i((1-u)^3-(1-u))\\
+       &amp;+\frac{h_i^2}{6}M_{i+1}(u^3-u).
+      \end{aligned}
+      $$
+      <p>The first two terms form the line segment. The remaining terms vanish at $u=0,1$, preserving both endpoint values. Since $du/dx=1/h_i$, differentiating twice with respect to $x$ gives $S_i''(x)=(1-u)M_i+uM_{i+1}$. This matches the second derivatives at both ends. For any other cubic satisfying these conditions, its second derivative is the linear polynomial through the same two endpoint values, so the second derivatives agree. The difference of the two cubic polynomials then has zero second derivative, hence is a line with value zero at both ends. It is the zero polynomial.</p>
+    </li>
+    <li><b>Match the slopes of neighboring pieces.</b>
+      <p>Differentiate the piece formula once and substitute the endpoints to obtain</p>
+      $$
+      \begin{aligned}
+      S_i'(x_i)&amp;=m_i-\frac{h_i}{6}(2M_i+M_{i+1}),\\
+      S_i'(x_{i+1})&amp;=m_i+\frac{h_i}{6}(M_i+2M_{i+1}),
+      \end{aligned}
+      $$
+      <p>where $m_i=(y_{i+1}-y_i)/h_i$ is the slope of the line segment. Requiring $S_{i-1}'(x_i)=S_i'(x_i)$ and rearranging gives, for each $i=1,\ldots,n-1$,</p>
+      $$
+      \begin{aligned}
+      &amp;h_{i-1}M_{i-1}+2(h_{i-1}+h_i)M_i\\
+      &amp;\qquad+h_iM_{i+1}=6(m_i-m_{i-1}).
+      \end{aligned}
+      $$
+      <p>With the natural conditions $M_0=M_n=0$, only the unknowns $M_1,\ldots,M_{n-1}$ remain. For the three speed readings, $h_0=h_1=1$ and $m_0=3,m_1=-1$, so $4M_1=6(-4)=-24$. Hence $M_1=-6$, as before.</p>
+    </li>
+    <li><b>Show that a unique solution exists.</b>
+      <p>If $n=1$, the two values $M_0=M_1=0$ give a line by the formula for the piece. If $n\ge2$, the coefficient matrix of the system can have nonzero entries only on the diagonal and the diagonals immediately above and below it. This is called a <b>tridiagonal matrix</b>.</p>
+      <p>Suppose there is a nonzero solution when the right-hand sides are all zero. Choose the interior index $k$ where $|M_i|$ is largest. Then $|M_k|&gt;0$, and its row equation implies</p>
+      $$
+      \begin{aligned}
+      &amp;2(h_{k-1}+h_k)|M_k|\\
+      &amp;\quad\le h_{k-1}|M_{k-1}|+h_k|M_{k+1}|\\
+      &amp;\quad\le(h_{k-1}+h_k)|M_k|.
+      \end{aligned}
+      $$
+      <p>This is impossible because $h_{k-1}+h_k&gt;0$. Hence the homogeneous system has only the zero solution, so the square matrix is invertible, and there is a unique solution for every right-hand side. Substituting it into the formula for each piece yields a unique natural cubic spline.</p>
+    </li>
+  </ol>
+</details>
+
+<p>With a spline, the degree of each piece remains fixed as we add more nodes. Applying the <a href="#spline-system">general calculation</a> to the <a href="#fig-runge">nine equally spaced nodes of Runge's function</a> gives $S(0.9)\approx0.04550$, close to $f(0.9)\approx0.04706$.</p>
+
+<figure id="fig-local-runge">
+  <div class="plot-host" id="local-runge"></div>
+  <figcaption><b>Joining low-degree pieces on the same equally spaced nodes.</b> The teal curve is the natural cubic spline. There is one cubic between any two successive nodes, and the second derivatives at the outer endpoints are zero. The dashed curve is Runge's original function.</figcaption>
+</figure>
+
+<p>Keeping each piece at low degree helps avoid high-degree oscillations over the interval. Even a spline can have an unexpected shape. For instance, the <a href="#natural-example">cubic spline for the speed table</a> has slope 1 at $t=1$. Although the next node has the lower value 4, $S(t)$ increases briefly just after 1 second. The smoothness conditions alone provide no guarantee of monotonicity.</p>
+
+<aside class="margin-note">In a 1953 paper, Schoenberg and Whitney explained that Schoenberg had introduced spline curves in 1946 to approximate equally spaced data. The approach makes the smoothness at the junctions into mathematical conditions. <a href="https://homepage.univie.ac.at/irina.shafkulovska/wp-content/uploads/2023/07/EB_splines_SampTA.pdf#page=14">Excerpt from the 1953 paper</a></aside>
+
+<h2 id="quadrature">Once we have a curve, we can integrate it</h2>
+
+<p>We defined the <a href="056-integral.html#def-integral">definite integral</a> as the limit of sums over small widths. When an antiderivative was available, we could calculate it using the <a href="056-integral.html#thm-calculus">Fundamental Theorem of Calculus</a>. This time, the formula for $f$ or its antiderivative may be unknown. But interpolation gives us a polynomial whose formula we know and whose integral is easy to calculate.</p>
+
+<div class="box definition" id="def-integration">
+  <p class="box-label">Definition · numerical integration</p>
+  <p>Approximating a definite integral computationally from the values of a function at selected points is called <b>numerical integration</b>. Many such methods integrate an interpolating polynomial on each part of the interval. A numerical integration formula is also called a <b>quadrature formula</b>.</p>
+</div>
+
+<p>Return to the three speed readings. Connecting successive points with line segments gives a distance estimate as the sum of the areas of two trapezoids. Using the quadratic polynomial through all three points gives an estimate as the area under a parabola.</p>
+
+<figure id="fig-quadrature">
+  <div class="small-multiples two">
+    <div>
+      <p class="cell-title">Under the line segments</p>
+      <svg class="plot" viewBox="0 0 340 205" width="340" height="205" role="img" aria-label="Line segments join the three speed readings. The trapezoidal areas from zero to one second and from one to two seconds are 3.5 and 4.5, giving an estimated distance of 8 meters.">
+        <path class="area fill-warm" d="M45 168 V118 L180 43 V168 Z"/>
+        <path class="area fill-warm" d="M180 168 V43 L315 68 V168 Z"/>
+        <path class="grid" d="M45 118 H315 M45 68 H315 M45 18 H315" fill="none"/>
+        <path class="axis" d="M45 18 V168 H315" fill="none"/>
+        <path class="line warm" d="M45 118 L180 43 L315 68" fill="none"/>
+        <path class="line muted dashed" d="M180 43 V168" fill="none"/>
+        <circle class="dot curve" cx="45" cy="118" r="4"/>
+        <circle class="dot curve" cx="180" cy="43" r="4"/>
+        <circle class="dot curve" cx="315" cy="68" r="4"/>
+        <text class="tick" x="37" y="122" text-anchor="end">2</text>
+        <text class="tick" x="37" y="72" text-anchor="end">4</text>
+        <text class="tick" x="37" y="22" text-anchor="end">6</text>
+        <text class="tick" x="45" y="185" text-anchor="middle">0</text>
+        <text class="tick" x="180" y="185" text-anchor="middle">1</text>
+        <text class="tick" x="315" y="185" text-anchor="middle">2</text>
+        <text class="axis-label" x="52" y="13">v (m/s)</text>
+        <text class="axis-label" x="315" y="201" text-anchor="end">t (s)</text>
+        <text class="label warm" x="113" y="144" text-anchor="middle">3.5</text>
+        <text class="label warm" x="247" y="131" text-anchor="middle">4.5</text>
+      </svg>
+    </div>
+    <div>
+      <p class="cell-title">Under the parabola</p>
+      <svg class="plot" viewBox="0 0 340 205" width="340" height="205" role="img" aria-label="The shaded area under the parabola through the three speed readings represents an estimated distance of 26/3 meters over the first two seconds.">
+        <path class="area fill-accent" d="M45 168 V118 Q180 -7 315 68 V168 Z"/>
+        <path class="grid" d="M45 118 H315 M45 68 H315 M45 18 H315" fill="none"/>
+        <path class="axis" d="M45 18 V168 H315" fill="none"/>
+        <path class="line accent" d="M45 118 Q180 -7 315 68" fill="none"/>
+        <path class="line muted dashed" d="M180 43 V168" fill="none"/>
+        <circle class="dot curve" cx="45" cy="118" r="4"/>
+        <circle class="dot curve" cx="180" cy="43" r="4"/>
+        <circle class="dot curve" cx="315" cy="68" r="4"/>
+        <text class="tick" x="37" y="122" text-anchor="end">2</text>
+        <text class="tick" x="37" y="72" text-anchor="end">4</text>
+        <text class="tick" x="37" y="22" text-anchor="end">6</text>
+        <text class="tick" x="45" y="185" text-anchor="middle">0</text>
+        <text class="tick" x="180" y="185" text-anchor="middle">1</text>
+        <text class="tick" x="315" y="185" text-anchor="middle">2</text>
+        <text class="axis-label" x="52" y="13">v (m/s)</text>
+        <text class="axis-label" x="315" y="201" text-anchor="end">t (s)</text>
+        <text class="label accent" x="240" y="130" text-anchor="middle">26/3</text>
+      </svg>
+    </div>
+  </div>
+  <figcaption><b>Two area estimates from the same readings.</b> Each small interval is 1 second wide. The areas under the two line segments add to 8 m, and the area under the parabola represents a distance of $26/3$ m. The accuracy of the two estimates depends on how close the areas under these models are to the area under the actual speed graph.</figcaption>
+</figure>
+
+<h3 id="trapezoidal">Integrating a line gives the trapezoidal rule</h3>
+
+<p>In general, if the gap from $x_i$ to $x_{i+1}$ is $h_i=x_{i+1}-x_i$ and the endpoint values are $y_i,y_{i+1}$, the integral of the line connecting these points is</p>
+
+$$\frac{h_i}{2}(y_i+y_{i+1}).$$
+
+<p>The formula also holds if the graph lies below the $x$-axis. It calculates the <a href="056-integral.html#signed-area">signed area</a>. Adding this expression over all small intervals gives the <b>trapezoidal rule</b>.</p>
+
+<p>For a positive integer $n$, divide $[a,b]$ into $n$ equal intervals of width $h=(b-a)/n$. Set $x_0=a,x_n=b$, $x_i=a+ih$ for the intermediate nodes, and $y_i=f(x_i)$. Each interior node's value is used once for the trapezoid on either side.</p>
+
+$$T_n=h\left(\frac{y_0}{2}+\sum_{i=1}^{n-1}y_i+\frac{y_n}{2}\right).$$
+
+<p>Here $T_n$ denotes the trapezoidal approximation to the integral. When $n=1$, there are no interior nodes, so the sum $\sum_{i=1}^{n-1}y_i$ is zero by convention and only the two endpoint terms are present. For our speed table, $h=1$ and $n=2$, so $T_2=(2/2)+5+(4/2)=8$ m.</p>
+
+<h3 id="simpson">Integrating a parabola gives Simpson's rule</h3>
+
+<p>Let's integrate the interpolating polynomial of degree at most 2 through three equally spaced nodes. We previously drew the <a href="#fig-basis">three basis graphs</a> for the nodes $0,1,2$. Integrating $L_0(z)=(z-1)(z-2)/2$ gives</p>
+
+$$
+\int_0^2 L_0(z)\,dz
+=\left[\frac{z^3}{6}-\frac{3z^2}{4}+z\right]_0^2=\frac13.
+$$
+
+<p>The graph of $L_2$ is a reflection of $L_0$ across the midpoint, so its integral is also $1/3$. Since the three basis polynomials sum to 1, their integrals sum to 2. Thus the integral of $L_1$ is $2-1/3-1/3=4/3$. We only need to multiply the three speeds by $1/3,4/3,1/3$, respectively, and add.</p>
+
+<p>For general nodes $a,a+h,a+2h$, the substitution $z=(x-a)/h$ gives $z=0,1,2$. Widths in the $x$ direction are $h$ times the corresponding widths in the $z$ direction, so $dx=h\,dz$. Thus the integral of the quadratic interpolating over these two intervals is</p>
+
+$$\frac h3(y_0+4y_1+y_2).$$
+
+<p>This is <b>Simpson's rule</b> for a pair of intervals. Divide $[a,b]$ into $n$ intervals of the same width $h$, then add the contributions of successive pairs. Here $n$ is a positive even integer. Numbering the pairs by $k=0,\ldots,n/2-1$, their three nodes have indices $2k,2k+1,2k+2$.</p>
+
+$$
+\begin{aligned}
+S_n=\frac h3\sum_{k=0}^{n/2-1}\big(&amp;y_{2k}+4y_{2k+1}\\
+&amp;+y_{2k+2}\big).
+\end{aligned}
+$$
+
+<p>Expanding the sum, the weights before multiplying by $h/3$ are 1 at each endpoint, 4 at interior nodes with odd indices, and 2 at interior nodes with even indices. Each node where two pairs meet contributes once to the end of the previous pair and once to the start of the next pair, giving 2. For $n=2$, this reduces to the three-point formula above. For the speed table, $S_2=(2+4\cdot5+4)/3=26/3$ m.</p>
+
+<p>Simpson's rule is exact for polynomials of degree at most 2. Remarkably, it is also exact for cubics. On an interval $[m-h,m+h]$ symmetric about its midpoint, a cubic is a sum of even-power terms (a constant and a multiple of $u^2$) and odd-power terms (multiples of $u,u^3$), in the variable $u=x-m$. The odd-power terms have exact integral zero, and their values at $u=-h,0,h$ weighted by $1,4,1$ also sum to zero. The rule already integrates constants and $u^2$ exactly. Hence it is exact through degree 3.</p>
+
+<div class="box try" id="try-cubic">
+  <p class="box-label">Try it · exact even for a cubic?</p>
+  <p>Integrate $f(x)=x^3+2$ on $[0,2]$ using $n=2$. Compute $T_2$ and $S_2$. Which agrees with the actual integral?</p>
+  <details>
+    <summary>Answer</summary>
+    <p>The three values are $2,3,10$. We have $T_2=1+3+5=9$ and $S_2=(2+12+10)/3=8$. The actual integral is $[x^4/4+2x]_0^2=8$, so Simpson's rule is exact.</p>
+  </details>
+</div>
+
+<h2 id="quadrature-error">How small should the widths be?</h2>
+
+<p>We can calculate integral estimates using line segments and parabolic arcs. Suppose for the moment that the values $f(x_i)$ and the calculations are exact. How close is each estimate to the actual integral?</p>
+
+<div class="box theorem" id="thm-quadrature-error">
+  <p class="box-label">Theorem · error bounds for equally spaced numerical integration</p>
+  <p>Let $I=\int_a^b f(x)\,dx$ and $h=(b-a)/n$, with $a&lt;b$ and $n$ a positive integer.</p>
+  <ul>
+    <li>If $f$ has continuous derivatives through order 2 on $[a,b]$ and $|f''|\le M_2$, then<br>
+      $$|I-T_n|\le\frac{b-a}{12}M_2 h^2.$$</li>
+    <li>If $f$ has continuous derivatives through order 4 on $[a,b]$, $|f^{(4)}|\le M_4$, and $n$ is a positive even integer, then<br>
+      $$|I-S_n|\le\frac{b-a}{180}M_4 h^4.$$</li>
+  </ul>
+  <p>These bounds limit the errors of the rules when the node values and the calculations are exact.</p>
+</div>
+
+<details class="box proof" id="proof-trapezoid-error">
+  <summary>Proof · integrate the error in the line segment</summary>
+  <p>Consider an interval $[r,r+h]$ of width $h$. Apply the <a href="#thm-remainder">interpolation remainder formula</a> with $n=1$. The difference between the linear polynomial $p$ and $f$ has absolute value at most $M_2(x-r)(r+h-x)/2$.</p>
+  <p>Integrating this upper bound gives a bound for the error in the integral over one interval. With $u=x-r$,</p>
+  $$
+  \frac{M_2}{2}\int_0^h u(h-u)\,du=\frac{M_2h^3}{12}.
+  $$
+  <p>There are $n$ such intervals, so the total absolute error is at most $nM_2h^3/12$. Substituting $nh=b-a$ proves the stated result.</p>
+</details>
+
+<details class="box proof" id="proof-simpson-error">
+  <summary>Proof · why the fourth derivative appears</summary>
+  <p>Suppose we first construct the interpolating polynomial $p$ of degree at most 2 on one pair of intervals $[m-h,m+h]$. Let's use the fact that Simpson's rule is exact for cubics as well.</p>
+  <ol>
+    <li><b>Construct a cubic that matches the middle slope too.</b>
+      <p>Write $u=x-m$ and set</p>
+      $$q(x)=p(x)+c\,u(u^2-h^2).$$
+      <p>The added term vanishes at the three nodes and has derivative $-ch^2$ at $m$. Choosing $c=(p'(m)-f'(m))/h^2$ ensures that $q'(m)=f'(m)$. The polynomial $q$ has degree at most 3. Since $q$ and $f$ have the same values at the three nodes, the value calculated by Simpson's rule for this pair of intervals is the exact integral of $q$.</p>
+    </li>
+    <li><b>Express the error in terms of the fourth derivative.</b>
+      <p>The polynomial $W(x)=u^2(u^2-h^2)$ vanishes at the outer endpoints, and both its value and first derivative vanish at the midpoint. Choose any $x$ in $[m-h,m+h]$ other than the three nodes and define $C=(f(x)-q(x))/W(x)$. Let $g(t)=f(t)-q(t)-CW(t)$. We have $g=0$ at four distinct points and $g'(m)=0$. By Rolle's Theorem, $g'$ has at least three distinct zeroes between successive zeroes of $g$, as well as the zero at $m$. Applying the theorem three more times gives a point $\xi$ in the interval where $g^{(4)}(\xi)=0$.</p>
+      <p>Here $q^{(4)}=0$. The leading term of $W$ is $x^4$, so $W^{(4)}=4!$. Thus $C=f^{(4)}(\xi)/4!$, which gives</p>
+      $$|f(x)-q(x)|\le\frac{M_4}{24}u^2(h^2-u^2).$$
+      <p>Both sides vanish at the three nodes too, so the inequality holds throughout the pair of intervals.</p>
+    </li>
+    <li><b>Add the error bounds for all the pairs.</b>
+      <p>The error for one pair of intervals is the integral of $f-q$. By the triangle inequality for integrals and the substitution $u=x-m$,</p>
+      $$
+      \begin{aligned}
+      &amp;\left|\int_{m-h}^{m+h}(f-q)\,dx\right|\\
+      &amp;\quad\le\int_{m-h}^{m+h}|f-q|\,dx\\
+      &amp;\quad\le\frac{M_4}{24}\int_{-h}^h u^2(h^2-u^2)\,du\\
+      &amp;\quad=\frac{M_4h^5}{90}.
+      \end{aligned}
+      $$
+      <p>There are $n/2$ pairs. The total absolute error is at most $nM_4h^5/180=(b-a)M_4h^4/180$.</p>
+    </li>
+  </ol>
+</details>
+
+<p>For the same smooth function over the same interval, doubling $n$ halves $h$. The upper bound on the trapezoidal error shrinks by a factor of 4, and the upper bound on the Simpson error by a factor of 16. The rate at which the actual error shrinks depends on the function. These bounds let us choose a suitable $n$ in advance for a desired accuracy.</p>
+
+<h2 id="say">What we can now say</h2>
+
+<h3 id="gaussian">Choose the number of decimal places before integrating</h3>
+
+<p>The function $f(x)=e^{-x^2}$ is a familiar example whose antiderivative cannot be expressed using elementary functions alone. Its definite integral can be <a href="069-power-series.html#gaussian-approximation">approximated directly by a Taylor series</a>, or computed from node values using the formulas in this chapter. Let's find the following integral rounded to six decimal places.</p>
+
+$$I=\int_0^{1/2}e^{-x^2}\,dx.$$
+
+<p>Calculating the derivatives required for the error bounds gives</p>
+
+$$
+\begin{aligned}
+f''(x)&amp;=(4x^2-2)e^{-x^2},\\
+f^{(4)}(x)&amp;=(16x^4-48x^2+12)e^{-x^2}.
+\end{aligned}
+$$
+
+<p>On $[0,1/2]$, $0&lt;e^{-x^2}\le1$, and $4x^2-2$ lies between $-2$ and $-1$. Hence we can use $M_2=2$. Substituting $z=x^2$, the derivative $32z-48$ of $16z^2-48z+12$ is negative over $0\le z\le1/4$, so the polynomial decreases from 12 to 1. Hence we can use $M_4=12$.</p>
+
+<p>On this interval $h=1/(2n)$. Substituting $b-a=1/2$, $M_2=2$, and $M_4=12$ into the respective error bounds and simplifying gives</p>
+
+$$|I-T_n|\le\frac{1}{48n^2},\qquad
+|I-S_n|\le\frac{1}{480n^4}.$$
+
+<div class="table-wrap" id="table-gaussian"><table>
+  <thead><tr><th>$n$</th><th>$T_n$</th><th>$S_n$</th></tr></thead>
+  <tbody>
+    <tr><td>4</td><td>0.460266</td><td>0.461286</td></tr>
+    <tr><td>8</td><td>0.461027</td><td>0.461281</td></tr>
+    <tr><td>16</td><td>0.461218</td><td>0.461281</td></tr>
+  </tbody>
+</table></div>
+
+<p>The <a href="#table-gaussian">table</a> displays the estimates rounded to six decimal places. Let's choose $n$ so that the error bound is smaller than half of one unit in the sixth decimal place, that is, half of $10^{-6}$. For Simpson's rule with $n=8$, the bound is about $5.0863\cdot10^{-7}$, slightly larger than $5\cdot10^{-7}$. Doubling $n$ to 16 decreases the bound to about $3.179\cdot10^{-8}$.</p>
+
+<p>To certify the six-place rounding, we must check that an entire interval containing the actual $I$ rounds to the same number. Choose $n=16$, so $h=1/32$. Evaluating $f(x_i)$ at $x_i=i/32$ ($i=0,\ldots,16$) and using Simpson's rule gives $S_{16}\approx0.461281027064$. At this $n$, the bound $1/(480\cdot16^4)$ is less than $3.18\cdot10^{-8}$.</p>
+
+<p>We also need to account for errors in the calculations. For $0\le z\le1/4$, the terms numbered 0 through 10 of the <a href="067-taylor-series.html#standard-series">Taylor series of the exponential</a>, $e^{-z}=\sum_{k=0}^{\infty}(-z)^k/k!$, can be summed as exact fractions. The terms in this <a href="065-infinite-series.html#alternating">alternating series</a> decrease in magnitude, so the difference between the true $f(x_i)$ and this finite sum is bounded by the magnitude of the next term, $(1/4)^{11}/11!&lt;6\cdot10^{-15}$. The weights in Simpson's rule are positive and sum to the interval length $1/2$. Therefore the error introduced in the integral estimate by these approximations is less than $3\cdot10^{-15}$.</p>
+
+<p>The displayed approximation has been checked this way. Accounting also for reporting it to twelve decimal places and rounding the bounds outward with room to spare gives</p>
+
+$$0.46128099&lt; I &lt;0.46128107.$$
+
+<p>Every value in this interval rounds to 0.461281 at six decimal places. We have certified the requested decimal places using bounds for the integral error and the calculation error.</p>
+
+<h3 id="answer-speed">What the speed readings can guarantee</h3>
+
+<p>To assess the interpolated speed 4 m/s and the distance estimate $26/3$ m from the <a href="#problem">opening question</a>, we need further information. Suppose we independently know that each reading has an error of at most 0.05 m/s, and that the speed $v$ has continuous derivatives through order 4 on $[0,2]$, with $|v^{(3)}|\le2$ and $|v^{(4)}|\le9$. Here we use the numerical time and speed values in the original units.</p>
+
+<p>The polynomial $p_2$ constructed earlier interpolates the recorded values $y_i$. Let $p_2^*$ interpolate the actual node values $v(x_i)$, with $x_0=0,x_1=1,x_2=2$. The recording errors are $\delta_i=y_i-v(x_i)$. The error $|v(0.5)-p_2^*(0.5)|$ of quadratic interpolation of the actual node values is at most</p>
+
+$$\frac{2}{3!}|(0.5-0)(0.5-1)(0.5-2)|=\frac18.$$
+
+<p>From the <a href="#data-error">way errors in the readings propagate</a>, we know that $|p_2^*(0.5)-p_2(0.5)|$ is at most 0.0625 m/s. Combine the two errors by the triangle inequality.</p>
+
+$$
+\begin{aligned}
+&amp;|v(0.5)-p_2(0.5)|\\
+&amp;\quad\le|v(0.5)-p_2^*(0.5)|\\
+&amp;\qquad+|p_2^*(0.5)-p_2(0.5)|\\
+&amp;\quad\le0.125+0.0625=0.1875.
+\end{aligned}
+$$
+
+<p>Thus the estimate of the speed at 0.5 seconds from the recorded readings differs from the actual speed by at most 0.1875 m/s.</p>
+
+<p>For the distance estimate $S_2=26/3$, the magnitude of the change due to the errors $\delta_0,\delta_1,\delta_2$ in the three readings is bounded by</p>
+
+$$\left|\frac{\delta_0+4\delta_1+\delta_2}{3}\right|
+\le\frac{6\cdot0.05}{3}=0.1\ \text{m}.$$
+
+<p>Even with the true speed values, the error of Simpson's rule is bounded by $2\cdot9\cdot1^4/180=0.1$ m. Therefore, under the stated assumptions, the distance estimate $26/3$ computed in exact arithmetic differs from the actual distance by at most 0.2 m. This conclusion connects the way measurement errors propagate with the mathematical properties of interpolation and numerical integration. Given only the table, the assumptions about the derivatives would still need to be justified.</p>
+
+<h2 id="uses">Where this language is used</h2>
+
+<div class="box uses" id="applications">
+  <p class="box-label">Fields that use these ideas</p>
+  <ul>
+    <li><b>Space navigation.</b> The SPK data types 8 and 9 in NASA/JPL's SPICE system select position and velocity records near a requested time and use Lagrange interpolation to calculate the intermediate value of each component. <a href="https://pds.nasa.gov/data/go-j-hic-3-rdr-survey-countrate-v1.0/gomw_5001/document/spice/spk.pdf#page=45">SPK Required Reading</a></li>
+    <li><b>Image resizing.</b> A continuous spline representation of pixel values lets us sample an image at a new spacing. Researchers have also used spline methods to reduce information loss when reducing image size. <a href="https://bigwww.epfl.ch/publications/unser9504.html">Unser, Aldroubi, and Eden, 1995</a></li>
+    <li><b>River measurements.</b> The US Geological Survey's standards for processing surface-water data include computing the daily time-weighted mean discharge by trapezoidal integration of the measurements and dividing by the length of the day. <a href="https://water.usgs.gov/osw/pubs/WRIR01-4044.pdf#page=77">USGS report, §9.2.1</a></li>
+    <li><b>Learning on graphs.</b> We can also apply polynomials to matrices such as the graph Laplacian in <a href="082-principal-components.html#laplacian">principal component analysis</a>. One model for <a href="360-graph-neural-networks.html">graph neural networks</a> rescales the graph Laplacian so its eigenvalues lie in $[-1,1]$ and applies a sum of Chebyshev polynomials to the resulting matrix. It learns the coefficients for the desired spectral filter and uses the recurrence to evaluate the polynomial approximation by successive matrix-vector multiplications. <a href="https://proceedings.neurips.cc/paper_files/paper/2016/file/04df4d434d481c5bb723be1b6df1ee65-Paper.pdf#page=3">Defferrard, Bresson, and Vandergheynst, 2016</a></li>
+  </ul>
+</div>
+
+<h2 id="pitfalls">Points that can be confusing</h2>
+
+<ul>
+  <li>The conditions for interpolation specify agreement at the nodes. Agreement between the nodes depends on the actual function. Recall the <a href="#accuracy">different curves that fit the same table</a>.</li>
+  <li>The degree bound of $n$ ensures uniqueness for $n+1$ distinct nodes. If two identical inputs are assigned different values $y_i$, a function cannot satisfy both conditions.</li>
+  <li>The condition number of the Vandermonde matrix, the sensitivity of interpolated values to data changes, and the error of interpolation itself measure three different quantities. Keep track of <a href="#conditioning">errors in power coefficients</a>, <a href="#data-error">changes at a particular point</a>, and <a href="#runge">oscillations of the exact interpolant</a>.</li>
+  <li>The trapezoidal rule works for every positive integer $n$. The composite Simpson's rule we derived uses a positive even number $n$ of equally wide intervals. The error formulas hold under their stated assumptions about the derivatives.</li>
+</ul>
+
+<h2 id="open">Questions that remain</h2>
+
+<ul>
+  <li>If there is considerable noise in the readings, a fitting criterion that captures the overall trend of the data becomes useful. The idea of <a href="077-orthogonality.html#least-squares">least squares</a> develops further in <a href="144-regression.html">regression</a> and <a href="247-nonparametric-regression.html">nonparametric estimation</a>.</li>
+  <li>We can use values at given nodes to estimate derivatives as well as integrals. The problem of turning equations for continuously changing quantities into equations involving differences of grid point values leads to the <a href="116-finite-differences.html">finite difference method</a>.</li>
+  <li>Runge's example raises a question about whether a sequence of polynomials that match their nodes approaches the actual function over an entire interval. We develop a mathematical way to express closeness of functions in <a href="194-uniform-convergence.html">uniform convergence</a>.</li>
+</ul>
+
+<h2 id="recap">Looking back</h2>
+
+<div class="box recap" id="summary">
+  <p class="box-label">Takeaways</p>
+  <ul>
+    <li>There is a unique polynomial of degree at most $n$ that matches the given values at $n+1$ distinct nodes. The zeroes and ones of the Lagrange basis polynomials provide the building blocks.</li>
+    <li>The node locations and the properties of the actual function affect interpolation error. High-degree interpolation at equally spaced nodes can produce Runge oscillations even with exact calculations. Chebyshev nodes and low-degree spline pieces provide ways to improve the approximating curve.</li>
+    <li>A cubic spline joins polynomial pieces with matching values, first derivatives, and second derivatives. Adding natural boundary conditions gives a unique interpolating spline with zero second derivatives at the endpoints.</li>
+    <li>The trapezoidal rule and Simpson's rule come from integrating linear and quadratic pieces, respectively. Bounds on derivatives give integral error bounds proportional to the second and fourth powers of the width $h$.</li>
+  </ul>
+</div>
+
+<h3 id="questions">Check your understanding</h3>
+
+<div class="box try" id="check-formula">
+  <p class="box-label">1. Combining heights</p>
+  <p>Interpolate the values 1, 2, 5 at $x=0,1,2$ by a polynomial of degree at most 2. What is the estimate at $x=1/2$? Are we certain that this polynomial is the actual function?</p>
+  <details>
+    <summary>Hint and answer</summary>
+    <p>Use the <a href="#lagrange">Lagrange basis for the same nodes</a>. The estimate is $(3/8)\cdot1+(3/4)\cdot2+(-1/8)\cdot5=5/4$. The unique polynomial of degree at most 2 specified by these three values is $1+x^2$. The actual function could include an additional term $cx(x-1)(x-2)$.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-error">
+  <p class="box-label">2. Identify a source of error</p>
+  <p>One program produces the polynomial $p_8$ interpolating the exact values of Runge's function at nine equally spaced nodes. Another program calculates the interpolant for the same nodes with higher precision. Will the large oscillations near the ends necessarily disappear? What method might you consider if you could choose new locations for nine nodes?</p>
+  <details>
+    <summary>Hint and answer</summary>
+    <p>By <a href="#thm-lagrange">uniqueness of polynomial interpolation</a>, both programs are trying to produce the same mathematical polynomial $p_8$. The oscillations near the ends occur even in exact arithmetic. If we can obtain values at new nodes, we can consider another distribution, such as <a href="#chebyshev">Chebyshev nodes</a>. Splines are one option when the node locations are fixed.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-spline">
+  <p class="box-label">3. Three conditions for joining pieces</p>
+  <p>The right piece of the natural spline for the speed readings is $4+2(2-t)-(2-t)^3$. The left piece is $2+4t-t^3$. Compare the values and first two derivatives of the pieces at $t=1$. Also verify the conditions at the outer endpoints.</p>
+  <details>
+    <summary>Hint and answer</summary>
+    <p>As in the <a href="#natural-example">calculation of the two pieces</a>, the chain rule introduces a factor of $-1$ when differentiating $2-t$. The values at the junction are 5, the first derivatives are 1, and the second derivatives are $-6$. Also $S_0''(0)=0$, $S_1''(2)=0$, verifying the natural boundary conditions.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-integration">
+  <p class="box-label">4. Choose the number of intervals from a desired accuracy</p>
+  <p>Approximate the integral of $f(x)=x^4$ over $[0,2]$ using Simpson's rule. Assuming exact arithmetic, what is the smallest positive even $n$ that guarantees an <a href="#thm-quadrature-error">upper bound on the error</a> of at most 0.01?</p>
+  <details>
+    <summary>Hint and answer</summary>
+    <p>We have $f^{(4)}=24$ and $h=2/n$. Thus the upper bound is $2\cdot24(2/n)^4/180=64/(15n^4)$. At $n=4$ this is $1/60\approx0.01667$, and at $n=6$ it is about 0.00329. Since the bound decreases as $n$ increases, the smallest positive even $n$ that meets it is 6.</p>
+  </details>
+</div>
+<!-- BODY:END -->
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  if (!window.Plot) return;
+
+  var make = function (id, opts, draw) {
+    return Plot.create(document.getElementById(id), opts, draw);
+  };
+  var basis = [
+    function (t) { return (t - 1) * (t - 2) / 2; },
+    function (t) { return t * (2 - t); },
+    function (t) { return t * (t - 1) / 2; }
+  ];
+  var times = [0, 1, 2];
+  var speeds = [2, 5, 4];
+  var quadratic = function (t) { return 2 + 5 * t - 2 * t * t; };
+  function drawSpeedNodes(fig) {
+    times.forEach(function (t, i) { fig.point([t, speeds[i]], { cls: 'curve' }); });
+  }
+  function speedAxes(label) {
+    return {
+      x: [0, 2], y: [0, 6], xTicks: [0, .5, 1, 1.5, 2], yTicks: [2, 4, 6],
+      xLabel: 't (s)', yLabel: 'v (m/s)', maxWidth: 460, aspect: .72,
+      pad: { l: 38, r: 18, t: 23, b: 40 }, label: label
+    };
+  }
+  make('data-plot', speedAxes('Comparison of three speed readings, piecewise linear interpolation, and quadratic interpolation'), function (fig) {
+    fig.line([0, 2], [1, 5], { cls: 'warm dashed' });
+    fig.line([1, 5], [2, 4], { cls: 'warm dashed' });
+    fig.curve(quadratic, { cls: 'accent' });
+    fig.line([.5, 0], [.5, 4], { cls: 'muted dashed' });
+    drawSpeedNodes(fig);
+  });
+
+  document.querySelectorAll('[data-basis]').forEach(function (host) {
+    var i = Number(host.dataset.basis);
+    Plot.create(host, {
+      x: [0, 2], y: [-.30, 1.18], xTicks: [0, 1, 2], yTicks: [1],
+      xLabel: 't', aspect: .72, pad: { l: 34, r: 18, t: 17, b: 32 },
+      label: 'L' + i + ' graph, value 1 at t=' + i + ' and zero at the other two nodes'
+    }, function (fig) {
+      fig.curve(basis[i], { cls: 'accent' });
+      times.forEach(function (t) {
+        fig.point([t, basis[i](t)], { cls: t === i ? 'accent' : 'curve' });
+      });
+    });
+  });
+
+  function runge(x) { return 1 / (1 + 25 * x * x); }
+  function equalNodes(n) {
+    return Array.from({ length: n + 1 }, function (_, i) { return -1 + 2 * i / n; });
+  }
+  function chebyshevNodes(n) {
+    return Array.from({ length: n + 1 }, function (_, i) {
+      return Math.cos((2 * i + 1) * Math.PI / (2 * (n + 1)));
+    }).reverse();
+  }
+  function interpolant(nodes) {
+    var values = nodes.map(runge);
+    return function (x) {
+      return nodes.reduce(function (sum, xi, i) {
+        var weight = nodes.reduce(function (prod, xj, j) {
+          return j === i ? prod : prod * (x - xj) / (xi - xj);
+        }, 1);
+        return sum + values[i] * weight;
+      }, 0);
+    };
+  }
+  function rungeAxes(label) {
+    return {
+      x: [-1, 1], y: [-1.12, 1.18], xTicks: [-1, -.5, .5, 1], yTicks: [-1, 0, 1],
+      xLabel: 'x', maxWidth: 460, aspect: .76,
+      pad: { l: 22, r: 22, t: 15, b: 30 }, label: label
+    };
+  }
+  function drawRunge(id, nodes, poly, label) {
+    make(id, rungeAxes(label), function (fig) {
+      fig.curve(runge, { cls: 'curve dashed' });
+      fig.curve(poly, { cls: 'accent' });
+      nodes.forEach(function (x) { fig.point([x, runge(x)], { cls: 'curve', r: 3.5 }); });
+    });
+  }
+
+  var five = equalNodes(4), nine = equalNodes(8), cheb = chebyshevNodes(8);
+  drawRunge('runge-four', five, interpolant(five), 'Runge function with 5 equally spaced nodes and degree-at-most-4 interpolant, oscillations below zero near both ends');
+  drawRunge('runge-eight', nine, interpolant(nine), 'Runge function with 9 equally spaced nodes and degree-at-most-8 interpolant, larger oscillations below zero near both ends');
+  drawRunge('chebyshev-plot', cheb, interpolant(cheb), 'Runge function with 9 Chebyshev roots and degree-at-most-8 interpolant, with nodes clustering near the ends');
+
+  var left = function (t) { return 2 + 4 * t - t * t * t; };
+  var right = function (t) { var u = 2 - t; return 4 + 2 * u - u * u * u; };
+  make('spline-plot', speedAxes('Two cubic spline pieces with matching values, first derivatives, and second derivatives at the middle knot'), function (fig) {
+    fig.line([0, 2], [1, 5], { cls: 'muted dashed' });
+    fig.line([1, 5], [2, 4], { cls: 'muted dashed' });
+    fig.curve(left, { from: 0, to: 1, cls: 'accent' });
+    fig.curve(right, { from: 1, to: 2, cls: 'warm' });
+    fig.line([.75, 4.75], [1.25, 5.25], { cls: 'curve dashed' });
+    drawSpeedNodes(fig);
+  });
+
+  // Natural cubic spline: solve the tridiagonal equations in #spline-system.
+  function naturalSpline(nodes) {
+    var n = nodes.length - 1;
+    var y = nodes.map(runge);
+    var h = nodes.slice(1).map(function (x, i) { return x - nodes[i]; });
+    var diag = [], upper = [], rhs = [];
+    for (var i = 1; i < n; i++) {
+      diag.push(2 * (h[i - 1] + h[i]));
+      upper.push(h[i]);
+      rhs.push(6 * ((y[i + 1] - y[i]) / h[i] - (y[i] - y[i - 1]) / h[i - 1]));
+    }
+    for (var j = 1; j < n - 1; j++) {
+      var mult = h[j] / diag[j - 1];
+      diag[j] -= mult * upper[j - 1];
+      rhs[j] -= mult * rhs[j - 1];
+    }
+    var second = Array(n + 1).fill(0);
+    for (var k = n - 2; k >= 0; k--) {
+      second[k + 1] = (rhs[k] - upper[k] * second[k + 2]) / diag[k];
+    }
+    return function (x) {
+      var i = Math.min(n - 1, Math.max(0, nodes.findIndex(function (node) { return node > x; }) - 1));
+      if (x >= nodes[n]) i = n - 1;
+      var u = (x - nodes[i]) / h[i], v = 1 - u;
+      return v * y[i] + u * y[i + 1] + h[i] * h[i] / 6 *
+        (second[i] * (v * v * v - v) + second[i + 1] * (u * u * u - u));
+    };
+  }
+  drawRunge('local-runge', nine, naturalSpline(nine), 'Natural cubic spline through the same 9 equally spaced nodes of Runge’s function');
+});
+</script>
+
+</article>
+</main>
+</body>
+</html>

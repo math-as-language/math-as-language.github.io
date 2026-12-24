@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Principal component analysis: the directions in which data spread most · Math as Language</title>
+<meta name="book:kind" content="chapter">
+<meta name="book:status" content="review">
+<meta name="book:summary" content="Can we keep only a few directions of data with hundreds of variables while losing little information? How can a matrix reveal the groups in a network such as friendships?">
+<link rel="stylesheet" href="../../assets/css/book.css">
+<script src="../../assets/js/book.js"></script>
+<meta name="description" content="Can we keep only a few directions of data with hundreds of variables while losing little information? How can a matrix reveal the groups in a network such as friendships?">
+<link rel="canonical" href="https://math-as-language.github.io/en/chapters/082-principal-components.html">
+<link rel="alternate" hreflang="ko" href="https://math-as-language.github.io/chapters/082-principal-components.html">
+<link rel="alternate" hreflang="en" href="https://math-as-language.github.io/en/chapters/082-principal-components.html">
+<link rel="alternate" hreflang="x-default" href="https://math-as-language.github.io/chapters/082-principal-components.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Math as Language">
+<meta property="og:title" content="Principal component analysis: the directions in which data spread most">
+<meta property="og:description" content="Can we keep only a few directions of data with hundreds of variables while losing little information? How can a matrix reveal the groups in a network such as friendships?">
+<meta property="og:url" content="https://math-as-language.github.io/en/chapters/082-principal-components.html">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://math-as-language.github.io/assets/preview-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Math as Language: Math from middle school through graduate school, explored slowly, the way you read a book">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../assets/icon.svg" type="image/svg+xml">
+<meta name="search-data" content="data/search.json">
+</head>
+<body>
+<main class="page">
+<article class="chapter">
+
+<header class="chapter-head">
+  <h1>Principal component analysis: the directions in which data spread most</h1>
+  <p class="lead">Can we keep only a few directions of data with hundreds of variables while losing little information? How can a matrix reveal the groups in a network such as friendships?</p>
+</header>
+
+<!-- BODY:START -->
+<h2 id="problem">One change that two sensors can reveal</h2>
+
+<p>Suppose two temperature sensors, A and B, are placed at different locations in a room and read simultaneously on four occasions. We'll use the following made-up readings. Both sensors measure in degrees Celsius.</p>
+
+<div class="table-wrap">
+  <table>
+    <thead><tr><th scope="col">Observation</th><th scope="col">Sensor A</th><th scope="col">Sensor B</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">1</th><td>17</td><td>19</td></tr>
+      <tr><th scope="row">2</th><td>19</td><td>17</td></tr>
+      <tr><th scope="row">3</th><td>21</td><td>23</td></tr>
+      <tr><th scope="row">4</th><td>23</td><td>21</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<p>The two sensors tend to read low together or high together. We can see a <a href="022-correlation.html#scatter">correlation</a> between the two variables. With hundreds of sensors, recording all the measurements on a single occasion would take hundreds of numbers. When many sensors vary in much the same way, could we capture that shared variation in just a few numbers?</p>
+
+<p class="question">Let's try keeping one number per observation and using it to recover the original pair of readings. Along which axis should we read a coordinate to get the best approximation?</p>
+
+<h3 id="center">Moving the mean to the origin</h3>
+
+<p>Both sensors have a mean reading of 20. Subtract these means from the observations to get the four points $(-3,-1),(-1,-3),(1,3),(3,1)$. We can store the mean temperatures separately and describe each observation by its deviations from them. Subtracting the means is called <b>centering</b>.</p>
+
+<figure id="fig-center">
+  <svg class="plot" viewBox="0 0 348 182" width="348" height="182" role="img" aria-label="The raw readings (17,19), (19,17), (21,23), (23,21) shifted by subtracting the mean 20 from both coordinates. The two plots have the same scale.">
+    <text class="label" x="92" y="16" text-anchor="middle">Raw data</text>
+    <text class="label" x="260" y="16" text-anchor="middle">Centered</text>
+    <path class="axis" d="M28 26 V154 H156 M196 90 H324 M260 26 V154" fill="none"/>
+    <path class="line muted dashed" d="M28 90 H156 M92 26 V154" fill="none"/>
+    <g class="tick">
+      <text x="28" y="171" text-anchor="middle">16</text><text x="92" y="171" text-anchor="middle">20</text><text x="156" y="171" text-anchor="middle">24</text>
+      <text x="23" y="158" text-anchor="end">16</text><text x="23" y="94" text-anchor="end">20</text><text x="23" y="30" text-anchor="end">24</text>
+      <text x="196" y="106" text-anchor="middle">−4</text><text x="324" y="106" text-anchor="middle">4</text>
+      <text x="253" y="30" text-anchor="end">4</text><text x="253" y="158" text-anchor="end">−4</text><text x="250" y="106" text-anchor="end">0</text>
+    </g>
+    <circle class="dot hollow" cx="92" cy="90" r="3.5"/><circle class="dot hollow" cx="260" cy="90" r="3.5"/>
+    <g class="dot accent">
+      <circle cx="44" cy="106" r="5"/><circle cx="76" cy="138" r="5"/><circle cx="108" cy="42" r="5"/><circle cx="140" cy="74" r="5"/>
+      <circle cx="212" cy="106" r="5"/><circle cx="244" cy="138" r="5"/><circle cx="276" cy="42" r="5"/><circle cx="308" cy="74" r="5"/>
+    </g>
+  </svg>
+  <figcaption><b>Move the center, keeping the shape.</b> In both plots the horizontal coordinate is sensor A and the vertical coordinate is sensor B, with the same scale. The open point at $(20,20)$ on the left moves to the origin on the right. Distances between the points stay the same.</figcaption>
+</figure>
+
+<p>Recall that the <a href="021-data-summary.html#variance">variance</a> of a set of numbers is the mean squared deviation from their mean. Sensor A has variance $(9+1+1+9)/4=5$, and so does sensor B. The sum of their variances is 10. If we kept sensor A's reading and used 20 as our estimate for sensor B every time, the variance of B, which is 5, would be our mean squared reconstruction error.</p>
+
+<div class="box try" id="try-direction">
+  <p class="box-label">Try it</p>
+  <p>Write $a,b$ for the two sensors' deviations. Let's try a combination that gives them equal weight. Multiplying all coefficients by a common factor scales the variance by the square of that factor, so for a fair comparison use coefficient vectors of unit length. Both $a$ and the equally weighted $(a+b)/\sqrt2$ have coefficient vectors of length 1. Calculate the four values in each case. Which set has the larger variance?</p>
+  <details>
+    <summary>Show answer</summary>
+    <p>The first gives $-3,-1,1,3$, with variance 5. The second gives $-2\sqrt2,-2\sqrt2,2\sqrt2,2\sqrt2$, with variance 8. Both have mean 0. The vector $\frac1{\sqrt2}(1,1)^T$ has length 1, and the second method reads the coordinate along this direction.</p>
+  </details>
+</div>
+
+<p>Combining the two readings along a diagonal reveals more variation. To choose such a combination systematically, we begin by encoding how variables vary together in a matrix.</p>
+
+<h2 id="covariance">Put the relations between variables into a matrix</h2>
+
+<p>When <a href="022-correlation.html#strength">measuring correlation</a>, we added products of deviations. Two deviations of the same sign contribute a positive product, and deviations of opposite signs contribute a negative one. The mean of these products is itself a measure of joint variation. It is called the <b>covariance</b> of the two variables. In our temperature data it is</p>
+
+$$\frac{(-3)(-1)+(-1)(-3)+(1)(3)+(3)(1)}4=3.$$
+
+<p>Choose the same variable twice and the product becomes the square of a deviation. Its mean is that variable's variance. Calculate this product mean for every pair of variables and we can collect all the variances and covariances in a square matrix.</p>
+
+<p>Suppose we measure $p$ variables on $n$ occasions ($n,p\ge1$). Write each observation as a column vector $x_i\in\mathbb R^p$, and define the mean vector</p>
+
+$$\bar{x}=\frac1n\sum_{i=1}^n x_i.$$
+
+<p>Let $z_i=x_i-\bar{x}$ be the vector obtained by subtracting the mean. Place the transposes of these vectors in successive rows to form the <b>centered data matrix</b> $X$.</p>
+
+$$X=\begin{pmatrix}
+z_1^T\\
+z_2^T\\
+\vdots\\
+z_n^T
+\end{pmatrix}\quad(n\times p).$$
+
+<p>For the temperatures, $n=4$, $p=2$, and $\bar{x}=(20,20)^T$. We get</p>
+
+$$X=\begin{pmatrix}
+-3&amp;-1\\
+-1&amp;-3\\
+1&amp;3\\
+3&amp;1
+\end{pmatrix}.$$
+
+<p>The deviations for a particular variable lie in one column of $X$. The product $X^TX$ computes dot products between all pairs of columns.</p>
+
+<div class="box definition" id="def-covariance">
+  <p class="box-label">Definition · Covariance matrix</p>
+  <p>The $p\times p$ matrix of the covariances of all pairs of variables is the <b>covariance matrix</b>. Using the columns of the centered matrix $X$, it is</p>
+  $$C=\frac1nX^TX,\qquad
+  C_{jk}=\frac1n\sum_{i=1}^n X_{ij}X_{ik}.$$
+  <p>The diagonal entry $C_{jj}$ gives the variance of variable $j$. An off-diagonal entry $C_{jk}$ gives the covariance of variables $j,k$. Exchanging the two variables leaves the product unchanged, so $C$ is symmetric.</p>
+</div>
+
+<p>Place variance 5 in both diagonal positions and covariance 3 in both off-diagonal positions for our temperatures.</p>
+
+$$C=\frac14
+\begin{pmatrix}
+20&amp;12\\
+12&amp;20
+\end{pmatrix}
+=\begin{pmatrix}
+5&amp;3\\
+3&amp;5
+\end{pmatrix}.$$
+
+<p>When both standard deviations are positive, the <a href="022-correlation.html#def-coefficient">correlation coefficient</a> is the covariance divided by their product. Here it is $3/(\sqrt5\sqrt5)=3/5$. Covariance also reflects the units in which the two variables were measured.</p>
+
+<aside class="margin-note"><p>For the <a href="048-sampling.html#sample-variance">sample variance</a> used to estimate a population variance we divided by $n-1$. Using that convention for $n\ge2$, the sample covariance matrix is $X^TX/(n-1)$. Here we use $1/n$ because we are directly measuring average squared errors over the given observations. The positive scaling factor between the two matrices preserves the principal directions and the proportions of variance explained.</p>
+<p>Covariance also works with probabilities. For a random vector $Y$ whose components have finite second moments and whose mean is $\mu=E[Y]$, the covariance matrix is $E[(Y-\mu)(Y-\mu)^T]$. This uses the <a href="047-random-variables.html#expectation">expectation</a> of each product of deviations.</p></aside>
+
+<h2 id="direction">Which direction gives the greatest spread?</h2>
+
+<p>Choose a direction in the plane and read the coordinates along it. If we allow ourselves to lengthen the vector defining the direction, the numbers we read also grow. To compare directions fairly, choose vectors of length 1.</p>
+
+<p>Let $w$ be a unit column vector. In <a href="077-orthogonality.html#projection">orthogonal projection</a>, the signed coordinate of a centered point $z_i$ along $w$ is $z_i^Tw$. The product $Xw$ contains all $n$ new coordinates. The mean of the $z_i$ is the zero vector, so the new coordinates also have mean 0.</p>
+
+<p>Write $s^2(w)$ for their variance.</p>
+
+$$\begin{aligned}
+s^2(w)&amp;=\frac1n\sum_{i=1}^n(z_i^Tw)^2\\
+&amp;=\frac1n(Xw)^T(Xw)\\
+&amp;=w^T\left(\frac1nX^TX\right)w\\
+&amp;=w^TCw.
+\end{aligned}$$
+
+<p>The average of the squared coordinates along $w$ is a single expression involving the covariance matrix. A sum of squares is nonnegative for any $w$, so $C$ is <a href="080-symmetric-matrices.html#definiteness">positive semidefinite</a>. Along some directions the variance may be zero.</p>
+
+<p>Why are we trying to make this variance large? For a unit direction $w$, the projection of $z_i$ is $(z_i^Tw)w$ and the remaining difference vector is perpendicular to it. Thus</p>
+
+$$\|z_i\|_2^2=(z_i^Tw)^2+\|z_i-(z_i^Tw)w\|_2^2.$$
+
+<p>Average both sides over all observations. The left side is fixed and the mean of the first term on the right is $s^2(w)$. Increasing that first term decreases the mean squared error in the remaining term. This gives us a criterion for choosing a direction in the original two-sensor problem.</p>
+
+<p>Our two sensors have equal variances and positive covariance. The two rows of $C$ have entries 5 and 3 in opposite positions. Multiply by the vector $(1,1)^T$ and both output components are $5+3=8$. Multiply by $(-1,1)^T$ and the components become $-(5-3)$ and $5-3$. Normalize both directions to length 1.</p>
+
+$$\begin{aligned}
+v_1&amp;=\frac1{\sqrt2}\begin{pmatrix}1\\1\end{pmatrix}, &amp; Cv_1&amp;=8v_1,\\[3pt]
+v_2&amp;=\frac1{\sqrt2}\begin{pmatrix}-1\\1\end{pmatrix}, &amp; Cv_2&amp;=2v_2.
+\end{aligned}$$
+
+<p>We have found eigenvectors of $C$, with eigenvalues 8 and 2. They are perpendicular unit vectors. Thus $v_1^TCv_1=8$ and $v_2^TCv_2=2$. The eigenvalue tells us the variance along the direction of its unit eigenvector.</p>
+
+<p>Write any unit direction as $w=a v_1+b v_2$, so $a^2+b^2=1$. The matrix $C$ scales the two perpendicular directions by 8 and 2, respectively. This gives</p>
+
+$$s^2(w)=8a^2+2b^2\le8(a^2+b^2)=8.$$
+
+<p>We attain variance 8 by choosing the first direction. The direction left over, perpendicular to the first, is the second. Compare the results of projecting onto two axes in the <a href="#fig-projection">figure</a>.</p>
+
+<figure id="fig-projection">
+  <svg class="plot" viewBox="0 0 348 190" width="348" height="190" role="img" aria-label="On the left the four centered points are projected orthogonally onto the first variable axis. On the right they are projected onto the diagonal axis v1, giving a smaller total squared projection error.">
+    <text class="label" x="91" y="16" text-anchor="middle">First variable axis</text>
+    <text class="label" x="260" y="16" text-anchor="middle">v₁ axis</text>
+    <path class="axis" d="M27 90 H155 M91 26 V154 M196 90 H324 M260 26 V154" fill="none"/>
+    <path class="line accent" d="M27 90 H155 M196 154 L324 26" fill="none"/>
+    <path class="line warm dashed" d="M43 106 V90 M75 138 V90 M107 42 V90 M139 74 V90 M212 106 L228 122 M244 138 L228 122 M276 42 L292 58 M308 74 L292 58" fill="none"/>
+    <g class="dot hollow">
+      <circle cx="43" cy="90" r="4.5"/><circle cx="75" cy="90" r="4.5"/><circle cx="107" cy="90" r="4.5"/><circle cx="139" cy="90" r="4.5"/>
+      <circle cx="228" cy="122" r="5"/><circle cx="292" cy="58" r="5"/>
+    </g>
+    <g class="dot accent">
+      <circle cx="43" cy="106" r="5"/><circle cx="75" cy="138" r="5"/><circle cx="107" cy="42" r="5"/><circle cx="139" cy="74" r="5"/>
+      <circle cx="212" cy="106" r="5"/><circle cx="244" cy="138" r="5"/><circle cx="276" cy="42" r="5"/><circle cx="308" cy="74" r="5"/>
+    </g>
+    <text class="tick" x="27" y="107" text-anchor="middle">−4</text><text class="tick" x="155" y="107" text-anchor="middle">4</text>
+    <text class="tick" x="196" y="107" text-anchor="middle">−4</text><text class="tick" x="324" y="107" text-anchor="middle">4</text>
+    <text class="label accent" x="91" y="178" text-anchor="middle">Variance 5</text>
+    <text class="label accent" x="260" y="178" text-anchor="middle">Variance 8</text>
+  </svg>
+  <figcaption><b>The choice of axis changes the amount of variation we retain.</b> Filled dots are the centered temperature readings, open dots are their orthogonal projections, and dashed segments are the discarded parts. On the right, the four projections coincide in pairs. The variances of the coordinates along the two axes are 5 and 8.</figcaption>
+</figure>
+
+<h2 id="pca">Choose axes in order of decreasing variance</h2>
+
+<p>With $p$ variables, $C$ is a $p\times p$ matrix. The properties of symmetric matrices allow us to extend the idea we discovered in the plane. The <a href="080-symmetric-matrices.html#spectral-theorem">spectral theorem</a> gives $p$ orthonormal eigenvectors of $C$. Their eigenvalues are nonnegative, and we can arrange them in decreasing order.</p>
+
+$$\lambda_1\ge\lambda_2\ge\cdots\ge\lambda_p\ge0.$$
+
+<div class="box definition" id="def-pca">
+  <p class="box-label">Definition · Principal component analysis (PCA)</p>
+  <p>Find the unit direction along which the projected centered data have the greatest variance. Then successively find the directions with greatest variance among those perpendicular to the axes already selected. Describing the variation in the data with this set of perpendicular axes is called <b>principal component analysis (PCA)</b>.</p>
+  <p>The axes are orthonormal eigenvectors $v_1,\ldots,v_p$ of the covariance matrix $C$, ordered by decreasing eigenvalue.</p>
+</div>
+
+<details class="box proof" id="proof-pca">
+  <summary>Proof · Why the larger eigenvalues come first</summary>
+  <ol>
+    <li>
+      <b>Express any direction in the eigenvector basis.</b>
+      <p>For a unit vector $w=\sum_{j=1}^p a_jv_j$, we have $\sum_{j=1}^p a_j^2=1$. Also $Cv_j=\lambda_jv_j$, and the dot product between distinct basis vectors is zero.</p>
+      $$w^TCw=\sum_{j=1}^p\lambda_j a_j^2.$$
+    </li>
+    <li>
+      <b>Choose the greatest variance.</b>
+      <p>Each $\lambda_j\le\lambda_1$, so the sum on the right is at most $\lambda_1\sum_j a_j^2=\lambda_1$. With $w=v_1$, the value is $\lambda_1$. This is the maximum of the <a href="080-symmetric-matrices.html#rayleigh-quotient">Rayleigh quotient</a>.</p>
+    </li>
+    <li>
+      <b>Repeat among directions perpendicular to the preceding axes.</b>
+      <p>Perpendicularity to the first $j-1$ axes makes $a_1,\ldots,a_{j-1}$ zero. The largest remaining eigenvalue is $\lambda_j$. The same argument shows that $v_j$ attains the maximum.</p>
+    </li>
+  </ol>
+</details>
+
+<p>We also call a direction $v_j$ a <b>principal component loading vector</b>. The coordinate of an observation along it,</p>
+
+$$t_{ij}=z_i^Tv_j$$
+
+<p>is the observation's $j$th <b>principal component score</b>. The new variable whose values are these scores over all observations is the $j$th principal component. The loading vector fixes the axis. The score tells us where the observation lies along it.</p>
+
+<p>Collect the $p$ axes into the columns of $V=(v_1\ \cdots\ v_p)$. Compute all the new coordinates at once as $T=XV$. Their covariance matrix is</p>
+
+$$\frac1nT^TT=V^TCV=
+\begin{pmatrix}
+\lambda_1&amp;0&amp;\cdots&amp;0\\
+0&amp;\lambda_2&amp;\cdots&amp;0\\
+\vdots&amp;\vdots&amp;\ddots&amp;\vdots\\
+0&amp;0&amp;\cdots&amp;\lambda_p
+\end{pmatrix}.$$
+
+<p>Column $j$ of $T$ contains the $j$th principal component scores of all $n$ observations. Every column has mean zero. The $j$th diagonal entry $\lambda_j$ is the variance of the entire column, and the covariance between any two distinct columns is zero. In the new coordinates the covariance matrix has become diagonal.</p>
+
+<p>If an eigenvalue is repeated, we have some freedom to choose an orthonormal basis in its eigenspace. Reversing the sign of an axis also reverses the sign of its scores.</p>
+
+<h3 id="reconstruction">Recover the original readings from a few scores</h3>
+
+<p>Here are the coordinates of our four temperature observations along the two axes.</p>
+
+<div class="table-wrap">
+  <table>
+    <thead><tr><th scope="col">Observation</th><th scope="col">$t_{i1}$</th><th scope="col">$t_{i2}$</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">1</th><td>$-2\sqrt2$</td><td>$\sqrt2$</td></tr>
+      <tr><th scope="row">2</th><td>$-2\sqrt2$</td><td>$-\sqrt2$</td></tr>
+      <tr><th scope="row">3</th><td>$2\sqrt2$</td><td>$\sqrt2$</td></tr>
+      <tr><th scope="row">4</th><td>$2\sqrt2$</td><td>$-\sqrt2$</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<p>Keep just the first of these two numbers. The first centered observation was $(-3,-1)$ and its score is $t_{11}=-2\sqrt2$. To turn the coordinate back into a vector in the original plane, multiply the axis vector by the score.</p>
+
+$$(-2\sqrt2)v_1=\begin{pmatrix}-2\\-2\end{pmatrix}.$$
+
+<p>Add the mean back in to obtain $(18,18)$. Subtract this approximation from the original observation $(17,19)$ to get $(-1,1)$. This difference lies along the discarded second axis and has squared length 2. Our one-number representation captures the rise and fall common to both sensors. Observations 1 and 2 have the same first score and the same reconstruction. Which of the two sensors read higher was information in the second score.</p>
+
+<p>Over all four reconstructions, the mean squared distance is 2. Of the original total variance of 10, we have kept 8 and lost 2.</p>
+
+<figure id="fig-variance">
+  <svg class="plot" viewBox="0 0 348 84" width="348" height="84" role="img" aria-label="Of the total variance 10, the first component contains 8, or 80 percent, and the second contains 2, or 20 percent.">
+    <rect class="fill-accent" x="24" y="14" width="240" height="32"/>
+    <rect class="fill-warm" x="264" y="14" width="60" height="32"/>
+    <text class="label accent" x="144" y="35" text-anchor="middle">80%</text>
+    <text class="label warm" x="294" y="35" text-anchor="middle">20%</text>
+    <text class="label" x="24" y="67">Retained: 8</text>
+    <text class="label" x="324" y="67" text-anchor="end">Discarded: 2</text>
+  </svg>
+  <figcaption><b>The first axis explains 80% of the variance.</b> The whole bar represents 10. The right segment, of size 2, is the mean squared distance between the original and reconstructed observations.</figcaption>
+</figure>
+
+<p>In general, adding the variances along the full set of $p$ perpendicular unit PCA axes gives the sum of the original variances. Apply the <a href="017-pythagorean-theorem.html">Pythagorean theorem</a> to each observation.</p>
+
+$$\frac1n\sum_{i=1}^n\|z_i\|_2^2
+=\lambda_1+\cdots+\lambda_p.$$
+
+<p>We have expressed each squared length as the sum of squares of its coordinates, then averaged over the observations. When total variance is positive, the variance associated with a component divided by total variance is the <b>proportion of variance explained</b>. The fraction retained by the first $k$ components is</p>
+
+$$\frac{\lambda_1+\cdots+\lambda_k}
+{\lambda_1+\cdots+\lambda_p}.$$
+
+<p>The numerator is the mean squared length after projecting the centered observations onto the chosen axes. The denominator is the original mean squared length of the centered observations. For the chosen units and error measure, we can use this fraction to decide how many axes to keep. If all observations lie at the same point, total variance is zero and storing their mean suffices to recover every point. The denominator of the fraction is then zero, leaving it undefined.</p>
+
+<p class="margin-note">In 1901, Karl Pearson studied how to fit lines and planes by minimizing squared perpendicular distances to the observed points, and why the best fit passes through their centroid. In 1933, Harold Hotelling investigated the common variation of several statistical variables in terms of linear components and their contributions to variance. Our temperature example was constructed to connect these ideas. <a href="https://www.stats.org.uk/factor-analysis/Pearson1901.pdf">Pearson's 1901 paper</a> · <a href="https://home.cis.rit.edu/~rlepci/Erho/Derek/Useful_References/Principal%20Components%20Analysis/Hotelling_PCA_part1.pdf">Hotelling's 1933 paper</a></p>
+
+<h2 id="svd">The axes revealed by the SVD</h2>
+
+<p>In the previous chapter, we found the input directions along which a matrix stretches vectors, ordered from the largest stretch down. Apply the <a href="081-singular-values.html#svd">singular value decomposition (SVD)</a> to the centered data matrix $X$.</p>
+
+$$X=U\Sigma V^T.$$
+
+<p>The matrix $X$ is $n\times p$, $U$ is $n\times n$, and $V$ is $p\times p$. Let $r=\operatorname{rank}X$ be the number of positive singular values. For $r>0$, the diagonal of $\Sigma$ comprises $\sigma_1\ge\cdots\ge\sigma_r>0$ and any remaining zeros. For $r=0$, every entry is zero. We can now use $U^TU=I$ in our expression for the covariance matrix.</p>
+
+$$\begin{aligned}
+C&amp;=\frac1nX^TX\\
+&amp;=\frac1nV\Sigma^TU^TU\Sigma V^T\\
+&amp;=V\left(\frac{\Sigma^T\Sigma}{n}\right)V^T.
+\end{aligned}$$
+
+<p>This is an orthogonal diagonalization of $C$. The columns of $V$, the <a href="081-singular-values.html#squared-length">right singular vectors</a>, give exactly the principal directions we were seeking. Each variance is the corresponding squared singular value divided by $n$.</p>
+
+$$\begin{aligned}
+\lambda_j&amp;=\frac{\sigma_j^2}{n}\quad(1\le j\le r),\\
+\lambda_j&amp;=0\quad(r&lt;j\le p).
+\end{aligned}$$
+
+<p>The matrix of scores $XV$ is $U\Sigma$. In the temperature example, $n=4$, $\lambda_1=8$, and $\lambda_2=2$, so $\sigma_1=4\sqrt2$ and $\sigma_2=2\sqrt2$. One SVD provides both the new coordinates of each observation and the variances of those coordinates.</p>
+
+<div class="box key" id="key-pca">
+  <p class="box-label">Key idea</p>
+  <p>The right singular vectors associated with large singular values of the centered data matrix are the directions of greatest variation. Retaining these directions first minimizes the mean squared reconstruction error.</p>
+</div>
+
+<p>For $1\le k\le p$, write $V_k$ for the $p\times k$ matrix containing the first $k$ axes as columns. Here are the compressed and reconstructed centered data matrices, with their dimensions.</p>
+
+$$\begin{aligned}
+T_k&amp;=XV_k &amp;(n\times k),\\
+\widehat X&amp;=T_k V_k^T &amp;(n\times p).
+\end{aligned}$$
+
+<p>The number of entries in each observation's row decreases from $p$ to $k$. For approximate recovery of the original variables later on, we need the axes $V_k$ and the mean $\bar{x}$ as well. Add the mean back when reconstructing an individual observation.</p>
+
+$$\widehat x_i=\bar{x}+V_kV_k^Tz_i.$$
+
+<p>If a new observation $x$ arrives, use the mean and axes calculated from the original data. Its $k$ scores form the column vector</p>
+
+$$t=V_k^T(x-\bar{x}).$$
+
+<p>We can store these scores and approximately reconstruct the new observation as $\bar{x}+V_kt$.</p>
+
+<div class="box theorem" id="thm-pca-error">
+  <p class="box-label">Theorem · PCA reconstruction error</p>
+  <p>Orthogonally project onto the first $k$ principal directions and add the mean. Among orthogonal projections onto all $k$-dimensional affine subspaces (translated subspaces), this choice minimizes the mean squared distance from the observations to their projections. The minimum is the sum of the discarded eigenvalues.</p>
+  $$\begin{aligned}
+  \frac1n\sum_{i=1}^n\|x_i-\widehat x_i\|_2^2
+  &amp;=\frac1n\|X-\widehat X\|_F^2\\
+  &amp;=\sum_{j=k+1}^p\lambda_j.
+  \end{aligned}$$
+  <p>Adding the same mean back into both matrices leaves their row-by-row differences unchanged. For $k=p$ the empty sum is zero. Keeping all directions corresponding to positive eigenvalues also gives zero error.</p>
+</div>
+
+<details class="box proof" id="proof-reconstruction">
+  <summary>Proof · PCA gives the closest k-dimensional approximation</summary>
+  <ol>
+    <li>
+      <b>Choose a subspace passing through the mean.</b>
+      <p>Fix a directional subspace $W$ and let $P$ be its orthogonal projection matrix. The error vector when projecting onto the translated subspace $a+W$ is $(I-P)(x_i-a)$. Using $x_i=\bar{x}+z_i$ and $\sum_i z_i=0$, the cross terms in the expansion of the sum of squares add to zero.</p>
+      $$\begin{aligned}
+      &amp;\frac1n\sum_i\|(I-P)(x_i-a)\|_2^2\\
+      &amp;=\frac1n\sum_i\|(I-P)z_i\|_2^2\\
+      &amp;\qquad+\|(I-P)(\bar{x}-a)\|_2^2.
+      \end{aligned}$$
+      <p>Choosing $a=\bar{x}$ makes the last term zero. For any $W$, the translated subspace passing through the mean yields the minimum error for that direction.</p>
+    </li>
+    <li>
+      <b>Connect the retained axes to the largest SVD terms.</b>
+      <p>If $W$ has dimension $k$, the matrix $XP$ obtained by projection has rank at most $k$. In PCA we have $P=V_kV_k^T$. Multiply $X=\sum_{j=1}^r\sigma_j u_jv_j^T$ on the right by this $P$.</p>
+      $$\widehat X=\sum_{j=1}^{\min(k,r)}\sigma_j u_jv_j^T.$$
+      <p>The first $k$ directions are preserved by $P$ and the others go to zero. By the <a href="081-singular-values.html#thm-low-rank">Eckart–Young–Mirsky theorem</a>, for $k&lt;r$ this matrix is closest to $X$ in the Frobenius norm among matrices of the same size and rank at most $k$. When $k\ge r$, it recovers $X$ exactly.</p>
+    </li>
+    <li>
+      <b>Add up the discarded squared scales.</b>
+      <p>The squared Frobenius norm of $X-\widehat X$ is the sum of squares of the discarded singular values. Dividing by $n$ gives $\sum_{j=k+1}^p\lambda_j$. The eigenvalues for $j&gt;r$ are all zero.</p>
+    </li>
+  </ol>
+</details>
+
+<h3 id="scaling">Changing units can change the principal directions</h3>
+
+<p>Both of our temperature sensors used the same unit. Consider variables such as height measured in centimeters and mass measured in kilograms. If we switch from centimeters to meters, the deviations in height are multiplied by $1/100$ and the variance of height by $1/10000$. The covariance between height and mass is multiplied by $1/100$, and the variance of mass stays the same. The entries of the covariance matrix change by different factors, so the directions chosen by PCA may change as well.</p>
+
+<p>When both variables have positive standard deviations, we can use the idea from the <a href="022-correlation.html#sd-slope">correlation chapter</a> of measuring in standard-deviation units. Divide each centered column by its own standard deviation. This is called <b>standardization</b>. Every new variable has variance 1, and their covariance matrix is the <b>correlation matrix</b> of the original variables.</p>
+
+$$R_{jk}=\frac{C_{jk}}{\sqrt{C_{jj}}\sqrt{C_{kk}}}.$$
+
+<p>When all variables have positive variance, this matrix has ones on the diagonal. Standardization is a natural choice when we want to compare relative changes in different units on an equal footing. If the absolute magnitude of changes matters, we may choose to calculate in the original units. A constant variable has standard deviation zero and needs to be removed before this standardization.</p>
+
+<p>If PCA was fitted to standardized data, standardize a new observation using the same means and standard deviations calculated from the original data. Multiply its standardized vector by $V_k^T$ to obtain the scores. After reconstruction, multiply by the original standard deviation for each variable and add back the original mean to recover values in their original units.</p>
+
+<p>The explained variance fraction is the fraction of total mean squared length of the centered data retained by the projection, in the chosen units. Directions of small variance can still carry signals important for a particular prediction, so the choice of error measure depends on what we want to preserve. Distinct columns of the PCA score matrix $T$ have zero covariance. Variables with zero covariance can have other kinds of relationships. For example, the three values $a=-1,0,1$ paired with $b=1,0,1$ have covariance zero and satisfy $b=a^2$. Covariance describes linear association.</p>
+
+<h2 id="gram">Comparing observations also reveals the principal directions</h2>
+
+<p>Suppose we have 10,000 sensors but only 30 observations. The covariance matrix comparing variables is $10000\times10000$. Dot products between observations give us a $30\times30$ matrix instead. Can this much smaller table reveal the directions we need?</p>
+
+<p>Use dot products to record the lengths of vectors and their relations in angle. The matrix containing all pairwise dot products of a collection of vectors is their <b>Gram matrix</b>.</p>
+
+<div class="box definition" id="def-gram">
+  <p class="box-label">Definition · Gram matrix</p>
+  <p>Given vectors $b_1,\ldots,b_m$ in a real Euclidean space, put them into the columns of a matrix $B$. Their Gram matrix is</p>
+  $$G=B^TB,\qquad G_{ij}=b_i^Tb_j.$$
+  <p>The diagonal contains the squared lengths of the vectors. The other entries give dot products between pairs of vectors.</p>
+</div>
+
+<p>The Gram matrix is symmetric, and for any $c\in\mathbb R^m$ we have $c^TGc=\|Bc\|_2^2\ge0$. It is positive semidefinite, and it is positive definite precisely when $Bc\ne0$ for every nonzero $c$. This is exactly the condition that the columns of $B$ are <a href="074-vector-spaces.html#independence">linearly independent</a>.</p>
+
+<p>We placed observations in the rows of $X$, so their Gram matrix is $XX^T$. Our first and second centered temperature observations are $z_1=(-3,-1)^T$ and $z_2=(-1,-3)^T$. Their dot product is $(-3)(-1)+(-1)(-3)=6$. This is the entry in row 1, column 2 of the Gram matrix.</p>
+
+$$G=XX^T=
+\begin{pmatrix}
+10&amp;6&amp;-6&amp;-10\\
+6&amp;10&amp;-10&amp;-6\\
+-6&amp;-10&amp;10&amp;6\\
+-10&amp;-6&amp;6&amp;10
+\end{pmatrix}.$$
+
+<p>We can even read the squared distance between the original points from this table. Expanding the squared length of their difference gives</p>
+
+$$\|z_i-z_j\|_2^2=G_{ii}+G_{jj}-2G_{ij}.$$
+
+<p>The squared distance between observations 1 and 2 is $10+10-2\cdot6=8$. Their distance before centering is the same. Applying the same orthogonal matrix to all the points preserves the Gram matrix, because it preserves lengths and dot products.</p>
+
+<h3 id="small-gram">Read the large covariance matrix through a small Gram matrix</h3>
+
+<p>We originally sought eigenvectors of $X^TX$. Let's start by diagonalizing $XX^T$. The two products from the <a href="081-singular-values.html#svd">SVD in the previous chapter</a> are</p>
+
+$$\begin{aligned}
+X^TX&amp;=V\Sigma^T\Sigma V^T,\\
+XX^T&amp;=U\Sigma\Sigma^T U^T.
+\end{aligned}$$
+
+<p>Even if the matrices have different sizes, their positive eigenvalues coincide, including multiplicities. These are $\sigma_1^2,\ldots,\sigma_r^2$, padded with zeros to suit the dimensions of each matrix. In the temperature example, $G$ has four eigenvalues $32,8,0,0$. The positive eigenvalues 8 and 2 of $G/4$ are the eigenvalues of the covariance matrix $C$.</p>
+
+<p>Suppose we have found a positive eigenvalue $\gamma$ of $G$ and a unit eigenvector $u$, so $XX^Tu=\gamma u$. Multiply from the left by $X^T$.</p>
+
+$$(X^TX)(X^Tu)=\gamma(X^Tu).$$
+
+<p>The vector $X^Tu$ is now a candidate eigenvector of the large matrix $X^TX$. Its squared length is $u^TXX^Tu=\gamma$, which is positive. Normalize it to length 1.</p>
+
+$$v=\frac{X^Tu}{\sqrt\gamma}.$$
+
+<p>This is a unit eigenvector of $C$ for the eigenvalue $\gamma/n$. Mutually perpendicular eigenvectors $u$ associated with positive eigenvalues give mutually perpendicular $v$ vectors. Indeed, using $Gu_j=\gamma_j u_j$ we get</p>
+
+$$v_i^Tv_j=\frac{\gamma_j u_i^Tu_j}{\sqrt{\gamma_i\gamma_j}}.$$
+
+<p>This is zero for distinct orthogonal $u_i,u_j$ and 1 for the same unit vector.</p>
+
+<p>For a unit eigenvector $u$ of $G$ with eigenvalue zero, we have $\|X^Tu\|_2^2=u^TGu=0$. Thus $X^Tu=0$, and the normalization above cannot supply a direction. Retaining all the PCA axes obtained from positive eigenvalues suffices to reconstruct the observed data exactly. If a full orthonormal basis of $p$ axes is needed, choose an orthonormal basis of $\ker X$, the subspace of vectors satisfying $Xv=0$, and append those vectors. The corresponding covariance eigenvalues are zero.</p>
+
+<p>For example, $u_1=(-1,-1,1,1)^T/2$ is a unit eigenvector of $G$ for eigenvalue 32, giving $v_1=X^Tu_1/\sqrt{32}=(1,1)^T/\sqrt2$.</p>
+
+<p>With 10,000 sensors and 30 observations, we can solve a 30-dimensional eigenvalue problem and convert the directions we need into vectors of dimension 10,000. Moreover, centering makes the sum of the rows of $X$ zero. The rows are linearly dependent, so</p>
+
+$$\operatorname{rank}X\le\min(n-1,p).$$
+
+<p>For 30 observations, at most 29 principal component axes have positive variance. This is a limit on the number of independent variations represented in the observed data, even with very many variables.</p>
+
+<h2 id="procrustes">Align two sets of points as closely as possible</h2>
+
+<p>The Gram matrix stays the same when we rotate a set of points as a whole. When comparing points measured in two different coordinate frames, how can we align their orientations?</p>
+
+<p>Suppose four corresponding landmarks have been measured in two ways. We know which point in one set corresponds to each point in the other, and both sets are centered at the origin. In this section, place each point's coordinate vector in a column of the following two matrices.</p>
+
+$$\begin{aligned}
+A&amp;=\begin{pmatrix}2&amp;-2&amp;0&amp;0\\0&amp;0&amp;1&amp;-1\end{pmatrix},\\[3pt]
+B&amp;=\begin{pmatrix}0&amp;0&amp;-2&amp;2\\2&amp;-2&amp;0&amp;0\end{pmatrix}.
+\end{aligned}$$
+
+<p>We can rotate or reflect all the points of $A$ at once to bring them close to the points of $B$. Choose a length- and angle-preserving <a href="077-orthogonality.html#orthogonal-matrix">orthogonal matrix</a> $Q$ to minimize the sum of the squared distances between corresponding points.</p>
+
+<div class="box definition" id="def-procrustes">
+  <p class="box-label">Definition and solution · Orthogonal Procrustes problem</p>
+  <p>Let the columns of two real $p\times n$ matrices $A,B$ be corresponding vectors. The <b>orthogonal Procrustes problem</b> asks for a $p\times p$ matrix $Q$ with $Q^TQ=I_p$ that minimizes $\|QA-B\|_F^2$.</p>
+  <p>Compute the following SVD to obtain a solution.</p>
+  $$BA^T=U\Sigma V^T,\qquad Q=UV^T.$$
+</div>
+
+<p>In our example we have</p>
+
+$$\begin{aligned}
+BA^T&amp;=\begin{pmatrix}0&amp;-4\\8&amp;0\end{pmatrix}\\
+&amp;=\underbrace{\begin{pmatrix}0&amp;-1\\1&amp;0\end{pmatrix}}_{U}
+\underbrace{\begin{pmatrix}8&amp;0\\0&amp;4\end{pmatrix}}_{\Sigma}I_2.
+\end{aligned}$$
+
+<p>This is an SVD with $V=I_2$, so we choose $Q=U$.</p>
+
+<div class="box try" id="try-align">
+  <p class="box-label">Try it</p>
+  <p>Multiply each of the four columns of $A$ by $Q$. Which points match exactly and what is the sum of squared distances?</p>
+  <details>
+    <summary>Show answer</summary>
+    <p>The action of $Q$ is $(x,y)\mapsto(-y,x)$. The columns of $QA$ are $(0,2),(0,-2),(-1,0),(1,0)$. The first two points match exactly, while points 3 and 4 are each off by a distance of 1. The squared distances sum to $0+0+1+1=2$.</p>
+  </details>
+</div>
+
+<figure id="fig-align">
+  <svg class="plot" viewBox="0 0 348 302" width="348" height="302" role="img" aria-label="Four landmarks in A and their corresponding points in B, then A rotated counterclockwise by 90 degrees to align them with B. Points 1 and 2 coincide; points 3 and 4 have a remaining distance of 1.">
+    <text class="label" x="88" y="16" text-anchor="middle">A</text>
+    <text class="label" x="260" y="16" text-anchor="middle">B</text>
+    <path class="axis" d="M33 85 H143 M88 30 V140 M205 85 H315 M260 30 V140" fill="none"/>
+    <g class="dot accent">
+      <circle cx="132" cy="85" r="5"/><circle cx="44" cy="85" r="5"/><circle cx="88" cy="63" r="5"/><circle cx="88" cy="107" r="5"/>
+    </g>
+    <g class="dot hollow">
+      <circle cx="260" cy="41" r="5"/><circle cx="260" cy="129" r="5"/><circle cx="216" cy="85" r="5"/><circle cx="304" cy="85" r="5"/>
+    </g>
+    <text class="label" x="136" y="101">1</text><text class="label" x="40" y="101" text-anchor="end">2</text><text class="label" x="98" y="62">3</text><text class="label" x="98" y="118">4</text>
+    <text class="label" x="270" y="45">1</text><text class="label" x="270" y="133">2</text><text class="label" x="210" y="101" text-anchor="end">3</text><text class="label" x="310" y="101">4</text>
+    <text class="label" x="174" y="164" text-anchor="middle">QA and B</text>
+    <path class="axis" d="M119 237 H229 M174 182 V292" fill="none"/>
+    <path class="line warm dashed" d="M130 237 H152 M196 237 H218" fill="none"/>
+    <g class="dot hollow">
+      <circle cx="174" cy="193" r="6"/><circle cx="174" cy="281" r="6"/><circle cx="130" cy="237" r="5"/><circle cx="218" cy="237" r="5"/>
+    </g>
+    <g class="dot accent">
+      <circle cx="174" cy="193" r="3.5"/><circle cx="174" cy="281" r="3.5"/><circle cx="152" cy="237" r="5"/><circle cx="196" cy="237" r="5"/>
+    </g>
+    <text class="label" x="184" y="197">1</text><text class="label" x="184" y="285">2</text><text class="label" x="117" y="252" text-anchor="end">3</text><text class="label" x="231" y="252">4</text>
+  </svg>
+  <figcaption><b>Aligning known correspondences.</b> Filled points are the columns of $A$ or $QA$, and open points are the columns of $B$. The three plots use the same scale. Below, points 1 and 2 coincide exactly. Points 3 and 4 still have dashed gaps of length 1.</figcaption>
+</figure>
+
+<details class="box proof" id="proof-procrustes">
+  <summary>Proof · Why UVᵀ gives the best alignment</summary>
+  <ol>
+    <li>
+      <b>Remove the lengths that stay fixed.</b>
+      <p>Write $a_i,b_i$ for the columns of $A,B$. Since $Q$ is orthogonal, $\|Qa_i\|_2=\|a_i\|_2$. Expanding and summing the squared distances gives</p>
+      $$\begin{aligned}
+      \|QA-B\|_F^2
+      &amp;=\|A\|_F^2+\|B\|_F^2\\
+      &amp;\quad-2\sum_i b_i^TQa_i.
+      \end{aligned}$$
+      <p>The first two terms are fixed, so we maximize the sum of the dot products in the last term.</p>
+    </li>
+    <li>
+      <b>Express the sum of dot products as a trace.</b>
+      <p>Use $\operatorname{tr}$ for the <a href="079-eigenvalues.html#trace">trace</a>, the sum of the diagonal entries of a square matrix. Adding the diagonal entries gives $\sum_i b_i^TQa_i=\operatorname{tr}(Q^TBA^T)$. Substitute $BA^T=U\Sigma V^T$.</p>
+      $$\operatorname{tr}(Q^TBA^T)
+      =\operatorname{tr}(V^TQ^TU\Sigma).$$
+      <p>We have used $\operatorname{tr}(MN)=\operatorname{tr}(NM)$. Both diagonal sums equal $\sum_{i,j}M_{ij}N_{ji}$.</p>
+    </li>
+    <li>
+      <b>Choose the transformation that gives every scale a factor of 1.</b>
+      <p>The matrix $W=V^TQ^TU$ is orthogonal. Its diagonal entry $W_{jj}$ belongs to a column of unit length, so $W_{jj}\le1$. Since $\sigma_j\ge0$,</p>
+      $$\operatorname{tr}(W\Sigma)=\sum_j\sigma_j W_{jj}\le\sum_j\sigma_j.$$
+      <p>When $Q=UV^T$, we have $W=I$ and attain the maximum. Thus this choice of $Q$ gives the minimum original sum of squared distances.</p>
+    </li>
+  </ol>
+</details>
+
+<p>When the two sets of points have different centroids, subtract their respective means, find $Q$, and add the target mean after applying $Q$ to the centered source points. In this way we obtain a least-squares alignment with translation as well. The orthogonal constraint allows reflections. A physical rotation requires the additional constraint $\det Q=1$, which can change the solution. In 1966 Peter Schönemann studied a solution of the orthogonal Procrustes problem that also accommodates rank-deficient data. <a href="https://doi.org/10.1007/BF02289451">Schönemann's paper</a></p>
+
+<h2 id="network">Give neighbors similar values</h2>
+
+<p>So far we have chosen axes for data already expressed in numbers, such as temperatures and positions. A friendship network has no given coordinate for each person. Let's use the connections to find coordinates for them.</p>
+
+<p>Here are six people, with a line joining any two who know each other. As in the <a href="044-graph-theory.html#idea">graph theory chapter</a>, what matters is which pair of people a line connects. Remove one line in the middle and the network splits into two separate groups. With thousands of people, it is hard to identify such a boundary by inspection.</p>
+
+<figure id="fig-network">
+  <svg class="plot" viewBox="0 0 348 154" width="348" height="154" role="img" aria-label="A triangle on nodes 1, 2, 3 and another triangle on nodes 4, 5, 6. Edge 3–4 joins the triangles.">
+    <path class="line curve" d="M52 45 L52 115 L134 80 Z M214 80 L296 45 L296 115 Z" fill="none"/>
+    <path class="line warm" d="M134 80 H214" fill="none"/>
+    <g class="dot hollow">
+      <circle cx="52" cy="45" r="12"/><circle cx="52" cy="115" r="12"/><circle cx="134" cy="80" r="12"/><circle cx="214" cy="80" r="12"/><circle cx="296" cy="45" r="12"/><circle cx="296" cy="115" r="12"/>
+    </g>
+    <g class="label" text-anchor="middle">
+      <text x="52" y="50">1</text><text x="52" y="120">2</text><text x="134" y="85">3</text><text x="214" y="85">4</text><text x="296" y="50">5</text><text x="296" y="120">6</text>
+    </g>
+  </svg>
+  <figcaption><b>Two groups joined by one edge.</b> Nodes represent people and edges represent friendships. Within each triangle, all three people know each other. The connection from person 3 to person 4 joins the two triangles.</figcaption>
+</figure>
+
+<p>Represent each person by a node and each friendship by an edge. Write $N$ for the number of nodes and $E$ for the set of edges. Consider a simple undirected graph with no loops or parallel edges. Earlier in PCA, $z_i$ was a centered observation vector. Here $z_i$ is a single real label assigned to node $i$. The vector of all the labels is</p>
+
+$$z=(z_1,\ldots,z_N)^T\in\mathbb R^N.$$
+
+<p>People within the same group should have similar labels. Square the label difference between the endpoints of each edge, then sum over all the edges.</p>
+
+$$\mathcal E(z)=\sum_{\{i,j\}\in E}(z_i-z_j)^2.$$
+
+<p>Each edge $\{i,j\}\in E$ is counted once in the sum. The quantity $\mathcal E(z)$ is the <i>energy</i> of this assignment, measuring how much the values change across edges.</p>
+
+<h3 id="laplacian">Use a matrix to read the differences across edges</h3>
+
+<p>The <a href="044-graph-theory.html#adjacency">adjacency matrix</a> $A$ has entry $A_{ij}=1$ when an edge directly joins nodes $i$ and $j$, and 0 otherwise. The degree $d_i$ of a node is the number of edges incident to it. Collect the degrees on the diagonal of the <b>degree matrix</b> $D$. Each $d_i$ is the sum of the entries of row $i$ of $A$.</p>
+
+<div class="box definition" id="def-laplacian">
+  <p class="box-label">Definition · Graph Laplacian</p>
+  <p>For a simple undirected graph, the following $N\times N$ matrix is the <b>graph Laplacian</b>.</p>
+  $$L=D-A.$$
+  <p>The diagonal contains the degrees, and the off-diagonal entries are $-1$ for pairs of nodes directly joined by an edge and 0 elsewhere.</p>
+</div>
+
+<p>In the <a href="#fig-network">six-person graph</a>, nodes 1, 2, 5, and 6 have degree 2. Nodes 3 and 4 have degree 3. For example, the neighbors of node 3 are nodes 1, 2, and 4. Writing down all these relations gives</p>
+
+$$L=\begin{pmatrix}
+2&amp;-1&amp;-1&amp;0&amp;0&amp;0\\
+-1&amp;2&amp;-1&amp;0&amp;0&amp;0\\
+-1&amp;-1&amp;3&amp;-1&amp;0&amp;0\\
+0&amp;0&amp;-1&amp;3&amp;-1&amp;-1\\
+0&amp;0&amp;0&amp;-1&amp;2&amp;-1\\
+0&amp;0&amp;0&amp;-1&amp;-1&amp;2
+\end{pmatrix}.$$
+
+<p>The third component of $Lz$ is $3z_3-z_1-z_2-z_4$. This is the sum of the three neighbor differences $(z_3-z_1)+(z_3-z_2)+(z_3-z_4)$. We can also make a matrix that collects all the individual edge differences.</p>
+
+<p>Choose an arbitrary direction for one edge, and make a row with $-1$ in the position of its starting node, $1$ at its ending node, and 0 elsewhere. Repeat this for every edge to form the <b>incidence matrix</b> $B$, with one row per edge and one column per node. For example, the row for the edge oriented $3\to4$ is $(0,0,-1,1,0,0)$. Multiplying by $z$ records the difference between the values at the two endpoints of each edge.</p>
+
+<p>Recall the <a href="#gram">Gram matrix</a>. The product $B^TB$ is the Gram matrix of the columns of $B$. Column $i$ has a $1$ or $-1$ for each incident edge, so its dot product with itself is $d_i$. For two distinct columns, their dot product is $(-1)\cdot1=-1$ if an edge directly joins the nodes and 0 otherwise. Hence $B^TB=D-A=L$.</p>
+
+<p>The Gram matrix gives us the sum of squared differences in a single <a href="080-symmetric-matrices.html#quadratic-form">quadratic form</a>.</p>
+
+$$\begin{aligned}
+z^TLz&amp;=z^TB^TBz\\
+&amp;=\|Bz\|_2^2\\
+&amp;=\sum_{\{i,j\}\in E}(z_i-z_j)^2.
+\end{aligned}$$
+
+<p>Reversing the direction assigned to an edge flips the signs in its row of $B$. Both the squared norm and $L$ stay the same. The matrix $L$ is symmetric and positive semidefinite.</p>
+
+<h3 id="connectivity">What eigenvalue zero tells us about connectivity</h3>
+
+<p>For the sum of squares above to be zero, the two endpoint nodes of every edge must have equal values. If we can reach one node from another by following edges, all the nodes along the path must have the same value. Such a maximal set of mutually reachable nodes is a <b>connected component</b>. An isolated node forms a component by itself.</p>
+
+<p>For a connected graph, assigning the same number $c$ to every node gives $Lz=0$. Conversely, if $Lz=0$, then $z^TLz=0$, the difference across each edge is zero, and all the nodes have equal values. In particular, use $\mathbf1$ for the vector whose entries are all 1. Then $L\mathbf1=0$.</p>
+
+<p>For a graph with two separate connected components, we can assign a constant $c_1$ in one and another constant $c_2$ in the other independently. This again gives $Lz=0$. In general, the vectors with $z^TLz=0$ are exactly the vectors that are constant on each component. Each of them satisfies $Bz=0$, so $Lz=B^TBz=0$ as well.</p>
+
+<div class="box theorem" id="thm-components">
+  <p class="box-label">Theorem · Eigenvalue zero and connectivity</p>
+  <p>The multiplicity of eigenvalue 0 of the graph Laplacian is the number of connected components. We can independently select one constant per component, so the null space has dimension equal to the number of components. By symmetry of $L$, this dimension is the multiplicity of eigenvalue 0.</p>
+</div>
+
+<p>Here write the Laplacian eigenvalues in increasing order as $0=\lambda_1\le\lambda_2\le\cdots\le\lambda_N$. For a graph with $N\ge2$, its second eigenvalue $\lambda_2$ is positive if and only if the graph is connected. This value is called <b>algebraic connectivity</b>, the name given to it by Miroslav Fiedler in his 1973 study of connectivity. <a href="https://snap.stanford.edu/class/cs224w-readings/fiedler73connectivity.pdf">Fiedler's paper</a></p>
+
+<h3 id="fiedler">The direction of the second smallest eigenvalue</h3>
+
+<p>Now we want to assign values to people in a connected graph. Their values should change little across friendships, while allowing us to distinguish two groups.</p>
+
+<div class="box try" id="try-graph-energy">
+  <p class="box-label">Try it</p>
+  <p>In the <a href="#fig-network">six-node graph</a>, assign $1$ or $-1$ to each person, with three people in each group. Compute the energy of each of the following two label vectors.</p>
+  $$\begin{aligned}
+  z^{(a)}&amp;=(1,1,1,-1,-1,-1)^T,\\
+  z^{(b)}&amp;=(1,-1,1,-1,1,-1)^T.
+  \end{aligned}$$
+  <details>
+    <summary>Show answer</summary>
+    <p>An edge joining equal signs contributes 0, and one joining opposite signs contributes $2^2=4$. The first assignment has one edge, 3–4, between opposite signs and energy 4. The second has five such edges and energy 20. The energy tells us how often the edges cross the group boundary for these assignments.</p>
+  </details>
+</div>
+
+<p>The entries of both label vectors sum to zero. Require $\mathbf1^Tz=0$ to rule out the constant assignments other than zero. Dividing either label vector by $\sqrt6$ gives it length 1. Requiring unit length also prevents us from making every value arbitrarily small to reduce the energy. For the first vector, normalized to length 1, the energy is $4/6=2/3$.</p>
+
+<p>We can now let the labels vary continuously over the real numbers. Find the assignment with mean zero and unit length that minimizes energy.</p>
+
+$$\min_{\|z\|_2=1,\,\mathbf1^Tz=0} z^TLz.$$
+
+<p>If the graph is connected, the eigenspace for eigenvalue 0 is the span of $\mathbf1$. Among unit vectors perpendicular to this direction, the minimum of the <a href="080-symmetric-matrices.html#rayleigh-quotient">Rayleigh quotient</a> occurs at an eigenvector of the second smallest eigenvalue $\lambda_2$. Such an eigenvector is called a <b>Fiedler vector</b>. When normalized to length 1, its energy is $\lambda_2$. Its entries sum to zero and it has nonzero length, so it has both positive and negative entries.</p>
+
+<p>Because the two triangles in our graph are symmetric counterparts, try an eigenvector of the following form.</p>
+
+$$f=(1,1,a,-a,-1,-1)^T.$$
+
+<p>Assign 1 to the two outer nodes of one triangle and $a$ to its node on the joining edge. Assign the opposite signs in the other triangle. Reading the eigenvector equation $Lf=\lambda f$ in the first and third rows gives</p>
+
+$$(1-a)=\lambda,\qquad 4a-2=\lambda a.$$
+
+<p>Together these equations give $a^2+3a-2=0$. Since $\lambda=1-a$, the larger of the two roots gives the smaller eigenvalue. We therefore choose the larger root, which is positive. The remaining rows satisfy the same eigenvector equation by symmetry.</p>
+
+$$\begin{aligned}
+a&amp;=\frac{\sqrt{17}-3}2\approx0.562,\\
+\lambda&amp;=\frac{5-\sqrt{17}}2\approx0.438.
+\end{aligned}$$
+
+<p>This is indeed the second-smallest eigenvalue (see the <a href="#proof-network-spectrum">calculation of all six eigenvalues</a>). The unit Fiedler vector is $f/\sqrt{4+2a^2}$. It has the same signs as $f$. Let's mark these values on the graph.</p>
+
+<figure id="fig-fiedler">
+  <svg class="plot" viewBox="0 0 348 154" width="348" height="154" role="img" aria-label="The two triangles with the unnormalized Fiedler vector entries 1,1,0.56,−0.56,−1,−1. Nodes 1,2,3 have positive values and nodes 4,5,6 have negative values. The edge from 3 to 4 crosses the suggested boundary.">
+    <path class="line accent" d="M52 45 L52 115 L134 80 Z" fill="none"/>
+    <path class="line warm" d="M214 80 L296 45 L296 115 Z" fill="none"/>
+    <path class="line muted dashed" d="M134 80 H214" fill="none"/>
+    <g class="dot hollow">
+      <circle cx="52" cy="45" r="12"/><circle cx="52" cy="115" r="12"/><circle cx="134" cy="80" r="12"/><circle cx="214" cy="80" r="12"/><circle cx="296" cy="45" r="12"/><circle cx="296" cy="115" r="12"/>
+    </g>
+    <g class="label" text-anchor="middle">
+      <text x="52" y="50">1</text><text x="52" y="120">2</text><text x="134" y="85">3</text><text x="214" y="85">4</text><text x="296" y="50">5</text><text x="296" y="120">6</text>
+    </g>
+    <g text-anchor="middle">
+      <text class="label accent" x="52" y="23">+1</text><text class="label accent" x="52" y="144">+1</text><text class="label accent" x="134" y="58">+0.56</text>
+      <text class="label warm" x="214" y="58">−0.56</text><text class="label warm" x="296" y="23">−1</text><text class="label warm" x="296" y="144">−1</text>
+    </g>
+  </svg>
+  <figcaption><b>Two groups indicated by the signs.</b> The values shown are the entries of $f$ (rounded to two decimal places). Nodes 1, 2, and 3 are positive, while 4, 5, and 6 are negative. This suggests a partition across the dashed middle edge. The original connections are all still shown.</figcaption>
+</figure>
+
+<p>The energy of the first assignment of unit length was $2/3$. The smallest eigenvalue of the Laplacian is 0. Among label vectors of mean zero and unit length, the minimum energy is $\lambda_2\approx0.438$. Moving the values at the endpoints of the joining edge toward zero, compared with the other values in their triangles, can reduce the largest difference.</p>
+
+<details class="box proof" id="proof-network-spectrum">
+  <summary>Calculation · Verify that this is the second-smallest eigenvalue</summary>
+  <ol>
+    <li>
+      <b>Separate the differences between the two outer nodes of each triangle.</b>
+      <p>Multiplying $(1,-1,0,0,0,0)^T$ and $(0,0,0,0,1,-1)^T$ by $L$ scales each vector by 3. These two vectors are independent. The remaining four-dimensional subspace perpendicular to both has the form $(b,b,c,d,e,e)^T$.</p>
+    </li>
+    <li>
+      <b>Use equal and opposite assignments on the two triangles.</b>
+      <p>This four-dimensional subspace splits into two two-dimensional subspaces. Their vectors have forms $(b,b,c,c,b,b)^T$ and $(b,b,c,-c,-b,-b)^T$. Their sum spans the four-dimensional subspace, and their intersection consists only of the zero vector. Multiplication by $L$ preserves each form. Computing the first and third components gives the two matrices</p>
+      $$\begin{pmatrix}1&amp;-1\\-2&amp;2\end{pmatrix},
+      \quad
+      \begin{pmatrix}1&amp;-1\\-2&amp;4\end{pmatrix}$$
+      <p>acting on $(b,c)^T$.</p>
+    </li>
+    <li>
+      <b>Find the eigenvalues of these two small matrices.</b>
+      <p>The first has characteristic polynomial $\lambda(\lambda-3)$ and the second has $\lambda^2-5\lambda+2$. Adding their eigenvalues to the two eigenvalues of 3 found earlier yields the six eigenvalues</p>
+      $$0,\ \frac{5-\sqrt{17}}2,\ 3,\ 3,\ 3,\ \frac{5+\sqrt{17}}2.$$
+      <p>The second in increasing order is $(5-\sqrt{17})/2$, with the eigenvector $f$ we found above.</p>
+    </li>
+  </ol>
+</details>
+
+<p>Using the signs of a Fiedler vector is one approach to <b>spectral clustering</b>. We find a real-valued vector that minimizes energy, then interpret its values as memberships of two groups. An entry equal to zero requires a choice of group, and when the second eigenvalue is repeated, different eigenvectors can give different partitions. Rounding the optimal real-valued assignment to signs can give a partition inferior to the best discrete partition. We should evaluate the actual number of edges crossing the resulting boundary, accounting for the group sizes. Some graphs have no clear division into two clusters.</p>
+
+<details class="box proof" id="ratio-cut">
+  <summary>Further reading · How energy relates to cutting edges</summary>
+  <p>Let the sizes of the two groups be $s,t$ ($s,t&gt;0$, $s+t=N$). Assign $\sqrt{t/(Ns)}$ to every node in the first group and $-\sqrt{s/(Nt)}$ to every node in the second. The entries then sum to zero and their squared lengths sum to 1.</p>
+  <p>Each edge joining the two groups contributes the squared difference</p>
+  $$\left(\sqrt{\frac{t}{Ns}}+\sqrt{\frac{s}{Nt}}\right)^2
+  =\frac1s+\frac1t.$$
+  <p>The energy of this assignment is the number of edges joining the two groups multiplied by $(1/s+1/t)$. This criterion takes the sizes of the groups into account. Relaxing the original two-valued assignment to all real-valued labels with the same mean and length constraints gives the Fiedler vector problem. We can evaluate the partition obtained from the signs using the original two-valued criterion.</p>
+</details>
+
+<p>For a graph with symmetric, nonnegative edge weights, use the weights for entries of $A$ and its row sums for the diagonal of $D$. The formula $L=D-A$ still holds. In the sum of squared differences, each edge's contribution is multiplied by its weight. The components associated with eigenvalue zero are the sets connected by edges of positive weight.</p>
+
+<h2 id="say">What we can say now</h2>
+
+<p>To find a direction of greatest spread among many variables, we maximized the covariance quadratic form $w^TCw$ over unit vectors. To find two groups in a network, we minimized $z^TLz$ over mean-zero label vectors of unit length. Writing both questions in terms of matrices and a desired objective allowed us to use the same spectral theorem in both settings.</p>
+
+<p>If a covariance matrix has eigenvalues $50,30,15,4,1$, the first three directions explain 95% of the total variance. Reconstruction using the three scores, the axes, and the mean incurs a mean squared distance of $4+1=5$ per observation. We can now say how much variation we lose when we represent many numbers by just a few.</p>
+
+<h2 id="uses">Where this language is used</h2>
+
+<div class="box uses">
+  <p class="box-label">Fields that use these ideas</p>
+  <ul>
+    <li><b>Image features.</b> In 1991, Turk and Pentland studied a method of face recognition that projected face images into a space obtained by PCA and compared coordinates there. The representation uses directions of shared variation across images. <a href="https://www.cs.utexas.edu/~grauman/courses/spring2007/395T/papers/turk_pentland_1991.pdf">Research paper</a></li>
+    <li><b>Image segmentation.</b> In their 2000 paper, Shi and Malik represented pixel similarities by a weighted graph. They used the normalized cut criterion, which takes into account the weights across group boundaries and the total weights associated with each group, and related it to a generalized eigenvalue problem. <a href="https://www.cs.princeton.edu/courses/archive/fall17/cos429/papers/shi_malik.pdf">Research paper</a></li>
+    <li><b>Spatial measurement.</b> Given corresponding points on an object measured in two coordinate systems, we can align their centers and rotate them to reduce errors. In 1987, Arun, Huang, and Blostein studied a method for computing the rotation and translation of corresponding sets of three-dimensional points using a $3\times3$ SVD. <a href="https://research.cs.queensu.ca/home/cisc472/Lectures/Arun/Arun1987.pdf">Research paper</a></li>
+    <li><b>Probability with multiple variables.</b> In the <a href="126-multivariate-normal.html">multivariate normal distribution</a>, the covariance matrix describes the shape of a probability distribution. The eigenvectors and eigenvalues give the axes and variances in the corresponding directions.</li>
+  </ul>
+</div>
+
+<h2 id="open">Questions still open</h2>
+
+<p>PCA treats the observations as points, regardless of their ordering in time. The <a href="165-time-series.html">time series</a> chapter will describe the changes that depend on the order of observations. Covariances between uncertain quantities play a role in evaluating the risk of decisions in <a href="179-optimization-under-uncertainty.html">stochastic programming and robust optimization</a>. The positive semidefinite condition of Gram and covariance matrices becomes a constraint in <a href="311-conic-programming.html">semidefinite programming</a>.</p>
+
+<p>For networks with three or more groups, we can use several eigenvectors associated with small eigenvalues, each supplying a coordinate for every node. We will study ways to group points in these new coordinates in <a href="255-clustering.html">clustering</a>. Learning a representation of each node by using the values of its neighbors leads into <a href="360-graph-neural-networks.html">graph neural networks</a>.</p>
+
+<h2 id="recap">Looking back</h2>
+
+<div class="box recap">
+  <p class="box-label">What to take from this chapter</p>
+  <ul>
+    <li>The <a href="#covariance">covariance matrix</a> $C=X^TX/n$ collects the variances and covariances of the variables. Along a unit direction $w$, the variance is $w^TCw$.</li>
+    <li><a href="#pca">PCA</a> uses a full set of $p$ orthonormal eigenvectors of the covariance matrix in decreasing eigenvalue order. When total variance is positive, the sum of the first $k$ eigenvalues divided by the total is the retained variance fraction. The sum of the discarded eigenvalues gives the mean squared reconstruction error.</li>
+    <li>The <a href="#gram">Gram matrix</a> $XX^T$ of the observations contains their pairwise dot products and shares positive eigenvalues with $X^TX$. We can use a smaller eigenvalue problem for high-dimensional data. The <a href="#procrustes">orthogonal Procrustes problem</a> uses an SVD to find an orthogonal matrix that aligns corresponding vectors.</li>
+    <li>The quadratic form of the <a href="#laplacian">graph Laplacian</a> sums squared differences across edges. The multiplicity of eigenvalue 0 tells us the number of components, and the values and signs of a <a href="#fiedler">Fiedler vector</a> suggest two groups.</li>
+  </ul>
+</div>
+
+<h3 id="questions">Check questions</h3>
+
+<div class="box try" id="question-covariance">
+  <p>1. Three observations are $(2,5),(4,5),(6,5)$. Find the centered matrix and its covariance matrix. Is it possible to recover every observation exactly using just one PCA axis?</p>
+  <details>
+    <summary>Show answer</summary>
+    <p>The mean is $(4,5)$. Thus</p>
+    $$X=\begin{pmatrix}-2&amp;0\\0&amp;0\\2&amp;0\end{pmatrix},
+    \qquad C=\begin{pmatrix}8/3&amp;0\\0&amp;0\end{pmatrix}.$$
+    <p>The first axis $(1,0)^T$ contains all the variance, $8/3$, and the second has variance 0. The first score and the mean recover every observation. The second variable has zero standard deviation, so it must be removed before standardizing. <a href="#covariance">Review the covariance calculation</a>.</p>
+  </details>
+</div>
+
+<div class="box try" id="question-variance">
+  <p>2. The eigenvalues of the covariance matrix of three variables are $9,4,1$. What is the minimum number of axes to keep at least 90% of the total variance? What is the resulting mean squared reconstruction error?</p>
+  <details>
+    <summary>Show answer</summary>
+    <p>Total variance is 14 and the first axis alone gives $9/14$. The first two axes explain $13/14\approx92.9\%$, so two suffice. The discarded eigenvalue, 1, is the mean squared reconstruction error. <a href="#reconstruction">Review explained variance and reconstruction</a>.</p>
+  </details>
+</div>
+
+<div class="box try" id="question-gram">
+  <p>3. We observe 100 variables on three occasions, giving a centered $3\times100$ matrix $X$. The eigenvalues of $XX^T$ are $12,3,0$. What are the size and the positive eigenvalues of the covariance matrix? How can we recover the first principal direction?</p>
+  <details>
+    <summary>Show answer</summary>
+    <p>The matrix $C=X^TX/3$ has size $100\times100$. Its two positive eigenvalues are $12/3=4$ and $3/3=1$, with the rest zero, so its rank is 2. Find a unit eigenvector $u_1$ of $XX^T$ for eigenvalue 12 and obtain $v_1=X^Tu_1/\sqrt{12}$. The first direction explains a fraction $4/5$ of the variance. <a href="#small-gram">Review the smaller Gram matrix method</a>.</p>
+  </details>
+</div>
+
+<div class="box try" id="question-network">
+  <p>4. Three nodes form a path $1$–$2$–$3$. Write its Laplacian and multiply it by $f=(1,0,-1)^T$. What decision is required to assign the nodes to two groups by the signs? How does the multiplicity of eigenvalue 0 change if we remove the edge between 2 and 3?</p>
+  <details>
+    <summary>Show answer</summary>
+    $$L=\begin{pmatrix}1&amp;-1&amp;0\\-1&amp;2&amp;-1\\0&amp;-1&amp;1\end{pmatrix},
+    \qquad Lf=f.$$
+    <p>The vector $\mathbf1$ has eigenvalue 0, $f$ has eigenvalue 1, and $(1,-2,1)^T$ has eigenvalue 3. Thus $f$ is a Fiedler vector. Its entry for node 2 is zero, so we must decide which group gets that node. Removing the edge creates two connected components, $\{1,2\}$ and $\{3\}$, changing the multiplicity of zero from 1 to 2. <a href="#connectivity">Review connectivity</a> · <a href="#fiedler">Review the Fiedler vector</a>.</p>
+  </details>
+</div>
+<!-- BODY:END -->
+
+</article>
+</main>
+</body>
+</html>
