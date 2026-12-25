@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>integer programming: 답이 integer여야 할 때 · 수학이라는 언어</title>
+<meta name="book:kind" content="chapter">
+<meta name="book:status" content="review">
+<meta name="book:part" content="optimization">
+<meta name="book:order" content="699">
+<meta name="book:summary" content="linear programming의 답을 반올림하면 왜 가장 좋은 integer 답이 되지 않는가? integer 답을 다 세지 않고 어떻게 찾나?">
+<link rel="stylesheet" href="../assets/css/book.css">
+<script src="../assets/js/book.js"></script>
+<meta name="description" content="linear programming의 답을 반올림하면 왜 가장 좋은 integer 답이 되지 않는가? integer 답을 다 세지 않고 어떻게 찾나?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/116-integer-programming.html">
+<link rel="alternate" hreflang="ko" href="https://math-as-language.github.io/chapters/116-integer-programming.html">
+<link rel="alternate" hreflang="en" href="https://math-as-language.github.io/en/chapters/116-integer-programming.html">
+<link rel="alternate" hreflang="x-default" href="https://math-as-language.github.io/chapters/116-integer-programming.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="수학이라는 언어">
+<meta property="og:title" content="integer programming: 답이 integer여야 할 때">
+<meta property="og:description" content="linear programming의 답을 반올림하면 왜 가장 좋은 integer 답이 되지 않는가? integer 답을 다 세지 않고 어떻게 찾나?">
+<meta property="og:url" content="https://math-as-language.github.io/chapters/116-integer-programming.html">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="수학이라는 언어: 중학교에서 대학원까지, 책 읽듯이 천천히 탐험하는 수학">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<meta name="search-data" content="data/search.json">
+</head>
+<body>
+<main class="page">
+<article class="chapter">
+
+<header class="chapter-head">
+  <h1>integer programming: 답이 integer여야 할 때</h1>
+  <p class="lead">linear programming의 답을 반올림하면 왜 가장 좋은 integer 답이 되지 않는가? integer 답을 다 세지 않고 어떻게 찾나?</p>
+</header>
+
+<!-- BODY:START -->
+<h2 id="problem">완제품은 반 개 만들 수 없다</h2>
+
+<p><a href="032-inequality-regions.html#rounding">부등식의 영역</a> 장에서 축제 부스를 맡은 시간이 101분일 때를 떠올려 보자. Linear programming(선형계획법, LP)으로 얻은 답은 떡볶이 약 39.67그릇과 김밥 약 30.67줄이었다. 두 개수를 반올림하여 40그릇과 31줄을 만들면 재료비와 시간 제약을 모두 어겼다. 그때는 두 조건을 지키는 계획 $(40,30)$이 가장 좋다는 것을 부등식으로 보일 수 있었다.</p>
+
+<p>이번에는 작은 공방의 생산 계획을 세워 보자. 나무 선반과 조립 의자를 만든다. 쓸 수 있는 나무 재료는 17단위, 작업 시간은 5시간이다. 완성한 제품은 모두 팔린다고 가정하고, 한 개씩 만들 때 필요한 것과 이익을 아래와 같이 정하자. 이익은 천 원 단위다.</p>
+
+<div class="table-wrap"><table>
+  <thead><tr><th></th><th>선반 1개</th><th>의자 1개</th><th>한도</th></tr></thead>
+  <tbody>
+    <tr><td>재료</td><td>5</td><td>3</td><td>17</td></tr>
+    <tr><td>시간</td><td>1</td><td>2</td><td>5</td></tr>
+    <tr><td>이익</td><td>4</td><td>5</td><td></td></tr>
+  </tbody>
+</table></div>
+
+<p>선반을 $x$개, 의자를 $y$개 만든다. Variable(변수) $x,y$에 들어갈 값이 생산 계획이 된다. <a href="032-inequality-regions.html#region">부등식의 영역에서 했듯이</a> 재료와 시간의 constraint(제약)를 식으로 쓴다.</p>
+
+$$
+\begin{gathered}
+5x+3y\le17,\\
+x+2y\le5,\\
+x,y\ge0.
+\end{gathered}
+$$
+
+<p>가장 크게 만들고 싶은 이익은 objective function(목적함수) $z=4x+5y$다. 지금까지는 $x,y$에 real number(실수)를 허용해 이 문제를 풀었다. 공방에서는 완제품의 개수가 필요하므로 $x,y$는 각각 integer(정수)라는 조건이 추가된다. 선반 반 개의 이익은 모형 속의 계산값일 뿐이다.</p>
+
+<p class="question">모든 제약을 지키는 integer 계획 가운데 가장 좋은 것은 무엇인가? 계획을 하나씩 만들어 보지 않고 그것이 가장 좋다는 것까지 증명할 수 있을까?</p>
+
+<h2 id="integer-model">식에 integer 조건을 더한다</h2>
+
+<p>이를 수학 문제로 한 번에 쓸 수 있다. $\mathbb Z$는 integer 전체의 집합이고, $x,y\in\mathbb Z$는 두 수 모두 그 집합에 속하라는 조건이다.</p>
+
+$$
+\begin{aligned}
+\text{maximize }\quad &amp;z=4x+5y\\
+\text{subject to }\quad &amp;5x+3y\le17,\\
+&amp;x+2y\le5,\\
+&amp;x,y\ge0,\quad x,y\in\mathbb Z.
+\end{aligned}
+$$
+
+<div class="box definition" id="def-integer-programming">
+  <p class="box-label">정의 · integer programming</p>
+  <p>Linear objective function을 linear constraint 아래에서 최대화하거나 최소화하면서, 하나 이상의 variable에 integer 조건을 둔 최적화 문제를 <b>integer programming(정수계획법, IP)</b>이라고 한다. Linear인 문제를 분명히 하여 integer linear programming(ILP)이라 부르기도 한다.</p>
+  <p>모든 variable을 integer로 제한하면 <b>pure integer program</b>, 일부에만 integer 조건을 두고 나머지는 연속적인 실수 값을 허용하면 <b>mixed-integer linear program(MILP)</b>이다. 예를 들어 기계의 대수와 그 기계에서 만들 액체의 양(리터)을 함께 정할 수 있다.</p>
+</div>
+
+<p>개수를 세는 것 외에도 integer 조건의 중요한 쓰임이 있다. 기계 하나를 들이면 1, 들이지 않으면 0이라고 정하자. 기계 선택을 $v$로 쓰면 다음 두 조건은 같은 뜻이다.</p>
+
+$$v\in\{0,1\}\qquad\Longleftrightarrow\qquad 0\le v\le1,\quad v\in\mathbb Z.$$
+
+<p>이렇게 0과 1만 갖는 variable을 <b>binary variable(이진 변수)</b>이라고 한다. 기계 가격이 10이라면 지불할 비용을 $10v$라는 linear expression(일차식)으로 쓸 수 있다. $v=0$일 때 0, $v=1$일 때 10이다. 0.3대의 기계를 들이는 결정은 후보에서 빠진다.</p>
+
+<p>Variable이 많아져도 <a href="112-simplex-method.html#polyhedral-sets">simplex method</a> 장에서 세운 matrix(행렬)와 vector(벡터) 표현을 그대로 쓸 수 있다. $x$는 $n$개의 real variable을 모은 vector, $c$는 목적함수의 계수 vector다. Matrix $G$와 vector $h$는 각 constraint의 왼쪽 계수들과 오른쪽 한도들을 모은 것이다. Integer여야 하는 성분의 번호를 집합 $I$로 정하면 위 모형의 일반적인 최대화 형태를 얻는다.</p>
+
+$$
+\begin{aligned}
+\text{maximize }\quad &amp;c^Tx\\
+\text{subject to }\quad &amp;Gx\le h,\\
+&amp;x_i\in\mathbb Z\quad(i\in I).
+\end{aligned}
+$$
+
+<p>$Gx\le h$는 성분끼리 부등호를 비교한다는 뜻이다. 등식이나 nonnegative(0 이상) 조건도 이 부등식들에 담을 수 있다. 앞의 공방 문제에서는 $x$와 $y$ 두 성분 모두에 integer 조건이 있다.</p>
+
+<h2 id="rounding">실수에서 얻은 답을 둥글게 다듬어 보면</h2>
+
+<p>Integer 조건을 잠깐 빼 보자. 이제 feasible region(가능 영역)은 <a href="032-inequality-regions.html#idea">이익이 같은 점들의 직선</a>을 밀어 최적점을 찾을 수 있는 polygon(다각형)이다. 두 자원 constraint의 경계가 만나는 점을 구하려면 다음 연립방정식을 풀면 된다.</p>
+
+$$
+\begin{cases}
+5x+3y=17\\
+x+2y=5.
+\end{cases}
+$$
+
+<p>둘째 식을 $x=5-2y$로 바꾸어 첫째 식에 넣으면 $25-7y=17$, 즉 $y=8/7$이 나온다. 따라서 $x=19/7$이다. 나머지 세 vertex(꼭짓점)는 원점과 두 축 위에 있다. 각 vertex의 목적값을 비교해 보자.</p>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>vertex $(x,y)$</th><th>$z=4x+5y$</th></tr></thead>
+  <tbody>
+    <tr><td>$(0,0)$</td><td>$0$</td></tr>
+    <tr><td>$(17/5,0)$</td><td>$68/5$</td></tr>
+    <tr><td>$(19/7,8/7)$</td><td>$116/7$</td></tr>
+    <tr><td>$(0,5/2)$</td><td>$25/2$</td></tr>
+  </tbody>
+</table></div>
+
+<p>비어 있지 않고 경계를 포함한 bounded(유계) polygon이므로 vertex에서 최대값을 얻을 수 있다. 그 값은 $116/7$, 약 16.57이다. 그림에서 기울기가 $-4/5$인 이익 직선을 위로 밀면 $V=(19/7,8/7)$에서 마지막으로 닿는다. Variable이 많을 때는 앞 장의 <a href="112-simplex-method.html#algorithm">simplex method(단체법)</a>를 이용해 이런 계산을 할 수 있다.</p>
+
+<figure id="fig-lattice">
+  <svg class="plot" viewBox="0 0 340 258" width="340" height="258" role="img" aria-label="실수 가능 영역의 꼭짓점 V는 (19/7,8/7)이다. 영역 안의 채운 정수 점, 내림한 Q=(2,1), 영역 밖의 반올림한 R=(3,1)이 보인다.">
+    <path class="grid" fill="none" d="M38 16H318 M38 86H318 M38 156H318 M108 16V226 M178 16V226 M248 16V226 M318 16V226"/>
+    <polygon class="area fill-accent" points="38,226 276,226 228,146 38,51"/>
+    <path class="line muted" d="M150 16 L276 226 M38 51 L318 191"/>
+    <path class="line warm dashed" d="M65.5 16 L318 218"/>
+    <path class="axis" fill="none" d="M38 10V226H328"/>
+    <g>
+      <text class="tick" x="38" y="245" text-anchor="middle">0</text>
+      <text class="tick" x="108" y="245" text-anchor="middle">1</text>
+      <text class="tick" x="178" y="245" text-anchor="middle">2</text>
+      <text class="tick" x="248" y="245" text-anchor="middle">3</text>
+      <text class="tick" x="318" y="245" text-anchor="middle">4</text>
+      <text class="tick" x="28" y="160" text-anchor="end">1</text>
+      <text class="tick" x="28" y="90" text-anchor="end">2</text>
+      <text class="tick" x="28" y="20" text-anchor="end">3</text>
+      <text class="axis-label" x="332" y="222">x</text>
+      <text class="axis-label" x="46" y="12">y</text>
+    </g>
+    <g>
+      <circle class="dot curve" cx="38" cy="226" r="4"/>
+      <circle class="dot curve" cx="38" cy="156" r="4"/>
+      <circle class="dot curve" cx="38" cy="86" r="4"/>
+      <circle class="dot curve" cx="108" cy="226" r="4"/>
+      <circle class="dot curve" cx="108" cy="156" r="4"/>
+      <circle class="dot curve" cx="108" cy="86" r="4"/>
+      <circle class="dot curve" cx="178" cy="226" r="4"/>
+      <circle class="dot accent" cx="178" cy="156" r="5"/>
+      <circle class="dot curve" cx="248" cy="226" r="4"/>
+      <circle class="dot warm" cx="228" cy="146" r="5"/>
+      <circle class="dot hollow" cx="248" cy="156" r="5"/>
+    </g>
+    <text class="label warm" x="172" y="63" text-anchor="middle">z = 116/7</text>
+    <text class="label accent" x="166" y="175" text-anchor="end">Q</text>
+    <text class="label warm" x="219" y="132">V</text>
+    <text class="label" x="260" y="152">R</text>
+  </svg>
+  <figcaption><b>실수 영역과 그 안의 integer 점.</b> 색칠한 곳 전체가 두 자원 조건을 지킨다. 실제 공방 계획은 그 안의 채운 integer 격자점이다. $V$는 real variable로 구한 최적점, $R=(3,1)$은 그 좌표들을 반올림한 점, $Q=(2,1)$은 두 좌표를 내림한 점이다. 점선은 $4x+5y=116/7$이다.</figcaption>
+</figure>
+
+<div class="box attempt" id="attempt-rounding">
+  <p class="box-label">시도 · 가장 가까운 integer를 고른다</p>
+  <p>$V$의 좌표는 약 $(2.71,1.14)$다. 반올림하면 $R=(3,1)$이 된다. 재료는 $5\cdot3+3\cdot1=18$단위가 들어서 하나가 모자란다. 그럼 좌표마다 앞뒤 integer를 골라 만들 수 있는 네 점을 살펴보면 어떨까?</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>$(x,y)$</th><th>재료</th><th>시간</th><th>이익</th><th>가능?</th></tr></thead>
+    <tbody>
+      <tr><td>$(2,1)$</td><td>13</td><td>4</td><td>13</td><td>예</td></tr>
+      <tr><td>$(2,2)$</td><td>16</td><td>6</td><td>18</td><td>×</td></tr>
+      <tr><td>$(3,1)$</td><td>18</td><td>5</td><td>17</td><td>×</td></tr>
+      <tr><td>$(3,2)$</td><td>21</td><td>7</td><td>22</td><td>×</td></tr>
+    </tbody>
+  </table></div>
+  <p class="verdict"><b>막힌 곳.</b> 두 자원 한도를 모두 지키는 $Q=(2,1)$을 구했다. 이익은 13이다. 그런데 $V$ 근처의 네 점만 보았으므로 다른 integer 점에서 이보다 큰 이익을 얻을 수 있는지는 아직 모른다.</p>
+</div>
+
+<p>정수 계획을 모두 넣어 보는 방법은 물론 있다. <a href="011-counting.html#attempts">경우의 수</a> 장에서 했듯이 0과 1 중 하나를 고르는 variable만 30개 있어도 조합이 $2^{30}$, 10억 개를 넘는다. 딱 한 점을 찾았을 때 그 점보다 나은 점이 더 있는지 한꺼번에 판정할 방법이 필요하다. 지금 구한 두 값 13과 $116/7$이 출발점이다.</p>
+
+<h2 id="relaxation">풀기 쉬운 문제에서 한계를 읽는다</h2>
+
+<p><a href="#fig-lattice">공방 그림</a>의 색칠한 영역을 집합 $P$라고 부르자. 그 안의 작은 integer 점 전체를 모은 집합을 $S$라고 하자. 정수 조건을 지키는 점은 두 자원 조건도 지키므로 $S$의 모든 점은 $P$ 안에 있다. 곧 $S\subseteq P$이다. 일반 모형에서도 $P$는 LP 제약을 지키는 점 전체이고, $S$는 그중 지정한 integer 조건도 지키는 점 전체라는 뜻으로 쓰자.</p>
+
+<div class="box definition" id="def-relaxation">
+  <p class="box-label">정의 · linear programming relaxation</p>
+  <p>Integer programming에서 integer 조건만 풀어 주고 원래의 linear objective와 linear constraint를 유지하여 만든 linear program을 <b>linear programming relaxation(선형계획 완화)</b>, 줄여서 LP relaxation이라 한다. 예를 들어 binary variable $v\in\{0,1\}$은 LP relaxation에서 $0\le v\le1$이 된다.</p>
+</div>
+
+<p>이제 $P$가 한없이 뻗지 않는 경우를 주로 다룬다. 이런 LP 영역이 비어 있지 않으면 linear objective의 최적값을 얻을 수 있다. 원래의 integer 문제도 feasible(가능한 해가 있음)하다고 하자. 최대 이익을 $z^*$, LP relaxation의 최대 이익을 $z_{\mathrm{LP}}$로 쓴다.</p>
+
+$$z^*=\max_{x\in S}c^Tx,\qquad z_{\mathrm{LP}}=\max_{x\in P}c^Tx.$$
+
+<p>이 식의 $x$는 variable을 모은 vector다. 모든 $x\in S$는 LP에서도 허용되므로 그 목적값은 LP에서 얻은 최댓값을 넘을 수 없다. 따라서 최대화에서</p>
+
+$$z^*\le z_{\mathrm{LP}}.$$
+
+<p>공방에서 어떤 integer 계획을 가져와도 $116/7$을 넘는 이익을 얻을 수 없다. 이 수는 실제로 얻을 수 있는 금액의 upper bound(상계), 곧 모든 가능 금액이 넘지 못하는 수다. 반대로 비용을 최소화하는 문제라면 LP relaxation에 더 많은 선택이 있으므로 그 최솟값은 원래 최솟값 이하인 lower bound(하계)가 된다.</p>
+
+<p>이 포함 관계는 두 가지 판정도 준다.</p>
+
+<ul>
+  <li>LP relaxation의 최적해가 원래의 모든 integer 조건을 만족하면 그 점은 $S$에도 속하고 LP bound를 실제로 달성한다. 따라서 integer programming에서도 최적이다. Mixed 문제에서는 integer 조건을 붙인 성분만 integer이면 된다.</li>
+  <li>LP relaxation의 feasible region이 비어 있으면 그 안에서 정수 조건을 만족하는 점도 있을 수 없다. 원래 문제도 infeasible(가능한 해가 없음)이다.</li>
+</ul>
+
+<div class="box try" id="try-infeasible">
+  <p class="box-label">직접 해 보기</p>
+  <p>LP relaxation에 feasible point가 있으면 원래의 integer 문제에도 반드시 있을까? $1/4\le t\le3/4$이고 $t$는 integer여야 한다는 조건을 생각해 보자.</p>
+  <details><summary>답 보기</summary>
+    <p>LP relaxation에서는 $t=1/2$가 가능하다. 그런데 $1/4$에서 $3/4$ 사이에는 integer가 하나도 없다. Integer 조건을 포함하면 아무 해도 없다. Feasibility의 판정은 위에서 설명한 한 방향으로만 성립한다.</p>
+  </details>
+</div>
+
+<h2 id="bounds">지금 가진 계획과 앞으로 가능한 이익</h2>
+
+<p>위에서 구한 $Q=(2,1)$처럼 이미 모든 조건을 만족하는 계획을 하나 알고 있다고 하자. 이 계획의 이익 13은 우리가 적어도 얻을 수 있는 금액이다. 원래 최댓값은 이보다 작을 수 없다. 이처럼 지금까지 실제로 찾은 feasible solution 가운데 목적값이 가장 좋은 것을 <b>incumbent</b>라고 한다.</p>
+
+<p>이 장에서는 최대화할 때 incumbent의 목적값(최적값의 lower bound)을 $L$, 지금 증명한 upper bound를 $U$로 쓰자. 처음 공방에서는</p>
+
+$$L=13,\qquad U=\frac{116}{7},$$
+$$13\le z^*\le\frac{116}{7}.$$
+
+<p>아직 최적점을 알지 못해도 $z^*$가 놓일 범위는 안다. $L$을 높이는 일은 더 좋은 실제 계획을 찾을 때 일어나며, $U$를 낮추는 일은 더 높은 이익이 불가능하다는 것을 보일 때 일어난다.</p>
+
+<p><a href="032-inequality-regions.html#rounding">축제 부스의 반올림 예</a>에서는 이익이 integer여서 $541/3$이라는 upper bound를 180으로 낮출 수 있었다. 실제 이익 180인 계획도 있었으므로 최적임을 알았다. 이번 공방에서도 $x,y$와 이익 계수 4, 5가 모두 integer다. $116/7$ 이하인 가장 큰 integer는 16이므로 더 강한 한계 $13\le z^*\le16$을 얻는다. 그래도 16은 현재 이익 13보다 크므로 더 좋은 계획이 있는지 계속 탐색해야 한다. 아래 탐색 과정에서는 각 LP 최댓값이 어떻게 바뀌는지 보려고 그 bound를 내림하기 전의 값 그대로 사용한다.</p>
+
+<div class="box key" id="key-bounds">
+  <p class="box-label">핵심 생각</p>
+  <p>실제 계획을 하나 얻으면 그 값은 최적값의 한쪽 한계가 되고, 그 계획보다 더 나을 수 있는 후보들의 LP relaxation은 반대쪽 한계를 준다.</p>
+</div>
+
+<p>처음에는 모든 integer 후보에 대해 하나의 LP를 풀었다. 범위를 더 작은 문제들로 나누어 각각의 LP 값을 구하면 이 한계를 좁힐 수 있을까?</p>
+
+<h2 id="branching">integer 사이의 틈에서 문제를 나눈다</h2>
+
+<p>LP가 찾아 준 $x=19/7$은 2와 3 사이다. 원래의 $x$는 반드시 integer이므로 $x\le2$인 경우와 $x\ge3$인 경우 중 정확히 하나에 속한다. 가운데 $2&lt;x&lt;3$인 띠에는 integer 후보가 없다.</p>
+
+<figure id="fig-branch">
+  <svg class="plot" viewBox="0 0 340 258" width="340" height="258" role="img" aria-label="원래 다각형에서 x≤2인 왼쪽 영역 A와 x≥3인 오른쪽 영역 B를 남긴다. 가운데 띠의 V는 사라지며 모든 정수 점은 남는다.">
+    <path class="grid" fill="none" d="M38 16H318 M38 86H318 M38 156H318 M108 16V226 M178 16V226 M248 16V226 M318 16V226"/>
+    <polygon class="line muted" points="38,226 276,226 228,146 38,51"/>
+    <polygon class="area fill-accent" points="38,226 178,226 178,121 38,51"/>
+    <polygon class="area fill-warm" points="248,226 276,226 248,179.333"/>
+    <path class="line accent" d="M178 26V226"/>
+    <path class="line warm" d="M248 26V226"/>
+    <path class="axis" fill="none" d="M38 10V226H328"/>
+    <g>
+      <text class="tick" x="38" y="245" text-anchor="middle">0</text>
+      <text class="tick" x="108" y="245" text-anchor="middle">1</text>
+      <text class="tick" x="178" y="245" text-anchor="middle">2</text>
+      <text class="tick" x="248" y="245" text-anchor="middle">3</text>
+      <text class="tick" x="318" y="245" text-anchor="middle">4</text>
+      <text class="tick" x="28" y="160" text-anchor="end">1</text>
+      <text class="tick" x="28" y="90" text-anchor="end">2</text>
+      <text class="tick" x="28" y="20" text-anchor="end">3</text>
+      <text class="axis-label" x="332" y="222">x</text>
+      <text class="axis-label" x="46" y="12">y</text>
+    </g>
+    <g>
+      <circle class="dot curve" cx="38" cy="226" r="4"/>
+      <circle class="dot curve" cx="38" cy="156" r="4"/>
+      <circle class="dot curve" cx="38" cy="86" r="4"/>
+      <circle class="dot curve" cx="108" cy="226" r="4"/>
+      <circle class="dot curve" cx="108" cy="156" r="4"/>
+      <circle class="dot curve" cx="108" cy="86" r="4"/>
+      <circle class="dot curve" cx="178" cy="226" r="4"/>
+      <circle class="dot curve" cx="178" cy="156" r="4"/>
+      <circle class="dot curve" cx="248" cy="226" r="4"/>
+      <circle class="dot hollow" cx="228" cy="146" r="5"/>
+      <circle class="dot accent" cx="178" cy="121" r="5"/>
+      <circle class="dot warm" cx="248" cy="179.333" r="5"/>
+    </g>
+    <text class="label accent" x="171" y="16" text-anchor="end">x ≤ 2</text>
+    <text class="label warm" x="255" y="16">x ≥ 3</text>
+    <text class="label accent" x="167" y="111" text-anchor="end">A</text>
+    <text class="label warm" x="261" y="178">B</text>
+    <text class="label muted" x="215" y="134">V</text>
+  </svg>
+  <figcaption><b>새 제약 하나씩으로 두 문제를 만든다.</b> 왼쪽 색칠한 영역 A, 오른쪽 색칠한 영역 B에는 원래의 모든 integer 점이 그대로 남아 있다. 원래의 실수 최적점 $V$는 두 영역 사이에 있다. 새롭게 찾은 두 LP의 최적점은 A에서 $(2,3/2)$, B에서 $(3,2/3)$이다.</figcaption>
+</figure>
+
+<p>Integer 조건을 유지한 채 두 subproblem(부분 문제)을 만들고, 각 subproblem의 LP relaxation을 푼다. A는 원래 제약들에 $x\le2$를 더하고, B는 원래 제약들에 $x\ge3$을 더한 문제다. 그 안에서 이익 직선을 다시 밀어 보면 각각 <a href="#fig-branch">그림의 A와 B 점</a>에 도착한다.</p>
+
+<p>이 두 점이 각 LP의 최적점임을 식으로도 볼 수 있다. A에서는 시간 조건의 왼쪽 $x+2y$에 $5/2$를 곱해 목적함수와 $y$의 계수 5를 맞춘다. $x$의 계수는 $5/2$가 된다. 남은 계수 $4-5/2=3/2$를 $x$에 곱해 더하면 원래 목적함수가 된다. 이 식에 $x+2y\le5$와 $x\le2$를 각각 대입한다.</p>
+
+$$
+\begin{aligned}
+4x+5y&amp;=\frac52(x+2y)+\frac32x\\
+&amp;\le\frac52\cdot5+\frac32\cdot2=\frac{31}{2}.
+\end{aligned}
+$$
+
+<p>$(2,3/2)$는 A의 모든 LP 제약을 지키고 두 부등식에서 등호가 성립한다. 따라서 A의 LP 최댓값, 즉 A에 속한 integer 계획들의 upper bound는 $U_A=31/2$이다.</p>
+
+<p>B에서는 재료 조건의 왼쪽 $5x+3y$에 $5/3$을 곱해 $y$의 계수 5를 맞춘다. 이때 $x$의 계수는 $25/3$이므로 $\frac{13}{3}x$를 빼면 원래 목적함수가 된다. $x\ge3$의 양변에 음수 $-13/3$을 곱하면 부등호 방향이 바뀌므로 $-13x/3\le-(13/3)\cdot3$이다. 이 관계를 재료 조건과 함께 쓴다.</p>
+
+$$
+\begin{aligned}
+4x+5y&amp;=\frac53(5x+3y)-\frac{13}{3}x\\
+&amp;\le\frac53\cdot17-\frac{13}{3}\cdot3=\frac{46}{3}.
+\end{aligned}
+$$
+
+<p>$(3,2/3)$에서 등호가 성립하고 B의 모든 LP 제약도 지킨다. 그래서 $U_B=46/3$이다. 두 점 모두 앞에서 얻은 $116/7$보다 작은 이익을 준다. 이제 모든 원래 계획은 A와 B 중 하나에 속하므로 원래 최적값은 두 bound 중 큰 값인 $31/2$를 넘을 수 없다.</p>
+
+<p>이렇게 문제를 자식 문제들로 나누는 일을 <b>branching(분지)</b>이라 한다. 일반적으로 integer여야 할 variable $x_j$가 LP 최적점에서 fractional value(정수가 아닌 값) $t$를 가질 때, 다음 두 제약을 각각 더한다.</p>
+
+$$x_j\le\lfloor t\rfloor,\qquad x_j\ge\lceil t\rceil.$$
+
+<p>$\lfloor t\rfloor$는 $t$ 이하의 가장 큰 integer인 <b>floor</b>, $\lceil t\rceil$는 $t$ 이상의 가장 작은 integer인 <b>ceiling</b>이다. $t$가 integer가 아니면 두 수는 이웃한 integer다. 모든 integer 값은 두 조건 가운데 하나만 만족한다. 따라서 원래의 integer 후보들에게는 빠진 경우나 겹친 경우가 없다. 현재의 fractional LP 최적점은 양쪽에서 사라진다.</p>
+
+<h2 id="search">가능성이 있는 가지를 따라간다</h2>
+
+<p>두 bound 중 $31/2=15.5$가 $46/3\approx15.33$보다 크므로 이번에는 A부터 살펴보자. A의 LP 최적점 $(2,3/2)$에서 이번에는 $y$가 integer가 아니므로 $y\le1$과 $y\ge2$로 나눈다. 새 subproblem C와 D에는 A에서 추가했던 $x\le2$ 조건도 들어 있다.</p>
+
+<h3 id="search-left">C와 D에서 실제 계획을 얻는다</h3>
+
+<p><b>C</b>에서는 $x\le2$, $y\le1$이다. 이익은 $4x+5y\le4\cdot2+5\cdot1=13$이다. $(2,1)$에서 이 값을 얻으므로 C의 LP bound는 13이다. 이미 전체 문제에서 이익 13인 incumbent를 갖고 있다. C 안의 어떤 후보도 그보다 좋을 수 없으니 C의 세부 탐색을 끝낸다.</p>
+
+<div class="box try" id="try-node-d">
+  <p class="box-label">직접 해 보기</p>
+  <p><b>D</b>에서는 $y\ge2$, $x\le2$이다. 시간 조건 $x+2y\le5$를 이용해 $y=2$일 때 가장 큰 $x$를 구해 보자. 이때의 이익은 얼마인가? $y$를 더 늘리면 이익을 더 크게 할 수 있을까?</p>
+  <details><summary>힌트 보기</summary>
+    <p>이익 식을 $4(x+2y)-3y$로 고쳐 쓸 수 있다. 시간 한도는 5이고 $y$는 2 이상이다.</p>
+  </details>
+  <details><summary>답 보기</summary>
+    <p>$y=2$이면 $x\le1$이다. $(1,2)$는 재료 11단위, 시간 5시간이며 이익은 14다. 시간 조건과 $y\ge2$에서 다음과 같이 상계를 얻는다.</p>
+    $$4(x+2y)-3y\le4\cdot5-3\cdot2=14.$$
+    <p>따라서 $y$를 더 늘리는 것이 이익을 14보다 크게 만들 수 없다.</p>
+  </details>
+</div>
+
+<p>D의 LP 최댓값은 14이고 그 점 $(1,2)$는 두 좌표 모두 integer다. 실제로 만들 수 있는 계획에서 더 좋은 이익을 얻었다. Incumbent를 $(1,2)$로, $L$을 14로 갱신한다. D 안에서는 이 이익이 LP bound와도 같으므로 더 나은 계획이 나올 수 없다. D도 탐색을 끝낸다.</p>
+
+<p>A와 그 두 자식 C, D를 살펴본 결과, A 안의 모든 integer 계획의 이익은 14 이하임을 알았다. 아직 B가 남아 있다. B의 bound인 $46/3\approx15.33$은 14보다 크다. 그 안에서 15의 이익을 얻는 계획이 나올지 지금은 판단할 수 없다. 따라서 지금 전체 최적값을 가두는 두 한계는 $[L,U]=[14,46/3]$이다.</p>
+
+<h3 id="search-right">E와 F에서는 후보들을 한꺼번에 제외한다</h3>
+
+<p>B의 LP 최적점은 $(3,2/3)$이었다. $y$의 값이 0과 1 사이이므로 다시 $y\le0$인 E와 $y\ge1$인 F로 나눈다. 두 자식에게는 B의 $x\ge3$ 조건도 들어 있다.</p>
+
+<p><b>E</b>에서는 $y\ge0$인 원래 제약과 $y\le0$에서 $y=0$이다. 재료 조건은 $5x\le17$이므로 $x\le17/5$이고, 이익의 LP 최댓값은 $4\cdot17/5=68/5=13.6$이다. $(17/5,0)$에서 모든 LP 제약을 지키며 얻는 값이다. E의 LP optimum은 fractional이지만, E 안의 모든 integer 계획도 13.6 이하이다. 이미 찾아낸 14보다 작으므로 이 가지도 여기서 끝낼 수 있다.</p>
+
+<p><b>F</b>에서는 $x\ge3$과 $y\ge1$이 함께 필요하다. 재료는 적어도</p>
+
+$$5x+3y\ge5\cdot3+3\cdot1=18$$
+
+<p>이어서 한도 17을 넘는다. 이 경우에는 LP relaxation부터 infeasible이다. F도 끝낸다.</p>
+
+<figure id="fig-tree">
+  <svg class="plot" viewBox="0 0 340 226" width="340" height="226" role="img" aria-label="탐색 나무. 루트 0의 상계 116/7. x≤2인 A의 상계 31/2와 x≥3인 B의 상계 46/3. C는 13, D는 정수해 14, E는 68/5, F는 불가능으로 가지를 닫는다.">
+    <path class="line muted" d="M170 47V66H86V82 M170 66H254V82 M86 122V143H42V159 M86 143H128V159 M254 122V143H212V159 M254 143H298V159"/>
+    <text class="tick" x="112" y="61" text-anchor="middle">x ≤ 2</text>
+    <text class="tick" x="228" y="61" text-anchor="middle">x ≥ 3</text>
+    <text class="tick" x="42" y="138" text-anchor="middle">y ≤ 1</text>
+    <text class="tick" x="128" y="138" text-anchor="middle">y ≥ 2</text>
+    <text class="tick" x="212" y="138" text-anchor="middle">y ≤ 0</text>
+    <text class="tick" x="298" y="138" text-anchor="middle">y ≥ 1</text>
+    <rect class="line muted" x="130" y="5" width="80" height="42" rx="6"/>
+    <rect class="area fill-accent" x="46" y="82" width="80" height="40" rx="6"/>
+    <rect class="area fill-warm" x="214" y="82" width="80" height="40" rx="6"/>
+    <rect class="line muted" x="5" y="159" width="74" height="62" rx="6"/>
+    <rect class="area fill-accent" x="91" y="159" width="74" height="62" rx="6"/>
+    <rect class="line muted" x="175" y="159" width="74" height="62" rx="6"/>
+    <rect class="line muted dashed" x="261" y="159" width="74" height="62" rx="6"/>
+    <g text-anchor="middle">
+      <text class="label" x="170" y="21">0</text><text class="tick" x="170" y="38">116/7</text>
+      <text class="label" x="86" y="97">A</text><text class="tick" x="86" y="114">31/2</text>
+      <text class="label" x="254" y="97">B</text><text class="tick" x="254" y="114">46/3</text>
+      <text class="label" x="42" y="175">C</text><text class="tick" x="42" y="192">13</text><text class="label muted" x="42" y="211">bound</text>
+      <text class="label accent" x="128" y="175">D</text><text class="label accent" x="128" y="192">14</text><text class="label accent" x="128" y="211">새 계획</text>
+      <text class="label" x="212" y="175">E</text><text class="tick" x="212" y="192">68/5</text><text class="label muted" x="212" y="211">bound</text>
+      <text class="label" x="298" y="175">F</text><text class="tick" x="298" y="192">—</text><text class="label muted" x="298" y="211">불가능</text>
+    </g>
+  </svg>
+  <figcaption><b>일곱 LP가 모든 integer 계획을 덮는다.</b> 상자 하나가 node 하나다. 이어진 선 위의 부등식은 그 조건을 부모의 모든 제약에 더했다는 뜻이다. 각 상자의 수는 그 node의 LP 최댓값이다. C와 E는 bound로 가지를 닫고, D는 실제 이익 14인 최적 계획을 그 가지에서 얻었으며, F에는 가능한 점이 없다.</figcaption>
+</figure>
+
+<p>처음의 모든 계획은 A와 B 중 하나, 그리고 결국 C, D, E, F 중 하나에 속했다. 이제 남은 가지가 하나도 없다. 어느 가지에서도 이익 14보다 큰 계획이 나올 수 없으며, 실제로 $(1,2)$에서 14를 얻었다. 따라서 원래의 integer 최댓값은 $z^*=14$이고, 선반 하나와 의자 두 개를 만드는 것이 최적이다.</p>
+
+<p>처음 <a href="#attempt-rounding">LP 최적점의 주변 네 점을 살펴보았을 때</a> 이 점은 후보에 들어 있지도 않았다. 그중 조건을 지키는 답 $(2,1)$만 고르면 이익 13에서 멈춘다. 정수 조건 때문에 LP 최적점에서 조금 떨어져 있는 점이 더 좋은 계획이 될 수 있다.</p>
+
+<h2 id="algorithm">branch and bound</h2>
+
+<p><a href="044-graph-theory.html#tree">그래프</a> 장에서 보았던 tree(수형도)가 <a href="#fig-tree">지금의 탐색 기록</a>이다. 맨 위 root(뿌리)는 모든 후보를 뜻하고 자식 node(꼭짓점)에는 그보다 좁은 subproblem이 대응한다. 아직 더 살펴야 하는 node를 <b>active node</b>라 하고, 그 안의 모든 후보에 대해 더 나은 답이 없음을 확인하거나 답 자체가 없음을 확인해 탐색을 끝내는 일을 <b>pruning(가지치기)</b>이라 한다.</p>
+
+<div class="box definition" id="def-branch-and-bound">
+  <p class="box-label">정의 · branch and bound</p>
+  <p>후보 집합을 더 작은 부분들로 나누는 branch와, 각 부분의 목적값에 대한 bound를 이용해 더 살필 필요가 없는 부분을 닫는 절차를 반복하는 방법을 <b>branch and bound(분지한정법)</b>라고 한다. 위와 같이 각 node에서 integer 조건을 완화한 LP로 bound를 얻는 방법이 널리 쓰인다.</p>
+</div>
+
+<p>최대화 문제에서 최적해 한 개를 찾거나 infeasible임을 판정하는 알고리즘을 정리하자. LP 영역은 bounded이고, 각 LP가 feasible인지 정확히 판정하며 feasible인 경우에는 정확한 최적점과 최적값을 구할 수 있다고 가정한다.</p>
+
+<ol>
+  <li>원래 문제의 root를 active node로 둔다. 이미 알고 있는 feasible solution이 있으면 그중 가장 좋은 것을 incumbent로 둔다.</li>
+  <li>Active node 하나를 선택하고 그 node의 LP relaxation을 푼다. 기존 제약과 그 node까지 더한 제약을 모두 넣는다. Feasible이면 LP 최적점과 최적값을 구한다.</li>
+  <li>
+    다음 조건에 따라 node의 탐색을 끝내거나 이어 간다.
+    <ul>
+      <li><b>Infeasibility.</b> LP가 infeasible이면 node를 닫는다.</li>
+      <li><b>Bound.</b> Incumbent가 있고 node의 LP upper bound $U_N\le L$이면 닫는다. C와 E가 이 경우다.</li>
+      <li><b>Integrality.</b> LP 최적해가 지정된 integer 조건을 모두 만족하면 그 해는 실제 feasible solution이다. 기존 incumbent보다 이익이 크거나 incumbent가 없으면 교체하고 node를 닫는다. D가 이 경우다.</li>
+      <li>어느 조건에도 해당하지 않으면, LP 최적해에서 integer여야 하는데 fractional인 좌표 하나를 골라 <a href="#branching">두 갈래로 분기</a>한다. 부모 대신 두 자식을 active node로 둔다.</li>
+    </ul>
+  </li>
+  <li>Active node가 남았으면 2번으로 돌아간다. 하나도 남지 않았으면 incumbent가 최적이다. 끝날 때까지 incumbent가 한 개도 없었다면 원래 문제가 infeasible이다.</li>
+</ol>
+
+<p>이 절차에서 $U_N=L$인 가지도 닫는 까닭은 이미 가진 계획이 그 가지에서 얻을 수 있는 모든 계획만큼 좋기 때문이다. 모든 최적해를 열거하는 문제라면 같은 목적값을 가진 다른 해도 찾아야 하므로 그런 가지를 포함해 탐색 규칙을 따로 정해야 한다.</p>
+
+<div class="box theorem" id="thm-bnb">
+  <p class="box-label">정리 · 유계 LP 영역에서의 유한 종료와 최적성</p>
+  <p>위 절차에서 원래 LP 영역이 bounded이고 각 LP의 feasible 여부 및 존재하는 최적점과 최적값을 정확히 구한다면, integer 조건을 둔 성분들의 branching은 유한 번 만에 끝난다. 그때 feasible solution이 있으면 마지막 incumbent가 전역 최적해이고, feasible solution이 없으면 infeasibility를 판정한다.</p>
+</div>
+
+<p>가지마다 모든 integer 후보를 덮도록 나누고, 어느 가지도 필요 없는 이유를 모르는 채 버리지 않는 것이 최적성의 근거다. 또한 움직이는 정수 좌표의 범위가 branch마다 줄어들므로 bounded LP 영역에서의 탐색은 끝난다.</p>
+
+<div class="box proof" id="proof-bnb">
+  <p class="box-label">증명 · 나눈 모든 경우를 확인하고 유한하게 종료한다</p>
+  <details>
+    <summary>세 단계의 논증 보기</summary>
+    <ol>
+      <li><b>후보를 보존한다.</b> Branching 전의 integer 후보는 $x_j\le\lfloor t\rfloor$ 또는 $x_j\ge\lceil t\rceil$인 두 자식 중 하나에 정확히 속한다. 다른 constraint는 그대로 두므로 두 자식의 실제 후보 집합의 합집합이 부모의 집합이다.</li>
+      <li><b>닫은 node는 다시 볼 필요가 없다.</b> 세 종료 조건에서는 각각 실제 후보가 없음, incumbent 값보다 좋은 실제 후보가 없음, 그 node의 최적해를 구했음 중 하나를 보였다. 마지막 경우에 더 좋은 해를 찾았으면 incumbent를 갱신했으므로 닫힌 node에 실제 후보가 있다면 그 목적값은 현재 incumbent의 값 $L$ 이하이다. Active node가 하나도 남지 않고 incumbent가 존재하면 어떤 실제 후보도 그보다 좋을 수 없다. Incumbent가 전혀 없이 끝났다면 어느 node에도 실제 해가 없었으며, 합집합으로 덮었던 원래 문제에도 해가 없다.</li>
+      <li><b>가지가 유한한 깊이에서 끝난다.</b> 원래 LP 영역은 bounded이므로 integer로 지정한 각 성분에 충분히 넓은 integer 하한과 상한을 미리 둘 수 있다. 각 node에서 그 성분의 범위를 $\ell_j\le x_j\le u_j$로 쓰자. 양끝은 integer이며 자신의 조상에서 더한 bound까지 반영한 것이다. Branching하는 $t$는 그 범위 안의 fractional value이므로 $\ell_j&lt;t&lt;u_j$이다. 그래서 두 자식에서는 각각 상한 $u_j$가 더 작아지거나 하한 $\ell_j$가 더 커진다. 한 경로를 따라 integer 성분들의 폭 $u_j-\ell_j$의 총합은 한 번의 분기마다 적어도 1 감소한다. 시작할 때 유한한 0 이상인 integer였으므로 분기 깊이는 유한하며, 한 node에 자식이 둘이므로 node의 총수도 유한하다.</li>
+    </ol>
+  </details>
+</div>
+
+<p>이 예에서는 큰 bound를 가진 A를 먼저 골랐다. 좋은 실제 계획을 빨리 찾으면 $L$이 커져 다른 가지를 닫을 가능성이 커진다. 또 LP의 bound가 실제 integer 최적값에 가까울수록 prune하기 쉽다. 문제에 따라서는 상당히 많은 node를 방문해야 하며, 가능한 계획을 거의 다 따져 보게 될 수도 있다.</p>
+
+<aside class="margin-note">1960년에 랜드(A. H. Land)와 도이그(A. G. Doig)는 일부 또는 모든 variable이 discrete value만 갖는 문제에 linear programming 계산을 이용하는 자동 풀이 알고리즘을 발표했다. 이에 앞서 마코위츠와 만네, 이스트먼도 가지를 나누고 목적값의 한계를 쓰는 관련 아이디어를 연구했다. <a href="https://doi.org/10.2307/1910129">Land와 Doig의 논문(1960)</a>.</aside>
+
+<h2 id="gap">계산을 도중에 멈추어도 얼마나 좋은지 안다</h2>
+
+<p>공방 예로 다시 가 보자. A를 다 살펴보아 $(1,2)$라는 실제 계획을 얻고 B를 더 보기 직전이었다. Incumbent의 이익은 $L=14$이다. 아직 active인 B의 LP bound는 $U_B=46/3$이고, 닫힌 A의 후보는 모두 14 이하다. 따라서 그때 전체 문제에 대해 알았던 것은 다음과 같다.</p>
+
+$$14\le z^*\le\frac{46}{3}.$$
+
+<p>그 시점에 계산을 그만두고 그 계획을 채택하면, 최적값에서 놓칠 수 있는 이익은 많아야 $46/3-14=4/3$이다. 천 원을 단위로 했으므로 약 1333원이다. 탐색을 마친 지금 보면 D에서 얻은 $(1,2)$가 이미 전체 최적해였으므로 실제 손실은 0이었다. 하지만 그 시점에는 B에서도 14보다 큰 이익이 불가능하다는 증명이 필요했다.</p>
+
+<p>E와 F까지 닫자 실제 계획 $(1,2)$와 $L=14$는 그대로였고, 증명한 전체 upper bound $U$는 $46/3$에서 14로 낮아졌다. 두 한계 사이의 폭이 $4/3$에서 0으로 줄어들면서 최적성이 확정된 것이다.</p>
+
+<figure id="fig-gap">
+  <svg class="plot" viewBox="0 0 340 204" width="340" height="204" role="img" aria-label="최적값을 포함하는 구간이 처음 [13,116/7], 첫 분기 [13,31/2], A 종료 [14,46/3], 탐색 끝 [14,14]의 순서로 좁아진다.">
+    <path class="grid" fill="none" d="M70 18V175 M126 18V175 M182 18V175 M238 18V175 M294 18V175"/>
+    <path class="axis" fill="none" d="M70 181H304"/>
+    <g text-anchor="middle">
+      <text class="tick" x="70" y="198">13</text>
+      <text class="tick" x="126" y="198">14</text>
+      <text class="tick" x="182" y="198">15</text>
+      <text class="tick" x="238" y="198">16</text>
+      <text class="tick" x="294" y="198">17</text>
+    </g>
+    <text class="label muted" x="5" y="37">처음</text>
+    <text class="label muted" x="5" y="81">첫 분기</text>
+    <text class="label muted" x="5" y="125">A 종료</text>
+    <text class="label muted" x="5" y="169">탐색 끝</text>
+    <path class="line muted" style="stroke-width:5" d="M70 32H270 M70 76H210 M126 120H200.667"/>
+    <g>
+      <circle class="dot accent" cx="70" cy="32" r="5"/><circle class="dot warm" cx="270" cy="32" r="5"/>
+      <circle class="dot accent" cx="70" cy="76" r="5"/><circle class="dot warm" cx="210" cy="76" r="5"/>
+      <circle class="dot accent" cx="126" cy="120" r="5"/><circle class="dot warm" cx="200.667" cy="120" r="5"/>
+      <circle class="dot accent" cx="126" cy="164" r="6"/>
+    </g>
+    <text class="label accent" x="75" y="23">13</text>
+    <text class="label warm" x="270" y="23" text-anchor="middle">116/7</text>
+    <text class="label accent" x="75" y="67">13</text>
+    <text class="label warm" x="210" y="67" text-anchor="middle">31/2</text>
+    <text class="label accent" x="126" y="111" text-anchor="middle">14</text>
+    <text class="label warm" x="200.667" y="111" text-anchor="middle">46/3</text>
+    <text class="label accent" x="138" y="157">14</text>
+  </svg>
+  <figcaption><b>최적값에 대한 지식이 점점 좁아진다.</b> 각 가로 선분은 그 시점에 $z^*$가 들어 있다고 증명된 범위다. 왼쪽 끝은 찾은 실제 이익 $L$, 오른쪽 끝은 그때까지 증명한 upper bound $U$다. 마지막에는 두 수가 14에서 만나며 최적값이 확정된다.</figcaption>
+</figure>
+
+<p>일반적인 최대화 탐색에서도 같은 식을 읽을 수 있다. 현재 incumbent의 값은 $L$이고, 아직 닫히지 않은 각 node $N$에는 upper bound $U_N$이 있다. 그 node의 LP를 아직 풀지 않았다면 부모에게서 물려받은 bound도 쓸 수 있다. 그 안의 계획들은 모두 부모의 조건을 지키기 때문이다. 원래 최적값의 upper bound $U$로는 $L$과 모든 active node의 bound 중 가장 큰 값을 쓸 수 있다. 이미 닫힌 가지에서는 $L$을 넘는 값이 나올 수 없으므로</p>
+
+$$U=\max\bigl(\{L\}\cup\{U_N:N\text{ active}\}\bigr).$$
+
+<p>이렇게 하면 남은 모든 가지의 bound가 $L$보다 작은 경우에도 $U=L$이 된다. Active node가 하나도 없어도 같은 식으로 $U=L$이다.</p>
+
+<div class="box definition" id="def-gap">
+  <p class="box-label">정의 · optimality gap</p>
+  <p>원래 최적값을 가두는 upper bound와 lower bound로부터 계산한 차이 $U-L$을 <b>optimality gap</b>(여기서는 절대 차이)이라고 한다. 최대화에서 incumbent의 값이 $L$이면 실제 목적값의 손실에 대해 다음을 보장한다.</p>
+  $$0\le z^*-L\le U-L.$$
+  <p>Gap이 0이면 incumbent가 최적이다. 아직 incumbent가 없다면 이런 유한한 손실 보장은 할 수 없다.</p>
+</div>
+
+<p>공방의 중간 단계에서는 $L=14$를 기준으로 gap을 비율로 적어 $(4/3)/14=2/21$, 약 9.52%라고 할 수도 있다. 프로그램의 상대 gap은 분모를 정하는 방식에 따라 값이 달라질 수 있으므로 그 표기를 확인할 필요가 있다. 이 장에서는 $U-L$로 계산한다.</p>
+
+<p>계산을 더 할 시간을 줄여도 좋을지 판단할 수 있게 되었다. 주어진 gap은 목적값에 관한 정보다. 두 계획에서 각 variable의 값이 얼마나 차이 나는지, 최적 계획이 유일한지까지 알 수 있는 것은 아니다.</p>
+
+<details id="integrality-gap">
+  <summary>LP relaxation 자체는 얼마나 느슨한가?</summary>
+  <p>이제 실제 최적값을 알고 있다. 원래 LP는 $116/7$을 허용했지만 integer 계획의 최댓값은 14여서 그 차이는 $18/7$이다. 원래의 LP relaxation과 integer program 사이의 이런 차이를 <b>integrality gap</b>이라고 부르는 관례가 있다. 탐색이 끝나면 optimality gap은 0이 되지만, 처음 쓴 LP relaxation 자체의 두 최적값 사이 차이는 여전히 $18/7$이다.</p>
+  <p>근사 알고리즘에서는 차이 대신 두 최적값의 비를 사용한다. 양의 LP optimum과 음이 아닌 integer optimum을 가진 최대화 문제에서 Williamson–Shmoys의 관례는 $z^*/z_{\mathrm{LP}}$를 계산하고, 같은 모형으로 표현한 문제군 전체에서 이 비의 가장 큰 lower bound(infimum)를 그 모형의 integrality gap으로 잰다. 이 예의 비는 $14/(116/7)=49/58$이다. 최소화에서는 LP optimum이 양수이면 같은 비가 1 이상이어서, 문제군의 비 가운데 가장 작은 upper bound(supremum)를 잰다.</p>
+  <p>이 비가 0에 가까워지는 문제도 만들 수 있다. $a,b\in\{0,1\}$, $2a\le1$에서 $Ma+b$를 최대화하자($M&gt;0$). 실제 integer 문제에서는 $a=0$, $b=1$이 최적이라 이익은 1이다. LP relaxation에서는 $a=1/2$, $b=1$이 가능하고 최대 이익은 $M/2+1$이다. $M$을 크게 하면 비 $1/(M/2+1)$은 0에 다가간다. 그런데 binary 조건 $a\in\{0,1\}$ 아래에서는 일차부등식 $2a\le1$이 $a=0$과 동치다. 이 부등식을 $a=0$으로 바꾸어도 실제 후보 집합은 같다. 그 조건을 LP에서도 쓰면 처음부터 LP optimum이 1이다. 식을 어떻게 세우느냐에 따라 LP relaxation이 주는 bound가 이처럼 달라진다.</p>
+  <p>어떤 알고리즘이 항상 LP optimum의 $\alpha$배 이상인 실제 integer 이익을 얻는다고 증명하려면, 실제 이익은 많아야 $z^*$이므로 모든 경우에 $\alpha\le z^*/z_{\mathrm{LP}}$여야 한다. 따라서 이 비의 infimum이 그런 방식의 성능 보장을 제한한다. LP의 적당한 반올림에 성능 보장을 붙이는 이야기는 <a href="335-lp-rounding-and-primal-dual.html">linear programming rounding</a> 장으로 이어진다. 비율 관례의 출처는 <a href="https://www.designofapproxalgs.com/book.pdf#page=117">Williamson–Shmoys §5.6</a>이다.</p>
+</details>
+
+<h2 id="say">이제 할 수 있는 말</h2>
+
+<p>가격이 가장 싼 경우에도 같은 생각이 쓰인다. 행사에 필요한 물품이 적어도 8개다. 포장 A에는 3개가 들어 있으며 값은 2, 포장 B에는 5개가 들어 있으며 값은 3이다. 가격의 단위는 천 원이다. 포장을 통째로 사야 한다. A를 $x$개, B를 $y$개 주문할 때 비용을 가장 작게 하는 integer programming을 써 보자.</p>
+
+$$
+\begin{aligned}
+\text{minimize }\quad &amp;z=2x+3y\\
+\text{subject to }\quad &amp;3x+5y\ge8,\\
+&amp;x,y\ge0,\quad x,y\in\mathbb Z.
+\end{aligned}
+$$
+
+<p>이 LP의 feasible region은 $x$와 $y$를 계속 늘려도 제약을 지키므로 unbounded(한없이 뻗음)이다. 앞의 <a href="#thm-bnb">유한 종료 정리</a>에서는 LP 영역이 bounded라고 가정했다. 여기서는 LP의 최솟값이 유한하고 실제로 달성됨을 보인 뒤 그 값을 lower bound로 이용하자. Integer 후보들이 LP 영역에 포함된다는 관계는 영역이 unbounded여도 성립한다.</p>
+
+<div class="box try" id="try-minimum">
+  <p class="box-label">직접 해 보기</p>
+  <p>LP relaxation에서 B만 $8/5$개 주문하면 물품은 8개, 비용은 $24/5$다. 그보다 더 싼 실수 계획은 있는가? 실제로 A와 B를 한 포장씩 사면 비용이 5가 된다. 최적임을 어떻게 증명할까?</p>
+  <details><summary>답 보기</summary>
+    <p>$x,y\ge0$이면 $2x+3y\ge\frac35(3x+5y)$이다. 그래서 물품을 8개 이상 확보하는 모든 LP 계획의 비용은 다음을 만족한다.</p>
+    $$2x+3y\ge\frac35\cdot8=\frac{24}{5}.$$
+    <p>실수 계획 $(0,8/5)$에서 등호를 얻으므로 LP 최솟값은 $24/5$이다. 이는 integer 문제의 최적값에 대한 lower bound다. 실제 비용은 integer이므로 $24/5$ 이상이면 적어도 $\lceil24/5\rceil=5$이다. 실제 계획 $(1,1)$의 비용이 5이므로 최적이다.</p>
+  </details>
+</div>
+
+<p>최소화에서는 incumbent의 비용이 upper bound를, LP relaxation의 최솟값이 lower bound를 준다. 어떤 node의 LP lower bound가 incumbent 비용 이상이면 그 node를 닫을 수 있다. 각각의 active node가 주는 lower bound들과 현재 incumbent의 비용 중 가장 작은 값을 전체 lower bound로 쓸 수 있다. 그 값을 $L$, incumbent 비용을 $U$로 쓰면 이때도 optimality gap은 $U-L$이다.</p>
+
+<p>원래 문제의 가능한 목적값이 모두 integer일 때에는 방금 한 것처럼 lower bound를 ceiling해서 높이거나, 최대화에서는 upper bound를 floor해서 낮출 수 있다. <a href="#bounds">공방의 최초 이익 상계</a>인 $116/7$도 $\lfloor116/7\rfloor=16$으로 좁힐 수 있었다.</p>
+
+<p>Pure integer program에서도 목적함수의 계수가 정수가 아닐 수 있다. 예를 들어 $x\in\{0,1\}$에서 $z=x/2$를 최대화하면 $x=1$에서 LP와 IP 모두 최댓값 $1/2$을 얻는다. Upper bound $1/2$을 floor해서 0으로 낮추면 실제 가능한 이익보다 작아진다. Bound를 이렇게 내리거나 올리기에 앞서 원래 문제의 목적값이 반드시 integer인지 확인한다.</p>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="uses-box">
+  <p class="box-label">이 표현으로 말하는 분야들</p>
+  <ul>
+    <li><b>생산 계획.</b> 자원과 작업 시간의 한도 아래에서 한 대씩 만드는 제품 수를 integer variable로 나타내고, 제품별 이익으로 전체 이익을 계산한다.</li>
+    <li><b>프로젝트 선택.</b> 정해진 비용과 인력으로 여러 프로젝트 중 일부를 시행하려 할 때, 프로젝트마다 0과 1을 써서 쓸 자원과 얻을 이익을 식으로 나타낼 수 있다.</li>
+    <li><b>항공 승무원의 근무 편성.</b> 수행 가능한 여러 근무 일정 중 어느 것을 몇 개 사용할지를 integer로 나타내고, 모든 항공편에 필요한 승무원이 배정되도록 하면서 비용이나 일할 사람 수를 줄일 수 있다.</li>
+    <li><b>공장·창고 입지.</b> 각각의 후보지에 창고를 열 것인지를 binary variable로, 제품의 운송량을 연속적인 variable로 적어 전체 비용을 최소화하는 mixed-integer model을 세울 수 있다. <a href="257-location-and-routing.html">facility location과 vehicle routing</a> 장에서 그 표현을 더 배운다.</li>
+  </ul>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<ul>
+  <li>기계를 설치한 경우에만 생산이 가능하도록 조건을 만들고 싶다. 0 또는 1의 variable을 일차부등식과 어떻게 연결할까? <a href="117-indicator-variables-and-big-m.html">indicator variable과 big-M</a> 장에서 선택의 조건을 식으로 옮긴다.</li>
+  <li>연결망의 흐름 문제 가운데는 LP relaxation의 vertex에서 저절로 integer 답을 얻을 수 있는 문제가 있다. <a href="118-min-cost-flow-and-unimodularity.html">minimum-cost flow와 total unimodularity</a> 장에서 그 구조를 찾는다.</li>
+  <li>이번에는 문제를 둘로 나눠 실수 최적점을 제외했다. 원래의 integer 후보들은 모두 남겨 두는 새 부등식을 더하여 실수 최적점을 잘라 내는 방법도 있다. <a href="121-cutting-planes.html">cutting plane method</a>와 <a href="122-facets-and-branch-and-cut.html">branch and cut</a>으로 이어진다.</li>
+  <li>같은 integer 후보 집합을 나타내는 식도 LP bound의 강도가 다를 수 있다. <a href="333-integer-programming-formulations.html">integer programming의 식 세우기</a> 장에서는 더 강한 relaxation을 만드는 법을 배운다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 가져갈 것</p>
+  <ul>
+    <li>Integer programming은 linear objective와 linear constraint에 integer 조건을 더해 개수와 선택을 나타낸다. LP를 푼 뒤 좌표를 반올림하면 infeasible해지거나 최적해를 놓칠 수 있다.</li>
+    <li>LP relaxation으로 모든 integer 후보에 대한 목적값의 bound를 얻는다. LP의 최적해가 원래 integer 조건도 지키면 원래 최적해를 얻은 것이다.</li>
+    <li>Branch and bound에서는 integer 후보 전체를 여러 subproblem으로 나누고, bound나 infeasibility, integrality로 더 찾아볼 필요가 없어진 node를 닫는다.</li>
+    <li>최적값이 $L$ 이상 $U$ 이하이고 실제 incumbent가 있으면 gap $U-L$은 탐색을 멈출 경우 실제로 놓칠 수 있는 목적값의 한계를 알려 준다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-relaxation">
+  <p class="box-label">질문 1</p>
+  <p>최대화 IP의 LP relaxation을 풀어 최댓값 20.5를 얻었다. 기존 integer 계획의 이익은 20이다. 원래 IP의 feasible solution에서 목적값이 항상 integer라면 무엇을 결론 내릴 수 있는가? LP가 feasible이라는 사실만으로 언제나 integer 계획을 찾을 수 있는가?</p>
+  <details><summary>답 보기</summary>
+    <p>Max에서 LP upper bound는 20.5이고 실제 목적값이 integer이므로 20 이하이다. 이미 20인 feasible solution이 있으므로 그 계획이 최적이다. LP feasibility만으로는 <a href="#try-infeasible">앞의 $1/4\le t\le3/4$ 예</a>처럼 원래 integer 문제가 feasible인지 알 수 없다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-branch">
+  <p class="box-label">질문 2</p>
+  <p>어떤 LP 최적해에서 integer 제약을 지닌 $x_j=-0.4$가 나왔다. 어떻게 두 자식의 constraint를 정해야 할까? 왜 모든 integer 후보가 그중 하나에 속하는가?</p>
+  <details><summary>힌트 보기</summary>
+    <p>수직선에서 $-0.4$ 바로 양옆의 두 integer를 찾자.</p>
+  </details>
+  <details><summary>답 보기</summary>
+    <p>$\lfloor-0.4\rfloor=-1$, $\lceil-0.4\rceil=0$이므로 $x_j\le-1$, $x_j\ge0$이다. $-1$과 0 사이에 integer가 없으며 두 범위가 겹치지도 않는다. 두 자식에게는 원래 문제와 조상 node들의 제약이 함께 들어가야 한다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-gap">
+  <p class="box-label">질문 3</p>
+  <p>최대화 계산 도중 incumbent의 이익이 70이고, 세 active node의 LP bound가 68, 75, 80이다. 어느 node를 닫아도 되는가? 지금 멈출 때 놓칠 이익은 많아야 얼마인가? Bound가 80인 node를 탐색해 닫는 과정에서 74인 새 실제 계획을 얻었고, 남은 node의 bound는 그대로라면 gap은 얼마일까?</p>
+  <details><summary>답 보기</summary>
+    <p>68인 node는 70을 넘을 수 없어서 닫아도 된다. 전체 upper bound는 $\max(70,75,80)=80$, 따라서 처음 gap은 $80-70=10$이다. 뒤에는 incumbent의 값 74와 닫히지 않은 node의 bound 75 중 큰 값 75가 전체 upper bound다. Gap은 $75-74=1$이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-mixed">
+  <p class="box-label">질문 4</p>
+  <p>배송에서 트럭의 수 $u$는 integer, 액체의 운송량 $v$는 real variable로 정했다. LP relaxation의 최적점에서 $(u,v)=(2,7.5)$를 얻었다. 다른 모든 제약을 지킨다는 사실도 확인했다. 이때 $v$를 두 갈래로 나눌 필요가 있을까? 이 점은 원래 문제에서도 최적일까?</p>
+  <details><summary>답 보기</summary>
+    <p>Integer 조건은 $u$에만 있고 그 값이 2이다. $v=7.5$도 모형이 허용한다. LP의 최적점에서 원래의 모든 제약을 만족했으므로 <a href="#relaxation">LP bound를 실제로 달성</a>했고, 이미 원래 문제의 최적해를 얻었다.</p>
+  </details>
+</div>
+<!-- BODY:END -->
+
+</article>
+</main>
+</body>
+</html>
