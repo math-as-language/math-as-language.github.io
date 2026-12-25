@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Householder reflection과 QR factorization: 길이를 지키는 거울로 삼각형 만들기 · 수학이라는 언어</title>
+<meta name="book:kind" content="chapter">
+<meta name="book:status" content="review">
+<meta name="book:part" content="linear-algebra">
+<meta name="book:order" content="675">
+<meta name="book:summary" content="소거는 성분을 키울 수 있다. 길이를 지키면서 행렬을 삼각형으로 만들 수 있나?">
+<link rel="stylesheet" href="../assets/css/book.css">
+<script src="../assets/js/book.js"></script>
+<script src="../assets/js/plot.js" defer></script>
+<style>
+#fig-mirror .button-row { justify-content: center; margin-top: 10px; }
+#fig-mirror .readout { align-items: center; }
+@media screen and (max-width: 560px) {
+  #fig-mirror { padding-top: .6em; }
+  #fig-mirror .readout { margin-top: 2px; }
+  #fig-mirror .controls { margin-top: 0; }
+}
+</style>
+<meta name="description" content="소거는 성분을 키울 수 있다. 길이를 지키면서 행렬을 삼각형으로 만들 수 있나?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/104-householder-qr.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="수학이라는 언어">
+<meta property="og:title" content="Householder reflection과 QR factorization: 길이를 지키는 거울로 삼각형 만들기">
+<meta property="og:description" content="소거는 성분을 키울 수 있다. 길이를 지키면서 행렬을 삼각형으로 만들 수 있나?">
+<meta property="og:url" content="https://math-as-language.github.io/chapters/104-householder-qr.html">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="수학이라는 언어: 중학교에서 대학원까지, 책 읽듯이 천천히 탐험하는 수학">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<meta name="search-data" content="data/search.json">
+</head>
+<body>
+<main class="page">
+<article class="chapter">
+
+<header class="chapter-head">
+  <h1>Householder reflection과 QR factorization: 길이를 지키는 거울로 삼각형 만들기</h1>
+  <p class="lead">소거는 성분을 키울 수 있다. 길이를 지키면서 행렬을 삼각형으로 만들 수 있나?</p>
+</header>
+
+<!-- BODY:START -->
+<h2 id="problem">시계를 먼저 켰더니 답이 사라진다</h2>
+
+<p><a href="083-orthonormal-bases.html#qr-solve">카트의 기록에 직선을 맞춘 일</a>을 다시 해 보자. 1초마다 잰 위치는 3, 4, 7, 12였고, 시각을 0, 1, 2, 3으로 적으면 직선은 $2+3t$였다. 이번에는 시계를 30초 먼저 켜 두었다. 카트는 똑같이 움직였으니 위치는 그대로이고, 적힌 시각만 30, 31, 32, 33이다. 직선 $x_1+x_2t$를 맞춘다.</p>
+
+$$A=\begin{pmatrix}1&amp;30\\1&amp;31\\1&amp;32\\1&amp;33\end{pmatrix},\qquad b=\begin{pmatrix}3\\4\\7\\12\end{pmatrix}$$
+
+<p>30초 늦춘 같은 직선이 답이어야 한다. $2+3(t-30)=-88+3t$이므로 정확한 답은 $(-88,\,3)$이다. 이것을 <a href="103-numerical-methods.html#floating-point">세 자리 계산기</a>로 구해 보자. 이 계산기는 셈을 한 번 할 때마다 유효숫자 세 자리로 반올림한다.</p>
+
+<div class="box attempt" id="attempt-normal-equations">
+  <p class="box-label">시도 · normal equations를 세워 소거한다</p>
+  <p>열이 independent이므로 <a href="082-orthogonality.html#thm-normal-equations">normal equations</a> $A^TA\hat x=A^Tb$의 해가 답이다. 정확한 식은 다음과 같다.</p>
+  $$\begin{pmatrix}4&amp;126\\126&amp;3974\end{pmatrix}\hat x=\begin{pmatrix}26\\834\end{pmatrix}$$
+  <p>계산기는 3974를 3970으로 저장한다. 둘째 행에서 첫째 행의 $\frac{126}4=31.5$배를 빼면 $31.5\cdot126=3969$도 3970으로 저장된다.</p>
+  $$3970-3970=0$$
+  <p class="verdict"><b>막힌 곳.</b> 둘째 pivot이 0이 되어 더 풀 수 없다. 정확한 pivot은 $3974-3969=5$다. 3970 둘레에서는 저장할 수 있는 수의 간격이 10이라 5가 남을 자리가 없었다.</p>
+</div>
+
+<p>$A$의 성분은 하나도 반올림되지 않았다. 그런데 $A^TA$를 만들자 답에 필요한 5가 사라졌다. 5는 어디에서 온 수일까? 둘째 열을 첫째 열 방향의 몫과 그에 수직인 몫으로 나누어 보자.</p>
+
+$$\begin{pmatrix}30\\31\\32\\33\end{pmatrix}=31.5\begin{pmatrix}1\\1\\1\\1\end{pmatrix}+\begin{pmatrix}-1.5\\-0.5\\0.5\\1.5\end{pmatrix}$$
+
+<figure id="fig-near-parallel">
+  <svg class="plot" viewBox="0 0 348 96" width="348" height="96" role="img" aria-label="둘째 열을 첫째 열 방향의 몫과 그에 수직인 몫으로 나누었다. 앞의 것은 길이가 63이고 뒤의 것은 제곱근 5라서 삼각형이 바늘처럼 납작하다">
+    <defs><marker id="hq-near-i" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--ink)"/></marker><marker id="hq-near-a" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--accent)"/></marker></defs>
+    <path class="line accent" d="M16 60 L324.7 60" marker-end="url(#hq-near-a)" fill="none"/>
+    <path class="line curve" d="M16 60 L324.7 49" marker-end="url(#hq-near-i)" fill="none"/>
+    <path class="line warm" d="M324.7 60 L324.7 49" fill="none"/>
+    <text class="label" x="16" y="38" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">둘째 열</text>
+    <text class="label warm" x="332" y="30" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">수직인 몫, 길이 √5</text>
+    <text class="label accent" x="170" y="84" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">첫째 열 방향의 몫, 길이 63</text>
+  </svg>
+  <figcaption><b>두 열은 거의 나란하다.</b> 가로와 세로를 같은 눈금으로 그렸다. 속도를 정하는 것은 짧은 쪽, 첫째 열에 수직인 몫이다.</figcaption>
+</figure>
+
+<p>두 몫의 길이는 63과 $\sqrt5$다. 세 자리 계산기는 63과 2.24를 모두 잘 저장한다. 하지만 $A^TA$에는 길이의 제곱이 들어간다. $3974=63^2+5$이고, pivot으로 남아야 할 5가 바로 수직인 몫의 길이의 제곱이다. 63과 2.24는 약 28배 차이인데 제곱하면 약 790배가 되어 세 자리 안에 함께 담기지 않는다.</p>
+
+<h3 id="squared-condition">condition number가 제곱된다</h3>
+
+<p>이 일은 카트에서만 생기지 않는다. <a href="103-numerical-methods.html#def-condition-number">condition number</a>는 역행렬이 있는 정사각행렬에서 정했으니, 먼저 $A$ 같은 직사각행렬로 넓히자. 열이 independent인 실수 $m\times n$ 행렬에서는 singular value $\sigma_1\ge\cdots\ge\sigma_n$이 모두 양수다. 정사각행렬에서처럼 가장 큰 배율과 가장 작은 배율의 비를 쓴다.</p>
+
+<div class="box definition" id="def-rectangular-condition">
+  <p class="box-label">정의 · 직사각행렬의 condition number</p>
+  <p>열이 independent인 실수 $m\times n$ 행렬 $A$의 <b>condition number</b>는 가장 큰 singular value를 가장 작은 singular value로 나눈 값이다.</p>
+  $$\kappa_2(A)=\frac{\sigma_1}{\sigma_n}=\|A\|_2\,\|A^+\|_2$$
+</div>
+
+<p><a href="093-pseudoinverse.html#one-sided-pseudoinverse">pseudoinverse</a> $A^+$의 가장 큰 배율이 $\frac1{\sigma_n}$이어서 두 식이 같다. 역행렬이 있으면 $A^+=A^{-1}$이니 앞 장의 정의와도 맞는다.</p>
+
+<p>이제 <a href="092-singular-values.html#svd">SVD</a> $A=U\Sigma V^T$를 넣어 $A^TA$를 셈한다. $U^TU=I$이다.</p>
+
+$$A^TA=V\Sigma^T\Sigma V^T$$
+
+<p>대각행렬 $\Sigma^T\Sigma$의 성분은 $\sigma_1^2,\ldots,\sigma_n^2$이다. 모두 양수이므로 $A^TA$의 eigenvalue이면서 singular value다.</p>
+
+$$\kappa_2(A^TA)=\frac{\sigma_1^2}{\sigma_n^2}=\kappa_2(A)^2$$
+
+<p>카트에서는 $\kappa_2(A)$가 약 890인데 $\kappa_2(A^TA)$는 약 79만이다. condition number가 1000이면 normal equations의 행렬은 100만이다. 자료에 담긴 정보는 그대로인데, 푸는 방법이 훨씬 민감한 행렬을 새로 만든 것이다. <a href="083-orthonormal-bases.html#roundoff">여섯 자리 계산에서 $A^TA$의 역행렬이 사라진 예</a>도 같은 까닭이었다.</p>
+
+<p>소거에도 어려움이 있었다. <a href="103-numerical-methods.html#pivoting">partial pivoting을 해도 마지막 열이 1, 2, 4, 8로 자라는 행렬</a>이 있었다. 두 어려움에는 공통점이 있다. $A^TA$를 만드는 셈도, 한 행의 배수를 다른 행에서 빼는 셈도 벡터의 길이를 바꾼다. <a href="083-orthonormal-bases.html#orthogonal-matrix">orthogonal matrix</a>를 곱하면 길이가 그대로이고 배율도 바뀌지 않는다. 그런 셈만으로 삼각형을 만들 수 있다면 두 어려움을 함께 피하고, 카트에서 사라진 5도 지킬 수 있을 것이다.</p>
+
+<p class="question">소거는 성분을 키울 수 있다. 길이를 지키면서 행렬을 삼각형으로 만들 수 있나?</p>
+
+<h2 id="gram-schmidt-roundoff">Gram–Schmidt process로는 안 될까?</h2>
+
+<p>orthonormal인 열을 만드는 방법은 이미 있다. <a href="083-orthonormal-bases.html#gram-schmidt">Gram–Schmidt process</a>로 $Q$를 만들면 $A=QR$이었다. 같은 계산기로, 거의 나란한 세 열에 써 보자.</p>
+
+$$
+\begin{aligned}
+a_1&amp;=(1,\,0.01,\,0,\,0)\\
+a_2&amp;=(1,\,0,\,0.01,\,0)\\
+a_3&amp;=(1,\,0,\,0,\,0.01)
+\end{aligned}
+$$
+
+<div class="box attempt" id="attempt-gram-schmidt">
+  <p class="box-label">시도 · 앞 방향의 그림자를 차례로 뺀다</p>
+  <p>$\|a_1\|^2=1.0001$은 1.00으로 저장되므로 $q_1=a_1$이다. $q_1^Ta_2=1$이니 $a_2$에서 $q_1$을 뺀 $(0,\,-0.01,\,0.01,\,0)$이 $q_2$의 방향이다.</p>
+  <p>셋째 열에서도 $q_1^Ta_3=1$이다. $q_2^Ta_3$은 겹치는 자리가 없어 0으로 나온다. 그래서 $q_1$만 빼면 $(0,\,-0.01,\,0,\,0.01)$이 $q_3$의 방향이다.</p>
+  <p class="verdict"><b>막힌 곳.</b> $q_2$와 $q_3$은 수직이어야 하는데 둘 사이의 각이 60°다.</p>
+</div>
+
+<p>무엇을 잃었을까? 정확히 셈하면 $a_2$에서 $q_1$ 방향의 그림자를 빼고 남은 첫 성분은 0이 아니라 $1-\frac1{1.0001}$, 약 0.0001이다. 이것을 남은 벡터의 길이 약 0.014로 나누면 $q_2$의 첫 성분은 약 0.0071이다. $a_3$의 첫 성분이 1이므로 $q_2^Ta_3$도 약 0.0071이고, 그만큼 그림자를 더 빼야 했다. 계산기는 1.0001을 1로 반올림하면서 이 첫 성분을 지웠다. $a_3$에서도 빼고 남는 벡터의 길이는 약 0.014뿐이라, 0.0071의 그림자를 놓치면 방향이 크게 틀어진다.</p>
+
+<figure id="fig-lost-angle">
+  <div class="small-multiples two">
+  <div><p class="cell-title">계산기가 셈한 방향</p>
+  <svg class="plot" viewBox="0 0 240 170" width="240" height="170" role="img" aria-label="세 자리 계산기가 셈한 q₂와 q₃의 방향. 두 화살표 사이의 각이 60°다">
+    <defs><marker id="hq-lost-a1" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--accent)"/></marker><marker id="hq-lost-w1" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--warm)"/></marker><marker id="hq-lost-m1" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--muted)"/></marker></defs>
+    <path class="line accent" d="M66 146 L174 146" marker-end="url(#hq-lost-a1)" fill="none"/>
+    <text class="label accent" x="190" y="151" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">q₂</text>
+    <path class="line warm" d="M66 146 L120 52.5" marker-end="url(#hq-lost-w1)" fill="none"/>
+    <path class="line muted" d="M96 146 A30 30 0 0 0 81 120.0" fill="none"/>
+    <text class="label" x="114" y="130" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">60°</text>
+    <text class="label warm" x="126" y="42.46925639128064" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">q₃</text>
+  </svg></div>
+  <div><p class="cell-title">정확히 셈한 방향</p>
+  <svg class="plot" viewBox="0 0 240 170" width="240" height="170" role="img" aria-label="정확히 셈한 방향. 점선 화살표에서 q₂ 방향의 그림자를 마저 빼면 q₂와 수직인 q₃이 남는다">
+    <defs><marker id="hq-lost-a2" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--accent)"/></marker><marker id="hq-lost-w2" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--warm)"/></marker><marker id="hq-lost-m2" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--muted)"/></marker></defs>
+    <path class="line accent" d="M66 146 L174 146" marker-end="url(#hq-lost-a2)" fill="none"/>
+    <text class="label accent" x="190" y="151" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">q₂</text>
+    <path class="line muted dashed" d="M66 146 L120 52.5" fill="none"/>
+    <path class="line muted" d="M120 52.5 L69 52.5" marker-end="url(#hq-lost-m2)" fill="none"/>
+    <path class="line warm" d="M66 146 L66 52.5" marker-end="url(#hq-lost-w2)" fill="none"/>
+    <path class="line muted" d="M76 146 V136 H66" fill="none"/>
+    <text class="label warm" x="66" y="42.46925639128064" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">q₃</text>
+    <text class="label muted" x="128" y="44.46925639128064" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round;font-size:12px">남은 그림자를 뺀다</text>
+  </svg></div>
+  </div>
+  <figcaption><b>작은 그림자 하나를 놓치면 직각이 60°가 된다.</b> $q_2$와 $q_3$이 놓인 평면에서 방향만 견주었다. 점선은 $a_3$에서 $q_1$ 방향의 그림자만 뺀 것이다.</figcaption>
+</figure>
+
+<p>Gram–Schmidt process는 빼고 남은 것으로 수직인 방향을 만든다. 열이 거의 나란하면 남는 것이 아주 짧아서, 앞에서 생긴 작은 반올림이 방향을 크게 돌린다. 거꾸로 해 보면 어떨까? 수직인 방향을 만들려고 빼는 대신, 처음부터 길이를 지키는 변환만 써서 열의 아래 성분을 0으로 보내는 것이다.</p>
+
+<h2 id="mirror">거울로 벡터를 축 위에 놓는다</h2>
+
+<p>가장 작은 경우부터 보자. $(3,4)$의 둘째 성분을 0으로 만들고 싶다. 길이 5를 지켜야 하므로 갈 수 있는 곳은 $(5,0)$과 $(-5,0)$뿐이다. 길이를 지키는 변환으로 <a href="030-coordinate-geometry.html">대칭이동</a>을 써 보자. 원점을 지나는 거울을 어떻게 기울여야 $(3,4)$가 가로축에 비칠까? 거울을 돌리는 동안 두 벡터의 끝을 잇는 점선과 거울 사이에서 변하지 않는 것도 찾아보자.</p>
+
+<figure class="interactive" id="fig-mirror">
+  <div class="plot-host" id="mirror-plot"></div>
+  <p class="readout" id="mirror-readout" aria-live="polite"></p>
+  <div class="controls">
+    <div class="control"><label for="mirror-angle">거울의 각 <b id="mirror-angle-value">70°</b></label><input type="range" id="mirror-angle" min="0" max="180" step="1" value="70"></div>
+  </div>
+  <div class="button-row">
+    <button type="button" class="tap" data-stop="0" aria-pressed="false">(5, 0)으로</button>
+    <button type="button" class="tap" data-stop="1" aria-pressed="false">(−5, 0)으로</button>
+  </div>
+  <figcaption><b>거울을 기울이면 비친 벡터는 원을 따라 돈다.</b> 청록이 $a=(3,4)$, 주황이 거울에 비친 벡터다. 점선은 두 벡터의 끝을 잇는다. 거울의 각은 가로축에서 잰다. 막대를 끌거나 화살표 키로 돌린다.</figcaption>
+</figure>
+
+<p>비친 벡터의 길이는 언제나 5다. 거울을 반 바퀴 돌리는 동안 가로축에 놓이는 때가 두 번 있다. 약 26.57°에서 $(5,0)$, 약 116.57°에서 $(-5,0)$이다. 어느 때나 점선은 거울에 수직이고, 거울은 점선의 한가운데를 지난다.</p>
+
+<h3 id="find-mirror">거울은 두 벡터의 차이에 수직이다</h3>
+
+<p>기울여 보지 않고도 거울을 찾을 수 있다. 점선은 비친 벡터의 끝에서 $a$의 끝으로 가는 벡터, 곧 두 벡터의 차이다. 거울은 그 차이에 수직이다. 그러니 보낼 곳을 먼저 정하고 차이 $v$를 구하면 거울이 정해진다.</p>
+
+$$
+\begin{aligned}
+(5,0)\text{으로}:\quad v&amp;=(3,4)-(5,0)=(-2,4)\\
+(-5,0)\text{으로}:\quad v&amp;=(3,4)-(-5,0)=(8,4)
+\end{aligned}
+$$
+
+<figure id="fig-two-mirrors">
+  <div class="small-multiples two">
+  <div><p class="cell-title">(5, 0)으로 보내는 거울</p>
+  <svg class="plot" viewBox="0 0 300 226" width="300" height="226" role="img" aria-label="a=(3,4)와 (5,0)을 잇는 선분의 중점 (4,2)를 지나고 선분에 수직인 거울이 원점도 지난다">
+    <defs><marker id="hq-two-a1" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--accent)"/></marker><marker id="hq-two-w1" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--warm)"/></marker><marker id="hq-two-m1" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--muted)"/></marker></defs>
+    <path class="axis" d="M20 150 H284 M150 20 V214" fill="none"/>
+    <path class="line curve" d="M48.8 200.6 L273.2 88.4" fill="none"/>
+    <path class="line muted dashed" d="M260 150 L216 62" marker-end="url(#hq-two-m1)" fill="none"/>
+    <path class="line muted" d="M233.9 97.7 L225.6 101.9 L229.7 110.1" fill="none"/>
+    <path class="line accent" d="M150 150 L216 62" marker-end="url(#hq-two-a1)" fill="none"/>
+    <path class="line warm" d="M150 150 L260 150" marker-end="url(#hq-two-w1)" fill="none"/>
+    <circle class="dot curve" cx="238" cy="106" r="3.5"/>
+    <text class="label accent" x="220" y="53" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">a = (3, 4)</text>
+    <text class="label warm" x="260" y="170" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">(5, 0)</text>
+    <text class="label" x="53.2" y="218.4" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">거울</text>
+    <text class="label muted" x="257.8" y="77.4" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">v</text>
+  </svg></div>
+  <div><p class="cell-title">(−5, 0)으로 보내는 거울</p>
+  <svg class="plot" viewBox="0 0 300 226" width="300" height="226" role="img" aria-label="a=(3,4)와 (−5,0)을 잇는 선분의 중점 (−1,2)를 지나고 선분에 수직인 거울이 원점도 지난다">
+    <defs><marker id="hq-two-a2" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--accent)"/></marker><marker id="hq-two-w2" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--warm)"/></marker><marker id="hq-two-m2" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--muted)"/></marker></defs>
+    <path class="axis" d="M20 150 H284 M150 20 V214" fill="none"/>
+    <path class="line curve" d="M92.8 35.6 L180.8 211.6" fill="none"/>
+    <path class="line muted dashed" d="M40 150 L216 62" marker-end="url(#hq-two-m2)" fill="none"/>
+    <path class="line muted" d="M136.3 101.9 L140.4 110.1 L132.1 114.3" fill="none"/>
+    <path class="line accent" d="M150 150 L216 62" marker-end="url(#hq-two-a2)" fill="none"/>
+    <path class="line warm" d="M150 150 L40 150" marker-end="url(#hq-two-w2)" fill="none"/>
+    <circle class="dot curve" cx="128" cy="106" r="3.5"/>
+    <text class="label accent" x="220" y="53" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">a = (3, 4)</text>
+    <text class="label warm" x="44" y="170" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">(−5, 0)</text>
+    <text class="label" x="84.8" y="43.6" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">거울</text>
+    <text class="label muted" x="90.6" y="109.3" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">v</text>
+  </svg></div>
+  </div>
+  <figcaption><b>보낼 곳을 정하면 거울이 하나로 정해진다.</b> 점선 화살표가 차이 $v$다. 거울은 원점과 점선의 가운데를 지나고 $v$에 수직이다.</figcaption>
+</figure>
+
+<p>거울이 원점을 지나는 것은 두 벡터의 길이가 같기 때문이다. 원점에서 두 끝까지의 거리가 같으니, 원점은 두 끝을 잇는 선분의 수직이등분선 위에 있다. 길이가 다른 두 벡터라면 원점을 지나는 거울로는 서로 보낼 수 없다.</p>
+
+<h2 id="householder">거울을 식으로 적는다</h2>
+
+<p>성분이 많은 벡터는 그려 볼 수 없으니 식이 필요하다. 수가 다른 벡터 $a=(5,12)$로 해 보자. 길이는 13이고, $(-13,0)$으로 보내기로 한다. 차이는 $v=(18,12)$다. 두 끝의 중점 $(-4,6)$은 $v$와의 내적이 $-72+72=0$이므로 정말 거울 위에 있다.</p>
+
+<figure id="fig-householder">
+  <svg class="plot" viewBox="0 0 348 248" width="348" height="248" role="img" aria-label="좌표 평면에서 a=(5,12)와 반사한 Ha=(-13,0)은 같은 길이의 화살표이다. 두 점을 이은 선분의 중점 (-4,6)은 원점을 지나는 거울 직선 y=-1.5x 위에 있다. 연결 선분은 거울에 직각이다.">
+    <defs>
+      <marker id="num-arrow-accent" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--accent)"/></marker>
+      <marker id="num-arrow-warm" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--warm)"/></marker>
+    </defs>
+    <path class="axis" d="M19 180 H326 M210 24 V240" fill="none"/>
+    <path class="line curve" d="M122 48 L248.5 237.75" fill="none"/>
+    <path class="line muted dashed" d="M67 180 L265 48" fill="none"/>
+    <path class="line accent" d="M210 180 L265 48" marker-end="url(#num-arrow-accent)" fill="none"/>
+    <path class="line warm" d="M210 180 L67 180" marker-end="url(#num-arrow-warm)" fill="none"/>
+    <path class="line muted" d="M161.562 107.344 L168.218 102.906 L172.656 109.562" fill="none"/>
+    <circle class="dot curve" cx="166" cy="114" r="3.5"/>
+    <circle class="dot accent" cx="265" cy="48" r="4"/>
+    <circle class="dot warm" cx="67" cy="180" r="4"/>
+    <text class="label accent" x="270" y="38">a = (5,12)</text>
+    <text class="label warm" x="67" y="201" text-anchor="middle">Ha = (−13,0)</text>
+    <text class="label" x="96" y="40">거울</text>
+    <text class="label" x="99" y="126">(−4,6)</text>
+    <text class="tick" x="202" y="195" text-anchor="end">0</text>
+    <text class="label" x="329" y="175">x₁</text>
+    <text class="label" x="217" y="22">x₂</text>
+  </svg>
+  <figcaption><b>수직인 몫을 한 번 빼면 거울, 한 번 더 빼면 맞은편이다.</b> $a$의 끝에서 거울까지와 거울에서 $Ha$의 끝까지는 거리가 같다. 거울을 따라가는 몫은 그대로 남고, 거울에 수직인 몫은 부호가 뒤집힌다.</figcaption>
+</figure>
+
+<p>벡터 $y$에서 $v$ 방향의 몫은 <a href="082-orthogonality.html#projection">projection</a> $\frac{v^Ty}{v^Tv}v$다. 이것을 한 번 빼면 거울 위에 닿고, 같은 만큼 한 번 더 빼면 맞은편에 닿는다. 그래서 두 배를 뺀다.</p>
+
+<div class="box definition" id="def-householder">
+  <p class="box-label">정의 · Householder reflection</p>
+  <p>$v$가 0이 아닌 $\mathbb R^m$의 벡터일 때 다음 $m\times m$ 행렬로 하는 변환을 <b>Householder reflection</b>(하우스홀더 반사)이라고 한다. Householder transformation이라고도 부른다.</p>
+  $$H=I-\frac{2vv^T}{v^Tv}$$
+  <p>벡터 $y$에 곱하면 다음과 같다. $v$에 수직인 벡터들이 거울을 이룬다. 이 장에서는 이 거울에 비추는 변환도 줄여서 거울이라고 부른다.</p>
+  $$Hy=y-2\,\frac{v^Ty}{v^Tv}\,v$$
+</div>
+
+<p><a href="092-singular-values.html#def-polar">polar decomposition</a>의 $H$와는 다른 행렬이다. 그 $H$는 벡터를 늘이거나 줄이지만, 여기의 $H$는 비추기만 한다.</p>
+
+<div class="box theorem" id="thm-householder">
+  <p class="box-label">정리 · 거울은 길이를 지키고, 벡터를 축 위로 보낸다</p>
+  <p>Householder reflection $H$는 symmetric이고 orthogonal matrix다. 그래서 길이와 내적을 지키며, 역행렬은 자기 자신이다.</p>
+  <p>$a$가 $\mathbb R^m$의 벡터, $e_1=(1,0,\ldots,0)$이고 $|\alpha|=\|a\|$라고 하자. $v=a-\alpha e_1$이 0이 아니면 이 $v$로 만든 $H$에서 $Ha=\alpha e_1$이다.</p>
+</div>
+
+<div class="box proof" id="proof-householder">
+  <p class="box-label">증명 · 두 배를 빼면 왜 꼭 축에 닿는가</p>
+  <ol>
+    <li><b>길이를 지킨다.</b> $P=\frac{vv^T}{v^Tv}$는 $v$ 방향의 <a href="083-orthonormal-bases.html#projection-matrix">projection matrix</a>이므로 $P^2=P$이고 $P^T=P$다. $H=I-2P$이니 $H^T=H$이고, 다음이 성립한다.
+      $$
+      \begin{aligned}
+      H^TH&amp;=(I-2P)^2\\
+      &amp;=I-4P+4P^2=I
+      \end{aligned}
+      $$
+      $H^T=H$이므로 $HH=I$, 곧 $H^{-1}=H$다. 두 번 비추면 제자리로 온다.
+    </li>
+    <li><b>두 배를 뺀 것이 꼭 $v$다.</b> $a$의 첫 성분을 $a_1$이라 하자. $\alpha^2=\|a\|^2$이므로 $v^Tv$는 $v^Ta$의 두 배다.
+      $$
+      \begin{aligned}
+      v^Tv&amp;=\|a\|^2-2\alpha a_1+\alpha^2\\
+      &amp;=2\left(\|a\|^2-\alpha a_1\right)\\
+      v^Ta&amp;=\|a\|^2-\alpha a_1
+      \end{aligned}
+      $$
+      그래서 $2\frac{v^Ta}{v^Tv}=1$이고 $Ha=a-v=\alpha e_1$이다.
+    </li>
+  </ol>
+</div>
+
+<p>둘째 단계에서 길이가 같다는 조건이 쓰였다. $|\alpha|\ne\|a\|$이면 $2\frac{v^Ta}{v^Tv}$가 1이 아니다.</p>
+
+<p>$a=(5,12)$의 예에서 $v=(18,12)$를 넣으면 다음 행렬이 나온다.</p>
+
+$$H=\frac1{13}\begin{pmatrix}-5&amp;-12\\-12&amp;5\end{pmatrix}$$
+
+<p>행렬에 곱하면 모든 열이 같은 거울에 비친다. $(5,12)$를 첫 열로 둔 행렬에 곱해 보자.</p>
+
+$$H\begin{pmatrix}5&amp;2\\12&amp;10\end{pmatrix}=\begin{pmatrix}-13&amp;-10\\0&amp;2\end{pmatrix}=R$$
+
+<p>첫 열은 축 위로 갔고, 둘째 열 $(2,10)$은 $(-10,2)$가 되었다. 거울 하나로 위삼각행렬이 나왔다. $H^{-1}=H$이므로 양변에 $H$를 곱하면 처음 행렬은 $HR$이다. $Q=H$로 두면 <a href="083-orthonormal-bases.html#qr">QR factorization</a>이다. $R$의 대각 성분을 양수로 맞추고 싶으면 그 행의 부호와 $Q$의 같은 번째 열의 부호를 함께 바꾼다.</p>
+
+<h3 id="choose-mirror">두 거울 가운데 어느 것을 쓸까?</h3>
+
+<p>정확히 셈하면 $\alpha=\|a\|$와 $\alpha=-\|a\|$ 어느 쪽이든 된다. 세 자리 계산기로 $a=(10,\,0.3)$을 비추어 보자. 길이는 $\sqrt{100.09}$이고 계산기는 10.0으로 저장한다.</p>
+
+<p><b>가까운 $(10,0)$으로.</b> $v$의 첫 성분은 $10-10=0$이 되어 $v=(0,\,0.3)$이다. 이 거울은 가로축이다. 그래서 $(10,\,0.3)$은 $(10,\,-0.3)$으로 간다. 둘째 성분이 0이 되지 않았다.</p>
+
+<p><b>먼 $(-10,0)$으로.</b> $v$의 첫 성분은 $10+10=20$이어서 $v=(20,\,0.3)$이다. $v^Tv$는 400, $v^Ta$는 200으로 저장된다. $v$의 $\frac{2\cdot200}{400}=1$배를 빼면 $a-v=(-10,\,0)$이다.</p>
+
+<p>정확한 길이는 약 10.0045이므로 가까운 쪽 $v$의 첫 성분은 약 $-0.0045$여야 했다. 거의 같은 두 수를 빼면서 이 값이 <a href="103-numerical-methods.html#try-order">상쇄</a>로 사라졌다. 먼 쪽을 고르면 $a_1$과 $\alpha$의 부호가 달라 $a_1-\alpha$의 두 크기가 더해지므로 이런 일이 없다. 그래서 다음과 같이 고른다.</p>
+
+$$\alpha=\begin{cases}-\|a\|&amp;(a_1\ge0)\\\phantom{-}\|a\|&amp;(a_1\lt0)\end{cases}$$
+
+<p>$a\ne0$이면 이렇게 고른 $v$는 0이 아니다. 첫 성분의 크기가 $|a_1|+\|a\|$이기 때문이다.</p>
+
+<div class="box try" id="try-mirror">
+  <p class="box-label">해 보기</p>
+  <p>$a=(-4,3)$을 축 위로 보내려고 한다. 반올림에 안전한 쪽의 $\alpha$와 $v$를 구하고, $Ha$를 식에 넣어 확인하자.</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>$\|a\|=5$이고 첫 성분이 음수이므로 $\alpha=5$다. $v=(-4,3)-(5,0)=(-9,3)$이다. $v^Tv=90$, $v^Ta=36+9=45$이니 두 배를 빼면 $a-v=(5,0)$이다.</p>
+  </details>
+</div>
+
+<h2 id="triangle">열마다 거울 하나를 쓴다</h2>
+
+<p>이제 열이 셋인 행렬을 끝까지 삼각형으로 만들어 보자.</p>
+
+$$\begin{pmatrix}1&amp;-4&amp;-2\\2&amp;2&amp;6\\2&amp;3&amp;1\end{pmatrix}$$
+
+<p><b>첫 거울.</b> 첫 열 $(1,2,2)$의 길이는 3이고 첫 성분이 양수이므로 $(-3,0,0)$으로 보낸다. $v=(4,2,2)$이고 $v^Tv=24$다. 다른 두 열도 같은 거울에 비친다. 둘째 열은 $v^Ty=-6$이니 $v$의 $\frac12$배를 더하고, 셋째 열은 $v^Ty=6$이니 $v$의 $\frac12$배를 뺀다.</p>
+
+$$
+\begin{aligned}
+(-4,2,3)&amp;\to(-2,3,4)\\
+(-2,6,1)&amp;\to(-4,5,0)
+\end{aligned}
+$$
+
+<p><b>둘째 거울.</b> 첫 행은 그대로 두고 아래 두 행만 본다. 둘째 열에 남은 부분은 $(3,4)$다. 이것을 $(-5,0)$으로 보내는 거울은 앞에서 찾았다. $v=(8,4)$다. 셋째 열에 남은 $(5,0)$도 비추면 $v^Ty=40$, $v^Tv=80$이므로 $(5,0)-(8,4)=(-3,-4)$가 된다. 셋째 열은 이제 대각선 아래에 성분이 없으니 여기서 끝난다.</p>
+
+<figure id="fig-columns">
+  <div class="small-multiples">
+  <div><p class="cell-title">처음</p>
+  <svg class="plot" viewBox="0 0 204 172" width="204" height="172" role="img" aria-label="처음 행렬. 열은 (1,2,2), (−4,2,3), (−2,6,1)이다. 열의 길이는 3, 제곱근 29, 제곱근 41이다">
+    <text style="font-size:14px" class="label" x="54" y="36" text-anchor="middle">1</text>
+    <text style="font-size:14px" class="label" x="102" y="36" text-anchor="middle">−4</text>
+    <text style="font-size:14px" class="label" x="150" y="36" text-anchor="middle">−2</text>
+    <text style="font-size:14px" class="label" x="54" y="70" text-anchor="middle">2</text>
+    <text style="font-size:14px" class="label" x="102" y="70" text-anchor="middle">2</text>
+    <text style="font-size:14px" class="label" x="150" y="70" text-anchor="middle">6</text>
+    <text style="font-size:14px" class="label" x="54" y="104" text-anchor="middle">2</text>
+    <text style="font-size:14px" class="label" x="102" y="104" text-anchor="middle">3</text>
+    <text style="font-size:14px" class="label" x="150" y="104" text-anchor="middle">1</text>
+    <path class="axis" d="M35 10 H27 V120 H35 M169 10 H177 V120 H169" fill="none"/>
+    <text style="font-size:14px" class="label accent" x="102" y="142" text-anchor="middle">열의 길이</text>
+    <text style="font-size:14px" class="label accent" x="54" y="163" text-anchor="middle">3</text>
+    <text style="font-size:14px" class="label accent" x="102" y="163" text-anchor="middle">√29</text>
+    <text style="font-size:14px" class="label accent" x="150" y="163" text-anchor="middle">√41</text>
+  </svg></div>
+  <div><p class="cell-title">첫 거울 뒤</p>
+  <svg class="plot" viewBox="0 0 204 172" width="204" height="172" role="img" aria-label="첫 거울 뒤. 열은 (−3,0,0), (−2,3,4), (−4,5,0)이다. 세 행이 모두 바뀌었고 첫 열 아래에 0이 둘 생겼다. 열의 길이는 3, 제곱근 29, 제곱근 41이다">
+    <rect class="band" x="30" y="14" width="144" height="102"/>
+    <rect class="fill-warm" x="32" y="50" width="44" height="64"/>
+    <text style="font-size:14px" class="label" x="54" y="36" text-anchor="middle">−3</text>
+    <text style="font-size:14px" class="label" x="102" y="36" text-anchor="middle">−2</text>
+    <text style="font-size:14px" class="label" x="150" y="36" text-anchor="middle">−4</text>
+    <text style="font-size:14px" class="label" x="54" y="70" text-anchor="middle">0</text>
+    <text style="font-size:14px" class="label" x="102" y="70" text-anchor="middle">3</text>
+    <text style="font-size:14px" class="label" x="150" y="70" text-anchor="middle">5</text>
+    <text style="font-size:14px" class="label" x="54" y="104" text-anchor="middle">0</text>
+    <text style="font-size:14px" class="label" x="102" y="104" text-anchor="middle">4</text>
+    <text style="font-size:14px" class="label" x="150" y="104" text-anchor="middle">0</text>
+    <path class="axis" d="M35 10 H27 V120 H35 M169 10 H177 V120 H169" fill="none"/>
+    <text style="font-size:14px" class="label accent" x="102" y="142" text-anchor="middle">열의 길이</text>
+    <text style="font-size:14px" class="label accent" x="54" y="163" text-anchor="middle">3</text>
+    <text style="font-size:14px" class="label accent" x="102" y="163" text-anchor="middle">√29</text>
+    <text style="font-size:14px" class="label accent" x="150" y="163" text-anchor="middle">√41</text>
+  </svg></div>
+  <div><p class="cell-title">둘째 거울 뒤</p>
+  <svg class="plot" viewBox="0 0 204 172" width="204" height="172" role="img" aria-label="둘째 거울 뒤. 열은 (−3,0,0), (−2,−5,0), (−4,−3,−4)다. 아래 두 행만 바뀌었고 첫 열의 0은 그대로다. 열의 길이는 3, 제곱근 29, 제곱근 41이다">
+    <rect class="band" x="30" y="48" width="144" height="68"/>
+    <rect class="fill-warm" x="80" y="84" width="44" height="30"/>
+    <text style="font-size:14px" class="label" x="54" y="36" text-anchor="middle">−3</text>
+    <text style="font-size:14px" class="label" x="102" y="36" text-anchor="middle">−2</text>
+    <text style="font-size:14px" class="label" x="150" y="36" text-anchor="middle">−4</text>
+    <text style="font-size:14px" class="label muted" x="54" y="70" text-anchor="middle">0</text>
+    <text style="font-size:14px" class="label" x="102" y="70" text-anchor="middle">−5</text>
+    <text style="font-size:14px" class="label" x="150" y="70" text-anchor="middle">−3</text>
+    <text style="font-size:14px" class="label muted" x="54" y="104" text-anchor="middle">0</text>
+    <text style="font-size:14px" class="label" x="102" y="104" text-anchor="middle">0</text>
+    <text style="font-size:14px" class="label" x="150" y="104" text-anchor="middle">−4</text>
+    <path class="axis" d="M35 10 H27 V120 H35 M169 10 H177 V120 H169" fill="none"/>
+    <text style="font-size:14px" class="label accent" x="102" y="142" text-anchor="middle">열의 길이</text>
+    <text style="font-size:14px" class="label accent" x="54" y="163" text-anchor="middle">3</text>
+    <text style="font-size:14px" class="label accent" x="102" y="163" text-anchor="middle">√29</text>
+    <text style="font-size:14px" class="label accent" x="150" y="163" text-anchor="middle">√41</text>
+  </svg></div>
+  </div>
+  <figcaption><b>거울 하나가 열 하나의 아래를 비운다.</b> 옅은 바탕은 그 거울이 비춘 행이고, 주황 칸은 새로 생긴 0이다. 맨 아래 줄은 열의 길이다. 성분은 바뀌어도 열의 길이는 처음부터 끝까지 같다.</figcaption>
+</figure>
+
+<p>둘째 거울이 첫 열에 만든 0을 망가뜨리지 않은 까닭은 무엇일까? 둘째 거울은 아래 두 행만 섞는다. 첫 열의 아래 두 성분은 $(0,0)$이고, 어떤 거울이든 0벡터는 0벡터로 보낸다. 첫 행은 건드리지 않으니 $-3$도 그대로다.</p>
+
+<h3 id="householder-qr">어느 행렬에서나 되는 방법</h3>
+
+<p>실수 $m\times n$ 행렬 $A$에서 행의 수가 열의 수 이상이라고 하자($m\ge n$). 첫 열부터 차례로 다음을 한다.</p>
+
+<ol>
+  <li>지금 행렬의 $k$째 열에서 $k$째 행부터 마지막 행까지를 벡터 $a$로 모은다.</li>
+  <li>첫 성분 아래가 이미 모두 0이면 비출 필요가 없다. 이 단계의 행렬은 단위행렬로 둔다. $a=0$일 때도 여기에 든다.</li>
+  <li>아니면 앞에서 정한 부호로 $\alpha$를 고르고 $v=a-\alpha e_1$을 구한다.</li>
+  <li>$v$로 만든 거울을 지금 행렬의 $k$째 행부터 마지막 행까지에 적용한다. 위의 $k-1$개 행은 그대로 둔다.</li>
+</ol>
+
+<p>$k$째 단계를 전체 행렬에 곱하는 $m\times m$ 행렬로 적으면 다음과 같다. $F_k$는 아래 행들만 비추는 Householder reflection이거나 단위행렬이다.</p>
+
+$$H_k=\begin{pmatrix}I_{k-1}&amp;0\\0&amp;F_k\end{pmatrix}$$
+
+<p>앞의 $k-1$개 열은 $k$째 행부터 아래가 모두 0이므로, $F_k$를 곱해도 0이다. 앞에서 만든 0은 끝까지 남는다. $H_k$도 길이를 지키고 역행렬이 자기 자신이다.</p>
+
+<div class="box theorem" id="thm-householder-qr">
+  <p class="box-label">정리 · Householder reflection으로 만드는 QR factorization</p>
+  <p>$m\ge n$인 실수 $m\times n$ 행렬 $A$에 위의 단계를 차례로 정확히 적용하면, 대각선 아래가 모두 0인 $m\times n$ 행렬 $R$이 나온다. $Q$는 $m\times m$ orthogonal matrix다.</p>
+  $$
+  \begin{aligned}
+  H_n\cdots H_2H_1A&amp;=R\\
+  Q&amp;=H_1H_2\cdots H_n\\
+  A&amp;=QR
+  \end{aligned}
+  $$
+</div>
+
+<p>각 $H_k$의 역행렬이 자기 자신이어서 차례를 뒤집어 곱하면 $A$로 돌아온다. orthogonal matrix의 곱은 길이를 지키는 변환을 이어 하는 것이니 $Q$도 orthogonal matrix다. $m\gt n$이면 $R$의 아래 $m-n$개 행은 모두 0이다. 이것이 <a href="083-orthonormal-bases.html#full-qr">full QR factorization</a>이다. Gram–Schmidt process로 대각 성분이 모두 양수인 $R$을 얻으려면 열이 independent라야 했다. 거울로 QR factorization을 얻는 데에는 그 조건이 없다. 이 방법을 <b>Householder QR</b>이라고 한다.</p>
+
+<p>$H_k$나 $Q$를 행렬로 만들어 둘 필요는 없다. 단계마다 $v$만 저장하면 된다. 열 $y$ 하나를 비출 때는 $v^Ty$를 구해 $v$의 배수를 빼면 끝난다.</p>
+
+<h3 id="no-growth">성분은 얼마까지 커질 수 있나</h3>
+
+<p>3×3 행렬의 둘째 열에서 가장 큰 성분은 절댓값이 4였는데 $R$에는 $-5$가 있다. 성분 하나하나가 전혀 커지지 않는 것은 아니다. 그대로인 것은 열의 길이다. 한 성분의 절댓값은 그 열의 길이를 넘지 못하므로, 정확히 셈하면 $R$의 모든 성분이 다음 한도 안에 있다.</p>
+
+$$|r_{ij}|\le\|a_j\|$$
+
+<p>여기서 $a_j$는 $A$의 $j$째 열이고 $r_{ij}$는 $R$의 성분이다. 중간 단계의 성분에도 같은 한도가 맞는다. 둘째 열의 길이는 $\sqrt{29}$, 약 5.39라서 5는 되어도 6은 될 수 없다.</p>
+
+<p>앞 장에서 마지막 열이 두 배씩 자라던 4×4 행렬에 견주어 보자. 마지막 열 $(1,1,1,1)$의 길이는 2다.</p>
+
+<figure id="fig-growth">
+  <div class="small-multiples two">
+  <div><p class="cell-title">소거</p>
+  <svg class="plot" viewBox="0 0 240 172" width="240" height="172" role="img" aria-label="소거. 마지막 열의 가장 큰 성분이 1, 2, 4, 8로 두 배씩 커진다">
+    <path class="axis" d="M20 146 H222" fill="none"/>
+    <path class="line muted dashed" d="M20 116 H222" fill="none"/>
+    <rect class="fill-warm" x="34" y="131.0" width="32" height="15.0"/>
+    <text class="label warm" x="50" y="109.0" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">1</text>
+    <text class="tick" x="50" y="163" text-anchor="middle">처음</text>
+    <rect class="fill-warm" x="82" y="116.0" width="32" height="30.0"/>
+    <text class="label warm" x="98" y="109.0" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">2</text>
+    <text class="tick" x="98" y="163" text-anchor="middle">1</text>
+    <rect class="fill-warm" x="130" y="86.0" width="32" height="60.0"/>
+    <text class="label warm" x="146" y="79.0" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">4</text>
+    <text class="tick" x="146" y="163" text-anchor="middle">2</text>
+    <rect class="fill-warm" x="178" y="26.0" width="32" height="120.0"/>
+    <text class="label warm" x="194" y="19.0" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">8</text>
+    <text class="tick" x="194" y="163" text-anchor="middle">3</text>
+  </svg></div>
+  <div><p class="cell-title">거울</p>
+  <svg class="plot" viewBox="0 0 240 172" width="240" height="172" role="img" aria-label="거울. 마지막 열의 가장 큰 성분이 1, 1, 약 1.21, 약 1.71이고 열의 길이 2를 넘지 않는다">
+    <path class="axis" d="M20 146 H222" fill="none"/>
+    <path class="line muted dashed" d="M20 116 H222" fill="none"/>
+    <rect class="fill-accent" x="34" y="131.0" width="32" height="15.0"/>
+    <text class="label accent" x="50" y="111.0" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">1</text>
+    <text class="tick" x="50" y="163" text-anchor="middle">처음</text>
+    <rect class="fill-accent" x="82" y="131.0" width="32" height="15.0"/>
+    <text class="label accent" x="98" y="111.0" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">1</text>
+    <text class="tick" x="98" y="163" text-anchor="middle">1</text>
+    <rect class="fill-accent" x="130" y="127.9" width="32" height="18.1"/>
+    <text class="label accent" x="146" y="107.9" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">1.21</text>
+    <text class="tick" x="146" y="163" text-anchor="middle">2</text>
+    <rect class="fill-accent" x="178" y="120.4" width="32" height="25.6"/>
+    <text class="label accent" x="194" y="108.4" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">1.71</text>
+    <text class="tick" x="194" y="163" text-anchor="middle">3</text>
+  </svg></div>
+  </div>
+  <figcaption><b>소거는 두 배씩 키우고, 거울은 열의 길이를 넘지 못한다.</b> 막대는 첫 열, 둘째 열, 셋째 열을 지운 뒤 마지막 열에서 가장 큰 성분의 절댓값이다. 점선은 마지막 열의 길이 2다. 두 칸은 같은 눈금으로 그렸다.</figcaption>
+</figure>
+
+<p>같은 모양의 $n\times n$ 행렬에서 소거는 $2^{n-1}$까지 키우지만, 거울로는 마지막 열의 어느 성분도 $\sqrt n$을 넘지 않는다.</p>
+
+<div class="box key" id="key-triangle">
+  <p class="box-label">질문의 답</p>
+  <p>행의 수가 열의 수 이상인 실수 행렬은 길이를 지키면서 삼각형으로 만들 수 있다. 열마다 거울 하나로 대각선 아래를 비운다. 거울은 그 열의 남은 부분에서 보낼 곳을 뺀 차이에 수직이다. 정확히 셈하면 열의 길이가 그대로여서, 어느 성분도 그 열의 처음 길이를 넘지 않는다.</p>
+</div>
+
+<h2 id="say">이제 할 수 있는 말</h2>
+
+<p>시계를 30초 먼저 켠 카트로 돌아가자. 처음에는 세 자리 계산기가 답을 내지 못했다. 이번에는 같은 계산기로, $A^TA$를 만들지 않고 $A$와 $b$를 함께 거울에 비춘다. 열 $y$에서 $v$의 몇 배를 뺄지는 $2v^Ty$를 먼저 구하고 $v^Tv$로 나누어 셈한다.</p>
+
+<p><b>첫 거울.</b> 첫 열 $(1,1,1,1)$의 길이는 2이므로 $v=(3,1,1,1)$이다.</p>
+
+$$
+\left(\begin{array}{rr|r}1&amp;30&amp;3\\1&amp;31&amp;4\\1&amp;32&amp;7\\1&amp;33&amp;12\end{array}\right)
+$$
+<p>$v^Tv=12$다. 둘째 열에서는 $v^Ty=186$이므로 $v$의 $\frac{372}{12}=31$배를 빼고, 우변에서는 $v^Ty=32$이므로 $\frac{64}{12}$, 저장하면 5.33배를 뺀다.</p>
+$$
+\left(\begin{array}{rr|r}-2&amp;-63&amp;-13\\0&amp;0&amp;-1.33\\0&amp;1&amp;1.67\\0&amp;2&amp;6.67\end{array}\right)
+$$
+
+<p>둘째 열이 63과 $(0,1,2)$로 나뉘었다. 소거할 때 사라졌던 짧은 몫이 따로 남아 있다.</p>
+
+<p><b>둘째 거울.</b> $(0,1,2)$의 길이는 2.24로 저장되고 $v=(2.24,\,1,\,2)$다. $v^Tv$는 10.0, 우변에서 $v^Ty$는 12.0으로 저장되므로 $v$의 2.40배를 뺀다.</p>
+
+$$
+\left(\begin{array}{rr|r}-2&amp;-63&amp;-13\\0&amp;-2.24&amp;-6.71\\0&amp;0&amp;-0.73\\0&amp;0&amp;1.87\end{array}\right)
+$$
+
+<p>아래에서 위로 푼다. $x_2=\frac{-6.71}{-2.24}$은 3.00으로 저장된다. 첫 식에서 $-2x_1=-13+63\cdot3=176$이므로 $x_1=-88$이다. 같은 계산기가 이번에는 정확한 답 $(-88,\,3)$을 냈다.</p>
+
+<p>답이 끝자리까지 맞은 데에는 수가 깨끗하고 셈의 차례가 맞아떨어진 덕도 있다. $\frac2{v^Tv}$를 먼저 구해 저장한 뒤 $v^Ty$를 곱하면 같은 계산기의 답이 $(-95.5,\,3.23)$이 된다. 이 계산기의 unit roundoff는 $u=0.005$이고 카트에서는 $\kappa_2(A)u$가 약 4.4나 되어, 세 자리로는 거울을 써도 작은 오차를 보장받지 못한다.</p>
+
+<p>처음의 차례로 다른 위치도 풀어 보자. 위치 네 개를 1부터 20까지에서 소수 첫째 자리로 아무렇게나 골라 2000번씩 열 묶음을 풀었다. 어느 묶음에서나 해의 상대오차는 절반이 1% 이하였고, 8%를 넘은 것은 약 6~8%였다. normal equations의 둘째 pivot은 위치와 상관없이 언제나 0이다.</p>
+
+<h3 id="qr-least-squares">condition number를 제곱하지 않고 푼다</h3>
+
+<p>무엇이 달라졌는지 일반적으로 적어 보자. $A$의 열은 independent다. $A=QR$에서 $Q$의 앞 $n$개 열을 $Q_1$, $R$의 앞 $n$개 행을 $R_1$이라 하면 $R$의 나머지 행은 0이므로 $A=Q_1R_1$이다. $R_1$은 역행렬이 있는 위삼각행렬이다. least squares의 답은 <a href="083-orthonormal-bases.html#qr-solve">앞에서처럼</a> 다음 식을 back substitution으로 풀어 얻는다.</p>
+
+$$R_1\hat x=Q_1^Tb$$
+
+<p>$b$를 거울에 차례로 비추면 $Q^Tb$이고, 그 앞 $n$개 성분이 $Q_1^Tb$다. 아래에 남은 $(-0.73,\,1.87)$은 <a href="083-orthonormal-bases.html#full-qr">맞추지 못한 몫</a>이다. 그 길이 약 2.01은 정확한 residual의 길이 2에 가깝다.</p>
+
+<p>여기서 푼 행렬은 $R_1$이다. $Q_1$의 열은 orthonormal이라 길이를 지키므로, 모든 $y\in\mathbb R^n$에 대해 다음이 성립한다.</p>
+
+$$\|Ay\|=\|Q_1R_1y\|=\|R_1y\|$$
+
+<p>$A$와 $R_1$은 모든 방향에서 배율이 같다. 가장 큰 배율과 가장 작은 배율도 같으니 $\kappa_2(R_1)=\kappa_2(A)$다. 같은 까닭으로, $A$에 어떤 orthogonal matrix $Q$를 왼쪽에서 곱해도 $\kappa_2(QA)=\kappa_2(A)$다. $A^TA$를 만들 때와 달리 condition number가 제곱되지 않는다. 카트에서 $R_1$의 condition number는 약 890으로 $A$와 같다.</p>
+
+<p>계산기의 자릿수를 늘리면 차이가 없어질까? 컴퓨터가 흔히 쓰는 열여섯 자리쯤의 수로, 시계를 더 일찍 켜 보았다.</p>
+
+<figure id="fig-clock">
+  <div class="plot-host" id="clock-plot"></div>
+  <figcaption><b>시계를 일찍 켤수록 두 방법의 차이가 벌어진다.</b> 약 1초 간격의 시각 네 개와 위치 네 개를 아무렇게나 500번 골라 속도를 구하고, 상대오차의 중앙값을 찍었다. 답을 내지 못한 경우는 가장 큰 오차로 셌다. 주황은 normal equations, 청록은 Householder QR이다. 세로축은 눈금 한 칸이 10000배다. 점만 셈한 값이고 선은 차례를 따라가 보라고 이은 것이다.</figcaption>
+</figure>
+
+<p>시계를 $10^8$초 먼저 켜면 normal equations는 500번 가운데 187번이나 pivot이 0이 되어 답을 내지 못했다. 이 187번을 가장 큰 오차로 세면 속도의 상대오차는 중앙값이 약 52%이고, 답을 낸 313번만 세면 약 36%다. 같은 자료에서 Householder QR의 상대오차는 중앙값이 약 $3\times10^{-9}$이다.</p>
+
+<p>그렇다고 거울이 문제의 민감도까지 없애지는 않는다. $\kappa_2(A)$가 크면 잰 값의 오차는 여전히 크게 전해질 수 있다. residual이 크면 해가 행렬의 오차에 반응하는 정도에 $\kappa_2(A)^2$이 들어올 수도 있다. 거울로 피하는 것은 $A^TA$를 만들면서 새로 생긴 어려움이다.</p>
+
+<h2 id="backward-stable">반올림해도 가까운 행렬의 분해다</h2>
+
+<p>카트에서는 거울이 잘 버텼다. 다른 행렬에서도 그럴까? 먼저 Gram–Schmidt process가 60°를 냈던 세 열을 같은 세 자리 계산기로 비추어 보자. 거울을 거꾸로 적용해 $Q$의 앞 세 열을 셈하면 둘째 열과 셋째 열 사이의 각은 약 89.95°다. 수직인 방향을 빼서 만든 것이 아니라, 처음부터 수직이던 좌표축을 거울에 비추어 얻었기 때문이다.</p>
+
+<p>$Q$의 열은 거의 수직으로 남았다. 함께 나온 $R$은 얼마나 믿을 수 있을까? 거울도 반올림을 거치므로 계산한 $\hat R$은 정확한 $R$이 아닐 수 있다. 앞 장에서처럼 이렇게 묻자. $\hat R$은 어느 행렬의 정확한 $R$일까?</p>
+
+<div class="box theorem" id="thm-householder-stable">
+  <p class="box-label">정리 · Householder QR은 backward stable이다</p>
+  <p>$m\ge n$이고 $A$는 0이 아닌 실수 $m\times n$ 행렬이라고 하자. 앞 장의 <a href="103-numerical-methods.html#rounding-model">반올림 규칙</a>대로 셈하고, 수의 지수는 허용된 범위 안에 있다고 하자. 단계마다 저장한 $v$로 정확히 만든 Householder reflection들의 곱을 $\tilde Q$라 하면, $\tilde Q$는 정확한 orthogonal matrix이고 다음을 만족하는 $\Delta A$가 있다.</p>
+  $$\tilde Q\hat R=A+\Delta A,\qquad\frac{\|\Delta A\|_2}{\|A\|_2}\le Cu$$
+  <p>$C$는 $m$과 $n$으로만 정해지는 상수이고, unit roundoff $u$는 충분히 작다고 본다.</p>
+</div>
+
+<p>증명은 반올림 하나하나의 영향을 모으는 긴 셈이라 여기서는 하지 않는다. 계산한 $\hat R$은 $A$와 조금 다른 행렬의 정확한 $R$이라는 뜻이다. 상수 $C$에는 $A$의 condition number가 들어 있지 않다. 열이 거의 나란해도 이 보장은 약해지지 않는다.</p>
+
+<p>$\hat R$ 자체가 정확한 $R$에 가깝다는 말은 아니다. 가까운 것은 곱 $\tilde Q\hat R$과 $A$다. 또 $\tilde Q$의 성분을 셈해서 저장하면 그 셈에서도 반올림이 생긴다.</p>
+
+<aside class="margin-note">
+  <p>Householder는 1958년 논문에서, Givens가 평면 회전을 여러 번 써서 만들던 삼각형을 한 열에 거울 하나로 만들 수 있음을 보였다. 길이를 지키는 변환의 안정성은 살리고 제곱근을 셈하는 횟수는 줄이려는 것이었다. <a href="https://web.stanford.edu/class/cme324/classics/householder.pdf">원 논문, 339–340쪽</a>.</p>
+</aside>
+
+<h2 id="givens">성분 하나만 지울 때는 회전을 쓴다</h2>
+
+<p>카트가 1초 더 달려 시각 34에 위치 19를 쟀다. 처음부터 다시 비추어야 할까? 이미 만든 삼각형 아래에 새 행 $(1,\,34)$를 붙이면, 대각선 아래에서 0이 아닌 성분은 새 행에만 있다. 이럴 때는 열 전체를 비추는 거울보다 두 행만 섞는 변환이 알맞다.</p>
+
+<p>두 성분 $(p,q)$가 있고 $r=\sqrt{p^2+q^2}\gt0$이라고 하자. 이 벡터를 돌려 $(r,0)$으로 보내려면 $c=\frac pr$, $s=\frac qr$로 둔다.</p>
+
+<div class="box definition" id="def-givens">
+  <p class="box-label">정의 · Givens rotation</p>
+  <p><b>Givens rotation</b>(기븐스 회전)은 두 좌표축이 만드는 평면에서 회전하고 나머지 좌표는 그대로 두는 변환이다. 두 좌표에 작용하는 행렬을 다음 부호로 적는다.</p>
+  $$G=\begin{pmatrix}c&amp;s\\-s&amp;c\end{pmatrix},\qquad c^2+s^2=1$$
+  <p>위의 $c$, $s$를 쓰면 각을 구하지 않고도 둘째 성분을 0으로 만든다.</p>
+  $$G\begin{pmatrix}p\\q\end{pmatrix}=\begin{pmatrix}\frac{p^2+q^2}r\\[6pt]\frac{-qp+pq}r\end{pmatrix}=\begin{pmatrix}r\\0\end{pmatrix}$$
+  <p>$p=q=0$이면 돌릴 것이 없으니 $G=I$로 둔다. $G^TG=I$이므로 Givens rotation은 orthogonal matrix이고 길이를 지킨다.</p>
+</div>
+
+<p>먼저 2×2 행렬에서 써 보자. 첫 열이 $a=(9,2)$이면 $r=\sqrt{85}$이고 $c=\frac9{\sqrt{85}}$, $s=\frac2{\sqrt{85}}$다.</p>
+
+<figure id="fig-givens">
+  <svg class="plot" viewBox="0 0 348 204" width="348" height="204" role="img" aria-label="동일한 원점에서 출발한 vector a=(9,2)와 Ga=(제곱근 85,0)은 길이가 같다. a의 끝점에서 Ga의 끝점까지 시계 방향의 원호가 표시되어 있다.">
+    <defs>
+      <marker id="qr-givens-arrow" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--accent)"/></marker>
+      <marker id="qr-givens-warm" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--warm)"/></marker>
+    </defs>
+    <path class="axis" d="M20 160 H328 M43 20 V188" fill="none"/>
+    <path class="line muted dashed" d="M277 108 V160 M43 108 H277" fill="none"/>
+    <path class="line accent" d="M43 160 L277 108" marker-end="url(#qr-givens-arrow)" fill="none"/>
+    <path class="line warm" d="M43 160 L282.708 160" marker-end="url(#qr-givens-warm)" fill="none"/>
+    <path class="line muted" d="M277 108 A239.708 239.708 0 0 1 282.708 160" fill="none"/>
+    <path class="line muted" d="M281.9 150 L282.708 160 L288.2 152.5" fill="none"/>
+    <circle class="dot accent" cx="277" cy="108" r="3.5"/>
+    <circle class="dot warm" cx="282.708" cy="160" r="3.5"/>
+    <text class="tick" x="36" y="177" text-anchor="end">0</text>
+    <text class="tick" x="36" y="112" text-anchor="end">2</text>
+    <text class="label accent" x="275" y="94" text-anchor="middle">a = (9,2)</text>
+    <text class="label muted" x="298" y="132">회전</text>
+    <text class="label warm" x="259" y="189" text-anchor="middle">Ga = (√85,0)</text>
+    <text class="label" x="332" y="155">x₁</text>
+    <text class="label" x="50" y="21">x₂</text>
+  </svg>
+  <figcaption><b>돌려서 둘째 성분을 없앤다.</b> 두 화살표의 길이는 $\sqrt{85}$로 같다. 돌린 화살표는 첫째 좌표축 위에 놓인다.</figcaption>
+</figure>
+
+<p>행렬의 왼쪽에 곱하면 두 열이 같은 각만큼 돈다.</p>
+
+$$G=\frac1{\sqrt{85}}\begin{pmatrix}9&amp;2\\-2&amp;9\end{pmatrix}$$
+$$G\begin{pmatrix}9&amp;2\\2&amp;6\end{pmatrix}=\frac1{\sqrt{85}}\begin{pmatrix}85&amp;30\\0&amp;50\end{pmatrix}$$
+
+<p>오른쪽이 $R$이고 $Q=G^T$로 두면 처음 행렬은 $QR$이다. 회전으로도 QR factorization을 얻었다.</p>
+
+<h3 id="new-measurement">새 측정을 더한다</h3>
+
+<p>이제 카트의 새 행을 지우자. 반올림하지 않은 값으로 적는다. 가로줄 위는 네 측정에서 이미 만든 삼각형과 우변이고, 아래는 새 측정이다.</p>
+
+$$
+\left(\begin{array}{rr|r}-2&amp;-63&amp;-13\\0&amp;-\sqrt5&amp;-3\sqrt5\\\hline1&amp;34&amp;19\end{array}\right)
+$$
+
+<p><b>첫 회전.</b> 첫째 행과 새 행을 섞는다. 첫 열의 두 성분 $(-2,1)$에서 $r=\sqrt5$, $c=-\frac2{\sqrt5}$, $s=\frac1{\sqrt5}$다. 가운데 행은 그대로다.</p>
+
+$$
+\left(\begin{array}{rr|r}\sqrt5&amp;32\sqrt5&amp;9\sqrt5\\0&amp;-\sqrt5&amp;-3\sqrt5\\\hline0&amp;-\sqrt5&amp;-5\sqrt5\end{array}\right)
+$$
+
+<p><b>둘째 회전.</b> 둘째 행과 새 행을 섞는다. 두 성분이 $(-\sqrt5,-\sqrt5)$이므로 $r=\sqrt{10}$, $c=s=-\frac1{\sqrt2}$다.</p>
+
+$$
+\left(\begin{array}{rr|r}\sqrt5&amp;32\sqrt5&amp;9\sqrt5\\0&amp;\sqrt{10}&amp;4\sqrt{10}\\\hline0&amp;0&amp;\sqrt{10}\end{array}\right)
+$$
+
+<p>둘째 식에서 $x_2=4$, 첫째 식에서 $x_1=9-32\cdot4=-119$다. 다섯 측정에 맞춘 직선은 $-119+4t$다. 앞의 네 측정은 다시 꺼내지 않았다. 삼각형과 그 우변만 있으면 새 측정마다 회전 두 번으로 답을 고칠 수 있다.</p>
+
+<h3 id="givens-order">회전만으로 삼각형 만들기</h3>
+
+<p>처음부터 회전만 써도 된다. 첫 열부터 오른쪽으로 가며, 열마다 맨 아래 성분부터 위로 하나씩 지운다. 지울 성분이 있는 행과 바로 위 행을 섞는다. 앞 열에서는 그 두 자리가 이미 0이므로 섞어도 0이다. 지울 성분이 이미 0이면 건너뛴다.</p>
+
+<figure id="fig-zero-order">
+  <div class="small-multiples two">
+  <div><p class="cell-title">거울</p>
+  <svg class="plot" viewBox="0 0 240 160" width="240" height="160" role="img" aria-label="4행 3열 행렬. 거울 1이 첫 열의 아래 세 성분을, 거울 2가 둘째 열의 아래 두 성분을, 거울 3이 셋째 열의 맨 아래 성분을 0으로 만든다">
+    <circle cx="72" cy="29" r="2.5" fill="var(--muted)"/>
+    <circle cx="120" cy="29" r="2.5" fill="var(--muted)"/>
+    <circle cx="168" cy="29" r="2.5" fill="var(--muted)"/>
+    <rect class="fill-accent" x="50" y="48" width="44" height="30"/>
+    <text class="label accent" x="72" y="68" text-anchor="middle">1</text>
+    <circle cx="120" cy="63" r="2.5" fill="var(--muted)"/>
+    <circle cx="168" cy="63" r="2.5" fill="var(--muted)"/>
+    <rect class="fill-accent" x="50" y="82" width="44" height="30"/>
+    <text class="label accent" x="72" y="102" text-anchor="middle">1</text>
+    <rect class="fill-accent" x="98" y="82" width="44" height="30"/>
+    <text class="label accent" x="120" y="102" text-anchor="middle">2</text>
+    <circle cx="168" cy="97" r="2.5" fill="var(--muted)"/>
+    <rect class="fill-accent" x="50" y="116" width="44" height="30"/>
+    <text class="label accent" x="72" y="136" text-anchor="middle">1</text>
+    <rect class="fill-accent" x="98" y="116" width="44" height="30"/>
+    <text class="label accent" x="120" y="136" text-anchor="middle">2</text>
+    <rect class="fill-accent" x="146" y="116" width="44" height="30"/>
+    <text class="label accent" x="168" y="136" text-anchor="middle">3</text>
+    <path class="axis" d="M53 8 H45 V152 H53 M187 8 H195 V152 H187" fill="none"/>
+  </svg></div>
+  <div><p class="cell-title">회전</p>
+  <svg class="plot" viewBox="0 0 240 160" width="240" height="160" role="img" aria-label="4행 3열 행렬. 회전은 첫 열을 아래에서 위로 1, 2, 3번째에, 둘째 열을 4, 5번째에, 셋째 열을 6번째에 0으로 만든다">
+    <circle cx="72" cy="29" r="2.5" fill="var(--muted)"/>
+    <circle cx="120" cy="29" r="2.5" fill="var(--muted)"/>
+    <circle cx="168" cy="29" r="2.5" fill="var(--muted)"/>
+    <rect class="fill-warm" x="50" y="48" width="44" height="30"/>
+    <text class="label warm" x="72" y="68" text-anchor="middle">3</text>
+    <circle cx="120" cy="63" r="2.5" fill="var(--muted)"/>
+    <circle cx="168" cy="63" r="2.5" fill="var(--muted)"/>
+    <rect class="fill-warm" x="50" y="82" width="44" height="30"/>
+    <text class="label warm" x="72" y="102" text-anchor="middle">2</text>
+    <rect class="fill-warm" x="98" y="82" width="44" height="30"/>
+    <text class="label warm" x="120" y="102" text-anchor="middle">5</text>
+    <circle cx="168" cy="97" r="2.5" fill="var(--muted)"/>
+    <rect class="fill-warm" x="50" y="116" width="44" height="30"/>
+    <text class="label warm" x="72" y="136" text-anchor="middle">1</text>
+    <rect class="fill-warm" x="98" y="116" width="44" height="30"/>
+    <text class="label warm" x="120" y="136" text-anchor="middle">4</text>
+    <rect class="fill-warm" x="146" y="116" width="44" height="30"/>
+    <text class="label warm" x="168" y="136" text-anchor="middle">6</text>
+    <path class="axis" d="M53 8 H45 V152 H53 M187 8 H195 V152 H187" fill="none"/>
+  </svg></div>
+  </div>
+  <figcaption><b>거울은 열 하나를, 회전은 성분 하나를 지운다.</b> 수는 그 자리를 0으로 만드는 차례다. 4×3 행렬에서 지울 차례가 된 성분이 그때마다 0이 아니면 거울은 세 번, 회전은 여섯 번이다. 점은 지우지 않는 자리다.</figcaption>
+</figure>
+
+<details class="box proof" id="givens-product">
+  <summary>회전들을 곱해 <i>Q</i>를 적기</summary>
+<p>적용한 회전을 차례로 $G_1,\ldots,G_N$이라 하자. 회전의 역행렬은 transpose이므로 다음과 같다. 이번에도 $A=QR$이다.</p>
+
+$$
+\begin{aligned}
+R&amp;=G_N\cdots G_1A\\
+Q&amp;=G_1^T\cdots G_N^T
+\end{aligned}
+$$
+
+<p>$A$가 역행렬이 있는 정사각행렬이고 $R$의 대각 성분을 양수로 맞추고 싶으면, 음수인 대각 성분이 있는 행과 $Q$의 같은 번째 열의 부호를 함께 바꾼다.</p>
+</details>
+
+<h2 id="which-method">언제 무엇을 쓰나</h2>
+
+<p>Gram–Schmidt process도 셈의 차례를 바꾸면 훨씬 나아진다. 60°가 나왔던 세 열에서도 같은 계산기로 약 90.2°가 나온다. $q_1$을 정한 뒤 남은 열 모두에서 $q_1$ 방향의 그림자를 바로 뺀다. $q_2$ 방향의 그림자는 처음의 $a_3$이 아니라 이미 줄어든 벡터에서 잰다. 이것을 <b>modified Gram–Schmidt process</b>라고 한다. 정확히 셈하면 원래의 방법과 결과가 같다.</p>
+
+<details class="box proof" id="modified-example">
+  <summary>60°가 나왔던 세 열을 다시 셈하기</summary>
+  <p>$a_3$에서 $q_1$을 빼면 $(0,\,-0.01,\,0,\,0.01)$이다. 여기서 $q_2$와의 내적을 재면 0이 아니라 약 0.0071이다. 앞에서 놓친 그림자가 이번에는 보인다. 이것까지 빼면 같은 계산기에서도 $q_2$와 $q_3$ 사이의 각이 약 90.2°가 된다.</p>
+</details>
+
+<p>그래도 열이 나란할수록 $Q$의 열이 수직에서 더 벗어날 수 있다. 벗어나는 정도의 한도가 $\kappa_2(A)u$에 비례한다. 거울을 적용해 셈한 $Q$는 $\kappa_2(A)$가 커도 $u$의 크기쯤만 벗어난다.</p>
+
+<div class="table-wrap" id="table-methods">
+<table class="explain">
+  <caption>QR factorization을 만드는 세 방법</caption>
+  <thead><tr><th>방법</th><th>한 번에 하는 일</th><th>알맞은 때</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Householder reflection</th><td>열 하나의 아래를 모두 0으로</td><td>성분이 거의 다 차 있을 때. $Q$의 열이 수직에서 거의 벗어나지 않아야 할 때</td></tr>
+    <tr><th scope="row">Givens rotation</th><td>성분 하나를 0으로</td><td>지울 성분이 몇 개뿐일 때. 행이 하나씩 더해질 때</td></tr>
+    <tr><th scope="row">modified Gram–Schmidt process</th><td>$Q$의 열 하나를 정하고 남은 열에서 그 방향을 뺀다</td><td>$C(A)$의 orthonormal basis를 벡터로 직접 써야 하고, 열이 거의 나란하지는 않을 때</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>행이 열보다 훨씬 많고 basis를 직접 적어야 할 때, modified Gram–Schmidt process의 셈은 Householder QR의 절반쯤이다. Householder QR은 $v$들만 남기므로 $Q$의 열을 쓰려면 거울을 다시 적용해야 하기 때문이다.</p>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="applications">
+  <p class="box-label">길이를 지키는 셈으로 푸는 문제들</p>
+  <ul>
+    <li><b>자료에 식 맞추기.</b> 키와 몸무게처럼 함께 움직이는 변수가 많으면 자료의 열들이 거의 나란해질 수 있다. <a href="169-regression.html">regression</a>의 계수를 QR factorization으로 구하면 $A^TA$를 만들지 않아도 된다.</li>
+    <li><b>계속 들어오는 측정.</b> 위치를 추정하는 장치는 새 측정이 올 때마다 답을 고친다. 삼각형과 우변만 저장하고 새 행을 회전으로 지우면 지난 측정을 모두 들고 있지 않아도 된다.</li>
+    <li><b>수치 계산 소프트웨어.</b> LAPACK의 QR 함수는 $Q$를 행렬로 만들지 않고 Householder reflection들의 곱으로 저장한다. $Q$를 곱하는 함수와 $Q$를 직접 만드는 함수를 따로 둔다. <a href="https://www.netlib.org/lapack/lug/node40.html">LAPACK Users' Guide, QR Factorization</a>.</li>
+  </ul>
+</div>
+
+<h2 id="pitfalls">헷갈리기 쉬운 곳</h2>
+
+<h3 id="pitfall-signs">방법마다 <i>R</i>의 부호가 다를 수 있다</h3>
+
+<p>30초 먼저 켠 카트의 $R$은 Gram–Schmidt process로는 대각 성분이 $2$, $\sqrt5$이고, 거울로는 $-2$, $-\sqrt5$다. 둘 다 맞다. 열이 independent일 때 하나로 정해지는 것은 대각 성분을 양수로 정한 thin QR factorization이다. 프로그램의 결과를 견줄 때는 $R$의 행과 $Q$의 열의 부호부터 맞춘다.</p>
+
+<h3 id="pitfall-one-side">왼쪽에만 곱하면 eigenvalue는 지켜지지 않는다</h3>
+
+<p>길이를 지켰다고 eigenvalue까지 지킨 것은 아니다. 첫 열이 $(5,12)$, 둘째 열이 $(2,10)$인 행렬의 determinant는 26인데, 거울을 왼쪽에 곱해 얻은 $R$의 determinant는 $-26$이다. eigenvalue의 곱이 다르니 eigenvalue도 같을 수 없다.</p>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<ul>
+  <li>eigenvalue를 그대로 두면서 행렬을 삼각형에 가깝게 만들 수 있을까? 거울이나 회전을 왼쪽에 곱하고 그 역행렬을 오른쪽에도 곱하면 eigenvalue가 남는다. <a href="106-qr-algorithm.html">QR algorithm</a>에서 다룬다.</li>
+  <li>성분이 대부분 0인 큰 행렬에서는 거울이 0이던 자리를 채울 수 있다. 0을 살리면서 푸는 방법은 <a href="314-sparse-linear-systems.html">sparse 연립방정식</a>에서 다룬다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="summary">
+  <p class="box-label">이 장에서 가져갈 것</p>
+  <ul>
+    <li>열이 independent인 실수 행렬 $A$에서 $\kappa_2(A^TA)=\kappa_2(A)^2$이다. normal equations를 세우면 푸는 행렬의 condition number가 제곱된다.</li>
+    <li>길이가 같은 서로 다른 두 벡터는 원점을 지나는 거울 하나로 맞바꿀 수 있다. 거울은 두 벡터의 차이 $v$에 수직이다. 이 변환이 Householder reflection $H=I-\frac{2vv^T}{v^Tv}$이고, symmetric이며 orthogonal matrix다.</li>
+    <li>반올림에 안전하려면 $\alpha$의 부호를 첫 성분과 반대로 고른다. 첫 성분이 0이면 음수로 한다.</li>
+    <li>$m\ge n$인 실수 $m\times n$ 행렬은 열마다 많아야 거울 하나로 QR factorization이 된다. 정확히 셈하면 열의 길이가 그대로다.</li>
+    <li>열이 independent일 때 QR로 푸는 삼각형 $R_1$의 condition number는 $A$와 같다. 자료의 오차가 전해지는 민감도는 그대로 남는다.</li>
+    <li>$m\ge n$이고 0이 아닌 $A$에 반올림하며 거울을 써도, $u$가 충분히 작고 수의 지수가 허용된 범위 안에 있으면 $\hat R$은 $A$에 가까운 행렬의 정확한 $R$이다.</li>
+    <li>Givens rotation은 두 행만 섞어 성분 하나를 0으로 만든다. 지울 성분이 몇 개뿐일 때 알맞다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<ol>
+  <li id="check-mirror">
+    <p>$a=(2,-1,2)$를 첫째 좌표축 위로 보내는 Householder reflection을 만들자. 반올림에 안전한 부호를 고르고, 같은 거울이 $(1,1,1)$을 어디로 보내는지 구하자.</p>
+    <details>
+      <summary>답 보기</summary>
+      <p>길이가 3이고 첫 성분이 양수이므로 $\alpha=-3$, $v=(5,-1,2)$다. $v^Tv=30$이다. $(1,1,1)$과의 내적은 6이니 $v$의 $2\cdot\frac6{30}=\frac25$배를 뺀다. 답은 $(1,1,1)-(2,-\frac25,\frac45)=(-1,\frac75,\frac15)$다. 길이의 제곱이 $1+\frac{49}{25}+\frac1{25}=3$으로 그대로다. 복습할 곳은 <a href="#householder">거울을 식으로 적는다</a>이다.</p>
+    </details>
+  </li>
+  <li id="check-factors">
+    <p>다음 행렬과 벡터가 있다.</p>
+    $$N=\begin{pmatrix}16&amp;-8\\-8&amp;8\end{pmatrix},\qquad v=\begin{pmatrix}1\\1\end{pmatrix}$$
+    <p><a href="091-positive-definite-matrices.html#cholesky">Cholesky factorization</a>으로 $N=LL^T$이고 대각 성분이 양수인 하삼각행렬 $L$을 구하자. 또 $v$로 Householder reflection $H$를 만들어 $(0,2)$에 곱하자. 두 방법이 되려면 행렬이나 벡터가 각각 어떤 조건을 갖추어야 하는가?</p>
+    <details>
+      <summary>답 보기</summary>
+      <p>$L$의 첫 성분은 $\sqrt{16}=4$, 그 아래는 $\frac{-8}4=-2$, 마지막은 $\sqrt{8-4}=2$다. $v^Tv=2$이므로 $H=I-vv^T$다.</p>
+      $$L=\begin{pmatrix}4&amp;0\\-2&amp;2\end{pmatrix},\qquad H=\begin{pmatrix}0&amp;-1\\-1&amp;0\end{pmatrix}$$
+      $$H\begin{pmatrix}0\\2\end{pmatrix}=\begin{pmatrix}-2\\0\end{pmatrix}$$
+      <p>Cholesky factorization에는 $N$이 symmetric이고 positive definite라는 조건이 있어야 한다. Householder reflection은 $v\ne0$이기만 하면 길이를 지킨다. 아래 성분을 0으로 보내려면 보낼 벡터에 맞추어 $v$를 골라야 한다. 여기서는 $(0,2)-(-2,0)=(2,2)$가 $v$와 나란해서 0이 되었다. 복습할 곳은 <a href="#thm-householder">거울이 벡터를 축 위로 보내는 정리</a>와 <a href="091-positive-definite-matrices.html#cholesky">Cholesky factorization</a>이다.</p>
+    </details>
+  </li>
+  <li id="check-length">
+    <p>어떤 $3\times2$ 행렬의 둘째 열은 $(2,3,6)$이다. 거울로 정확히 셈했더니 $R$의 둘째 열의 첫 성분이 $-6$이었다. 둘째 성분의 절댓값은 얼마인가? 첫 성분이 $8$이라고 나왔다면 무엇을 알 수 있는가?</p>
+    <details>
+      <summary>답 보기</summary>
+      <p>열의 길이는 $\sqrt{4+9+36}=7$이고 $R$의 둘째 열은 셋째 성분이 0이다. 그러니 둘째 성분의 절댓값은 $\sqrt{49-36}=\sqrt{13}$이다. 8은 열의 길이 7보다 크므로 정확한 셈에서는 나올 수 없다. 셈이 틀렸다. 복습할 곳은 <a href="#no-growth">성분은 얼마까지 커질 수 있나</a>다.</p>
+    </details>
+  </li>
+  <li id="check-tool">
+    <p>다음 두 행렬을 위삼각행렬로 만들려고 한다. 거울과 회전 가운데 무엇을 쓸지, 까닭과 함께 고르자.</p>
+    <ul>
+      <li>성분이 모두 차 있는 $100\times5$ 행렬</li>
+      <li>대각선 아래에서는 대각선에 바로 붙은 네 성분만 0이 아닌 $5\times5$ 행렬</li>
+    </ul>
+    <details>
+      <summary>답 보기</summary>
+      <p>첫째 행렬에는 거울이 알맞다. 첫 열에서만 지울 성분이 99개인데 거울 하나로 모두 0이 된다. 회전은 하나씩 지워야 한다. 둘째 행렬에는 회전이 알맞다. 열마다 지울 성분이 많아야 하나라서, 이웃한 두 행을 섞는 회전 네 번이면 된다. 복습할 곳은 <a href="#givens-order">회전만으로 삼각형 만들기</a>와 <a href="#which-method">언제 무엇을 쓰나</a>다.</p>
+    </details>
+  </li>
+  <li id="check-squares">
+    <p>열이 independent인 행렬 $A$의 condition number가 $10^5$이고, 컴퓨터의 unit roundoff는 약 $10^{-8}$이다. least squares를 normal equations로 풀 때와 Householder QR로 풀 때, 마지막에 푸는 행렬의 condition number에 $u$를 곱한 값은 각각 얼마인가? 어느 방법을 권하겠는가?</p>
+    <details>
+      <summary>답 보기</summary>
+      <p>normal equations의 행렬은 condition number가 $10^{10}$이어서 곱이 약 100이다. 반올림만으로도 답의 자릿수를 모두 잃을 수 있다. $R_1$의 condition number는 $10^5$이고 곱은 약 $10^{-3}$이다. Householder QR을 권한다. 다만 자료의 오차가 크게 전해질 수 있다는 점은 그대로이고, residual이 크면 해가 더 민감할 수 있다. 복습할 곳은 <a href="#qr-least-squares">condition number를 제곱하지 않고 푼다</a>이다.</p>
+    </details>
+  </li>
+</ol>
+<!-- BODY:END -->
+
+</article>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  function byId(id) { return document.getElementById(id); }
+  function el(tag, attrs, parent, text) {
+    var node = document.createElementNS(NS, tag);
+    Object.keys(attrs).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    if (text !== undefined) node.textContent = text;
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+  function minus(s) { return s.replace('-', '−'); }
+  /* 소수 둘째 자리로 반올림하고, 그대로 떨어지지 않으면 '약'을 붙인다 */
+  function short(x) { var s = x.toFixed(2); if (Number(s) === 0) s = '0.00'; return minus(Math.abs(x - Number(s)) < 1e-9 ? s.replace(/\.?0+$/, '') : '약 ' + s); }
+
+  /* 거울을 기울인다. 막대를 끌 때는 SNAP 안에서 비친 벡터가 축에 놓이는 각에 붙고, 지나치면 HOLD 밀리초 보여 준 뒤 따라간다.
+     그 두 각은 정수가 아니므로 막대의 27과 117을 정확한 각으로 읽는다 */
+  (function () {
+    var SNAP = 4, HOLD = 600, S = 25, base = Math.atan2(4, 3) * 90 / Math.PI, STOPS = [base, base + 90];
+    var slider = byId('mirror-angle'), buttons = document.querySelectorAll('#fig-mirror [data-stop]');
+    var at = 70, wait = 0, pending = null, drag = false;
+    var svg = el('svg', { 'class': 'plot', viewBox: '0 0 348 284', width: 348, height: 284, role: 'img' }, byId('mirror-plot'));
+    var defs = el('defs', {}, svg);
+    ['accent', 'warm'].forEach(function (c) { var m = el('marker', { id: 'hq-mirror-' + c, viewBox: '0 0 8 8', refX: 7.5, refY: 4, markerWidth: 6, markerHeight: 6, orient: 'auto' }, defs); el('path', { d: 'M0 0 L8 4 L0 8 Z', fill: 'var(--' + c + ')' }, m); });
+    var g = el('g', {}, svg);
+    function T(p) { return [174 + S * p[0], 142 - S * p[1]]; }
+    function word(x, y, text, cls, anchor) { el('text', { x: x.toFixed(1), y: y.toFixed(1), 'class': cls || 'label', 'text-anchor': anchor || 'middle', style: 'paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round' }, g, text); }
+    function path(ps, cls, end) { var a = { d: 'M' + ps.map(function (q) { var t = T(q); return t[0].toFixed(1) + ' ' + t[1].toFixed(1); }).join('L'), 'class': cls, fill: 'none' }; if (end) a['marker-end'] = 'url(#hq-mirror-' + end + ')'; el('path', a, g); }
+    function exact(v) { for (var i = 0; i < 2; i++) if (Math.round(STOPS[i]) === v) return STOPS[i]; return v; }
+    function draw() {
+      var stop = STOPS.indexOf(at), f = at * Math.PI / 180, c = Math.cos(2 * f), s = Math.sin(2 * f), b = [3 * c + 4 * s, 3 * s - 4 * c], u = [Math.cos(f), Math.sin(f)], n = [-u[1], u[0]], h = 3 * u[0] + 4 * u[1], mid = [h * u[0], h * u[1]];
+      if (stop >= 0) b = [stop ? -5 : 5, 0];
+      g.textContent = '';
+      path([[-6.6, 0], [6.6, 0]], 'axis'); path([[0, -5.5], [0, 5.5]], 'axis');
+      el('circle', { cx: 174, cy: 142, r: 5 * S, 'class': 'line muted dashed', fill: 'none', style: 'stroke-width:1;fill:none' }, g);
+      path([[-5.6 * u[0], -5.6 * u[1]], [5.6 * u[0], 5.6 * u[1]]], 'line curve');
+      path([[3, 4], b], 'line muted dashed');
+      path([[0, 0], [3, 4]], 'line accent', 'accent'); path([[0, 0], b], 'line warm', 'warm');
+      if (Math.abs(3 * n[0] + 4 * n[1]) > 0.5) el('circle', { cx: T(mid)[0], cy: T(mid)[1], r: 3.5, 'class': 'dot curve' }, g);
+      /* 이름표는 원 밖에 둔다. 거울의 이름은 a와 멀리 떨어진 아래쪽 끝에 붙인다 */
+      word(174 + S * 3.55, 142 - S * 4.75 + 4, 'a', 'label accent');
+      word(174 - S * (5.7 * u[0] + 1.15 * n[0]), Math.min(279, 142 + S * (5.7 * u[1] + 1.15 * n[1]) + 4), '거울', 'label');
+      slider.value = String(Math.round(at));
+      byId('mirror-angle-value').textContent = short(at) + '°';
+      slider.setAttribute('aria-valuetext', short(at) + '°, 비친 벡터는 ' + short(b[0]) + ', ' + short(b[1]));
+      function cell(name, value, width) { return '<span style="white-space:nowrap">' + name + ' <b style="display:inline-block;min-width:' + width + 'em">' + value + '</b></span>'; }
+      byId('mirror-readout').innerHTML = cell('비친 벡터', '(' + short(b[0]) + ', ' + short(b[1]) + ')', 9.6) + cell('길이', '5', 1);
+      svg.setAttribute('aria-label', '가로축에서 ' + short(at) + '° 기울인 거울이다. a=(3, 4)가 비친 벡터는 (' + short(b[0]) + ', ' + short(b[1]) + ')이고 길이는 5다' + (stop >= 0 ? '. 비친 벡터가 가로축 위에 놓였다' : ''));
+      Array.prototype.forEach.call(buttons, function (q) { q.setAttribute('aria-pressed', Number(q.getAttribute('data-stop')) === stop ? 'true' : 'false'); });
+    }
+    function put(v) { at = v; draw(); }
+    function clear() { if (wait) clearTimeout(wait); wait = 0; pending = null; }
+    function go(v) {
+      var between = STOPS.filter(function (s) { return at !== s && (at - s) * (v - s) <= 0; });
+      if (!between.length) { put(v); return; }
+      var s = between[at < v ? 0 : between.length - 1];
+      put(s); if (v === s) return;
+      pending = v; wait = setTimeout(function () { var w = pending; wait = 0; pending = null; go(w); }, HOLD);
+    }
+    slider.addEventListener('input', function () {
+      var v = exact(Number(slider.value));
+      if (!drag) { clear(); put(v); return; }
+      STOPS.forEach(function (s) { if (Math.abs(v - s) < SNAP) v = s; });
+      if (wait) { pending = v; slider.value = String(Math.round(at)); return; }
+      go(v);
+    });
+    slider.addEventListener('pointerdown', function () { drag = true; });
+    ['pointerup', 'pointercancel'].forEach(function (n) { slider.addEventListener(n, function () { drag = false; }); });
+    Array.prototype.forEach.call(buttons, function (q) { q.addEventListener('click', function () { clear(); put(STOPS[Number(q.getAttribute('data-stop'))]); }); });
+    draw();
+  }());
+
+  /* [시계를 먼저 켠 시간의 상용로그, normal equations의 상대오차, Householder QR의 상대오차]. 500번의 중앙값. 답을 내지 못한 경우는 가장 큰 오차로 셌다 */
+  var runs = [[1, 1.2e-14, 5.7e-16], [2, 6.8e-13, 3.3e-15], [3, 4.7e-11, 2.9e-14], [4, 7.7e-9, 3.0e-13], [5, 6.5e-7, 3.1e-12], [6, 5.0e-5, 3.3e-11], [7, 7.4e-3, 3.4e-10], [8, 0.52, 3.3e-9]];
+  /* 가로축이 그림 아래에 놓이도록 상용로그에 17을 더해 그린다 */
+  function place(v) { return Math.log(v) / Math.LN10 + 17; }
+  function power(v) { return v === 0 ? '1' : '10' + String(v).split('').map(function (d) { return d === '-' ? '⁻' : '⁰¹²³⁴⁵⁶⁷⁸⁹'.charAt(Number(d)); }).join(''); }
+  Plot.create(byId('clock-plot'), { x: [0.6, 8.4], y: [0, 18.5], xTicks: [2, 4, 6, 8], yTicks: [1, 5, 9, 13, 17], xLabel: '먼저 켠 시간 (초)', yLabel: '속도의 상대오차', xFormat: power, yFormat: function (v) { return power(v - 17); }, label: '시계를 10초부터 10⁸초까지 먼저 켰을 때 속도의 상대오차. normal equations는 약 10⁻¹⁴에서 약 0.5까지 커지고, Householder QR은 약 10⁻¹⁵에서 약 3×10⁻⁹까지 커진다' }, function (fig) {
+    [[1, 'warm'], [2, 'accent']].forEach(function (kind) {
+      runs.forEach(function (r, i) { if (i) fig.line([runs[i - 1][0], place(runs[i - 1][kind[0]])], [r[0], place(r[kind[0]])], { cls: kind[1] }); });
+      runs.forEach(function (r) { fig.point([r[0], place(r[kind[0]])], { cls: kind[1] }); });
+    });
+    fig.text([4.6, 12.8], 'normal equations', { cls: 'warm', anchor: 'end' });
+    fig.text([8.2, 3], 'Householder QR', { cls: 'accent', anchor: 'end' });
+  });
+});
+</script>
+</body>
+</html>
