@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The assignment problem and the Hungarian method: duality in matching · Math as Language</title>
+<meta name="book:kind" content="chapter">
+<meta name="book:status" content="review">
+<meta name="book:summary" content="To give n jobs to n people, one job each, at the least total cost, must we check all n! ways? How can we show briefly that not everyone can find a partner?">
+<link rel="stylesheet" href="../../assets/css/book.css">
+<script src="../../assets/js/book.js"></script>
+<meta name="description" content="To give n jobs to n people, one job each, at the least total cost, must we check all n! ways? How can we show briefly that not everyone can find a partner?">
+<link rel="canonical" href="https://math-as-language.github.io/en/chapters/131-assignment-and-hungarian-method.html">
+<link rel="alternate" hreflang="ko" href="https://math-as-language.github.io/chapters/131-assignment-and-hungarian-method.html">
+<link rel="alternate" hreflang="en" href="https://math-as-language.github.io/en/chapters/131-assignment-and-hungarian-method.html">
+<link rel="alternate" hreflang="x-default" href="https://math-as-language.github.io/chapters/131-assignment-and-hungarian-method.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Math as Language">
+<meta property="og:title" content="The assignment problem and the Hungarian method: duality in matching">
+<meta property="og:description" content="To give n jobs to n people, one job each, at the least total cost, must we check all n! ways? How can we show briefly that not everyone can find a partner?">
+<meta property="og:url" content="https://math-as-language.github.io/en/chapters/131-assignment-and-hungarian-method.html">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://math-as-language.github.io/assets/preview-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Math as Language: Math from middle school through graduate school, explored slowly, the way you read a book">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../assets/icon.svg" type="image/svg+xml">
+<meta name="search-data" content="data/search.json">
+</head>
+<body>
+<main class="page">
+<article class="chapter">
+
+<header class="chapter-head">
+  <h1>The assignment problem and the Hungarian method: duality in matching</h1>
+  <p class="lead">To give n jobs to n people, one job each, at the least total cost, must we check all n! ways? How can we show briefly that not everyone can find a partner?</p>
+</header>
+
+<!-- BODY:START -->
+<h2 id="problem">The cheapest job for one person and the cheapest plan for everyone</h2>
+
+<p>A repair company has four technicians, A, B, C, and D, and four customers to visit. Suppose the company estimates the cost of sending each technician to each customer as in the following table. The unit is dollars. Each technician must take one job, and each customer must receive one technician. The company's goal is to minimize the total cost.</p>
+
+<div class="table-wrap" id="table-cost"><table>
+  <thead><tr><th>Technician / job</th><th>1</th><th>2</th><th>3</th><th>4</th></tr></thead>
+  <tbody>
+    <tr><th>A</th><td>5</td><td>10</td><td>8</td><td>13</td></tr>
+    <tr><th>B</th><td>2</td><td>5</td><td>7</td><td>11</td></tr>
+    <tr><th>C</th><td>8</td><td>4</td><td>3</td><td>9</td></tr>
+    <tr><th>D</th><td>10</td><td>8</td><td>4</td><td>6</td></tr>
+  </tbody>
+</table></div>
+
+<div class="box attempt" id="attempt-greedy">
+  <p class="box-label">Attempt · Pick the cheapest remaining cell</p>
+  <p>The cheapest entry is B1, with a cost of 2. Assign technician B to job 1 and cross out row B and column 1. Repeating the procedure picks C3, D4, and A2. All four jobs have been assigned.</p>
+  $$2+3+6+10=21$$
+  <p>Swap just the jobs of A and B. The new assignment is A1, B2, C3, D4, with total cost $5+5+3+6=19$.</p>
+  <p class="verdict"><b>Where we got stuck.</b> Giving B the cheapest job forced A into a much more expensive one. Saving on one job changes the choices available to other people.</p>
+</div>
+
+<p>To compare every assignment of the four technicians, there are four choices for the first person, three for the next, then two, then one. Recall the <a href="027-permutations-and-combinations.html#factorial">counting rule</a>. If every pair is allowed, the number of ways to assign $n$ people one job each is $n!$. There are 24 ways for four people and 3,628,800 ways for ten.</p>
+
+<p class="question">Could a few small numbers from the table establish that every assignment costs at least 19?</p>
+
+<h2 id="assignment">Every supply and every demand is 1</h2>
+
+<p>In the <a href="129-min-cost-flow-and-unimodularity.html#transportation">transportation problem</a>, goods move from several sources to several destinations. Here each technician is a source with supply 1 and each job is a destination with demand 1. A whole unit of supply has to go to one destination.</p>
+
+<div class="box definition" id="def-assignment">
+  <p class="box-label">Definition · Assignment problem</p>
+  <p>There are $n$ people and $n$ jobs. Assigning person $i$ to job $j$ costs $c_{ij}$. The <b>assignment problem</b> is to find a one-to-one assignment that uses every person and every job exactly once and has the smallest possible total cost.</p>
+</div>
+
+<p>Set $x_{ij}=1$ if person $i$ takes job $j$ and $x_{ij}=0$ otherwise. In the matrix $x$, the sum of a person's row counts the jobs given to that person. The sum of a job's column counts the people assigned to that job. Require all those sums to be 1.</p>
+
+$$\begin{aligned}
+  \text{minimize}\quad &amp;\sum_{i=1}^n\sum_{j=1}^n c_{ij}x_{ij}\\
+  \text{subject to}\quad &amp;\sum_{j=1}^n x_{ij}=1\quad (i=1,\ldots,n),\\
+  &amp;\sum_{i=1}^n x_{ij}=1\quad (j=1,\ldots,n),\\
+  &amp;x_{ij}\in\{0,1\}.
+\end{aligned}$$
+
+<p>If a technician lacks the qualifications for a particular job, remove the corresponding variable or fix its value at 0. Assume that every allowed pair has a finite real cost.</p>
+
+<p>Place the people on the left and the jobs on the right. Draw an edge for every allowed pair. A graph whose vertices are partitioned into two sets with every edge joining the two sets is called a <b>bipartite graph</b>. A <b>matching</b> is a set of edges that share no endpoints. A matching that covers every vertex is a <b>perfect matching</b>. These are precisely the edges corresponding to the 1s in a complete assignment. An optimal assignment is a perfect matching of minimum total edge cost. Its structure is the same as in our earlier example of <a href="045-network-optimization.html#matching">matching people and jobs by flows</a>.</p>
+
+<h3 id="integrality">Solving over the real numbers can give whole assignments</h3>
+
+<p>Relaxing the integer condition to $x_{ij}\ge0$ turns the model into a linear program. In a $2\times2$ assignment table, for instance, putting $1/2$ in all four cells is now feasible. Each row and each column still sums to 1.</p>
+
+<p>Recall the <a href="129-min-cost-flow-and-unimodularity.html#incidence">incidence matrix</a>. The coefficient column of $x_{ij}$ has a 1 in the row for person $i$ and a 1 in the row for job $j$. Multiply every job equation by $-1$. Each column now has a $+1$ and a $-1$, so we have the incidence matrix of a directed graph. The right-hand side gives supply 1 for each person and net supply $-1$ for each job.</p>
+
+<p>This matrix has <a href="129-min-cost-flow-and-unimodularity.html#tu">total unimodularity (TU)</a>. Deleting the columns corresponding to forbidden pairs preserves this property. Since each row of the assignment must sum to 1, all variables are between 0 and 1. When the feasible region is nonempty, it is bounded, and the <a href="129-min-cost-flow-and-unimodularity.html#flow-integrality">integer flow theorem</a> gives a minimum at an integer vertex. Each entry at that vertex is 0 or 1.</p>
+
+<p>Consequently, a complete assignment attaining the LP's optimal value exists. For example, if all the costs in the $2\times2$ table are zero, the fractional plan above is optimal, as is each of the two complete assignments. The simplex method can select an optimal vertex and thereby obtain whole assignments.</p>
+
+<h2 id="dual">A cost that every assignment must pay</h2>
+
+<p>Start with a lower bound on the optimum. Whichever job A gets, that job will cost at least 5. The corresponding minima for B, C, and D are 2, 3, and 4. So every complete assignment costs at least $5+2+3+4=14$. Subtract these row minima from their respective rows. Since every complete assignment uses exactly one entry in each row, every assignment loses the same 14 dollars and their costs stay in the same order.</p>
+
+<div class="table-wrap" id="table-row"><table>
+  <thead><tr><th></th><th>1</th><th>2</th><th>3</th><th>4</th><th>Subtracted</th></tr></thead>
+  <tbody>
+    <tr><th>A</th><td>0</td><td>5</td><td>3</td><td>8</td><td>5</td></tr>
+    <tr><th>B</th><td>0</td><td>3</td><td>5</td><td>9</td><td>2</td></tr>
+    <tr><th>C</th><td>5</td><td>1</td><td>0</td><td>6</td><td>3</td></tr>
+    <tr><th>D</th><td>6</td><td>4</td><td>0</td><td>2</td><td>4</td></tr>
+  </tbody>
+</table></div>
+
+<div class="box try" id="try-reduction">
+  <p class="box-label">Try it · Find common costs in the columns</p>
+  <p>In the table above, what is the minimum additional amount for job 2? What about job 4? If we subtract the minimum in each of the four columns, what total amount have we subtracted from every complete assignment?</p>
+  <details><summary>Show answer</summary>
+    <p>The minimum in column 2 is 1 and in column 4 is 2. Columns 1 and 3 already contain zeros. Subtracting the column minima removes another $0+1+0+2=3$. Including the row reductions, the common amount is 17. Every complete assignment costs at least 17.</p>
+  </details>
+</div>
+
+<p>Write $u_i$ for the amount subtracted from row $i$ and $v_j$ for the amount subtracted from column $j$. Our calculation gives $u=(5,2,3,4)$ and $v=(0,1,0,2)$. The amount left in each cell is its <a href="129-min-cost-flow-and-unimodularity.html#potentials">reduced cost</a> $r_{ij}$ for this minimization problem.</p>
+
+$$r_{ij}=c_{ij}-u_i-v_j.$$
+
+<div class="table-wrap" id="table-reduced"><table>
+  <thead><tr><th></th><th>1</th><th>2</th><th>3</th><th>4</th></tr></thead>
+  <tbody>
+    <tr><th>A</th><td><b>0</b></td><td>4</td><td>3</td><td>6</td></tr>
+    <tr><th>B</th><td><b>0</b></td><td>2</td><td>5</td><td>7</td></tr>
+    <tr><th>C</th><td>5</td><td><b>0</b></td><td><b>0</b></td><td>4</td></tr>
+    <tr><th>D</th><td>6</td><td>3</td><td><b>0</b></td><td><b>0</b></td></tr>
+  </tbody>
+</table></div>
+
+<p>In every cell $u_i+v_j\le c_{ij}$, so all reduced costs are nonnegative. Let $L=\sum_i u_i+\sum_j v_j$ be the total amount subtracted. The original cost of any assignment that uses each row and each column once is</p>
+
+$$\begin{aligned}
+  \sum_{i,j}c_{ij}x_{ij}
+   &amp;=\sum_{i,j}(u_i+v_j+r_{ij})x_{ij}\\
+   &amp;=\sum_i u_i+\sum_j v_j+\sum_{i,j}r_{ij}x_{ij}\\
+   &amp;=L+\sum_{i,j}r_{ij}x_{ij}.
+\end{aligned}$$
+
+<p>In the second line, we sum the factors $x_{ij}$ of $u_i$ over each row and the factors of $v_j$ over each column. All those sums are 1. Therefore $L$ is a lower bound on every feasible cost. Finding $u,v$ that give the biggest lower bound is itself an optimization problem.</p>
+
+$$\begin{aligned}
+  \text{maximize}\quad &amp;\sum_i u_i+\sum_j v_j\\
+  \text{subject to}\quad &amp;u_i+v_j\le c_{ij}
+  \quad\text{(allowed pairs)}.
+\end{aligned}$$
+
+<p>This is the dual of the assignment LP. The row and column sum constraints are equalities, so $u_i,v_j$ may be positive, zero, or negative. Recall the <a href="125-constrained-optimization.html#signs">signs of dual variables for equality constraints</a>. When all the inequalities $u_i+v_j\le c_{ij}$ hold, the dual solution is feasible and its value $L$ is a lower bound.</p>
+
+<p>In the <a href="129-min-cost-flow-and-unimodularity.html#potentials">transportation network's node potentials</a> we used $\pi_i$ for a source and $\pi_j$ for a destination, so the reduced cost was $c_{ij}-\pi_i+\pi_j$. Setting $u_i=\pi_i$ and $v_j=-\pi_j$ here gives exactly that expression.</p>
+
+<div class="box key" id="key-certificate">
+  <p class="box-label">Key idea</p>
+  <p>When every reduced cost is nonnegative, a complete assignment using only cells of reduced cost zero has original cost equal to the lower bound $L$. It is optimal.</p>
+</div>
+
+<p>This is the <a href="125-constrained-optimization.html#complementary-slackness">complementary slackness</a> condition $x_{ij}r_{ij}=0$. Using only zeros makes the final sum in the cost equation vanish. Conversely, by strong duality the primal and dual optimal values agree, so every selected cell in an optimal assignment has reduced cost zero for an optimal dual solution.</p>
+
+<h2 id="alternating-path">Rearrange a partial assignment by following the zeros</h2>
+
+<p>Call a pair whose dual inequality is an equality, so that $r_{ij}=0$, a <b>tight edge</b>. The bipartite graph made up of these edges is the <b>equality subgraph</b>. Start by choosing A1, C2, and D3 among the zero entries in the <a href="#table-reduced">first reduced cost table</a>. We have three pairs, with B and job 4 still unassigned.</p>
+
+<p>To find a job for B, follow an unselected zero edge from B to job 1. A currently has that job, so follow its selected edge backward from 1 to A. If A can take a different job, continue in this way, rearranging the assignments of any people occupying the other jobs.</p>
+
+<figure id="fig-equality">
+  <svg class="plot" viewBox="0 0 320 220" width="320" height="220" role="img" aria-label="Six zero edges. A and B connect only to job 1. The matching is A1, C2, D3. The search from B reaches job 1 and person A.">
+    <defs><marker id="eq-selected" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L7 4 L0 8 Z" style="fill:var(--accent);stroke:none"/></marker><marker id="eq-other" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L7 4 L0 8 Z" style="fill:var(--muted);stroke:none"/></marker></defs>
+    <rect class="axis" x="48" y="24" width="44" height="92" rx="9" fill="none" style="stroke:var(--accent);stroke-dasharray:5 3;stroke-width:1.5"/>
+    <rect class="axis" x="228" y="24" width="44" height="42" rx="9" fill="none" style="stroke:var(--accent);stroke-dasharray:5 3;stroke-width:1.5"/>
+    <text class="label accent" x="26" y="75" text-anchor="middle" style="font-size:14px">S</text>
+    <text class="label accent" x="294" y="50" text-anchor="middle" style="font-size:14px">T</text>
+    <line class="line accent" fill="none" x1="234.00" y1="45.00" x2="86.00" y2="45.00" style="stroke-width:3.5" marker-end="url(#eq-selected)"/>
+    <line class="line muted dashed" fill="none" x1="85.42" y1="90.72" x2="234.58" y2="49.28" style="stroke-width:1.6" marker-end="url(#eq-other)"/>
+    <line class="line accent" fill="none" x1="234.58" y1="99.28" x2="85.42" y2="140.72" style="stroke-width:3.5" marker-end="url(#eq-selected)"/>
+    <line class="line muted dashed" fill="none" x1="86.00" y1="145.00" x2="234.00" y2="145.00" style="stroke-width:1.6" marker-end="url(#eq-other)"/>
+    <line class="line accent" fill="none" x1="234.58" y1="149.28" x2="85.42" y2="190.72" style="stroke-width:3.5" marker-end="url(#eq-selected)"/>
+    <line class="line muted dashed" fill="none" x1="86.00" y1="195.00" x2="234.00" y2="195.00" style="stroke-width:1.6" marker-end="url(#eq-other)"/>
+    <text class="label" x="70" y="17" text-anchor="middle" style="font-size:14px">People</text>
+    <text class="label" x="250" y="17" text-anchor="middle" style="font-size:14px">Jobs</text>
+    <circle class="dot hollow" cx="70" cy="45" r="13"/>
+    <text class="label" x="70" y="50" text-anchor="middle" style="font-size:14px">A</text>
+    <circle class="dot hollow" cx="70" cy="95" r="13"/>
+    <text class="label" x="70" y="100" text-anchor="middle" style="font-size:14px">B</text>
+    <circle class="dot hollow" cx="70" cy="145" r="13"/>
+    <text class="label" x="70" y="150" text-anchor="middle" style="font-size:14px">C</text>
+    <circle class="dot hollow" cx="70" cy="195" r="13"/>
+    <text class="label" x="70" y="200" text-anchor="middle" style="font-size:14px">D</text>
+    <circle class="dot hollow" cx="250" cy="45" r="13"/>
+    <text class="label" x="250" y="50" text-anchor="middle" style="font-size:14px">1</text>
+    <circle class="dot hollow" cx="250" cy="95" r="13"/>
+    <text class="label" x="250" y="100" text-anchor="middle" style="font-size:14px">2</text>
+    <circle class="dot hollow" cx="250" cy="145" r="13"/>
+    <text class="label" x="250" y="150" text-anchor="middle" style="font-size:14px">3</text>
+    <circle class="dot hollow" cx="250" cy="195" r="13"/>
+    <text class="label" x="250" y="200" text-anchor="middle" style="font-size:14px">4</text>
+  </svg>
+  <figcaption><b>Connect the zeros and look for an assignment.</b> Thick solid edges are selected and dashed edges are unselected. The arrows point toward jobs on unselected edges and toward people on selected edges. Boxes mark the sets reachable from B, S={A,B} and T={1}. Job 4 is unreachable.</figcaption>
+</figure>
+
+<div class="box definition" id="def-augmenting">
+  <p class="box-label">Definition · Alternating path and augmenting path</p>
+  <p>An <b>alternating path</b> is a path with no repeated vertices whose edges alternate between those outside the current matching and those in the matching. If such a path has positive length and both endpoints are unmatched, as in a path from an unassigned person to an unassigned job, it is an <b>augmenting path</b>.</p>
+</div>
+
+<p>Once we find an augmenting path, remove its currently selected edges from the matching and add its other edges. At each interior vertex, one selected edge disappears and one takes its place. At each endpoint, a selected edge appears for the first time. The result is a matching with exactly one more pair. This is the same idea as <a href="045-network-optimization.html#flow">augmenting flow in the residual network</a>.</p>
+
+<p>In our <a href="#fig-equality">current equality subgraph</a>, B can reach only job 1. Following the selected edge back to A gives us nowhere further to go. Let $S$ be the set of people reached in this search and $T$ be the set of jobs reached.</p>
+
+$$S=\{\mathrm{A},\mathrm{B}\},\qquad T=\{1\}.$$
+
+<p>For two people, A and B, there is just one job connected to them by zero reduced cost edges, job 1. Rearranging the three pairs cannot produce two tight edges with distinct jobs for those two people. A group of a few people can thus account for the failure of a whole assignment.</p>
+
+<h2 id="hall">Every group of people needs enough jobs among them</h2>
+
+<p>Set costs aside for a moment and consider which jobs each person can do. In a finite bipartite graph with people $P$ on the left, jobs $Q$ on the right, and allowed edge set $E$, take a subset $S\subseteq P$. Collect the jobs joined by an allowed edge to at least one person in $S$. This set is the <b>neighborhood</b> $N(S)$. With $|S|$ denoting the number of elements of the set $S$, $|N(S)|$ counts the distinct jobs available to the people in $S$ collectively.</p>
+
+<p>For every person to receive a job, we must have $|N(S)|\ge |S|$ for any group of people $S$. After a complete assignment, the people in $S$ have $|S|$ distinct jobs from within $N(S)$. This establishes necessity. Is this condition also sufficient?</p>
+
+<div class="box theorem" id="thm-hall">
+  <p class="box-label">Theorem · Hall's marriage theorem</p>
+  <p>In a finite bipartite graph $(P,Q,E)$, a matching covering every vertex of $P$ exists if and only if for every $S\subseteq P$,</p>
+  $$|N(S)|\ge |S|.$$
+  <p>In particular, if $|P|=|Q|$, this is a necessary and sufficient condition for a perfect matching.</p>
+</div>
+
+<p>In 1935 Philip Hall published the theorem as a condition for choosing a distinct representative element from each of a family of sets. Our statement expresses that theorem as a graph of people and jobs. <a href="https://doi.org/10.1112/jlms/s1-10.37.26">Hall (1935)</a></p>
+
+<p>We can prove sufficiency using the language of maximum flows. Add an arc of capacity 1 from a source $s$ to each person and one of capacity 1 from each job to a sink $t$. Give the arcs from people to allowed jobs capacity $|P|+1$. Since at most one unit enters a person and at most one leaves a job, the integer flow on each person–job arc is still either 0 or 1. The large capacity in the middle makes it easier to describe a minimum cut.</p>
+
+<figure id="fig-hall">
+  <svg class="plot" viewBox="0 0 320 212" width="320" height="212" role="img" aria-label="Network of the current equality subgraph, using only tight person–job edges. Capacity 1 from source s to people A B C D and from jobs 1 2 3 4 to t. Capacity 5 on A1 B1 C2 C3 D3 D4. A cut enclosing s, A, B, and job 1 has capacity 3.">
+    <defs><marker id="hall-flow-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L7 4 L0 8 Z" style="fill:var(--muted);stroke:none"/></marker><marker id="hall-cut-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L7 4 L0 8 Z" style="fill:var(--warm);stroke:none"/></marker></defs>
+    <path class="axis" d="M6 23 H265 V73 L124 112 H56 V205 H6 Z" fill="none" style="stroke:var(--accent);stroke-dasharray:5 3;stroke-width:1.5"/>
+    <line class="line muted" fill="none" x1="31.39" y1="102.62" x2="78.61" y2="50.38" style="stroke-width:1.5" marker-end="url(#hall-flow-arrow)"/>
+    <line class="line muted" fill="none" x1="35.09" y1="108.04" x2="74.91" y2="92.96" style="stroke-width:1.5" marker-end="url(#hall-flow-arrow)"/>
+    <line class="line warm" fill="none" x1="35.22" y1="117.61" x2="74.78" y2="131.39" style="stroke-width:3" marker-end="url(#hall-cut-arrow)"/>
+    <line class="line warm" fill="none" x1="31.53" y1="123.25" x2="78.47" y2="173.75" style="stroke-width:3" marker-end="url(#hall-cut-arrow)"/>
+    <line class="line muted" fill="none" x1="102.00" y1="40.00" x2="218.00" y2="40.00" style="stroke-width:1.5" marker-end="url(#hall-flow-arrow)"/>
+    <line class="line muted" fill="none" x1="101.28" y1="83.57" x2="218.72" y2="44.43" style="stroke-width:1.5" marker-end="url(#hall-flow-arrow)"/>
+    <line class="line muted" fill="none" x1="101.28" y1="131.57" x2="218.72" y2="92.43" style="stroke-width:1.5" marker-end="url(#hall-flow-arrow)"/>
+    <line class="line muted" fill="none" x1="102.00" y1="136.00" x2="218.00" y2="136.00" style="stroke-width:1.5" marker-end="url(#hall-flow-arrow)"/>
+    <line class="line muted" fill="none" x1="101.28" y1="179.57" x2="218.72" y2="140.43" style="stroke-width:1.5" marker-end="url(#hall-flow-arrow)"/>
+    <line class="line muted" fill="none" x1="102.00" y1="184.00" x2="218.00" y2="184.00" style="stroke-width:1.5" marker-end="url(#hall-flow-arrow)"/>
+    <line class="line warm" fill="none" x1="241.39" y1="50.38" x2="288.61" y2="102.62" style="stroke-width:3" marker-end="url(#hall-cut-arrow)"/>
+    <line class="line muted" fill="none" x1="245.09" y1="92.96" x2="284.91" y2="108.04" style="stroke-width:1.5" marker-end="url(#hall-flow-arrow)"/>
+    <line class="line muted" fill="none" x1="245.22" y1="131.39" x2="284.78" y2="117.61" style="stroke-width:1.5" marker-end="url(#hall-flow-arrow)"/>
+    <line class="line muted" fill="none" x1="241.53" y1="173.75" x2="288.47" y2="123.25" style="stroke-width:1.5" marker-end="url(#hall-flow-arrow)"/>
+    <text class="label" x="88" y="16" text-anchor="middle" style="font-size:14px">People</text>
+    <text class="label" x="232" y="16" text-anchor="middle" style="font-size:14px">Jobs</text>
+    <circle class="dot hollow" cx="22" cy="113" r="11"/>
+    <text class="label" x="22" y="118" text-anchor="middle" style="font-size:14px">s</text>
+    <circle class="dot hollow" cx="88" cy="40" r="11"/>
+    <text class="label" x="88" y="45" text-anchor="middle" style="font-size:14px">A</text>
+    <circle class="dot hollow" cx="88" cy="88" r="11"/>
+    <text class="label" x="88" y="93" text-anchor="middle" style="font-size:14px">B</text>
+    <circle class="dot hollow" cx="88" cy="136" r="11"/>
+    <text class="label" x="88" y="141" text-anchor="middle" style="font-size:14px">C</text>
+    <circle class="dot hollow" cx="88" cy="184" r="11"/>
+    <text class="label" x="88" y="189" text-anchor="middle" style="font-size:14px">D</text>
+    <circle class="dot hollow" cx="232" cy="40" r="11"/>
+    <text class="label" x="232" y="45" text-anchor="middle" style="font-size:14px">1</text>
+    <circle class="dot hollow" cx="232" cy="88" r="11"/>
+    <text class="label" x="232" y="93" text-anchor="middle" style="font-size:14px">2</text>
+    <circle class="dot hollow" cx="232" cy="136" r="11"/>
+    <text class="label" x="232" y="141" text-anchor="middle" style="font-size:14px">3</text>
+    <circle class="dot hollow" cx="232" cy="184" r="11"/>
+    <text class="label" x="232" y="189" text-anchor="middle" style="font-size:14px">4</text>
+    <circle class="dot hollow" cx="298" cy="113" r="11"/>
+    <text class="label" x="298" y="118" text-anchor="middle" style="font-size:14px">t</text>
+  </svg>
+  <figcaption><b>A bottleneck in the current equality subgraph.</b> The middle contains only arcs of zero reduced cost, with capacity 5. Each arc in the outer layers has capacity 1. The dashed boundary encloses the source side containing s, A, B, and job 1. Three thick arcs leave it, s→C, s→D, and 1→t, adding to capacity 3. This certifies that at most three pairs can be made using tight edges.</figcaption>
+</figure>
+
+<div class="box proof" id="proof-hall">
+  <p class="box-label">Proof · Read the number of pairs from a minimum cut</p>
+  <details><summary>Why the Hall condition is sufficient</summary>
+    <ol>
+      <li><b>Flow value counts pairs.</b> Let $m=|P|$. In an integer flow, select the person–job arcs carrying 1. They form a matching, because at most one such arc meets each person and each job. Every matching also gives a flow by sending 1 from $s$ to $t$ along each pair. All capacities are integers, so the <a href="045-network-optimization.html#flow">max-flow min-cut theorem and augmenting procedure</a> allow us to obtain an integer maximum flow.</li>
+      <li><b>Find a minimum cut that crosses none of the middle arcs.</b> Putting $s$ alone on one side and all other vertices on the other gives a cut of capacity $m$. Thus a minimum cut cannot have a person–job arc of capacity $m+1$ directed across it from the source side. Let $S$ be the people on the source side of a minimum cut and $T$ the jobs on that side. Then $N(S)\subseteq T$.</li>
+      <li><b>Count the cut's capacity.</b> The arcs leaving the source side are precisely the ones from $s$ to people outside $S$, together with those from jobs in $T$ to $t$. Their total capacity is $m-|S|+|T|$. For any $S$, choosing the source side $\{s\}\cup S\cup N(S)$ gives a cut of capacity $m-|S|+|N(S)|$. We can shrink $T$ to $N(S)$ in a minimum cut, so the maximum size of a matching is
+        $$\min_{S\subseteq P}\bigl(m-|S|+|N(S)|\bigr).$$
+      </li>
+      <li><b>Obtain necessity and sufficiency.</b> If $|N(S)|\ge|S|$ for every $S$, the minimum above is at least $m$, and taking $S=\varnothing$ gives exactly $m$. A matching of size $m$ covers everyone. If $|N(S)|&lt;|S|$ for some $S$, its cut has capacity less than $m$. A matching covering everyone is then impossible.</li>
+    </ol>
+  </details>
+</div>
+
+<p>The <a href="#fig-hall">cut in our figure</a> explains a bottleneck that involves two people, A and B. It proves that we can form at most three pairs, and we already have three. In the original cost problem all pairs are allowed, so a perfect matching is possible. The certificate applies to the equality subgraph at its current dual values. We need to bring some additional reduced costs down to zero.</p>
+
+<div class="box try" id="try-hall">
+  <p class="box-label">Try it · A short certificate of impossibility</p>
+  <p>Four people's qualifications are as follows. A, B, and C can each do only jobs 1 and 2. D can do only jobs 3 and 4. Every person has an eligible job and every job has an eligible person. Can we give every person a job?</p>
+  <details><summary>Show answer</summary>
+    <p>Take $S=\{\mathrm{A},\mathrm{B},\mathrm{C}\}$, so $N(S)=\{1,2\}$. Since $2&lt;3$, Hall's condition fails. Selecting A1, B2, and D3 makes three pairs, the largest possible matching. The cut gives the upper bound $4-3+2=3$.</p>
+  </details>
+</div>
+
+<h2 id="hungarian">Raise the lower bound and create new zeros</h2>
+
+<p>Return to the <a href="#table-reduced">reduced costs</a>. A and B currently compete for job 1, their only zero. Increasing the values of $u$ for A and B by the same amount $\delta$ reduces the remaining costs in those two rows. That would make their zeros in column 1 negative. Subtract the same $\delta$ from the value of $v$ for job 1, and both those reduced costs stay zero.</p>
+
+<p>Generalize this operation. We have a matching $M$ of tight edges. Begin a search from one unmatched person. Follow unselected tight edges from left to right and selected edges from right to left. If a reached job is unassigned, we have found an augmenting path and can increase the number of pairs.</p>
+
+<p>If a full search reaches no unassigned job, let $S$ be the reached people and $T$ the reached jobs. Each job in $T$ is matched to a person in $S$. Each person in $S$ other than the unmatched root is matched to a job in $T$. Thus $|S|=|T|+1$. Every allowed edge from $S$ to a job outside $T$ has positive reduced cost. If one had reduced cost zero, the search would have reached that job too.</p>
+
+<div class="box theorem" id="thm-update">
+  <p class="box-label">Theorem · An update preserving dual feasibility and the matching</p>
+  <p>If there is at least one allowed edge from $S$ to a job outside $T$, we can change the dual values by the smallest reduced cost among those edges.</p>
+  $$\delta=\min_{\substack{i\in S,\ j\notin T\\(i,j)\in E}}r_{ij}>0.$$
+  <p>Add $\delta$ to $u_i$ for each $i\in S$ and subtract $\delta$ from $v_j$ for each $j\in T$. Keep the other values fixed. The dual stays feasible, while all edges in the current matching and in the existing search tree stay tight. At least one new tight edge links $S$ to a job outside $T$. The lower bound increases by $\delta(|S|-|T|)=\delta$.</p>
+</div>
+
+<div class="box proof" id="proof-update">
+  <p class="box-label">Proof · Calculate what was subtracted in each cell</p>
+  <details><summary>Changes to reduced costs in the four regions</summary>
+    <p>In $r_{ij}=c_{ij}-u_i-v_j$, keep the original cost $c_{ij}$ fixed. The new reduced cost $r'_{ij}$ differs from its previous value as follows.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Person</th><th>Job</th><th>$r'_{ij}-r_{ij}$</th></tr></thead>
+      <tbody>
+        <tr><td>$i\in S$</td><td>$j\in T$</td><td>0</td></tr>
+        <tr><td>$i\in S$</td><td>$j\notin T$</td><td>$-\delta$</td></tr>
+        <tr><td>$i\notin S$</td><td>$j\in T$</td><td>$+\delta$</td></tr>
+        <tr><td>$i\notin S$</td><td>$j\notin T$</td><td>0</td></tr>
+      </tbody>
+    </table></div>
+    <ol>
+      <li>Only edges from $S$ to jobs outside $T$ have decreasing reduced cost. Choosing their minimum as $\delta$ keeps all $r'_{ij}\ge0$. Every cell that attained that minimum is now zero and available for the search.</li>
+      <li>The endpoints of each currently matched edge are either both reached or both unreached. The search tree's edges all join two reached vertices. These edges therefore belong to the first or last row of the table and retain reduced cost zero. Some zeros elsewhere can become positive.</li>
+      <li>The update increases $|S|$ values of $u$ and decreases $|T|$ values of $v$. Thus $L$ increases by $\delta|S|-\delta|T|$. For a search rooted at one unmatched person, the increase is $\delta$.</li>
+    </ol>
+  </details>
+</div>
+
+<div class="box try" id="try-update">
+  <p class="box-label">Try it · How far can we change the values?</p>
+  <p>In our example $S=\{\mathrm{A},\mathrm{B}\}$ and $T=\{1\}$. Read $\delta$ from the <a href="#table-reduced">reduced cost table</a>. Which cell causes trouble if we increase the row values by a larger amount, $\delta=3$?</p>
+  <details><summary>Show answer</summary>
+    <p>In columns 2, 3, and 4, row A contains 4, 3, 6 and row B contains 2, 5, 7. The smallest is 2 in B2, so $\delta=2$. Choosing 3 makes the reduced cost of B2 equal to $2-3=-1$ and breaks dual feasibility.</p>
+  </details>
+</div>
+
+<p>Use $\delta=2$ to update the dual to $u=(7,4,3,4)$ and $v=(-2,1,0,2)$. The new reduced cost table is below. For example, B2 is now $5-4-1=0$ and C1 is $8-3-(-2)=7$.</p>
+
+<div class="table-wrap" id="table-updated"><table>
+  <thead><tr><th></th><th>1</th><th>2</th><th>3</th><th>4</th></tr></thead>
+  <tbody>
+    <tr><th>A</th><td><b>0</b></td><td>2</td><td>1</td><td>4</td></tr>
+    <tr><th>B</th><td><b>0</b></td><td><b>0</b></td><td>3</td><td>5</td></tr>
+    <tr><th>C</th><td>7</td><td><b>0</b></td><td><b>0</b></td><td>4</td></tr>
+    <tr><th>D</th><td>8</td><td>3</td><td><b>0</b></td><td><b>0</b></td></tr>
+  </tbody>
+</table></div>
+
+<p>B2 has just become zero. Giving job 2 to B requires moving C, who currently has that job. C can move to job 3, and D, who has job 3, can move to the unassigned job 4. We have an augmenting path that starts at B and visits 2, C, 3, D, and 4 in order.</p>
+
+<figure id="fig-augment">
+  <div class="small-multiples two">
+    <div>
+      <p class="cell-title">Path found</p>
+      <svg class="plot" viewBox="0 0 320 220" width="320" height="220" role="img" aria-label="The new zero B2 opens the alternating path from B through 2, C, 3, D to job 4.">
+        <defs><marker id="aug-selected" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L7 4 L0 8 Z" style="fill:var(--accent);stroke:none"/></marker><marker id="aug-other" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L7 4 L0 8 Z" style="fill:var(--muted);stroke:none"/></marker><marker id="aug-path" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L7 4 L0 8 Z" style="fill:var(--warm);stroke:none"/></marker></defs>
+        <line class="line accent" fill="none" x1="234.00" y1="45.00" x2="86.00" y2="45.00" style="stroke-width:3.5" marker-end="url(#aug-selected)"/>
+        <line class="line muted dashed" fill="none" x1="85.42" y1="90.72" x2="234.58" y2="49.28" style="stroke-width:1.6" marker-end="url(#aug-other)"/>
+        <line class="line warm" fill="none" x1="234.58" y1="99.28" x2="85.42" y2="140.72" style="stroke-width:3.5" marker-end="url(#aug-path)"/>
+        <line class="line warm dashed" fill="none" x1="86.00" y1="145.00" x2="234.00" y2="145.00" style="stroke-width:3.5" marker-end="url(#aug-path)"/>
+        <line class="line warm" fill="none" x1="234.58" y1="149.28" x2="85.42" y2="190.72" style="stroke-width:3.5" marker-end="url(#aug-path)"/>
+        <line class="line warm dashed" fill="none" x1="86.00" y1="195.00" x2="234.00" y2="195.00" style="stroke-width:3.5" marker-end="url(#aug-path)"/>
+        <line class="line warm dashed" fill="none" x1="86.00" y1="95.00" x2="234.00" y2="95.00" style="stroke-width:3.5" marker-end="url(#aug-path)"/>
+        <text class="label" x="70" y="17" text-anchor="middle" style="font-size:14px">People</text>
+        <text class="label" x="250" y="17" text-anchor="middle" style="font-size:14px">Jobs</text>
+        <circle class="dot hollow" cx="70" cy="45" r="13"/>
+        <text class="label" x="70" y="50" text-anchor="middle" style="font-size:14px">A</text>
+        <circle class="dot hollow" cx="70" cy="95" r="13"/>
+        <text class="label" x="70" y="100" text-anchor="middle" style="font-size:14px">B</text>
+        <circle class="dot hollow" cx="70" cy="145" r="13"/>
+        <text class="label" x="70" y="150" text-anchor="middle" style="font-size:14px">C</text>
+        <circle class="dot hollow" cx="70" cy="195" r="13"/>
+        <text class="label" x="70" y="200" text-anchor="middle" style="font-size:14px">D</text>
+        <circle class="dot hollow" cx="250" cy="45" r="13"/>
+        <text class="label" x="250" y="50" text-anchor="middle" style="font-size:14px">1</text>
+        <circle class="dot hollow" cx="250" cy="95" r="13"/>
+        <text class="label" x="250" y="100" text-anchor="middle" style="font-size:14px">2</text>
+        <circle class="dot hollow" cx="250" cy="145" r="13"/>
+        <text class="label" x="250" y="150" text-anchor="middle" style="font-size:14px">3</text>
+        <circle class="dot hollow" cx="250" cy="195" r="13"/>
+        <text class="label" x="250" y="200" text-anchor="middle" style="font-size:14px">4</text>
+      </svg>
+    </div>
+    <div>
+      <p class="cell-title">After reversing selection</p>
+      <svg class="plot" viewBox="0 0 320 220" width="320" height="220" role="img" aria-label="Reversing the selection along the path makes A1, B2, C3, D4 the selected edges.">
+        <line class="line accent" fill="none" x1="86.00" y1="45.00" x2="234.00" y2="45.00" style="stroke-width:3.5"/>
+        <line class="line muted dashed" fill="none" x1="85.42" y1="90.72" x2="234.58" y2="49.28" style="stroke-width:1.6"/>
+        <line class="line muted dashed" fill="none" x1="85.42" y1="140.72" x2="234.58" y2="99.28" style="stroke-width:1.6"/>
+        <line class="line accent" fill="none" x1="86.00" y1="145.00" x2="234.00" y2="145.00" style="stroke-width:3.5"/>
+        <line class="line muted dashed" fill="none" x1="85.42" y1="190.72" x2="234.58" y2="149.28" style="stroke-width:1.6"/>
+        <line class="line accent" fill="none" x1="86.00" y1="195.00" x2="234.00" y2="195.00" style="stroke-width:3.5"/>
+        <line class="line accent" fill="none" x1="86.00" y1="95.00" x2="234.00" y2="95.00" style="stroke-width:3.5"/>
+        <text class="label" x="70" y="17" text-anchor="middle" style="font-size:14px">People</text>
+        <text class="label" x="250" y="17" text-anchor="middle" style="font-size:14px">Jobs</text>
+        <circle class="dot hollow" cx="70" cy="45" r="13"/>
+        <text class="label" x="70" y="50" text-anchor="middle" style="font-size:14px">A</text>
+        <circle class="dot hollow" cx="70" cy="95" r="13"/>
+        <text class="label" x="70" y="100" text-anchor="middle" style="font-size:14px">B</text>
+        <circle class="dot hollow" cx="70" cy="145" r="13"/>
+        <text class="label" x="70" y="150" text-anchor="middle" style="font-size:14px">C</text>
+        <circle class="dot hollow" cx="70" cy="195" r="13"/>
+        <text class="label" x="70" y="200" text-anchor="middle" style="font-size:14px">D</text>
+        <circle class="dot hollow" cx="250" cy="45" r="13"/>
+        <text class="label" x="250" y="50" text-anchor="middle" style="font-size:14px">1</text>
+        <circle class="dot hollow" cx="250" cy="95" r="13"/>
+        <text class="label" x="250" y="100" text-anchor="middle" style="font-size:14px">2</text>
+        <circle class="dot hollow" cx="250" cy="145" r="13"/>
+        <text class="label" x="250" y="150" text-anchor="middle" style="font-size:14px">3</text>
+        <circle class="dot hollow" cx="250" cy="195" r="13"/>
+        <text class="label" x="250" y="200" text-anchor="middle" style="font-size:14px">4</text>
+      </svg>
+    </div>
+  </div>
+  <figcaption><b>A new choice can rearrange several assignments.</b> In the first picture, add the thick orange dashed edges B2, C3, D4 and remove the thick orange solid edges C2, D3. In the second, the four solid thick edges join distinct people and jobs.</figcaption>
+</figure>
+
+<p>Reverse the selection along this path to get the complete assignment A1, B2, C3, D4. All four selected cells have reduced cost zero. Their costs in the original table sum to $5+5+3+6=19$, and the new dual value is</p>
+
+$$\begin{aligned}
+  L&amp;=(7+4+3+4)\\
+   &amp;\quad+(-2+1+0+2)=19 .
+\end{aligned}$$
+
+<p>The minimum cost is exactly 19. Every complete assignment costs at least the dual lower bound of 19, and our assignment costs 19. The two equal values provide a <a href="125-constrained-optimization.html#weak-duality">certificate of optimality</a> that another person can verify directly.</p>
+
+<h3 id="algorithm">The steps of the Hungarian method</h3>
+
+<div class="box definition" id="def-hungarian">
+  <p class="box-label">Definition · Hungarian method</p>
+  <p>The <b>Hungarian method (Hungarian algorithm)</b> finds $u,v$ giving nonnegative reduced costs, grows a matching of zero reduced cost edges, and changes the dual when the search gets stuck.</p>
+</div>
+
+<p>For a square assignment table with finite costs on allowed pairs, its steps can be organized as follows.</p>
+
+<ol>
+  <li>First check that every row and column contains an allowed pair. An empty row $i$ gives a Hall violation with $S=\{i\}$ and an empty neighborhood. An empty column gives a Hall violation for the set $S=P$ of all people, whose neighborhood has fewer than $n$ jobs. Stop with this certificate of impossibility in either case. If all rows and columns have allowed pairs, take each row minimum as $u_i$, then the column minima of the row-reduced table as $v_j$. Ignore forbidden cells when taking minima. Begin with $M=\varnothing$.</li>
+  <li>If $M$ leaves anyone unmatched, take one such person as the search root and build an alternating tree of tight edges. On reaching an unassigned job, reverse the selection along the augmenting path, and repeat from a new root.</li>
+  <li>If the search stalls, first check for allowed edges joining $S$ to jobs outside $T$. If there are none, $N(S)=T$ and $|S|=|T|+1$, so stop with this Hall violation. If such edges exist, calculate $\delta$ for the <a href="#thm-update">dual update</a>. Keep $S,T$ and extend the search along the new zeros.</li>
+  <li>When the matching has size $n$, it is a perfect matching. All its edges are tight and the dual is feasible, so it is optimal.</li>
+</ol>
+
+<p>In 1955 Harold Kuhn published a method for maximizing total scores in a personnel assignment problem, drawing on earlier work by Dénes Kőnig and Jenő Egerváry. He named it the Hungarian method in recognition of the work of the two Hungarian mathematicians. Our minimization example and cost table are a learning reconstruction of the duality behind the method. <a href="https://ftp.eecs.umich.edu/~pettie/matching/Kuhn-hungarian-assignment.pdf#page=1">Kuhn (1955), §1</a></p>
+
+<h3 id="complexity">Remember information from the search to save work</h3>
+
+<p>During the search for one augmentation, reaching a new job either adds another person to the tree or completes an augmenting path. Every reached person who is matched has a reached job, so visiting a new matched job brings in a new person. A dual update preserves the existing tree and makes at least one more job reachable. Thus at most $n$ jobs are visited during one search. If a complete assignment is possible, we eventually reach an unassigned job. If the allowed edges prevent further progress, we obtain a Hall certificate.</p>
+
+<details id="fast-update">
+  <summary>The $O(n^3)$ search</summary>
+  <p>Store $d_j=\min_{i\in S}r_{ij}$ and a person attaining this minimum for every unreached job $j$. Take the minimum only over allowed pairs. Set $d_j$ to infinity if there is no such pair. Initially $S$ contains just the root and $T$ is empty, so reading one row initializes these quantities.</p>
+  <ol>
+    <li>Choose an unreached job $j$ with the smallest $d_j$, using $O(n)$ comparisons. If this value is infinity, there are no allowed edges from $S$ to jobs outside $T$. Then $N(S)=T$ and $|S|=|T|+1$. Stop immediately with that Hall violation.</li>
+    <li>If the smallest value is finite and positive, use it as $\delta$ to update the dual values. Subtract $\delta$ from the finite $d_j$ values of all unreached jobs, keeping infinite values and the recorded minimizers. This takes $O(n)$ operations and makes the chosen job's value zero. If it was already zero, proceed directly to visiting the job. Add the chosen job $j$ to $T$, and put the edge from its stored predecessor person to it in the search tree.</li>
+    <li>If job $j$ is unmatched, trace the recorded tree edges back to the root and reverse the selection on that path, increasing the matching by one pair. If it is matched, add its assigned person $k$ to $S$ and add their matched edge to the tree. For every still unreached job $\ell$, compare the stored $d_\ell$ with the new row's $r_{k\ell}$, treating forbidden pairs as infinity. Record the smaller value and the person attaining it. Reading the one new row takes $O(n)$ work. Then return to step 1.</li>
+  </ol>
+  <p>One augmentation requires at most $n$ job visits, each with $O(n)$ arithmetic and comparison operations, for a total of $O(n^2)$. The matching can increase in size at most $n$ times. Including the $O(n^2)$ row and column initialization, this solves a dense $n\times n$ cost table with $O(n^3)$ operations. Ties for a minimum can be resolved by choosing any minimizer. The conditions and the bound on visits still hold.</p>
+</details>
+
+<p>In our example, increasing the number of technicians from four to ten increases the number of complete assignments from 24 to 3,628,800. The operation count bound for the implementation of the Hungarian method above grows in proportion to the cube of $n$. The saving comes from using the structure of the problem, the requirement to make each choice just once, in the calculation.</p>
+
+<details id="line-cover">
+  <summary>The connection to drawing lines over the zeros of the table</summary>
+  <p>When the search stalls, draw a line through each row outside $S$ and each column in $T$. Every zero is covered by at least one line, because no zero joins $S$ to a job outside $T$. Following the <a href="#proof-update">table of updates in the four regions</a>, subtract $\delta$ from cells covered by no lines and add $\delta$ to cells covered by two lines. Cells covered by exactly one line stay the same. This is the line-cover operation in the tabular version of the Hungarian method after row and column reductions.</p>
+  <p>Suppose we obtain a maximum matching $M$ in the equality subgraph and search from all unmatched people as roots. No unassigned job is reachable. Therefore the difference $|S|-|T|$ between the numbers of reached people and jobs equals the number of unmatched people $n-|M|$. The number of lines drawn above is then $n-|S|+|T|=|M|$. Every matched edge requires a line covering it, and each line can cover at most one matched edge. Hence this number of lines is the minimum needed to cover the zeros.</p>
+</details>
+
+<h2 id="primal-dual">Start with a problem that permits only zero reduced cost variables</h2>
+
+<p>Our procedure first found a dual feasible lower bound and sought primal feasibility using only the choices with zero reduced cost. When the search stalled, changing the dual made new choices available. This approach extends to general linear programming.</p>
+
+<p>The <a href="125-constrained-optimization.html#dual-simplex">dual simplex method</a> starts from a dual feasible basis and seeks primal feasibility. The following generalization can start from any dual feasible point.</p>
+
+<div class="box definition" id="def-primal-dual">
+  <p class="box-label">Definition · Primal-dual simplex method</p>
+  <p>The <b>primal-dual simplex method</b> starts from a dual feasible point, then seeks primal feasibility by solving smaller linear programs using only the primal variables permitted by complementary slackness and updating the dual solution.</p>
+</div>
+
+<p>Write the standard form minimization problem and its dual. If $A$ has $m$ rows and $p$ columns, denote its $j$th column by $a_j$. Scale equality rows by $-1$ as needed so that $b\ge0$. Suppose we have a dual feasible $y$ to begin with.</p>
+
+$$\begin{array}{ll}
+  (P)&amp;\min c^Tx,\quad Ax=b,\quad x\ge0,\\[2pt]
+  (D)&amp;\max b^Ty,\quad A^Ty\le c,\quad y\in\R^m.
+\end{array}$$
+
+<p>The reduced cost of each variable $x_j$ is $r_j=c_j-a_j^Ty\ge0$. Take $J$ to be the set of indices with $r_j=0$ for the current dual solution. Complementary slackness requires $x_j=0$ outside $J$. We must find a way to satisfy $Ax=b$ using the variables from $J$.</p>
+
+<h3 id="restricted-primal">Measure the remaining shortfalls with artificial variables</h3>
+
+<p>Recall that in <a href="124-revised-simplex-and-degeneracy.html#phase-one">Phase I</a>, we introduced nonnegative artificial variables $q_i$ to fill the shortfalls in equality constraints while searching for feasibility. Use the same idea to build this small LP. Even if $J$ is empty, $x=0,q=b$ is a feasible starting point.</p>
+
+$$\begin{aligned}
+  \min\quad &amp;\sum_{i=1}^m q_i\\
+  \text{subject to}\quad &amp;\sum_{j\in J}a_jx_j+q=b,\\
+  &amp;x_j\ge0\ (j\in J),\quad q\ge0 .
+\end{aligned}$$
+
+<p>This LP is called the <b>restricted primal</b>. For the assignment problem, introduce a shortfall $q_i$ in each of the $2n$ equations for people and jobs. Each assigned quantity $x_{ij}$ appears once in the equations for people and once in the equations for jobs. Adding all these equations gives</p>
+
+$$\sum_{i=1}^{2n}q_i=2n-2\sum_{(i,j)\in J}x_{ij}.$$
+
+<p>Here $J$ is the set of pairs of zero reduced cost. Thus minimizing the total shortfall is the same as maximizing the amount assigned on those pairs. The coefficient matrix of the restricted problem consists of the columns $A_J$ of the assignment matrix and the identity matrix, $[A_J\ I]$. Expanding a square submatrix's determinant along a column from the identity matrix gives zero or the determinant of a smaller submatrix up to sign. This <a href="129-min-cost-flow-and-unimodularity.html#proof-integrality">preserves TU</a>. With all right-hand sides equal to 1, the restricted problem is feasible and bounded, so it has an integer optimal vertex. Each assignment variable is 0 or 1 at that vertex, giving a maximum matching in the equality subgraph.</p>
+
+<p>In our example the maximum matching of three pairs has shortfall 1 at one person and 1 at one job, for a total shortfall of 2. When all four pairs are made, the total shortfall is zero.</p>
+
+<p>Solve the smaller LP by the simplex method. If its optimum is zero, then $q=0$, giving $Ax=b$ and hence primal feasibility for the original problem. Also, $x_j=0$ outside $J$ and $r_j=0$ inside $J$. Complementary slackness holds, so $x,y$ solve their respective original problems.</p>
+
+<p>If the restricted problem has a positive optimum, the currently tight columns are insufficient to satisfy the original equalities. To choose the next dual solution, use an optimal solution $w$ of the restricted primal's dual. Write the dual of that small LP using the <a href="125-constrained-optimization.html#signs">rules for LP duals</a>.</p>
+
+$$\begin{aligned}
+  \max\quad &amp;b^Tw\\
+  \text{subject to}\quad &amp;a_j^Tw\le0\quad(j\in J),\\
+  &amp;w_i\le1\quad(i=1,\ldots,m),\\
+  &amp;w\in\R^m .
+\end{aligned}$$
+
+<p>The cost of $x_j$ in the small LP is zero, and each artificial variable $q_i$ costs 1. The column of $q_i$ is the $i$th column of the identity matrix, giving $w_i\le1$. Since the dual variables $w$ correspond to equality constraints, their signs are unrestricted subject to the displayed inequalities. By strong duality for this smaller pair, $b^Tw$ equals the minimum sum of artificial variables and is currently positive.</p>
+
+<h3 id="dual-direction">Move the dual until another column becomes tight</h3>
+
+<p>If we move the original dual to $y'=y+\lambda w$, its objective value becomes $b^Ty+\lambda b^Tw$. This increases for $\lambda>0$. The new reduced costs are</p>
+
+$$r'_j=c_j-a_j^Ty'=r_j-\lambda a_j^Tw.$$
+
+<p>For $j\in J$, we have $a_j^Tw\le0$, so $r'_j\ge0$ is preserved. An upper bound on $\lambda$ arises only for columns with $a_j^Tw>0$. Such a column must be outside $J$ and have $r_j>0$. Calculate the largest allowable step with the following ratio test.</p>
+
+$$\lambda=\min_{j:\ a_j^Tw>0}\frac{r_j}{a_j^Tw}.$$
+
+<p>Every original dual reduced cost remains nonnegative, and at least one variable attaining the minimum ratio now has reduced cost zero. Any column with $x_j>0$ in the restricted primal's optimum has $a_j^Tw=0$ by complementary slackness for the smaller problem. These positive quantities are still allowed in the next restricted problem. Redefine $J$ to consist of the indices with new reduced cost zero and continue Phase I.</p>
+
+<p>If there is no column with $a_j^Tw>0$, the point $y+\lambda w$ is dual feasible for every $\lambda\ge0$ and its value $b^Ty+\lambda b^Tw$ grows without bound. Any feasible solution in the minimization primal would have a finite cost that is at least all these increasing lower bounds. Weak duality therefore shows that the original primal is infeasible.</p>
+
+<div class="box try" id="try-primal-dual">
+  <p class="box-label">Try it · A new column</p>
+  <p>Consider minimizing $2x_1+3x_2+5x_3$ subject to</p>
+  $$\begin{aligned}
+    x_1+2x_3&amp;=2,\\
+    x_1+x_2+x_3&amp;=3,\\
+    x&amp;\ge0
+  \end{aligned}$$
+  <p>Take $y=(1,1)^T$.</p>
+  <ol>
+    <li>Find the zero reduced cost column and the minimum value of the restricted primal.</li>
+    <li>Find an optimal solution $w$ of the restricted dual and calculate $\lambda$ and the new $y'$.</li>
+    <li>Use the newly available columns to obtain a feasible solution of the original LP. Check whether the two objective values agree.</li>
+  </ol>
+  <details><summary>Show hint</summary>
+    <p>In the dual of the first restricted problem, $w_1+w_2\le0$ and $w_2\le1$. Hence $b^Tw=2(w_1+w_2)+w_2\le1$. Choose $w$ to attain this upper bound.</p>
+  </details>
+  <details><summary>Show solution</summary>
+    <ol>
+      <li>$a_1=(1,1)^T$, $a_2=(0,1)^T$, $a_3=(2,1)^T$ give $r=(0,2,2)$. Thus $J=\{1\}$.</li>
+      <li>The restricted primal's equations are $x_1+q_1=2$ and $x_1+q_2=3$. Since $q_1+q_2=5-2x_1$ and $x_1\le2$, the minimum is 1 at $x_1=2,\ q=(0,1)$.</li>
+      <li>The small LP's dual solution $w=(-1,1)^T$ satisfies $w_1+w_2\le0,\ w_1,w_2\le1$, and gives $b^Tw=-2+3=1$. Its value matches the restricted primal's minimum, so it is optimal.</li>
+      <li>$a_1^Tw=0,\ a_2^Tw=1,\ a_3^Tw=-1$. The step is $\lambda=2/1=2$. The new dual solution is $y'=(-1,3)^T$ and the new reduced costs are $(0,0,4)$.</li>
+      <li>Now $x_1=2,\ x_2=1,\ x_3=0$ satisfies the original equations and has cost 7. The dual value is also $2(-1)+3\cdot3=7$, establishing optimality.</li>
+    </ol>
+  </details>
+</div>
+
+<p>In this example we began with a lower bound of 5, then made $r_2$ zero and obtained values satisfying both equations. The idea behind <a href="#hungarian">changing the values of $u$ for A and B in the Hungarian method</a> works in this general LP. In 1956 Dantzig, Ford, and Fulkerson extended the strategy developed for assignment and transportation computations to general linear programs. <a href="https://www.rand.org/pubs/research_memoranda/RM1709.html">Dantzig, Ford, and Fulkerson (1956)</a></p>
+
+<details id="primal-dual-pivots">
+  <summary>Why primal-dual simplex terminates in finitely many steps</summary>
+  <p>Let $\widehat A=[A\ I]$ be the coefficient matrix of the full Phase I problem, containing every original column and every artificial column. Its fixed objective vector $\widehat c$ gives each original variable cost 0 and each artificial variable cost 1. In each restricted primal, only the set of permitted original columns changes. We can use exact arithmetic and the lexicographic ratio rule for every pivot across the sequence of restricted problems as follows.</p>
+  <ol>
+    <li><b>Start each restriction from the previous optimal basis.</b>
+      <p>The first basis is $B=I$, consisting of the artificial columns. Having obtained an optimal basis $B$ of a restricted primal, let $\widehat c_B$ collect the coefficients of its basic variables. Read the dual solution $w=B^{-T}\widehat c_B$ as in the <a href="124-revised-simplex-and-degeneracy.html#revised-simplex">revised simplex method</a>. Every basic original column has $a_j^Tw=0$. This holds even when the basic variable's value is zero. Thus these columns have zero reduced cost after the next dual update, and artificial columns are always available. The next restriction can begin from the same feasible basis.</p>
+      <p>For a finite positive step $\lambda$, a newly tight original column $a_j$ attaining the minimum ratio satisfies $a_j^Tw>0$. Its reduced cost in the full Phase I problem is $0-a_j^Tw&lt;0$. With the same objective coefficients and previous basis, the next restricted problem permits at least one pivot with a negative reduced cost.</p>
+    </li>
+    <li><b>Choose the leaving row by the lexicographic ratio rule.</b>
+      <p>A list of real numbers is lexicographically positive if its first nonzero entry is positive. Compare two lists by the sign of the first nonzero entry in their difference. Write</p>
+      $$H=[\,B^{-1}b\ \ B^{-1}\,]$$
+      <p>and let $h_i$ be its $i$th row. Initially $B=I$ and $b\ge0$, so all $h_i$ are lexicographically positive. Let the entering column be $\widehat a_k$, with $d=B^{-1}\widehat a_k$ and negative reduced cost $\rho=\widehat c_k-\widehat c_B^Td&lt;0$. If all $d_i\le0$, we could increase the entering variable indefinitely with all basic variables nonnegative. This would make the nonnegative sum $\sum_i q_i$ unbounded below, a contradiction. Thus at least one $d_i$ is positive.</p>
+      <p>Among the rows with $d_i>0$, select the one $\ell$ whose ratio list $h_i/d_i$ is lexicographically smallest. The first entry compares the ordinary minimum ratios, and ties are broken by comparing successive entries from $B^{-1}$. Its rows are linearly independent, so two distinct normalized rows cannot be equal. The choice is unique.</p>
+    </li>
+    <li><b>Preserve lexicographic positivity through a pivot.</b>
+      <p>The row operations for the new basis make the new rows of $H$</p>
+      $$\begin{aligned}
+        h'_\ell&amp;=h_\ell/d_\ell,\\
+        h'_i&amp;=h_i-d_i h_\ell/d_\ell\quad(i\ne\ell).
+      \end{aligned}$$
+      <p>The row $h'_\ell$ is lexicographically positive. For another row with $d_i\le0$, the update adds a nonnegative multiple of a lexicographically positive row to $h_i$. For $d_i>0$, the selection rule makes $h_i/d_i$ lexicographically larger than $h_\ell/d_\ell$. Their difference times $d_i$ is lexicographically positive, giving the same property for $h'_i$. In particular, every first entry stays nonnegative, preserving actual feasibility.</p>
+    </li>
+    <li><b>Decrease the list of objective values at every pivot.</b>
+      <p>Using the fixed objective coefficients of the full Phase I problem, define the following list for the current basis.</p>
+      $$z_B=(\widehat c_B^TB^{-1}b,\ \widehat c_B^TB^{-1}).$$
+      <p>Its first entry is the actual Phase I objective. Apply the row operations above and replace the leaving basic column's cost coefficient by that of the entering column. The change in the objective list is $\rho h_\ell/d_\ell$. The ratio list is lexicographically positive and $\rho&lt;0$, so $z_B$ strictly decreases lexicographically. This also works in a degenerate pivot with an unchanged first entry, since a later entry decreases first.</p>
+      <p>All restricted problems use the same $\widehat A,\widehat c$, and we keep the current basis and objective list when changing restrictions. Thus no pivot can return to an earlier basis. There are finitely many bases, and every finite dual update leads to at least one pivot. Consequently the procedure reaches zero shortfall or finds a direction of unbounded dual improvement certifying infeasibility after finitely many steps.</p>
+    </li>
+  </ol>
+  <p>This proof gives finite termination for general LPs from the finiteness of the set of bases. To obtain a dual feasible starting solution, the <a href="124-revised-simplex-and-degeneracy.html#two-phase-method">two-phase method</a> can be applied to the dual LP as well.</p>
+</details>
+
+<h2 id="menger">How many independent ways through a network are there?</h2>
+
+<p>In the assignment problem, a set of people can certify a limit on how many jobs we can assign. Apply the same max-flow min-cut idea to a connectivity question. Suppose two sites $s,t$ have the communications network drawn below. Intermediate sites $a,b,v,c,d$ relay information along the edges that connect them.</p>
+
+<figure id="fig-menger">
+  <svg class="plot" viewBox="0 0 320 166" width="320" height="166" role="img" aria-label="The upper path s-a-v-c-t and lower path s-b-v-d-t are edge-disjoint. They share the central vertex v. The two edges from s form an edge cut.">
+    <line class="line accent" fill="none" x1="36.89" y1="78.52" x2="79.11" y2="47.48" style="stroke-width:3.1"/>
+    <line class="line accent" fill="none" x1="104.89" y1="47.48" x2="147.11" y2="78.52" style="stroke-width:3.1"/>
+    <line class="line accent" fill="none" x1="172.89" y1="78.52" x2="215.11" y2="47.48" style="stroke-width:3.1"/>
+    <line class="line accent" fill="none" x1="240.89" y1="47.48" x2="283.11" y2="78.52" style="stroke-width:3.1"/>
+    <line class="line warm dashed" fill="none" x1="36.89" y1="97.48" x2="79.11" y2="128.52" style="stroke-width:3.1"/>
+    <line class="line warm dashed" fill="none" x1="104.89" y1="128.52" x2="147.11" y2="97.48" style="stroke-width:3.1"/>
+    <line class="line warm dashed" fill="none" x1="172.89" y1="97.48" x2="215.11" y2="128.52" style="stroke-width:3.1"/>
+    <line class="line warm dashed" fill="none" x1="240.89" y1="128.52" x2="283.11" y2="97.48" style="stroke-width:3.1"/>
+    <line class="axis" x1="54" y1="29" x2="54" y2="151" fill="none" style="stroke-dasharray:3 4;stroke-width:1.5"/>
+    <text class="label" x="54" y="18" text-anchor="middle" style="font-size:14px">edge cut 2</text>
+    <circle class="dot hollow" cx="24" cy="88" r="13"/>
+    <text class="label" x="24" y="93" text-anchor="middle" style="font-size:14px">s</text>
+    <circle class="dot hollow" cx="92" cy="38" r="13"/>
+    <text class="label" x="92" y="43" text-anchor="middle" style="font-size:14px">a</text>
+    <circle class="dot hollow" cx="92" cy="138" r="13"/>
+    <text class="label" x="92" y="143" text-anchor="middle" style="font-size:14px">b</text>
+    <circle class="dot hollow" cx="160" cy="88" r="13" style="stroke:var(--warm);stroke-width:3"/>
+    <text class="label" x="160" y="93" text-anchor="middle" style="font-size:14px">v</text>
+    <circle class="dot hollow" cx="228" cy="38" r="13"/>
+    <text class="label" x="228" y="43" text-anchor="middle" style="font-size:14px">c</text>
+    <circle class="dot hollow" cx="228" cy="138" r="13"/>
+    <text class="label" x="228" y="143" text-anchor="middle" style="font-size:14px">d</text>
+    <circle class="dot hollow" cx="296" cy="88" r="13"/>
+    <text class="label" x="296" y="93" text-anchor="middle" style="font-size:14px">t</text>
+  </svg>
+  <figcaption><b>Two edges or one internal vertex.</b> The upper solid and lower dashed paths are edge-disjoint. Cutting the two edges crossing the mark on the left separates s and t. Deleting their shared vertex v separates them as well.</figcaption>
+</figure>
+
+<p>The upper path $s-a-v-c-t$ and the lower path $s-b-v-d-t$ share no edges. So if any one edge fails, at least one path survives. There are just two edges incident to $s$, and a failure of both of those edges cuts off $s$ from $t$. This establishes that the minimum number of edge deletions needed to separate the sites is 2.</p>
+
+<p>Now imagine that the relay site $v$ fails. Both paths are broken. Link failures and relay failures have different effects. Paths that share no edges are called <b>edge-disjoint paths</b>. Paths that share no vertices except their endpoints $s,t$ are called <b>internally vertex-disjoint paths</b>. On each path we can require that no intermediate vertex is visited twice.</p>
+
+<div class="box theorem" id="thm-menger">
+  <p class="box-label">Theorem · Menger's theorem</p>
+  <p>Choose distinct vertices $s,t$ in a finite undirected graph.</p>
+  <ul>
+    <li><b>Edge version.</b> The maximum number of pairwise edge-disjoint paths from $s$ to $t$ equals the minimum number of edges whose removal separates $s$ from $t$.</li>
+    <li><b>Vertex version.</b> For nonadjacent $s,t$, the maximum number of internally vertex-disjoint paths between those vertices equals the minimum number of internal vertices whose removal separates them. The endpoints $s,t$ are excluded from the vertices allowed to be removed.</li>
+  </ul>
+</div>
+
+<p>The maximum on the left is at most the minimum on the right. To break each of several disjoint paths, we have to delete a different edge or internal vertex from each path. Menger's theorem guarantees that we can find paths up to this limit.</p>
+
+<div class="box proof" id="proof-edge-menger">
+  <p class="box-label">Proof · Give each edge capacity 1</p>
+  <details><summary>Prove the edge version by max-flow min-cut</summary>
+    <ol>
+      <li>Replace every undirected edge by two arcs, one in each direction, both of capacity 1, omitting arcs entering $s$ or leaving $t$. This follows the <a href="045-network-optimization.html#flow">flow network convention from the earlier chapter</a>. A simple $s$–$t$ path never uses the omitted arcs. A collection of $k$ edge-disjoint paths yields a flow of value $k$ by sending 1 along each path from $s$ to $t$.</li>
+      <li>Conversely, read the path count from a maximum flow. All capacities are integers, so the earlier augmenting procedure produces an integer maximum flow. If both surviving opposite arcs representing an undirected edge carry 1, set both to 0 to cancel them. At each endpoint the outflow and inflow both decrease by 1, preserving flow balance and the total flow value.</li>
+      <li>An integer flow of positive value contains a path from $s$ to $t$ along positive-flow arcs. Otherwise the set reachable from $s$ along positive flows would exclude $t$, and no positive flow could leave that set. This contradicts flow balance since the source has positive net supply. Subtract 1 from every arc on such a path. Repeat until the flow value is 0, and discard any remaining cyclic flow. Each arc has capacity 1, and the opposite flows have already been canceled. Thus the extracted paths share no original edges.</li>
+      <li>The capacity of a cut equals the number of original undirected edges crossing it, because we count exactly one arc per crossing edge, directed from the source side to the sink side. Every omitted arc enters the side containing $s$ or leaves the side containing $t$, so it contributes nothing to cut capacity. Removing the crossing edges separates $s$ and $t$. If deleting a set of edges separates them, consider the set of vertices still reachable from $s$. Every edge between it and the remaining vertices was deleted. Therefore the minimum cut capacity is the minimum number of edges to remove.</li>
+    </ol>
+    <p>The maximum integer flow value, the maximum number of edge-disjoint paths, the minimum cut capacity, and the minimum number of edges to delete all agree.</p>
+  </details>
+</div>
+
+<h3 id="vertex-splitting">Give a relay site a capacity of its own</h3>
+
+<p>To give a vertex capacity 1, split it into two vertices. For each intermediate vertex, create an incoming vertex $v^-$ and an outgoing vertex $v^+$, joined by an arc $v^-\to v^+$ of capacity 1. Every flow through the original $v$ has to cross this arc, so at most one path can use $v$. This construction is called <b>node splitting</b>.</p>
+
+<figure id="fig-split">
+  <svg class="plot" viewBox="0 0 320 144" width="320" height="144" role="img" aria-label="Split v into v minus and v plus, connected by an arc of capacity 1. Arcs from a plus and b plus enter v minus, and arcs from v plus leave for c minus and d minus.">
+    <defs><marker id="split-outer-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L7 4 L0 8 Z" style="fill:var(--muted);stroke:none"/></marker><marker id="split-inner-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L7 4 L0 8 Z" style="fill:var(--accent);stroke:none"/></marker></defs>
+    <line class="line muted" fill="none" x1="45.20" y1="45.08" x2="93.80" y2="67.92" style="stroke-width:1.8" marker-end="url(#split-outer-arrow)"/>
+    <line class="line muted" fill="none" x1="45.20" y1="106.92" x2="93.80" y2="84.08" style="stroke-width:1.8" marker-end="url(#split-outer-arrow)"/>
+    <line class="line muted" fill="none" x1="226.20" y1="67.92" x2="274.80" y2="45.08" style="stroke-width:1.8" marker-end="url(#split-outer-arrow)"/>
+    <line class="line muted" fill="none" x1="226.20" y1="84.08" x2="274.80" y2="106.92" style="stroke-width:1.8" marker-end="url(#split-outer-arrow)"/>
+    <line class="line accent" fill="none" x1="130.00" y1="76.00" x2="190.00" y2="76.00" style="stroke-width:3.3" marker-end="url(#split-inner-arrow)"/>
+    <text class="label accent" x="160" y="61" text-anchor="middle" style="font-size:14px">1</text>
+    <circle class="dot hollow" cx="28" cy="37" r="16"/>
+    <text class="label" x="28" y="42" text-anchor="middle" style="font-size:14px">a⁺</text>
+    <circle class="dot hollow" cx="28" cy="115" r="16"/>
+    <text class="label" x="28" y="120" text-anchor="middle" style="font-size:14px">b⁺</text>
+    <circle class="dot hollow" cx="111" cy="76" r="16"/>
+    <text class="label" x="111" y="81" text-anchor="middle" style="font-size:14px">v⁻</text>
+    <circle class="dot hollow" cx="209" cy="76" r="16"/>
+    <text class="label" x="209" y="81" text-anchor="middle" style="font-size:14px">v⁺</text>
+    <circle class="dot hollow" cx="292" cy="37" r="16"/>
+    <text class="label" x="292" y="42" text-anchor="middle" style="font-size:14px">c⁻</text>
+    <circle class="dot hollow" cx="292" cy="115" r="16"/>
+    <text class="label" x="292" y="120" text-anchor="middle" style="font-size:14px">d⁻</text>
+  </svg>
+  <figcaption><b>Capacity through the relay v.</b> The picture shows the split in the directions leading from a,b toward c,d. In the full transformation each direction of each original edge, except those entering s or leaving t, gives an arc of large capacity K=7. Flow through v must use the middle arc of capacity 1.</figcaption>
+</figure>
+
+<div class="box proof" id="proof-vertex-menger">
+  <p class="box-label">Proof · Turn a vertex into an arc of capacity 1</p>
+  <details><summary>Prove the vertex version by max-flow min-cut</summary>
+    <ol>
+      <li>Keep $s,t$ as single vertices and split every internal vertex as above. For an original undirected edge $\{a,b\}$, place an arc from the outgoing vertex of $a$ to the incoming vertex of $b$, and one from the outgoing vertex of $b$ to the incoming vertex of $a$. Give both a large capacity $K=|V|$, where $V$ is the original graph's vertex set. For arcs incident to $s,t$, use those unsplit vertices. As in the proof of the edge version, omit directions entering $s$ or leaving $t$. These are unused on simple $s$–$t$ paths and contribute nothing to cut capacity.</li>
+      <li>Internally vertex-disjoint paths yield unit flows in this network. All the capacities are integers, so the <a href="045-network-optimization.html#flow">earlier augmenting procedure</a> produces an integer maximum flow. Decompose it into paths as in the proof above. Each internal vertex used by one path corresponds to an internal arc of capacity 1, which can be used at most once. The resulting paths in the original graph are internally vertex-disjoint.</li>
+      <li>The endpoints are nonadjacent, so deleting all $|V|-2$ internal vertices separates them. Removing their capacity-1 arcs from the split network destroys every path from $s$ to $t$. There is therefore a cut of capacity at most $|V|-2$, so a minimum cut has no capacity-$K$ arc crossing from the source side to the sink side.</li>
+      <li>All arcs crossing the minimum cut are thus capacity-1 arcs inside split vertices. Deleting the corresponding original vertices separates $s$ and $t$. Whenever a set of internal vertices can be deleted to separate $s$ and $t$, removing their corresponding arcs also destroys every path, giving a cut of capacity at most the size of the set. The minimum cut capacity is exactly the minimum number of internal vertices to delete.</li>
+    </ol>
+    <p>The max-flow min-cut theorem completes the vertex version. If $s,t$ are already disconnected, both the maximum path count and the minimum deletion count are zero. If they are adjacent, their edge survives deletion of all internal vertices, which explains the nonadjacency assumption in the vertex version.</p>
+  </details>
+</div>
+
+<p>In the <a href="#fig-menger">communications network</a> there are two edge-disjoint paths, and deleting $v$ alone separates the endpoints. The maximum number of internally vertex-disjoint paths is 1, whereas the maximum number of edge-disjoint paths is 2. Menger's theorem tells us what each number means for the different types of failure.</p>
+
+<h2 id="say">What we can now say</h2>
+
+<p>Suppose someone gives you the chosen cells in an assignment of hundreds of people together with two sets of numbers $u,v$. Check that every chosen pair is allowed and that the assignment uses every person and job once. If $u_i+v_j\le c_{ij}$ at every allowed cell and every chosen cell has zero reduced cost, you know the assignment is optimal. If a complete assignment is impossible, one set of people violating Hall's condition provides a short certificate of impossibility.</p>
+
+<p>For a network, we can give edge-disjoint paths and a cut side by side. Exhibit three edge-disjoint paths and three edges whose removal breaks every path between the endpoints. The maximum number of edge-disjoint paths and the minimum edge cut size are both 3. One idea of duality supplies verifiable optimality certificates in these different mathematical problems.</p>
+
+<h2 id="uses">Where this language is used</h2>
+<div class="box uses">
+  <p class="box-label">Fields that optimize assignments and connections</p>
+  <ul>
+    <li><b>Field service and equipment operation.</b> When each technician gets one visit and each visit gets one technician, the estimated total cost can be minimized. Hall's condition can locate the bottleneck caused by job qualifications.</li>
+    <li><b>Robotics.</b> When each robot performs at most one task at a particular time and each task requires one robot, we can calculate a one-to-one assignment from estimates of the costs or utilities of robot–task pairs. This type of multi-robot task allocation has been studied explicitly. <a href="https://robotics.usc.edu/publications/media/uploads/pubs/347.pdf#page=5">Gerkey and Matarić (2004), §5.1</a></li>
+    <li><b>Computer vision.</b> During training, DETR computes an optimal matching between predicted objects and ground-truth objects using costs that reflect class predictions and bounding-box locations. Empty ground-truth slots can be padded with a no-object label. The matches then specify the pairs for evaluating the training loss. <a href="https://arxiv.org/pdf/2005.12872#page=5">Carion et al. (2020), §3.1</a></li>
+    <li><b>Communications network design.</b> If a physical link corresponds to an edge, $k$ edge-disjoint paths guarantee a surviving path after any $k-1$ link failures. For two nonadjacent endpoints, failure of relay sites is a question for the vertex version of Menger's theorem.</li>
+  </ul>
+</div>
+
+<h2 id="pitfalls">Places that are easy to confuse</h2>
+
+<p>Ties for a minimum cost in a row or a column are allowed. Given dual feasible values, every perfect matching of tight edges has minimum cost. If the two sets have different sizes and some people or jobs may remain unassigned, add dummy elements to represent that state. Give these elements costs that reflect the cost of leaving the corresponding slot idle. Remove forbidden edges from the allowed graph.</p>
+
+<p>A matching covering every person is a perfect matching when the two sides have the same size. Also, the words every $S$ matter in Hall's condition. Checking that each person has at least one eligible job verifies the condition only for single-element subsets.</p>
+
+<h2 id="open">Questions still open</h2>
+
+<p>What if a person can do several jobs but has a limit on the total time or resources they can use? New constraints arise on the 0–1 variables for the individual pairs. <a href="268-location-and-routing.html">Facility location and vehicle routing</a> includes such questions while deciding where to open facilities and where to send vehicles. We return to constructing LPs that help us find integer solutions with additional constraints in <a href="344-integer-programming-formulations.html">integer programming formulations</a>.</p>
+
+<p>How do we find matchings in graphs that cannot be partitioned into two sets? In a triangle graph, for example, assigning weight $1/2$ to each of the three edges makes the weights meeting each vertex sum to 1. Yet a perfect matching of all three vertices is impossible. Matchings in general graphs and the further constraints they require are taken up in <a href="340-matching-and-matroids.html">matching and matroids</a>.</p>
+
+<h2 id="recap">Looking back</h2>
+<div class="box recap">
+  <p class="box-label">Takeaways</p>
+  <ul>
+    <li>The assignment problem is a transportation problem with all supplies and demands equal to 1. TU guarantees an integer optimal vertex whenever it is feasible.</li>
+    <li>When $u_i+v_j\le c_{ij}$ for every allowed pair, the sum of the two sets of dual variables is a lower bound on cost. A perfect matching of tight edges has cost equal to that bound.</li>
+    <li>Under Hall's marriage theorem, a single group of people with $|N(S)|&lt;|S|$ proves that an assignment covering everyone is impossible.</li>
+    <li>The Hungarian method searches alternating paths and makes a dual update or finds a Hall certificate when the search stalls. Storing the minimum slack gives an implementation that uses $O(n^3)$ arithmetic and comparison operations for a dense $n\times n$ cost table. Primal-dual simplex uses the same idea for a general LP via a smaller problem of tight variables and artificial variables.</li>
+    <li>The edge version of Menger's theorem equates the maximum number of edge-disjoint paths and the minimum number of edges to remove. The vertex version for nonadjacent endpoints equates the maximum number of internally vertex-disjoint paths and the minimum number of internal vertices to remove.</li>
+  </ul>
+</div>
+
+<h3 id="questions">Check your understanding</h3>
+
+<div class="box try" id="check-integrality">
+  <p class="box-label">Question 1</p>
+  <p>All four costs in a $2\times2$ assignment problem are zero. Is an LP solution with $1/2$ in all four cells optimal? What does TU guarantee here?</p>
+  <details><summary>Show answer</summary>
+    <p>Each row and column sums to 1 and the cost is zero, so it is optimal. TU guarantees that every vertex of the feasible region is integer and that an integer optimum exists. For example, putting 1 in each diagonal cell also gives an optimal assignment of cost zero. The fractional plan is the average of this assignment and the other diagonal assignment.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-certificate">
+  <p class="box-label">Question 2</p>
+  <p>After we find an optimal assignment, suppose the original cost of B2 increases from 5 to 6. Do the old $u,v$ still give a lower bound for the new problem? Check whether we can make a complete assignment using the remaining zeros, then find the new minimum cost.</p>
+  <details><summary>Show answer</summary>
+    <p>$u_\mathrm{B}+v_2=4+1=5\le6$, and the other inequalities still hold. Thus the old dual solution is feasible and gives the lower bound 19. Since B2 now has reduced cost 1, A and B both have just job 1 as a zero. Hall's condition fails, so every complete assignment must use at least one positive reduced cost. The reduced costs are all integers, so that amount is at least 1. The new cost is at least $19+1=20$. The new cost of the previous assignment A1, B2, C3, D4 is exactly 20, so it remains optimal.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-hall">
+  <p class="box-label">Question 3</p>
+  <p>The sets of eligible jobs for five people, in order, are $\{1,2\}$, $\{1,2\}$, $\{2,3\}$, $\{3\}$, and $\{4,5\}$. Use Hall's condition to prove that a complete assignment is impossible. Then find the maximum number of pairs.</p>
+  <details><summary>Show answer</summary>
+    <p>The first four people have neighborhood $\{1,2,3\}$. These four people have just three jobs among them, giving an upper bound of four pairs in total. Assign job 1 to the first person, job 2 to the second, job 3 to the fourth, and job 4 to the fifth. This achieves four pairs.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-menger">
+  <p class="box-label">Question 4</p>
+  <p>If we add a direct edge from $s$ to $t$ in the <a href="#fig-menger">communications network</a>, what is the maximum number of edge-disjoint paths? Can deleting only internal vertices disconnect the endpoints?</p>
+  <details><summary>Show answer</summary>
+    <p>The three paths $s-a-v-c-t$, $s-b-v-d-t$, and $s-t$ share no edges. Deleting all three edges incident to $s$ separates the endpoints, so the edge-version maximum is 3. The direct edge survives deletion of all internal vertices. This situation is outside the nonadjacency assumption of the stated vertex version of Menger's theorem.</p>
+  </details>
+</div>
+<!-- BODY:END -->
+
+</article>
+</main>
+</body>
+</html>

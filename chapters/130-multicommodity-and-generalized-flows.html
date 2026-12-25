@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>multicommodity flow: flow model을 넓히면 잃는 것 · 수학이라는 언어</title>
+<meta name="book:kind" content="chapter">
+<meta name="book:status" content="review">
+<meta name="book:part" content="optimization">
+<meta name="book:order" content="702">
+<meta name="book:summary" content="여러 commodity가 같은 arc를 나눠 쓰거나, flow가 지나는 동안 늘거나 줄면 flow model은 무엇을 잃나? flow 하나를 path와 cycle로 나눠 보면 무엇이 보이나?">
+<link rel="stylesheet" href="../assets/css/book.css">
+<style>
+@media (max-width: 560px) {
+  table.compact th, table.compact td { padding-inline: .45em; }
+  table.compact th { white-space: normal; }
+}
+</style>
+<script src="../assets/js/book.js"></script>
+<meta name="description" content="여러 commodity가 같은 arc를 나눠 쓰거나, flow가 지나는 동안 늘거나 줄면 flow model은 무엇을 잃나? flow 하나를 path와 cycle로 나눠 보면 무엇이 보이나?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/130-multicommodity-and-generalized-flows.html">
+<link rel="alternate" hreflang="ko" href="https://math-as-language.github.io/chapters/130-multicommodity-and-generalized-flows.html">
+<link rel="alternate" hreflang="en" href="https://math-as-language.github.io/en/chapters/130-multicommodity-and-generalized-flows.html">
+<link rel="alternate" hreflang="x-default" href="https://math-as-language.github.io/chapters/130-multicommodity-and-generalized-flows.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="수학이라는 언어">
+<meta property="og:title" content="multicommodity flow: flow model을 넓히면 잃는 것">
+<meta property="og:description" content="여러 commodity가 같은 arc를 나눠 쓰거나, flow가 지나는 동안 늘거나 줄면 flow model은 무엇을 잃나? flow 하나를 path와 cycle로 나눠 보면 무엇이 보이나?">
+<meta property="og:url" content="https://math-as-language.github.io/chapters/130-multicommodity-and-generalized-flows.html">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="수학이라는 언어: 중학교에서 대학원까지, 책 읽듯이 천천히 탐험하는 수학">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<meta name="search-data" content="data/search.json">
+</head>
+<body>
+<main class="page">
+<article class="chapter">
+
+<header class="chapter-head">
+  <h1>multicommodity flow: flow model을 넓히면 잃는 것</h1>
+  <p class="lead">여러 commodity가 같은 arc를 나눠 쓰거나, flow가 지나는 동안 늘거나 줄면 flow model은 무엇을 잃나? flow 하나를 path와 cycle로 나눠 보면 무엇이 보이나?</p>
+</header>
+
+<!-- BODY:START -->
+
+<h2 id="problem">운송 기록에서 출발지와 도착지를 잇는 길을 읽자</h2>
+
+<p>물류 센터 S의 상자 6개를 중간 지점 A와 B가 있는 도로망을 통해 T로 옮겼다. 모든 상자가 T에 도착했다. 센터에서 받은 기록에는 각 방향의 도로를 상자들이 통과한 횟수의 합만 적혀 있다. 같은 상자가 같은 도로를 두 번 지나면 두 번 모두 센다. 어떤 경로별 이동이 이 기록을 만들 수 있는지 알아보자.</p>
+
+<figure id="fig-arc-flow">
+  <svg class="plot" viewBox="0 0 340 204" width="340" height="204" role="img" aria-label="S에서 A로 4, S에서 B로 2, A에서 T로 3, B에서 T로 3, A에서 B로 3, B에서 A로 2. S의 순공급은 +6, T는 −6.">
+    <defs>
+      <marker id="log-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink)"/></marker>
+    </defs>
+    <g class="line curve" marker-end="url(#log-arrow)">
+      <path d="M46 94L155 42"/><path d="M46 109L155 164"/>
+      <path d="M185 42L294 94"/><path d="M185 164L294 109"/>
+      <path d="M159 46Q130 103 159 160"/><path d="M181 160Q210 103 181 46"/>
+    </g>
+    <g class="label" text-anchor="middle" style="font-size:15px">
+      <text x="96" y="57">4</text><text x="96" y="151">2</text>
+      <text x="242" y="57">3</text><text x="242" y="151">3</text>
+      <text x="127" y="107">3</text><text x="213" y="107">2</text>
+    </g>
+    <g class="dot hollow">
+      <circle cx="32" cy="102" r="15"/><circle cx="170" cy="35" r="15"/>
+      <circle cx="170" cy="172" r="15"/><circle cx="308" cy="102" r="15"/>
+    </g>
+    <g class="label" text-anchor="middle" style="font-size:15px">
+      <text x="32" y="107">S</text><text x="170" y="40">A</text>
+      <text x="170" y="177">B</text><text x="308" y="107">T</text>
+      <text class="label accent" x="32" y="137">+6</text><text class="label warm" x="308" y="137">−6</text>
+    </g>
+  </svg>
+  <figcaption><b>도로마다 기록한 수.</b> 화살표 하나(arc) 옆의 수가 그 방향으로 상자들이 지나간 횟수의 합이다. A에 들어온 양은 $4+2=6$, 나간 양도 $3+3=6$이다. B에서도 들어온 양과 나간 양이 5로 같다. 기록 기간 동안 모든 도로의 capacity는 6이라고 하자.</figcaption>
+</figure>
+
+<p><a href="045-network-optimization.html#flow">network flow(흐름)</a>에서 배운 것들을 영어 용어와 이어 보자. 화살표는 arc(변), 지점 하나는 node(꼭짓점), 한 arc로 보낼 수 있는 최대량은 capacity(용량)다. 각 arc의 양을 $x_e$라 하면 <a href="129-min-cost-flow-and-unimodularity.html#incidence">minimum-cost flow</a>의 balance 식은 $Ax=b$였다. $A$는 각 arc의 시작 node인 tail의 행에 $+1$, 도착 node인 head의 행에 $-1$을 적은 incidence matrix(근접행렬)다. 우변 $b_v$는 node $v$의 나가는 양에서 들어오는 양을 뺀 값이다.</p>
+
+<p>그래서 이 그림에서는 S가 6을 공급하고 T가 6을 받고 나머지 node의 net supply(순공급량)는 0이다. 이처럼 각 arc에 흐름의 양을 적는 방식을 <b>arc flow(변별 흐름)</b> 표현이라 한다.</p>
+
+<p class="question">하나의 arc flow를 S에서 T까지 이어지는 여러 길에서 보내는 양들로 나타낼 수 있을까? A와 B 사이를 도는 흐름은 어떻게 설명할까?</p>
+
+<h2 id="decomposition">이어지는 길을 하나씩 빼내면 된다</h2>
+
+<p>S → A → T부터 보자. 기록에서 S→A의 통과 횟수는 4이고 A→T는 3이다. 이 경로를 따라 이동했다고 배정할 수 있는 양은 두 기록의 최솟값인 3까지다. 이 3을 길 하나의 몫으로 기록하고 두 arc의 수에서 각각 3을 뺀다.</p>
+
+<p>중간 node A에서는 들어오는 양과 나가는 양을 함께 3씩 줄였으므로 balance가 보존된다. 출발지 S의 남은 공급량과 도착지 T의 남은 수요량이 각각 3 줄어든다. 이제 S → B → T에 2를, S → A → B → T에 1을 배정하고 같은 방법으로 기록에서 각 arc의 양을 뺀다.</p>
+
+<div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th scope="col">Arc</th><th scope="col">처음</th><th scope="col">SAT −3</th><th scope="col">SBT −2</th><th scope="col">SABT −1</th></tr></thead>
+    <tbody>
+      <tr><td>SA</td><td>4</td><td>1</td><td>1</td><td>0</td></tr>
+      <tr><td>SB</td><td>2</td><td>2</td><td>0</td><td>0</td></tr>
+      <tr><td>AT</td><td>3</td><td>0</td><td>0</td><td>0</td></tr>
+      <tr><td>BT</td><td>3</td><td>3</td><td>1</td><td>0</td></tr>
+      <tr><td>AB</td><td>3</td><td>3</td><td>3</td><td>2</td></tr>
+      <tr><td>BA</td><td>2</td><td>2</td><td>2</td><td>2</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<p>S에서 T로 가는 경로들에 6을 모두 배정했는데도 A와 B 사이에 아직 배정하지 않은 기록이 남았다. A에서 B로 2회, B에서 A로 2회 통과한 기록이다. 남은 흐름은 모든 node에서 들어오는 양과 나가는 양이 같다. 이처럼 모든 node의 net supply가 0인 ordinary flow를 <b>circulation(순환 흐름)</b>이라고 한다.</p>
+
+<figure id="fig-residual-cycle">
+  <svg class="plot" viewBox="0 0 290 126" width="290" height="126" role="img" aria-label="A에서 B로 2, B에서 A로 2의 흐름만 남은 directed cycle.">
+    <defs><marker id="leftover-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--accent)"/></marker></defs>
+    <path class="line accent" d="M61 48Q145 -4 229 48" marker-end="url(#leftover-arrow)"/>
+    <path class="line accent" d="M229 72Q145 124 61 72" marker-end="url(#leftover-arrow)"/>
+    <circle class="dot hollow" cx="47" cy="60" r="15"/><circle class="dot hollow" cx="243" cy="60" r="15"/>
+    <g class="label" text-anchor="middle" style="font-size:15px"><text x="47" y="65">A</text><text x="243" y="65">B</text><text class="label accent" x="145" y="16">2</text><text class="label accent" x="145" y="118">2</text></g>
+  </svg>
+  <figcaption><b>S와 T에서의 남은 공급·수요가 0이 된 뒤.</b> A → B → A에 2를 배정하고 두 arc에서 그만큼 빼면 모든 arc의 남은 기록도 0이 된다.</figcaption>
+</figure>
+
+<p>화살표 방향을 따라 node를 중복해서 지나지 않는 길을 directed path(유향 경로), 처음 node로 돌아오면서 다른 node는 한 번씩만 지나는 닫힌 길을 directed cycle(유향 순환)이라 하자. A → B → A도 두 개의 서로 다른 arc가 이룬 directed cycle이다.</p>
+
+<p>이제 한 path 또는 cycle을 따라 일정한 양을 보내는 <b>path flow(경로별 흐름)</b>와 cycle flow를 적을 수 있다. 위에서 얻은 네 조각은 다음과 같다.</p>
+
+$$\begin{gathered}
+3(S\to A\to T)+2(S\to B\to T)\\
++1(S\to A\to B\to T)+2(A\to B\to A).
+\end{gathered}$$
+
+<p>예를 들어 AB를 지나는 양을 읽으려면 AB가 포함된 조각들의 양을 더한다. S → A → B → T에 1, A → B → A에 2가 있으므로 합은 3이다. 원래 기록과 일치한다. 가령 SAT에 배정한 상자 3개 중 2개가 A에서 B를 왕복한 뒤 T로 향했다면, 이 두 상자의 왕복 이동이 cycle 조각의 양 2를 설명한다. 이렇게 여섯 상자의 이동 기록을 네 조각으로 표현할 수 있다.</p>
+
+<div class="box definition" id="def-decomposition">
+  <p class="box-label">정의 · flow decomposition</p>
+  <p>Arc flow를 directed path들과 directed cycle들 위에 흐르는 0 이상의 양들의 합으로 나타내는 것을 <b>flow decomposition(흐름 분해)</b>이라 한다.</p>
+  <p>Path 또는 cycle $R$의 양을 $f_R$라 적자. 원래 arc $e$에 흐르는 양은 그 arc가 포함된 모든 조각에서 양을 모아 얻는다.</p>
+  $$x_e=\sum_{R:e\in R}f_R.$$
+</div>
+
+<div class="box try" id="try-other-decomposition">
+  <p class="box-label">직접 해 보기</p>
+  <p><a href="#fig-arc-flow">처음 운송 기록</a>으로 되돌아가자. 이번에는 S → A → B → T를 제일 먼저 빼낸다. 얼마를 뺄 수 있는가? 나머지를 두 개의 S–T path로 분해해 보자.</p>
+  <details><summary>힌트와 풀이 보기</summary>
+    <p>세 arc의 양은 4, 3, 3이다. 그중 최솟값인 3을 뺀다. 그러면 SA 1, SB 2, AT 3, BA 2만 남는다.</p>
+    <p>S → A → T에서 1, S → B → A → T에서 2를 빼면 모든 양이 0이 된다. 새 decomposition에는 cycle 조각이 없다. AB의 3도 모두 처음 path에 속한다. 두 decomposition에서 각각 arc별 양을 다시 더하면 같은 운송 기록을 얻는다.</p>
+  </details>
+</div>
+
+<p>같은 여섯 수를 <em>cycle을 포함한 네 조각</em>으로도, <em>세 path 조각</em>으로도 나타낼 수 있다. 두 분해 모두 상자 6개의 가능한 이동을 설명한다. 실제 어느 상자가 어느 길을 따라갔는지는 arc의 통과 횟수만으로 유일하게 복원할 수 없다. Flow decomposition은 주어진 기록을 만드는 가능한 경로별 표현을 얻는 방법이다.</p>
+
+<h3 id="decomposition-theorem">어떤 흐름에도 이 계산을 적용할 수 있을까</h3>
+
+<p>길을 따라갈 수 있었던 이유를 살펴보자. 들어온 양이 양수이고 그 node에서 공급까지 하거나 balance가 0이면 나가는 양도 양수다. 화살표를 따라가다가 수요가 있는 곳에 도착하거나, 유한한 graph(그래프) 안에서 앞서 지나온 node를 만난다. 전자는 path, 후자는 cycle을 제공한다.</p>
+
+<div class="box theorem" id="thm-decomposition">
+  <p class="box-label">정리 · flow decomposition theorem</p>
+  <p>자기 자신으로 향하는 arc를 제외한 유한 directed graph에서 nonnegative arc flow $x$의 balance를 $Ax=b$라 하자. 그러면 $x$는 $b_v&gt;0$인 node에서 $b_v&lt;0$인 node로 향하는 directed path들과 directed cycle들의 nonnegative flow 합으로 나타낼 수 있다. Arc가 $m$개이고 node가 $n$개이면 그런 조각 $m+n$개 이하로 분해할 수 있으며, 원래 $x$가 integer(정수)이면 각 조각의 양도 integer로 고를 수 있다.</p>
+  <p>공급하는 node가 S 하나뿐이고 수요가 있는 node가 T 하나뿐인 경우 모든 path 조각은 S에서 T로 향한다. 그 path들의 양의 합이 S의 공급량이다. 모든 node의 $b_v$가 0이면 cycle들만으로 분해한다.</p>
+</div>
+
+<div class="box proof" id="proof-decomposition">
+  <p class="box-label">증명 · 길을 따라가고 남아 있는 양을 줄인다</p>
+  <details><summary>증명 보기</summary>
+    <p>남은 arc 양을 $y_e$, 남은 net supply를 $r_v$라 쓰자. 처음에는 $y=x$, $r=b$이고 항상 $Ay=r$을 유지한다.</p>
+    <ol>
+      <li>
+        <b>양의 arc를 따라간다.</b> $\sum_v r_v=0$이다. Incidence matrix의 각 열 합이 0이기 때문이다. 남은 balance 중 0과 다른 값이 있으면 $r_s&gt;0$인 node $s$에서 시작할 수 있다. 나가는 양이 들어오는 양보다 많으므로 $y_e&gt;0$인 arc가 있다. 이 arc를 따라간다. 새 node의 $r_v$가 음수이면 그 자리에서 멈춘다. 0 이상이면 들어오는 양이 양수인 만큼 나가는 양도 양수이므로 계속 갈 수 있다. 처음으로 만나는 $r_t&lt;0$인 node $t$에 도착하거나, 지나온 node를 다시 만난다. 후자의 경우 반복된 부분에서 directed cycle을 얻는다.
+      </li>
+      <li>
+        <b>발견한 조각의 양을 정한다.</b> Path $P$를 얻으면 시작점의 남은 공급 $r_s$, 끝점의 남은 수요 $-r_t$, path 위의 가장 작은 arc 양을 비교한다.
+        $$\lambda=\min\{r_s,-r_t,\min_{e\in P}y_e\}.$$
+        <p>이 양이 세 조건 모두를 지키는 가장 큰 양이다. Path의 모든 arc에서 $\lambda$를 빼고 조각 $P$의 양으로 $\lambda$를 기록한다. 중간 node의 balance는 그대로이고 $r_s$는 $\lambda$만큼 줄고 $r_t$는 $\lambda$만큼 늘어난다. Cycle $C$를 얻으면 $\lambda=\min_{e\in C}y_e$만큼 그 cycle의 모든 arc에서 뺀다. 각 node의 들어오는 양과 나가는 양을 같은 만큼 빼므로 $r$은 그대로다.</p>
+      </li>
+      <li>
+        <b>남은 공급 없이 흐름만 있을 때.</b> 모든 $r_v=0$인데도 양의 arc가 있으면 그 arc의 출발점에서 같은 방향으로 양의 arc를 따라간다. 새 node마다 들어온 양만큼 나가는 양이 있으므로 유한한 graph에서 결국 cycle을 만난다. 바로 앞 단계의 cycle 제거를 계속 적용한다.
+      </li>
+      <li>
+        <b>끝나는지 확인한다.</b> 매번 어떤 양의 arc flow가 0이 되거나, path의 두 끝 중 하나의 남은 공급·수요가 0이 된다. 이미 0인 arc 양이나 balance는 이후 단계에서도 0으로 유지된다. 그러므로 처음 존재하던 $m$개 이하의 양의 arc와 $n$개 이하의 0 아닌 balance를 세면 $m+n$회 이하에 모든 arc 양이 0이 된다. 뺀 조각을 다시 더하면 $x$를 얻는다. 모든 path의 출발·도착 node는 원래 $b$에서도 각각 양수·음수였고, $x$의 성분이 모두 integer이면 처음 $r=Ax$와 모든 최솟값도 integer다. 따라서 정수 양의 조각들로 분해할 수 있다.
+      </li>
+    </ol>
+    <p>거꾸로 path와 cycle에 0 이상의 양을 정한 뒤 각 arc의 양을 합해도 ordinary nonnegative arc flow가 된다. Path는 두 끝에만 서로 반대 부호의 공급·수요를 만들고, cycle은 모든 node에서 balance가 0이다. 주어진 $b,u$의 feasible flow를 만들려면 path들의 끝에서 필요한 공급·수요를 맞추고 각 arc의 양의 합이 $u_e$ 이하가 되게 정하면 된다.</p>
+  </details>
+</div>
+
+<p>이 정리는 <a href="129-min-cost-flow-and-unimodularity.html#pivot">흐름을 cycle 방향으로 바꾸는 생각</a>과 연결된다. 지금은 이미 있는 nonnegative 흐름을 화살표 방향 그대로 따라가며 조각냈다. Network simplex의 pivot에서는 arc의 흐름을 줄이는 방향까지 부호로 표현하여 서로 다른 가능해 사이를 이동했다.</p>
+
+<h2 id="commodities">도착해야 할 곳까지 이름을 붙인다</h2>
+
+<p>데이터 통신망으로 시선을 옮겨 보자. $s_1$의 데이터 1단위는 $t_1$에, $s_2$의 데이터 1단위는 $t_2$에 보내야 한다. 두 데이터의 크기 단위는 같고 통신선 하나의 capacity는 1이다. 아래 네 개의 굵은 arc를 여러 연결선이 잇고 있다.</p>
+
+<figure id="fig-crossing">
+  <svg class="plot" viewBox="0 0 340 340" width="340" height="340" role="img" aria-label="공유 arc a, b는 윗줄, c, d는 아랫줄에 있다. s1은 a와 c로, s2는 a와 b로 진입한다. 내부에서 a→b, a→c, b→d, c→d 이동 가능. b,d의 끝은 t1로, c,d의 끝은 t2로 이어진다. 각 arc의 용량 1.">
+    <defs>
+      <marker id="grid-join" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--muted)"/></marker>
+      <marker id="grid-arc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink)"/></marker>
+    </defs>
+    <g class="line muted" marker-end="url(#grid-join)">
+      <path d="M31 156L71 92"/><path d="M34 180L69 215"/>
+      <path d="M158 28L81 81"/><path d="M182 28L211 81"/>
+      <path d="M128 113L211 88"/><path d="M120 121L78 213"/>
+      <path d="M262 121L220 213"/><path d="M128 247L211 222"/>
+      <path d="M269 120L306 155"/><path d="M269 244L306 179"/>
+      <path d="M125 255L160 305"/><path d="M258 253L183 306"/>
+    </g>
+    <g class="line curve" style="stroke-width:3.8" marker-end="url(#grid-arc)">
+      <path d="M80 89L116 111"/><path d="M222 89L258 111"/>
+      <path d="M80 223L116 245"/><path d="M222 223L258 245"/>
+    </g>
+    <g fill="var(--paper)" stroke="var(--ink)" stroke-width="1.4">
+      <circle cx="75" cy="86" r="5"/><circle cx="122" cy="115" r="5"/>
+      <circle cx="217" cy="86" r="5"/><circle cx="264" cy="115" r="5"/>
+      <circle cx="75" cy="220" r="5"/><circle cx="122" cy="249" r="5"/>
+      <circle cx="217" cy="220" r="5"/><circle cx="264" cy="249" r="5"/>
+    </g>
+    <g class="label" text-anchor="middle" style="font-size:15px">
+      <text x="106" y="85">a</text><text x="248" y="85">b</text>
+      <text x="106" y="219">c</text><text x="248" y="219">d</text>
+    </g>
+    <g class="dot hollow">
+      <circle cx="22" cy="168" r="15"/><circle cx="170" cy="19" r="15"/>
+      <circle cx="318" cy="168" r="15"/><circle cx="170" cy="318" r="15"/>
+    </g>
+    <g class="label" text-anchor="middle" style="font-size:15px">
+      <text class="label accent" x="22" y="173">s₁</text><text class="label warm" x="170" y="24">s₂</text>
+      <text class="label accent" x="318" y="173">t₁</text><text class="label warm" x="170" y="323">t₂</text>
+    </g>
+  </svg>
+  <figcaption><b>서로 다른 두 출발·도착 쌍.</b> a, b, c, d 각각은 작은 node 두 개를 잇는 굵은 arc의 이름이다. 얇은 연결선을 따라 굵은 arc의 끝에서 오른쪽 또는 아래에 있는 다음 굵은 arc의 시작으로 갈 수 있다. 얇은 arc를 포함해 모든 capacity는 1이다.</figcaption>
+</figure>
+
+<div class="box attempt" id="attempt-aggregate">
+  <p class="box-label">시도 · 두 데이터를 합쳐 ordinary flow로 풀기</p>
+  <p>공급량을 $s_1,s_2$에서 각각 $+1$, 수요량을 $t_1,t_2$에서 각각 $-1$로 적으면 <a href="#fig-crossing">그림</a>에서 다음 흐름을 만들 수 있다.</p>
+  <ul>
+    <li>$s_1$에서 c 하나를 지나 $t_2$에 1을 보낸다.</li>
+    <li>$s_2$에서 b 하나를 지나 $t_1$에 1을 보낸다.</li>
+  </ul>
+  <p class="verdict"><b>막힌 곳.</b> 두 데이터는 서로 다른 목적지로 가야 했다. 합친 balance 식은 도착한 양만 검사하므로 목적지가 뒤바뀐 이 계획도 통과시킨다.</p>
+</div>
+
+<p>우리가 지켜야 할 것은 데이터의 양과 데이터가 어디로 향하는가라는 두 가지 정보다. 이렇게 서로 구분해서 관리하는 상품의 종류 또는 출발·도착 쌍을 <b>commodity(품종)</b>라고 한다. 같은 종류의 bit라도 출발지나 도착지가 다르면 서로 다른 commodity로 잡을 수 있다.</p>
+
+<h3 id="arc-model">Commodity마다 balance를 두고 capacity는 함께 쓴다</h3>
+
+<p>Commodity가 $K$개 있다고 하자. Arc $e$ 위에 commodity $k$가 흐르는 양을 $x_e^{(k)}$라고 쓰자. 위첨자 $(k)$는 상품을 구별하는 번호다. Commodity마다 별도의 순공급 $b_v^{(k)}$와 별도의 단위 운송 비용 $c_e^{(k)}$를 둔다.</p>
+
+<p>예를 들어 서로 다른 두 node $s_k$에서 $t_k$로 보내야 할 양이 $d_k$라면 $b_{s_k}^{(k)}=d_k$, $b_{t_k}^{(k)}=-d_k$이고 나머지 node에서 그 commodity의 순공급은 0이다. 한 commodity의 balance를 계산할 때에는 같은 번호의 흐름만 더하고 뺀다.</p>
+
+<p>그런데 같은 arc의 capacity가 1이면 두 commodity를 각각 1단위씩 보내는 계획은 총 2단위를 요구한다. 각 commodity의 양을 합쳐 capacity와 비교해야 한다.</p>
+
+<div class="box definition" id="def-multicommodity">
+  <p class="box-label">정의 · multicommodity flow problem</p>
+  <p>각 commodity의 공급·수요를 따로 맞추면서 모든 commodity가 arc의 공동 capacity를 나누어 쓰는 흐름 문제를 <b>multicommodity flow problem(다품종 흐름 문제)</b>이라고 한다. 여기에서는 어느 commodity든 같은 양이 같은 용량을 차지하고, 흐름의 양을 0 이상의 실수로 정할 수 있다고 하자. 최소 비용형의 linear program(선형계획 문제)은 다음과 같다.</p>
+  $$\text{minimize }\sum_{k=1}^{K}\sum_{e\in E}c_e^{(k)}x_e^{(k)}$$
+  $$\begin{aligned}
+    Ax^{(k)}&amp;=b^{(k)} &amp;&amp; \text{for all }k,\\
+    \sum_{k=1}^{K}x_e^{(k)}&amp;\le u_e &amp;&amp; \text{for all }e,\\
+    x_e^{(k)}&amp;\ge0 &amp;&amp; \text{for all }e,k.
+  \end{aligned}$$
+  <p>$E$는 arc들의 집합이다. $A$는 이전 장과 같은 node–arc incidence matrix이고 $x^{(k)},b^{(k)}$는 상품 $k$의 arc별 양과 node별 공급량을 모은 vector(벡터)다. 둘째 제약처럼 capacity 하나를 함께 쓰는 활동들의 양을 묶은 제약을 <b>bundle constraint</b>(공동 용량 제약)라고도 부른다.</p>
+</div>
+
+<p>Commodity가 2개일 때 제약의 왼쪽을 이루는 matrix를 한꺼번에 쓰면 다음과 같다. 맨 위와 가운데의 두 묶음은 그대로 $A$이고, 맨 아래는 공동 capacity의 식들이다.</p>
+
+$$\begin{pmatrix}
+ A &amp; 0\\
+ 0 &amp; A\\
+ I &amp; I
+\end{pmatrix}.$$
+
+<p>$I$는 arc 수만큼의 행과 열을 갖는 identity matrix(단위행렬)다. 위의 두 묶음만 있다면 두 상품을 독립적으로 보낼 수 있는지가 문제다. 마지막 묶음이 둘을 연결한다. 한 arc의 양을 나타내는 variable(변수)의 열에는 해당 commodity의 출발 node에서 $+1$, 도착 node에서 $-1$, 공동 capacity 행에서 $+1$이 적힌다. <a href="129-min-cost-flow-and-unimodularity.html#tu">앞 장의 incidence matrix가 TU였던 증명</a>에서 사용한 두 반대 부호의 구조가 달라졌다. 어떤 결과가 생기는지 계산해 보자.</p>
+
+<h2 id="path-model">Arc마다 양을 정하는 대신 path마다 양을 정한다</h2>
+
+<p>두 commodity가 모두 들어 있는 arc의 숫자만 보고 전체 route를 찾는 일은 복잡하다. 그러나 <a href="#decomposition-theorem">flow decomposition theorem</a>을 commodity별로 적용하면 각 commodity의 arc flow를 자신의 출발지에서 도착지로 향하는 path들의 흐름과 cycle들의 흐름으로 볼 수 있다.</p>
+
+<p>한 commodity의 공급지가 하나, 수요지가 하나인 경우를 생각하자. 모든 cycle에 양의 흐름을 실어 보내면 각 arc의 capacity를 그만큼 사용한다. 각 cycle의 단위 비용 합이 0 이상이면 cycle 조각을 없애도 node balance는 그대로이고 사용한 capacity와 총비용은 늘지 않는다. 모든 arc의 단위 비용이 0 이상인 경우가 여기에 해당한다. 그 조건에서는 최소 비용을 구하기 위해 path flow만으로도 충분하다.</p>
+
+<p>Commodity $k$의 $s_k$에서 $t_k$로 향하는 모든 directed path의 집합을 $\mathcal P_k$라 하자. Path $P$에 대해 $f_{kP}$만큼 보내기로 하면 arc $e$의 commodity $k$ 흐름과 path의 단위 비용 $c_{kP}$를 다음과 같이 얻는다.</p>
+
+$$x_e^{(k)}=\sum_{P\in\mathcal P_k:e\in P}f_{kP}.$$
+
+$$c_{kP}=\sum_{e\in P}c_e^{(k)}.$$
+
+<p>첫 등식은 그 arc를 이용하는 path들의 양을 모은 것이고, 둘째 등식은 1단위를 한 path에 실어 보낼 때 지불하는 비용이다. 이를 이용하면 path마다 양을 정하는 linear program을 쓸 수 있다.</p>
+
+<div class="box definition" id="def-path-model">
+  <p class="box-label">경로 변수 모형</p>
+  $$\text{minimize }\sum_{k=1}^{K}\sum_{P\in\mathcal P_k}c_{kP}f_{kP}$$
+  $$\begin{aligned}
+  \sum_{P\in\mathcal P_k}f_{kP}&amp;=d_k &amp;&amp; \text{for all }k,\\
+  \sum_{k=1}^{K}\sum_{P\in\mathcal P_k:e\in P}f_{kP}&amp;\le u_e &amp;&amp; \text{for all }e,\\
+  f_{kP}&amp;\ge0 &amp;&amp; \text{for all }k,P.
+  \end{aligned}$$
+  <p>첫 조건은 각 상품의 필요한 배송량을 맞춘다. 둘째 조건은 한 arc를 이용하는 모든 상품의 모든 path flow를 더해 capacity를 지킨다.</p>
+</div>
+
+<p>이 식에서 출발해 arc flow를 만들면 원래 balance와 capacity를 만족한다. 거꾸로 어떤 가능한 arc flow에서도 commodity별 decomposition을 취하고 cycle들을 제외하면 가능한 path flow를 얻는다. Cycle들의 비용이 0 이상이라는 가정 아래 이 비용은 원래 비용 이하이므로, 두 모형의 최적 비용이 같다. 비용이 음수인 cycle이 허용되면 최적해를 표현하기 위해 cycle 변수도 필요할 수 있다.</p>
+
+<p>Arc가 $m$개, node가 $n$개라면 arc 모형에는 balance와 capacity 제약이 $nK+m$개 적혀 있다. Path 모형은 nonnegativity 조건을 빼면 $K+m$개다. 대신 가능한 path의 수는 아주 커질 수 있다. 갈림길에서 두 가지 선택이 가능하고 합쳐지는 일이 $r$번 반복되면 path의 수가 $2^r$인 graph도 만들 수 있다. 1958년 포드(L. R. Ford Jr.)와 풀커슨(D. R. Fulkerson)은 path를 변수로 하는 다품종 최대 흐름 모형에서 최단경로를 계산하여 simplex method에 들어올 새 변수를 찾는 방법을 제안했다. <a href="https://pubsonline.informs.org/doi/10.1287/mnsc.5.1.97">Ford·Fulkerson (1958)</a></p>
+
+<h2 id="fractional">1씩 보내야 하는데 반씩 나누어야 할 때</h2>
+
+<p><a href="#fig-crossing">두 commodity의 통신망</a>에서 굵은 arc들의 순서로 가능한 길을 적어 보자. Commodity 1은 왼쪽에서 오른쪽 끝으로, 2는 위쪽에서 아래쪽 끝으로 향한다. 예를 들어 1번의 ab는 $s_1$에서 출발해 a와 b를 차례로 건너 $t_1$에 도착하는 path다. 연결선의 방향 때문에 중간에는 오른쪽이나 아래 방향의 다음 굵은 arc로만 갈 수 있다.</p>
+
+<div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th scope="col">Commodity</th><th scope="col">굵은 arc 2개</th><th scope="col">굵은 arc 3개</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>ab, cd</td><td>abd, acd</td></tr>
+      <tr><td>2</td><td>ac, bd</td><td>abd, acd</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<p>한 commodity의 1단위 전부를 ab로 보낸다고 하자. 두 번째 commodity는 ac를 이용하면 a에서 겹치고 bd를 이용하면 b에서 겹친다. 세 개의 굵은 arc를 지나는 길을 고르면 어떨까?</p>
+
+<div class="box try" id="try-shared">
+  <p class="box-label">직접 해 보기</p>
+  <p>두 상품의 1단위를 모두 쪼개지 않고 보내는 path 쌍을 위 표에서 찾아보자. 두 path가 한 굵은 arc라도 함께 지나면 그 arc의 capacity 1을 넘긴다. 그 다음 각 상품을 나누어 보내는 계획을 생각해 보자.</p>
+  <details><summary>힌트와 풀이 보기</summary>
+    <p>각 상품의 두 arc 길 중 하나를 골랐다면 가로 한 줄과 세로 한 줄이므로 a, b, c, d 중 꼭 하나를 함께 지난다. 어느 한 상품이 세 굵은 arc를 지나면 다른 상품은 굵은 arc를 두 개 이상 지나므로 역시 겹친다. 굵은 arc가 모두 네 개뿐이기 때문이다.</p>
+    <p>상품 1을 ab와 cd에 반씩, 상품 2를 ac와 bd에 반씩 보내 보자. 모든 굵은 arc를 두 commodity가 1/2씩 쓰므로 각 arc의 총량이 1이 되고 각 connector의 사용량은 1/2이다. 두 수요 1도 모두 맞는다.</p>
+  </details>
+</div>
+
+<p>Integer 흐름이라면 commodity별로 <a href="#thm-decomposition">정수 가중치의 decomposition</a>을 가질 수 있다. 각 commodity의 공급량이 1이므로 둘 다 전체 1단위를 보내는 path 하나씩을 골라야 한다. 두 path 간에는 반드시 공동 arc가 생긴다. 그러나 양을 1/2씩 나누는 순간 두 상품을 모두 보낼 수 있다.</p>
+
+<figure id="fig-shared-load">
+  <svg class="plot" viewBox="0 0 340 224" width="340" height="224" role="img" aria-label="가로로 commodity 1은 ab와 cd에 각각 1/2, 세로로 commodity 2는 ac와 bd에 각각 1/2. 공유 arc a,b,c,d마다 왼쪽 반은 commodity 1, 오른쪽 반은 commodity 2로 채운 막대여서 총량은 1이다.">
+    <defs>
+      <marker id="split-horizontal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--accent)"/></marker>
+      <marker id="split-vertical" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--warm)"/></marker>
+    </defs>
+    <g class="line accent" marker-end="url(#split-horizontal)">
+      <path d="M139 64H199"/><path d="M139 158H199"/>
+    </g>
+    <g class="line warm dashed" marker-end="url(#split-vertical)">
+      <path d="M96 83V139"/><path d="M244 83V139"/>
+    </g>
+    <g class="label" text-anchor="middle" style="font-size:14px">
+      <text x="96" y="42">a</text><text x="244" y="42">b</text><text x="96" y="192">c</text><text x="244" y="192">d</text>
+      <text class="label accent" x="169" y="52">1/2</text><text class="label accent" x="169" y="146">1/2</text>
+      <text class="label warm" x="74" y="116">1/2</text><text class="label warm" x="266" y="116">1/2</text>
+    </g>
+    <g stroke="var(--ink)" stroke-width="1">
+      <rect class="fill-accent" x="54" y="48" width="42" height="32"/><rect class="fill-warm" x="96" y="48" width="42" height="32"/>
+      <rect class="fill-accent" x="202" y="48" width="42" height="32"/><rect class="fill-warm" x="244" y="48" width="42" height="32"/>
+      <rect class="fill-accent" x="54" y="142" width="42" height="32"/><rect class="fill-warm" x="96" y="142" width="42" height="32"/>
+      <rect class="fill-accent" x="202" y="142" width="42" height="32"/><rect class="fill-warm" x="244" y="142" width="42" height="32"/>
+    </g>
+    <g class="label" text-anchor="middle" style="font-size:13.5px">
+      <text class="label accent" x="75" y="68">½</text><text class="label warm" x="117" y="68">½</text>
+      <text class="label accent" x="223" y="68">½</text><text class="label warm" x="265" y="68">½</text>
+      <text class="label accent" x="75" y="162">½</text><text class="label warm" x="117" y="162">½</text>
+      <text class="label accent" x="223" y="162">½</text><text class="label warm" x="265" y="162">½</text>
+      <text x="170" y="214">½ + ½ = 1</text>
+    </g>
+  </svg>
+  <figcaption><b>각 shared arc에서 반씩 함께 쓴다.</b> 가로 화살표를 따라가는 commodity 1은 왼쪽 색 막대, 세로 점선을 따라가는 commodity 2는 오른쪽 색 막대로 표시했다. 각 막대 전체의 길이는 capacity 1이다. 네 막대를 모두 정확히 채울 수 있다.</figcaption>
+</figure>
+
+<h3 id="fractional-cost">실수로 얻은 최소 비용과 정수로 얻은 최소 비용</h3>
+
+<p>이번에는 각 굵은 arc의 단위 비용을 1달러, 나머지 연결선의 비용을 0으로 두자. 그리고 commodity 1이 이용할 수 있도록 $s_1$에서 $t_1$로 바로 연결하는 비싼 arc를 하나 더 넣는다. 그림 밖의 이 직접 arc의 capacity는 1, 단위 비용은 5달러다. 전체 상품을 integer 양으로 배달하는 계획도 이제 존재한다.</p>
+
+<p>직접 arc로 보내는 양을 $z$라 하면, $0\le z\le1$이다. 남은 commodity 1의 양 $1-z$와 commodity 2의 양 1은 각각 적어도 두 개의 굵은 arc를 거쳐야 한다. 따라서 모든 계획의 총비용에 대해 아래 한계를 얻는다.</p>
+
+$$\text{총비용}\ge 5z+2(1-z)+2=4+3z.$$
+
+<p>어떤 실수 흐름도 비용 4보다 작아질 수 없다. 위에서 얻은 반씩 보내는 계획은 굵은 arc 네 개를 각각 1씩 사용하고 직접 arc에는 0을 보내므로 비용이 4다. 그래서 실수로 푼 linear program의 minimum은 4달러다.</p>
+
+<p>비용이 4가 되려면 위 식에서 $z=0$이어야 하고, 세 굵은 arc를 지나는 path에도 양을 보낼 수 없다. 상품 1에서 ab에 보내는 양을 $p$라 하고, 상품 2에서 ac에 보내는 양을 $q$라 하자. cd의 양은 $1-p$, bd의 양은 $1-q$가 된다. 각 굵은 arc의 용량 제약을 그대로 읽어 보자.</p>
+
+<div class="table-wrap">
+  <table>
+    <thead><tr><th scope="col">Arc</th><th scope="col">총 사용량은 1 이하</th></tr></thead>
+    <tbody>
+      <tr><td>a</td><td>$p+q\le1$</td></tr>
+      <tr><td>b</td><td>$p+(1-q)\le1$</td></tr>
+      <tr><td>c</td><td>$(1-p)+q\le1$</td></tr>
+      <tr><td>d</td><td>$(1-p)+(1-q)\le1$</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<p>네 arc의 사용량을 모두 더하면 4다. 네 값이 각각 1 이하인데 합이 4이므로 각 값은 꼭 1이어야 한다. a와 b의 두 등식을 이용하면</p>
+
+$$p+q=1,\qquad p+1-q=1$$
+
+<p>이므로 두 식을 더해 $2p=1$, 곧 $p=q=1/2$를 얻는다. 가장 싼 흐름에서 반드시 분수가 등장한다.</p>
+
+<p>Integer flow를 요구하면 $z$는 0 또는 1이다. 앞에서 확인했듯 $z=0$일 때에는 두 commodity의 정수 가중치 path가 겹친다. 그래서 $z=1$을 골라야 한다. 직접 arc로 상품 1을 보내고 ac로 상품 2를 1단위 보내면 비용이 $5+2=7$이다. 총비용의 한계 $4+3z$와 같으므로 정수 조건 아래의 최소 비용은 7달러다.</p>
+
+<h3 id="tu-failure">같은 integer data에서 왜 분모가 2가 될까</h3>
+
+<p>방금 모형의 모든 공급량과 수요량, capacity 및 단위 비용은 integer이고 가능한 해가 있다. 그런데 실수 최소 비용은 4, integer 최소 비용은 7이다. <a href="129-min-cost-flow-and-unimodularity.html#thm-integrality">이전 장의 integrality 정리</a>에 따르면 제약 matrix가 totally unimodular(TU, 완전 단모듈)일 때 integer 우변으로 정한 이와 같은 최소 비용 문제에는 integer optimum이 하나 이상 존재한다. Balance 등식은 같은 식의 $\le$ 형태와 부호를 바꾼 $\le$ 형태로 적을 수 있으며, 행의 부호를 바꾸거나 복제하는 일은 TU를 보존한다. 두 최소 비용이 다르다는 결과가 <a href="#arc-model">arc 모형의 제약 matrix</a>가 TU를 위반한다는 증거다.</p>
+
+<p>Path 모형에서는 작은 determinant(행렬식) 하나가 이 변화를 직접 보여 준다. 원래 path 변수들 가운데 상품 1의 ab, 상품 2의 ac, 상품 2의 bd에 해당하는 세 열을 고르자. 그리고 두 번째 commodity의 수요 식, a의 capacity 식, b의 capacity 식을 행으로 고른다.</p>
+
+$$\begin{pmatrix}
+ 0&amp;1&amp;1\\
+ 1&amp;1&amp;0\\
+ 1&amp;0&amp;1
+\end{pmatrix}.$$
+
+<p>첫 행에 따라 전개하면 determinant는 $-1-1=-2$다. 모든 coefficient가 0 또는 1인 matrix에서도 크기가 2인 determinant가 나온다. Shared capacity 때문에 각각의 commodity의 변수들이 함께 들어오는 행이 생겼기 때문이다.</p>
+
+<div class="box key" id="key-extension">
+  <p class="box-label">핵심 생각</p>
+  <p>Commodity마다 flow balance를 그대로 쓰더라도 capacity를 공동으로 제한하면 TU에 따른 integer optimum의 보장이 깨질 수 있다.</p>
+</div>
+
+<p>Data의 전송률처럼 양을 나눌 수 있는 경우라면 1/2도 실제로 구현할 수 있는 합리적인 답이다. 한 대씩 배정해야 하는 열차처럼 단위가 indivisible(쪼갤 수 없는 것)이면 integer 조건을 모델에 더하고, <a href="127-integer-programming.html#relaxation">linear programming relaxation(선형계획 완화)</a>을 이용해 최소 비용의 lower bound(하한) 등을 얻을 수 있다.</p>
+
+<h2 id="gains">보낸 양과 도착한 양이 다르다면</h2>
+
+<p>이번에는 여러 commodity를 공유시키는 경우에서 벗어나 한 가지 흐름이 arc를 지나면서 양이 바뀌는 경우를 생각하자. 어떤 에너지 전송 구간에 5단위를 보내면 4단위만 도착한다고 모델링할 수 있다. 이런 손실을 표현하도록 ordinary flow의 balance를 고쳐 보자.</p>
+
+<p>Arc $e:i\to j$에서 입력 한 단위당 $\gamma_e$단위가 도착한다고 정한다. 이 고정된 양수 $\gamma_e$를 <b>arc multiplier(변의 배율)</b>라 한다. 양쪽에서 같은 단위로 측정할 때 $\gamma_e&lt;1$이면 손실, $\gamma_e&gt;1$이면 양의 증가를 뜻한다. 다른 단위로 전환할 때에는 그 비율을 배율에 적는다. 흐르는 양을 나타내는 variable $x_e$는 arc의 시작점(tail)에서 보내는 양으로 정하자.</p>
+
+<figure id="fig-arc-gain">
+  <svg class="plot" viewBox="0 0 340 136" width="340" height="136" role="img" aria-label="ordinary flow는 i에서 5를 보내고 j에 5 도착, coefficient +1과 −1. 배율 4/5의 generalized flow는 i에서 5를 보내고 j에 4 도착, coefficient +1과 −4/5.">
+    <defs><marker id="gain-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--accent)"/></marker></defs>
+    <g class="line accent" marker-end="url(#gain-arrow)">
+      <path d="M46 34H294"/><path d="M46 101H294"/>
+    </g>
+    <g fill="var(--paper)" stroke="var(--ink)" stroke-width="1.5">
+      <circle cx="32" cy="34" r="14"/><circle cx="308" cy="34" r="14"/>
+      <circle cx="32" cy="101" r="14"/><circle cx="308" cy="101" r="14"/>
+    </g>
+    <g class="label" text-anchor="middle" style="font-size:14.5px">
+      <text x="32" y="39">i</text><text x="308" y="39">j</text>
+      <text x="32" y="106">i</text><text x="308" y="106">j</text>
+      <text x="62" y="23">5</text><text class="label accent" x="170" y="23">×1</text><text x="278" y="23">5</text>
+      <text class="label muted" x="32" y="62">+1</text><text class="label muted" x="308" y="62">−1</text>
+      <text x="62" y="90">5</text><text class="label accent" x="170" y="90">×4/5</text><text x="278" y="90">4</text>
+      <text class="label muted" x="32" y="130">+1</text><text class="label warm" x="308" y="130">−4/5</text>
+    </g>
+  </svg>
+  <figcaption><b>하나의 arc, 두 끝에서 읽는 값.</b> 위에서는 보낸 양 5가 그대로 도착한다. 아래에서는 5를 보내도 4가 도착한다. 각 node 아래의 수는 $x_e$ 앞에 붙는 balance 식의 coefficient다.</figcaption>
+</figure>
+
+<p>이 arc를 따라 $x_e$만큼 보내면 출발 node의 순유출은 $x_e$만큼 늘어난다. 도착 node의 순유출은 $\gamma_e x_e$만큼 줄어든다. 따라서 incidence matrix의 arc 열에 적던 $+1,-1$은 이제 $+1,-\gamma_e$가 된다.</p>
+
+<div class="box definition" id="def-generalized">
+  <p class="box-label">정의 · generalized flow problem</p>
+  <p>각 arc를 지나는 흐름에 고정된 배율이 곱해지는 network의 흐름 문제를 <b>generalized flow problem(일반화 흐름 문제)</b>이라 한다. $\delta^+(v)$는 $v$에서 나가는 arc의 집합, $\delta^-(v)$는 $v$로 들어오는 arc의 집합이다. 공급·수요량 $b_v$를 맞추는 최소 비용형은 다음과 같다.</p>
+  $$\text{minimize }\sum_{e\in E}c_e x_e$$
+  $$\begin{aligned}
+  \sum_{e\in\delta^+(v)}x_e-\sum_{e\in\delta^-(v)}\gamma_e x_e&amp;=b_v,\\
+  0\le x_e&amp;\le u_e.
+  \end{aligned}$$
+  <p>첫 식은 모든 node의 balance, 둘째는 모든 arc의 capacity 조건이다. 단위 비용 $c_e$와 capacity $u_e$는 arc의 시작점에서 보내는 양을 기준으로 정한다. 모든 $\gamma_e$가 1이면 <a href="129-min-cost-flow-and-unimodularity.html#def-min-cost-flow">minimum-cost flow problem</a>과 같다.</p>
+</div>
+
+<p>Arc마다 배율 $\gamma_e$가 상수이므로 이 모형도 linear program이다. 다만 출발점에 적는 양과 도착점에 적는 양이 달라졌다. 모든 node가 같은 단위의 흐름을 측정하는 예에서 balance 식들을 몽땅 더해 보면 각 arc는 $+x_e$와 $-\gamma_e x_e$를 한 번씩 제공하므로</p>
+
+$$\sum_{v}b_v=\sum_e(1-\gamma_e)x_e.$$
+
+<p>오른쪽은 모든 arc에서 잃은 양의 합에서 생겨난 양의 합을 뺀 값이다. 배율이 모두 1인 ordinary flow에서는 모든 항이 0이라 전체 공급량과 수요량이 같아야 했다. 손실이 있는 모형에서는 그 차이까지 식에 나타난다. 1962년 주얼(W. S. Jewell)은 arc에 gain을 갖는 흐름 모형과 그 해법을 연구하며 물질의 가공이나 자원 전환과 같은 문제를 다루었다. <a href="https://pubsonline.informs.org/doi/10.1287/opre.10.4.476">Jewell (1962)</a></p>
+
+<h3 id="lossy-delivery">값싼 길에서 더 많이 잃는다면 어느 길로 보낼까</h3>
+
+<p><a href="129-min-cost-flow-and-unimodularity.html#fig-transshipment">S에서 중간 창고 H를 거쳐 T로 운송했던 graph</a>를 다시 사용해 보자. 이번에는 T에 에너지 6단위를 도착시켜야 한다. S에서는 에너지를 최대 10단위까지 꺼낼 수 있고 실제 꺼낼 양도 결정할 수 있다. 아래처럼 arc마다 보내는 양에 따른 비용과 일정한 배율을 가정해 보자. 전송량에 따른 손실률을 고정하여 다룬 학습용 수송 모형이다.</p>
+
+<div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th scope="col">Arc</th><th scope="col">배율</th><th scope="col">Capacity</th><th scope="col">입력당 비용<br>(달러)</th></tr></thead>
+    <tbody>
+      <tr><td>SH</td><td>$4/5$</td><td>5</td><td>1</td></tr>
+      <tr><td>HT</td><td>$3/4$</td><td>4</td><td>1</td></tr>
+      <tr><td>ST</td><td>1</td><td>6</td><td>4</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<p>H에는 별도의 공급이나 수요가 없다. SH에 $q$단위를 보내면 H에서 나가는 양은 $4q/5$다. 다시 HT를 거친 뒤 T에는 $(3/4)(4/5)q=3q/5$가 도착한다. 이처럼 하나의 path에서 중간 node마다 그 path로 들어온 양을 모두 다음 arc로 이어 보내면, 처음에 보낸 양에 각 arc의 배율을 차례로 곱하여 그 path에서 도착한 양을 얻는다.</p>
+
+<p>직접 ST로 보낼 양은 T의 수요 6에서 경유해서 도착하는 양을 빼면 된다. S에서 꺼내는 양을 $p$라 쓰자. 이 예에서는 기본 generalized flow의 순공급 $b_S$를 variable $p$로 두고 $0\le p\le10$ 조건을 추가했다. H와 T의 $b_H=0$, $b_T=-6$은 고정이다.</p>
+
+$$\begin{aligned}
+x_{SH}&amp;=q,\quad x_{HT}=\tfrac45q,\\
+x_{ST}&amp;=6-\tfrac35q,\\
+p&amp;=q+x_{ST}=6+\tfrac25q.
+\end{aligned}$$
+
+<p>SH의 capacity가 5이므로 $0\le q\le5$다. 이 범위에서는 HT로 보내는 양도 4 이하, ST로 보내는 양도 0 이상 6 이하이고, S에서 꺼내는 양도 8 이하이므로 공급 한정을 만족한다. 모든 arc의 단위 비용에 실제 보내는 양을 곱해 더한다.</p>
+
+$$
+\begin{aligned}
+\text{총비용}&amp;=q+\tfrac45q+4(6-\tfrac35q)\\
+            &amp;=24-\tfrac35q.
+\end{aligned}
+$$
+
+<p>$q$가 커질수록 비용이 줄어든다. 따라서 $q=5$에서 최소인 21달러가 되고, S에서 총 8단위를 꺼내 T의 수요 6단위를 맞춘다.</p>
+
+<figure id="fig-lossy-flow">
+  <svg class="plot" viewBox="0 0 340 178" width="340" height="178" role="img" aria-label="최소 비용 흐름에서 S→H의 입력 5, 도착 4. H→T 입력 4, 도착 3. S→T 입력 3, 도착 3. S 총 발송량 8, T 총 수신량 6.">
+    <defs><marker id="loss-route-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--accent)"/></marker></defs>
+    <g class="line accent" marker-end="url(#loss-route-arrow)">
+      <path d="M44 117L156 50"/><path d="M184 50L296 117"/><path d="M48 126H292"/>
+    </g>
+    <g class="label accent" text-anchor="middle" style="font-size:14.5px">
+      <text x="89" y="70">5 → 4</text><text x="251" y="70">4 → 3</text><text x="170" y="116">3 → 3</text>
+    </g>
+    <g class="dot hollow"><circle cx="32" cy="126" r="16"/><circle cx="170" cy="42" r="16"/><circle cx="308" cy="126" r="16"/></g>
+    <g class="label" text-anchor="middle" style="font-size:15px"><text x="32" y="131">S</text><text x="170" y="47">H</text><text x="308" y="131">T</text><text x="32" y="165">+8</text><text x="170" y="19">0</text><text x="308" y="165">−6</text></g>
+  </svg>
+  <figcaption><b>8단위를 보내 6단위를 받는다.</b> 각 arc의 두 숫자 중 왼쪽이 보내는 양, 오른쪽이 도착한 양이다. SH에서 1, HT에서 1을 잃는다. H의 balance는 0이고 T에는 $3+3=6$이 도착한다.</figcaption>
+</figure>
+
+<p>경유 path의 처음에 1을 보낼 때 총비용은 $1+4/5=9/5$이고 T에 도착하는 양은 $3/5$다. 도착한 1단위당 비용으로 바꾸면 $(9/5)/(3/5)=3$이다. 직접 path에서는 도착한 1단위당 4달러다. 경유할 수 있는 최대량까지 먼저 경유시키는 이유다.</p>
+
+<div class="box try" id="try-loss">
+  <p class="box-label">직접 해 보기</p>
+  <p>HT의 배율을 $3/4$에서 $1/2$로 바꾸어 보자. 나머지 조건은 같다. 이제 경유 path의 도착한 1단위당 비용은 얼마일까? 어느 길로 전부 보내는 것이 가장 싼지 예상해 보자.</p>
+  <details><summary>풀이 보기</summary>
+    <p>SH에 1을 보내면 HT에는 $4/5$가 들어가므로 비용은 여전히 $9/5$다. 도착하는 양은 $(1/2)(4/5)=2/5$로 감소한다. 따라서 도착한 1단위당 비용은 $(9/5)/(2/5)=9/2$다. 직접 ST의 비용 4보다 높다.</p>
+    <p>경유량 $q$로 전체 비용을 적으면 $(9/5)q+4(6-(2/5)q)=24+q/5$이다. $q=0$에서 24달러로 최소이며, 직접 arc로 6단위를 보내면 capacity와 공급 제한도 만족한다.</p>
+  </details>
+</div>
+
+<h3 id="gain-integrality">정수 배율만 사용해도 분수가 생긴다</h3>
+
+<p>배율 자체가 분수여서 정수 답을 얻기 어려워 보일 수 있다. 그러면 모든 배율이 integer인 경우에는 어떨까? 방금 graph를 이번에는 원료를 제품으로 전환하는 모형으로 생각해 보자. S의 원료는 꼭 1단위 사용하고 T의 제품 수요는 2단위로 정한다. 직접 ST를 거치면 원료 1단위가 제품 1단위로, H를 거치면 원료 1단위가 제품 3단위로 바뀐다고 하자.</p>
+
+<p>배율 SH, HT, ST를 각각 1, 3, 1로 두고 세 arc의 capacity와 단위 비용은 모두 1이다. H에 별도의 공급·수요가 없으므로 $x_{SH}=x_{HT}=q$라 하자. S의 공급은 1이고 T에는 2단위를 도착시켜야 한다. 두 조건을 함께 쓰면</p>
+
+$$\begin{aligned}
+x_{ST}&amp;=1-q,\\
+3q+(1-q)&amp;=2.
+\end{aligned}$$
+
+<p>따라서 $2q=1$이고 세 arc의 양은 모두 $1/2$로 결정된다. 이 값은 세 capacity 조건을 만족한다. 가능해가 하나뿐이고 비용은 $3/2$이다. 모든 problem data가 integer여도 LP에 필요한 양이 분수다.</p>
+
+<p>이 flow의 balance 식들을 matrix로 다시 읽자. 행은 S, H, T 순이고 열은 SH, HT, ST 순이다.</p>
+
+$$
+\begin{pmatrix}
+ 1&amp;0&amp;1\\
+ -1&amp;1&amp;0\\
+ 0&amp;-3&amp;-1
+\end{pmatrix}
+\begin{pmatrix}x_{SH}\\x_{HT}\\x_{ST}\end{pmatrix}
+=\begin{pmatrix}1\\0\\-2\end{pmatrix}.
+$$
+
+<p>가운데 열에는 H에서 1을 보내면 T에 3이 도착한다는 사실이 담겨 있다. 1×1 부분 matrix의 값 $-3$부터 이미 <a href="129-min-cost-flow-and-unimodularity.html#def-tu">TU 조건</a>을 위반한다. 위 3×3 matrix의 determinant도 $-1+3=2$다. <a href="129-min-cost-flow-and-unimodularity.html#determinants">Cramer's rule(크래머 공식)</a>에서 분모가 될 수 있는 값에 2가 등장한 것이다.</p>
+
+<h3 id="gain-cycles">한 바퀴 돌아왔을 때에는 얼마가 남을까</h3>
+
+<p>가상의 세 통화 A, B, C 사이의 환전을 생각해 보자. A 1단위는 B $3/2$단위로, B 1단위는 C $4/3$단위로, C 1단위는 A $3/5$단위로 바꿀 수 있다고 가정한다. 각 비율은 고정되어 있고, 필요한 양을 모두 바꿀 수 있는 용량이 있으며 추가 수수료는 없다고 하자.</p>
+
+<figure id="fig-gain-cycle">
+  <svg class="plot" viewBox="0 0 340 188" width="340" height="188" role="img" aria-label="A 10단위를 배율 3/2로 B 15단위로, B 15단위를 배율 4/3으로 C 20단위로, C 20단위를 배율 3/5로 A 12단위로 바꾼다. A로 2단위 순유입.">
+    <defs><marker id="exchange-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink)"/></marker></defs>
+    <g class="line curve" marker-end="url(#exchange-arrow)"><path d="M159 48L81 132"/><path d="M89 144H251"/><path d="M259 132L181 48"/></g>
+    <g class="label" text-anchor="middle" style="font-size:14px">
+      <text x="96" y="62">×3/2</text><text x="92" y="79">10 → 15</text><text x="170" y="128">×4/3</text><text x="170" y="167">15 → 20</text><text x="244" y="62">×3/5</text><text x="248" y="79">20 → 12</text>
+      <text class="label accent" x="170" y="16">12 − 10 = 2</text>
+    </g>
+    <g class="dot hollow"><circle cx="170" cy="36" r="15"/><circle cx="73" cy="144" r="15"/><circle cx="267" cy="144" r="15"/></g>
+    <g class="label" text-anchor="middle" style="font-size:15px"><text x="170" y="41">A</text><text x="73" y="149">B</text><text x="267" y="149">C</text></g>
+  </svg>
+  <figcaption><b>제자리로 돌아온 흐름.</b> A의 10단위를 차례로 바꾸면 B의 15단위, C의 20단위, A의 12단위가 된다. 서로 다른 통화의 양을 더하는 대신 같은 A의 단위로 출발량과 도착량을 비교한다.</figcaption>
+</figure>
+
+<p>세 arc를 따라 곱해진 전체 배율은</p>
+
+$$\frac32\cdot\frac43\cdot\frac35=\frac65.$$
+
+<p>A에서 시작한 양의 $6/5$가 A로 돌아온다. 이 가상 순환에서 A의 balance는 $10-12=-2$, B와 C의 balance는 0이다. <a href="#decomposition">ordinary flow의 cycle 조각</a>에서는 각 node의 들어오는 양과 나가는 양이 같았고 cycle을 없애도 balance를 보존했다. 여기에서는 한 바퀴의 전체 배율이 1과 다르므로 돌아오는 양이 달라지고, 이 흐름을 없애면 A의 balance도 바뀐다. 이 차이도 generalized flow에는 별도의 흐름 계산법이 필요한 이유다.</p>
+
+<h2 id="say">이제 할 수 있는 말</h2>
+
+<p>앞 장에서는 한 단위가 arc에 들어가고 나올 때 같은 양이라는 사실과 incidence matrix의 TU를 이용해 integer optimum을 보장할 수 있었다. 이제 그 표현의 조건을 바꾸었을 때 무슨 일이 생기는지 말할 수 있다.</p>
+
+<div class="table-wrap">
+  <table class="explain compact">
+    <thead><tr><th scope="col">모형</th><th scope="col">제약과 integer data에서의 최적성</th></tr></thead>
+    <tbody>
+      <tr><td>Ordinary minimum-cost flow</td><td>한 balance $Ax=b$, 개별 capacity.<br>가능해가 있고 비용이 아래로 유계이면 integer optimum이 존재한다.</td></tr>
+      <tr><td>Multicommodity flow</td><td>Commodity별 balance, 공동 capacity.<br>정수 최적 비용이 실수 최적 비용보다 커질 수 있다.</td></tr>
+      <tr><td>Generalized flow</td><td>Head에서 multiplier를 적용해 balance 계산.<br>유일한 가능해가 분수일 수 있다.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<p>세 모형 모두 단위 비용·배율·capacity가 고정되어 있다면 실수 변수에 관한 linear program으로 쓸 수 있다. Generalized flow와 multicommodity flow에서는 integer optimum을 보장하는 전제를 새로 검사해야 한다. 실제 요구와 맞는 조건을 먼저 식으로 쓰고, 가능한 해와 정리의 가정을 확인하자.</p>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="box-uses">
+  <p class="box-label">쓰임</p>
+  <ul>
+    <li><b>통신망.</b> 데이터의 출발지·도착지와 서비스 유형별 수요가 공유하는 선로의 대역폭을 정한다. 2013년 발표된 구글의 B4 통신망은 이런 그룹의 트래픽을 여러 path로 분배하는 실제 예다. <a href="https://research.google.com/pubs/archive/41761.pdf">Jain et al. (2013)</a></li>
+    <li><b>물류.</b> 보낼 곳이 다른 물건들과 여러 제품이 공동의 창고나 운송 capacity를 나누어 쓰는 배송 계획을 쓴다. 창고 자체의 위치와 도로 선택을 함께 정하면 <a href="268-location-and-routing.html">facility location과 vehicle routing</a>으로 연결된다.</li>
+    <li><b>에너지 수송.</b> 연료의 전환 효율이나 지역 간 에너지 전송에서 일부를 잃는 상황에 multiplier를 사용한다. 에너지 시스템을 큰 지역 단위로 분석할 때 사용한 근사 모형의 예가 있다. 실제 전력망의 손실은 전류에 따라 변할 수 있으며 교류 전압의 크기와 위상 등 추가 조건도 고려해야 한다. <a href="https://faculty.sites.iastate.edu/tesfatsi/archive/tesfatsi/QuelhasEtAl.NetFlowModel.TransPaperI0606.pdf">Quelhas et al. (2007)</a>, <a href="https://matpower.org/manual.pdf#page=64">MATPOWER 매뉴얼 §6.1</a></li>
+    <li><b>환전과 시점별 자금.</b> 화폐를 바꾸는 비율이나 시간에 따른 일정한 이자 배율을 arc에 붙인다. 같은 화폐로 되돌아오거나 여러 기간을 거쳐 투자한 뒤의 양은 경로 위의 배율을 차례로 곱해 구한다.</li>
+  </ul>
+</div>
+
+<h2 id="pitfalls">헷갈리기 쉬운 곳</h2>
+
+<ul>
+  <li>Flow decomposition에서 arc 양은 모든 path와 cycle의 기여를 합한 것이다. <a href="#try-other-decomposition">두 가지 분해</a>처럼 같은 기록을 여러 경로별 계획으로 표현할 수 있다.</li>
+  <li>Path-only 모형으로 비용까지 정확히 보존하려면 cycle에 관한 조건을 확인해야 한다. 예컨대 공급·수요가 없는 두 node 사이의 cycle에서 arc 비용이 -2와 1이고 각 용량이 1이면 1을 돌리는 계획의 비용은 -1이다. 수요에 대응하는 path가 0이어도 비용을 낮출 수 있다.</li>
+  <li>Commodity별 capacity 사용량의 합을 검사한다. 각 상품의 balance를 만족하는 계획을 개별적으로 찾은 뒤 합치면 <a href="#fractional">공동 capacity</a>가 어긋날 수 있다.</li>
+  <li>Generalized flow에서 비용과 capacity는 이 장의 관례에 따라 입력 양에 적용한다. <a href="#lossy-delivery">배율의 곱</a>은 중간 node마다 해당 path의 도착분 전부를 다음 arc로 계속 보낼 때 그 path의 발송량과 수신량을 잇는 비율이다. 다른 flow가 합류하는 경우에도 해당 path의 기여분을 추적하면 같은 계산을 쓸 수 있다. 그 사이에 다른 flow가 합류하거나 갈라지는 일이 없으면 첫 arc의 전체 발송량에 배율의 곱을 적용하여 마지막 arc의 전체 수신량을 구할 수 있다.</li>
+</ul>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>한 가지 상품만 옮기는 문제에서조차 가능한 path는 엄청나게 많을 수 있었다. 꼭 필요한 path만 단계적으로 추가해서 큰 linear program을 풀 수 있을까? <a href="255-column-generation.html">column generation과 decomposition</a>에서 이 발상을 일반적인 최적화 문제로 발전시킨다.</p>
+
+<p>또 날짜와 배송지마다 출발지가 다른 수요를 모두 맞춰야 할 때, 경로와 창고의 위치, 대기하는 차량의 수까지 함께 정하려면 더 많은 decision variable이 필요해진다. <a href="268-location-and-routing.html">facility location과 vehicle routing</a>에서 흐름과 경로를 나누어 표현하는 생각을 다시 쓴다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="box-recap">
+  <p class="box-label">이 장에서 가져갈 것</p>
+  <ul>
+    <li>Ordinary nonnegative arc flow는 공급 node에서 수요 node로 가는 directed path들과 directed cycle들의 양을 더해 표현할 수 있다.</li>
+    <li>Multicommodity flow에서는 각 commodity별 balance를 맞추고 각 arc의 capacity는 공동으로 제한한다. Path 변수 모형에서는 배송량과 path마다 이용하는 arc를 읽어 식을 세울 수 있다.</li>
+    <li>Generalized flow에서는 arc의 입력이 $x_e$, 출력이 $\gamma_e x_e$이다. Path의 중간 node마다 그 path의 도착분을 모두 다음 arc로 보내면 처음 보낸 양에 배율의 곱을 곱하여 해당 path의 최종 도착분을 얻는다.</li>
+    <li>두 확장에서는 제약 matrix의 TU 조건이 깨지는 문제를 만들 수 있다. Integer data에서도 fractional optimum이 강제되는 경우를 계산했다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-1">
+  <p class="box-label">1 · 분해의 한 조각</p>
+  <p><a href="#fig-arc-flow">처음 기록</a>에서 S → A → T로 3, S → B → T로 2를 빼고 나서 A → B의 남은 양은 얼마인가? S → A → B → T를 1만큼 빼면 그 뒤에는 어떤 흐름이 남는가?</p>
+  <details><summary>답 보기</summary>
+    <p>처음 두 path는 AB를 지나지 않으므로 남은 양은 3이다. 세 번째 path가 AB를 지나므로 1을 빼면 AB=2가 남고, BA=2도 그대로다. 두 arc의 흐름은 $2(A\to B\to A)$의 circulation을 이룬다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-2">
+  <p class="box-label">2 · 정수 조건을 붙인 비용</p>
+  <p><a href="#fractional-cost">두 상품의 예</a>에서 추가한 $s_1\to t_1$ 직접 arc의 단위 비용을 8로 바꾸면 LP의 최소 비용과 integer flow의 최소 비용은 각각 얼마가 될까? 둘 다 하한과 그 비용을 얻는 계획을 말해 보자.</p>
+  <details><summary>답 보기</summary>
+    <p>직접 arc의 양을 $z$라고 하면 비용은 $8z+2(1-z)+2=4+6z$ 이상이다. 실수로 나누어 보내는 계획에서 $z=0$이고 네 굵은 arc를 각각 1 사용하여 비용 4를 달성한다. Integer 흐름에서는 직접 arc를 반드시 1만큼 써야 한다. 이에 대한 하한은 10이고 상품 1을 직접, 상품 2를 ac에 보내면 10을 달성한다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-3">
+  <p class="box-label">3 · 배율과 TU</p>
+  <p><a href="#gain-integrality">원료 전환의 예</a>에서 T의 제품 수요를 2 대신 3으로 바꿔 보자. 흐름은 무엇인가? Matrix에 $-3$이라는 값이 그대로 있는데도 integer 가능해를 얻을 수 있는가?</p>
+  <details><summary>답 보기</summary>
+    <p>$3q+(1-q)=3$이므로 $q=1$이다. SH, HT에 각각 1, ST에 0을 보내면 된다. TU를 위반한 matrix에서도 특정 integer 우변에서는 integer 해가 나올 수 있다. TU는 모든 integer 우변을 위한 보장과 관계된 성질이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-4">
+  <p class="box-label">4 · 한 바퀴의 배율</p>
+  <p><a href="#gain-cycles">세 통화의 예</a>에서 C에서 A로 돌아오는 비율을 $3/5$에서 $1/2$로 바꾸면 A에서 10단위를 보낸 뒤 그곳에 얼마가 다시 도착하는가? 이 cycle에서 balance가 0이 되는지 확인하자.</p>
+  <details><summary>답 보기</summary>
+    <p>전체 배율은 $(3/2)(4/3)(1/2)=1$이므로 A에 10이 돌아온다. B에서는 15가 들어와 15를, C에서는 20이 들어와 20을 내보낸다. A에서도 출입이 모두 10이라 세 node의 balance가 모두 0이다.</p>
+  </details>
+</div>
+
+<!-- BODY:END -->
+
+</article>
+</main>
+</body>
+</html>
