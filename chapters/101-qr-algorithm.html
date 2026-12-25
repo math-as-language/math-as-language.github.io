@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QR algorithm: 모든 eigenvalue를 한꺼번에 구하기 · 수학이라는 언어</title>
+<meta name="book:kind" content="chapter">
+<meta name="book:status" content="review">
+<meta name="book:part" content="linear-algebra">
+<meta name="book:order" content="677">
+<meta name="book:summary" content="power iteration은 수렴 조건이 맞을 때 절댓값이 가장 큰 eigenvalue와 그 eigenvector의 방향 하나를 찾는다. characteristic polynomial의 root를 구하지 않고 모든 eigenvalue를 믿을 만하게 구할 수 있는가?">
+<link rel="stylesheet" href="../assets/css/book.css">
+<script src="../assets/js/book.js"></script>
+<meta name="description" content="power iteration은 수렴 조건이 맞을 때 절댓값이 가장 큰 eigenvalue와 그 eigenvector의 방향 하나를 찾는다. characteristic polynomial의 root를 구하지 않고 모든 eigenvalue를 믿을 만하게 구할 수 있는가?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/101-qr-algorithm.html">
+<link rel="alternate" hreflang="ko" href="https://math-as-language.github.io/chapters/101-qr-algorithm.html">
+<link rel="alternate" hreflang="en" href="https://math-as-language.github.io/en/chapters/101-qr-algorithm.html">
+<link rel="alternate" hreflang="x-default" href="https://math-as-language.github.io/chapters/101-qr-algorithm.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="수학이라는 언어">
+<meta property="og:title" content="QR algorithm: 모든 eigenvalue를 한꺼번에 구하기">
+<meta property="og:description" content="power iteration은 수렴 조건이 맞을 때 절댓값이 가장 큰 eigenvalue와 그 eigenvector의 방향 하나를 찾는다. characteristic polynomial의 root를 구하지 않고 모든 eigenvalue를 믿을 만하게 구할 수 있는가?">
+<meta property="og:url" content="https://math-as-language.github.io/chapters/101-qr-algorithm.html">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="수학이라는 언어: 중학교에서 대학원까지, 책 읽듯이 천천히 탐험하는 수학">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<meta name="search-data" content="data/search.json">
+</head>
+<body>
+<main class="page">
+<article class="chapter">
+
+<header class="chapter-head">
+  <h1>QR algorithm: 모든 eigenvalue를 한꺼번에 구하기</h1>
+  <p class="lead">power iteration은 수렴 조건이 맞을 때 절댓값이 가장 큰 eigenvalue와 그 eigenvector의 방향 하나를 찾는다. characteristic polynomial의 root를 구하지 않고 모든 eigenvalue를 믿을 만하게 구할 수 있는가?</p>
+</header>
+
+<!-- BODY:START -->
+<h2 id="problem">쉽게 읽을 수 있던 숫자도 다항식으로 바꾸면 어려워진다</h2>
+
+<p><a href="088-eigenvalues.html#eigenvectors">Eigenvalue(고윳값)</a>를 처음 만났을 때 matrix(행렬) $A$가 vector(벡터) $x\ne0$을 같은 직선 위로 보내는 식 $Ax=\lambda x$에서 배율 $\lambda$를 찾았다. <a href="088-eigenvalues.html#characteristic-polynomial">Characteristic polynomial(특성다항식)</a> $p_A(t)=\det(tI-A)$를 만들고 그 root(근)를 구하면 모든 $\lambda$를 얻을 수 있다. 크기가 $20\times20$인 matrix라면 20차 polynomial의 root를 구하는 문제가 된다.</p>
+
+<p>이 방법이 컴퓨터에서도 믿을 만한지 알아보기 위해 답을 이미 아는 matrix를 준비하자. $D=\operatorname{diag}(1,2,\ldots,20)$은 diagonal matrix(대각행렬)다. Eigenvalue는 1부터 20까지의 정수 스무 개다. 이 matrix의 characteristic polynomial은 다음과 같다.</p>
+
+$$
+p(t)=\prod_{j=1}^{20}(t-j)
+=t^{20}-210t^{19}+\cdots+20!.
+$$
+
+<p>곱을 펼칠 때 $t^{19}$에는 스무 인수에서 각각 한 번씩 $-j$를 택한 항이 모인다. 그래서 그 coefficient(계수)는 $-(1+2+\cdots+20)=-210$이다. 이 다항식은 <b>Wilkinson polynomial(윌킨슨 다항식)</b>로 알려져 있다. Wilkinson은 1959년에 조건이 나쁜 다항식의 근 계산을 연구한 <a href="https://doi.org/10.1007/BF01386381">논문</a>을 발표했다.</p>
+
+<div class="box attempt" id="attempt-polynomial">
+  <p class="box-label">시도 · polynomial의 coefficient를 저장한 뒤 근을 구한다</p>
+  <p>이 장에서 작은 실험을 하나 설계해 보자. 다른 모든 coefficient는 정확히 저장하고 $t^{19}$의 coefficient $-210$에서 아주 작은 양 $\delta$만 빼자. 어떤 $\delta$라면 $20.5$가 새 polynomial $q(t)=p(t)-\delta t^{19}$의 root가 될까?</p>
+  <p>$q(20.5)=0$이 되도록 식을 정리하면 우리가 원하는 변화량을 직접 구할 수 있다.</p>
+  $$\delta=\frac{p(20.5)}{20.5^{19}}
+  \approx3.6391\times10^{-8}.$$
+  <p>이 값은 $210$의 약 $1.73\times10^{-10}$에 불과하다. 그런데 $q$의 정확한 root 중 하나는 $20.5$이므로 원래의 어느 root와도 적어도 $0.5$만큼 떨어져 있다.</p>
+  <p class="verdict"><b>막힌 곳.</b> Polynomial의 coefficient가 미세하게 달라졌을 때 root는 크게 달라질 수 있다. <a href="099-numerical-methods.html#conditioning">Conditioning(입력의 변화에 대한 민감도)</a>의 문제다. 원래 diagonal matrix의 eigenvalue를 곧바로 읽을 수 있었는데 coefficient를 중간에 계산하면서 훨씬 민감한 문제를 만들었다.</p>
+</div>
+
+<p class="question">Characteristic polynomial의 coefficient 대신 matrix 자체를 다듬으면서 모든 eigenvalue를 드러낼 방법이 있을까?</p>
+
+<h2 id="gershgorin">각 행이 eigenvalue의 자리를 알려 준다</h2>
+
+<p>Diagonal matrix의 성분은 이미 eigenvalue다. 대각선 밖의 성분이 조금 있는 matrix도 diagonal에 놓인 값이 eigenvalue와 가까울까? <a href="090-symmetric-matrices.html#orthogonal-diagonalization">symmetric matrix의 대각화 예제</a>에서 대각 성분에 1을 더해 얻는 다음 matrix를 앞으로 계속 사용하자.</p>
+
+$$A=\begin{pmatrix}9&amp;2\\2&amp;6\end{pmatrix}.$$
+
+<p>첫 행에서는 $9$가 중심이고 나머지 성분의 절댓값을 합치면 2이다. 둘째 행에서는 중심이 $6$이고 나머지 성분의 절댓값 합은 2이다. 이 두 중심 주위에 반지름 2인 원판을 그려 볼 수 있다. Matrix가 $n\times n$이라면 이런 원판을 $n$개 얻는다.</p>
+
+<div class="box definition" id="def-gershgorin-disk">
+  <p class="box-label">정의 · Gershgorin disk</p>
+  <p>Square matrix(정사각행렬) $A=(a_{ij})$의 $i$번째 <b>Gershgorin disk(게르시고린 원판)</b>는 Complex plane(복소평면)에서 대각 성분 $a_{ii}$를 중심으로 하고 같은 행의 나머지 성분들의 절댓값 합을 반지름으로 하는 닫힌 원판이다.</p>
+  $$r_i=\sum_{j\ne i}|a_{ij}|,$$
+  $$D_i=\{z\in\mathbb C:|z-a_{ii}|\le r_i\}.$$
+  <p>$r_i=0$이면 중심점 하나로 이루어진 원판이다.</p>
+</div>
+
+<div class="box theorem" id="thm-gershgorin">
+  <p class="box-label">정리 · Gershgorin circle theorem</p>
+  <p>실수 또는 복소수 square matrix $A$의 모든 복소수 eigenvalue(고윳값)는 이 원판들의 합집합에 들어 있다. 또한 $k$개 원판의 합집합이 나머지 원판들과 서로소(disjoint)라면 그 합집합에는 정확히 $k$개의 eigenvalue가 들어 있다. Algebraic multiplicity(대수적 중복도)에 따라 개수를 센다.</p>
+</div>
+
+<p>이 정리를 <b>Gershgorin circle theorem(게르시고린 원판 정리)</b>이라 한다. $Ax=\lambda x$의 $i$번째 식에서 대각 부분을 떼어 내면 그 행의 중심에서 $\lambda$까지의 거리를 구할 수 있다. 가장 큰 성분을 지닌 $x_i$를 택하는 것이 증명의 생각이다.</p>
+
+<details class="box proof" id="proof-gershgorin">
+  <summary>증명 · 모든 eigenvalue가 어떤 원판에 들어가는 이유</summary>
+  <ol>
+    <li><p>Eigenvalue $\lambda$의 eigenvector(고유벡터) $x\ne0$에서 절댓값이 가장 큰 성분 $x_i$를 택한다. 그러면 $|x_i|&gt;0$이고 모든 $j$에 대해 $|x_j|\le|x_i|$다.</p></li>
+    <li><p>$Ax=\lambda x$의 $i$번째 성분에 대한 식을 정리한다.</p>
+      $$\lambda x_i=a_{ii}x_i+\sum_{j\ne i}a_{ij}x_j.$$
+      <p>$a_{ii}x_i$를 왼쪽으로 옮기고 양변의 절댓값을 비교한다.</p>
+      $$\begin{aligned}
+      |\lambda-a_{ii}|\,|x_i|
+      &amp;\le\sum_{j\ne i}|a_{ij}||x_j|\\
+      &amp;\le |x_i|\sum_{j\ne i}|a_{ij}|.
+      \end{aligned}$$
+    </li>
+    <li><p>양수 $|x_i|$로 나누면 $|\lambda-a_{ii}|\le r_i$가 나온다. 바로 $\lambda\in D_i$라는 말이다. 어느 성분이 가장 큰지는 eigenvector마다 달라질 수 있으므로 원판 전체의 합집합을 취한다.</p></li>
+  </ol>
+</details>
+
+<details class="box proof" id="proof-disjoint-disks">
+  <summary>증명 · 분리된 원판의 개수만큼 eigenvalue가 들어가는 이유</summary>
+  <ol>
+    <li><p>$D=\operatorname{diag}(a_{11},\ldots,a_{nn})$라 쓰고 $D+t(A-D)$를 생각한다($0\le t\le1$). 이 matrix에서 원판의 중심은 고정되고 반지름은 $t r_i$이다. 모든 eigenvalue는 항상 처음 $A$에서 구한 원판들의 합집합에 있다.</p></li>
+    <li><p>$t=0$일 때는 diagonal matrix이므로 분리된 $k$개 원판에는 그 원판들의 중심인 eigenvalue $k$개가 들어간다. $k=n$이면 전체 개수가 이미 정해져 있으므로 끝이다. 그 밖에는 이 원판들의 합집합을 첫째 집합, 나머지 원판들의 합집합을 둘째 집합으로 놓자. 각 집합은 닫혀 있고 유계이다. 서로 다른 집합에 속한 원판 두 개 사이의 거리는 모두 양수이고 그런 원판 쌍은 유한개이므로, 두 집합 사이의 거리도 양수이다. $t$를 0에서 1까지 변화시켜도 모든 eigenvalue가 두 집합 안에 머문다.</p></li>
+    <li><p>첫째 집합에 속한 근의 개수를 $N(t)$라고 하자. 만약 $t$의 아무리 가까운 곳에서도 개수가 달라질 수 있다면, $t_m\to t$이면서 $N(t_m)=c\ne N(t)$인 수열을 택할 수 있다. 가능한 개수는 정수 $0,\ldots,n$으로 유한하기 때문이다. 각 $t_m$에서 <a href="089-diagonalizability.html#count-eigenvalues">characteristic polynomial의 $n$개 근</a>을 중복도까지 포함해 나열하되 첫째 집합에 속하는 $c$개의 근부터 적는다.</p>
+      <p>근마다 실수부와 허수부를 읽으면 유계인 실수 수열이 $2n$개 생긴다. <a href="205-completeness.html#thm-bolzano-weierstrass">Bolzano–Weierstrass theorem</a>에 따르면 유계인 실수 수열에는 수렴하는 부분수열이 있다. 첫째 성분의 부분수열을 고르고 그 안에서 둘째 성분의 부분수열을 고르는 일을 $2n$번 하면 모든 근이 동시에 수렴하는 공통 부분수열을 얻는다.</p>
+      <p>일차인수들의 곱을 취해 극한을 비교하면 이 근들의 극한 목록은 정확히 $t$에서의 근 목록이다. Polynomial의 coefficient가 $t$에 연속이기 때문이다. 첫 $c$개 근의 극한은 닫힌 첫째 집합에, 나머지 근들의 극한은 닫힌 둘째 집합에 속한다. 두 집합은 서로 떨어져 있으므로 $N(t)=c$가 되어 가정과 모순이다. 따라서 $N(t)$는 모든 $t$ 근처에서 일정한 정수값을 가지며 연속이다. 연결된 구간 $[0,1]$에서 연속인 정숫값 함수는 중간값 정리에 의해 일정하다. 그러므로 $N(1)=N(0)=k$이다.</p></li>
+  </ol>
+</details>
+
+<p><a href="#attempt-polynomial">처음의 diagonal matrix $D$</a>에서도 이 정리로 입력에 작은 오차가 있을 때의 eigenvalue를 생각해 볼 수 있다. $D$에 matrix $E=(e_{ij})$를 더하되 각 행에서 $\sum_j|e_{ij}|\le0.1$이라고 하자. 새 eigenvalue $\lambda$는 어떤 행 $i$의 원판에 들어가므로 삼각부등식으로</p>
+
+$$\begin{aligned}
+|\lambda-i|
+&amp;\le|\lambda-(i+e_{ii})|+|e_{ii}|\\
+&amp;\le\sum_j|e_{ij}|\le0.1.
+\end{aligned}$$
+
+<p>즉 $D$의 eigenvalue였던 정수들 중 하나에서 거리 0.1 안에 들어 있어야 한다. Polynomial의 coefficient를 조금 바꿔서 얻었던 20.5는 원래 matrix를 이 정도만큼 바꾸어서는 얻을 수 없었다. Coefficient를 중간에 구하는 과정의 작은 오차가 eigenvalue의 큰 오차로 나타날 수 있다는 뜻이다.</p>
+
+<p>우리의 $A$는 <a href="090-symmetric-matrices.html#spectral-theorem">symmetric matrix(대칭행렬)</a>이므로 eigenvalue가 모두 실수다. 복소평면에서 두 원판과 실수축이 만나는 부분은 $[7,11]$, $[4,8]$이다. 따라서 두 eigenvalue가 놓일 곳은 이미 $[4,11]$로 좁혀졌다. 원판이 겹쳐 있으니 각 행에 하나씩 eigenvalue를 배정할 수 있는지는 더 확인해야 한다.</p>
+
+<div class="box try" id="try-overlap">
+  <p class="box-label">직접 해 보기</p>
+  <p>$B=\begin{pmatrix}0&amp;4\\1&amp;0\end{pmatrix}$의 두 원판은 중심이 0이고 반지름이 각각 4, 1이다. $Bx=\lambda x$의 두 식을 이용하여 두 eigenvalue를 찾고 어느 원판에 들어가는지 확인해 보자.</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>$4x_2=\lambda x_1$, $x_1=\lambda x_2$이므로 $x\ne0$에서 $x_2\ne0$이다. 첫 식에 둘째 식을 넣으면 $\lambda^2=4$여서 $\lambda=2,-2$를 얻는다. 반지름 4인 원판에 두 값이 모두 있고 반지름 1인 원판은 비어 있다. 원판이 겹치는 경우에는 <a href="#thm-gershgorin">정리</a>의 첫 번째 포함 관계를 이용한다.</p>
+  </details>
+</div>
+
+<h2 id="givens">성분 하나를 없애면서 길이를 지킨다</h2>
+
+<p>이제 대칭인 우리의 $A$에서 목표가 분명해졌다. Eigenvalue가 그대로인 symmetric matrix들 중 대각선 밖의 성분이 작아지는 것을 찾아내면 원판의 반지름을 줄여 eigenvalue의 자리를 더 정확하게 읽을 수 있다. 일반 matrix에서도 삼각형에 가까운 형태를 목표로 할 수 있다. Upper triangular matrix(위 삼각행렬) $T$까지 만들 수 있다면 $\det(tI-T)$가 대각 성분 $t-t_{ii}$의 곱이므로 eigenvalue를 $T$의 대각선에서 모두 읽을 수 있다.</p>
+
+<p><a href="099-numerical-methods.html#householder">Householder transformation</a>으로 column(열)의 아래쪽 성분을 0으로 만들었던 일을 기억하자. 이번에는 그때 소개한 반사와 같이 길이를 보존하면서, 두 좌표만 돌려서 원하는 성분 하나를 없애 보자.</p>
+
+<p>$a,b$가 두 좌표의 값이고 $r=\sqrt{a^2+b^2}&gt;0$이라 하자. 두 성분으로 된 vector를 같은 길이의 $(r,0)^T$로 회전하려면 $c=a/r$, $s=b/r$로 두면 된다.</p>
+
+<div class="box definition" id="def-givens">
+  <p class="box-label">정의 · Givens rotation</p>
+  <p><b>Givens rotation(기븐스 회전)</b>은 두 좌표 방향이 만드는 평면에서 회전하고 나머지 좌표들은 고정하는 orthogonal transformation(직교변환)이다. 이 장에서는 두 좌표에 작용하는 matrix를 다음 부호로 정한다.</p>
+  $$G=\begin{pmatrix}c&amp;s\\-s&amp;c\end{pmatrix},
+  \qquad c^2+s^2=1.$$
+  <p>각도를 직접 구하지 않고 위의 $c,s$를 택하여 계산하자.</p>
+  $$G\binom{a}{b}
+  =\binom{(a^2+b^2)/r}{(-ba+ab)/r}
+  =\binom{r}{0}.$$
+  <p>$a=b=0$이면 회전하지 않아도 된다($G=I$). Dot product(내적)를 계산하면 $G^TG=I$이고, 따라서 vector의 길이가 유지된다.</p>
+</div>
+
+<p>우리의 matrix $A$의 첫 column $a=(9,2)^T$에 이 회전을 적용한다. $r=\sqrt{85}$이므로 $c=9/\sqrt{85}$, $s=2/\sqrt{85}$를 쓴다.</p>
+
+<figure id="fig-givens">
+  <svg class="plot" viewBox="0 0 348 204" width="348" height="204" role="img" aria-label="동일한 원점에서 출발한 vector a=(9,2)와 Ga=(제곱근 85,0)은 길이가 같다. a의 끝점에서 Ga의 끝점까지 시계 방향의 원호가 표시되어 있다.">
+    <defs>
+      <marker id="qr-givens-arrow" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--accent)"/></marker>
+      <marker id="qr-givens-warm" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--warm)"/></marker>
+    </defs>
+    <path class="axis" d="M20 160 H328 M43 20 V188" fill="none"/>
+    <path class="line muted dashed" d="M277 108 V160 M43 108 H277" fill="none"/>
+    <path class="line accent" d="M43 160 L277 108" marker-end="url(#qr-givens-arrow)" fill="none"/>
+    <path class="line warm" d="M43 160 L282.708 160" marker-end="url(#qr-givens-warm)" fill="none"/>
+    <path class="line muted" d="M277 108 A239.708 239.708 0 0 1 282.708 160" fill="none"/>
+    <path class="line muted" d="M281.9 150 L282.708 160 L288.2 152.5" fill="none"/>
+    <circle class="dot accent" cx="277" cy="108" r="3.5"/>
+    <circle class="dot warm" cx="282.708" cy="160" r="3.5"/>
+    <text class="tick" x="36" y="177" text-anchor="end">0</text>
+    <text class="tick" x="36" y="112" text-anchor="end">2</text>
+    <text class="label accent" x="275" y="94" text-anchor="middle">a = (9,2)</text>
+    <text class="label muted" x="298" y="132">회전</text>
+    <text class="label warm" x="259" y="189" text-anchor="middle">Ga = (√85,0)</text>
+    <text class="label" x="332" y="155">x₁</text>
+    <text class="label" x="50" y="21">x₂</text>
+  </svg>
+  <figcaption><b>두 번째 성분이 사라지는 회전.</b> 두 화살표의 길이는 $\sqrt{85}$로 같으며 회전 후 화살표는 첫 좌표축 위로 이동한다.</figcaption>
+</figure>
+
+<p>이 $G$를 $A$의 왼쪽에 곱하면 두 열에 똑같은 회전이 적용된다.</p>
+
+$$
+G=\frac1{\sqrt{85}}\begin{pmatrix}9&amp;2\\-2&amp;9\end{pmatrix},
+$$
+$$
+GA=\frac1{\sqrt{85}}\begin{pmatrix}85&amp;30\\0&amp;50\end{pmatrix}
+=R_0.
+$$
+
+<p>따라서 $Q_0=G^T$로 두면 $A=Q_0R_0$이다. <a href="083-orthonormal-bases.html#qr">QR factorization(QR 분해)</a>을 새 방법으로 계산한 것이다. 일반 square matrix에서도 첫째 열부터 오른쪽으로 나아가며 각 열의 가장 아래 성분부터 위로 하나씩 제거할 수 있다. 제거할 성분과 그 바로 위 성분이 있는 두 행에 회전을 적용한다. 각 회전은 두 행의 수들만 바꾸며, 앞 열의 그 두 위치는 이미 0이므로 앞서 만든 0도 유지된다. 이렇게 upper triangular matrix를 얻는다.</p>
+
+<p>적용한 회전을 순서대로 $G_1,\ldots,G_m$이라 쓰면 삼각행렬 $R$과 누적된 orthogonal matrix $Q$는</p>
+
+$$R=G_m\cdots G_1A,$$
+$$Q=G_1^T\cdots G_m^T.$$
+
+<p>각 회전의 inverse는 transpose이므로 $A=QR$이다. 가역인 $A$에서 $R$의 음수인 대각 성분을 양수로 만들려면 해당 행과 $Q$의 대응하는 열의 부호를 함께 바꾸면 된다.</p>
+
+<h2 id="qr-iteration">분해한 인수를 거꾸로 곱해 본다</h2>
+
+<p>$R_0$는 이미 삼각형이므로 그 대각 성분 $\sqrt{85}$, $50/\sqrt{85}$를 읽을 수 있다. 그런데 이 두 수의 합은 $135/\sqrt{85}\approx14.64$이다. $A$의 <a href="089-diagonalizability.html#trace">trace(대각합)</a>가 15라서 원래 두 eigenvalue의 합은 15여야 한다. 왼쪽에서 회전했을 때 eigenvalue도 바뀌었다.</p>
+
+<p><a href="081-change-of-basis.html#similarity">같은 map을 새로운 basis(기저)로 표현하는 방법</a>을 떠올리자. Orthogonal matrix(직교행렬) $Q_0$의 열을 새 orthonormal basis(정규직교기저)로 고른다. 새 좌표를 옛 좌표로 바꾸려고 입력에 $Q_0$를 곱하고, $A$를 적용한 결과를 다시 새 좌표로 읽으려고 $Q_0^T$를 곱하면 된다. 처음의 QR을 사용하면 이 두 방향의 변경을 아주 간단히 합칠 수 있다.</p>
+
+$$
+Q_0^TAQ_0
+=Q_0^T(Q_0R_0)Q_0
+=R_0Q_0.
+$$
+
+<p>분해한 $Q_0,R_0$를 거꾸로 곱하는 일은 그 matrix를 직교하는 새 좌표에서 읽는 일이다. 그리고 <a href="081-change-of-basis.html#similarity">similar matrices(닮은 행렬)</a>의 eigenvalue는 모두 같다. 이를 여러 번 반복해 보자.</p>
+
+<div class="box key" id="key-qr">
+  <p class="box-label">핵심 생각</p>
+  <p>Matrix의 eigenvalue를 간직한 채로 그 표현을 단순하게 만들 수 있다. QR로 분해하고 거꾸로 곱할 때마다 같은 map을 직교 좌표의 다른 방향에서 읽는다.</p>
+</div>
+
+<div class="box definition" id="def-qr-algorithm">
+  <p class="box-label">정의 · QR algorithm</p>
+  <p>실수 square matrix $A_0=A$에서 시작하여 다음 두 계산을 반복하는 것이 <b>QR algorithm(QR 알고리즘)</b>의 기본형이다.</p>
+  <ol>
+    <li>$A_k=Q_kR_k$로 분해한다. 여기서 $Q_k$는 square orthogonal matrix이고 $R_k$는 upper triangular matrix다.</li>
+    <li>두 인수의 순서를 바꾸어 $A_{k+1}=R_kQ_k$를 만든다.</li>
+  </ol>
+  <p>각 $A_{k+1}=Q_k^TA_kQ_k$는 $A$와 같은 characteristic polynomial을 가져 eigenvalue와 그 중복도를 보존한다. 일반적인 QR은 singular matrix에서도 가능하다. 가역인 경우에는 $R_k$의 대각 성분을 양수로 맞추어 분해할 수 있다.</p>
+</div>
+
+<p>이 계산을 앞의 $A$에 한 번 적용하면 다음 matrix를 얻는다.</p>
+
+$$
+\begin{aligned}
+A_1
+&amp;=\frac1{85}\begin{pmatrix}85&amp;30\\0&amp;50\end{pmatrix}
+  \begin{pmatrix}9&amp;-2\\2&amp;9\end{pmatrix}\\
+&amp;=\frac1{17}\begin{pmatrix}165&amp;20\\20&amp;90\end{pmatrix}.
+\end{aligned}
+$$
+
+<p>대각선 밖의 2였던 성분이 $20/17\approx1.17647$이 되었다. $A_1$ 역시 symmetric이다. 실제로 $(Q_0^TAQ_0)^T=Q_0^TA^TQ_0=Q_0^TAQ_0$이다. 다음 표는 같은 일을 반복한 결과다. $R_k$의 대각 성분을 양수로 고르는 방식으로 계산했다. 대각 성분을 첫째, 둘째 순서로 적었으며 표시한 값은 반올림했다.</p>
+
+<div class="table-wrap" id="table-qr">
+  <table>
+    <thead><tr><th scope="col">반복 $k$</th><th scope="col">대각 성분<br>(첫째, 둘째)</th><th scope="col">비대각<br>성분 크기</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">0</th><td>(9, 6)</td><td>2</td></tr>
+      <tr><th scope="row">1</th><td>(9.705882,<br>5.294118)</td><td>1.176471</td></tr>
+      <tr><th scope="row">2</th><td>(9.923077,<br>5.076923)</td><td>0.615385</td></tr>
+      <tr><th scope="row">4</th><td>(9.995122,<br>5.004878)</td><td>0.156098</td></tr>
+      <tr><th scope="row">8</th><td>(9.999981,<br>5.000019)</td><td>0.009766</td></tr>
+      <tr><th scope="row">12</th><td>(10.000000,<br>5.000000)</td><td>0.000610</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<p>대각 성분은 각각 10과 5에 접근한다. 원래 matrix에 넣어 실제로 $A(2,1)^T=10(2,1)^T$, $A(-1,2)^T=5(-1,2)^T$인 것을 확인할 수 있다. 이 두 독립인 eigenvector가 두 방향을 모두 채운다. 우리가 구한 두 근사값은 실제로 두 eigenvalue였다.</p>
+
+<figure id="fig-disks">
+  <svg class="plot" viewBox="0 0 348 306" width="348" height="306" role="img" aria-label="원래 A의 게르시고린 원판은 중심 6과 9, 반지름 2로 서로 겹친다. 한 번 QR 후 중심은 90/17과 165/17이고 반지름은 20/17인 서로 떨어진 원판이 된다. 두 그림에서 정확한 eigenvalue 5와 10은 같은 위치에 있다.">
+    <text class="label" x="174" y="17" text-anchor="middle">A₀</text>
+    <circle class="fill-warm" cx="124" cy="86" r="56"/>
+    <circle class="fill-accent" cx="208" cy="86" r="56"/>
+    <path class="axis" d="M28 86 H326 M68 82 V90 M96 82 V90 M124 82 V90 M152 82 V90 M180 82 V90 M208 82 V90 M236 82 V90 M264 82 V90 M292 82 V90" fill="none"/>
+    <path class="line warm" d="M124 81 V91" fill="none"/>
+    <path class="line accent" d="M208 81 V91" fill="none"/>
+    <circle class="dot curve" cx="96" cy="86" r="4.5"/>
+    <circle class="dot curve" cx="236" cy="86" r="4.5"/>
+    <text class="tick" x="96" y="105" text-anchor="middle">5</text>
+    <text class="tick" x="124" y="105" text-anchor="middle">6</text>
+    <text class="tick" x="208" y="105" text-anchor="middle">9</text>
+    <text class="tick" x="236" y="105" text-anchor="middle">10</text>
+    <text class="label warm" x="112" y="52" text-anchor="middle">r₂ = 2</text>
+    <text class="label accent" x="220" y="52" text-anchor="middle">r₁ = 2</text>
+    <text class="label muted" x="325" y="76" text-anchor="end">Re z</text>
+    <path class="grid" d="M96 143 V200 M236 143 V200" stroke-dasharray="3 4" fill="none"/>
+    <text class="label" x="174" y="165" text-anchor="middle">A₁</text>
+    <circle class="fill-warm" cx="104.2353" cy="220" r="32.9412"/>
+    <circle class="fill-accent" cx="227.7647" cy="220" r="32.9412"/>
+    <path class="axis" d="M28 220 H326 M68 216 V224 M96 216 V224 M124 216 V224 M152 216 V224 M180 216 V224 M208 216 V224 M236 216 V224 M264 216 V224 M292 216 V224" fill="none"/>
+    <path class="line warm" d="M104.2353 215 V225" fill="none"/>
+    <path class="line accent" d="M227.7647 215 V225" fill="none"/>
+    <circle class="dot curve" cx="96" cy="220" r="4.5"/>
+    <circle class="dot curve" cx="236" cy="220" r="4.5"/>
+    <text class="tick" x="96" y="238" text-anchor="middle">5</text>
+    <text class="tick" x="236" y="238" text-anchor="middle">10</text>
+    <text class="label warm" x="104.2353" y="181" text-anchor="middle">90/17</text>
+    <text class="label accent" x="227.7647" y="181" text-anchor="middle">165/17</text>
+    <text class="label muted" x="325" y="210" text-anchor="end">Re z</text>
+    <text class="label muted" x="166" y="272" text-anchor="middle">두 반지름 20/17</text>
+    <circle class="dot curve" cx="104" cy="290" r="4.5"/>
+    <text class="label" x="116" y="295">eigenvalue</text>
+  </svg>
+  <figcaption><b>Eigenvalue를 간직하며 원판을 줄인다.</b> 두 장면의 축척은 같다. 한 번 QR을 반복한 뒤에는 원판이 분리되므로 <a href="#thm-gershgorin">Gershgorin 정리</a>에 의해 각각에 정확히 하나의 eigenvalue가 있다. 색이 있는 짧은 세로 표시는 각 원판의 중심이며 채워진 점은 실제 eigenvalue 5와 10이다.</figcaption>
+</figure>
+
+<aside class="margin-note">
+  <p>QR iteration은 J. G. F. Francis와 V. N. Kublanovskaya의 1961년 논문에서 같은 시기에 발전했다. <a href="https://doi.org/10.1093/comjnl/4.3.265">Francis의 논문</a>은 이전 LR iteration의 수치 안정성 문제를 해결하려고 unitary transformation을 택했다. 계산량을 줄이기 위해 처음에 matrix를 거의 삼각꼴로 만드는 전처리도 다루었다. 1962년의 <a href="https://www.math.unipd.it/~alvise/AN/LETTURE/francis_qr2.pdf">후속 논문</a>에서 실제 컴퓨터 계산과 shift 전략을 다루었다. <a href="https://www.mathnet.ru/eng/zvmmf8025">Kublanovskaya의 1961년 논문</a>도 전 eigenvalue 문제를 다루었다.</p>
+</aside>
+
+<h2 id="why">한 방향을 먼저 찾고, 직교하는 방향들을 함께 찾는다</h2>
+
+<p>계산 결과가 이렇게 바뀌는 까닭은 이미 배운 <a href="088-eigenvalues.html#power-iteration">power iteration(거듭제곱법)</a>에서 알 수 있다. 한 번의 좌표 변경 $Q_k$를 할 때마다 원래 basis에서 지금의 좌표로 가는 길을 기억할 수 있도록, 그때의 변경을 곱해 쌓아 두자.</p>
+
+$$P_0=I,\qquad P_{k+1}=P_kQ_k.$$
+
+<p>그러면 $P_k$의 열은 $k$번 QR을 반복한 뒤의 basis 방향을 원래 좌표로 나타낸 vector들이다. 이 matrix도 orthogonal이다. 한 단계씩 식을 대입하면</p>
+
+$$A_k=P_k^TAP_k.$$
+
+<p>첫 column과 둘째 column이 바뀌는 과정을 원래 좌표에서 보고 싶다. 위 식의 왼쪽에 $P_k$를 곱한 뒤 $A_k=Q_kR_k$를 넣으면</p>
+
+$$AP_k=P_kA_k=P_{k+1}R_k.$$
+
+<p>이 식은 현재 basis의 모든 vector에 $A$를 곱하는 일과, 그 결과로 새로운 직교 방향들을 만들고 계수를 $R_k$에 모으는 일이 같다는 뜻이다. $R_k$는 upper triangular이므로 첫 column에는 첫 성분만 남는다. $P_k$의 첫 열을 $p_1^{(k)}$라고 하면 식의 첫 column은</p>
+
+$$A p_1^{(k)}=r_{11}^{(k)}p_1^{(k+1)}.$$
+
+<p>$p_1^{(k+1)}$의 길이가 1이고 $r_{11}^{(k)}$를 양수로 골랐다면, 이 식이 바로 power iteration이다. 그 뒤의 방향들은 <a href="083-orthonormal-bases.html#gram-schmidt">Gram–Schmidt process(그램–슈미트 과정)</a>에서처럼 이미 찾은 방향에 직교하도록 다시 정한다. 여러 방향을 매번 직교하게 만들면 절댓값이 가장 큰 eigenvalue의 방향이 모든 vector에서 지배적이 되어 다른 방향의 정보가 반올림으로 사라지는 일을 줄일 수 있다.</p>
+
+<figure id="fig-bases">
+  <svg class="plot" viewBox="0 0 348 217" width="348" height="217" role="img" aria-label="왼쪽은 처음 표준기저, 오른쪽은 QR을 두 번 수행한 뒤 첫 방향 (17,6)/제곱근 325와 이에 직교하는 방향이다. 두 그림에서 점선은 변하지 않는 실제 eigenvector의 직선을 나타낸다. 오른쪽 basis가 점선에 가까워졌다.">
+    <text class="label" x="86" y="18" text-anchor="middle">반복 0회</text>
+    <text class="label" x="262" y="18" text-anchor="middle">반복 2회</text>
+    <circle cx="86" cy="96" r="58" fill="none" stroke="var(--rule)" stroke-width="1"/>
+    <circle cx="262" cy="96" r="58" fill="none" stroke="var(--rule)" stroke-width="1"/>
+    <path class="line muted dashed" d="M34.123 121.938 L137.877 70.062 M111.938 147.877 L60.062 44.123 M210.123 121.938 L313.877 70.062 M287.938 147.877 L236.062 44.123" fill="none"/>
+    <path class="line accent" d="M28 96 H144 M86 38 V154" fill="none"/>
+    <path class="line accent" d="M207.307 115.303 L316.693 76.697 M281.303 150.693 L242.697 41.307" fill="none"/>
+    <circle class="dot accent" cx="144" cy="96" r="3.5"/><circle class="dot accent" cx="86" cy="38" r="3.5"/>
+    <circle class="dot accent" cx="316.693" cy="76.697" r="3.5"/><circle class="dot accent" cx="242.697" cy="41.307" r="3.5"/>
+    <path class="line accent" d="M36 181 H65" fill="none"/>
+    <text class="label" x="75" y="186">지금의 basis 방향</text>
+    <path class="line muted dashed" d="M36 202 H65" fill="none"/>
+    <text class="label" x="75" y="207">원래 matrix의 eigenvector 방향</text>
+  </svg>
+  <figcaption><b>고정된 두 eigenvector 방향에 다가가는 basis.</b> 첫 방향은 power iteration으로 결정되고 둘째는 첫 방향에 직교한다. 두 번 뒤의 첫 방향은 $A^2(1,0)^T=(85,30)^T$를 길이 1로 맞춘 것이다. 점선은 원래부터 있던 두 eigenvector의 방향이다.</figcaption>
+</figure>
+
+<p>우리의 예제에서 길이 1인 두 eigenvector를 $u_1=(2,1)^T/\sqrt5$, $u_2=(-1,2)^T/\sqrt5$라고 하자. 처음 첫째 방향 $(1,0)^T$에는 $u_1$의 성분 $2/\sqrt5$와 $u_2$의 성분 $-1/\sqrt5$가 들어 있다. 한 번 $A$를 곱할 때마다 이 두 성분은 각각 10배, 5배가 된다. 정규화는 두 성분을 같은 수로 나누므로 두 번째 성분과 첫 번째 성분의 비가 매번 절반이 된다. 따라서 첫 basis vector가 $u_1$로 접근하고, 직각인 두 번째 방향은 $u_2$의 직선에 접근한다.</p>
+
+<details class="box proof" id="proof-example-convergence">
+  <summary>증명 · 예제의 반복에서 두 대각 성분이 수렴하는 이유</summary>
+  <ol>
+    <li><p>$t_k=2^{-(k+1)}$라고 두자. 첫 방향의 두 성분의 비가 $-t_k$이므로 길이 1인 첫 방향은 $p_1^{(k)}=(u_1-t_ku_2)/\sqrt{1+t_k^2}$다. $A_k$의 determinant는 $A$의 determinant와 같아 양수이고 $R_k$의 대각 성분을 양수로 정했으므로 각 $Q_k$의 determinant도 양수 1이다. 따라서 누적 basis의 둘째 방향은 $p_2^{(k)}=(t_ku_1+u_2)/\sqrt{1+t_k^2}$이다.</p></li>
+    <li><p>$A_k=P_k^TAP_k$의 $(i,j)$ 성분은 $(p_i^{(k)})^T A p_j^{(k)}$이다. $Au_j=\lambda_j u_j$, $u_1^Tu_2=0$, $u_j^Tu_j=1$을 대입하면</p>
+      $$A_k=\frac1{1+t_k^2}
+      \begin{pmatrix}
+      10+5t_k^2&amp;5t_k\\
+      5t_k&amp;5+10t_k^2
+      \end{pmatrix}.$$
+      <p>$t_k$는 0으로 수렴한다. 따라서 두 비대각 성분은 0으로, 두 대각 성분은 각각 10과 5로 수렴한다.</p></li>
+  </ol>
+</details>
+
+<p>차원이 클 때에도 같은 생각으로 첫째 방향, 처음 두 방향이 만드는 공간, 처음 세 방향이 만드는 공간을 차례로 찾을 수 있다. 어떤 조건에서 이 설명을 일반화할 수 있는지 살펴보자.</p>
+
+<details class="box proof" id="proof-qr-convergence">
+  <summary>증명 · 실수 symmetric matrix에서 unshifted QR이 수렴하는 충분조건</summary>
+  <p>가역인 symmetric $n\times n$ matrix $A$의 eigenvalue들이 $|\lambda_1|&gt;|\lambda_2|&gt;\cdots&gt;|\lambda_n|&gt;0$을 만족한다고 하자. $u_i$는 각각에 대응하는 orthonormal eigenvector다. $U=(u_1\,\cdots\,u_n)$이고 $U^T$의 왼쪽 위 $j\times j$ 부분행렬이 모든 $j=1,\ldots,n$에서 invertible이라면, $A_k$는 $\operatorname{diag}(\lambda_1,\ldots,\lambda_n)$으로 수렴한다. 여기서 $R_k$의 대각은 양수로 정한다.</p>
+  <ol>
+    <li><p><b>누적 basis의 처음 $j$개 열이 만드는 공간.</b> $AP_k=P_{k+1}R_k$에서 같은 식을 반복해서 대입하면 $A^k=P_k R_{k-1}\cdots R_0$이다. 오른쪽의 $R$들의 곱은 가역인 upper triangular matrix다. 그 처음 $j$개 열에는 위쪽 $j$개의 행에만 성분이 있고, 그 왼쪽 위 $j\times j$ 부분도 가역이다. 그러므로 $A^k$와 $P_k$의 처음 $j$개 columns가 span하는 공간이 같다.</p></li>
+    <li><p><b>공간에 남는 방향.</b> $j&lt;n$에서 $E_j=(e_1\,\cdots\,e_j)$를 처음 $j$개의 표준기저 vector를 담은 matrix라 하자. 이 열들을 eigenbasis의 좌표로 읽어 $U^TE_j=\binom{C_j}{D_j}$로 나눈다. $C_j$는 첫 $j$개의 행을 담은 가역인 $j\times j$ matrix다. $\Lambda_1,\Lambda_2$를 각각 $\lambda_1,\ldots,\lambda_j$와 그 뒤의 eigenvalue들을 담은 diagonal matrix라 하면</p>
+      $$A^k E_j=U\binom{\Lambda_1^k C_j}{\Lambda_2^kD_j}.$$
+      <p>이 matrix에 오른쪽에서 $C_j^{-1}\Lambda_1^{-k}$를 곱해도 columns의 span은 같고 다음 모양이 된다.</p>
+      $$U\binom{I_j}{\Lambda_2^kD_jC_j^{-1}\Lambda_1^{-k}}.$$
+      <p>아래 block의 각 성분에는 $(\lambda_\ell/\lambda_i)^k$ ($\ell&gt;j$, $i\le j$)라는 배율이 들어 있다. 그 절댓값이 모두 0으로 수렴한다. 이 공간의 단위 vector를 eigenbasis 좌표로 읽으면 $\binom{I_j}{\Lambda_2^kD_jC_j^{-1}\Lambda_1^{-k}}v$와 같다. 위쪽 성분 $v$의 길이가 1 이하이고 아래 block은 0에 접근하므로 뒤의 $n-j$개 성분도 0에 가까워진다. 처음 $j$개 방향 $u_1,\ldots,u_j$가 만드는 공간에 접근한 것이다.</p></li>
+    <li><p><b>개별 방향의 수렴.</b> $j=1$에서 $p_1^{(k)}$의 방향이 $u_1$에 접근한다. $j=2$에서 $p_2^{(k)}$는 $u_1,u_2$의 span에 접근하며 $p_1^{(k)}$와 항상 직교하므로 $u_2$ 방향에 접근한다. 같은 논리를 차례로 $j=n$까지 적용하면 각 $p_j^{(k)}$가 $u_j$의 직선에 접근함을 얻는다. 부호가 번갈아 바뀌어도 $(p_i^{(k)})^T A p_j^{(k)}$의 대각 성분은 $\lambda_j$, 나머지는 0으로 접근한다.</p></li>
+  </ol>
+</details>
+
+<h3 id="convergence-limits">모든 반복이 저절로 수렴하지는 않는다</h3>
+
+<p>서로 다른 두 eigenvalue라도 절댓값이 같은 경우를 생각해 보자.</p>
+
+$$
+B=\begin{pmatrix}0&amp;2\\2&amp;0\end{pmatrix}
+=\underbrace{\begin{pmatrix}0&amp;1\\1&amp;0\end{pmatrix}}_Q
+ \underbrace{\begin{pmatrix}2&amp;0\\0&amp;2\end{pmatrix}}_R.
+$$
+
+<p>두 eigenvalue는 2와 $-2$다. $R=2I$이므로 $RQ=B$가 되어 다음 단계의 matrix가 원래와 같다. 반복을 아무리 해도 비대각 성분 2가 남는다. 앞의 수렴 설명에서 서로 다른 절댓값을 요구한 까닭이다.</p>
+
+<p>일반적인 real matrix에서는 복소수의 eigenvalue가 나올 수도 있다. 이를테면 $90^\circ$ 회전 matrix의 eigenvalue는 $i,-i$이며 real upper triangular matrix의 eigenvalue는 대각에 놓인 실수다. <a href="095-hermitian-and-unitary-matrices.html#schur">Schur decomposition</a>에 따라 복소수 범위의 QR(이때 unitary $Q$와 conjugate transpose $Q^*$를 쓰며 $Q^*Q=I$이다)에서는 triangular form을 목표로 한다. 실수 계산에서는 대각선에 $1\times1$ 또는 $2\times2$ block을 두고 그 block들 아래의 모든 성분이 0인 <b>real Schur form(실수 슈어형)</b>을 목표로 삼는다. 이 모양을 upper block triangular matrix라 한다. 복소수의 켤레 eigenvalue 한 쌍은 한 $2\times2$ block의 두 eigenvalue로 읽는다. $A_k$가 Schur form에 도달했을 때 누적 basis $P_k$의 columns를 Schur vector(슈어 벡터)라고 한다. 특히 symmetric matrix에서는 대각화에 도달하면 그 열들이 eigenvector가 된다.</p>
+
+<h2 id="inverse-iteration">가까운 eigenvalue의 방향을 키우는 방법</h2>
+
+<p>어떤 방법으로든 eigenvalue 하나의 위치를 어림했다고 하자. 그 eigenvalue에 대응하는 eigenvector만 빠르게 얻을 수 있을까? 수렴 조건이 맞을 때 앞에서 사용한 power iteration은 절댓값이 가장 큰 eigenvalue의 방향을 지배적으로 만들었다. 원하는 eigenvalue가 다른 것보다 훨씬 큰 절댓값을 갖도록 바꿀 방법을 생각해 보자.</p>
+
+<p>우선 scalar(스칼라) $\mu$를 골라 모든 대각 성분에서 빼면 eigenvalue도 모두 $\mu$만큼 이동한다. 이런 이동에 쓰는 수 $\mu$를 <b>shift(이동)</b>라고 한다. $Au=\lambda u$에서</p>
+
+$$(A-\mu I)u=(\lambda-\mu)u.$$
+
+<p>$\mu$가 eigenvalue와 다르면 $A-\mu I$는 invertible이다. 양변에 그 inverse(역행렬)를 곱해서 정리하면</p>
+
+$$(A-\mu I)^{-1}u=\frac1{\lambda-\mu}u.$$
+
+<p>Eigenvector의 방향은 그대로다. 이제 $\mu$에 가까운 eigenvalue일수록 $|\lambda-\mu|$가 작고 그 역수의 절댓값은 크다. 가장 가까운 eigenvalue의 방향을 power iteration으로 찾을 수 있겠다.</p>
+
+<figure id="fig-inverse-shift">
+  <svg class="plot" viewBox="0 0 348 190" width="348" height="190" role="img" aria-label="위 수직선에는 eigenvalue 5와 10, shift 6이 있다. 아래 수직선에는 이동 후 역수로 바뀐 5의 값 −1, 10의 값 1/4, 그리고 원점 0이 표시되어 있다. 6에 가까운 5는 절댓값이 더 큰 −1로 이동한다.">
+    <defs>
+      <marker id="qr-inverse-warm" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--warm)"/></marker>
+      <marker id="qr-inverse-accent" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--accent)"/></marker>
+    </defs>
+    <text class="label" x="174" y="19" text-anchor="middle">A의 eigenvalue</text>
+    <path class="axis" d="M22 63 H326 M52 58 V68 M102 58 V68 M302 58 V68" fill="none"/>
+    <circle class="dot warm" cx="52" cy="63" r="4.5"/>
+    <circle class="dot accent" cx="302" cy="63" r="4.5"/>
+    <path class="line muted" d="M102 54 V72" fill="none"/>
+    <text class="label warm" x="52" y="49" text-anchor="middle">5</text>
+    <text class="label" x="102" y="49" text-anchor="middle">μ = 6</text>
+    <text class="label accent" x="302" y="49" text-anchor="middle">10</text>
+    <path class="line warm" d="M52 70 L70 132" marker-end="url(#qr-inverse-warm)" fill="none"/>
+    <path class="line accent" d="M302 70 L220 132" marker-end="url(#qr-inverse-accent)" fill="none"/>
+    <path class="axis" d="M22 140 H326 M70 135 V145 M190 135 V145 M220 135 V145" fill="none"/>
+    <circle class="dot warm" cx="70" cy="140" r="4.5"/>
+    <circle class="dot accent" cx="220" cy="140" r="4.5"/>
+    <text class="label warm" x="70" y="159" text-anchor="middle">−1</text>
+    <text class="tick" x="190" y="159" text-anchor="middle">0</text>
+    <text class="label accent" x="220" y="159" text-anchor="middle">1/4</text>
+    <text class="label" x="174" y="184" text-anchor="middle">1/(λ − μ)</text>
+  </svg>
+  <figcaption><b>가까운 값을 먼 방향으로 보낸다.</b> 각 수직선은 다른 축척이다. $\mu=6$에 더 가까운 $\lambda=5$의 역수 $1/(5-6)=-1$은 $1/(10-6)=1/4$보다 절댓값이 크다.</figcaption>
+</figure>
+
+<div class="box definition" id="def-inverse-iteration">
+  <p class="box-label">정의 · inverse iteration</p>
+  <p>실수 square matrix $A$와 eigenvalue가 아닌 실수 shift $\mu$를 정한다. 이때 $A-\mu I$는 가역이다. $(A-\mu I)^{-1}$에 power iteration을 적용하는 방법을 <b>inverse iteration(역반복법)</b> 또는 shifted inverse power method라 한다. 실제 계산은 0이 아닌 실수 vector를 길이 1로 맞춘 $x_0$에서 시작하여 아래의 system of equations(연립방정식)를 풀고 길이를 맞추는 방식으로 진행한다. 이 방법으로 inverse matrix를 직접 구하는 계산을 피할 수 있다.</p>
+  $$\begin{aligned}
+  (A-\mu I)y_{k+1}&amp;=x_k,\\
+  x_{k+1}&amp;=\frac{y_{k+1}}{\|y_{k+1}\|_2}.
+  \end{aligned}$$
+  <p>하나의 단위 eigenvector 방향에 접근하면 그 eigenvalue를 추정할 수 있다. 특히 실수 symmetric $A$에서는 길이 1인 $x_k$의 <a href="090-symmetric-matrices.html#rayleigh-quotient">Rayleigh quotient(레일리 몫)</a> $\hat\lambda_k=x_k^TAx_k$를 추정값으로 쓴다.</p>
+</div>
+
+<p>어떤 조건에서 이 방법이 작동하는지 살펴보자. $A$가 real symmetric이고 shift $\mu$에 홀로 가장 가까운 eigenvalue $\lambda_*$의 중복도가 1이라 하자. 초기 vector에 해당 방향의 성분이 0이 아니라고 가정한다. Orthogonal eigenbasis에서 처음 vector를 $x_0=\sum_j c_j u_j$로 쓰면 정규화하기 전의 $k$번 곱은 다음과 같다.</p>
+
+$$(A-\mu I)^{-k}x_0=\sum_j\frac{c_j}{(\lambda_j-\mu)^k}u_j.$$
+
+<p>정규화는 모든 성분을 같은 수로 나누는 일이다. 따라서 다른 성분을 목표 성분으로 나눈 비에서 초기값에 곱해지는 배율의 절댓값은</p>
+
+$$\left|\frac{\lambda_*-\mu}{\lambda_j-\mu}\right|^k\quad(\lambda_j\ne\lambda_*).$$
+
+<p>분모의 절댓값이 모두 분자의 절댓값보다 크므로 매번 곱해지는 비의 절댓값은 1보다 작다. 목표 방향의 성분에 대한 나머지 방향의 성분 비가 반복할수록 0으로 간다. 수렴 속도는 목표 eigenvalue와 shift 사이의 거리를 다른 eigenvalue들의 거리와 비교한 비로 결정된다. 그 비가 작을수록 더 빠르게 접근한다. $\lambda_*-\mu$가 음수이면 vector의 부호는 반복마다 바뀔 수 있다. 우리가 찾는 것은 eigenvector가 놓인 직선이다. 일반 diagonalizable matrix에서도 eigenbasis에 따라 성분을 나타내면 같은 비율의 계산을 할 수 있다(복소 eigenvalue가 있으면 복소수 연산을 사용할 수 있다).</p>
+
+<p>앞서 다룬 $A$의 작은 eigenvalue가 둘째 대각 성분 6 근처라고 어림해 $\mu=6$으로 고르자. $x_0=(0,1)^T$에서 첫 번째 반복을 해 보자.</p>
+
+$$
+\begin{pmatrix}3&amp;2\\2&amp;0\end{pmatrix}y_1
+=\binom{0}{1}.
+$$
+
+<p>둘째 식으로부터 $y_1$의 첫 성분은 $1/2$이다. 첫째 식에 대입해 둘째 성분이 $-3/4$임을 얻는다. 따라서 길이를 1로 맞춘 vector는 다음과 같다.</p>
+
+$$x_1=\frac1{\sqrt{13}}\binom{2}{-3}.$$
+
+<p>Rayleigh quotient를 계산한다.</p>
+
+$$\begin{aligned}
+\hat\lambda_1&amp;=\frac{(2,-3)A(2,-3)^T}{13}\\
+&amp;=\frac{66}{13}\approx5.076923.
+\end{aligned}$$
+
+<div class="box try" id="try-second-inverse">
+  <p class="box-label">직접 해 보기 · 같은 shift로 두 번째 반복</p>
+  <p>첫 번째 반복의 결과 $x_1$을 이번에는 우변에 넣는다. 다음 system을 풀어 $y_2$를 얻고 단위 vector $x_2$와 Rayleigh quotient를 구해 보자.</p>
+  $$
+  \begin{pmatrix}3&amp;2\\2&amp;0\end{pmatrix}y_2
+  =\frac1{\sqrt{13}}\binom{2}{-3}.
+  $$
+  <details>
+    <summary>답 보기</summary>
+    <p>둘째 식에서 첫 성분이 $-3/(2\sqrt{13})$이고, 이를 첫째 식에 넣으면 둘째 성분이 $13/(4\sqrt{13})$이다. 공통 양의 배율을 밖으로 꺼내어 쓰고 길이를 1로 맞춘다.</p>
+    $$y_2=\frac1{4\sqrt{13}}\binom{-6}{13},$$
+    $$x_2=\frac1{\sqrt{205}}\binom{-6}{13}.$$
+    <p>첫 번째 반복과 같은 방식으로 Rayleigh quotient를 계산한다.</p>
+    $$\begin{aligned}
+    \hat\lambda_2&amp;=\frac{(-6,13)A(-6,13)^T}{205}\\
+    &amp;=\frac{1026}{205}\approx5.004878.
+    \end{aligned}$$
+  </details>
+</div>
+
+<p>두 번째 반복의 추정값은 약 $5.004878$이다. 어림했던 6보다 정확한 eigenvalue 5에 훨씬 가까워졌다. 우리가 처음 고른 6은 5에서 1, 10에서 4만큼 떨어져 있으므로 나머지 방향의 성분을 목표 방향의 성분으로 나눈 비의 절댓값은 매번 $1/4$배가 된다.</p>
+
+<p>고정된 $\mu$에서는 $A-\mu I$를 한 번만 안정적인 <a href="099-numerical-methods.html#pivoting">LU factorization</a> 등으로 분해한 뒤 매번 우변만 바꾸어 풀 수 있다. $\mu$가 정확한 eigenvalue이면 $A-\mu I$는 singular(특이)이고 inverse iteration을 이 식대로 진행할 수 없다. 아주 가까운 $\mu$를 택하면 연립방정식의 조건이 나쁠 수 있다. 길이와 부호가 바뀌어도 방향이 잘 구해졌는지 원래 식의 residual(잔차)로 확인하는 방법을 잠시 뒤 얻을 것이다.</p>
+
+<h2 id="shifted-qr">모든 eigenvalue를 찾는 QR에도 shift를 쓰자</h2>
+
+<p>Shift로 원하는 eigenvalue의 방향을 빨리 찾았다. QR에서도 비슷한 일이 일어날까? $A_k$에 곧바로 QR을 쓰는 대신 대각 성분들에서 $\mu_k$를 뺀 다음 분해하자. 거꾸로 곱한 뒤 뺀 수를 대각에 다시 더하면 된다.</p>
+
+<div class="box definition" id="def-shifted-qr">
+  <p class="box-label">정의 · shifted QR iteration</p>
+  $$\begin{aligned}
+  A_k-\mu_k I&amp;=Q_kR_k,\\
+  A_{k+1}&amp;=R_kQ_k+\mu_k I.
+  \end{aligned}$$
+  <p>단계마다 shift $\mu_k$를 새로 고를 수 있다. 이 경우에도 eigenvalue가 유지되는지 확인하자.</p>
+  $$\begin{aligned}
+  Q_k^TA_kQ_k
+  &amp;=Q_k^T(Q_kR_k+\mu_k I)Q_k\\
+  &amp;=R_kQ_k+\mu_k I\\
+  &amp;=A_{k+1}.
+  \end{aligned}$$
+  <p>Similarity의 근거는 $Q_k^TQ_k=I$다. 그래서 $A_k-\mu_k I$가 singular일 때도 이 계산은 성립한다.</p>
+</div>
+
+<p>$A$로 돌아가 하나의 shift가 실제로 만드는 차이를 알아보자. $\mu_0=6$을 택하면</p>
+
+$$A-6I=\begin{pmatrix}3&amp;2\\2&amp;0\end{pmatrix}.$$
+
+<p>첫 column의 아래 성분을 0으로 만들 Givens rotation과 그 결과는 다음과 같다.</p>
+
+$$G=\frac1{\sqrt{13}}\begin{pmatrix}3&amp;2\\-2&amp;3\end{pmatrix},$$
+$$G(A-6I)=\frac1{\sqrt{13}}\begin{pmatrix}13&amp;6\\0&amp;-4\end{pmatrix}.$$
+
+<p>이번에는 둘째 대각 성분이 음수다. $D=\operatorname{diag}(1,-1)$을 곱해 둘째 행의 부호를 바꾸면 대각 성분이 모두 양수가 된다. 이 부호 변경도 orthogonal transformation이다. 따라서</p>
+
+$$\begin{aligned}
+R_0&amp;=DG(A-6I)\\
+&amp;=\frac1{\sqrt{13}}\begin{pmatrix}13&amp;6\\0&amp;4\end{pmatrix},
+\end{aligned}$$
+$$Q_0=G^TD=\frac1{\sqrt{13}}\begin{pmatrix}3&amp;2\\2&amp;-3\end{pmatrix}.$$
+
+<p>이번에는 $R_0Q_0$에 $6I$를 더한다.</p>
+
+$$
+A_1=\frac1{13}\begin{pmatrix}129&amp;8\\8&amp;66\end{pmatrix}.
+$$
+
+<p><a href="#table-qr">앞선 표</a>와 비교해 보면 shift 없이 두 번 반복한 결과를 이번에는 한 번 만에 얻었다. 오른쪽 아래 값이 $66/13\approx5.076923$이고 다음 shift로 이 수를 택하면 비대각 성분의 절댓값은 약 $0.009766$으로 줄어든다. Shift 없이 여덟 번 반복해서 도달했던 크기다.</p>
+
+<p>흥미롭게도 첫 단계의 $Q_0$ 마지막 열은 <a href="#inverse-iteration">inverse iteration에서 얻은 $x_1$</a>과 정확히 같다. 이유는 QR 계산에 inverse iteration이 들어 있기 때문이다.</p>
+
+<details class="box proof" id="proof-shifted-last">
+  <summary>증명 · shifted QR의 마지막 방향과 inverse iteration의 관계</summary>
+  <p>$A$가 real symmetric이고 $\mu_k$가 eigenvalue가 아니라고 하자. $P_{k+1}=P_kQ_k$, $A_k=P_k^TAP_k$를 계속 쓴다.</p>
+  <ol>
+    <li><p>$A_k-\mu_kI=Q_kR_k$의 transpose(전치)를 취하면 symmetry에 의해 $A_k-\mu_k I=R_k^TQ_k^T$다. 따라서 $(A_k-\mu_kI)Q_k=R_k^T$이다.</p></li>
+    <li><p>$R_k^T$는 lower triangular matrix다. 마지막 열에는 마지막 성분만 남으므로 표준기저 $e_n$에 대해</p>
+      $$(A_k-\mu_kI)Q_ke_n=r_{nn}^{(k)}e_n.$$
+      <p>왼쪽에 $P_k$를 곱해서 $A_k=P_k^TAP_k$를 대입하면</p>
+      $$(A-\mu_kI)P_{k+1}e_n=r_{nn}^{(k)}P_ke_n.$$
+    </li>
+    <li><p>양변에 $(A-\mu_kI)^{-1}$를 곱하면 $P_{k+1}$의 마지막 열은 이전 마지막 열에 inverse를 적용한 vector의 $r_{nn}^{(k)}$배다. 두 열은 각각 길이 1이다. 즉 길이를 맞추어 방향을 얻는 이 계산은 inverse iteration의 한 단계와 같다(부호의 차이는 있을 수 있다).</p></li>
+  </ol>
+</details>
+
+<p>그래서 $A_k$의 마지막 대각 성분은 shift의 좋은 후보가 된다. 이 값은 누적 basis의 마지막 단위 방향에서 읽은 Rayleigh quotient이기도 하다. 값이 부적절하면 수렴이 매우 느리거나 멈출 수 있다. 아래 오른쪽 $2\times2$ 주부분행렬과 나머지 부분을 연결하는 성분들이 0이면 그 작은 matrix의 두 eigenvalue도 전체의 eigenvalue다. Symmetric QR의 반복에서 이 연결 성분들이 작아졌다면 두 eigenvalue 중 하나를 shift의 후보로 삼을 수 있다. <b>Wilkinson shift(윌킨슨 이동)</b>는 이 두 eigenvalue 중 마지막 대각 성분과 가까운 값을 고르는 전략이다. 거리가 같으면 하나를 고른다. 좋은 shift는 마지막 행에서 대각 성분 왼쪽에 남은 성분들을 작게 만들어 마지막 block을 분리하는 데 필요한 반복을 줄여 준다. 일반 실수 matrix에서 복소 켤레쌍을 다룰 때는 두 shift를 한꺼번에 처리하는 방법도 있다.</p>
+
+<details id="try-exact-shift">
+  <summary>정확한 eigenvalue를 shift로 택하면</summary>
+  <p>우리의 $2\times2$ matrix에서는 아래 오른쪽 block이 $A$ 전체다. 마지막 대각 성분 6에 가까운 eigenvalue 5를 shift로 쓸 수 있다. $A-5I$의 첫 열에 Givens rotation을 적용해 얻는 QR은</p>
+  $$Q=\frac1{\sqrt5}\begin{pmatrix}2&amp;-1\\1&amp;2\end{pmatrix},$$
+  $$R=\frac1{\sqrt5}\begin{pmatrix}10&amp;5\\0&amp;0\end{pmatrix}.$$
+  <p>두 인수의 순서를 바꾸고 shift를 되돌리면</p>
+  $$RQ+5I=\begin{pmatrix}10&amp;0\\0&amp;5\end{pmatrix}.$$
+  <p>한 번의 shifted QR로 두 eigenvalue가 분리되었다. 정확한 shift에서는 $A-5I$가 singular이지만 QR factorization과 역순의 곱셈은 가능하다.</p>
+</details>
+
+<h2 id="practical">작아진 문제부터 떼어 내어 계산한다</h2>
+
+<p>어떤 QR 반복 끝에 마지막 행의 대각선 왼쪽 성분들이 0이 되었다고 하자. 남은 matrix를 아래와 같은 block 형태로 읽을 수 있다.</p>
+
+$$A_k=\begin{pmatrix}B&amp;c\\0&amp;d\end{pmatrix}.$$
+
+<p>여기서 $B$의 크기는 $(n-1)\times(n-1)$이고 $c$는 column, $d$는 scalar이다. <a href="098-block-matrices.html#block-determinant">block matrix</a>와 determinant의 성질을 이용하면</p>
+
+$$\det(tI-A_k)=(t-d)\det(tI-B).$$
+
+<p>그러므로 $d$가 eigenvalue 하나이며 나머지 eigenvalue의 계산에는 $B$만 쓰면 된다. 이처럼 작은 문제로 분리하는 절차를 <b>deflation(축소)</b>이라 한다. General real matrix에서 분리한 마지막 block이 $2\times2$라면 그 block에서 두 eigenvalue를 얻는다.</p>
+
+<p>실제 프로그램은 계산을 시작할 때부터 많은 0을 만들어 둔다. <a href="099-numerical-methods.html#householder">Householder transformation</a>을 양쪽에 적용해 similarity를 유지하며 바로 아래 대각선보다 더 아래에 있는 성분들을 0으로 만든다. 이런 upper Hessenberg form(상부 헤센베르크형)의 $4\times4$ 예를 $H$로 나타내자. 별표(*)는 0이 아닌 값을 허용하는 자리다.</p>
+
+$$
+H=\begin{pmatrix}
+*&amp;*&amp;*&amp;*\\
+*&amp;*&amp;*&amp;*\\
+0&amp;*&amp;*&amp;*\\
+0&amp;0&amp;*&amp;*
+\end{pmatrix}
+$$
+
+<p>원래 matrix가 symmetric이면 $H$도 symmetric이다. 대각선 아래의 0에 대응하는 위쪽 성분도 0이므로 주대각선 및 그 바로 위와 아래의 대각선에만 0이 아닌 성분을 허용하는 tridiagonal form(삼중대각형)이 된다(아래 $T$).</p>
+
+$$
+T=\begin{pmatrix}
+*&amp;*&amp;0&amp;0\\
+*&amp;*&amp;*&amp;0\\
+0&amp;*&amp;*&amp;*\\
+0&amp;0&amp;*&amp;*
+\end{pmatrix}.
+$$
+
+<p>이 형태처럼 0이 미리 정해진 Hessenberg matrix에서는 QR 하나를 구할 때 바로 아래 대각선의 성분만 없애면 된다. 연속한 두 행에 대한 $n-1$번의 Givens rotation을 위에서 아래로 적용하고 행렬곱의 순서를 바꿀 때 그 회전의 inverse들을 오른쪽에서 곱하면 된다. QR을 거꾸로 곱한 새 matrix도 Hessenberg form을 유지한다. 한 번의 국소 회전은 두 행 또는 두 열에만 적용되므로 성분 $O(n)$개를 바꾼다. 따라서 일반 dense matrix에서 한 QR step에 필요한 연산량 $O(n^3)$을 $O(n^2)$ 수준으로 줄인다. 이 형태를 만드는 정교한 절차는 <a href="308-eigenvalue-algorithms.html">eigenvalue algorithms</a>에서 이어진다.</p>
+
+<p>작은 성분이 실제 계산에서 정확히 0이 되는 경우는 드물다. 실용 계산에서는 matrix의 크기, rounding error(반올림 오차), 원하는 정밀도에 비해 그 성분이 충분히 작아졌을 때 0으로 놓고 deflation을 진행한다. 어떤 약속을 하면 계산 결과의 정확성을 평가할 수 있을까?</p>
+
+<h2 id="say">이제 할 수 있는 말</h2>
+
+<p>처음 질문으로 돌아와 eigenvalue를 절대오차 $0.01$ 이내에서 모두 얻고 싶다고 하자. 먼저 정확한 산술에서의 반복을 고려한다. <a href="#table-qr">표의 여덟 번째 unshifted QR 결과</a>에서 비대각 성분은 정확히 $512/52429&lt;0.01$이다. 대각 성분은 약 9.999981과 5.000019이다. 두 Gershgorin disk가 겹치지 않으므로 두 대각 성분의 각각에서 거리 $0.01$ 안에 eigenvalue가 하나씩 들어 있음을 보장할 수 있다. 이처럼 원판들의 크기를 보고 반복을 멈출 근거를 얻는다.</p>
+
+<p>실수 symmetric matrix에서는 <a href="099-numerical-methods.html#stability">backward error</a>의 뜻도 직접 읽을 수 있다. 정확한 산술로 QR을 $k$번 반복한 결과를 $A_k=\hat\Lambda+F$라고 하자. $\hat\Lambda$는 $A_k$의 diagonal 성분만 따로 모은 matrix이고, $F$는 나머지 성분을 모은 matrix다. $F$를 0으로 놓고 $\hat\Lambda$에 있는 값을 eigenvalue 근사값으로 읽으면</p>
+
+$$P_k\hat\Lambda P_k^T=A-P_kFP_k^T.$$
+
+<p>따라서 그 근사값들은 정확히 $-P_kFP_k^T$만큼 바뀐 원래 matrix의 eigenvalue다. $P_k$는 orthogonal이므로 <a href="092-singular-values.html#matrix-norm">matrix 2-norm</a>에서 $\|P_kFP_k^T\|_2=\|F\|_2$이다. 왼쪽에서 곱하면 출력의 길이가 보존되고 오른쪽에서 곱하면 단위 입력 vector들의 집합 전체가 자기 자신으로 옮겨가기 때문이다. 작은 비대각 부분의 크기를 재면 원래 문제를 얼마나 바꾸었는지 알 수 있다.</p>
+
+<p>가령 여덟 번째 반복에서 $F$는 두 비대각 성분이 모두 $512/52429$이고 대각은 0인 symmetric matrix다. 그 eigenvalue는 $512/52429$와 $-512/52429$이므로 $\|F\|_2=512/52429&lt;0.01$이다. 원하는 절대오차에서 반복을 멈출 때 버리는 부분의 크기를 이렇게 직접 계산할 수 있다.</p>
+
+<p>컴퓨터에서 QR을 수행할 때도 길이를 보존하는 변환들이 큰 장점을 지닌다. 이미 <a href="099-numerical-methods.html#householder">Householder QR</a>에서 확인했듯이 수치적으로 안정적인 orthogonal transformation과 적절한 종료 기준을 사용하면 rounding error를 작은 입력 변화로 해석할 수 있다. 정상적인 floating-point 범위에서 machine precision(기계 정밀도)에 맞는 deflation 및 종료 기준으로 끝까지 수렴한 symmetric QR eigensolver의 결과 $\hat\Lambda$에 대해</p>
+
+$$\widetilde P\hat\Lambda\widetilde P^T=A+E,$$
+
+<p>$\widetilde P$를 계산된 변환들을 나타내는 정확한 orthogonal matrix로 택할 수 있으며 다음 normwise backward error 상계가 성립한다.</p>
+
+$$\|E\|_2\le C(n)u\|A\|_2.$$
+
+<p>$u$는 <a href="099-numerical-methods.html#floating-point">unit roundoff</a>이고 $C(n)$은 차원에 따른 상수다. 이 분석을 <a href="https://www.netlib.org/lapack/lug/node90.html">LAPACK의 symmetric eigenproblem 오차 분석</a>에서 볼 수 있다.</p>
+
+<p>앞 예의 절대오차 $0.01$ 같은 기준으로 일찍 멈춘다면 여기에 버린 비대각 부분의 크기까지 고려해야 한다. 유한 정밀도의 계산에서 $\widetilde P A_k\widetilde P^T=A+E_0$라 하자. $E_0$는 이 단계까지의 누적 오차를 나타낸다. $A_k=\hat\Lambda+F$로 나누면 $\hat\Lambda$가 정확한 eigenvalue 목록인 matrix와 원래 matrix의 차이는 $E_0-\widetilde P F\widetilde P^T$이다. 그 norm은</p>
+
+$$\|E_0\|_2+\|F\|_2$$
+
+<p>이하이다. 따라서 계산 중 생긴 오차와 반복을 멈추며 버린 오차를 함께 평가한다. <a href="https://netlib.org/lapack/lug/node93.html">일반 matrix의 eigensolver</a>에서도 backward error를 평가할 수 있다.</p>
+
+<p>Eigenpair 하나를 구했다면 원래 matrix에 직접 대입할 수도 있다. 실수 단위 vector $x$와 실수 근사값 $\hat\lambda$에 대해 residual을</p>
+
+$$r=Ax-\hat\lambda x$$
+
+<p>로 정한다. $E=-rx^T$라고 두면 $Ex=-r(x^Tx)=-r$이므로 $(A+E)x=\hat\lambda x$이다. 임의의 단위 vector $v$에 대해 $\|Ev\|_2=\|r\|_2|x^Tv|\le\|r\|_2$이고 $v=x$에서 등호가 성립하므로 $\|E\|_2=\|r\|_2$이다. Residual은 이 계산 결과를 정확한 eigenpair로 만드는 matrix 섭동의 크기를 알려 준다.</p>
+
+<details class="box proof" id="proof-residual">
+  <summary>증명 · symmetric matrix의 작은 residual과 eigenvalue의 거리</summary>
+  <p>$A$가 real symmetric일 때 spectral theorem의 단위 eigenvector $u_j$를 사용하여 단위 vector $x=\sum_j c_j u_j$를 나타낸다. 이때 $\sum_j |c_j|^2=1$이다. 그러면</p>
+  $$\begin{aligned}
+  \|Ax-\hat\lambda x\|_2^2
+  &amp;=\sum_j |c_j|^2|\lambda_j-\hat\lambda|^2\\
+  &amp;\ge\min_j|\lambda_j-\hat\lambda|^2.
+  \end{aligned}$$
+  <p>따라서 실제 eigenvalue 중 적어도 하나는 $\hat\lambda$에서 $\|r\|_2$ 이내에 있다. 서로 다른 eigenvalue 사이의 간격까지 고려해야 해당 방향의 정확성을 판단할 수 있다. Eigenvalue가 모여 있을 때는 개별 eigenvector에 대한 정확성까지 한 residual로 보장하기 어렵다. 이 부등식으로 얻는 것은 eigenvalue의 절대오차 상계이므로 0에 가까운 eigenvalue의 상대오차는 클 수 있다.</p>
+</details>
+
+<p>예를 들어 <a href="#inverse-iteration">inverse iteration 예제</a>의 첫 근사 eigenpair $x_1,\hat\lambda_1$으로 계산한 $\|r\|_2$는 $8/13\approx0.6154$이고 둘째는 $32/205\approx0.1561$이다. $\hat\lambda_2$는 실제로 5에 가깝다. 원래 $A$만으로 계산한 residual도 줄고 있다. 유한 정밀도에서 구한 eigenpair의 residual은 충분한 정밀도로 평가한다. 특히 symmetric eigenvalue 문제에서 orthonormal eigenbasis 전체를 구했다면 계산된 basis의 직교성도 함께 검산한다.</p>
+
+<p>일반 matrix에서는 주어진 eigenvalue 문제의 conditioning을 따로 살펴야 한다. 예를 들어 아래 두 matrix는 왼쪽 아래 성분만 $10^{-8}$ 다르다.</p>
+
+$$
+\begin{pmatrix}0&amp;1\\0&amp;0\end{pmatrix},
+\qquad
+\begin{pmatrix}0&amp;1\\10^{-8}&amp;0\end{pmatrix}.
+$$
+
+<p>첫 matrix의 eigenvalue는 0, 0이고 둘째는 $\lambda^2=10^{-8}$을 풀어서 얻는 $\pm10^{-4}$이다. 작은 입력 변화가 훨씬 큰 eigenvalue의 변화로 나타났다. 원래 문제의 민감도도 고려해야 한다는 <a href="099-numerical-methods.html#stability">backward stability에 관한 생각</a>이 여기에도 이어진다.</p>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses">
+  <p class="box-label">이 표현으로 말하는 분야들</p>
+  <ul>
+    <li><b>진동.</b> 서로 연결된 여러 물체의 단위 질량 진동을 $x''=-Kx$인 system으로 표현한다고 하자. 변위의 방향이 $K$의 eigenvector이고 양의 eigenvalue가 $\lambda$이면 그 진동의 각주파수는 $\sqrt\lambda$이다. 여러 방향의 정상 진동을 알고 싶으면 eigenvalue와 eigenvector를 구한다. <a href="https://ocw.mit.edu/courses/8-03sc-physics-iii-vibrations-and-waves-fall-2016/resources/mit8_03scf16_lec4/">MIT 8.03SC의 정상 진동 모드 강의</a></li>
+    <li><b>제어와 동역학.</b> 어떤 상태가 매번 $x_{k+1}=Ax_k$로 바뀔 때 모든 eigenvalue의 절댓값이 1보다 작으면 모든 초기 상태에서 0으로 수렴한다. 원판 전체를 단위원 안에 넣을 수 있는지로도 이 조건을 검사할 수 있다. <a href="094-perron-frobenius.html#power-decay">Spectral radius 장</a>, <a href="https://ee263.stanford.edu/archive/eig.pdf#page=34">Stanford EE263 강의 노트</a></li>
+    <li><b>자료 분석.</b> <a href="093-principal-components.html">Principal component analysis</a>에서 symmetric covariance matrix(공분산행렬)의 eigenvalue는 각 eigenvector 방향의 variance(분산)다. 여러 방향을 찾고 설명하는 variance의 크기를 비교하기 위해 symmetric eigenvalue 문제를 풀 수 있다. <a href="https://ocw.mit.edu/courses/18-065-matrix-methods-in-data-analysis-signal-processing-and-machine-learning-spring-2018/resources/lecture-7-eckart-young-the-closest-rank-k-matrix-to-a/">MIT 18.065 Lecture 7</a></li>
+    <li><b>수치 계산 소프트웨어.</b> 선형대수 library LAPACK에서 <a href="https://netlib.org/lapack/explore-html/d9/dc6/group__hseqr.html"><code>DHSEQR</code></a>는 Hessenberg matrix의 eigenvalue와 real Schur form을 구하는 QR 계산을 수행하고, <a href="https://netlib.org/lapack/explore-html/d1/dc8/group__hsein.html"><code>DHSEIN</code></a>은 어림한 eigenvalue들에 대응하는 eigenvector들을 inverse iteration으로 구한다. Symmetric matrix 전용 계산법도 있다.</li>
+  </ul>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>아주 큰 matrix에서는 계산할 값 대부분이 0이고, 알고 싶은 eigenvalue는 몇 개뿐일 수 있다. 그런 matrix의 전체 QR factorization을 매번 구하는 데 드는 비용을 줄이려면 matrix-vector product가 닿는 작은 공간을 조사하면 된다. <a href="137-iterative-methods.html">iterative method</a>에서는 같은 사고방식으로 큰 system의 해를 찾아간다. 이때도 spectral radius와 Gershgorin 원판으로 반복의 수렴을 판단할 수 있다. Eigenvalue 몇 개를 효율적으로 찾는 Krylov subspace와 Lanczos algorithm은 <a href="308-eigenvalue-algorithms.html">eigenvalue algorithms</a>에서 발전시킨다.</p>
+
+<p>강의 영상으로 이 장의 계산 순서를 복습할 수 있다. <a href="https://ocw.mit.edu/courses/18-065-matrix-methods-in-data-analysis-signal-processing-and-machine-learning-spring-2018/resources/lecture-12-computing-eigenvalues-and-singular-values/">MIT 18.065 Lecture 12, Computing Eigenvalues and Singular Values</a>.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap">
+  <p class="box-label">이 장에서 가져갈 것</p>
+  <ul>
+    <li>Gershgorin circle theorem은 각 행의 대각 성분을 중심으로 하고 다른 성분들의 절댓값 합을 반지름으로 한 원판들 안에 모든 eigenvalue가 있음을 보장한다.</li>
+    <li>Givens rotation과 Householder transformation으로 QR factorization을 구한다. $A_k=Q_kR_k$에서 $R_kQ_k$를 만드는 일은 orthogonal similarity이므로 eigenvalue를 보존한다. 적절한 조건과 shift, deflation을 이용해 전체 eigenvalue를 읽는다.</li>
+    <li>Inverse iteration은 $(A-\mu I)^{-1}$에 power iteration을 적용하며, 실제 계산에서는 $A-\mu I$를 coefficient matrix로 하는 연립방정식을 풀고 길이를 맞춘다. Diagonalizable matrix에서 shift $\mu$가 eigenvalue와 다르고 홀로 가장 가까운 중복도 1인 eigenvalue가 있으며 초기 vector에 그 방향의 성분이 0이 아니면 대응하는 eigenvector의 방향에 접근한다.</li>
+    <li>누적 basis는 $P_k=Q_0\cdots Q_{k-1}$이다. 원래 matrix와 이 basis를 사용해 residual을 평가하고 backward error 및 eigenvalue의 민감도를 함께 살핀다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-disks">
+  <p class="box-label">1. 계산기 없이 찾을 수 있는 범위</p>
+  <p>다음 matrix의 각 Gershgorin disk를 구하자. Eigenvalue 하나를 정확히 알 수 있는가? $\lambda=13$이 가능한지도 판단하자.</p>
+  $$C=\begin{pmatrix}3&amp;-1&amp;0\\2&amp;8&amp;1\\0&amp;0&amp;12\end{pmatrix}.$$
+  <details>
+    <summary>답 보기</summary>
+    <p>중심은 3, 8, 12이며 반지름은 1, 3, 0이다. 세 원판이 서로 떨어져 각각 한 eigenvalue를 포함한다. 중심 12에 반지름 0인 원판에는 12만 있으므로 그것은 eigenvalue이다. 13은 모든 원판 밖이라 eigenvalue가 될 수 없다.</p>
+    <p>막혔다면 <a href="#gershgorin">원판을 만드는 방법</a>을 다시 읽어 보자.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-givens">
+  <p class="box-label">2. 삼각형으로 만들고 거꾸로 곱하기</p>
+  <p>$B=\begin{pmatrix}4&amp;-3\\3&amp;4\end{pmatrix}$의 첫 column을 $(5,0)^T$로 보내는 Givens rotation $G$를 고르고 QR을 한 번 적용하자. 새 matrix에서 eigenvalue를 대각 성분으로 읽을 수 있는가?</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>$c=4/5$, $s=3/5$이므로 $G=\frac15\begin{pmatrix}4&amp;3\\-3&amp;4\end{pmatrix}$이다. $R=GB=5I$, $Q=G^T$이며 $RQ=5G^T=B$가 되어 그대로다. 실제 eigenvalue는 characteristic polynomial $(t-4)^2+9=0$에서 얻는 $4\pm3i$다. 실수로 QR을 적용할 때는 이 $2\times2$ block에서 두 eigenvalue를 읽는다.</p>
+    <p><a href="#convergence-limits">unshifted QR의 수렴 한계</a>를 다시 확인할 수 있다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-inverse">
+  <p class="box-label">3. 어느 방향이 남을까</p>
+  <p>$C=\operatorname{diag}(2,5,9)$에서 $\mu=4$로 inverse iteration을 하고 싶다. 처음 vector에 세 좌표 모두 0이 아닌 값이 들어 있다면 어느 eigenvalue의 방향이 남을까? 처음 vector가 $(1,0,1)^T$를 길이 1로 맞춘 것이면 어떻게 달라질까?</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>$(C-4I)^{-1}=\operatorname{diag}(-1/2,1,1/5)$이다. 두 번째 성분이 처음부터 있으면 절댓값 1인 배율에 의해 두 번째 축 방향이 남아, 원래 eigenvalue 5를 발견한다. 처음 두 번째 성분이 0이면 모든 반복에서 0이다. 남은 배율들 중 $|-1/2|$가 더 크므로 첫 번째 축 방향이 남고 발견하는 eigenvalue는 2이다. <a href="#inverse-iteration">시작 vector의 조건</a>을 확인하자.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-error">
+  <p class="box-label">4. 컴퓨터가 멈춘 뒤 얻은 숫자의 뜻</p>
+  <p>실수 symmetric matrix $A$에 QR을 반복해 $P^TAP=\begin{pmatrix}10&amp;0.002\\0.002&amp;5\end{pmatrix}$가 되었다고 하자. $P$는 orthogonal이다. 두 대각 성분을 읽어 얻은 eigenvalue의 절대오차를 어떻게 보장할 수 있을까? $P$의 둘째 열 $x$와 근사값 5의 residual의 2-norm도 구하자.</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>두 Gershgorin disk는 각각 중심 10과 5, 반지름 0.002이며 분리되어 있다. 각 근사값의 거리 0.002 이내에 eigenvalue가 하나씩 있다. $x=Pe_2$라 쓰면 $Ax-5x=P(0.002,0)^T$이다. Orthogonal $P$가 길이를 보존하므로 residual norm은 0.002이다. <a href="#say">backward error와 residual의 연결</a>로 원래 matrix에서 답을 재확인할 수 있다.</p>
+  </details>
+</div>
+<!-- BODY:END -->
+
+</article>
+</main>
+</body>
+</html>
