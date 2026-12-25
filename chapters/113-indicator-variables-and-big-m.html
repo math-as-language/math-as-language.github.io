@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>indicator variable과 big-M: logical condition을 linear inequality로 쓰기 · 수학이라는 언어</title>
+<meta name="book:kind" content="chapter">
+<meta name="book:status" content="review">
+<meta name="book:part" content="optimization">
+<meta name="book:order" content="700">
+<meta name="book:summary" content="&#x27;공장을 열 때만 생산할 수 있다&#x27;, &#x27;둘 가운데 정확히 하나&#x27;와 같은 condition을 어떻게 linear inequality로 쓰나? 같은 condition을 쓰는 여러 방법 가운데 왜 어떤 것이 훨씬 잘 풀리나?">
+<link rel="stylesheet" href="../assets/css/book.css">
+<script src="../assets/js/book.js"></script>
+<meta name="description" content="&#x27;공장을 열 때만 생산할 수 있다&#x27;, &#x27;둘 가운데 정확히 하나&#x27;와 같은 condition을 어떻게 linear inequality로 쓰나? 같은 condition을 쓰는 여러 방법 가운데 왜 어떤 것이 훨씬 잘 풀리나?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/113-indicator-variables-and-big-m.html">
+<link rel="alternate" hreflang="ko" href="https://math-as-language.github.io/chapters/113-indicator-variables-and-big-m.html">
+<link rel="alternate" hreflang="en" href="https://math-as-language.github.io/en/chapters/113-indicator-variables-and-big-m.html">
+<link rel="alternate" hreflang="x-default" href="https://math-as-language.github.io/chapters/113-indicator-variables-and-big-m.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="수학이라는 언어">
+<meta property="og:title" content="indicator variable과 big-M: logical condition을 linear inequality로 쓰기">
+<meta property="og:description" content="&#x27;공장을 열 때만 생산할 수 있다&#x27;, &#x27;둘 가운데 정확히 하나&#x27;와 같은 condition을 어떻게 linear inequality로 쓰나? 같은 condition을 쓰는 여러 방법 가운데 왜 어떤 것이 훨씬 잘 풀리나?">
+<meta property="og:url" content="https://math-as-language.github.io/chapters/113-indicator-variables-and-big-m.html">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="수학이라는 언어: 중학교에서 대학원까지, 책 읽듯이 천천히 탐험하는 수학">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<meta name="search-data" content="data/search.json">
+</head>
+<body>
+<main class="page">
+<article class="chapter">
+
+<header class="chapter-head">
+  <h1>indicator variable과 big-M: logical condition을 linear inequality로 쓰기</h1>
+  <p class="lead">&#x27;공장을 열 때만 생산할 수 있다&#x27;, &#x27;둘 가운데 정확히 하나&#x27;와 같은 condition을 어떻게 linear inequality로 쓰나? 같은 condition을 쓰는 여러 방법 가운데 왜 어떤 것이 훨씬 잘 풀리나?</p>
+</header>
+
+<!-- BODY:START -->
+<h2 id="problem">공장을 여는 데 드는 비용</h2>
+
+<p>하루 동안 용액을 만들어 파는 작은 공장의 계획을 세우자. 용액 1 L를 만드는 데 혼합기를 5분 쓰고, 기계를 쓸 수 있는 시간은 60분이다. 만든 용액은 모두 팔린다고 하자. 판매 금액에서 재료비를 비롯한 생산량에 따른 비용을 빼면 1 L마다 5의 이익이 남는다. 금액의 단위는 천 원이다.</p>
+
+<p>생산량을 variable(변수) $x$로 두면 시간의 constraint(제약)는 $5x\le60$이다. 생산하는 양을 연속적인 real number(실수)로 정할 수 있으므로 $0\le x\le12$인 모든 양을 생산할 수 있다. 이제 가동 준비에 드는 비용을 고려하자. 공장을 여는 날에는 생산량과 관계없이 40을 지불하고, 닫으면 그 비용을 아낀다. 이런 비용을 <b>fixed charge(고정비)</b>라 부른다.</p>
+
+<p>이익을 $5x-40$이라는 linear expression(일차식)으로 쓰면 공장을 닫아 $x=0$인 날에도 이익이 $-40$이다. 닫았을 때는 비용을 아껴 이익이 0이어야 한다. 이익의 식에 공장을 열지 닫을지에 관한 결정을 담아야겠다.</p>
+
+<p class="question">생산량을 나타내던 부등식에 ‘공장이 열려 있어야 생산할 수 있다’는 말을 어떻게 담을까?</p>
+
+<h2 id="indicator">결정에도 수를 붙인다</h2>
+
+<p><a href="112-integer-programming.html#integer-model">integer programming(정수계획법)</a>에서 binary variable(이진 변수)로 기계를 들일지 여부를 쓰는 방법을 보았다. 이번에는 공장의 상태를 새로운 variable $y$로 적자.</p>
+
+$$
+\begin{array}{c|l}
+y=0 &amp; \text{닫는다}\\
+y=1 &amp; \text{연다}
+\end{array}
+$$
+
+<p>이 두 값만 허용하도록 $y\in\{0,1\}$이라고 쓰자. 그러면 fixed charge는 $40y$가 된다. 이제 이익의 objective function(목적함수)을 하나의 식으로 쓸 수 있다.</p>
+
+$$z=5x-40y.$$
+
+<div class="box definition" id="def-indicator">
+  <p class="box-label">정의 · indicator variable</p>
+  <p>선택이나 상태, 특정 조건의 적용 여부를 0과 1로 나타내는 binary variable을 <b>indicator variable(지시 변수)</b>이라 한다. 이 모형에서 $y$는 공장을 여는 선택을 나타낸다. 다른 variable과의 제약을 통해 선택의 결과로 무엇이 가능해지는지를 표현할 수 있다.</p>
+</div>
+
+<p>공장을 닫을 때 생산량도 0이 되게 해야 한다. 이 조건에 꼭 들어맞는 식을 하나 만들어 보자.</p>
+
+<div class="box attempt" id="attempt-product">
+  <p class="box-label">시도 · 두 variable을 곱하기</p>
+  $$(1-y)x=0$$
+  <p>$y=0$이면 $x=0$이어야 하고 $y=1$이면 어떤 $x$를 넣어도 이 등식이 성립한다. 생산량과 공장의 상태를 잘 연결했다.</p>
+  <p class="verdict"><b>남은 문제.</b> 왼쪽을 전개하면 $x-xy$다. $x$와 $y$라는 두 variable의 곱이 들어가므로 nonlinear(비선형) 식이 된다. <a href="112-integer-programming.html#def-integer-programming">mixed-integer linear program(MILP)</a>에서 쓰는 제약은 linear여야 한다. 같은 뜻을 linear inequality(일차부등식)로 옮길 수 있을까?</p>
+</div>
+
+<h2 id="big-m">양의 한도를 열고 닫는 데 쓴다</h2>
+
+<p>공장을 닫으면 생산량은 0까지, 열면 12까지 허용된다. 두 경우에서 생산량의 upper bound(상한)가 바뀐다. $y$도 똑같이 두 값만 가지므로 상한에 그 값을 곱해 보자.</p>
+
+$$0\le x,\qquad x\le12y.$$
+
+<ul>
+  <li>$y=0$이면 $0\le x\le0$에서 $x=0$이다.</li>
+  <li>$y=1$이면 $0\le x\le12$다. 기계를 쓸 수 있는 시간만큼 생산량을 고를 수 있다.</li>
+</ul>
+
+<figure id="fig-decisions">
+  <svg class="plot" viewBox="0 0 340 144" width="340" height="144" role="img" aria-label="x가 가로축, y가 세로축이다. y가 0인 실제 계획은 원점 한 점이고, y가 1이면 x가 0부터 12까지인 닫힌 선분 위의 계획이 가능하다.">
+    <path class="grid" fill="none" d="M50 31H290 M170 31V111 M290 31V111"/>
+    <path class="axis" fill="none" d="M50 13V111H309 M170 107V115 M290 107V115 M46 31H54"/>
+    <text class="label" x="41" y="14" text-anchor="end">y</text>
+    <text class="label" x="316" y="116">x</text>
+    <text class="tick" x="40" y="35" text-anchor="end">1</text>
+    <text class="tick" x="40" y="115" text-anchor="end">0</text>
+    <text class="tick" x="50" y="132" text-anchor="middle">0</text>
+    <text class="tick" x="170" y="132" text-anchor="middle">6</text>
+    <text class="tick" x="290" y="132" text-anchor="middle">12</text>
+    <path class="line accent" style="stroke-width:5" d="M50 31H290"/>
+    <circle class="dot accent" cx="50" cy="31" r="5"/>
+    <circle class="dot accent" cx="290" cy="31" r="5"/>
+    <circle class="dot accent" cx="50" cy="111" r="5"/>
+    <text class="label accent" x="170" y="20" text-anchor="middle">0 ≤ x ≤ 12</text>
+    <text class="label accent" x="63" y="96">x = 0</text>
+  </svg>
+  <figcaption><b>공장의 상태에 따라 달라지는 생산량의 범위.</b> 위쪽의 선분은 열린 공장, 아래쪽의 점은 닫힌 공장에서 가능한 계획이다. 각 점의 두 좌표가 생산량 $x$와 공장의 상태 $y$다.</figcaption>
+</figure>
+
+<p>상수 12에 $y$를 곱하므로 식은 linear다. 일반적으로 이미 생산량에 유효한 upper bound $U$가 있다면 어떤 상수 $M\ge U$를 이용해 $x\le My$라고 적을 수 있다. $x\ge0$과 물리적 한도 $x\le U$도 유지해야 한다. $y=0$이면 $x=0$이고, $y=1$이면 새 제약 $x\le M$이 원래 허용되던 생산량을 줄이지 않는다.</p>
+
+<div class="box definition" id="def-big-m">
+  <p class="box-label">정의 · big-M formulation</p>
+  <p>Indicator variable의 값에 따라 linear constraint의 적용 여부를 조절하도록 충분한 크기의 상수 $M$을 사용하는 모형을 <b>big-M formulation</b>이라 한다. $x\le My$는 그 한 예다. $M$은 모형의 제약이 허용하는 한도로부터 미리 정하는 constant(상수)다.</p>
+</div>
+
+<div class="box try" id="try-small-m">
+  <p class="box-label">직접 해 보기</p>
+  <p>공장의 물리적 상한은 12 L다. $x\le12$를 유지하면서 $x\le10y$를 사용하면 어떻게 될까? $x\le60y$를 사용한다면?</p>
+  <details><summary>답 보기</summary>
+    <p>$M=10$이면 열린 공장에서도 $x\le10$이어야 한다. 예를 들어 $x=12$, $y=1$이던 실제 계획을 잃는다. $M=60$이면 $y=1$에서 $x\le60$이므로 원래의 $x\le12$가 생산량을 제한한다. $y=0$일 때는 여전히 $x=0$이다. $M=60$으로 써도 실제 가능한 두 종류의 계획은 모두 표현된다.</p>
+  </details>
+</div>
+
+<p>이제 공장의 전체 모형을 다음과 같이 쓴다. 원래의 시간 한도를 $x\le12$로 정리하고, 여기에 개설 여부와 생산량을 연결하는 제약을 더했다.</p>
+
+$$
+\begin{aligned}
+\text{maximize }\quad &amp; z=5x-40y\\
+\text{subject to }\quad &amp; 0\le x\le12,\\
+&amp;x\le My,\\
+&amp;y\in\{0,1\}.
+\end{aligned}
+$$
+
+<p>$M\ge12$일 때 닫는 계획의 이익은 0이고, 여는 계획 중 가장 좋은 것은 $x=12$에서의 $5\cdot12-40=20$이다. 따라서 가장 좋은 실제 계획은 $(x,y)=(12,1)$, 최적값은 $z^*=20$이다. 이제 $M$을 12로 정한 모형과 60으로 정한 모형을 컴퓨터에 주면 계산이 어떻게 달라지는지 살펴보자.</p>
+
+<h2 id="relaxation-strength">같은 답을 주는 부등식의 힘이 다르다</h2>
+
+<p><a href="112-integer-programming.html#relaxation">linear programming relaxation(선형계획 완화, LP relaxation)</a>에서는 integer(정수) 조건을 풀어 준다. 공장이 열렸는지 결정하던 $y\in\{0,1\}$은 계산 속에서 $0\le y\le1$로 바뀐다. 이때 두 가지 $M$의 차이가 나타난다.</p>
+
+<div class="box try" id="try-large-m">
+  <p class="box-label">직접 해 보기</p>
+  <p>LP relaxation에서 $x=12$ L로 정해 보자. $M=12$를 쓰면 $x\le My$에 의해 $y$는 얼마여야 할까? $M=60$일 때 가장 작은 $y$는 얼마인가? 각 경우의 이익 $5x-40y$를 구해 보자.</p>
+  <details><summary>힌트 보기</summary><p>$12\le My$를 $y\ge12/M$으로 바꾼다. 준비 비용 $40y$가 작을수록 이익은 커진다.</p></details>
+  <details><summary>답 보기</summary>
+    <p>$M=12$이면 $y\ge1$이고 $y\le1$이므로 $y=1$이다. 이익은 20이다. $M=60$이면 $y\ge1/5$이므로 $y=1/5$로 둘 수 있다. 이익은 $60-40\cdot(1/5)=52$다. 준비 비용이 계산 속에서 8로 줄었다.</p>
+  </details>
+</div>
+
+<p>이제 $M=12$와 $M=60$에서 각각 LP의 최적값을 구해 보자. 어떤 생산량 $x$를 골랐을 때 $y$를 줄이면 이익이 커진다. $y$의 하한은 $x/M$이므로 어떤 LP 가능 계획도 다음보다 큰 이익을 낼 수 없다.</p>
+
+$$
+\begin{aligned}
+z&amp;=5x-40y\\
+&amp;\le5x-40\frac{x}{M}\\
+&amp;=\left(5-\frac{40}{M}\right)x.
+\end{aligned}
+$$
+
+<p>$M\ge12$이면 마지막 식의 $x$에 붙은 계수는 양수다. 따라서 $x$를 가능한 최대값 12까지 늘리면 오른쪽이 가장 커진다. 동시에 $y=12/M$으로 두면 등호가 성립하며 $0\le y\le1$도 만족한다. 그러므로 LP의 최적값은</p>
+
+$$z_{\mathrm{LP}}=60-\frac{480}{M}$$
+
+<p>이다. 몇 가지 값을 넣어 비교해 보자. $z^*$는 모두 20이다.</p>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>$M$</th><th>LP $(x,y)$</th><th>LP 상한 $z_{\mathrm{LP}}$</th></tr></thead>
+  <tbody>
+    <tr><td>12</td><td>$(12,1)$</td><td>20</td></tr>
+    <tr><td>24</td><td>$(12,1/2)$</td><td>40</td></tr>
+    <tr><td>60</td><td>$(12,1/5)$</td><td>52</td></tr>
+  </tbody>
+</table></div>
+
+<p>부등식의 영역을 그리면 왜 이런 차이가 생기는지 보인다. $x\le My$를 $y\ge x/M$으로 쓰면 그 경계선은 원점을 지나고 slope(기울기)가 $1/M$이다. $M$을 늘리면 경계선이 아래쪽으로 내려가므로 그 위의 feasible region(가능 영역)이 넓어진다.</p>
+
+<figure id="fig-relaxation">
+  <svg class="plot" viewBox="0 0 340 232" width="340" height="232" role="img" aria-label="가로축 x 0에서 12, 세로축 y 0에서 1의 LP 영역. M이 12일 때 y가 x 나누기 12 이상인 삼각형, M이 60일 때 y가 x 나누기 60 이상인 사다리꼴이다. 굵은 상단 선분과 원점은 두 모형의 실제 가능 계획이다. 두 LP 최적점은 P=(12,1)과 Q=(12,1/5)이다.">
+    <path class="grid" fill="none" d="M52 40H292 M52 168H292 M172 40V200 M292 40V200"/>
+    <polygon class="fill-accent" points="52,200 52,40 292,40"/>
+    <polygon class="fill-warm" points="52,200 292,40 292,168"/>
+    <path class="axis" fill="none" d="M52 24V200H313 M172 196V204 M292 196V204 M48 40H56 M48 168H56"/>
+    <path class="line accent" d="M52 200L292 40"/>
+    <path class="line warm dashed" d="M52 200L292 168"/>
+    <path class="line curve" style="stroke-width:5" d="M52 40H292"/>
+    <circle class="dot curve" cx="52" cy="200" r="5"/>
+    <circle class="dot curve" cx="52" cy="40" r="5"/>
+    <circle class="dot accent" cx="292" cy="40" r="5"/>
+    <circle class="dot warm" cx="292" cy="168" r="5"/>
+    <text class="label" x="41" y="26" text-anchor="end">y</text>
+    <text class="label" x="319" y="205">x</text>
+    <text class="tick" x="44" y="44" text-anchor="end">1</text>
+    <text class="tick" x="44" y="172" text-anchor="end">1/5</text>
+    <text class="tick" x="44" y="204" text-anchor="end">0</text>
+    <text class="tick" x="52" y="221" text-anchor="middle">0</text>
+    <text class="tick" x="172" y="221" text-anchor="middle">6</text>
+    <text class="tick" x="292" y="221" text-anchor="middle">12</text>
+    <text class="label accent" x="129" y="95" text-anchor="middle">M = 12</text>
+    <text class="label warm" x="220" y="143" text-anchor="middle">M = 60</text>
+    <text class="label accent" x="301" y="37">P</text>
+    <text class="label warm" x="301" y="165">Q</text>
+  </svg>
+  <figcaption><b>실제 가능한 계획은 같고, LP 영역이 달라진다.</b> $M=12$이면 실선 위쪽의 청록색 삼각형, $M=60$이면 점선 위쪽의 주황색 부분까지 LP에 포함된다. 굵은 상단 선분과 원점은 두 모형에 공통인 실제 가능 계획이다. 각각의 LP optimum은 $P=(12,1)$과 $Q=(12,1/5)$다.</figcaption>
+</figure>
+
+<p>그림의 $Q$에서 생산량 12 L를 전부 얻으면서 fixed charge는 일부만 낸다. 이는 LP relaxation의 계산 가능한 점이다. 실제 결정에서 $y$는 0 또는 1이어야 하므로 $Q$는 공장을 운영하는 실제 계획으로 선택할 수 없다. $M$이 커질수록 LP가 허용하는 이익의 상한은 60에 가까워진다. 원래 최적값은 20이다.</p>
+
+<p>이 현상을 앞 장의 <a href="112-integer-programming.html#bounds">목적값의 상한</a>으로 이해해 보자. 두 모형의 나머지 제약과 objective가 같고 $M_1$, $M_2$ 모두 유효하며 $M_1\le M_2$라고 하자. LP에서 $y\ge0$이므로</p>
+
+$$M_1y\le M_2y.$$
+
+<p>$x\le M_1y$를 만족하는 모든 점은 $x\le M_2y$도 만족한다. 실제 가능 계획의 모임을 $S$라 하고 두 LP의 가능 영역을 각각 $P_1$, $P_2$라 부르면</p>
+
+$$S\subseteq P_1\subseteq P_2$$
+
+<p>다. 따라서 이 세 문제의 유한한 최적값이 모두 존재할 때 최대화에서는</p>
+
+$$z^*\le z_{\mathrm{LP},1}\le z_{\mathrm{LP},2},$$
+
+<p>최소화에서는</p>
+
+$$z_{\mathrm{LP},2}\le z_{\mathrm{LP},1}\le z^*$$
+
+<p>가 성립한다. 더 좁은 LP 영역 $P_1$이 원래 최적값에 더 가까운 bound를 줄 수 있다. 이런 의미에서 그 formulation의 relaxation이 강하다고 말한다.</p>
+
+<div class="box key" id="key-strength">
+  <p class="box-label">핵심 생각</p>
+  <p>모형의 부등식은 실제 가능한 결정들을 표현한다. 그 부등식들은 LP relaxation에서 계산에 쓰일 점들도 정한다. 같은 실제 문제를 표현하는 여러 방법 가운데 유효한 가장 작은 $M$을 찾으면 LP의 가능 영역을 줄일 수 있다.</p>
+</div>
+
+<h3 id="search">계산할 가지도 달라진다</h3>
+
+<p><a href="112-integer-programming.html#algorithm">branch and bound(분지한정법)</a>에서는 LP의 최적값으로 아직 찾아볼 만한 후보가 남아 있는지 판단했다. 처음 주어진 모형의 LP를 그대로 푸는 탐색을 생각해 보자.</p>
+
+<p>$M=12$이면 처음 LP optimum인 $(12,1)$이 원래 정수 조건을 만족한다. 첫 LP 계산만으로 이익 20이 실제 최적값임을 증명했다.</p>
+
+<p>$M=60$이면 이익 20의 실제 계획을 이미 찾아도 LP의 상한은 52다. 앞 장의 <a href="112-integer-programming.html#gap">optimality gap</a>이 $52-20=32$여서 이 두 값만으로 탐색을 끝낼 수 없다. Fractional 값 $y=1/5$에서 두 정수 가지 $y=0$과 $y=1$로 나누면 각각 최적값 0과 20을 얻고, 두 가지의 탐색을 마칠 수 있다.</p>
+
+<p>강한 LP bound는 여러 후보를 빨리 제외할 기회를 준다. 여러 subproblem을 풀어야 하는 큰 문제에서는 그 효과가 상당할 수 있다. 실제 소프트웨어는 스스로 제약을 강화하기도 하고 LP 계산 시간과 탐색 순서도 달라진다. 계산 시간은 이런 요소들에도 영향을 받는다.</p>
+
+<p>이 공장 예제에서는 원점과 위쪽 선분의 각 점을 잇는 선분들이 <a href="#fig-relaxation">그림의 작은 삼각형</a>을 모두 채운다. 실제 후보 두 점을 포함하는 linear inequality의 영역은 그 사이의 선분도 포함한다. 이 성질로 작은 삼각형이 $(x,y)$ 평면에서 모든 실제 계획을 포함하는 가장 좁은 LP 영역임을 보일 수 있다.</p>
+
+<div class="box proof" id="tightest">
+  <p class="box-label">증명 · 이 예의 삼각형이 가장 단단한 LP 영역인 까닭</p>
+  <details>
+    <summary>두 단계의 논증 보기</summary>
+    <p><a href="108-simplex-method.html#polyhedral-sets">simplex method에서 본 convex combination(볼록결합)</a>의 성질을 재사용한다.</p>
+    <ol>
+      <li><p>실제 가능 계획은 $(0,0)$과 $(t,1)$ ($0\le t\le12$)이다. 따라서 그 점들을 모두 허용하는 linear constraints는 원점과 위쪽 선분의 각 점을 잇는 모든 선분도 허용해야 한다.</p></li>
+      <li><p>$M=12$인 LP 영역의 점 $(x,y)$를 하나 고르자. $y=0$이면 원점이다. $0&lt;y\le1$이면 $0\le x\le12y$에서 $0\le x/y\le12$다. 그러므로 $(x/y,1)$은 실제 가능 계획이고,</p>
+        $$(x,y)=(1-y)(0,0)+y(x/y,1)$$
+        <p>이 성립한다. 이 점도 두 실제 가능 계획을 잇는 선분 위에 있다.</p>
+      </li>
+    </ol>
+    <p>즉 삼각형 전체는 모든 실제 계획을 허용하는 linear constraints가 함께 허용할 수밖에 없는 점들이다. $M=12$인 모형은 이 예에서 그 가장 작은 영역을 정확히 만든다.</p>
+  </details>
+</div>
+
+<h2 id="conditionals">조건에 따라 부등식을 켠다</h2>
+
+<h3 id="minimum-run">열기로 하면 최소량도 만들어 낸다</h3>
+
+<p>공장을 열어 놓고 가동을 기다리는 상태 $(0,1)$도 지금의 모형에서는 가능하다. 생산 설비의 특성상 열 때마다 최소 4 L를 만들어야 한다는 조건이 추가되면 어떻게 할까?</p>
+
+<p>열어야 하는 날의 생산량에 lower bound(하한)를 더한다. 상한에서 했던 것처럼 lower bound에도 indicator variable을 곱한다.</p>
+
+$$4y\le x\le12y,\qquad y\in\{0,1\}.$$
+
+<div class="box try" id="try-minimum-run">
+  <p class="box-label">직접 해 보기</p>
+  <p>이번에는 $y=0$ 및 $y=1$일 때 가능한 $x$의 범위가 각각 어떻게 되는가? $(x,y)=(2,1)$과 $(0,1)$은 가능한가?</p>
+  <details><summary>답 보기</summary>
+    <p>$y=0$에서는 $0\le x\le0$, $y=1$에서는 $4\le x\le12$다. 따라서 두 점 모두 새로운 제약을 어긴다. 양의 최소량이 있으므로 $y=1$일 때는 반드시 $x&gt;0$이다. 일반적인 최소량 $0&lt;\ell\le U$에 대해서도 $\ell y\le x\le Uy$라고 쓸 수 있다.</p>
+  </details>
+</div>
+
+<p>실제로 양의 생산량이 생길 때만 준비 비용을 내는 문제도 있다. 최소량 없이 $x\le My$를 사용했을 때, $y$가 binary 조건, 연결 제약 및 양의 준비 비용에만 들어가면 최적해에서 $x=0$인 경우 $y=0$으로 선택하게 된다. $x=0$인 채 $y=1$에서 $y=0$으로 바꾸는 것만으로 비용을 아끼기 때문이다.</p>
+
+<p>가능한 모든 계획에 $y=1$이면 $x&gt;0$이라는 조건까지 직접 강제하고 싶다면 양의 최소량을 실제로 정할 수 있는지 확인해야 한다. 0에 얼마든지 가까운 양의 생산이 가능하던 문제에 작은 양의 하한을 임의로 넣으면 가능한 생산량의 범위가 달라진다.</p>
+
+<h3 id="if-then">다른 부등식에도 같은 생각을 쓴다</h3>
+
+<p>준비가 끝났을 때만 발생하는 제약이나 어떤 설비 방식을 고를 때만 적용되는 제약은 모두 같은 생각으로 다룰 수 있다. ‘$y=1$이면 반드시 $g\le b$를 만족한다’라고 해 보자. $y\in\{0,1\}$이고, $g$는 다른 variable들의 linear expression, $b$는 상수다. 이런 조건을 <b>conditional constraint</b>라고 한다.</p>
+
+<p>지켜야 하는 경우에는 오른쪽을 $b$로 두고, 자유로운 경우에는 오른쪽을 충분히 늘려 준다. 다음 식은 두 경우에 그 역할을 한다.</p>
+
+$$g\le b+M(1-y).$$
+
+<ul>
+  <li>$y=1$이면 $1-y=0$이므로 원하는 제약 $g\le b$가 된다.</li>
+  <li>$y=0$이면 $g\le b+M$이다. 이때는 다른 제약 아래에서 가능한 모든 $g$가 이 식을 이미 만족하도록 $M$을 선택해야 한다.</li>
+</ul>
+
+<p>그러므로 $M\ge0$이며 $y=0$인 상태에서 발생할 수 있는 모든 $g-b$보다 크거나 같으면 된다. 유효한 $M$을 쓰면 이 부등식은 $y$가 0 또는 1이라는 조건 아래 위 논리 조건과 정확히 같은 뜻이 된다.</p>
+
+<p>만일 $y=0$인 상태에서 $g-b$가 얼마든지 커질 수 있다면 이 big-M 식에 필요한 유한한 $M$은 없다.</p>
+
+<p>$y=0$일 때 제약을 적용하고 싶다면 $g\le b+My$라고 쓸 수 있다. 이때의 $M$은 $y=1$인 상태에서 나타날 수 있는 $g-b$를 기준으로 구한다.</p>
+
+<p>예를 들어 $0\le u\le5$, $1\le v\le4$이고 $y=1$인 때에만 $3u-2v\le7$을 요구하자. 좌변을 크게 만들려면 $u$는 크게, $v$는 작게 택한다. 주어진 범위에서 가장 큰 값은</p>
+
+$$3\cdot5-2\cdot1=13$$
+
+<p>이다. $13-7=6$만큼 오른쪽의 한도를 늘리면 $y=0$에서 항상 제약이 성립한다. $M=6$을 택하면 된다.</p>
+
+$$3u-2v\le7+6(1-y).$$
+
+<p>$y=1$에서는 오른쪽이 7, $y=0$에서는 13이다. 비활성 상태에서는 원래 제약을 만족하는 값도 허용된다. 예를 들어 $y=0$, $u=0$, $v=1$이면 $3u-2v=-2\le7$이다. 이 계획도 가능하다.</p>
+
+<p>이런 식으로 변수의 범위나 다른 제약에서 $M$의 크기를 구할 수 있다. 실제보다 훨씬 큰 상수를 쓰면 LP bound가 약해질 수 있고, 유한 정밀도의 수치 계산에도 부담을 줄 수 있다.</p>
+
+<p class="margin-note">RAND가 공개한 단치히(Dantzig)의 1959년 보고서 개요에는 조건부 제약이나 fixed charge 등 여러 종류의 문제를 integer programming으로 표현하는 방법이 소개되어 있다. 이 연구는 1960년에 학술지 논문으로 게재되었다. <a href="https://www.rand.org/pubs/papers/P1486.html">RAND 공개 기록</a> · <a href="https://doi.org/10.2307/1905292">1960년 논문</a>.</p>
+
+<h3 id="either-or">둘 중 하나의 범위에서 고른다</h3>
+
+<p>생산에 소형과 대형 두 가지 모드가 있는 기계를 생각해 보자. 하루에 전체 14 L까지 만들 수 있는데 소형 모드는 0~4 L를, 대형 모드는 9~14 L를 허용한다. 생산량 $q$는 두 범위 중 하나에 속해야 한다. 여러 제약 중 하나 이상이 성립하기를 요구하는 제약을 <b>disjunctive constraint</b>라 한다.</p>
+
+<p>Binary variable $s$를 소형 모드에서 1, 대형 모드에서 0으로 정한다. $0\le q\le14$를 두고 소형 모드에서 적용할 $q\le4$는 $s=1$일 때 켠다. 대형 모드에서 적용할 $q\ge9$는 $s=0$일 때 켠다.</p>
+
+$$
+\begin{gathered}
+q\le4+10(1-s),\\
+q\ge9-9s,\\
+s\in\{0,1\}.
+\end{gathered}
+$$
+
+<p>첫째 제약은 $s=0$일 때 $q\le14$가 되도록 10을 붙였다. 둘째 제약은 $s=1$일 때 $q\ge0$이 되도록 9를 뺐다. 각 모드에서 다른 쪽의 추가 제약은 본래 허용한 범위 안에서 이미 성립한다.</p>
+
+<div class="box try" id="try-modes">
+  <p class="box-label">직접 해 보기</p>
+  <p>$q=6$인 생산량은 가능한가? 두 식에 $s=0$과 $s=1$을 각각 넣어 보자.</p>
+  <details><summary>답 보기</summary>
+    <p>$s=0$이면 $9\le q\le14$, $s=1$이면 $0\le q\le4$다. 6은 어느 쪽에도 들어가지 않는다. 두 경우의 모든 생산량이 각각 해당하는 $s$로 표현되므로 이 제약들은 처음 요구한 범위를 정확히 표현한다.</p>
+  </details>
+</div>
+
+<p>두 범위가 서로 겹치는 다른 문제에서는 겹치는 곳의 $q$에 대해 두 가지 $s$가 모두 가능할 수도 있다. '둘 중 적어도 한 조건이 성립한다'는 요구는 그 값을 허용한다.</p>
+
+<p>이 장에서 쓰는 $M$은 이렇게 제약의 한도를 조절하는 역할이다. <a href="109-revised-simplex-and-degeneracy.html#big-m">simplex의 big-M method</a>에서 보았던 $M$은 artificial variable에 목적함수의 벌칙을 주는 데 쓰였다.</p>
+
+<h2 id="binary-logic">0과 1을 더하면 선택 개수가 나온다</h2>
+
+<p>공장을 열지의 결정만 두 개 있다고 하자. 공장 A의 indicator variable을 $a$, 공장 B의 것을 $b$로 두고 둘 다 0 또는 1로 제한한다. 그러면 $a+b$는 두 공장 중 몇 곳을 여는지 나타낸다.</p>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>$a$</th><th>$b$</th><th>선택 개수 $a+b$</th></tr></thead>
+  <tbody>
+    <tr><td>0</td><td>0</td><td>0</td></tr>
+    <tr><td>0</td><td>1</td><td>1</td></tr>
+    <tr><td>1</td><td>0</td><td>1</td></tr>
+    <tr><td>1</td><td>1</td><td>2</td></tr>
+  </tbody>
+</table></div>
+
+<p>이제 서로 다른 말을 부등호와 등호로 표현할 수 있다.</p>
+
+<ul>
+  <li>최대 한 곳을 연다. $a+b\le1$. 둘 다 닫아도 된다.</li>
+  <li>적어도 한 곳을 연다. $a+b\ge1$. 둘 다 열어도 된다.</li>
+  <li>정확히 한 곳을 연다. $a+b=1$. 가운데 두 줄의 결정만 남는다.</li>
+</ul>
+
+<p>선택이 $n$개라면 각 indicator variable을 $y_1,\ldots,y_n$으로 쓰고 모두 더한 $\sum_{j=1}^n y_j$가 선택한 개수다. 이 합에 $\le k$, $\ge k$, $=k$를 붙이면 각각 최대 $k$개, 적어도 $k$개, 정확히 $k$개라는 조건이 된다.</p>
+
+<p>선택 사이의 의존 관계도 짧은 부등식이 된다. 예를 들어 A를 열려면 반드시 B도 열어야 한다는 말은</p>
+
+$$a\le b$$
+
+<p>로 쓴다. $a=1$이면 $b=1$이어야 하고, $a=0$이면 $b$는 어느 값이든 가능하다. 이는 0과 1에 대한 원래의 순서를 이용한 것이다.</p>
+
+<div class="box try" id="try-choices">
+  <p class="box-label">직접 해 보기</p>
+  <p>세 가지 사업 A, B, C의 선택을 $a,b,c$로 나타내자. A와 B 가운데 최대 하나를 고를 수 있고, C를 고르려면 A도 골라야 한다. 정확히 두 사업을 선택한다면 어떤 사업을 골라야 할까?</p>
+  <details><summary>힌트 보기</summary><p>각 조건을 선택 개수와 의존 관계에 대한 세 식으로 써 보자.</p></details>
+  <details><summary>답 보기</summary>
+    $$a+b\le1,\qquad c\le a,\qquad a+b+c=2$$
+    <p>이고 $a,b,c\in\{0,1\}$이다. 첫째 식에서 $a+b$는 최대 1이므로 마지막 식을 만족하려면 $c=1$이어야 한다. 둘째 식에서 $a=1$, 마지막 식에서 $b=0$이 된다. 선택은 A와 C다.</p>
+  </details>
+</div>
+
+<h2 id="say">이제 할 수 있는 말</h2>
+
+<h3 id="set-packing">겹치지 않는 묶음을 고른다</h3>
+
+<p>한 정비실에서 1, 2, 3, 4번 장비 중 오늘 점검할 장비들을 정하려 한다. 검사팀들이 아래와 같이 여러 작업 묶음을 제안했다. 묶음을 선택하면 그 묶음에 포함된 모든 장비를 점검한다. 두 팀에 같은 장비의 점검을 맡기면 일이 중복되므로 각 장비를 최대 한 팀에게 맡기기로 하자. 정비실에서는 작업 묶음의 가치에 각각 점수를 매겼다. 점검 비용은 천 원 단위다.</p>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>묶음</th><th>점검하는 장비</th><th>가치</th><th>비용</th></tr></thead>
+  <tbody>
+    <tr><td>A</td><td>1, 2</td><td>6</td><td>4</td></tr>
+    <tr><td>B</td><td>2, 3</td><td>15</td><td>7</td></tr>
+    <tr><td>C</td><td>3, 4</td><td>7</td><td>5</td></tr>
+    <tr><td>D</td><td>1</td><td>4</td><td>2</td></tr>
+    <tr><td>E</td><td>2</td><td>1</td><td>1</td></tr>
+  </tbody>
+</table></div>
+
+<p>우선 선택한 묶음들의 가치 합을 최대화하자. 각 묶음을 선택하는 indicator variable을 $p_A,\ldots,p_E$로 두고 각각 0 또는 1만 갖도록 한다. 그때의 총 가치는</p>
+
+$$6p_A+15p_B+7p_C+4p_D+p_E$$
+
+<p>이다. 장비 1을 맡을 수 있는 묶음은 A와 D다. 두 묶음 중 최대 하나만 선택하려면 $p_A+p_D\le1$을 둔다. 장비 2를 포함하는 후보 묶음은 A, B, E다. 이 셋 중 최대 하나를 선택해야 한다. 이 방법으로 장비 하나마다 부등식을 하나씩 적자.</p>
+
+$$
+\begin{aligned}
+p_A+p_D&amp;\le1 \quad(\text{장비 }1)\\
+p_A+p_B+p_E&amp;\le1 \quad(\text{장비 }2)\\
+p_B+p_C&amp;\le1 \quad(\text{장비 }3)\\
+p_C&amp;\le1 \quad(\text{장비 }4).
+\end{aligned}
+$$
+
+<p>서로 겹치는 묶음은 반드시 어떤 장비를 함께 포함한다. 그 장비의 제약을 위반하게 되므로 두 묶음을 동시에 선택할 수 없다. 이 식들은 모든 겹침을 한 장비씩 검사하여 막는 방법이다.</p>
+
+<div class="box definition" id="def-set-packing">
+  <p class="box-label">정의 · set packing problem</p>
+  <p>Finite set(유한집합) $T$의 여러 subset(부분집합) $S_1,\ldots,S_n$이 주어져 있다고 하자. 서로 겹치지 않는 subset들을 골라 그 가치의 합을 최대화하는 문제를 <b>set packing problem</b>이라 한다.</p>
+  <p>묶음 $S_j$의 가치가 $w_j$, 선택 여부가 $p_j\in\{0,1\}$이면 다음과 같이 쓸 수 있다.</p>
+  $$
+  \begin{gathered}
+  \text{maximize }\quad \sum_{j=1}^n w_jp_j\\
+  \text{subject to}\\
+  \sum_{j:\,i\in S_j}p_j\le1\quad(i\in T),\\
+  p_j\in\{0,1\}\quad(j=1,\ldots,n).
+  \end{gathered}
+  $$
+  <p>첫째 제약의 합은 $T$의 element(원소) $i$마다, $i$가 들어 있는 모든 묶음 $S_j$의 선택 여부 $p_j$를 더한 것이다. 합이 0인 원소는 선택한 어느 묶음에도 들어 있지 않고, 합이 1인 원소는 선택한 한 묶음에 들어 있다.</p>
+</div>
+
+<p>정비실의 모형을 직접 풀어 보자. 가치가 가장 큰 B를 선택하면 장비 2와 3을 이미 맡겼으므로 A, C, E는 선택할 수 없다. D는 장비 1만 맡기 때문에 함께 선택할 수 있다. 그래서 B를 선택하는 경우의 최대 가치는 $15+4=19$다.</p>
+
+<div class="box try" id="try-packing">
+  <p class="box-label">직접 해 보기</p>
+  <p>B를 선택하지 않으면 A, C, D, E 가운데 무엇을 함께 선택할 수 있나? 합이 19보다 커질 수 있을까?</p>
+  <details><summary>답 보기</summary>
+    <p>C는 B를 제외한 나머지 묶음과 겹치지 않으므로 언제든 선택하여 가치 7을 더할 수 있다. 장비 1과 2에 대해 A를 선택하여 가치 6을 얻거나, D와 E를 선택하여 가치 $4+1=5$를 얻을 수 있다. 이 두 가지의 최댓값은 6이다. 따라서 B 없이 얻을 수 있는 최대 가치는 $7+6=13$이다.</p>
+  </details>
+</div>
+
+<p>B를 포함한 선택의 최대 가치는 B와 D를 고를 때의 19이고, B를 빼면 최대 13이다. 따라서 가치의 합이 가장 큰 선택은 B와 D다.</p>
+
+<h3 id="set-partitioning">모든 대상에 정확히 한 묶음을 맞춘다</h3>
+
+<p>B와 D를 골랐으니 장비 1, 2, 3의 점검을 맡겼다. 장비 4의 담당은 아직 없다. 이제 정비실의 업무 목표가 바뀌어서 네 장비 모두를 정확히 한 번씩 점검해야 한다고 하자. 그 일을 해내는 비용의 합을 최소화하고 싶다.</p>
+
+<p>앞 식에서 장비마다 선택할 수 있는 묶음의 수를 '정확히 하나'라는 조건으로 바꾸면 된다. 같은 variable과 계수를 그대로 쓰고 오른쪽의 부등호를 등호로 바꾼다.</p>
+
+$$
+\begin{gathered}
+p_A+p_D=1,\qquad p_A+p_B+p_E=1,\\
+p_B+p_C=1,\qquad p_C=1.
+\end{gathered}
+$$
+
+<p>비용의 합인 다음 식을 최소화하면 된다.</p>
+
+$$4p_A+7p_B+5p_C+2p_D+p_E$$
+
+<div class="box definition" id="def-set-partitioning">
+  <p class="box-label">정의 · set partitioning problem</p>
+  <p>Finite set $T$의 여러 subset $S_1,\ldots,S_n$이 주어져 있다고 하자. $T$의 모든 element가 선택한 subset 중 정확히 하나에 들어가도록 하면서 비용의 합을 최소화하는 문제를 <b>set partitioning problem</b>이라 한다. 묶음 $S_j$를 고르는 비용이 $c_j$이며 선택 여부가 $p_j\in\{0,1\}$이면 다음과 같이 쓸 수 있다.</p>
+  $$
+  \begin{gathered}
+  \text{minimize }\quad \sum_{j=1}^n c_jp_j\\
+  \text{subject to}\\
+  \sum_{j:\,i\in S_j}p_j=1\quad(i\in T),\\
+  p_j\in\{0,1\}\quad(j=1,\ldots,n).
+  \end{gathered}
+  $$
+  <p>등식은 모든 원소에 대해 선택 수가 부족하거나 초과하는 경우를 모두 제외한다. 선택한 subset들은 서로 겹치지 않으면서 그 union(합집합)이 $T$ 전체가 된다.</p>
+</div>
+
+<p>장비 4를 점검하는 묶음은 C뿐이므로 $p_C=1$이 강제된다. 따라서 장비 3의 식 $p_B+p_C=1$에 의해 $p_B=0$이다. 장비 1, 2의 나머지 선택은</p>
+
+$$p_A+p_D=1,\qquad p_A+p_E=1$$
+
+<p>이다. $p_A=1$이면 D와 E는 둘 다 선택할 수 없고, $p_A=0$이면 D와 E를 둘 다 선택해야 한다.</p>
+
+<p>따라서 가능한 선택은 A와 C(비용 $4+5=9$) 또는 C, D, E(비용 $5+2+1=8$)다. 더 싼 C, D, E가 최적이다.</p>
+
+<figure id="fig-packing-partition">
+  <svg class="plot" viewBox="0 0 340 152" width="340" height="152" role="img" aria-label="장비 1에서 4까지 순서대로 나타낸 두 줄. Packing 최적 선택 D와 B를 적용하면 장비별 담당은 D, B, B, 빈칸. Partitioning 최적 선택 C, D, E는 D, E, C, C이다.">
+    <g text-anchor="middle">
+      <text class="label" x="110" y="18">1</text><text class="label" x="170" y="18">2</text><text class="label" x="230" y="18">3</text><text class="label" x="290" y="18">4</text>
+      <text class="label" x="45" y="51">≤ 1</text>
+      <rect class="fill-accent" x="80" y="27" width="60" height="38" rx="3"/>
+      <rect class="fill-warm" x="140" y="27" width="120" height="38" rx="3"/>
+      <rect x="260" y="27" width="60" height="38" rx="3" fill="none" stroke="var(--muted)" stroke-dasharray="4 4"/>
+      <path class="grid" fill="none" d="M200 27V65 M260 27V65"/>
+      <text class="label" x="110" y="51">D</text><text class="label" x="170" y="51">B</text><text class="label" x="230" y="51">B</text><text class="label muted" x="290" y="51">—</text>
+      <text class="label" x="45" y="115">= 1</text>
+      <rect class="fill-accent" x="80" y="91" width="60" height="38" rx="3"/>
+      <rect class="fill-warm" x="140" y="91" width="60" height="38" rx="3"/>
+      <rect class="fill-accent" x="200" y="91" width="120" height="38" rx="3"/>
+      <path class="grid" fill="none" d="M260 91V129"/>
+      <text class="label" x="110" y="115">D</text><text class="label" x="170" y="115">E</text><text class="label" x="230" y="115">C</text><text class="label" x="290" y="115">C</text>
+      <text class="tick" x="200" y="80">packing</text>
+      <text class="tick" x="200" y="145">partitioning</text>
+    </g>
+  </svg>
+  <figcaption><b>한 장비에 최대 한 팀을 맡기는 경우와 정확히 한 팀을 맡기는 경우.</b> 같은 후보 묶음에서 위쪽은 가치가 최대인 B와 D, 아래쪽은 모든 장비를 담당하며 비용이 최소인 C, D, E를 골랐다. 네 장비의 담당 묶음을 순서대로 확인할 수 있다.</figcaption>
+</figure>
+
+<p>각 element를 포함하는 선택 묶음 수의 합을 1 이상으로 제한하는 방법도 있다. 각 대상마다 담당 팀이 적어도 하나 있으면 되는 문제다. <a href="247-approximation-algorithms.html">approximation algorithm</a> 장에서는 이 조건을 쓰는 문제의 답에 가까운 해를 구하는 방법도 배운다.</p>
+
+<h3 id="conflicts">같은 겹침 금지 조건을 여러 식으로 쓰면</h3>
+
+<p>장비 2에 관한 packing 제약에는 A, B, E가 들어 있다. 세 묶음 가운데 두 묶음씩 고른 각 쌍에 '최대 하나'라는 제약을 두어도 선택의 중복을 막을 수 있다.</p>
+
+$$
+\begin{gathered}
+p_A+p_B\le1,\quad p_A+p_E\le1,\\
+p_B+p_E\le1.
+\end{gathered}
+$$
+
+<p>$p_A,p_B,p_E$가 binary일 때 이 세 식과 $p_A+p_B+p_E\le1$은 같은 조건이다. 세 선택 중 둘 이상을 하면 반드시 위 세 쌍 중 하나에서 합이 2가 되기 때문이다. 세 variable이 모두 0 이상이므로 세 개의 합이 1 이하이면 각 쌍의 합도 1 이하다.</p>
+
+<p>그런데 LP relaxation에서 $p_A=p_B=p_E=1/2$이고 $p_C=p_D=0$인 점을 대입해 보자. 세 쌍의 합이 모두 1이라 쌍별 제약을 만족하고, 다른 장비들의 packing 제약도 만족한다. 한꺼번에 더한 합은 $3/2$이므로 $p_A+p_B+p_E\le1$을 위반한다. 실제 후보는 같아도 그 한 줄의 제약이 LP에서 더 많은 점을 제외할 수 있다. 공장 예에서 $M$을 알맞게 정했을 때와 같이, 실제 선택들을 보존하면서 LP 영역을 줄이는 방법이다.</p>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="uses-box">
+  <p class="box-label">이 언어로 말하는 분야들</p>
+  <ul>
+    <li><b>시설 입지와 운송.</b> 창고를 열면 내는 fixed charge와 실제로 운송할 수 있는 한도를 indicator variable로 연결한다. <a href="253-location-and-routing.html">facility location과 vehicle routing</a>에서 여러 창고와 고객의 제약을 함께 다룬다.</li>
+    <li><b>작업 순서.</b> 한 기계가 동시에 두 일을 할 수 없을 때 A의 완료 시각이 B의 시작 시각 이전이거나 B의 완료 시각이 A의 시작 시각 이전이어야 한다. 이런 대안 제약을 <a href="254-scheduling.html">scheduling</a>에서 활용한다.</li>
+    <li><b>투자안 선택.</b> 여러 사업 중 예산 안에서 가치를 최대화한다. 함께 추진할 수 없는 사업과 선행 사업을 선택해야 하는 조건을 binary variable 사이의 부등식으로 표현한다.</li>
+    <li><b>항공 승무원 배정.</b> 한 승무원 조가 안전, 휴식, 연결 시각 조건을 지키며 운항할 수 있는 항공편 묶음들을 먼저 생각한다. 모든 항공편에 운항할 승무원 조를 정확히 하나 배정하는 문제에서는 그 묶음들 중 전체 비용이 최소인 set partitioning을 구한다.</li>
+  </ul>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<ul>
+  <li>하나의 선택이나 가동 조건을 쓸 수 있다면 큰 실제 시스템에 필요한 여러 변수와 제약은 어떻게 정할까? <a href="252-optimization-modeling.html">mathematical programming model</a>로 이어진다.</li>
+  <li>가능한 작업 묶음이나 항공편 일정이 너무 많아 처음부터 다 적기조차 어려우면 어떻게 할까? <a href="240-column-generation.html">column generation과 decomposition</a>에서는 필요한 variable을 찾아 더하는 방법을 배운다.</li>
+  <li>같은 integer feasible set을 담는 수많은 부등식 중 LP의 영역을 가장 잘 조이는 식을 어떻게 구할까? <a href="329-integer-programming-formulations.html">integer programming의 식 세우기</a>에서 다양한 formulation과 relaxation의 강도를 더 공부한다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 가져갈 것</p>
+  <ul>
+    <li>Indicator variable은 선택이나 상태를 0과 1로 기록한다. 그 값으로 fixed charge를 낼지 정하고, 합으로 선택 개수를 셀 수 있다.</li>
+    <li>Big-M formulation은 실제 variable의 범위나 다른 제약을 이용해, indicator가 어떤 값일 때 linear constraint를 적용하도록 만든다. 유효한 M이어야 모든 실제 후보가 유지된다.</li>
+    <li>같은 실제 후보와 목적을 표현해도 LP 영역은 다를 수 있다. 같은 목적함수를 유지하며 실제 후보를 보존하고 LP 영역을 좁히면 최대화의 LP 상한은 이전 값 이하, 최소화의 LP 하한은 이전 값 이상이 된다. Branch and bound에서 쓰는 bound가 강해질 수 있다.</li>
+    <li>Set packing은 각 원소를 최대 한 번 포함하며 가치의 합을 최대화하는 선택, set partitioning은 각 원소를 정확히 한 번 포함하며 비용의 합을 최소화하는 선택을 표현한다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-run">
+  <p class="box-label">질문 1</p>
+  <p>기계를 가동하면 3 L에서 10 L까지 만들 수 있고, 가동하지 않으면 0 L다. 가동 여부를 $y\in\{0,1\}$로 나타내며, 가동할 때 $y=1$로 둔다. 생산량이 $x$라면 이 관계를 linear constraints로 어떻게 표현할까? 생산량에 대한 제약으로 $x\le10y$와 $x\ge0$만 쓰면 어떤 조건이 빠지는가?</p>
+  <details><summary>답 보기</summary>
+    <p>$y\in\{0,1\}$, $3y\le x\le10y$다. 닫았을 때 $x=0$, 열었을 때 $3\le x\le10$이 된다. 하한을 $x\ge0$으로만 주면 열린 상태에서 생산량 0이나 1 L도 가능하므로 새로운 최소량 조건을 만족시키지 못한다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-m">
+  <p class="box-label">질문 2</p>
+  <p>$0\le r\le5$, $2\le t\le6$이고 indicator variable $y=1$일 때 $4r-t\le8$을 요구한다. $4r-t\le8+M(1-y)$로 표현하기 위한 가장 작은 유효한 음이 아닌 $M$을 구해 보자. $M=8$이면 어떨까?</p>
+  <details><summary>힌트 보기</summary><p>$4r-t$의 최대값을 구한다. $t$의 계수는 음수다.</p></details>
+  <details><summary>답 보기</summary>
+    <p>좌변의 가장 큰 값은 $(r,t)=(5,2)$에서 $4\cdot5-2=18$이다. 따라서 $M=18-8=10$이다. 비활성 상태 $y=0$에서 $M=8$을 쓰면 오른쪽이 16으로 바뀌어 허용되어야 할 $(5,2)$를 잃게 된다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-strength">
+  <p class="box-label">질문 3</p>
+  <p><a href="#relaxation-strength">공장의 LP relaxation</a>에서 $M=48$이면 12 L를 만드는 데 가장 작게 허용되는 $y$는 얼마인가? LP 최적값과 실제 최적값의 차이를 말해 보자. 더 작은 유효한 $M$을 택하면 최대화 문제의 LP 상한이 커질 수 있을까?</p>
+  <details><summary>답 보기</summary>
+    <p>$y=12/48=1/4$이다. 이때의 이익은 $5\cdot12-40\cdot(1/4)=50$이며 이 점이 LP optimum이다. 실제 최적값은 20이므로 차이는 30이다. 작은 유효 M은 같은 다른 제약 아래에서 LP 영역을 좁힌다. 그 영역에서의 최대값은 이전 값 이하이므로 상한이 커질 수 없다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-partition">
+  <p class="box-label">질문 4</p>
+  <p>세 작업 $a,b,c$를 맡길 수 있는 후보 묶음이 네 개 있다.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>묶음</th><th>작업</th><th>비용</th></tr></thead>
+    <tbody>
+      <tr><td>P</td><td>$a,b$</td><td>4</td></tr>
+      <tr><td>Q</td><td>$b,c$</td><td>7</td></tr>
+      <tr><td>R</td><td>$a$</td><td>2</td></tr>
+      <tr><td>S</td><td>$c$</td><td>3</td></tr>
+    </tbody>
+  </table></div>
+  <p>모든 작업을 정확히 한 번씩 담당하게 하면서 비용을 최소화하는 모형을 만들고 최적 선택을 구해 보자. 담당하지 않은 작업이 있어도 괜찮고 중복만 피하려면 제약을 어떻게 바꿀까? 이때 같은 비용을 최소화하면 어떤 선택이 최적일까?</p>
+  <details><summary>힌트 보기</summary><p>작업 하나에 가능한 묶음이 몇 개인지 표의 그 작업을 포함하는 줄들을 찾아본다.</p></details>
+  <details><summary>답 보기</summary>
+    <p>묶음의 binary variable을 $p_P,p_Q,p_R,p_S$로 두면 최소화할 식은 $4p_P+7p_Q+2p_R+3p_S$다. 작업별 제약은 $p_P+p_R=1$, $p_P+p_Q=1$, $p_Q+p_S=1$이다. P가 선택되면 R과 Q는 선택할 수 없고 S가 선택되어 비용 7이다. Q가 선택되면 P와 S가 빠지고 R이 선택되어 비용 9다. 따라서 P와 S가 최적이다.</p>
+    <p>모든 등호를 $\le$로 바꾸면 각 작업의 담당 묶음 수가 최대 1인 조건이 된다. 이 조건에서는 묶음을 하나도 고르지 않는 계획도 가능하고, 모든 묶음의 비용이 양수이므로 그 계획의 비용 0이 최솟값이다.</p>
+  </details>
+</div>
+<!-- BODY:END -->
+
+</article>
+</main>
+</body>
+</html>
