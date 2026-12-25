@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>block matrix와 Schur complement: 큰 행렬을 block으로 계산하기 · 수학이라는 언어</title>
+<meta name="book:kind" content="chapter">
+<meta name="book:status" content="review">
+<meta name="book:part" content="linear-algebra">
+<meta name="book:order" content="672">
+<meta name="book:summary" content="큰 행렬을 작은 행렬들의 표로 보면 소거와 역행렬을 block끼리 할 수 있는가?">
+<link rel="stylesheet" href="../assets/css/book.css">
+<script src="../assets/js/book.js"></script>
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="큰 행렬을 작은 행렬들의 표로 보면 소거와 역행렬을 block끼리 할 수 있는가?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/103-block-matrices.html">
+<link rel="alternate" hreflang="ko" href="https://math-as-language.github.io/chapters/103-block-matrices.html">
+<link rel="alternate" hreflang="en" href="https://math-as-language.github.io/en/chapters/103-block-matrices.html">
+<link rel="alternate" hreflang="x-default" href="https://math-as-language.github.io/chapters/103-block-matrices.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="수학이라는 언어">
+<meta property="og:title" content="block matrix와 Schur complement: 큰 행렬을 block으로 계산하기">
+<meta property="og:description" content="큰 행렬을 작은 행렬들의 표로 보면 소거와 역행렬을 block끼리 할 수 있는가?">
+<meta property="og:url" content="https://math-as-language.github.io/chapters/103-block-matrices.html">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="수학이라는 언어: 중학교에서 대학원까지, 책 읽듯이 천천히 탐험하는 수학">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<meta name="search-data" content="data/search.json">
+</head>
+<body>
+<main class="page">
+<article class="chapter">
+
+<header class="chapter-head">
+  <h1>block matrix와 Schur complement: 큰 행렬을 block으로 계산하기</h1>
+  <p class="lead">큰 행렬을 작은 행렬들의 표로 보면 소거와 역행렬을 block끼리 할 수 있는가?</p>
+</header>
+
+<!-- BODY:START -->
+<h2 id="problem">뒤의 두 곳만 알고 싶다</h2>
+
+<p>여섯 지점이 한 줄로 이어져 있다. 양 끝의 온도는 10°C와 30°C로 유지된다. 간단한 모형을 세우자. 이웃한 두 지점 사이에는 온도 차에 열 전달 계수를 곱한 만큼 열이 흐른다. 모든 연결의 계수는 1이다. 안쪽에서는 열이 생기거나 사라지지 않는다. 온도가 더 변하지 않게 되면 안쪽의 지점마다 들어오는 열과 나가는 열이 같다. 그러면 안쪽 지점의 온도는 두 이웃의 평균이다.</p>
+
+<figure id="fig-heat-chain">
+  <svg class="plot" viewBox="0 0 336 96" width="336" height="96" role="img" aria-label="10도, x1, x2, y1, y2, 30도가 순서대로 연결되어 있다. x1과 x2가 왼쪽 무리이고 y1과 y2가 오른쪽 무리다. 두 무리는 x2와 y1 사이의 연결을 공유한다.">
+    <rect class="band" x="57" y="23" width="110" height="64" rx="5"/>
+    <rect class="band warm" x="170" y="23" width="110" height="64" rx="5"/>
+    <text class="label accent" x="112" y="15" text-anchor="middle">왼쪽 x</text>
+    <text class="label warm" x="225" y="15" text-anchor="middle">오른쪽 y</text>
+    <line class="line muted" x1="28" y1="49" x2="308" y2="49"/>
+    <circle class="dot curve" cx="28" cy="49" r="5"/>
+    <circle class="dot accent" cx="84" cy="49" r="5.5"/><circle class="dot accent" cx="140" cy="49" r="5.5"/>
+    <circle class="dot warm" cx="196" cy="49" r="5.5"/><circle class="dot warm" cx="252" cy="49" r="5.5"/>
+    <circle class="dot curve" cx="308" cy="49" r="5"/>
+    <text class="label" x="28" y="76" text-anchor="middle">10°C</text><text class="label accent" x="84" y="76" text-anchor="middle">x₁</text>
+    <text class="label accent" x="140" y="76" text-anchor="middle">x₂</text><text class="label warm" x="196" y="76" text-anchor="middle">y₁</text>
+    <text class="label warm" x="252" y="76" text-anchor="middle">y₂</text><text class="label" x="308" y="76" text-anchor="middle">30°C</text>
+  </svg>
+  <figcaption><b>서로 영향을 주는 두 무리.</b> 아직 모르는 네 온도를 왼쪽 두 개와 오른쪽 두 개로 묶었다. $x_2$와 $y_1$이 이어져 있어 한쪽 온도가 달라지면 다른 쪽도 영향을 받는다.</figcaption>
+</figure>
+
+<p>$x_1$은 10과 $x_2$의 평균이므로 $2x_1-x_2=10$이다. $x_2$는 $x_1$과 $y_1$의 평균이므로 $-x_1+2x_2-y_1=0$이다. 네 식을 모두 세우고 <a href="039-vectors-and-matrices.html#table">계수만 남기면</a> 다음과 같다.</p>
+
+$$
+\begin{pmatrix}
+2&amp;-1&amp;0&amp;0\\
+-1&amp;2&amp;-1&amp;0\\
+0&amp;-1&amp;2&amp;-1\\
+0&amp;0&amp;-1&amp;2
+\end{pmatrix}
+\begin{pmatrix}x_1\\x_2\\y_1\\y_2\end{pmatrix}
+=
+\begin{pmatrix}10\\0\\0\\30\end{pmatrix}
+$$
+
+<p>이 장에서는 이 온도의 계수 행렬을 $M$이라고 하자. 네 온도를 먼저 짐작해 보자. 짐작한 값은 뒤에서 셈이 맞는지 볼 때 쓴다.</p>
+
+<p>알고 싶은 것은 뒤의 두 곳 $y_1,y_2$뿐이라고 하자. 익숙한 <a href="078-lu-factorization.html#steps">소거</a>는 미지수를 하나씩 없앤다. 지금은 $x_1$을 없애고 $x_2$를 없애면 된다. 앞쪽의 미지수가 수천 개라면 수천 번을 없애야 한다. 앞쪽 전체가 뒤쪽에 주는 영향을 한 번에 적을 수 있으면 좋겠다.</p>
+
+<p class="question">앞의 미지수들을 통째로 없애고, 뒤의 온도만 든 식을 만들 수 있을까?</p>
+
+<h2 id="blocks">한 자리에 작은 행렬을 놓는다</h2>
+
+<p>두 무리에 맞추어 $M$의 행과 열을 각각 둘로 자른다. 첫 두 행은 왼쪽 무리의 식이고 마지막 두 행은 오른쪽 무리의 식이다. 첫 두 열은 왼쪽 온도의 계수이고 마지막 두 열은 오른쪽 온도의 계수다. 네 조각을 $A,B,C,D$라고 쓰자.</p>
+
+<figure id="fig-block-cut">
+  <svg class="plot" viewBox="0 0 336 164" width="336" height="164" role="img" aria-label="4행 4열 행렬을 두 번째 행과 열 뒤에서 분할한다. 왼쪽 위 A는 2,-1;-1,2, 오른쪽 위 B는 0,0;-1,0, 왼쪽 아래 C는 0,-1;0,0, 오른쪽 아래 D는 2,-1;-1,2이다.">
+    <rect class="fill-accent" x="25" y="21" width="62" height="60" rx="2"/>
+    <rect class="fill-warm" x="87" y="81" width="62" height="60" rx="2"/>
+    <path class="axis" d="M19 20 H13 V142 H19 M155 20 H161 V142 H155" fill="none"/>
+    <line class="axis" x1="87" y1="21" x2="87" y2="141"/><line class="axis" x1="25" y1="81" x2="149" y2="81"/>
+    <g class="label" text-anchor="middle">
+      <text x="40.5" y="41">2</text><text x="71.5" y="41">−1</text><text x="102.5" y="41">0</text><text x="133.5" y="41">0</text>
+      <text x="40.5" y="71">−1</text><text x="71.5" y="71">2</text><text x="102.5" y="71">−1</text><text x="133.5" y="71">0</text>
+      <text x="40.5" y="101">0</text><text x="71.5" y="101">−1</text><text x="102.5" y="101">2</text><text x="133.5" y="101">−1</text>
+      <text x="40.5" y="131">0</text><text x="71.5" y="131">0</text><text x="102.5" y="131">−1</text><text x="133.5" y="131">2</text>
+    </g>
+    <text class="label" x="182" y="85" text-anchor="middle">=</text>
+    <rect class="fill-accent" x="211" y="21" width="48" height="60" rx="2"/>
+    <rect class="fill-warm" x="259" y="81" width="48" height="60" rx="2"/>
+    <path class="axis" d="M205 20 H199 V142 H205 M313 20 H319 V142 H313" fill="none"/>
+    <line class="axis" x1="259" y1="21" x2="259" y2="141"/><line class="axis" x1="211" y1="81" x2="307" y2="81"/>
+    <text class="label accent" x="235" y="55" text-anchor="middle">A</text><text class="label" x="283" y="55" text-anchor="middle">B</text>
+    <text class="label" x="235" y="115" text-anchor="middle">C</text><text class="label warm" x="283" y="115" text-anchor="middle">D</text>
+  </svg>
+  <figcaption><b>같은 행렬을 네 block으로 읽는다.</b> $A$에는 왼쪽 무리끼리의 관계가, $D$에는 오른쪽 무리끼리의 관계가 있다. $B$와 $C$에는 두 무리 사이의 연결이 있다. 이어진 곳이 $x_2$와 $y_1$ 하나뿐이어서 0이 아닌 성분도 하나씩이다.</figcaption>
+</figure>
+
+<div class="box definition" id="def-block-matrix">
+  <p class="box-label">정의 · block matrix</p>
+  <p>행렬의 행과 열을 각각 이웃한 것끼리 무리로 나누면, 행의 무리와 열의 무리가 만나는 자리마다 작은 행렬이 하나씩 생긴다. 이 작은 행렬을 <b>block</b>이라 하고, 큰 행렬을 block들의 표로 적은 것을 <b>block matrix</b>(블록행렬)라고 한다.</p>
+  $$M=\begin{pmatrix}A&amp;B\\C&amp;D\end{pmatrix}$$
+  <p>같은 행의 무리에 놓인 block들을 묶어 block row, 같은 열의 무리에 놓인 block들을 묶어 block column이라고 한다.</p>
+</div>
+
+<p>같은 행렬도 여러 방식으로 나눌 수 있다. 그래서 어디를 잘랐는지 함께 말해야 한다. 두 무리의 크기가 같을 필요도 없다. 첫 무리에 미지수가 $p$개, 둘째 무리에 $q$개 있고 식도 같은 수로 나누었다고 하자. 네 block의 크기는 다음과 같다.</p>
+
+$$
+\begin{array}{c|cc}
+ &amp;p&amp;q\\\hline
+p&amp;A:\ p\times p&amp;B:\ p\times q\\
+q&amp;C:\ q\times p&amp;D:\ q\times q
+\end{array}
+$$
+
+<p>한 block row 안에서는 행의 수가 같고, 한 block column 안에서는 열의 수가 같다. 온도에서는 $p=q=2$다.</p>
+
+<p>왼쪽 온도를 $x=(x_1,x_2)^T$, 오른쪽 온도를 $y=(y_1,y_2)^T$로 묶자. 식의 오른쪽도 위에서부터 둘씩 나누면 $f=(10,0)^T$, $g=(0,30)^T$다. 두 무리를 위아래로 쌓은 벡터를 $z$와 $b$로 쓴다.</p>
+
+$$z=\begin{pmatrix}x\\y\end{pmatrix},\qquad b=\begin{pmatrix}f\\g\end{pmatrix}$$
+
+<p>처음 연립방정식은 $Mz=b$다. 곱셈을 위쪽 두 행과 아래쪽 두 행으로 나누어 읽자.</p>
+
+$$
+\begin{pmatrix}A&amp;B\\C&amp;D\end{pmatrix}
+\begin{pmatrix}x\\y\end{pmatrix}
+=\begin{pmatrix}Ax+By\\Cx+Dy\end{pmatrix}
+=\begin{pmatrix}f\\g\end{pmatrix}
+$$
+
+<p>$Ax$와 $By$는 모두 성분이 $p$개이고 $Cx$와 $Dy$는 모두 $q$개여서 더할 수 있다. 네 식이 벡터의 식 두 개로 모였다. 생김새는 미지수가 둘인 연립방정식과 같다.</p>
+
+<h3 id="block-multiplication">어떤 분할끼리 곱할 수 있는가</h3>
+
+<p>벡터 자리에 행렬이 와도 같은 규칙으로 곱할 수 있다. <a href="039-vectors-and-matrices.html#product">행렬의 곱</a>에서는 오른쪽 행렬의 열을 하나씩 왼쪽 행렬에 넣었다. 오른쪽 행렬 $N$의 행도 위에서부터 $p$개와 $q$개로 자르고 열은 아무 데서나 자르자. 네 block에는 $M$의 같은 자리 block과 견주기 좋게 프라임을 붙인다.</p>
+
+$$N=\begin{pmatrix}A'&amp;B'\\C'&amp;D'\end{pmatrix}$$
+$$
+MN=\begin{pmatrix}
+AA'+BC'&amp;AB'+BD'\\
+CA'+DC'&amp;CB'+DD'
+\end{pmatrix}
+$$
+
+<p>첫 block column을 보자. $N$의 앞쪽 열들은 윗부분이 $A'$에, 아랫부분이 $C'$에 들어 있다. 열마다 $M$에 넣으면 방금 본 식에 따라 위쪽은 $AA'+BC'$, 아래쪽은 $CA'+DC'$의 열이 된다. 둘째 block column에서는 $B'$과 $D'$이 그 일을 한다. 수로 된 2×2 행렬의 곱과 생김새가 같지만, 왼쪽에 있던 block은 곱에서도 왼쪽에 두어야 한다.</p>
+
+<p><b>왼쪽 행렬의 열을 자른 자리와 오른쪽 행렬의 행을 자른 자리가 같아야 한다.</b> 그래야 block 하나하나의 곱을 만들 수 있다.</p>
+
+<figure id="fig-partition">
+  <div class="small-multiples two">
+    <div><p class="cell-title">block끼리 곱할 수 있다</p>
+    <svg class="plot" viewBox="0 0 220 138" width="220" height="138" role="img" aria-label="왼쪽 행렬은 열을 2개와 2개로, 오른쪽 행렬은 행을 2개와 2개로 잘랐다"><rect class="fill-accent" x="20" y="42" width="20" height="20"/><rect class="fill-accent" x="40" y="42" width="20" height="20"/><rect class="fill-warm" x="60" y="42" width="20" height="20"/><rect class="fill-warm" x="80" y="42" width="20" height="20"/><rect class="fill-accent" x="20" y="62" width="20" height="20"/><rect class="fill-accent" x="40" y="62" width="20" height="20"/><rect class="fill-warm" x="60" y="62" width="20" height="20"/><rect class="fill-warm" x="80" y="62" width="20" height="20"/><rect class="fill-accent" x="20" y="82" width="20" height="20"/><rect class="fill-accent" x="40" y="82" width="20" height="20"/><rect class="fill-warm" x="60" y="82" width="20" height="20"/><rect class="fill-warm" x="80" y="82" width="20" height="20"/><path class="line curve" d="M60 37 V107"/><text class="label" x="40" y="30" text-anchor="middle">2열</text><text class="label" x="80" y="30" text-anchor="middle">2열</text><rect class="fill-accent" x="130" y="32" width="20" height="20"/><rect class="fill-accent" x="150" y="32" width="20" height="20"/><rect class="fill-accent" x="130" y="52" width="20" height="20"/><rect class="fill-accent" x="150" y="52" width="20" height="20"/><rect class="fill-warm" x="130" y="72" width="20" height="20"/><rect class="fill-warm" x="150" y="72" width="20" height="20"/><rect class="fill-warm" x="130" y="92" width="20" height="20"/><rect class="fill-warm" x="150" y="92" width="20" height="20"/><path class="line curve" d="M125 72 H175"/><text class="label" x="178" y="57" text-anchor="start">2행</text><text class="label" x="178" y="97" text-anchor="start">2행</text><text class="label muted" x="110" y="132" text-anchor="middle">같은 자리에서 잘랐다</text></svg></div>
+    <div><p class="cell-title">block끼리 곱할 수 없다</p>
+    <svg class="plot" viewBox="0 0 220 138" width="220" height="138" role="img" aria-label="왼쪽 행렬은 열을 2개와 2개로, 오른쪽 행렬은 행을 1개와 3개로 잘랐다"><rect class="fill-accent" x="20" y="42" width="20" height="20"/><rect class="fill-accent" x="40" y="42" width="20" height="20"/><rect class="fill-warm" x="60" y="42" width="20" height="20"/><rect class="fill-warm" x="80" y="42" width="20" height="20"/><rect class="fill-accent" x="20" y="62" width="20" height="20"/><rect class="fill-accent" x="40" y="62" width="20" height="20"/><rect class="fill-warm" x="60" y="62" width="20" height="20"/><rect class="fill-warm" x="80" y="62" width="20" height="20"/><rect class="fill-accent" x="20" y="82" width="20" height="20"/><rect class="fill-accent" x="40" y="82" width="20" height="20"/><rect class="fill-warm" x="60" y="82" width="20" height="20"/><rect class="fill-warm" x="80" y="82" width="20" height="20"/><path class="line curve" d="M60 37 V107"/><text class="label" x="40" y="30" text-anchor="middle">2열</text><text class="label" x="80" y="30" text-anchor="middle">2열</text><rect class="fill-accent" x="130" y="32" width="20" height="20"/><rect class="fill-accent" x="150" y="32" width="20" height="20"/><rect class="fill-warm" x="130" y="52" width="20" height="20"/><rect class="fill-warm" x="150" y="52" width="20" height="20"/><rect class="fill-warm" x="130" y="72" width="20" height="20"/><rect class="fill-warm" x="150" y="72" width="20" height="20"/><rect class="fill-warm" x="130" y="92" width="20" height="20"/><rect class="fill-warm" x="150" y="92" width="20" height="20"/><path class="line curve" d="M125 52 H175"/><text class="label" x="178" y="47" text-anchor="start">1행</text><text class="label" x="178" y="87" text-anchor="start">3행</text><text class="label muted" x="110" y="132" text-anchor="middle">다른 자리에서 잘랐다</text></svg></div>
+  </div>
+  <figcaption><b>열을 자른 자리와 행을 자른 자리를 맞춘다.</b> 두 칸에 있는 3×4 행렬과 4×2 행렬은 어느 쪽에서나 성분끼리는 곱할 수 있다. 하지만 둘째 칸에서는 2열짜리 block에 1행짜리 block을 곱해야 해서 block끼리의 곱이 없다. 오른쪽 행렬을 다시 자르면 된다.</figcaption>
+</figure>
+
+<p>덧셈은 두 행렬을 똑같이 잘랐을 때 같은 자리의 block끼리 하면 된다. 실수배는 block마다 곱한다. <a href="079-fundamental-subspaces.html#transpose">전치</a>할 때는 block의 자리를 바꾸고, block마다 안쪽도 전치한다.</p>
+
+$$M^T=\begin{pmatrix}A^T&amp;C^T\\B^T&amp;D^T\end{pmatrix}$$
+
+<h2 id="schur-complement">앞의 무리를 통째로 없앤다</h2>
+
+<p>미지수가 둘인 연립방정식 $ax+by=f$, $cx+dy=g$에서 $x$를 없애 보자. $a\ne0$이면 둘째 식에서 첫 식의 $\frac ca$배를 뺀다.</p>
+
+$$\left(d-\frac{bc}a\right)y=g-\frac{cf}a$$
+
+<div class="box attempt" id="attempt-scalar">
+  <p class="box-label">시도 · 수의 식에 행렬을 그대로 넣는다</p>
+  <p>글자 여섯 개를 block으로 바꾸어 보자. 행렬에는 나눗셈이 없으니 $a$로 나누는 일은 $A^{-1}$을 곱하는 일로 바꾼다. 그런데 어디에 곱할까? 수에서는 $\frac{bc}a$를 어떤 차례로 곱해도 같다. 우선 맨 앞에 곱해 보자.</p>
+  $$(D-A^{-1}BC)y=g-A^{-1}Cf$$
+  <p>온도의 block을 넣으면 $Cf=0$이고 식은 다음과 같다.</p>
+  $$\begin{aligned}2y_1-\tfrac43y_2&amp;=0\\-y_1+\tfrac43y_2&amp;=30\end{aligned}$$
+  <p>두 식을 더하면 $y_1=30$이고, 첫 식에서 $y_2=45$다.</p>
+  <figure id="fig-wrong-order">
+  <svg class="plot" viewBox="10 0 316 196" width="316" height="196" role="img" aria-label="끝의 온도는 10도와 30도이다. 순서를 틀린 식에서 y1은 30도, y2는 45도가 나온다. 45도는 두 이웃 30도와 30도의 평균이 아니다.">
+<rect class="band" x="12" y="94" width="312" height="64"/>
+<path class="line muted" d="M12 158 H324 M12 94 H324"/>
+<path class="line warm dashed" d="M196 94 L252 46 L308 94"/>
+<circle class="dot curve" cx="28" cy="158" r="5"/><circle class="dot curve" cx="308" cy="94" r="5"/><circle class="dot warm" cx="196" cy="94" r="5.5"/><circle class="dot warm" cx="252" cy="46" r="5.5"/>
+<text class="label" x="28" y="146" text-anchor="middle">10°C</text><text class="label" x="306" y="114" text-anchor="middle">30°C</text><text class="label warm" x="196" y="114" text-anchor="middle">30°C</text><text class="label warm" x="252" y="34" text-anchor="middle">45°C</text>
+<text class="tick" x="28" y="182" text-anchor="middle">끝</text><text class="label accent" x="84" y="182" text-anchor="middle">x₁</text><text class="label accent" x="140" y="182" text-anchor="middle">x₂</text><text class="label warm" x="196" y="182" text-anchor="middle">y₁</text><text class="label warm" x="252" y="182" text-anchor="middle">y₂</text><text class="tick" x="308" y="182" text-anchor="middle">끝</text></svg>
+  <figcaption><b>끝보다 뜨거운 안쪽 온도.</b> 띠는 10도와 30도 사이다. 순서를 틀린 식의 답 45도가 띠를 벗어났다.</figcaption>
+</figure>
+  <p class="verdict"><b>막힌 곳.</b> $y_2$는 $y_1$과 끝 온도 30의 평균이어야 한다. 두 이웃이 모두 30도인데 45도일 수 없다. 두 무리의 크기가 같아서 셈은 되었지만 답이 틀렸다. $A^{-1}BC$, $CBA^{-1}$, $CA^{-1}B$는 서로 다른 행렬이고, 수의 식은 어느 것이 맞는지 알려 주지 않는다.</p>
+</div>
+
+<h3 id="response">앞의 무리는 뒤의 무리를 따라 움직인다</h3>
+
+<p>식을 베끼지 말고 소거를 처음부터 해 보자. $A$에 <a href="039-vectors-and-matrices.html#inverse">역행렬</a>이 있다고 하자. 첫 식의 양변에 <em>왼쪽에서</em> $A^{-1}$을 곱하면 $A^{-1}A$가 크기 $p$인 단위행렬 $I_p$가 되어 $x$만 남는다.</p>
+
+$$
+\begin{aligned}
+Ax&amp;= f-By\\
+x&amp;= A^{-1}f-A^{-1}By
+\end{aligned}
+$$
+
+<p>곱의 차례가 저절로 정해졌다. 이 식은 $y$를 정할 때마다 첫 식을 만족하는 $x$가 하나로 정해진다는 말이기도 하다. 온도에서는 $A$의 determinant가 $4-1=3$이므로 필요한 행렬은 다음과 같다.</p>
+
+$$
+A^{-1}=\frac13\begin{pmatrix}2&amp;1\\1&amp;2\end{pmatrix},
+\quad
+A^{-1}B=\frac13\begin{pmatrix}-1&amp;0\\-2&amp;0\end{pmatrix}
+$$
+
+<div class="box try" id="try-response">
+  <p class="box-label">직접 해 보기 · $y_1$을 3도 올리면</p>
+  <p>오른쪽 두 온도를 아는 값으로 놓고 왼쪽의 두 식만 풀자. $y=(20,25)^T$이던 것을 $y=(23,25)^T$로 바꾸면 $x_1$과 $x_2$는 얼마나 높아질까? $-A^{-1}By$에서 변화량을 구해 보자. 셋째 식의 왼쪽 $-x_2+2y_1-y_2$는 얼마나 변할까?</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>$y$의 변화량은 $(3,0)^T$이다. $x$의 변화량은 $-A^{-1}B(3,0)^T=(1,2)^T$다. $x_1$은 1도, $y_1$에 더 가까운 $x_2$는 2도 높아진다.</p>
+    <p>셋째 식의 왼쪽에서 $2y_1$은 6만큼 늘고 $-x_2$는 2만큼 준다. 모두 4만큼 늘어난다. $x$를 그대로 두고 셈하면 6이다. 앞의 무리가 따라 움직여 2만큼 덜어 냈다.</p>
+  </details>
+</div>
+
+<p>그림에서 $y_1$을 움직여 보자. 왼쪽의 두 온도는 어떤 모양으로 따라올까?</p>
+
+<figure class="interactive" id="fig-response">
+  <div class="plot-host" id="response-plot"></div>
+  <p class="readout" id="response-readout" aria-live="polite"></p>
+  <div class="controls">
+    <div class="control">
+      <label for="response-y">$y_1$의 온도 <b id="response-y-value">20</b>°C</label>
+      <input type="range" id="response-y" min="14" max="29" step="1" value="20">
+    </div>
+  </div>
+  <figcaption><b>왼쪽의 두 온도가 $y_1$을 따라 움직인다.</b> $y_2$는 25도로 고정했다. 채운 점 가운데 $x_1$과 $x_2$는 왼쪽의 두 식을 만족하는 온도다. 빈 점은 $y_1=20$일 때의 자리다. $y_1$과 $y_2$의 식은 아직 맞추지 않았다.</figcaption>
+</figure>
+
+<p>왼쪽의 두 온도는 언제나 10과 $y_1$ 사이에 고르게 놓인다. 저마다 이웃의 평균이기 때문이다.</p>
+
+<h3 id="reduced-equation">뒤의 온도만 든 식을 푼다</h3>
+
+<p>앞의 무리가 따라 움직이는 양을 둘째 식에 담자. $Cx+Dy=g$에 앞에서 구한 $x$를 넣는다.</p>
+
+$$
+\begin{aligned}
+C(A^{-1}f-A^{-1}By)+Dy&amp;=g\\
+(D-CA^{-1}B)y&amp;=g-CA^{-1}f
+\end{aligned}
+$$
+
+<p>$x$가 사라졌다. $y$에 곱해진 행렬에 이름을 붙인다.</p>
+
+<div class="box definition" id="def-schur-complement">
+  <p class="box-label">정의 · Schur complement</p>
+  <p>$A$와 $D$가 정사각행렬인 block matrix $M=\begin{pmatrix}A&amp;B\\C&amp;D\end{pmatrix}$에서 $A$에 역행렬이 있을 때, 다음 행렬을 $M$에서 $A$의 <b>Schur complement</b>(슈어 보수)라고 한다.</p>
+  $$S=D-CA^{-1}B$$
+</div>
+
+<p>$S$의 크기는 $D$와 같은 $q\times q$다. $D$는 뒤의 무리끼리의 관계이고, $CA^{-1}B$는 앞의 무리를 거쳐 돌아오는 몫이다. $A$가 1×1이면 $A^{-1}$은 수 $\frac1a$이고, $D$도 1×1이면 $S$는 처음의 $d-\frac{bc}a$다.</p>
+
+<aside class="margin-note">슈어(Issai Schur)는 1917년 논문에서 이 행렬이 든 determinant의 식을 썼다. 이름은 헤인즈워스(Emilie Haynsworth)가 1968년에 붙였다. <a href="100-hermitian-and-unitary-matrices.html#schur">Schur decomposition</a>과는 사람만 같고 다른 것이다. <a href="https://homepages.tuni.fi/simo.puntanen/Styan-85-Tampere.pdf#page=3">스티안의 역사 및 통계 연구</a></aside>
+
+<p>온도에서 $S$를 셈하자. $C=B^T$다.</p>
+
+$$
+\begin{aligned}
+S&amp;=\begin{pmatrix}2&amp;-1\\-1&amp;2\end{pmatrix}
+-\begin{pmatrix}2/3&amp;0\\0&amp;0\end{pmatrix}\\
+&amp;=\begin{pmatrix}4/3&amp;-1\\-1&amp;2\end{pmatrix}
+\end{aligned}
+$$
+
+<p>셋째 식에서 $y_1$의 계수 2가 $\frac43$으로 바뀌었다. $y_1$을 3도 올렸을 때 6이 아니라 4만큼 변한 것과 맞는다.</p>
+
+<p>오른쪽은 $CA^{-1}f=\left(-\frac{10}3,0\right)^T$이므로 $g-CA^{-1}f=\left(\frac{10}3,30\right)^T$이다. 이제 뒤의 두 온도만 든 식이 생겼다.</p>
+
+$$
+\begin{aligned}
+\tfrac43 y_1-y_2&amp;=\tfrac{10}3\\
+-y_1+2y_2&amp;=30
+\end{aligned}
+$$
+
+<p>둘째 식에서 $y_2=15+\frac{y_1}2$이다. 첫 식에 넣으면 $\frac56y_1=\frac{55}3$이므로 $y_1=22$, $y_2=26$이다. 알고 싶던 두 온도를 구하는 동안 $x$는 셈하지 않았다. $x$도 알고 싶으면 그때 첫 식으로 돌아간다. $f-By=(10,22)^T$다.</p>
+
+$$
+x=A^{-1}\begin{pmatrix}10\\22\end{pmatrix}
+=\frac13\begin{pmatrix}42\\54\end{pmatrix}
+=\begin{pmatrix}14\\18\end{pmatrix}
+$$
+
+<p>여섯 온도는 10, 14, 18, 22, 26, 30이다. 이웃끼리의 차가 모두 4이므로 안쪽의 온도마다 두 이웃의 평균이다. 처음에 짐작한 값과 견주어 보자.</p>
+
+<p>뒤의 두 온도만 남은 식을 다시 사슬로 읽을 수 있다. $\frac43y_1-y_2=\frac{10}3$을 옮겨 적으면 다음과 같다.</p>
+
+$$\tfrac13(y_1-10)+(y_1-y_2)=0$$
+
+<p>$y_1$이 10도인 끝과 바로 이어져 있고 그 연결의 계수가 $\frac13$이라는 식이다. 없앤 두 지점은 사라지지 않았다. 연결 하나의 계수가 되어 남았다.</p>
+
+<figure id="fig-reduced-chain">
+  <svg class="plot" viewBox="0 0 336 196" width="336" height="196" role="img" aria-label="위: 10도, x1, x2, y1, y2, 30도가 계수 1인 연결 다섯으로 이어진 사슬. 아래: 10도와 y1 사이의 연결 셋이 계수 3분의 1인 연결 하나로 바뀌고, y1, y2, 30도 사이의 연결은 그대로인 사슬.">
+<path class="line muted" d="M28 42 H308"/><path class="line accent" d="M28 42 H196"/>
+<text class="tick" x="56" y="32" text-anchor="middle">1</text><text class="tick" x="112" y="32" text-anchor="middle">1</text><text class="tick" x="168" y="32" text-anchor="middle">1</text><text class="tick" x="224" y="32" text-anchor="middle">1</text><text class="tick" x="280" y="32" text-anchor="middle">1</text>
+<circle class="dot curve" cx="28" cy="42" r="5.5"/><circle class="dot accent" cx="84" cy="42" r="5.5"/><circle class="dot accent" cx="140" cy="42" r="5.5"/><circle class="dot warm" cx="196" cy="42" r="5.5"/><circle class="dot warm" cx="252" cy="42" r="5.5"/><circle class="dot curve" cx="308" cy="42" r="5.5"/>
+<text class="label" x="28" y="66" text-anchor="middle">10°C</text><text class="label accent" x="84" y="66" text-anchor="middle">x₁</text><text class="label accent" x="140" y="66" text-anchor="middle">x₂</text><text class="label warm" x="196" y="66" text-anchor="middle">y₁</text><text class="label warm" x="252" y="66" text-anchor="middle">y₂</text><text class="label" x="308" y="66" text-anchor="middle">30°C</text>
+<path class="line muted" d="M112 80 V104 M106 98 L112 104 L118 98"/><text class="label muted" x="126" y="97" text-anchor="start">x₁, x₂를 없앤다</text>
+<path class="line muted" d="M196 146 H308"/><path class="line accent dashed" d="M28 146 H196"/>
+<text class="label accent" x="112" y="136" text-anchor="middle">1/3</text><text class="tick" x="224" y="136" text-anchor="middle">1</text><text class="tick" x="280" y="136" text-anchor="middle">1</text>
+<circle class="dot curve" cx="28" cy="146" r="5.5"/><circle class="dot warm" cx="196" cy="146" r="5.5"/><circle class="dot warm" cx="252" cy="146" r="5.5"/><circle class="dot curve" cx="308" cy="146" r="5.5"/>
+<text class="label" x="28" y="170" text-anchor="middle">10°C</text><text class="label warm" x="196" y="170" text-anchor="middle">y₁</text><text class="label warm" x="252" y="170" text-anchor="middle">y₂</text><text class="label" x="308" y="170" text-anchor="middle">30°C</text></svg>
+  <figcaption><b>앞의 무리를 없애면 연결 하나가 남는다.</b> 연결 위의 수는 열 전달 계수다. 계수 1인 연결 셋이 계수 $\frac13$인 연결 하나로 바뀌었다. $x_1,x_2$는 10과 $y_1$ 사이에 고르게 놓이므로 이웃끼리의 온도 차가 $\frac13(y_1-10)$이고, 그만큼의 열이 흐른다. 이 사슬의 식이 $Sy=g-CA^{-1}f$다.</figcaption>
+</figure>
+
+<div class="box key" id="key-elimination">
+  <p class="box-label">핵심 생각</p>
+  <p>왼쪽 위 block $A$에 역행렬이 있으면 앞의 무리를 통째로 없앨 수 있다. 남는 식의 계수 행렬이 Schur complement $S=D-CA^{-1}B$다. $S$에는 앞의 무리가 따라 움직이는 몫까지 들어 있다.</p>
+</div>
+
+<p>$A$에 역행렬이 있는 $M$에서는 푸는 차례가 늘 같다. $S$가 든 식을 먼저 풀고, 그 $y$로 $x$를 구한다.</p>
+
+$$\begin{aligned} Sy&amp;=g-CA^{-1}f\\ x&amp;=A^{-1}(f-By) \end{aligned}$$
+
+<p>첫 줄을 만족하는 $y$마다 둘째 줄이 $x$를 하나로 정하고, 그 $(x,y)$는 처음의 두 식을 모두 만족한다. 거꾸로 처음 식의 해는 모두 첫 줄을 만족한다. 그러니 $S$에 역행렬이 있으면 어떤 $f,g$에서나 해가 하나뿐이다. $S$에 역행렬이 없으면 $Sy=0$인 0이 아닌 $y$가 있어서, $f=g=0$일 때 해가 둘 이상이다. 어떤 $f,g$에서나 해가 하나뿐이라는 말은 $S$에 역행렬이 있다는 말과 같다.</p>
+
+<h3 id="block-elimination">소거를 행렬의 곱으로 적는다</h3>
+
+<p><a href="078-lu-factorization.html#steps">소거의 한 걸음</a>은 왼쪽에서 행렬 하나를 곱하는 일이었다. 무리를 통째로 없애는 일도 그렇게 적을 수 있다. 첫 block row에 왼쪽에서 $CA^{-1}$을 곱하면 맨 앞이 $CA^{-1}A=C$가 된다. 이것을 둘째 block row에서 빼면 $C$의 자리가 영행렬이 된다. 이렇게 block row의 행렬 배를 빼서 block 하나를 없애는 일을 <b>block elimination</b>(블록 소거)이라고 한다.</p>
+
+$$E_L=\begin{pmatrix}I_p&amp;0\\-CA^{-1}&amp;I_q\end{pmatrix}$$
+$$E_LM=\begin{pmatrix}A&amp;B\\0&amp;S\end{pmatrix}$$
+
+<figure id="fig-block-elimination">
+  <svg class="plot" viewBox="0 0 336 130" width="336" height="130" role="img" aria-label="왼쪽의 A B, C D 배열에서 둘째 block row에 첫 block row의 CA 역행렬 배를 빼면 오른쪽의 A B, 0 S가 된다. 아래 왼쪽은 영행렬, 아래 오른쪽은 Schur complement이다.">
+    <rect class="fill-accent" x="23" y="19" width="51" height="40"/><rect class="fill-accent" x="74" y="19" width="51" height="40"/>
+    <rect class="fill-warm" x="23" y="59" width="51" height="40"/><rect class="fill-warm" x="74" y="59" width="51" height="40"/>
+    <path class="axis" d="M18 18 H12 V100 H18 M130 18 H136 V100 H130" fill="none"/>
+    <text class="label" x="48.5" y="44" text-anchor="middle">A</text><text class="label" x="99.5" y="44" text-anchor="middle">B</text>
+    <text class="label warm" x="48.5" y="84" text-anchor="middle">C</text><text class="label warm" x="99.5" y="84" text-anchor="middle">D</text>
+    <text class="label muted" x="168" y="47" text-anchor="middle">E<tspan baseline-shift="sub" font-size="12">L</tspan></text>
+    <path class="line muted" d="M145 61 H191 M184 55 L191 61 L184 67" fill="none"/>
+    <rect class="fill-accent" x="211" y="19" width="51" height="40"/><rect class="fill-accent" x="262" y="19" width="51" height="40"/>
+    <rect x="211" y="59" width="51" height="40" fill="none" stroke="var(--muted)" stroke-dasharray="4 3"/><rect class="fill-warm" x="262" y="59" width="51" height="40"/>
+    <path class="axis" d="M206 18 H200 V100 H206 M318 18 H324 V100 H318" fill="none"/>
+    <text class="label" x="236.5" y="44" text-anchor="middle">A</text><text class="label" x="287.5" y="44" text-anchor="middle">B</text>
+    <text class="label muted" x="236.5" y="84" text-anchor="middle">0</text><text class="label warm" x="287.5" y="84" text-anchor="middle">S</text>
+    <text class="label muted" x="168" y="119" text-anchor="middle">둘째 block row − CA⁻¹ × 첫째 block row</text>
+  </svg>
+  <figcaption><b>$C$를 없앤 자리의 옆에 Schur complement가 생긴다.</b> 첫 block row는 그대로다. 둘째 block row에서는 $C-CA^{-1}A=0$이고 $D-CA^{-1}B=S$다. 식의 오른쪽에도 같은 일을 하면 $g-CA^{-1}f$가 남는다.</figcaption>
+</figure>
+
+<p>온도에서 $CA^{-1}=\frac13\begin{pmatrix}-1&amp;-2\\0&amp;0\end{pmatrix}$이다. 셋째 행에서 첫 행의 $-\frac13$배와 둘째 행의 $-\frac23$배를 빼라는 뜻이고, 넷째 행은 그대로 둔다. $M$의 셋째 행은 $\left(0,0,\frac43,-1\right)$이 된다. 미지수를 하나씩 없애도 같은 행에 이른다. 첫 block row에 곱해 빼는 행렬은 $A$를 곱했을 때 $C$가 되어야 하는데, $A$에 역행렬이 있으니 그런 행렬은 $CA^{-1}$ 하나뿐이다.</p>
+
+<p>$E_LM$처럼 대각선에 놓인 block이 모두 정사각행렬이고 그 아래의 block이 모두 영행렬인 행렬을 <b>block upper triangular matrix</b>(블록 위삼각행렬)라고 한다. 대각선에 놓인 block은 diagonal block이라고 한다.</p>
+
+<p>실제로 셈할 때 $A^{-1}$을 따로 만들 필요는 없다. $A^{-1}B$는 $AZ=B$를 만족하는 행렬 $Z$이므로, $B$의 열마다 연립방정식을 풀면 된다. 계수 행렬이 모두 $A$라서 <a href="078-lu-factorization.html#cost">LU factorization</a>을 한 번 해 두고 다시 쓴다.</p>
+
+<p>$D$에 역행렬이 있으면 둘째 무리를 먼저 없앨 수도 있다. $y=D^{-1}(g-Cx)$를 첫 식에 넣으면 $x$의 계수 행렬은 $A-BD^{-1}C$다.</p>
+
+<h2 id="block-determinant">determinant를 작은 둘로 나눈다</h2>
+
+<p>$M$에 역행렬이 있는지 알려면 determinant를 보면 된다. 4×4를 block 넷으로 나누어 셈할 수 있을까? 2×2에서 쓰던 $ad-bc$가 먼저 떠오른다.</p>
+
+<div class="box attempt" id="attempt-determinant">
+  <p class="box-label">시도 · $ad-bc$를 block에 쓴다</p>
+  <p>옮겨 적는 길이 둘 있다. 하나는 네 block의 determinant를 구해 수로 셈하는 것이다. <a href="087-computing-determinants.html#pitfall-four-blocks">네 덩어리의 예</a>에서 이미 틀린 적이 있다. 다른 하나는 block끼리 먼저 곱하고 빼서 행렬 하나를 만든 다음 determinant를 구하는 것이다. 온도의 $M$으로 해 보자.</p>
+  $$\begin{aligned}
+  &amp;\det A\det D-\det B\det C\\
+  &amp;=3\cdot3-0\cdot0=9\\[6pt]
+  &amp;\det(AD-BC)\\
+  &amp;=\det\begin{pmatrix}5&amp;-4\\-4&amp;4\end{pmatrix}=4
+  \end{aligned}$$
+  <p class="verdict"><b>막힌 곳.</b> 두 값이 서로 다르다. $M$을 미지수 하나씩 소거하면 pivot은 $2,\frac32,\frac43,\frac54$이고, determinant는 이들을 곱한 $2\cdot\frac32\cdot\frac43\cdot\frac54=5$다. 둘 다 틀렸다.</p>
+</div>
+
+<p>맞는 식은 소거에서 나온다. <a href="#block-elimination">$E_LM$</a>은 왼쪽 아래가 0이다. <a href="087-computing-determinants.html#thm-block-triangular">왼쪽 아래가 0인 행렬의 정리</a>에 따르면 오른쪽 위에 $B$가 남아 있어도 determinant는 $\det A\det S$다. $E_L$은 대각선이 모두 1인 삼각행렬이므로 determinant가 1이다. 그래서 $E_L$을 곱해도 determinant는 변하지 않는다.</p>
+
+<div class="box theorem" id="thm-determinant">
+  <p class="box-label">정리 · Schur complement와 determinant</p>
+  <p>$M=\begin{pmatrix}A&amp;B\\C&amp;D\end{pmatrix}$에서 $A$와 $D$가 정사각행렬이고 $A$에 역행렬이 있으면 다음이 성립한다.</p>
+  $$\det M=\det A\cdot\det S$$
+  <p>또 이때 $M$에 역행렬이 있는 것은 $S$에 역행렬이 있는 것과 같다.</p>
+</div>
+
+<div class="box proof" id="proof-determinant">
+  <p class="box-label">증명 · determinant의 곱</p>
+  <details>
+    <summary>증명 보기</summary>
+    <p><b>1. $E_L$의 determinant는 1이다.</b> $E_L$은 block의 크기가 달라도 성분으로 보면 삼각행렬이다. 대각 성분이 모두 1이므로 $\det E_L=1$이다.</p>
+    <p><b>2. 같은 determinant를 두 가지로 셈한다.</b> 첫 줄은 <a href="086-determinants.html#thm-product">determinant의 곱 규칙</a>이고 둘째 줄은 <a href="087-computing-determinants.html#thm-block-triangular">왼쪽 아래가 0인 행렬의 정리</a>다.</p>
+    $$\begin{aligned}
+    \det(E_LM)&amp;=\det E_L\det M=\det M\\
+    \det(E_LM)&amp;=\det A\cdot\det S
+    \end{aligned}$$
+    <p>둘째 줄은 <a href="087-computing-determinants.html#permutation-formula">성분으로 모두 펼친 식</a>에서도 보인다. 왼쪽 아래가 0이면 0이 아닐 수 있는 항은 첫 $p$개의 행에 첫 $p$개의 열을, 나머지 행에 나머지 열을 짝지은 것뿐이다. 무리마다 열을 늘어놓은 차례의 부호를 곱하면 전체의 부호가 된다. 그래서 합이 두 determinant의 곱으로 나뉜다.</p>
+    <p><b>3. 역행렬이 있는지 본다.</b> $A$에 역행렬이 있으므로 $\det A\ne0$이다. 그러면 $\det M\ne0$인 것과 $\det S\ne0$인 것이 같다. <a href="086-determinants.html#thm-invertible">determinant가 0이 아니라는 말은 역행렬이 있다는 말과 같으므로</a> 정리의 둘째 말이 나온다.</p>
+  </details>
+</div>
+
+<p>온도에서는 작은 determinant 둘이면 된다.</p>
+
+$$
+\det A=3,\qquad
+\det S=\frac83-1=\frac53
+$$
+$$\det M=3\cdot\frac53=5$$
+
+<p>pivot을 모두 곱한 값과 같다.</p>
+
+<h2 id="block-inverse">역행렬도 block으로 적는다</h2>
+
+<p>소거로 $C$의 자리를 0으로 만들었다. $B$의 자리까지 0으로 만들면 두 무리가 완전히 떨어지고, 역행렬은 무리마다 따로 구하면 된다. $B$는 열 쪽에서 없앤다. 첫 block column에 오른쪽에서 $A^{-1}B$를 곱하면 맨 위가 $AA^{-1}B=B$다. 이것을 둘째 block column에서 뺀다. 열을 섞는 일은 오른쪽에 곱하는 일이다.</p>
+
+$$E_R=\begin{pmatrix}I_p&amp;-A^{-1}B\\0&amp;I_q\end{pmatrix}$$
+$$
+E_LME_R
+=\begin{pmatrix}A&amp;0\\0&amp;S\end{pmatrix}
+$$
+
+<figure id="fig-two-sides">
+  <svg class="plot" viewBox="0 0 336 130" width="336" height="130" role="img" aria-label="A B, C D로 이루어진 M의 왼쪽에 E L을 곱하면 A B, 0 S가 되고, 그 오른쪽에 E R을 곱하면 A 0, 0 S가 된다."><rect class="fill-accent" x="8" y="34" width="36" height="32"/><text class="label accent" x="26" y="55" text-anchor="middle">A</text><rect fill="none" stroke="var(--muted)" x="44" y="34" width="36" height="32"/><text class="label" x="62" y="55" text-anchor="middle">B</text><rect fill="none" stroke="var(--muted)" x="8" y="66" width="36" height="32"/><text class="label" x="26" y="87" text-anchor="middle">C</text><rect class="fill-warm" x="44" y="66" width="36" height="32"/><text class="label warm" x="62" y="87" text-anchor="middle">D</text><path class="line muted" d="M88 66 h36 m-6 -5 l6 5 l-6 5"/><text class="label muted" x="106" y="54" text-anchor="middle">E<tspan baseline-shift="sub" font-size="12">L</tspan></text><text class="tick" x="106" y="86" text-anchor="middle">왼쪽</text><rect class="fill-accent" x="132" y="34" width="36" height="32"/><text class="label accent" x="150" y="55" text-anchor="middle">A</text><rect fill="none" stroke="var(--muted)" x="168" y="34" width="36" height="32"/><text class="label" x="186" y="55" text-anchor="middle">B</text><rect x="132" y="66" width="36" height="32" fill="none" stroke="var(--muted)" stroke-dasharray="4 3"/><text class="label muted" x="150" y="87" text-anchor="middle">0</text><rect class="fill-warm" x="168" y="66" width="36" height="32"/><text class="label warm" x="186" y="87" text-anchor="middle">S</text><path class="line muted" d="M212 66 h36 m-6 -5 l6 5 l-6 5"/><text class="label muted" x="230" y="54" text-anchor="middle">E<tspan baseline-shift="sub" font-size="12">R</tspan></text><text class="tick" x="230" y="86" text-anchor="middle">오른쪽</text><rect class="fill-accent" x="256" y="34" width="36" height="32"/><text class="label accent" x="274" y="55" text-anchor="middle">A</text><rect x="292" y="34" width="36" height="32" fill="none" stroke="var(--muted)" stroke-dasharray="4 3"/><text class="label muted" x="310" y="55" text-anchor="middle">0</text><rect x="256" y="66" width="36" height="32" fill="none" stroke="var(--muted)" stroke-dasharray="4 3"/><text class="label muted" x="274" y="87" text-anchor="middle">0</text><rect class="fill-warm" x="292" y="66" width="36" height="32"/><text class="label warm" x="310" y="87" text-anchor="middle">S</text>
+<text class="label" x="44" y="118" text-anchor="middle">M</text><text class="label" x="168" y="118" text-anchor="middle">E<tspan baseline-shift="sub" font-size="12">L</tspan>M</text><text class="label" x="292" y="118" text-anchor="middle">E<tspan baseline-shift="sub" font-size="12">L</tspan>ME<tspan baseline-shift="sub" font-size="12">R</tspan></text></svg>
+  <figcaption><b>왼쪽에 곱해 아래를, 오른쪽에 곱해 위를 비운다.</b> 아래에서는 $C$를, 위에서는 $B$를 $A$로 없앤다. $S$는 첫 걸음에서 생기고 둘째 걸음에서는 변하지 않는다.</figcaption>
+</figure>
+
+<p>이렇게 정사각행렬인 block이 대각선에만 놓이고 나머지가 모두 0인 행렬을 <b>block diagonal matrix</b>(블록 대각행렬)라고 한다. $A$와 $S$에 역행렬이 있으면 이 행렬의 역행렬은 $A^{-1}$과 $S^{-1}$을 같은 자리에 놓은 것이다. block끼리 곱하면 $I_p$와 $I_q$가 나온다. 여기에 두 소거를 되돌려 넣으면 $M^{-1}$을 얻는다.</p>
+
+<div class="box theorem" id="thm-block-inverse">
+  <p class="box-label">정리 · block matrix의 역행렬</p>
+  <p>$M=\begin{pmatrix}A&amp;B\\C&amp;D\end{pmatrix}$에서 $A$와 $D$가 정사각행렬이고, $A$와 $S=D-CA^{-1}B$에 역행렬이 있으면 $M$에도 역행렬이 있다. 그 네 block은 다음과 같다.</p>
+  <ul>
+    <li>왼쪽 위: $A^{-1}+A^{-1}BS^{-1}CA^{-1}$</li>
+    <li>오른쪽 위: $-A^{-1}BS^{-1}$</li>
+    <li>왼쪽 아래: $-S^{-1}CA^{-1}$</li>
+    <li>오른쪽 아래: $S^{-1}$</li>
+  </ul>
+</div>
+
+<div class="box proof" id="proof-block-inverse">
+  <p class="box-label">증명 · 소거의 곱을 거꾸로 읽기</p>
+  <details>
+    <summary>증명 보기</summary>
+    <p><b>1. $M^{-1}$을 세 행렬의 곱으로 적는다.</b> <a href="#thm-determinant">앞의 정리</a>에 따라 $M$에 역행렬이 있다. $E_L$과 $E_R$도 determinant가 1이라 역행렬이 있다. 곱의 역행렬은 차례를 거꾸로 해서 곱한 것이다.</p>
+    $$(E_LME_R)^{-1}=E_R^{-1}M^{-1}E_L^{-1}$$
+    <p>양변의 왼쪽에 $E_R$을, 오른쪽에 $E_L$을 곱하면 $M^{-1}$만 남는다.</p>
+    $$
+    M^{-1}=E_R
+    \begin{pmatrix}A^{-1}&amp;0\\0&amp;S^{-1}\end{pmatrix}
+    E_L
+    $$
+    <p><b>2. block끼리 두 번 곱한다.</b> 가운데 행렬과 $E_L$을 먼저 곱한다.</p>
+    $$
+    \begin{pmatrix}A^{-1}&amp;0\\0&amp;S^{-1}\end{pmatrix}E_L
+    =\begin{pmatrix}A^{-1}&amp;0\\-S^{-1}CA^{-1}&amp;S^{-1}\end{pmatrix}
+    $$
+    <p>그 왼쪽에 $E_R$을 곱하고 block column마다 적는다. 첫 block column은 다음과 같다.</p>
+    $$
+    \begin{pmatrix}I_p&amp;-A^{-1}B\\0&amp;I_q\end{pmatrix}
+    \begin{pmatrix}A^{-1}\\-S^{-1}CA^{-1}\end{pmatrix}
+    $$
+    $$
+    =\begin{pmatrix}A^{-1}+A^{-1}BS^{-1}CA^{-1}\\-S^{-1}CA^{-1}\end{pmatrix}
+    $$
+    <p>둘째 block column은 다음과 같다. 네 block이 모두 나왔다.</p>
+    $$
+    \begin{pmatrix}I_p&amp;-A^{-1}B\\0&amp;I_q\end{pmatrix}
+    \begin{pmatrix}0\\S^{-1}\end{pmatrix}
+    =\begin{pmatrix}-A^{-1}BS^{-1}\\S^{-1}\end{pmatrix}
+    $$
+  </details>
+</div>
+
+<p>온도에서 해 보자. $\det S=\frac53$이므로 2×2의 공식으로 $S^{-1}$을 구한다.</p>
+
+$$S^{-1}=\frac35\begin{pmatrix}2&amp;1\\1&amp;4/3\end{pmatrix}=\frac15\begin{pmatrix}6&amp;3\\3&amp;4\end{pmatrix}$$
+
+<p>$A^{-1}B$는 이미 구했다. $S^{-1}$과 곱하면 오른쪽 위 block이고, $M$이 symmetric이므로 왼쪽 아래는 그 전치다.</p>
+
+$$-A^{-1}BS^{-1}=\frac15\begin{pmatrix}2&amp;1\\4&amp;2\end{pmatrix}$$
+
+<p>왼쪽 위는 $A^{-1}$에 이 block과 $-CA^{-1}$의 곱을 더한 것이다.</p>
+
+$$\frac13\begin{pmatrix}2&amp;1\\1&amp;2\end{pmatrix}+\frac1{15}\begin{pmatrix}2&amp;4\\4&amp;8\end{pmatrix}=\frac15\begin{pmatrix}4&amp;3\\3&amp;6\end{pmatrix}$$
+
+<p>네 block을 모은다.</p>
+
+$$
+M^{-1}=\frac15
+\begin{pmatrix}
+4&amp;3&amp;2&amp;1\\3&amp;6&amp;4&amp;2\\
+2&amp;4&amp;6&amp;3\\1&amp;2&amp;3&amp;4
+\end{pmatrix}
+$$
+
+<p>처음의 $(10,0,0,30)^T$에 곱하면 $(14,18,22,26)^T$이 다시 나온다.</p>
+
+<p>오른쪽 아래의 $S^{-1}$은 $D^{-1}=\frac13\begin{pmatrix}2&amp;1\\1&amp;2\end{pmatrix}$과 다르다. 무엇이 다른지 온도로 읽어 보자. $y_1$ 자리에서 열이 1만큼 더 생기면 셋째 식의 오른쪽이 1 커진다. 온도가 오르는 양은 $M^{-1}$의 셋째 열이다. 앞의 두 온도를 억지로 고정해 두면 뒤의 두 온도가 오르는 양은 $D^{-1}$의 첫 열이다.</p>
+
+<figure id="fig-inverse-response">
+  <div class="small-multiples two">
+    <div><p class="cell-title">네 온도가 모두 움직일 때</p>
+    <svg class="plot" viewBox="0 0 336 172" width="336" height="172" role="img" aria-label="네 온도가 모두 움직일 때 오르는 양은 x1 0.4, x2 0.8, y1 1.2, y2 0.6이다."><path class="axis" d="M16 130 H320"/><path class="line muted" d="M28 130 L84 102 L140 74 L196 46 L252 88 L308 130"/><circle class="dot curve" cx="28" cy="130" r="5"/><circle class="dot accent" cx="84" cy="102" r="5"/><circle class="dot accent" cx="140" cy="74" r="5"/><circle class="dot warm" cx="196" cy="46" r="5"/><circle class="dot warm" cx="252" cy="88" r="5"/><circle class="dot curve" cx="308" cy="130" r="5"/><text class="label accent" x="84" y="90" text-anchor="middle">0.4</text><text class="label accent" x="140" y="62" text-anchor="middle">0.8</text><text class="label warm" x="196" y="34" text-anchor="middle">1.2</text><text class="label warm" x="252" y="76" text-anchor="middle">0.6</text><text class="tick" x="28" y="154" text-anchor="middle">끝</text><text class="label accent" x="84" y="154" text-anchor="middle">x₁</text><text class="label accent" x="140" y="154" text-anchor="middle">x₂</text><text class="label warm" x="196" y="154" text-anchor="middle">y₁</text><text class="label warm" x="252" y="154" text-anchor="middle">y₂</text><text class="tick" x="308" y="154" text-anchor="middle">끝</text></svg></div>
+    <div><p class="cell-title">$x_1,x_2$를 고정했을 때</p>
+    <svg class="plot" viewBox="0 0 336 172" width="336" height="172" role="img" aria-label="x1과 x2를 고정했을 때 오르는 양은 y1 3분의 2, y2 3분의 1이다."><path class="axis" d="M16 130 H320"/><path class="line muted" d="M28 130 L84 130 L140 130 L196 83.3 L252 106.7 L308 130"/><circle class="dot curve" cx="28" cy="130" r="5"/><circle class="dot accent" cx="84" cy="130" r="5"/><circle class="dot accent" cx="140" cy="130" r="5"/><circle class="dot warm" cx="196" cy="83.3" r="5"/><circle class="dot warm" cx="252" cy="106.7" r="5"/><circle class="dot curve" cx="308" cy="130" r="5"/><text class="label accent" x="84" y="118" text-anchor="middle">0</text><text class="label accent" x="140" y="118" text-anchor="middle">0</text><text class="label warm" x="196" y="71.3" text-anchor="middle">2/3</text><text class="label warm" x="252" y="94.7" text-anchor="middle">1/3</text><text class="tick" x="28" y="154" text-anchor="middle">끝</text><text class="label accent" x="84" y="154" text-anchor="middle">x₁</text><text class="label accent" x="140" y="154" text-anchor="middle">x₂</text><text class="label warm" x="196" y="154" text-anchor="middle">y₁</text><text class="label warm" x="252" y="154" text-anchor="middle">y₂</text><text class="tick" x="308" y="154" text-anchor="middle">끝</text></svg></div>
+  </div>
+  <figcaption><b>앞의 무리가 따라 움직이면 뒤의 무리도 더 움직인다.</b> $y_1$ 자리에서 열이 1만큼 더 생길 때 온도가 오르는 양이다. 두 칸의 눈금은 같다. 첫 칸의 $y_1,y_2$는 $S^{-1}$의 첫 열 $\left(\frac65,\frac35\right)$이고, 둘째 칸에서는 $D^{-1}$의 첫 열 $\left(\frac23,\frac13\right)$이다.</figcaption>
+</figure>
+
+<p>$S^{-1}$에는 앞의 무리를 거쳐 되돌아오는 영향이 들어 있고 $D^{-1}$에는 없다.</p>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">답</p>
+  <p>큰 행렬을 block의 표로 보고 소거할 수 있고, 역행렬도 구할 수 있다. 소거에는 조건이 둘 있다. 왼쪽 위 block $A$에 역행렬이 있어야 하고, 곱하는 순서를 지켜야 한다. 그러면 $M$의 determinant와 역행렬이 있는지를 작은 행렬 $A$와 $S$로 알 수 있다. $S$에도 역행렬이 있으면 $M^{-1}$을 $A^{-1}$, $S^{-1}$과 $B$, $C$로 적을 수 있다.</p>
+</div>
+
+<h2 id="say">이제 할 수 있는 말</h2>
+
+<p>온도 사슬에서 뒤의 두 곳만 알고 싶으면 미지수가 둘인 식을 풀면 된다. 그 식의 $\frac43$과 $\frac{10}3$에는 앞의 두 지점과 왼쪽 끝이 주는 영향이 모두 들어 있다. $M$에 관한 다음 세 물음에도 $A$와 $S$로 답한다.</p>
+
+<div class="table-wrap">
+<table class="explain" id="table-say">
+  <caption>$A$에 역행렬이 있을 때 $A$와 $S$로 답하는 세 물음</caption>
+  <thead><tr><th>$M$에 관한 물음</th><th>$A$와 $S$로 하는 답</th><th>온도에서</th></tr></thead>
+  <tbody>
+    <tr><td>determinant</td><td>$\det A\det S$</td><td>$3\cdot\frac53=5$</td></tr>
+    <tr><td>역행렬이 있는가</td><td>$S$에 역행렬이 있으면 있고, 없으면 없다</td><td>있다</td></tr>
+    <tr><td>역행렬이 있을 때 $M^{-1}$의 오른쪽 아래 block</td><td>$S^{-1}$</td><td>$\frac15\begin{pmatrix}6&amp;3\\3&amp;4\end{pmatrix}$</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3 id="definite-blocks">높이에서도 앞의 무리를 뗀다</h3>
+
+<p><a href="092-positive-definite-matrices.html#open">positive definite matrix</a> 장은 질문 하나를 남겼다. 완전제곱을 만들 때 변수 하나가 아니라 여럿을 한꺼번에 떼면 남는 행렬은 무엇일까? 이제 답할 수 있다.</p>
+
+<p>실수 symmetric matrix $M$이 <a href="092-positive-definite-matrices.html#definiteness">positive definite</a>라는 말은 영벡터가 아닌 모든 $z$에서 높이 $z^TMz$가 양수라는 말이었다. 온도의 $M$도 symmetric이다. symmetric인 $M$을 행과 열의 같은 자리에서 자르면 $A$와 $D$도 symmetric이고 $C=B^T$다. 높이를 두 무리로 나누어 적자. $x^TBy$와 $y^TB^Tx$는 서로 전치인 수여서 같다.</p>
+
+$$z^TMz=x^TAx+2x^TBy+y^TDy$$
+
+<p>변수 하나일 때는 $x_1$이 든 항을 모두 제곱 하나에 넣었다. 이번에는 벡터 $x$가 든 항을 모두 $x+A^{-1}By$ 하나에 넣는다. $A$에 역행렬이 있으면 $A^{-1}$도 symmetric이므로 다음과 같이 된다.</p>
+
+$$\begin{aligned}
+z^TMz={}&amp;(x+A^{-1}By)^TA(x+A^{-1}By)\\
+&amp;+y^T(D-B^TA^{-1}B)y
+\end{aligned}$$
+
+<p>둘째 줄에는 $x$가 없고, 가운데 행렬은 $C=B^T$일 때의 $S$다. 남는 행렬은 Schur complement였다. $A$가 1×1이면 그 장에서 변수 하나를 떼고 남던 행렬과 같다.</p>
+
+<p>$A$가 positive definite라고 하자. $y$를 고정하고 $x$를 마음대로 움직이면 첫 줄은 0 이상이고, $x=-A^{-1}By$에서만 0이다. 그러니 그 $y$에서 가장 낮은 높이가 $y^TSy$다. $-A^{-1}By$는 $y$를 움직일 때 <a href="#response">앞의 무리가 따라 움직인 양</a>과 같은 식이다.</p>
+
+<p>온도의 $M$에서 $y=(3,0)^T$로 고정해 보자. 가장 낮은 자리는 $x=(1,2)^T$다. 원점에서 그 자리를 지나는 직선 $x=(t,2t)^T$을 따라가며 높이를 잰다. $x^TAx=6t^2$, $2x^TBy=-12t$, $y^TDy=18$이므로 높이는 $6t^2-12t+18=6(t-1)^2+12$다.</p>
+
+<figure id="fig-minimum">
+  <svg class="plot" viewBox="0 0 330 190" width="330" height="190" role="img" aria-label="y=(3,0), x=(t,2t)일 때 z 전치 M z의 값은 6(t-1) 제곱 더하기 12이다. t=1에서 높이 12로 최소가 된다.">
+    <line class="axis" x1="108" y1="25" x2="108" y2="154"/>
+    <line class="axis" x1="30" y1="154" x2="306" y2="154"/>
+    <path class="axis" d="M103 32 L108 25 L113 32 M299 149 L306 154 L299 159" fill="none"/>
+    <text class="label" x="108" y="17" text-anchor="middle">높이</text><text class="label" x="317" y="158" text-anchor="middle">t</text>
+    <path class="line accent" d="M46 42.4 Q108 116.8 170 116.8 Q232 116.8 294 42.4" fill="none"/>
+    <path class="line warm dashed" d="M108 116.8 H170 V154" fill="none"/>
+    <circle class="dot warm" cx="170" cy="116.8" r="4.5"/>
+    <text class="label warm" x="170" y="98" text-anchor="middle">(1, 12)</text>
+    <text class="tick" x="99" y="121" text-anchor="end">12</text>
+    <g class="tick" text-anchor="middle">
+      <text x="46" y="171">−1</text><text x="108" y="171">0</text><text x="170" y="171">1</text><text x="232" y="171">2</text><text x="294" y="171">3</text>
+    </g>
+  </svg>
+  <figcaption><b>$x$를 움직여 얻는 가장 낮은 높이.</b> $y=(3,0)^T$로 고정하고 $x=(t,2t)^T$을 따라간 높이 $6(t-1)^2+12$다. $t=1$에서 $x=-A^{-1}By=(1,2)^T$이고, 그 높이 12가 $y^TSy=\frac43\cdot9$다.</figcaption>
+</figure>
+
+<div class="box theorem" id="thm-definite">
+  <p class="box-label">정리 · Schur complement와 positive definite</p>
+  <p>실수 symmetric matrix $M=\begin{pmatrix}A&amp;B\\B^T&amp;D\end{pmatrix}$에서 $A$와 $D$가 정사각행렬이라고 하자. $M$이 positive definite인 것은 $A$와 $S=D-B^TA^{-1}B$가 모두 positive definite인 것과 같다.</p>
+</div>
+
+<p>$A$가 positive definite이면 역행렬이 있으므로 $S$를 셈할 수 있다. 그래서 $A$를 먼저 보고 $S$를 나중에 본다.</p>
+
+<div class="box proof" id="proof-definite">
+  <p class="box-label">증명 · 두 무리를 차례로 판정하기</p>
+  <details>
+    <summary>증명 보기</summary>
+    <p><b>1. $M$이 positive definite이면 $A$도 그렇다.</b> $x\ne0$일 때 $z=(x,0)^T$을 넣으면 $z^TMz=x^TAx&gt;0$이다. 따라서 $A$는 positive definite이고 $A^{-1}$이 있다.</p>
+    <p><b>2. 그때 $S$도 그렇다.</b> $A$가 symmetric이면 $(A^{-1})^T=A^{-1}$이다. 본문의 첫 항을 펼치면 다음과 같다.</p>
+    $$\begin{aligned}
+    &amp;(x+A^{-1}By)^TA(x+A^{-1}By)\\
+    &amp;=x^TAx+2x^TBy+y^TB^TA^{-1}By
+    \end{aligned}$$
+    <p>여기에 $y^T(D-B^TA^{-1}B)y$를 더하면 처음 높이로 돌아온다. $y\ne0$을 아무거나 고르고 $x=-A^{-1}By$로 두자. $z$는 영벡터가 아니므로 $z^TMz=y^TSy&gt;0$이다. $S$도 symmetric이므로 positive definite다.</p>
+    <p><b>3. 거꾸로 $A$와 $S$가 그러면 $M$도 그렇다.</b> $z\ne0$이라고 하자. $y\ne0$이면 둘째 항 $y^TSy$가 양수이고 첫 항은 0 이상이다. $y=0$이면 $x\ne0$이고 첫 항이 $x^TAx&gt;0$이다. 어느 쪽이든 $z^TMz&gt;0$이다.</p>
+  </details>
+</div>
+
+<p>온도의 $A$는 첫 성분이 2이고 determinant가 3이므로 positive definite다. $S$의 pivot은 $\frac43$과 $2-\frac1{4/3}=\frac54$로 모두 양수다. 그러니 $S$도, 4×4 행렬 $M$도 positive definite다. $M$의 pivot $2,\frac32,\frac43,\frac54$ 가운데 앞의 둘은 $A$의 pivot이고 뒤의 둘은 $S$의 pivot이다.</p>
+
+<h3 id="conditional-covariance">한 무리를 알고 나면 다른 무리는 얼마나 불확실한가</h3>
+
+<p>앞의 무리의 영향을 모두 담고 남은 것이라는 말은 통계에서도 쓴다. 함께 변하는 확률변수들을 두 무리 $X$와 $Y$로 나누자. $X$의 값을 알고 나면 $Y$에는 불확실함이 얼마나 남을까?</p>
+
+<p>확률변수 둘의 편차를 곱해 <a href="047-random-variables.html#expectation">기댓값</a>을 구한 것을 두 변수의 covariance(공분산)라고 한다. <a href="096-principal-components.html#def-covariance">자료의 covariance</a>에서 편차의 곱을 평균하던 자리에 기댓값이 들어갔다. <a href="022-correlation.html#attempt-product">상관관계</a> 장에서 기온과 판매량의 편차를 곱하던 생각과 같다. 모든 짝의 covariance를 모은 행렬을 두 무리에 맞추어 자른다.</p>
+
+$$\operatorname{Cov}\begin{pmatrix}X\\Y\end{pmatrix}
+=\begin{pmatrix}A&amp;B\\C&amp;D\end{pmatrix}$$
+
+<p>$X$와 $Y$가 함께 <a href="153-multivariate-normal.html">multivariate normal distribution</a>(다변량 정규분포)을 따르고 이 행렬이 positive definite라고 하자. $X$의 값을 안 뒤의 $Y$의 covariance matrix, 곧 conditional covariance(조건부 공분산)는 $D$가 아니라 $S=D-CA^{-1}B$다. 알게 된 $X$의 값이 무엇이든 같다.</p>
+
+<p>온도의 $M$을 covariance matrix로 삼아 보자. $Y_1$의 분산은 $X$를 알기 전에 2이고 안 뒤에 $\frac43$이다. $Y_2$는 $X$와의 covariance가 모두 0이어서 분산이 2 그대로다.</p>
+
+<p>가운데도 옮겨 간다. 모든 평균이 0일 때 $X=x$임을 알면 $Y$의 평균은 $CA^{-1}x$가 된다. $X$를 알 때 $Y$가 따라 움직이는 몫이다. 온도의 $CA^{-1}$에서 첫 행은 $\left(-\frac13,-\frac23\right)$이므로, $x=(-1,-1)^T$이면 $Y_1$의 평균은 $\frac13+\frac23=1$이다. 아래 그림의 $N(m,\sigma^2)$은 평균이 $m$이고 분산이 $\sigma^2$인 <a href="048-sampling.html#def-normal">정규분포</a>다.</p>
+
+<figure id="fig-conditional">
+  <div class="plot-host" id="conditional-plot"></div>
+  <figcaption><b>$X$를 알고 나면 $Y_1$의 분포가 옮겨 가고 좁아진다.</b> 평균이 모두 0이고 covariance matrix가 $M$일 때다. 점선은 $X$를 알기 전의 $N(0,2)$이고, 실선은 $X=(-1,-1)$임을 안 뒤의 $N\left(1,\frac43\right)$이다. $X$의 값에 따라 가운데는 달라지지만 폭은 같다.</figcaption>
+</figure>
+
+<details id="conditional-covariance-why">
+  <summary>왜 Schur complement가 나오는가</summary>
+  <p>모든 성분의 평균이 0이라고 하자. 평균을 빼 두면 되므로 covariance는 달라지지 않는다. 이제 성분이 곧 편차여서 $\operatorname{Cov}(X_i,Y_j)=\operatorname{E}[X_iY_j]$이다. $A$의 $(i,j)$ 성분은 $\operatorname{E}[X_iX_j]$이고 $C$의 $(i,j)$ 성분은 $\operatorname{E}[Y_iX_j]$다. 성분마다 기댓값을 구한 행렬을 $\operatorname{E}$로 적으면 $A=\operatorname{E}[XX^T]$, $C=\operatorname{E}[YX^T]$다. 전체가 positive definite이므로 <a href="#thm-definite">앞의 정리</a>에 따라 $A$도 positive definite이고 역행렬이 있다.</p>
+  <p><b>1. $Y$에서 $X$의 몫을 뺀다.</b> $X$의 성분이 $p$개, $Y$의 성분이 $q$개라고 하자. $q\times p$ 행렬 $L$을 골라 $Z=Y-LX$로 두고, $Z$와 $X$의 covariance가 모두 0이 되게 하고 싶다. 기댓값은 더하기와 실수배를 지키므로 다음과 같다.</p>
+  $$\begin{aligned}
+  \operatorname{Cov}(Z,X)
+  &amp;=\operatorname{E}[(Y-LX)X^T]\\
+  &amp;=C-LA
+  \end{aligned}$$
+  <p>$LA=C$이면 된다. 오른쪽에서 $A^{-1}$을 곱하면 $L=CA^{-1}$이고 $Z=Y-CA^{-1}X$다. block elimination에서 곱하던 행렬이다.</p>
+  <p><b>2. 남은 $Z$의 covariance를 구한다.</b> $Z$의 평균도 0이므로 $\operatorname{Cov}(Z)=\operatorname{E}[ZZ^T]$다. $ZZ^T$를 펼치면 네 항이 나오고, 기댓값은 $D-CL^T-LB+LAL^T$이다. $C=B^T$이고 $A^{-1}$이 symmetric이므로 $L^T=A^{-1}B$다.</p>
+  $$
+  \begin{aligned}
+  \operatorname{Cov}(Z)
+  &amp;= D-CA^{-1}B-CA^{-1}B\\
+  &amp;\quad+CA^{-1}AA^{-1}B\\
+  &amp;=D-CA^{-1}B=S
+  \end{aligned}
+  $$
+  <p><b>3. $X$를 알아도 $Z$는 그대로다.</b> 여기서 multivariate normal distribution의 성질 둘을 쓴다. 증명은 <a href="153-multivariate-normal.html">그 장</a>의 몫이다. $Z$와 $X$는 $X$와 $Y$의 성분을 섞어 더한 것이므로 역시 함께 multivariate normal distribution을 따른다. 이 분포에서는 두 무리 사이의 covariance가 모두 0이면 두 무리가 독립이다. 그러니 $X=x$라는 값을 알아도 $Z$의 분포는 변하지 않는다. 이때 $Y=CA^{-1}x+Z$는 $Z$에 정해진 벡터를 더한 것이어서 covariance가 $Z$와 같은 $S$다.</p>
+  <p>다른 분포에서는 <a href="096-principal-components.html#pitfall-zero-covariance">covariance가 0이어도 독립이 아닐 수 있다</a>. 그래서 3번의 결론을 그대로 쓸 수 없다.</p>
+</details>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="box-uses">
+  <p class="box-label">한 무리를 없애고 남은 식을 푸는 자리</p>
+  <ul>
+    <li><b>큰 공간을 나누어 계산하기.</b> 열 전달이나 구조물의 변형을 셈할 때 공간을 여러 구역으로 나누면 구역 안쪽의 미지수와 경계의 미지수가 생긴다. 안쪽을 없애고 남은 Schur complement는 경계만의 식을 담는다. <a href="316-sparse-linear-systems.html">sparse linear system</a>에서 이 방법을 큰 계산으로 넓힌다.</li>
+    <li><b>constraint가 있는 최적화.</b> 고를 변수와 constraint(제약 조건)마다 붙는 multiplier(승수)를 두 무리로 나누어 방정식을 세울 때가 있다. 한 무리를 없애면 Schur complement가 나온다. <a href="202-kkt-and-lagrangian-duality.html">KKT conditions와 Lagrangian duality</a>에서 이 조건들의 뜻을 살핀다.</li>
+  </ul>
+</div>
+
+<h2 id="pitfalls">헷갈리기 쉬운 곳</h2>
+
+<h3 id="pitfall-singular">$A$에 역행렬이 없어도 $M$에는 있을 수 있다</h3>
+
+<p>$D-CA^{-1}B$는 $A$에 역행렬이 있을 때만 쓴다. $A$에 역행렬이 없다고 해서 $M$에도 없는 것은 아니다. 다음 행렬은 대각선의 두 block이 모두 영행렬이지만, 제곱하면 단위행렬이므로 자신이 역행렬이다.</p>
+
+$$M=\begin{pmatrix}0&amp;I\\I&amp;0\end{pmatrix}$$
+
+<p>이 분할로는 위의 공식을 쓸 수 없다. 행이나 열의 차례를 바꾸어 왼쪽 위에 역행렬이 있는 block이 오게 해야 한다. 여기서는 두 block row를 맞바꾸면 왼쪽 위에 $I$가 온다. 다르게 자르는 것으로 되는 행렬도 있지만, 이 행렬은 행과 열을 어느 같은 자리에서 잘라도 왼쪽 위 block에 모두 0인 행이 있다.</p>
+
+<h3 id="pitfall-ad-bc">$ad-bc$를 block에 쓰려면 조건이 더 필요하다</h3>
+
+<p>온도의 예에서만 틀린 것이 아니다. 다음 네 block을 보자.</p>
+
+$$\begin{aligned}
+A&amp;=\begin{pmatrix}2&amp;0\\0&amp;1\end{pmatrix},&amp;D&amp;=\begin{pmatrix}3&amp;0\\0&amp;2\end{pmatrix}\\
+B&amp;=C=\begin{pmatrix}0&amp;1\\1&amp;0\end{pmatrix}
+\end{aligned}$$
+
+<p>Schur complement는 대각선이 $2,\frac32$인 대각행렬이므로 $\det M=2\cdot3=6$이다. 그런데 $\det(AD-BC)=5$다. 네 block의 크기가 같고 $A$에 역행렬이 있을 때 정리의 식을 고쳐 쓰면 까닭이 보인다.</p>
+
+$$\det A\det(D-CA^{-1}B)=\det(AD-ACA^{-1}B)$$
+
+<p>$AC=CA$이면 $ACA^{-1}=C$이므로 $\det M=\det(AD-CB)$다. 이때도 빼는 것은 $BC$가 아니라 $CB$다. 위의 예에서는 $AC\ne CA$다.</p>
+
+<h3 id="pitfall-cost">block으로 나눈다고 언제나 셈이 주는 것은 아니다</h3>
+
+<p>얼마나 아끼는지는 $A$와 $S$의 크기, 0이 얼마나 남는지, 이미 해 둔 factorization을 다시 쓸 수 있는지에 달려 있다. $CA^{-1}B$를 빼면서 0이던 성분이 채워지기도 한다. 한 미지수가 나머지 모두와 이어져 있고 나머지끼리는 이어지지 않았다고 하자. 그 미지수를 먼저 없애면 나머지가 모두 서로 이어진다. $CA^{-1}B$의 성분이 모두 0이 아니기 때문이다.</p>
+
+<figure id="fig-fill-in">
+  <div class="small-multiples two">
+    <div><p class="cell-title">없애기 전</p>
+    <svg class="plot" viewBox="0 0 160 140" width="160" height="140" role="img" aria-label="아래의 미지수 하나가 위의 나머지 넷과 이어져 있고, 나머지끼리는 이어지지 않았다."><path class="line accent" d="M80 118 L20 72 M80 118 L52 22 M80 118 L108 22 M80 118 L140 72"/><circle class="dot warm" cx="20" cy="72" r="6"/><circle class="dot warm" cx="52" cy="22" r="6"/><circle class="dot warm" cx="108" cy="22" r="6"/><circle class="dot warm" cx="140" cy="72" r="6"/><circle class="dot accent" cx="80" cy="118" r="6"/></svg></div>
+    <div><p class="cell-title">하나를 없앤 뒤</p>
+    <svg class="plot" viewBox="0 0 160 140" width="160" height="140" role="img" aria-label="아래의 미지수와 그 연결 넷이 없어지고, 나머지 넷이 둘씩 모두 새로 이어진다. 새 연결은 여섯이다."><path class="line accent dashed" d="M20 72 L52 22 M20 72 L108 22 M20 72 L140 72 M52 22 L108 22 M52 22 L140 72 M108 22 L140 72"/><circle class="dot warm" cx="20" cy="72" r="6"/><circle class="dot warm" cx="52" cy="22" r="6"/><circle class="dot warm" cx="108" cy="22" r="6"/><circle class="dot warm" cx="140" cy="72" r="6"/><circle cx="80" cy="118" r="6" fill="none" stroke="var(--muted)" stroke-dasharray="3 3"/></svg></div>
+  </div>
+  <figcaption><b>미지수 하나를 없앴더니 연결이 늘었다.</b> 두 점이 이어져 있으면 그 자리의 계수가 0이 아니다. 없애기 전에는 연결이 넷이고, 없앤 뒤에는 남은 네 점이 둘씩 모두 이어져 여섯이다. 빈 원은 없앤 미지수의 자리이고, 점선은 새로 생긴 연결이다.</figcaption>
+</figure>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<ul>
+  <li>온도 사슬에서 가운데 연결의 계수 하나만 바뀌었다고 하자. 이미 구해 둔 $M^{-1}$을 버리고 처음부터 다시 셈해야 할까? <a href="104-woodbury-identity.html">Woodbury identity</a>에서 답한다.</li>
+  <li>공간을 잘게 나누어 미지수가 수백만 개가 되면 Schur complement도 커서 다 적어 둘 수 없다. $S$를 적지 않고 $S$와 벡터의 곱만 셈하면서 해에 다가갈 수 있을까? <a href="316-sparse-linear-systems.html">sparse linear system</a>에서 다룬다.</li>
+</ul>
+
+<details id="sylvester">
+  <summary>더 읽기 · 같은 map의 두 무리를 떼어 놓기: Sylvester equation</summary>
+  <p>장의 질문에는 답했다. 이 글은 건너뛰어도 된다. 이 글의 $P,Q,F,H,X$는 다른 곳에 나온 같은 글자와 관계가 없다.</p>
+  <p><a href="100-hermitian-and-unitary-matrices.html#schur">Schur decomposition</a>은 map 하나를 upper triangular matrix로 적었다. 그 행렬을 두 무리로 자르면 왼쪽 아래 block이 0이다. $P$와 $Q$는 정사각행렬이다.</p>
+  $$T=\begin{pmatrix}P&amp;F\\0&amp;Q\end{pmatrix}$$
+  <p>$F$까지 0으로 만들면 두 무리가 따로 움직인다. 앞에서는 왼쪽과 오른쪽에 저마다 필요한 행렬을 곱했다. 같은 map을 다른 basis로 적는 일에서는 그럴 수 없다. <a href="082-change-of-basis.html#elimination-vs-similarity">양쪽에 짝이 되는 행렬</a>을 곱해 $W^{-1}TW$를 만들어야 한다. 다음 두 행렬은 서로 역행렬이다.</p>
+  $$
+  W=\begin{pmatrix}I_p&amp;X\\0&amp;I_q\end{pmatrix},
+  \quad W^{-1}=\begin{pmatrix}I_p&amp;-X\\0&amp;I_q\end{pmatrix}
+  $$
+  $$W^{-1}TW=\begin{pmatrix}P&amp;F+PX-XQ\\0&amp;Q\end{pmatrix}$$
+  <p>오른쪽 위를 0으로 만들려면 $PX-XQ=-F$인 행렬 $X$를 찾으면 된다. $P$와 $Q$가 수라면 $PX-XQ=(P-Q)X$이므로, 두 수가 다를 때 그 차로 나누면 된다. 행렬에서는 어떤 조건이 그 일을 할까?</p>
+  <div class="box definition" id="def-sylvester">
+    <p class="box-label">정의 · Sylvester equation</p>
+    <p>실수와 복소수 가운데 하나를 수의 범위로 정하자. 그 범위의 $p\times p$ 행렬 $P$, $q\times q$ 행렬 $Q$, $p\times q$ 행렬 $H$가 주어졌을 때, 같은 범위의 $p\times q$ 행렬 $X$를 찾는 다음 방정식을 <b>Sylvester equation</b>(실베스터 방정식)이라고 한다.</p>
+    $$PX-XQ=H$$
+  </div>
+  <div class="box theorem" id="thm-sylvester">
+    <p class="box-label">정리 · Sylvester equation의 해가 하나뿐일 조건</p>
+    <p>$P,Q,H,X$를 모두 실수 행렬로 두거나 모두 복소수 행렬로 두자. 주어진 $P,Q$에서 모든 $H$마다 해 $X$가 정확히 하나 있는 것은, $P$와 $Q$에 공통인 복소수 eigenvalue가 없는 것과 같다.</p>
+  </div>
+  <div class="box proof" id="proof-sylvester">
+    <p class="box-label">증명 · 삼각행렬로 바꾸어 열 하나씩 풀기</p>
+    <details>
+      <summary>증명 보기</summary>
+      <p><b>1. 두 행렬을 삼각행렬로 바꾼다.</b> <a href="100-hermitian-and-unitary-matrices.html#thm-schur">Schur decomposition</a>으로 $P=U_PT_PU_P^*$, $Q=U_QT_QU_Q^*$라고 쓰자. $U_P$와 $U_Q$는 unitary matrix이므로 역행렬이 $U_P^*$, $U_Q^*$다. $T_P$와 $T_Q$는 upper triangular matrix이고 대각선에 저마다의 eigenvalue가 놓인다. $\tilde X=U_P^*XU_Q$, $\tilde H=U_P^*HU_Q$로 놓고 방정식의 왼쪽에 $U_P^*$, 오른쪽에 $U_Q$를 곱하면 다음과 같다.</p>
+      $$T_P\tilde X-\tilde XT_Q=\tilde H$$
+      <p>$X$와 $\tilde X$는 서로 되돌려 구할 수 있다.</p>
+      <p><b>2. 공통 eigenvalue가 없으면 열을 왼쪽부터 구한다.</b> $T_Q$의 $(i,j)$ 성분을 $t_{ij}$, $\tilde X$와 $\tilde H$의 $j$번째 열을 $\tilde x_j$, $\tilde h_j$라고 하자. $T_Q$가 upper triangular이므로 $j$번째 열의 식은 다음과 같다.</p>
+      $$(T_P-t_{jj}I_p)\tilde x_j=\tilde h_j+\sum_{i&lt;j}t_{ij}\tilde x_i$$
+      <p>$t_{jj}$는 $Q$의 eigenvalue다. 공통 eigenvalue가 없으면 삼각행렬 $T_P-t_{jj}I_p$의 대각 성분이 모두 0이 아니어서 역행렬이 있다. 첫 열부터 차례로 풀면 $\tilde x_j$가 하나씩 정해진다. 그러니 $X=U_P\tilde XU_Q^*$도 하나뿐이다. $P,Q,H$가 실수 행렬이면 그 해의 성분을 모두 켤레로 바꾼 것도 해다. 해가 하나뿐이므로 둘은 같고, 해는 실수 행렬이다.</p>
+      <p><b>3. 공통 eigenvalue가 있으면 해가 하나뿐일 수 없다.</b> 공통 eigenvalue를 $\lambda$라 하자. $Q^T$는 $Q$와 characteristic polynomial이 같으므로 $\lambda$를 eigenvalue로 갖는다. 그래서 $Pa=\lambda a$, $c^TQ=\lambda c^T$인 0이 아닌 열벡터 $a$와 행벡터 $c^T$가 있다. $ac^T$는 영행렬이 아니고 $Pac^T-ac^TQ=0$이다. $P,Q$가 실수 행렬이면 $ac^T$의 실수부와 허수부도 같은 식을 만족하고, 적어도 하나는 영행렬이 아니다. 어떤 $H$에 해가 있으면 그 해에 이런 행렬을 더한 것도 해이므로 해가 하나뿐이 아니다.</p>
+    </details>
+  </div>
+  <div class="box try" id="try-sylvester">
+    <p class="box-label">직접 해 보기 · diagonal block 사이를 0으로 만들기</p>
+    <p>$P=\operatorname{diag}(1,2)$, $Q=(4)$, $F=(3,4)^T$이라고 하자. $\operatorname{diag}$는 괄호 안의 수를 대각선에 놓은 행렬이다. $W^{-1}TW$의 오른쪽 위를 0으로 만드는 $X=(x_1,x_2)^T$을 구해 보자. $P$와 $Q$의 eigenvalue는 겹치는가?</p>
+    <details>
+      <summary>답 보기</summary>
+      <p>$PX-XQ=-F$를 성분으로 쓰면 $(1-4)x_1=-3$, $(2-4)x_2=-4$다. 해는 $X=(1,2)^T$ 하나다. eigenvalue 1, 2와 4는 겹치지 않는다. $F+PX-XQ=(0,0)^T$이므로 $W^{-1}TW=\operatorname{diag}(1,2,4)$다.</p>
+    </details>
+  </div>
+  <details id="sylvester-decay">
+    <summary>더 살펴보기 · 해가 rank가 작은 행렬에 가까워지는 경우</summary>
+    <p>Sylvester equation의 해가 언제 <a href="095-low-rank-approximation.html#low-rank">rank가 작은 행렬로 잘 근사되는지</a>도 알 수 있다. 조건을 하나 정해 보자. $P$와 $Q$는 실수 symmetric matrix이고, eigenvalue의 절댓값이 $P$에서는 모두 1 이하, $Q$에서는 모두 2 이상이다. $H$는 rank가 $r$인 실수 행렬이다.</p>
+    <p>두 행렬에 공통 eigenvalue가 없으므로 해 $X$가 하나뿐이고 실수 행렬이다. $Q$의 eigenvalue는 0이 아니므로 $Q^{-1}$이 있다. $XQ=PX-H$의 오른쪽에 $Q^{-1}$을 곱한다.</p>
+    $$X=-HQ^{-1}+PXQ^{-1}$$
+    <p>첫 항의 rank는 $r$ 이하다. 오른쪽에 남은 $X$에 이 식을 거듭 넣으면, 양의 정수 $\ell$마다 다음이 나온다.</p>
+    $$\begin{aligned}
+    X_\ell&amp;=-\sum_{j=0}^{\ell-1}P^jHQ^{-(j+1)}\\
+    X-X_\ell&amp;=P^\ell XQ^{-\ell}
+    \end{aligned}$$
+    <p>항마다 rank가 $r$ 이하이므로 $X_\ell$의 rank는 $\ell r$ 이하다. <a href="095-low-rank-approximation.html#def-matrix-norm">2-norm</a>은 길이를 가장 크게 늘이는 배율이다. symmetric matrix에서는 eigenvalue의 절댓값 가운데 가장 큰 수이므로 $\|P\|_2\le1$, $\|Q^{-1}\|_2\le\frac12$이다. <a href="095-low-rank-approximation.html#products">이어서 곱한 행렬의 2-norm</a>은 저마다의 2-norm을 곱한 것을 넘지 않는다.</p>
+    $$\|X-X_\ell\|_2\le 2^{-\ell}\|X\|_2$$
+    <p>$X$의 singular value를 큰 것부터 $\sigma_1(X),\sigma_2(X),\ldots$이라 하고 $\ell r&lt;\min(p,q)$라고 하자. <a href="095-low-rank-approximation.html#thm-low-rank">Eckart–Young–Mirsky theorem</a>에 따르면 rank가 $\ell r$ 이하인 행렬은 $X$에 $\sigma_{\ell r+1}(X)$보다 가까워질 수 없다. $X_\ell$도 그런 행렬이다. $X$의 rank가 이미 $\ell r$ 이하이면 $\sigma_{\ell r+1}(X)=0$이므로 다음 부등식이 그대로 성립한다.</p>
+    $$\sigma_{\ell r+1}(X)\le2^{-\ell}\|X\|_2$$
+    <p>$H$의 rank가 작고 두 행렬의 eigenvalue가 이처럼 떨어져 있으면 해의 singular value가 빨리 작아진다. 그런 행렬은 적은 수로 적을 수 있다. <a href="https://ocw.mit.edu/courses/18-065-matrix-methods-in-data-analysis-signal-processing-and-machine-learning-spring-2018/resources/lecture-17-rapidly-decreasing-singular-values/">MIT 18.065의 17번째 강의</a>가 이 물음을 다룬다.</p>
+  </details>
+</details>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="box-recap">
+  <p class="box-label">이 장에서 가져갈 것</p>
+  <ul>
+    <li>왼쪽 행렬의 열을 자른 자리와 오른쪽 행렬의 행을 자른 자리가 같으면 block끼리 곱할 수 있다. 곱하는 순서는 바꾸지 않는다. 덧셈은 두 행렬을 똑같이 잘랐을 때 block끼리 한다.</li>
+    <li>$A$와 $D$가 정사각행렬이고 $A$에 역행렬이 있으면 앞의 무리를 통째로 없앨 수 있다. 남는 계수 행렬이 Schur complement $S=D-CA^{-1}B$이고, 앞의 무리가 따라 움직이는 몫까지 담고 있다.</li>
+    <li>그때 $\det M=\det A\det S$다. $M$에 역행렬이 있는 것은 $S$에 역행렬이 있는 것과 같고, 있으면 $M^{-1}$의 오른쪽 아래 block은 $S^{-1}$이다.</li>
+    <li>실수 symmetric matrix $M$이 positive definite인 것은 $A$와 $S$가 모두 positive definite인 것과 같다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="question-partition">
+  <p class="box-label">1. 어디를 잘라야 곱할 수 있을까</p>
+  $$P=\begin{pmatrix}1&amp;2&amp;3\\4&amp;0&amp;1\end{pmatrix},\quad Q=\begin{pmatrix}1&amp;0\\2&amp;1\\1&amp;2\end{pmatrix}$$
+  <p>$P$는 열을 앞에서부터 2개와 1개로, $Q$는 행을 위에서부터 1개와 2개로 잘랐다. 이대로 block끼리 곱할 수 있는가? 안 된다면 $Q$를 알맞게 다시 잘라 $PQ$를 구해 보자.</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>곱할 수 없다. $P$의 첫 block은 2열인데 $Q$의 첫 block은 1행이다. $Q$의 행을 2개와 1개로 다시 자르면 된다.</p>
+    $$\begin{aligned}
+    PQ&amp;=\begin{pmatrix}1&amp;2\\4&amp;0\end{pmatrix}\begin{pmatrix}1&amp;0\\2&amp;1\end{pmatrix}
+    +\begin{pmatrix}3\\1\end{pmatrix}\begin{pmatrix}1&amp;2\end{pmatrix}\\
+    &amp;=\begin{pmatrix}5&amp;2\\4&amp;0\end{pmatrix}+\begin{pmatrix}3&amp;6\\1&amp;2\end{pmatrix}
+    =\begin{pmatrix}8&amp;8\\5&amp;2\end{pmatrix}
+    \end{aligned}$$
+    <p>복습할 곳은 <a href="#block-multiplication">어떤 분할끼리 곱할 수 있는가</a>다.</p>
+  </details>
+</div>
+
+<div class="box try" id="question-elimination">
+  <p class="box-label">2. 한 미지수만 남겨 풀어 보자</p>
+  $$\begin{pmatrix}2&amp;0&amp;1\\0&amp;1&amp;1\\1&amp;2&amp;4\end{pmatrix}
+  \begin{pmatrix}x_1\\x_2\\y\end{pmatrix}=\begin{pmatrix}4\\3\\11\end{pmatrix}$$
+  <p>$x=(x_1,x_2)^T$과 $y$로 무리를 나누자. $A$의 Schur complement를 구하고 연립방정식을 풀어 보자. 이 3×3 행렬의 determinant와 역행렬의 오른쪽 아래 성분은 얼마인가?</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>$A$는 대각선이 2, 1인 대각행렬이고 $B=(1,1)^T$, $C=(1\ \ 2)$, $D=(4)$다. $CA^{-1}B=\frac12+2=\frac52$이므로 $S=\left(4-\frac52\right)=\left(\frac32\right)$이다. $CA^{-1}f=\frac42+2\cdot3=8$이어서 $\frac32y=11-8=3$, $y=2$다. 첫 식 $2x_1+2=4$와 둘째 식 $x_2+2=3$에서 $x=(1,1)^T$이다.</p>
+    <p>determinant는 $\det A\det S=2\cdot\frac32=3$이고, 역행렬의 오른쪽 아래 성분은 $S^{-1}$인 $\frac23$이다. 복습할 곳은 <a href="#def-schur-complement">Schur complement의 정의</a>와 <a href="#thm-block-inverse">block matrix의 역행렬</a>이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="question-positive">
+  <p class="box-label">3. 대각선의 두 block이 모두 positive definite이면</p>
+  <p>다음 symmetric matrix를 처음 두 변수와 마지막 변수로 나누자.</p>
+  $$M_1=\begin{pmatrix}2&amp;0&amp;3\\0&amp;1&amp;0\\3&amp;0&amp;2\end{pmatrix}$$
+  <p>대각선의 두 block은 모두 positive definite다. $M_1$도 그럴까? 아니라면 $z^TM_1z$가 음수인 $z$를 하나 찾아보자.</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>$A$는 대각선이 2, 1인 대각행렬이고 $B=(3,0)^T$, $D=(2)$다. Schur complement가 $2-\frac92=-\frac52$이므로 $M_1$은 positive definite가 아니다.</p>
+    <p>음수인 자리는 첫 항을 0으로 만드는 $x=-A^{-1}By$에서 찾는다. $y=2$이면 $x=(-3,0)^T$이다. $z=(-3,0,2)^T$에서 $z^TM_1z=-\frac52\cdot2^2=-10$이다. 복습할 곳은 <a href="#definite-blocks">높이에서도 앞의 무리를 뗀다</a>이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="question-choose">
+  <p class="box-label">4. 어느 무리를 먼저 없앨까</p>
+  $$\begin{pmatrix}1&amp;1&amp;1\\1&amp;1&amp;0\\1&amp;0&amp;1\end{pmatrix}$$
+  <p>어떤 사람이 이 행렬을 처음 두 미지수와 마지막 미지수로 나누고 말했다. "왼쪽 위 block의 determinant가 0이니 이 행렬에도 역행렬이 없다." 맞는 말인가? 같은 분할에서 둘째 무리를 먼저 없애 확인해 보자.</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>틀렸다. 왼쪽 위 $A$에 역행렬이 없으면 $A$의 Schur complement를 쓸 수 없을 뿐이다. $D=(1)$에는 역행렬이 있으니 둘째 무리를 먼저 없앤다. $B=(1,0)^T$, $C=(1\ \ 0)$이므로 남는 행렬은 다음과 같다.</p>
+    $$A-BD^{-1}C=\begin{pmatrix}0&amp;1\\1&amp;1\end{pmatrix}$$
+    <p>이 행렬의 determinant는 $-1$이다. 그러니 $x$가 하나로 정해지고, $y=D^{-1}(g-Cx)$도 하나로 정해진다. 어떤 오른쪽에서나 해가 하나뿐이므로 3×3 행렬에 역행렬이 있다. 복습할 곳은 <a href="#pitfall-singular">$A$에 역행렬이 없어도 $M$에는 있을 수 있다</a>이다.</p>
+  </details>
+</div>
+<!-- BODY:END -->
+
+</article>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  /* 왼쪽의 두 식만 만족하는 x: 10과 y1 사이를 고르게 나눈 값 */
+  var slider = document.getElementById('response-y'), out = document.getElementById('response-y-value'), readout = document.getElementById('response-readout');
+  var names = ['10°C', 'x₁', 'x₂', 'y₁', 'y₂', '30°C'];
+  function temps(v) { return [10, 10 + (v - 10) / 3, 10 + 2 * (v - 10) / 3, v, 25, 30]; }
+  function num(v) { return (Math.round(v * 100) / 100).toFixed(2).replace('-', '−'); }
+  var now = 20;
+  var plot = Plot.create(document.getElementById('response-plot'), {
+    x: [0, 5.3], y: [0, 36], xTicks: [0, 1, 2, 3, 4, 5], yTicks: [10, 20, 30], maxWidth: 560, aspect: 0.6,
+    xFormat: function (i) { return names[i]; }, yLabel: '온도 (°C)', label: '여섯 지점의 온도. y1을 움직이면 x1과 x2가 10도와 y1 사이에 고르게 놓인다'
+  }, function (fig) {
+    var t = temps(now), old = temps(20), i;
+    for (i = 0; i < 3; i++) fig.line([i, t[i]], [i + 1, t[i + 1]], { cls: 'accent' });
+    for (i = 3; i < 5; i++) fig.line([i, t[i]], [i + 1, t[i + 1]], { cls: 'muted' });
+    if (now !== 20) for (i = 1; i < 4; i++) fig.point([i, old[i]], { cls: 'hollow', r: 4 });
+    for (i = 0; i < 6; i++) fig.point([i, t[i]], { cls: i === 0 || i === 5 ? 'curve' : i < 3 ? 'accent' : 'warm', r: 5.5 });
+  });
+  function update() {
+    now = Number(slider.value);
+    var t = temps(now);
+    out.textContent = String(now);
+    slider.setAttribute('aria-valuetext', now + '도');
+    readout.innerHTML = '<span>x₁ = <b>' + num(t[1]) + '</b></span><span>x₂ = <b>' + num(t[2]) + '</b></span><span>−x₂ + 2y₁ − y₂ = <b>' + num(-t[2] + 2 * now - 25) + '</b></span>';
+    plot.redraw();
+  }
+  slider.addEventListener('input', update);
+  update();
+
+  function normal(m, v) { return function (s) { return Math.exp(-(s - m) * (s - m) / (2 * v)) / Math.sqrt(2 * Math.PI * v); }; }
+  Plot.create(document.getElementById('conditional-plot'), {
+    x: [-5, 5], y: [0, 0.42], xTicks: [-4, -2, 0, 1, 2, 4], yTicks: [], maxWidth: 560, aspect: 0.52, xLabel: 'Y₁의 값',
+    label: 'X를 알기 전 Y1의 분포는 평균 0, 분산 2이고, X가 (-1, -1)임을 안 뒤에는 평균 1, 분산 3분의 4이다'
+  }, function (fig) {
+    fig.curve(normal(0, 2), { cls: 'muted dashed' });
+    fig.curve(normal(1, 4 / 3), { cls: 'warm' });
+    fig.text([-1.5, 0.17], '알기 전', { cls: 'muted', anchor: 'end', dx: -8 });
+    fig.text([2, 0.25], '안 뒤', { cls: 'warm', dx: 14 });
+  });
+});
+</script>
+</body>
+</html>
