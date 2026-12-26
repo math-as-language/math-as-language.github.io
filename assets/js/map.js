@@ -15,6 +15,7 @@
       noSubject: '고르지 않음',
       subjectName: function (group, subject) { return group + ' ' + subject; },
       subjectNote: function (name) { return name + '의 내용이 조금이라도 든 장을 모두 보입니다. 한 장에 다른 내용이 함께 있을 수도 있습니다.'; },
+      planNote: function (name) { return name + ' 과목의 장 목록입니다. 아직 쓰지 않은 장까지 모두 보입니다.'; },
       onlySubject: function (name) { return name + '의 장입니다. 모든 장은 위에서 ‘전체’를 눌러 보세요.'; },
       emptyPart: '아직 지도에 올리지 않은 영역입니다.', failed: '지도를 불러오지 못했습니다.'
     },
@@ -466,7 +467,7 @@
 
     function chapterNames(ids) {
       return ids.map(function (id) {
-        return (data.numbers.has(id) ? data.numbers.get(id) + ' ' : '') + data.byId.get(id).title;
+        return (data.numbers.get(id) ? data.numbers.get(id) + ' ' : '') + data.byId.get(id).title;
       }).join(', ');
     }
 
@@ -594,10 +595,10 @@
     function routeItem(page) {
       var state = stateOf(page), supplement = page.kind === 'supplement';
       return h('li', supplement ? { class: 'is-supplement' } : {}, [
-        h('a', { class: 'route-item', href: Book.pageUrl(page) }, [
+        h(page.path ? 'a' : 'div', page.path ? { class: 'route-item', href: Book.pageUrl(page) } : { class: 'route-item' }, [
           Book.statusMark(state),
           h('span', {}, [
-            h('span', { class: 'route-title', text: (supplement ? TEXT.supplement + ' · ' : data.numbers.get(page.id) + ' · ') + page.title }),
+            h('span', { class: 'route-title', text: (supplement ? TEXT.supplement + ' · ' : data.numbers.get(page.id) ? data.numbers.get(page.id) + ' · ' : '') + page.title }),
             h('span', { class: 'route-q', text: page.summary }),
             h('span', { class: 'visually-hidden', text: relationships(page) })
           ]),
@@ -640,7 +641,7 @@
       });
       subjectSelect.value = subject;
       subjectSelect.classList.toggle('is-chosen', Boolean(subject));
-      subjectNote.textContent = subject && TEXT.subjectNote(subjects.get(subject).name);
+      subjectNote.textContent = subject && (subjects.get(subject).plan ? TEXT.planNote : TEXT.subjectNote)(subjects.get(subject).name);
       mapViews.forEach(function (button) { button.setAttribute('aria-pressed', String(mode === button.dataset.view)); });
     }
 
@@ -702,7 +703,7 @@
       var list = h('optgroup', { label: group.title });
       group.subjects.forEach(function (entry) {
         if (!data.chapters.some(function (page) { return entry.chapters.has(page.id); })) return;
-        subjects.set(entry.id, { name: TEXT.subjectName(group.title, entry.title), chapters: entry.chapters });
+        subjects.set(entry.id, { name: group.plan ? entry.title : TEXT.subjectName(group.title, entry.title), plan: group.plan, chapters: entry.chapters });
         list.appendChild(h('option', { value: entry.id, text: entry.title }));
       });
       subjectSelect.appendChild(list);
@@ -768,6 +769,16 @@
       clearTimeout(hoverTimer);
       if (link.dataset.id !== hovered) dismissed = null;
       hovered = link.dataset.id;
+      byPointer = true;
+      refreshPreview();
+    });
+    // 페이지가 없는 장은 누르면 질문을 보인다. 휴대폰에서는 마우스를 올릴 수 없다.
+    view.addEventListener('click', function (event) {
+      var link = fromNode(event.target);
+      if (!link || link.hasAttribute('href')) return;
+      clearTimeout(hoverTimer);
+      hovered = link.dataset.id;
+      dismissed = null;
       byPointer = true;
       refreshPreview();
     });
@@ -863,9 +874,54 @@
     });
   }
 
+  /* 과목별 장 목록에서 만든, 아직 쓰지 않은 장의 자료. 제목이 한국어뿐이라 한국어판에서만 읽는다. 없으면 색인의 장만 보인다. */
+  function loadPlan() {
+    if (Book.lang !== 'ko') return Promise.resolve(null);
+    return fetch(Book.root + 'data/plan.json').then(function (res) {
+      if (!res.ok) throw new Error('data/plan.json: HTTP ' + res.status);
+      return res.json();
+    }).catch(function (err) {
+      console.warn('쓸 장의 목록을 읽지 못했습니다.', err);
+      return null;
+    });
+  }
+
+  /* 색인에 쓸 장을 더한 사본을 만든다. 쓴 장은 색인의 것을 그대로 둔다. */
+  function withPlan(index, plan) {
+    var numbers = nodes.catalog(index).numbers;
+    var hidden = new Set(plan.hidden);
+    var pages = new Map();
+    index.pages.forEach(function (page) {
+      if (hidden.has(page.id) && page.status === 'planned') return;
+      pages.set(page.id, page.kind === 'chapter' ? Object.assign({}, page, { number: numbers.get(page.id) }) : page);
+    });
+    plan.chapters.forEach(function (entry) {
+      var page = pages.get(entry.id);
+      if (page && page.status !== 'planned') return;
+      pages.set(entry.id, page
+        ? Object.assign(page, { title: entry.title, summary: entry.summary, course: entry.course, requires_pages: entry.requires_pages })
+        : Object.assign({ kind: 'chapter', status: 'planned', path: null, number: null, parent: null, supplements: [] }, entry));
+    });
+    pages.forEach(function (page) {
+      if (page.kind === 'chapter') page.requires_pages = page.requires_pages.filter(function (id) { return pages.has(id); });
+    });
+    return Object.assign({}, index, { pages: Array.from(pages.values()) });
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
-    Promise.all([Book.loadIndex(), loadSubjectGroups()]).then(function (loaded) {
-      render(loaded[0], loaded[1]);
+    Promise.all([Book.loadIndex(), loadSubjectGroups(), loadPlan()]).then(function (loaded) {
+      var plan = loaded[2];
+      if (!plan) {
+        render(loaded[0], loaded[1]);
+        return;
+      }
+      render(withPlan(loaded[0], plan), loaded[1].concat({
+        title: '과목별 장 목록 (쓸 장까지)',
+        plan: true,
+        subjects: plan.subjects.map(function (entry) {
+          return { id: entry.id, title: entry.title, chapters: new Set(entry.chapters) };
+        })
+      }));
     }).catch(function (err) {
       document.getElementById('map-summary').textContent = TEXT.failed;
       console.error(err);

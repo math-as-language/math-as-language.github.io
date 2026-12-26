@@ -17,7 +17,8 @@
     var numbers = new Map();
     var following = new Map();
     chapters.forEach(function (page, i) {
-      numbers.set(page.id, i + 1);
+      // 지도에 얹은 자료는 색인만으로 매긴 번호를 가지고 온다. 페이지가 없는 장은 번호가 없다.
+      numbers.set(page.id, 'number' in page ? page.number : i + 1);
       following.set(page.id, []);
     });
     chapters.forEach(function (page) {
@@ -27,6 +28,7 @@
     function courseOf(page) {
       var chapter = page.kind === 'supplement' ? byId.get(page.parent) : page;
       return index.courses.find(function (course) {
+        if (chapter.course) return course.id === chapter.course;
         return chapter.order >= course.first_order && chapter.order <= course.last_order;
       });
     }
@@ -58,11 +60,12 @@
   function chapterLink(data, page, state, relationships) {
     var id = 'map-description-' + (++descriptions);
     var description = [data.details(page), page.summary, relationships].filter(Boolean).join(' · ');
-    var number = page.kind === 'supplement' ? TEXT.supplement : String(data.numbers.get(page.id));
-    return h('a', {
-      class: 'map-node', href: Book.pageUrl(page), draggable: 'false',
+    var number = page.kind === 'supplement' ? TEXT.supplement : String(data.numbers.get(page.id) || '');
+    var target = page.path ? { href: Book.pageUrl(page) } : { role: 'link', 'aria-disabled': 'true' };
+    return h('a', Object.assign({
+      class: 'map-node', draggable: 'false',
       'data-id': page.id, 'data-state': state, 'aria-describedby': id
-    }, [
+    }, target), [
       h('span', { class: 'map-node-top' }, [h('span', { class: 'map-node-number', text: number }), Book.statusMark(state)]),
       h('span', { class: 'map-node-title', text: page.title }),
       h('span', { class: 'map-node-state visually-hidden', text: stateLabel(state) }),
