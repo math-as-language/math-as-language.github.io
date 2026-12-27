@@ -37,6 +37,12 @@
     <a class="button primary" id="continue" href="map.html">See the map</a>
   </div>
 
+  <section class="cover-courses" aria-labelledby="cover-courses-title">
+    <h2 id="cover-courses-title">Courses</h2>
+    <p id="cover-status">The book is being written course by course, starting with middle school, and it goes as far as graduate school.</p>
+    <ol class="course-list" id="course-list" role="list"></ol>
+  </section>
+
   <h2>The English edition</h2>
 
   <p>The book is written in Korean first. Each English chapter is rewritten for English readers from the same plan, not translated line by line. Chapters that are not in English yet are marked “In preparation” on the <a href="map.html">map</a>, which shows every planned chapter and the question it will answer. The “한국어” link at the top of every page opens the Korean edition of the same page.</p>
@@ -51,8 +57,6 @@
 
   <p><b>There is a map.</b> The whole book is a graph that grows from a single root. The <a href="map.html">map</a> shows what to read before a chapter, and how far you have come. The chapters you have read are recorded in this browser.</p>
 
-  <p id="cover-status" class="planned-note">The book is being written course by course, starting with middle school, and it goes as far as graduate school.</p>
-
   <p><small>© 2026 Math as language. Anyone may share the text and figures unchanged for non-commercial purposes, with credit (<a href="https://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a>). All rights to the code are reserved.</small></p>
 
 </div>
@@ -63,17 +67,35 @@ document.addEventListener('DOMContentLoaded', function () {
   Book.loadIndex().then(function (index) {
     var chapters = index.pages.filter(function (p) { return p.kind === 'chapter'; });
     var written = chapters.filter(function (p) { return p.status !== 'planned'; });
-    var courses = index.courses.map(function (c) {
-      return chapters.filter(function (p) { return p.order >= c.first_order && p.order <= c.last_order; }).length +
-        ' ' + c.title.toLowerCase() + ' chapters';
-    });
-    document.getElementById('cover-status').textContent += ' The plan has ' + courses.slice(0, -1).join(', ') +
-      ' and ' + courses[courses.length - 1] + ', ' + chapters.length + ' in all. Of these, ' + written.length +
-      (written.length === 1 ? ' is' : ' are') + ' ready to read in English.';
-
-    // 영어로 읽을 수 있는 장이 생기면, 마지막으로 펼친 장이나 지금 읽을 수 있는 첫 장으로 보내는 단추를 앞에 둔다.
     var states = Book.readerStates(index);
     var progress = Book.getProgress();
+    document.getElementById('cover-status').textContent += ' Of the ' + chapters.length + ' planned chapters, ' +
+      written.length + (written.length === 1 ? ' is' : ' are') + ' ready to read in English.';
+
+    // 과정마다 읽을 사람과 장 수를 보이고, 그 과정에서 아직 읽지 않은 첫 장으로 보낸다.
+    var list = document.getElementById('course-list');
+    index.courses.forEach(function (c) {
+      var own = chapters.filter(function (p) { return p.order >= c.first_order && p.order <= c.last_order; });
+      if (!own.length) return;
+      var ready = own.filter(function (p) { return p.status !== 'planned'; });
+      var read = ready.filter(function (p) { return progress.read[p.id]; }).length;
+      var count = ready.length === own.length ? own.length + ' chapters, all ready to read'
+        : ready.length ? ready.length + ' of ' + own.length + ' chapters ready to read'
+        : own.length + ' chapters, all in preparation';
+      var target = ready.filter(function (p) { return !progress.read[p.id]; })[0] || ready[0];
+      var item = Book.h(target ? 'a' : 'div', target ? { class: 'course-item', href: Book.pageUrl(target) } : { class: 'course-item is-planned' }, [
+        Book.h('span', { class: 'course-name', text: c.title }),
+        Book.h('span', { class: 'course-reader', text: 'For ' + c.reader }),
+        Book.h('span', { class: 'course-meta' }, [
+          Book.h('span', { text: count }),
+          read ? Book.h('span', { text: read + ' read' }) : null,
+          target ? Book.h('span', { text: (read ? 'Next · ' : 'First chapter · ') + target.title.split(':')[0] }) : null
+        ])
+      ]);
+      list.appendChild(Book.h('li', {}, [item]));
+    });
+
+    // 영어로 읽을 수 있는 장이 생기면, 마지막으로 펼친 장이나 지금 읽을 수 있는 첫 장으로 보내는 단추를 앞에 둔다.
     var current = written.filter(function (p) { return p.id === progress.current; })[0];
     var next = current || written.filter(function (p) { return states[p.id] === 'open'; })[0] || written[0];
     if (next) {

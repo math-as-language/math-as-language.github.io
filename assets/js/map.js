@@ -4,7 +4,7 @@
 
   var TEXT = {
     ko: {
-      all: '전체', recent: '마지막으로 펼친 장 보기', noRecent: '아직 펼친 장이 없습니다.',
+      all: '전체', recent: '마지막으로 펼친 장 보기', recentShort: '마지막 장', noRecent: '아직 펼친 장이 없습니다.',
       mapLabel: '장 사이의 관계. 방향키로 옮기고 Enter로 장을 엽니다.',
       mouseHelp: '끌어서 옮기고 Ctrl 또는 ⌘와 휠로 확대합니다. 점선 칸의 화살표는 장에 마우스를 올리거나 키보드로 옮길 때 보입니다.',
       touchHelp: '두 손가락으로 지도를 옮기거나 확대합니다.',
@@ -19,7 +19,7 @@
       emptyPart: '아직 지도에 올리지 않은 영역입니다.', failed: '지도를 불러오지 못했습니다.'
     },
     en: {
-      all: 'All', recent: 'Show last opened chapter', noRecent: 'You have not opened a chapter yet.',
+      all: 'All', recent: 'Show last opened chapter', recentShort: 'Last opened', noRecent: 'You have not opened a chapter yet.',
       mapLabel: 'Chapter connections. Use the arrow keys to move and Enter to open a chapter.',
       mouseHelp: 'Drag to pan. Use Ctrl or ⌘ with the wheel to zoom. Arrows from the dashed boxes appear when you point to a chapter or move to it with the keyboard.',
       touchHelp: 'Use two fingers to move or zoom the map.',
@@ -601,7 +601,7 @@
             h('span', { class: 'route-q', text: page.summary }),
             h('span', { class: 'visually-hidden', text: relationships(page) })
           ]),
-          h('span', { class: 'route-state', text: nodes.stateLabel(state) })
+          h('span', { class: 'route-state', 'data-state': state, text: nodes.stateLabel(state) })
         ])
       ]);
     }
@@ -739,7 +739,9 @@
         viewport.zoom(button.dataset.zoom);
       });
     });
-    recentButton.textContent = TEXT.recent;
+    // 휴대폰에서는 짧은 이름을 보여 확대 단추와 한 줄에 둔다. 화면 읽기 도구는 긴 이름을 읽는다.
+    recentButton.replaceChildren(h('span', { class: 'label-full', text: TEXT.recent }),
+      h('span', { class: 'label-short', 'aria-hidden': 'true', text: TEXT.recentShort }));
     recentButton.disabled = !chapterIds.has(recent);
     recentButton.hidden = false;
     if (recentButton.disabled) recentButton.title = TEXT.noRecent;

@@ -25,7 +25,7 @@
   --measure: 680px;
   --page-gutter: clamp(18px, 5vw, 32px);
   --topbar-height: 60px;
-  --contents-width: 248px;
+  --contents-width: 264px;
 }
 
 /* 어두운 화면의 색은 화면에서만 쓴다. 인쇄는 화면 밝기 설정과 관계없이 위의 밝은 색으로 한다. */
@@ -145,6 +145,8 @@ a:hover { text-decoration-thickness: 2px; }
 .contents-toggle:hover, .contents-toggle[aria-expanded="true"], .contents-close:hover, .search-close:hover {
   background: var(--paper);
 }
+/* 상단 바에서 지금 보고 있는 페이지(지도)는 글자를 진하게 하고 아래에 가는 선을 둔다. */
+.topnav > a[aria-current="page"] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); border-radius: 8px 8px 0 0; }
 .contents-toggle { flex-shrink: 0; }
 .control-icon {
   width: 18px;
@@ -214,8 +216,10 @@ a:hover { text-decoration-thickness: 2px; }
   clip-path: inset(50%);
   white-space: nowrap;
 }
+.label-short { display: none; }
 @media (max-width: 560px) {
-  .settings-text, .search-text {
+  .label-short { display: inline; }
+  .settings-text, .search-text, .label-full {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -449,6 +453,8 @@ a:hover { text-decoration-thickness: 2px; }
 .contents-supplements { margin-left: 20px; border-left: 1px solid var(--rule); }
 .contents-supplements .contents-link { grid-template-columns: minmax(0, 1fr) 16px; }
 .contents-message { padding: 0 10px; color: var(--muted); }
+/* '먼저 읽을 장이 남음'(짧은 선)은 대부분의 장에 붙으므로 옅게 두어 다른 표시가 먼저 보이게 한다. */
+.status-mark[data-state="later"] { opacity: .55; }
 
 @media screen and (min-width: 1120px) {
   body > .contents-panel {
@@ -460,7 +466,16 @@ a:hover { text-decoration-thickness: 2px; }
     border-right: 1px solid var(--rule);
   }
   body > .contents-panel .contents-close { display: none; }
-  body > .contents-panel .contents-heading { padding-block: 16px; }
+  /* 넓은 화면에서는 상단의 '차례' 단추와 겹치는 제목 줄을 감춘다. 화면 읽기 도구는 제목을 읽는다. */
+  body > .contents-panel .contents-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   :root[data-contents="shown"] .page { padding-left: calc(var(--page-gutter) + var(--contents-width)); }
   /* 여백이 넉넉하면 본문을 창 가운데에 두어 오른쪽 여백 글의 자리를 남긴다. */
   :root[data-contents="shown"] .page > :is(article, .cover) {
@@ -501,6 +516,13 @@ a:hover { text-decoration-thickness: 2px; }
 .contents-section .control-icon { width: 14px; height: 14px; }
 @media (pointer: coarse) {
   .contents-section { min-height: 44px; }
+}
+/* 마우스로 쓰는 화면에서는 차례 줄을 촘촘히 둔다. 손가락으로 누르는 화면은 44px을 지킨다. */
+@media (pointer: fine) {
+  .contents-link { min-height: 34px; padding-block: 6px; }
+  .contents-home a { min-height: 36px; }
+  .contents-course-toggle { min-height: 40px; }
+  .contents-section { min-height: 32px; padding-block: 4px; }
 }
 
 .page-toc {
@@ -982,31 +1004,42 @@ input[type="range"] { width: 100%; height: 44px; margin: 0; accent-color: var(--
   .foot-map-center { margin: 0; }
 }
 
-/* 지도 아래의 한 줄: 차례 순서의 이전 장과 다음 장, 지도 전체 */
+/* 지도 아래의 이전 장과 다음 장, 지도 전체. 이전·다음은 윗줄에 종류, 아랫줄에 제목을 둔 칸이다. */
 .foot-line {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   grid-template-areas: "prev map next";
-  align-items: center;
-  gap: 0 16px;
+  align-items: stretch;
+  gap: 10px 16px;
   margin: 28px 0 0;
-  padding-top: 8px;
+  padding-top: 20px;
   border-top: 1px solid var(--rule);
-  font-size: 13.5px;
-  line-height: 1.45;
+  font-size: 15px;
+  line-height: 1.4;
 }
 /* 연습문제와 정답 페이지에는 지도가 없어 이 줄만 있다. 위의 선은 .chapter-foot의 것을 쓴다 */
 .foot-line:only-child { margin-top: 0; padding-top: 0; border-top: 0; }
-.foot-line-link { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-width: 0; min-height: 44px; color: var(--ink-soft); text-decoration: none; }
-.foot-line-link:hover { color: var(--accent); }
+.foot-line-link { display: flex; flex-direction: column; gap: 2px; min-width: 0; min-height: 44px; color: var(--ink); text-decoration: none; }
+.foot-line-link:is(.is-prev, .is-next) {
+  width: min(100%, 260px);
+  padding: 10px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.foot-line-link:is(.is-prev, .is-next):hover { border-color: var(--accent); }
+.foot-line-link:hover .foot-line-title { color: var(--accent); }
 .foot-line-link.is-prev { grid-area: prev; justify-self: start; }
-.foot-line-link.is-next { grid-area: next; justify-self: end; justify-content: flex-end; text-align: right; }
-.foot-line-link.is-map { grid-area: map; justify-self: center; color: var(--accent); }
-.foot-line-kind { color: var(--muted); }
+.foot-line-link.is-next { grid-area: next; justify-self: end; align-items: flex-end; text-align: right; }
+.foot-line-link.is-map { grid-area: map; justify-self: center; align-self: center; justify-content: center; font-size: 14px; color: var(--accent); }
+.foot-line-kind { font-size: 13px; color: var(--muted); }
+.foot-line-title { display: block; font-weight: 600; }
+.foot-line-number { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
 .foot-line-link.is-planned .foot-line-title { color: var(--muted); }
-.foot-line .status-mark { width: 14px; height: 14px; }
+.foot-line .status-mark { width: 14px; height: 14px; margin-left: 4px; vertical-align: -2px; }
 @media (max-width: 560px) {
-  .foot-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "prev next" "map map"; }
+  .foot-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "prev next" "map map"; gap: 8px; }
+  .foot-line-link:is(.is-prev, .is-next) { width: 100%; padding: 10px 12px; }
 }
 
 /* 아직 쓰지 않은 장 */
@@ -1040,6 +1073,35 @@ input[type="range"] { width: 100%; height: 44px; margin: 0; accent-color: var(--
   .cover-actions { flex-direction: column; }
 }
 
+/* 표지의 과정 목록: 과정마다 읽을 사람과 장 수를 보이고, 그 과정에서 아직 읽지 않은 첫 장으로 간다. */
+.cover-courses h2 { margin-top: 0; }
+.cover-courses > p { color: var(--ink-soft); }
+.course-list { margin: 0 0 1.15em; padding: 0; list-style: none; border-top: 1px solid var(--rule); font-family: var(--sans); }
+.course-list li { margin: 0; border-bottom: 1px solid var(--rule); }
+.course-item {
+  display: grid;
+  grid-template-columns: minmax(6.5em, auto) minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 16px;
+  padding: 12px 8px;
+  line-height: 1.5;
+  color: var(--ink);
+  text-decoration: none;
+}
+.course-item::after { content: "→"; grid-area: 1 / 3; color: var(--muted); }
+.course-item.is-planned::after { content: none; }
+a.course-item:hover { background: var(--paper); }
+a.course-item:hover .course-name, a.course-item:hover::after { color: var(--accent); }
+.course-name { grid-area: 1 / 1; font-weight: 700; }
+.course-reader { grid-area: 1 / 2; color: var(--ink-soft); font-size: .88em; }
+.course-meta { grid-column: 2; display: flex; flex-wrap: wrap; gap: 0 14px; font-size: .82em; color: var(--muted); }
+.course-item.is-planned .course-name { color: var(--muted); }
+@media (max-width: 560px) {
+  .course-item { grid-template-columns: minmax(0, 1fr) auto; }
+  .course-item::after { grid-area: 1 / 2; }
+  .course-reader, .course-meta { grid-row: auto; grid-column: 1 / -1; }
+}
+
 /* ---------- 지도 ---------- */
 
 .map-layout { padding-top: clamp(24px, 4vw, 48px); }
@@ -1055,7 +1117,17 @@ input[type="range"] { width: 100%; height: 44px; margin: 0; accent-color: var(--
   font: 14px/1.35 var(--sans);
 }
 .map-tools { margin-bottom: 10px; }
-.view-switch, .map-zoom { display: flex; flex-wrap: wrap; align-items: center; gap: 1px; }
+.map-zoom { display: flex; flex-wrap: wrap; align-items: center; gap: 1px; }
+/* 과정과 표시는 하나만 고르는 단추 묶음이다. 묶음을 가는 테두리로 두르고, 고른 단추는 바탕을 채운다. */
+.view-switch {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  background: var(--paper);
+}
 .map-tools button, .map-tools select, .map-toolbar button {
   min-height: 44px;
   min-width: 44px;
@@ -1068,10 +1140,10 @@ input[type="range"] { width: 100%; height: 44px; margin: 0; accent-color: var(--
   cursor: pointer;
 }
 .map-tools button:hover, .map-toolbar button:not(:disabled):hover { background: var(--bg); color: var(--ink); }
-.view-switch button[aria-pressed="true"] {
-  background: var(--paper);
-  border-color: var(--rule);
-  border-bottom-color: var(--muted);
+.view-switch button { flex: none; min-height: 40px; border-radius: 7px; white-space: nowrap; }
+.view-switch button[aria-pressed="true"],
+.view-switch button[aria-pressed="true"]:hover {
+  background: var(--accent-soft);
   color: var(--ink);
   font-weight: 600;
 }
@@ -1099,7 +1171,6 @@ input[type="range"] { width: 100%; height: 44px; margin: 0; accent-color: var(--
   overflow: hidden;
   height: clamp(345px, 62svh, 640px);
   min-width: 0;
-  border-radius: 0 0 9px 9px;
   background: var(--bg);
   touch-action: pan-y;
   cursor: grab;
@@ -1183,9 +1254,21 @@ input[type="range"] { width: 100%; height: 44px; margin: 0; accent-color: var(--
 .map-popup .map-popup-details { margin: 3px 0 6px; font-size: 12px; color: var(--muted); }
 .map-popup .map-popup-question { color: var(--ink-soft); }
 
-.map-notes { margin-top: 12px; font: 13px/1.5 var(--sans); color: var(--muted); }
+/* 상태 표시와 길의 뜻은 지도 바로 아래, 같은 테두리 안에 둔다. */
+.map-key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 24px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--rule);
+  font: 13px/1.5 var(--sans);
+  color: var(--muted);
+}
+.map-notes { margin-top: 10px; font: 13px/1.5 var(--sans); color: var(--muted); }
 .map-notes p { margin: 5px 0; }
-.legend, .map-path-key { display: flex; flex-wrap: wrap; gap: 3px 16px; margin: 7px 0; padding: 0; list-style: none; }
+#map-summary { color: var(--ink-soft); }
+.legend, .map-path-key { display: flex; flex-wrap: wrap; gap: 3px 16px; margin: 0; padding: 0; list-style: none; }
 .legend li, .map-path-key li { display: inline-flex; align-items: center; gap: 5px; margin: 0; }
 .map-key-before, .map-key-after { width: 18px; border-top: 2px solid var(--accent); }
 .map-key-after { border-color: var(--warm); border-top-style: dashed; }
@@ -1194,6 +1277,9 @@ input[type="range"] { width: 100%; height: 44px; margin: 0; accent-color: var(--
   .map-page .lead { font-size: 15px; }
   .map-tools button, .map-toolbar button { padding-inline: 7px; font-size: 13px; }
   .subject-switch { max-width: 100%; padding-inline-start: 8px; }
+  .map-tools { gap: 8px; }
+  /* 과정 단추는 한 줄에 두고, 넘치면 옆으로 밀어 본다. */
+  .course-switch { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .map-window { height: clamp(350px, 57svh, 520px); }
 }
 
@@ -1210,6 +1296,8 @@ input[type="range"] { width: 100%; height: 44px; margin: 0; accent-color: var(--
 .route-title { font-weight: 600; }
 .route-q { display: block; font-family: var(--sans); font-size: 14px; line-height: 1.6; font-weight: 400; color: var(--muted); }
 .route-state { font-family: var(--sans); font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+/* '먼저 읽을 장이 남음'은 대부분의 줄에 붙어 다른 상태를 가리므로 글은 화면 읽기 도구에만 남긴다. 모양(짧은 선)은 보인다. */
+.route-state[data-state="later"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .route-list .is-supplement .route-item { padding-left: 30px; }
 .route-empty, .route-filter { font-family: var(--sans); font-size: 14px; color: var(--muted); }
 

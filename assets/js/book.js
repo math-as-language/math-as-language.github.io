@@ -60,7 +60,7 @@
       contentsKey: '표시의 뜻',
       skip: '본문으로 바로 가기',
       reader: { read: '읽음', current: '읽는 중', open: '지금 읽을 수 있음', later: '먼저 읽을 장이 남음', planned: '준비 중' },
-      other: { lang: 'en', label: 'English' },
+      other: { lang: 'en', label: 'English', short: 'EN' },
       supplement: '보충',
       exercises: '연습문제',
       answers: '정답',
@@ -122,7 +122,7 @@
       contentsKey: 'Status marks',
       skip: 'Skip to content',
       reader: { read: 'Read', current: 'Reading', open: 'Ready to read', later: 'Read earlier chapters first', planned: 'In preparation' },
-      other: { lang: 'ko', label: '한국어' },
+      other: { lang: 'ko', label: '한국어', short: 'KO' },
       supplement: 'Supplement',
       exercises: 'Exercises',
       answers: 'Answers',
@@ -414,7 +414,9 @@
       if (k === 'text') el.textContent = attrs[k];
       else el.setAttribute(k, attrs[k]);
     });
-    (children || []).forEach(function (c) { if (c) el.appendChild(c); });
+    (children || []).forEach(function (c) {
+      if (c) el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    });
     return el;
   }
 
@@ -1214,9 +1216,13 @@
       h('div', { class: 'topbar-start' }, [contentsToggle, h('a', { class: 'brand', href: HOME + 'index.html', text: TEXT.book })]),
       h('nav', { class: 'topnav', 'aria-label': TEXT.nav }, [
         buildSearch(),
-        h('a', { href: HOME + 'map.html', text: TEXT.map }),
+        h('a', onMap ? { href: HOME + 'map.html', 'aria-current': 'page', text: TEXT.map } : { href: HOME + 'map.html', text: TEXT.map }),
         buildSettings(),
-        h('a', { class: 'lang-switch', href: otherLanguageUrl(), hreflang: TEXT.other.lang, lang: TEXT.other.lang, text: TEXT.other.label })
+        // 휴대폰에서는 짧은 이름(EN, KO)을 보이고, 화면 읽기 도구는 긴 이름을 읽는다.
+        h('a', { class: 'lang-switch', href: otherLanguageUrl(), hreflang: TEXT.other.lang, lang: TEXT.other.lang }, [
+          h('span', { class: 'label-full', text: TEXT.other.label }),
+          h('span', { class: 'label-short', 'aria-hidden': 'true', text: TEXT.other.short })
+        ])
       ])
     ]);
     var meter = h('div', { class: 'read-meter', 'aria-hidden': 'true' }, [h('span')]);
@@ -1258,15 +1264,8 @@
   function practiceFoot(page, parent) {
     var other = page.kind === 'exercises' ? 'answers' : 'exercises';
     return h('p', { class: 'foot-line' }, [
-      h('a', { class: 'foot-line-link is-prev', href: pageUrl(parent) }, [
-        h('span', { class: 'foot-line-arrow', 'aria-hidden': 'true', text: '←' }),
-        h('span', { class: 'foot-line-kind', text: TEXT.backToChapter }),
-        h('span', { class: 'foot-line-title', text: shortTitle(parent) })
-      ]),
-      page.status === 'planned' ? null : h('a', { class: 'foot-line-link is-next', href: ROOT + page.path.split(page.kind).join(other) }, [
-        h('span', { class: 'foot-line-title', text: TEXT[other] }),
-        h('span', { class: 'foot-line-arrow', 'aria-hidden': 'true', text: '→' })
-      ])
+      footLink('prev', pageUrl(parent), TEXT.backToChapter, [shortTitle(parent)]),
+      page.status === 'planned' ? null : footLink('next', ROOT + page.path.split(page.kind).join(other), TEXT[other], [shortTitle(parent)])
     ]);
   }
 
@@ -1354,20 +1353,30 @@
     return page.title.split(':')[0];
   }
 
+  /* 장 끝의 이전·다음 링크 하나. 윗줄에 종류(이전 장, 다음 장)와 화살표, 아랫줄에 제목을 둔다. */
+  function footLink(side, href, kind, title) {
+    var arrow = h('span', { class: 'foot-line-arrow', 'aria-hidden': 'true', text: side === 'prev' ? '←' : '→' });
+    return h('a', { class: 'foot-line-link is-' + side, href: href }, [
+      h('span', { class: 'foot-line-kind' }, side === 'prev' ? [arrow, ' ' + kind] : [kind + ' ', arrow]),
+      h('span', { class: 'foot-line-title' }, title)
+    ]);
+  }
+
   /* 지도 아래의 한 줄: 차례 순서의 이전 장과 다음 장, 지도 전체로 가는 링크. */
   function footLine(index, page, center) {
     var chapters = index.pages.filter(function (p) { return p.kind === 'chapter'; });
     chapters.sort(function (a, b) { return a.order - b.order; });
     function link(kind, target, side) {
       var planned = target.status === 'planned';
-      return h('a', { class: 'foot-line-link is-' + side + (planned ? ' is-planned' : ''), href: pageUrl(target), title: target.title }, [
-        side === 'prev' ? h('span', { class: 'foot-line-arrow', 'aria-hidden': 'true', text: '←' }) : null,
-        h('span', { class: 'foot-line-kind', text: kind }),
-        h('span', { class: 'foot-line-title', text: (chapters.indexOf(target) + 1) + ' ' + shortTitle(target) }),
+      var el = footLink(side, pageUrl(target), kind, [
+        h('span', { class: 'foot-line-number', text: String(chapters.indexOf(target) + 1) }),
+        ' ' + shortTitle(target),
         planned ? statusMark('planned') : null,
-        planned ? h('span', { class: 'visually-hidden', text: STATUS_LABEL.planned }) : null,
-        side === 'next' ? h('span', { class: 'foot-line-arrow', 'aria-hidden': 'true', text: '→' }) : null
+        planned ? h('span', { class: 'visually-hidden', text: STATUS_LABEL.planned }) : null
       ]);
+      el.title = target.title;
+      if (planned) el.classList.add('is-planned');
+      return el;
     }
     var items = [];
     if (page.kind === 'supplement') {
