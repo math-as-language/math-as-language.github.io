@@ -761,7 +761,7 @@
   var INLINE_MATH = /\$[^$]*\$/g;
   var SENTENCE_END = /[.?!。][”"'’)\]]*(?=\s|$)/g;
 
-  /* 찾을 때 견주는 꼴. 수식($...$)은 글자 하나(\u0001)로 줄이고, 띄어쓰기를 지우고, 소문자로 쓴다.
+  /* 찾을 때 비교하는 꼴. 수식($...$)은 글자 하나(\u0001)로 줄이고, 띄어쓰기를 지우고, 소문자로 쓴다.
    * 그래서 띄어쓰기와 대소문자는 결과를 바꾸지 않고, 수식 안의 글자나 수식을 가로지르는 말은 맞지 않는다. */
   function foldText(text) {
     return text.normalize('NFC').replace(INLINE_MATH, '\u0001').replace(/\s+/g, '').toLowerCase();
@@ -781,7 +781,7 @@
     return spans;
   }
 
-  /* text에서 낱말이 맞는 자리 [시작, 끝)들. foldText와 같은 꼴로 견주고, 그 꼴의 글자마다 text의 자리를 적어 되돌린다. */
+  /* text에서 낱말이 맞는 자리 [시작, 끝)들. foldText와 같은 꼴로 비교하고, 그 꼴의 글자마다 text의 자리를 적어 되돌린다. */
   function matchRanges(text, terms) {
     var math = mathSpans(text);
     var folded = '', at = [], k = 0;
