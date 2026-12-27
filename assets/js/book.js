@@ -1243,7 +1243,7 @@
 
   /* 연습문제와 정답 페이지는 색인에 없다. 딸린 장은 파일 이름에서, 상태는 meta 태그에서 읽는다. */
   function practicePage(index) {
-    var match = PATH.match(/^(?:en\/)?(exercises|answers)\/\d{3}-([a-z0-9-]+)-\1\.html$/);
+    var match = PATH.match(/^(?:en\/)?(exercises|answers)\/\d{3,4}-([a-z0-9-]+)-\1\.html$/);
     var parent = match && index.pages.find(function (p) { return p.id === match[2]; });
     if (!parent) return undefined;
     return {
