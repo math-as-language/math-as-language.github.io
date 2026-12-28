@@ -3,19 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>logistic regression · 수학이라는 언어</title>
+<title>logistic regression: 조건에 따라 달라지는 확률 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="probability">
 <meta name="book:order" content="2060">
 <meta name="book:summary" content="결과가 예와 아니요뿐일 때, 조건에 따라 달라지는 확률을 어떻게 구하나?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
+<script src="../assets/js/plot.js" defer></script>
 <meta name="description" content="결과가 예와 아니요뿐일 때, 조건에 따라 달라지는 확률을 어떻게 구하나?">
-<meta name="robots" content="noindex">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/354-logistic-regression.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="logistic regression">
+<meta property="og:title" content="logistic regression: 조건에 따라 달라지는 확률">
 <meta property="og:description" content="결과가 예와 아니요뿐일 때, 조건에 따라 달라지는 확률을 어떻게 구하나?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/354-logistic-regression.html">
 <meta property="og:locale" content="ko_KR">
@@ -32,11 +33,728 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>logistic regression</h1>
+  <h1>logistic regression: 조건에 따라 달라지는 확률</h1>
   <p class="lead">결과가 예와 아니요뿐일 때, 조건에 따라 달라지는 확률을 어떻게 구하나?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">0보다 작은 확률이 나오는 직선</h2>
+
+<p>1986년 1월 우주왕복선 Challenger호가 발사 직후 공중에서 부서져 일곱 사람이 숨졌다. 사고를 조사한 위원회의 보고서에는, 부스터를 회수해 살펴본 그전 비행 23회의 기록이 있다. 로켓 부스터의 몸통을 잇는 이음매를 field joint라고 하고, 이음매의 틈은 고무 고리로 막는다. 비행마다 field joint의 주 고리는 6개다. 하나라도 상했으면 1, 모두 상하지 않았으면 0으로 적자. 온도는 발사할 때 이음매의 온도를 계산한 값이고, 화씨로 적는다.</p>
+
+<figure id="fig-flights">
+  <div class="plot-host" id="flights-plot"></div>
+  <figcaption><b>비행 23회의 온도와 고리 손상.</b> 점 하나가 비행 한 번이다. Field joint의 주 고리가 하나라도 상했으면 1, 모두 상하지 않았으면 0이다. 온도와 결과가 같은 점은 위로 쌓아 그렸다. 직선은 least squares로 구했고, 점선으로 그린 부분에서는 값이 0보다 작다. 자료: Presidential Commission on the Space Shuttle Challenger Accident의 보고서 1권(1986), 129–131쪽과 146쪽.</figcaption>
+</figure>
+
+<p>결과가 1인 비행은 7회다. 가장 낮은 온도는 53도, 가장 높은 온도는 81도다. 섭씨로는 약 12도와 27도다.</p>
+
+<p><a href="341-multiple-regression.html#size-in-equation">Multiple linear regression</a> 장에서는 치료의 성공과 실패를 1과 0으로 적고, 식의 값을 성공률로 읽었다. 여기서도 온도로 결과를 예측하는 <a href="339-regression.html#formula-slope">직선을 least squares로 구하자</a>.</p>
+$$2.905-0.0374\times(\text{온도})$$
+<p>직선의 값을 상할 확률로 읽으면 53도에서는 약 0.92다. 그런데 81도에서는 약 −0.12다. 81도는 자료에 있는 온도인데도 확률이 0보다 작게 나왔다. 약 77.7도보다 높은 온도에서는 모두 그렇다.</p>
+
+<p>이 자료를 읽을 때 조심할 것이 있다. 상했다는 기록에는 깎인 고리뿐 아니라 열을 받은 자국만 있는 고리도 들어 있다. 부스터에는 분사구 쪽의 nozzle joint도 있는데, 그 고리만 상한 비행이 7회 더 있다. 여기서는 field joint만 세었으므로 이 비행들의 결과는 0이다. 부스터를 바다에서 잃어버린 비행 1회는 자료에 없다. 이 자료만으로 사고의 원인이나 책임을 판단할 수는 없다. 이 장에서는 0과 1로 적은 결과에서 확률을 구하는 방법만 다룬다.</p>
+
+<p class="question">결과가 예와 아니요뿐일 때, 조건에 따라 달라지는 확률을 어떻게 구하나?</p>
+
+<h2 id="log-odds">모든 실수가 될 수 있게 바꾼 확률</h2>
+
+<p>직선의 식 $\beta_0+\beta_1x$는 $x$에 따라 어떤 실수도 될 수 있다. 확률은 0과 1 사이의 수다. 그래서 확률을 그대로 직선의 식과 같다고 할 수 없다.</p>
+
+<p>0보다 작은 값을 모두 0으로 바꾸면 어떨까? 그러면 77.7도보다 높은 온도에서는 고리가 절대로 상하지 않는다는 뜻이 된다. 자료에서 그런 온도의 비행은 3회이고, 세 번 모두 결과가 0이다. 하지만 상할 확률이 0보다 커도 세 번 모두 0이 나올 수 있다. 비행 3회만으로는 확률이 0이라고 할 수 없다.</p>
+
+<p>그래서 확률을 모든 실수가 될 수 있는 양으로 먼저 바꾸자.</p>
+
+<p>확률 $p$가 0.8이면 상하지 않을 확률은 0.2다. 앞의 확률을 뒤의 확률로 나누면 $0.8\div0.2=4$다. 상할 확률이 상하지 않을 확률의 4배라는 뜻이다. 이렇게 나눈 값 $\frac p{1-p}$는 $p$가 1에 가까워지면 한없이 커지므로 1보다 큰 값도 된다. 하지만 아직 0보다 작을 수는 없다.</p>
+
+<p>여기에 자연로그를 취한다. $\ln4\approx1.386$이다. 나눈 값이 1이면 로그는 0이고, 1보다 작으면 로그는 음수다. 나눈 값이 0에 가까워지면 로그는 한없이 작아진다. 이제 모든 실수가 될 수 있다.</p>
+
+<div class="table-wrap" id="table-ranges">
+<table class="explain">
+  <caption><b>같은 확률을 나타내는 세 양</b></caption>
+  <thead><tr><th>양</th><th>될 수 있는 값</th><th>$p=0.8$일 때</th></tr></thead>
+  <tbody>
+    <tr><th>$p$</th><td>0과 1 사이</td><td>0.8</td></tr>
+    <tr><th>$\dfrac p{1-p}$</th><td>0보다 큰 수</td><td>4</td></tr>
+    <tr><th>$\ln\dfrac p{1-p}$</th><td>모든 실수</td><td>1.386</td></tr>
+  </tbody>
+</table>
+</div>
+
+<div class="box definition" id="def-log-odds">
+  <p class="box-label">정의 · odds, log odds</p>
+  <p>$0\lt p\lt1$이라고 하자. 어떤 일이 일어날 확률이 $p$일 때 $\dfrac p{1-p}$를 그 일의 <b>odds</b>라고 한다. Odds의 자연로그 $\ln\dfrac p{1-p}$를 <b>log odds</b>라고 한다. Logit이라고도 한다.</p>
+</div>
+
+<figure id="fig-three-scales">
+  <svg class="plot" viewBox="0 0 348 290" width="348" height="290" role="img" aria-label="확률, odds, log odds의 세 눈금. 확률 0.1, 0.2, 0.5, 0.8, 0.9는 odds 0.11, 0.25, 1, 4, 9이고 log odds −2.20, −1.39, 0, 1.39, 2.20이다">
+    <path d="M49.2 52 L21.5 148 L42.2 244" class="line muted" fill="none"/>
+    <path d="M80.4 52 L25.8 148 L90.8 244" class="line muted" fill="none"/>
+    <path d="M174.0 52 L49.2 148 L174.0 244" class="line muted" fill="none"/>
+    <path d="M267.6 52 L142.8 148 L257.2 244" class="line muted" fill="none"/>
+    <path d="M298.8 52 L298.8 148 L305.8 244" class="line muted" fill="none"/>
+    <path d="M18 52 L330 52" class="line curve" fill="none"/>
+    <path d="M18 148 L340 148" class="line curve" fill="none"/>
+    <path d="M8 244 L340 244" class="line curve" fill="none"/>
+    <text x="4.0" y="16" class="label" text-anchor="start">확률 (0과 1 사이)</text>
+    <text x="292.0" y="128" class="label" text-anchor="end">odds (0보다 큰 수)</text>
+    <text x="4.0" y="284" class="label" text-anchor="start">log odds (모든 실수)</text>
+    <text x="49.2" y="40" class="tick" text-anchor="middle">0.1</text>
+    <circle cx="49.2" cy="52" r="4.5" class="dot curve"/>
+    <circle cx="21.5" cy="148" r="4.5" class="dot curve"/>
+    <circle cx="42.2" cy="244" r="4.5" class="dot curve"/>
+    <text x="42.2" y="264" class="tick" text-anchor="middle">−2.20</text>
+    <text x="80.4" y="40" class="tick" text-anchor="middle">0.2</text>
+    <circle cx="80.4" cy="52" r="4.5" class="dot curve"/>
+    <circle cx="25.8" cy="148" r="4.5" class="dot curve"/>
+    <circle cx="90.8" cy="244" r="4.5" class="dot curve"/>
+    <text x="90.8" y="264" class="tick" text-anchor="middle">−1.39</text>
+    <text x="174.0" y="40" class="tick" text-anchor="middle">0.5</text>
+    <circle cx="174.0" cy="52" r="4.5" class="dot curve"/>
+    <circle cx="49.2" cy="148" r="4.5" class="dot curve"/>
+    <circle cx="174.0" cy="244" r="4.5" class="dot curve"/>
+    <text x="174.0" y="264" class="tick" text-anchor="middle">0</text>
+    <text x="267.6" y="40" class="tick" text-anchor="middle">0.8</text>
+    <circle cx="267.6" cy="52" r="4.5" class="dot curve"/>
+    <circle cx="142.8" cy="148" r="4.5" class="dot curve"/>
+    <circle cx="257.2" cy="244" r="4.5" class="dot curve"/>
+    <text x="257.2" y="264" class="tick" text-anchor="middle">1.39</text>
+    <text x="298.8" y="40" class="tick" text-anchor="middle">0.9</text>
+    <circle cx="298.8" cy="52" r="4.5" class="dot curve"/>
+    <circle cx="298.8" cy="148" r="4.5" class="dot curve"/>
+    <circle cx="305.8" cy="244" r="4.5" class="dot curve"/>
+    <text x="305.8" y="264" class="tick" text-anchor="middle">2.20</text>
+    <text x="58.2" y="166" class="tick" text-anchor="start">1</text>
+    <text x="146.8" y="166" class="tick" text-anchor="start">4</text>
+    <text x="306.8" y="166" class="tick" text-anchor="start">9</text>
+    <text x="18.0" y="70" class="tick" text-anchor="middle">0</text>
+    <text x="330.0" y="70" class="tick" text-anchor="middle">1</text>
+  </svg>
+  <figcaption><b>확률, odds, log odds의 눈금.</b> 회색 선은 같은 확률을 나타내는 세 값을 이었다. Odds의 눈금에서 가장 왼쪽의 두 점은 0.11과 0.25다. 확률 0.2와 0.8처럼 더해서 1이 되는 두 확률의 log odds는 절댓값이 같고 부호가 반대다. 확률이 0.5이면 log odds는 0이다.</figcaption>
+</figure>
+
+<p>거꾸로 log odds를 알면 확률을 구할 수 있다. Log odds를 $t$라고 하자. $\ln\frac p{1-p}=t$이므로 <a href="036-exponential-and-log.html#def-log">로그의 정의</a>에 따라 $\frac p{1-p}=e^t$이다. 이 식을 $p$에 대하여 푼다.</p>
+$$\begin{aligned}
+p&amp;=e^t(1-p)\\
+p+e^tp&amp;=e^t\\
+p&amp;=\frac{e^t}{1+e^t}=\frac1{1+e^{-t}}
+\end{aligned}$$
+<p>마지막 등호에서는 분자와 분모를 $e^t$으로 나누었다. $e^{-t}$은 언제나 0보다 크므로 분모는 1보다 크다. 그래서 $t$가 어떤 실수이든 $p$는 0과 1 사이다.</p>
+
+<div class="box theorem" id="formula-odds">
+  <p class="box-label">공식 · 확률과 log odds 바꾸기</p>
+  <p>$0\lt p\lt1$이고 $t$는 실수다. 다음 두 식은 같은 뜻이다.</p>
+  <ul>
+    <li>$t=\ln\dfrac p{1-p}$<br>확률에서 log odds를 구한다.</li>
+    <li>$p=\dfrac1{1+e^{-t}}$<br>Log odds에서 확률을 구한다. 값은 언제나 0과 1 사이다.</li>
+  </ul>
+</div>
+
+<h2 id="model">log odds를 직선의 식으로 쓴 모형</h2>
+
+<p>이제 log odds가 온도의 일차식이라고 가정하자. 온도에서 70을 뺀 수를 $x$라고 쓰면 70도에서 $x=0$이다. 그러면 절편 $\beta_0$은 70도의 log odds다. 온도를 그대로 쓰면 절편은 자료에 없는 0도의 log odds가 된다. $i$번째 비행의 값을 $x_i$, 그 비행에서 고리가 상할 확률을 $p_i$라고 하자.</p>
+$$\ln\frac{p_i}{1-p_i}=\beta_0+\beta_1x_i$$
+<p>확률로 바꾸면 다음과 같다.</p>
+$$p_i=\frac1{1+e^{-(\beta_0+\beta_1x_i)}}$$
+
+<figure id="fig-logistic">
+  <div class="plot-host" id="logistic-plot"></div>
+  <figcaption><b>log odds를 확률로 바꾸는 곡선.</b> 가로축은 log odds $t$, 세로축은 확률 $\frac1{1+e^{-t}}$이다. Log odds가 0이면 확률은 0.5다. 곡선은 0과 1에 한없이 가까워지지만 0이나 1이 되지는 않는다.</figcaption>
+</figure>
+
+<p>0과 1 사이의 값을 만드는 식은 여럿이다. Log odds를 쓰면 계수를 odds의 배수로 읽을 수 있다는 장점이 있다. <a href="#odds-ratio">계수를 구한 뒤</a>에 확인한다. 일차식이라는 것은 자료에서 얻은 결론이 아니라 가정이다. 자료로 정하는 것은 두 계수다.</p>
+
+<div class="box definition" id="def-logistic-regression">
+  <p class="box-label">정의 · logistic regression model</p>
+  <p>결과 $y_1,\ldots,y_n$은 0 또는 1이고 서로 독립이다. 설명변수의 값 $x_{i1},x_{i2},\ldots$는 정해진 수다. $y_i=1$일 확률 $p_i$가 다음 식을 만족한다고 가정한 모형을 <b>logistic regression model</b>이라고 한다.</p>
+  $$\ln\frac{p_i}{1-p_i}=\beta_0+\beta_1x_{i1}+\beta_2x_{i2}+\cdots$$
+  <p>이 모형으로 계수와 확률을 구하는 방법을 <b>logistic regression</b>이라고 한다. $t$에서 $\dfrac1{1+e^{-t}}$을 구하는 함수를 <b>logistic function</b>이라고 한다. Sigmoid function이라고도 한다.</p>
+</div>
+
+<p>비행 자료에는 설명변수가 온도 하나뿐이므로 앞으로도 $x_i$로 쓴다.</p>
+
+<details id="probit">
+  <summary>0과 1 사이의 값을 만드는 다른 방법: probit regression</summary>
+  <p>확률변수 $Z$가 표준정규분포를 따르면 $Z$가 $t$ 이하일 확률 $P(Z\le t)$도 언제나 0과 1 사이다. 이 확률은 $t$에서 구한 <a href="267-cumulative-distribution-function.html#def-cdf">cumulative distribution function</a>의 값이다. $p_i=P(Z\le\beta_0+\beta_1x_i)$라고 가정한 모형을 쓰는 방법을 <b>probit regression</b>이라고 한다.</p>
+  <p>같은 비행 자료에서 maximum likelihood로 두 모형의 계수를 구하면, 60도에서 상할 확률은 logistic regression으로 0.753, probit regression으로 0.748이다. 70도에서는 0.230과 0.248, 81도에서는 0.023과 0.015다. 두 모형의 확률이 비슷하다. Probit regression의 계수는 odds의 배수로 읽을 수 없다.</p>
+</details>
+
+<h2 id="fit">자료로 두 계수를 정하는 방법</h2>
+
+<h3 id="likelihood">비행 23회의 likelihood</h3>
+
+<p>직선의 계수는 least squares로 구했다. 여기서는 확률의 모형이 있으므로, 관찰한 결과가 나올 확률이 가장 커지는 계수를 구하자. 앞에서 배운 <a href="318-maximum-likelihood.html#def-likelihood">likelihood</a>를 쓴다.</p>
+
+<p>53도인 비행에서는 고리가 상했다. 두 계수를 정하면 이 비행의 $p_i$가 정해지고, 관찰한 결과가 나올 확률은 $p_i$다. 66도인 비행에서는 상하지 않았으므로, 관찰한 결과가 나올 확률은 $1-p_i$다. 비행의 결과가 서로 독립이라고 가정했으므로 이런 확률 23개를 모두 곱한다. 이 곱이 두 계수의 likelihood $L(\beta_0,\beta_1)$이다.</p>
+
+<p>두 계수가 모두 0이면 모든 비행에서 $p_i=0.5$다. 이때 likelihood는 $0.5^{23}$이고, log likelihood는 $23\ln0.5\approx-15.942$다. 로그는 증가함수이므로 log likelihood가 가장 커지는 계수에서 likelihood도 가장 크다. 이 계수를 log likelihood의 최댓점이라고 하자.</p>
+
+<p>결과가 1인 비행 7회 가운데 4회의 온도는 63도 이하이고, 결과가 0인 비행은 모두 66도 이상이다. 그래서 $\beta_1$은 음수일 것으로 예상할 수 있다. $\beta_0$은 0에 그대로 두고 $\beta_1$만 옮겨 보자. <b>$\beta_1$을 0에서 점점 작게 하면 log likelihood는 계속 커질까?</b> 먼저 예상하고 움직인다.</p>
+
+<figure class="interactive" id="fig-fit">
+  <div class="plot-host" id="fit-plot"></div>
+  <p class="readout" aria-live="polite"><span style="flex:0 0 100%">log likelihood <b id="fit-loglik" style="display:inline-block;min-width:5em">−15.942</b></span></p>
+  <div class="controls">
+    <div class="control">
+      <label for="fit-b0">$\beta_0$ <b id="fit-b0-value" style="display:inline-block;min-width:3.4em">0.0</b></label>
+      <input type="range" id="fit-b0" min="-4" max="2" step="0.1" value="0">
+    </div>
+    <div class="control">
+      <label for="fit-b1">$\beta_1$ <b id="fit-b1-value" style="display:inline-block;min-width:3.4em">0.00</b></label>
+      <input type="range" id="fit-b1" min="-0.6" max="0.1" step="0.01" value="0">
+    </div>
+  </div>
+  <figcaption><b>두 계수로 정한 확률의 곡선과 비행 23회의 결과.</b> 세로축은 상할 확률이고 점은 관찰한 결과다. 온도와 결과가 같은 점은 위로 쌓아 그렸다. 회색 세로선은 결과와 곡선의 차이다. 결과가 1인 비행에서는 곡선이 높을수록, 0인 비행에서는 낮을수록 관찰한 결과의 확률이 크다.</figcaption>
+</figure>
+
+<p>계속 커지지는 않는다. $\beta_0=0$일 때 $\beta_1$이 0, −0.2, −0.5이면 log likelihood는 차례로 −15.942, −12.725, −15.628이다. $\beta_1$을 −0.2에서 −0.5로 바꾸면 75도에서 상한 비행의 $p_i$가 더 작아진다. 66도부터 69도까지의 비행에서는 고리가 상하지 않았는데도 $p_i$가 더 커진다. 두 경우 모두 관찰한 결과가 나올 확률이 작아진다. 다른 비행에서는 이 확률이 커지거나 그대로지만, 로그를 더하면 작아진 양이 더 크다.</p>
+
+<p>이제 두 손잡이를 함께 옮기면 log likelihood를 더 크게 할 수 있다. 손잡이로 만들 수 있는 가장 큰 값은 $\beta_0=-1.2$, $\beta_1=-0.23$일 때의 −10.158이다.</p>
+
+<h3 id="score">최댓점에서 성립하는 두 식</h3>
+
+<p>최댓점을 식으로 찾자. Log likelihood를 두 계수로 각각 미분한 값이 0이 되는 계수를 구한다. 먼저 비행 하나를 보자. Log odds를 $t_i=\beta_0+\beta_1x_i$로 쓴다. 이 비행이 log likelihood에 더하는 항은, 결과가 1이면 $\ln p_i$이고 0이면 $\ln(1-p_i)$다. 두 경우를 한 식으로 쓰면 다음과 같다.</p>
+$$y_i\ln p_i+(1-y_i)\ln(1-p_i)$$
+<p>$p_i=\frac{e^{t_i}}{1+e^{t_i}}$이고 $1-p_i=\frac1{1+e^{t_i}}$이므로 다음이 성립한다.</p>
+$$\begin{aligned}
+\ln p_i&amp;=t_i-\ln(1+e^{t_i})\\
+\ln(1-p_i)&amp;=-\ln(1+e^{t_i})
+\end{aligned}$$
+<p>대입해 정리하면 $-\ln(1+e^{t_i})$는 두 경우에 모두 있고, $t_i$는 $y_i=1$일 때만 있다.</p>
+$$y_it_i-\ln(1+e^{t_i})$$
+<p>$t_i$로 미분한다. $\ln(1+e^{t_i})$를 미분하면 $\frac{e^{t_i}}{1+e^{t_i}}=p_i$이므로 결과는 다음과 같다.</p>
+$$y_i-p_i$$
+<p>관찰한 결과에서 확률을 뺀 값이다. <a href="#fig-fit">앞의 그림</a>에서는 회색 세로선의 길이가 이 값의 절댓값이다.</p>
+
+<p>$t_i=\beta_0+\beta_1x_i$를 $\beta_0$으로 미분하면 1, $\beta_1$로 미분하면 $x_i$다. <a href="053-derivative-rules.html#formula-chain">합성함수의 미분법</a>에 따라 이 값을 각각 곱하고, 23회를 모두 더한다. 이렇게 얻은 두 기울기를 모은 벡터가 <a href="321-fisher-information-matrix.html#solve">score</a>다.</p>
+$$\begin{aligned}
+\frac{\partial}{\partial\beta_0}\ln L&amp;=\sum(y_i-p_i)\\[9pt]
+\frac{\partial}{\partial\beta_1}\ln L&amp;=\sum(y_i-p_i)x_i
+\end{aligned}$$
+<p>Log likelihood의 최댓점에서는 <a href="130-multivariable-extrema.html#thm-stationary">두 기울기가 모두 0</a>이다.</p>
+
+<div class="box theorem" id="formula-score">
+  <p class="box-label">공식 · 구한 계수가 만족하는 식</p>
+  <p>설명변수가 하나인 logistic regression model에서 $(\hat\beta_0,\hat\beta_1)$이 log likelihood의 최댓점이라고 하자. $\hat p_i$는 이 계수로 구한 확률이다.</p>
+  <ul>
+    <li>$\sum(y_i-\hat p_i)=0$<br>구한 확률을 모두 더하면 결과가 1인 자료의 수와 같다.</li>
+    <li>$\sum(y_i-\hat p_i)x_i=0$<br>관찰한 결과에서 구한 확률을 뺀 값에 설명변수의 값을 곱해 모두 더해도 0이다. 설명변수가 여럿이면 변수마다 이런 식이 하나씩 있다.</li>
+  </ul>
+</div>
+
+<p>비행 자료에서는 구한 확률 23개의 합이 7이다. 비행마다 확률이 결과와 같다는 뜻은 아니다. 합이 같을 뿐이다. 최댓점의 곡선을 그리면, 결과가 1인 비행의 세로선 길이의 합과 결과가 0인 비행의 세로선 길이의 합이 같다. 온도와 결과가 같은 비행의 선은 겹쳐 보이므로 비행마다 하나씩 센다.</p>
+
+<p>두 식은 <a href="341-multiple-regression.html#size-in-equation">multiple linear regression에서 residual이 만족한 조건</a>과 모양이 같다. 거기서도 '관찰한 값 − 식으로 구한 값'의 합이 0이고, 그 차이에 설명변수의 값을 곱한 합도 0이었다. 다만 여기서는 식으로 구한 값이 계수의 일차식이 아니다.</p>
+
+<p>기계학습에서는 부호를 바꾼 $-\ln L$을 log loss라고 하고, 이 값이 가장 작은 계수를 구한다. $\ln L$의 최댓점과 같다.</p>
+
+<h2 id="newton-two">두 식을 되풀이해 푸는 방법</h2>
+
+<p>Multiple linear regression에서는 residual의 조건이 계수의 연립일차방정식이어서 바로 풀 수 있었다. 이번 식에는 $p_i$마다 분모에 $e^{-(\beta_0+\beta_1x_i)}$이 있다. 비행 자료의 두 식에는 계수를 바로 계산하는 간단한 식이 없다. 여기서는 증명하지 않고 받아들인다.</p>
+
+<p>방정식이 하나이고 모르는 수가 하나일 때는 <a href="070-root-finding.html#def-newton">Newton's method</a>로 풀었다. $f(x)=0$을 풀 때 지금 후보 $x_n$에서 $f$를 일차식으로 어림한다.</p>
+$$f(x_{n+1})\approx f(x_n)+f'(x_n)(x_{n+1}-x_n)$$
+<p>우변이 0이 되는 $x_{n+1}$을 새 후보로 삼았다.</p>
+$$x_{n+1}=x_n-\frac{f(x_n)}{f'(x_n)}$$
+<p>두 계수를 구할 때도 같은 방법을 쓰자. 이번에 0으로 만들 것은 성분이 둘인 score다. $f'$ 대신 score의 두 성분을 두 계수로 한 번 더 미분한 값 네 개가 필요하다.</p>
+
+<p>먼저 확률을 log odds로 미분한다. 앞에서 $1-p_i=\frac1{1+e^{t_i}}$로 썼다. 분자와 분모에 $e^{-t_i}$을 곱하면 $1-p_i=\frac{e^{-t_i}}{1+e^{-t_i}}$이다. 아래의 마지막 등호에서 이 꼴을 쓴다.</p>
+$$\begin{aligned}
+\frac{dp_i}{dt_i}&amp;=\frac{e^{-t_i}}{(1+e^{-t_i})^2}\\[9pt]
+&amp;=\frac1{1+e^{-t_i}}\cdot\frac{e^{-t_i}}{1+e^{-t_i}}\\[9pt]
+&amp;=p_i(1-p_i)
+\end{aligned}$$
+<p>Score에서 $y_i$는 계수가 달라져도 그대로다. 그러므로 $\sum(y_i-p_i)$를 미분하면 $-p_i$의 도함수만 나온다. $\beta_0$으로 미분할 때는 1을, $\beta_1$로 미분할 때는 $x_i$를 곱한다.</p>
+$$\begin{aligned}
+\frac{\partial}{\partial\beta_0}\sum(y_i-p_i)&amp;=-\sum p_i(1-p_i)\\[9pt]
+\frac{\partial}{\partial\beta_1}\sum(y_i-p_i)&amp;=-\sum p_i(1-p_i)x_i\\[9pt]
+\frac{\partial}{\partial\beta_0}\sum(y_i-p_i)x_i&amp;=-\sum p_i(1-p_i)x_i\\[9pt]
+\frac{\partial}{\partial\beta_1}\sum(y_i-p_i)x_i&amp;=-\sum p_i(1-p_i)x_i^2
+\end{aligned}$$
+<p>부호를 바꾸어 행렬에 모으면 <a href="321-fisher-information-matrix.html#eq-observed">휜 정도의 행렬 $J$</a>가 된다.</p>
+<div id="eq-curvature">
+$$J=\sum p_i(1-p_i)\begin{pmatrix}1&amp;x_i\\x_i&amp;x_i^2\end{pmatrix}$$
+</div>
+<p>Score를 한 번 더 미분한 값을 모은 행렬은 $-J$다. 그래서 새 계수에서 구한 score를 다음 일차식으로 어림한다. 우변의 score와 $J$는 지금 계수에서 구한다.</p>
+$$\begin{aligned}
+&amp;(\text{새 계수의 score})\\
+&amp;\quad\approx\text{score}-J\{(\text{새 계수})-(\text{지금 계수})\}
+\end{aligned}$$
+<p>한 변수일 때와 같이, 우변이 영벡터가 되는 계수를 새 계수로 삼는다.</p>
+$$J\{(\text{새 계수})-(\text{지금 계수})\}=\text{score}$$
+<p>$J$에 역행렬이 있다는 것은 <a href="#concave">다음 절</a>에서 확인한다. 양변의 왼쪽에 $J^{-1}$을 곱하고 지금 계수를 더하면 다음 식을 얻는다.</p>
+$$(\text{새 계수})=(\text{지금 계수})+J^{-1}\,\text{score}$$
+<p>첫 번째 계산을 해 보자. $(0,0)$에서 시작하면 $p_i$는 모두 0.5다. 자료에서 $\sum y_i=7$, $\sum x_i=-10$, $\sum x_iy_i=-44$, $\sum x_i^2=1100$이다. Score의 두 성분은 다음과 같다.</p>
+$$\begin{aligned}
+\sum(y_i-0.5)&amp;=7-11.5=-4.5\\
+\sum(y_i-0.5)x_i&amp;=-44+5=-39
+\end{aligned}$$
+<p>$p_i(1-p_i)$는 모두 0.25이므로 $J$는 다음과 같다.</p>
+$$\begin{aligned}
+J&amp;=0.25\begin{pmatrix}23&amp;-10\\-10&amp;1100\end{pmatrix}\\[9pt]
+&amp;=\begin{pmatrix}5.75&amp;-2.5\\-2.5&amp;275\end{pmatrix}
+\end{aligned}$$
+<p>행렬식은 $5.75\cdot275-2.5^2=1575$다. <a href="039-vectors-and-matrices.html#formula-inverse">2×2 행렬의 역행렬</a>을 score에 곱한다.</p>
+$$\begin{aligned}
+J^{-1}\,\text{score}
+&amp;=\frac1{1575}\begin{pmatrix}275&amp;2.5\\2.5&amp;5.75\end{pmatrix}\begin{pmatrix}-4.5\\-39\end{pmatrix}\\[9pt]
+&amp;=\frac1{1575}\begin{pmatrix}-1335\\-235.5\end{pmatrix}\\[9pt]
+&amp;\approx\begin{pmatrix}-0.848\\-0.150\end{pmatrix}
+\end{aligned}$$
+<p>지금 계수가 $(0,0)$이므로 새 계수는 약 $(-0.848,-0.150)$이다. 새 계수에서 $p_i$를 다시 구하고 같은 계산을 되풀이한다. 표의 계수를 <a href="#fig-top">두 계수의 평면에 점으로 나타내면</a>, 첫 계산에서 가장 많이 움직이고 그 뒤에는 움직이는 거리가 점점 짧아진다.</p>
+
+<div class="table-wrap" id="table-newton">
+<table class="explain">
+  <caption><b>Newton's method로 구한 두 계수</b></caption>
+  <thead><tr><th>계산한 횟수</th><th>$\beta_0$</th><th>$\beta_1$</th><th>log likelihood</th></tr></thead>
+  <tbody>
+    <tr><td>0</td><td>0</td><td>0</td><td>−15.9424</td></tr>
+    <tr><td>1</td><td>−0.8476</td><td>−0.1495</td><td>−10.5925</td></tr>
+    <tr><td>2</td><td>−1.1316</td><td>−0.2113</td><td>−10.1793</td></tr>
+    <tr><td>3</td><td>−1.2037</td><td>−0.2306</td><td>−10.1577</td></tr>
+    <tr><td>4</td><td>−1.2085</td><td>−0.2322</td><td>−10.1576</td></tr>
+  </tbody>
+</table>
+</div>
+
+<figure id="fig-top">
+  <div class="plot-host" id="top-plot"></div>
+  <figcaption><b>두 계수의 평면에서 본 log likelihood.</b> 회색 곡선 위에서는 log likelihood가 같다. 안쪽부터 −10.5, −11, −12, −14, −15.94이고, 가장 안쪽과 가장 바깥쪽 곡선에 값을 적었다. 점은 표의 계수이고 옆의 수는 계산한 횟수다. 3회와 4회의 점은 거의 겹친다.</figcaption>
+</figure>
+
+<p>한 번 더 계산해도 소수 넷째 자리까지 그대로다. 그래서 $\hat\beta_0\approx-1.2085$, $\hat\beta_1\approx-0.2322$로 정한다. 한 변수일 때처럼 Newton's method는 시작한 곳에 따라 수렴하지 않을 수도 있다. 여러 변수에서 언제 수렴하는지는 <a href="794-multivariable-newton-method.html">여러 변수의 Newton's method</a> 장에서 다룬다.</p>
+
+<h2 id="one-top">구한 계수가 하나뿐인 답인가</h2>
+
+<h3 id="concave">최댓점은 하나뿐이거나 없다</h3>
+
+<p>Newton's method로 찾은 것은 두 기울기가 0인 계수다. 이 계수가 최댓점인지, 다른 최댓점이 또 있는지 확인해야 한다. $J$에 임의의 벡터 $v=(v_0,v_1)^T$를 앞뒤로 곱해 보자.</p>
+$$\begin{aligned}
+&amp;v^T\begin{pmatrix}1&amp;x_i\\x_i&amp;x_i^2\end{pmatrix}v\\
+&amp;\quad=v_0^2+2v_0v_1x_i+v_1^2x_i^2\\
+&amp;\quad=(v_0+v_1x_i)^2
+\end{aligned}$$
+<p>비행마다 $p_i(1-p_i)$를 곱해 더하면 다음과 같다.</p>
+$$v^TJv=\sum p_i(1-p_i)(v_0+v_1x_i)^2$$
+<p>$0\lt p_i\lt1$이므로 $p_i(1-p_i)$는 양수이고, 합은 0 이상이다. 합이 0이려면 모든 비행에서 $v_0+v_1x_i=0$이어야 한다. 온도가 다른 두 비행이 있으면 두 식을 빼서 $v_1=0$을 얻고, $v_0=0$도 얻는다. 그래서 $v$가 영벡터가 아니면 합은 양수다. 따라서 $J$는 어느 계수에서나 <a href="098-positive-definite-matrices.html#def-positive-definite">positive definite</a>이다. $Jv$가 영벡터가 되는 $v$도 영벡터뿐이므로 $J$에는 역행렬이 있다.</p>
+
+<p>$J$는 $-\ln L$의 <a href="130-multivariable-extrema.html#def-hessian">Hessian matrix</a>다. 모든 점에서 Hessian matrix가 positive definite이면 그 함수는 <a href="145-convexity.html#thm-convex-tests">strictly convex</a>다. 그러면 $\ln L$은 strictly concave이고, 두 기울기가 0인 계수는 최댓점이다. Strictly convex function의 최소점은 <a href="145-convexity.html#thm-local-global">있더라도 하나뿐</a>이므로 $\ln L$의 최댓점도 그렇다.</p>
+
+<div class="box theorem" id="thm-one-top">
+  <p class="box-label">정리 · logistic regression의 최댓점</p>
+  <p>Logistic regression model에서 1로만 된 열과 설명변수의 열이 <a href="081-basis-and-dimension.html#def-independence">linearly independent</a>라고 하자. 설명변수가 하나이면 $x_i$에 서로 다른 값이 둘 이상 있다는 뜻이다. 그러면 log likelihood는 계수의 strictly concave function이다. 최댓점은 하나뿐이거나 없고, 모든 계수에 대한 기울기가 0인 계수가 있으면 그 계수가 최댓점이다.</p>
+</div>
+
+<p>설명변수가 여럿이면 $v_0+v_1x_i$ 대신 $v_0+v_1x_{i1}+v_2x_{i2}+\cdots$를 써서 같은 계산을 한다. 열이 linearly independent이면 이 값이 모든 $i$에서 0인 $v$는 영벡터뿐이다.</p>
+
+<h3 id="exists">비행 23회의 자료에는 최댓점이 있다</h3>
+
+<p>앞의 정리로는 최댓점이 있는지 알 수 없다. 비행 자료에는 최댓점이 있다. 70도와 75도에는 결과가 1인 비행과 0인 비행이 모두 있어서, 두 온도 가운데 하나라도 log odds의 절댓값이 한없이 커지면 log likelihood가 한없이 작아진다. 두 온도의 log odds를 알면 두 계수도 정해지므로, 두 계수가 한정된 범위를 벗어나면 log likelihood는 $(0,0)$에서보다 작다. 그 범위 안에서 log likelihood가 가장 커지는 계수가 최댓점이다. Newton's method로 구한 계수는 하나뿐인 이 최댓점의 근삿값이다.</p>
+
+<div class="box proof" id="proof-exists">
+  <p class="box-label">증명 · 비행 23회의 자료에는 최댓점이 있다</p>
+  <details>
+    <summary>증명 보기</summary>
+    <p>70도에서 결과가 1인 비행 하나와 0인 비행 하나가 log likelihood에 더하는 값은 $\ln p+\ln(1-p)$다. 70도의 log odds를 $t$라고 하면 이 값은 $-|t|$보다 작다. $t\ge0$이면 $1-p=\frac{e^{-t}}{1+e^{-t}}\lt e^{-t}$이고 $p\lt1$이기 때문이다. $t\lt0$이면 $p$와 $1-p$의 역할만 바뀐다.</p>
+    <p>다른 비행이 더하는 값은 모두 0보다 작다. 그러므로 70도의 log odds가 16보다 크거나 −16보다 작으면 log likelihood는 −16보다 작다. $(0,0)$에서 구한 −15.94보다 작다. 75도에도 두 결과가 모두 있으므로 75도의 log odds도 마찬가지다.</p>
+    <p>따라서 log likelihood가 $(0,0)$에서보다 작지 않은 계수에서는 두 온도의 log odds가 모두 −16 이상 16 이하다. 70도의 log odds는 $\beta_0$이고 75도의 log odds는 $\beta_0+5\beta_1$이므로, 두 계수도 한정된 범위에 있다. 이 범위는 경계를 포함하고 log likelihood는 연속이다. 이런 범위에는 <a href="130-multivariable-extrema.html#closed-square">log likelihood가 가장 커지는 계수가 있다</a>. 범위 밖의 값은 모두 $(0,0)$에서의 값보다 작으므로, 이 계수가 모든 계수 가운데 최댓점이다.</p>
+  </details>
+</div>
+
+<h3 id="separated">최댓점이 없는 자료</h3>
+
+<p>모든 자료에 최댓점이 있는 것은 아니다. 23회 가운데 1983년 4월부터 1984년 4월까지 이어진 여섯 비행만 보자. 57도와 63도에서는 field joint의 주 고리가 상했고 67, 70, 72, 73도에서는 상하지 않았다. 65도보다 낮으면 모두 1이고, 높으면 모두 0이다.</p>
+
+<p>양수 $a$를 정해 log odds를 $-a\times(\text{온도}-65)$라고 하자. $a$가 커지면 상한 두 비행의 $p_i$는 1에 가까워지고, 상하지 않은 네 비행의 $p_i$는 0에 가까워진다. 관찰한 결과가 나올 확률 여섯 개가 모두 커지므로 likelihood도 커진다. $a$가 0.2, 0.5, 2일 때 likelihood는 차례로 0.146, 0.462, 0.964다. 1에 한없이 가까워지지만 1이 되지는 않는다.</p>
+
+<figure id="fig-separated">
+  <div class="plot-host" id="separated-plot"></div>
+  <figcaption><b>결과가 온도로 완전히 나뉘는 여섯 비행.</b> 점은 관찰한 결과이고, 곡선은 $a$가 0.2, 0.5, 2일 때 상할 확률이다. $a$가 클수록 곡선이 가파르고 여섯 점에 가깝다.</figcaption>
+</figure>
+
+<p>확률의 곱은 언제나 1보다 작으므로, 어떤 계수에서도 likelihood는 1이 아니다. 그런데 likelihood가 1에 더 가까운 계수가 언제나 있다. 그래서 likelihood가 가장 커지는 계수, 즉 최댓점은 없다. 앞에서 본 <a href="318-maximum-likelihood.html#fig-no-top">꺼진 전구가 하나도 없는 자료</a>에서도 같은 일이 있었다. 이 여섯 비행으로는 곡선이 얼마나 가파른지 정할 수 없다. 컴퓨터로 계수를 구하면 계수의 절댓값이 계속 커진다.</p>
+
+<p>완전히 나뉘지 않는 자료 가운데도 최댓점이 없는 것이 있다. 어떤 온도보다 낮으면 모두 1, 높으면 모두 0이고, 그 온도에만 두 결과가 함께 있는 자료가 그렇다.</p>
+
+<details id="no-top">
+  <summary>완전히 나뉘지 않는데 최댓점이 없는 자료</summary>
+  <p>다음 두 조건을 만족하는 $(v_0,v_1)$이 있으면 최댓점이 없다.</p>
+  <ul>
+    <li>$v_0+v_1x_i$의 값이 결과가 1인 자료에서는 모두 0 이상이고, 결과가 0인 자료에서는 모두 0 이하다.</li>
+    <li>이 값이 0이 아닌 자료가 있다.</li>
+  </ul>
+  <p>어느 계수에서든 $(v_0,v_1)$을 더하면 log odds가 $v_0+v_1x_i$만큼 달라진다. 첫째 조건에 따라 관찰한 결과의 확률은 어느 자료에서도 작아지지 않고, 둘째 조건에 따라 커지는 자료가 있다. 그래서 어느 계수도 최댓점이 아니다.</p>
+  <p>예를 들어 66도보다 낮으면 모두 1, 높으면 모두 0이고 66도에는 두 결과가 함께 있는 자료를 보자. $v_0+v_1x_i$가 66에서 온도를 뺀 값이 되게 하면 두 조건을 만족한다. 결과가 모두 1인 자료에서는 $v=(1,0)^T$이 두 조건을 만족한다.</p>
+  <p>여기서 보인 것은 두 조건을 만족하면 최댓점이 없다는 것이다. 최댓점이 있다는 것은 <a href="#proof-exists">비행 23회의 자료</a>에서처럼 따로 확인해야 한다.</p>
+</details>
+
+<details id="prior">
+  <summary>계수에 prior를 두면 여섯 비행에서도 답이 있다</summary>
+  <p>두 계수를 확률변수로 보고 <a href="329-bayesian-inference.html#def-prior-posterior">prior</a>를 정하면, 계수의 posterior는 prior에 likelihood를 곱한 것에 비례한다. 그 로그는 상수를 빼면 log likelihood와 prior의 확률밀도함수의 로그를 더한 값이다.</p>
+  <p>예를 들어 $x=\text{온도}-65$로 쓰고, 두 계수의 prior를 서로 독립인 표준정규분포로 정하자. Prior의 로그는 상수를 빼면 $-\frac{\beta_0^2+\beta_1^2}2$이고, 계수가 원점에서 멀어지면 한없이 작아진다. Log likelihood는 언제나 0보다 작으므로 둘의 합도 한없이 작아진다. 그래서 합이 가장 큰 계수가 있다. 여섯 비행에서는 약 $(-0.016,-0.804)$다. Prior의 표준편차를 다르게 정하면 이 값도 달라진다.</p>
+</details>
+
+<h2 id="odds-ratio">계수는 odds의 배수를 정한다</h2>
+
+<p>구한 두 계수의 뜻을 살펴보자. 비행 23회의 자료에서 구한 식은 다음과 같다.</p>
+$$\ln\frac{\hat p}{1-\hat p}=-1.2085-0.2322x$$
+<p>온도가 1도 높으면 식으로 구한 log odds는 0.2322 작다. 이 차이가 odds에서는 무엇인지 60도와 61도로 계산하자. 식으로 구한 odds는 60도에서 약 3.044, 61도에서 약 2.413이다. 나누면 약 0.793이다.</p>
+
+<p>다른 온도에서도 같은 값이 나온다. Odds는 $e^{\beta_0+\beta_1x}$이므로 $x$가 1 클 때의 odds를 처음 odds로 나누면 $\beta_0$과 $x$가 약분된다.</p>
+$$\frac{e^{\beta_0+\beta_1(x+1)}}{e^{\beta_0+\beta_1x}}=e^{\beta_1}$$
+<p>$e^{-0.2322}\approx0.793$이다. 이렇게 두 odds를 나눈 값에 이름이 있다.</p>
+
+<div class="box definition" id="def-odds-ratio">
+  <p class="box-label">정의 · odds ratio</p>
+  <p>두 조건에서 같은 일의 odds를 각각 구해, 한 odds를 다른 odds로 나눈 값을 <b>odds ratio</b>라고 한다.</p>
+</div>
+
+<p>온도가 10도 다르면 0.793배를 열 번 되풀이한다. 10도 높으면 odds가 $e^{-2.322}\approx0.098$배이고, 10도 낮으면 그 역수인 약 10.2배다. 어느 온도에서 비교해도 같다.</p>
+
+<p><b>확률은 0.793배가 아니다.</b> 식으로 구한 확률은 60도에서 0.753, 61도에서 0.707이고, 나누면 약 0.94다. 확률의 차이도 온도에 따라 다르다. 60도와 70도의 차이는 약 0.52이지만, 70도와 80도의 차이는 약 0.20이다.</p>
+
+<figure id="fig-same-ratio">
+  <div class="small-multiples two">
+    <div><p class="cell-title">log odds</p><div class="plot-host" id="ratio-log-plot"></div></div>
+    <div><p class="cell-title">확률</p><div class="plot-host" id="ratio-prob-plot"></div></div>
+  </div>
+  <figcaption><b>같은 10도, 같은 log odds의 차이, 다른 확률의 차이.</b> 점은 60, 70, 80도에서 식으로 구한 값이다. 주황 세로선은 10도 다른 두 값의 차이다. Log odds의 차이는 둘 다 2.32이고, 확률의 차이는 0.52와 0.20이다.</figcaption>
+</figure>
+
+<div class="box theorem" id="formula-odds-ratio">
+  <p class="box-label">공식 · 계수와 odds ratio</p>
+  <p>Logistic regression model에서 다른 설명변수의 값은 같고, 한 설명변수 $x_1$의 값만 $c$ 큰 조건을 처음 조건과 비교한다.</p>
+  <ul>
+    <li>$(\text{odds ratio})=e^{c\beta_1}$<br>$x_1$이 $c$ 큰 조건의 odds를 처음 조건의 odds로 나눈 값이다. 처음 조건이 어디이든 같다.</li>
+    <li>$c=1$이면 $e^{\beta_1}$이다. $\beta_1$이 양수이면 1보다 크고, 음수이면 1보다 작다.</li>
+  </ul>
+  <p>확률이 $e^{c\beta_1}$배라는 뜻은 아니다.</p>
+</div>
+
+<p>이 배수는 온도가 다른 비행들을 비교한 값이다. 온도만 달랐다면 결과가 그만큼 달랐을 것이라는 뜻은 아니다. <a href="341-multiple-regression.html#not-cause">식에 넣지 않은 것</a>은 비행마다 다를 수 있다.</p>
+
+<h2 id="answer">60도와 70도의 확률</h2>
+
+<h3 id="accuracy">비행 23회로 구한 확률의 구간</h3>
+
+<p>60도에서는 $x=-10$이다. 두 계수를 대입해 log odds를 구하고 확률로 바꾼다.</p>
+$$\begin{aligned}
+\hat t&amp;=-1.2085+2.3216=1.1131\\
+\hat p&amp;=\frac1{1+e^{-1.1131}}\approx0.753
+\end{aligned}$$
+<p>계수를 소수 여섯째 자리까지 쓰면 $10\times0.232163\approx2.3216$이다. 이 확률은 얼마나 정확할까? <a href="321-fisher-information-matrix.html#formula-standard-error">앞에서 본 방법</a>대로, 구한 계수에서 $J$를 계산하고 역행렬을 구한다.</p>
+$$\begin{aligned}
+J&amp;\approx\begin{pmatrix}3.263&amp;-6.593\\-6.593&amp;98.683\end{pmatrix}\\[9pt]
+J^{-1}&amp;\approx\begin{pmatrix}0.3543&amp;0.02367\\0.02367&amp;0.011715\end{pmatrix}
+\end{aligned}$$
+<p>$J^{-1}$은 $(\hat\beta_0,\hat\beta_1)^T$의 covariance matrix를 어림한 것이다. 구한 log odds는 행벡터 $(1,\,x)$에 이 벡터를 곱한 $\hat\beta_0+\hat\beta_1x$다. <a href="291-multivariate-normal.html#thm-covariance-rules">일차변환한 벡터의 covariance matrix</a>를 구하는 식을 쓰면, $\hat\beta_0+\hat\beta_1x$의 분산은 다음 값에 가깝다.</p>
+$$\begin{aligned}
+&amp;\begin{pmatrix}1&amp;x\end{pmatrix}J^{-1}\begin{pmatrix}1\\x\end{pmatrix}\\[9pt]
+&amp;\quad\approx0.3543+2\cdot0.02367x+0.011715x^2
+\end{aligned}$$
+<p>$x=-10$을 대입한다.</p>
+$$0.3543-0.4734+1.1715\approx1.052$$
+<p>제곱근은 약 1.026이다. 이것이 60도에서 구한 log odds의 어림한 standard error다. 60도의 참 log odds의 어림한 95% 신뢰구간은 $1.113\pm1.96\cdot1.026$이므로 약 −0.898부터 3.124까지다. 양 끝을 확률로 바꾸면 0.290과 0.958이다. 구한 확률 0.753은 두 끝의 평균 0.624와 다르다. Log odds를 확률로 바꾸는 식의 그래프가 직선이 아니기 때문이다.</p>
+
+<div class="box theorem" id="formula-interval-probability">
+  <p class="box-label">공식 · logistic regression으로 구한 확률의 구간</p>
+  <p>설명변수가 하나인 logistic regression model이 맞고, 자료의 수가 크다. 설명변수의 값도 여러 가지로 다르다. $J$는 구한 계수에서 계산한 휜 정도의 행렬이다. $\hat t=\hat\beta_0+\hat\beta_1x$는 $x$에서 구한 log odds다.</p>
+  <ul>
+    <li>$\sqrt{\begin{pmatrix}1&amp;x\end{pmatrix}J^{-1}\begin{pmatrix}1\\x\end{pmatrix}}$<br>$\hat t$의 어림한 standard error다.</li>
+    <li>$\hat t\pm1.96\times(\hat t\text{의 어림한 standard error})$<br>참 log odds $\beta_0+\beta_1x$의 어림한 95% 신뢰구간이다.</li>
+    <li>두 끝을 $\dfrac1{1+e^{-t}}$에 대입하면 확률의 어림한 95% 신뢰구간이 된다. 두 끝은 언제나 0과 1 사이다.</li>
+  </ul>
+</div>
+
+<p>다른 온도에서도 같은 방법으로 구하면 <a href="#table-answer">표</a>와 <a href="#fig-answer">그림</a>과 같다. 53도와 81도는 자료에서 가장 낮은 온도와 가장 높은 온도다.</p>
+
+<div class="table-wrap" id="table-answer">
+<table class="explain">
+  <caption><b>field joint의 주 고리가 하나라도 상할 확률</b></caption>
+  <thead><tr><th>온도</th><th>log odds</th><th>확률</th><th>어림한 95% 신뢰구간</th></tr></thead>
+  <tbody>
+    <tr><td>53도</td><td>2.738</td><td>0.939</td><td>0.350–0.998</td></tr>
+    <tr><td>60도</td><td>1.113</td><td>0.753</td><td>0.290–0.958</td></tr>
+    <tr><td>70도</td><td>−1.208</td><td>0.230</td><td>0.085–0.490</td></tr>
+    <tr><td>81도</td><td>−3.762</td><td>0.023</td><td>0.001–0.311</td></tr>
+  </tbody>
+</table>
+</div>
+
+<figure id="fig-answer">
+  <div class="plot-host" id="answer-plot"></div>
+  <figcaption><b>식으로 구한 확률과 어림한 95% 신뢰구간.</b> 굵은 곡선은 field joint의 주 고리가 하나라도 상할 확률이고, 점선은 온도마다 구한 구간의 양 끝이다. 점은 비행 23회의 결과다. 53도부터 81도까지만 그렸다.</figcaption>
+</figure>
+
+<p>81도에서도 구한 확률은 0보다 크다. 하지만 구간은 넓다. 23회 가운데 결과가 1인 비행은 7회뿐이고, 65도보다 낮은 온도의 비행은 4회뿐이다.</p>
+
+<p>구간을 구할 때는 $(\hat\beta_0,\hat\beta_1)$의 분포가 정규분포에 가깝고 covariance matrix가 $J^{-1}$에 가깝다는 것을 썼다. <a href="321-fisher-information-matrix.html#thm-asymptotic-normality">앞에서 증명한 정리</a>는 자료의 분포가 모두 같을 때 성립한다. 여기서는 온도에 따라 결과의 분포가 다르다. 이때도 다음 두 조건을 만족하면 같은 어림을 쓸 수 있다. 온도의 범위가 정해져 있다는 것과, 비행이 늘수록 온도의 편차의 제곱합이 한없이 커진다는 것이다. 이 사실은 증명하지 않고 받아들인다. 비행이 23회뿐이므로 이 구간은 정확하지 않은 어림이다.</p>
+
+<h3 id="outside">자료의 범위 밖</h3>
+
+<p>Challenger호를 발사할 때 이음매의 온도를 계산한 값은 31도다. 식에는 31도도 대입할 수 있다. 하지만 자료에서 가장 낮은 온도는 53도다. <a href="340-prediction-intervals.html#at-72">자료의 범위 밖</a>에서도 log odds가 같은 일차식인지는 이 자료로 확인할 수 없다. 그러므로 31도에서 식으로 구한 값을 확률로 쓸 근거가 없다. 앞의 방법으로 구간을 구해도 식이 맞지 않을 가능성은 반영되지 않는다. 모형이 맞는다고 가정하고 구간을 구하기 때문이다.</p>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">처음 질문의 답</p>
+  <p>확률의 log odds가 조건의 일차식이라고 가정하고, 관찰한 결과의 likelihood가 가장 커지는 계수를 구한다. 구한 log odds를 확률로 바꾸면 값은 언제나 0과 1 사이다. 비행 23회의 자료에서 field joint의 주 고리 6개 가운데 하나라도 상할 확률은 60도에서 약 0.75, 70도에서 약 0.23이다. 어림한 95% 신뢰구간은 0.29–0.96과 0.09–0.49로 넓다.</p>
+  <p>결과가 어떤 온도를 기준으로 완전히 나뉘는 자료처럼, likelihood가 가장 커지는 계수가 없는 자료도 있다. 그런 자료에서는 maximum likelihood로 확률을 구할 수 없다. 자료의 범위 밖에서도 같은 식이 맞는지는 그 자료로 확인할 수 없다.</p>
+</div>
+
+<h2 id="uses">logistic regression이 쓰이는 분야</h2>
+
+<div class="box uses" id="uses-box">
+  <p class="box-label">이 표현이 쓰이는 분야</p>
+  <ul>
+    <li><b>금융.</b> 한 통계 교재에서는 모의로 만든 고객 자료를 쓴다. 신용카드의 잔액으로 고객이 카드값을 갚지 못할 확률을 구한다. 직선으로 구하면 잔액이 적은 고객의 확률이 0보다 작게 나오기도 한다.</li>
+    <li><b>산림.</b> 다른 교재에는 1999년 미국 미네소타주의 폭풍을 겪은 검은가문비나무 659그루의 자료가 있다. 나무의 지름의 로그로 폭풍에 쓰러져 죽을 확률을 구한다. 지름이 큰 나무일수록 식으로 구한 확률이 크다.</li>
+    <li><b>언어 모형의 학습.</b> 사람들이 두 답 가운데 더 나은 답을 정한 자료를 쓴다. 답마다 점수가 있고, 첫째 답이 낫다고 할 확률의 log odds가 두 점수의 차이라고 가정한다. 점수를 구하는 식의 계수는 maximum likelihood로 정한다.</li>
+  </ul>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>이 장의 결과는 1과 0 둘뿐이었다. 1일 확률을 구하면 0일 확률은 1에서 빼면 된다. 결과가 세 가지라면 확률 셋이 모두 0보다 크고 더해서 1이 되어야 한다. <b>결과가 셋 이상이면 조건에 따라 달라지는 확률들을 어떻게 함께 구할까?</b> 이 물음은 <a href="355-multinomial-logistic-regression.html">multinomial logistic regression</a> 장에서 다룬다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li>확률 $p$의 odds는 $\frac p{1-p}$이고 log odds는 그 자연로그다. Log odds는 모든 실수가 될 수 있다. Log odds $t$를 확률로 바꾸는 식은 $\frac1{1+e^{-t}}$이다.</li>
+    <li>Logistic regression에서는 log odds가 설명변수의 일차식이라고 가정하고, 계수를 maximum likelihood로 구한다. 구한 확률은 언제나 0과 1 사이다.</li>
+    <li>Log likelihood의 최댓점에서는 $\sum(y_i-\hat p_i)=0$이고 $\sum(y_i-\hat p_i)x_i=0$이다. 비행 자료에서는 이 두 식을 Newton's method로 풀어 계수의 근삿값을 구했다.</li>
+    <li>1로만 된 열과 설명변수의 열이 linearly independent이면 최댓점은 하나뿐이거나 없다. 결과가 설명변수의 어떤 값을 기준으로 완전히 나뉘는 자료에는 최댓점이 없다.</li>
+    <li>다른 설명변수의 값이 같고 $x_1$이 1 크면 odds는 $e^{\beta_1}$배다. 확률이 $e^{\beta_1}$배라는 뜻도, 원인의 효과라는 뜻도 아니다.</li>
+    <li>확률의 어림한 95% 신뢰구간은 log odds의 구간을 먼저 구하고 양 끝을 확률로 바꾸어 얻는다. 모형이 맞고 자료의 수가 클 때 쓴다.</li>
+  </ul>
+</div>
+
+<h2 id="check-questions">확인 질문</h2>
+
+<div class="box try" id="check-convert">
+  <p class="box-label">1 · 확률과 log odds</p>
+  <p>Odds가 3이면 확률은 얼마인가? 확률이 0.1이면 log odds는 얼마인가? $\ln9\approx2.197$을 써도 좋다.</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>$\frac p{1-p}=3$이면 $p=3-3p$이므로 $p=0.75$다. 확률이 0.1이면 odds는 $0.1\div0.9=\frac19$이고, log odds는 $\ln\frac19=-\ln9\approx-2.197$이다. 복습할 곳은 <a href="#formula-odds">확률과 log odds 바꾸기</a>다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-ratio">
+  <p class="box-label">2 · 무엇이 0.098배인가</p>
+  <p>구한 식에서 80도의 log odds는 약 −3.530이다. 70도와 80도의 odds와 확률을 구하자. 80도의 값이 70도의 값의 약 0.098배인 것은 어느 쪽인가?</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>Odds다. 70도의 odds는 $e^{-1.2085}\approx0.2986$, 80도의 odds는 $e^{-3.530}\approx0.0293$이고, 나누면 약 0.098이다. 확률은 $\frac{0.2986}{1.2986}\approx0.230$과 $\frac{0.0293}{1.0293}\approx0.0285$이고, 나누면 약 0.124다. 복습할 곳은 <a href="#formula-odds-ratio">계수와 odds ratio</a>다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-constant">
+  <p class="box-label">3 · 설명변수가 없는 모형</p>
+  <p>모든 비행의 확률이 같다고 가정해 $\ln\frac p{1-p}=\beta_0$으로 쓰자. 23회 가운데 7회가 1일 때 $\hat p$와 $\hat\beta_0$을 구하자.</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>$\beta_0$으로 미분한 식 하나만 쓴다. $\sum(y_i-\hat p)=7-23\hat p=0$이므로 $\hat p=\frac7{23}\approx0.304$다. 앞에서 <a href="318-maximum-likelihood.html#formula-proportion">확률 하나만 maximum likelihood로 구했을 때</a>의 답, 즉 결과가 1인 비행의 비율과 같다. $\hat\beta_0=\ln\frac7{16}\approx-0.827$이다. 복습할 곳은 <a href="#formula-score">구한 계수가 만족하는 식</a>이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-separated">
+  <p class="box-label">4 · 최댓점이 있는 자료</p>
+  <p>온도로 결과를 예측하는 세 자료가 있다. 이 문제에서 정한 수다. 어느 자료에 log likelihood의 최댓점이 있는가?</p>
+  <div class="table-wrap">
+  <table class="explain">
+    <caption><b>결과별 온도</b></caption>
+    <thead><tr><th>자료</th><th>결과가 1</th><th>결과가 0</th></tr></thead>
+    <tbody>
+      <tr><td>가</td><td>60, 62</td><td>68, 70</td></tr>
+      <tr><td>나</td><td>60, 66</td><td>66, 70</td></tr>
+      <tr><td>다</td><td>62, 70</td><td>62, 70, 75</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <details>
+    <summary>답 보기</summary>
+    <p>자료 다에만 있다. 자료 가는 65도를 기준으로 완전히 나뉜다.</p>
+    <p>자료 나에서는 66도에 두 결과가 함께 있다. 66에서 온도를 뺀 값은 결과가 1인 자료에서 6과 0, 결과가 0인 자료에서 0과 −4다. <a href="#no-top">최댓점이 없는 자료의 두 조건</a>을 만족하므로 최댓점이 없다.</p>
+    <p>자료 다에서는 62도와 70도에 두 결과가 모두 있다. 두 온도 가운데 하나라도 log odds의 절댓값이 한없이 커지면 log likelihood가 한없이 작아진다. 두 온도의 log odds를 알면 두 계수도 정해지므로 <a href="#proof-exists">비행 23회의 자료</a>에서와 같은 방법으로 최댓점이 있다는 것을 증명할 수 있다. 복습할 곳은 <a href="#exists">비행 자료에 최댓점이 있는 까닭</a>과 <a href="#separated">최댓점이 없는 자료</a>다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-unit">
+  <p class="box-label">5 · 고리마다 적은 자료</p>
+  <p>비행마다 하나씩 적는 대신, field joint의 주 고리마다 상했으면 1, 상하지 않았으면 0으로 적으면 자료는 $23\times6=138$개다. 이 자료에 온도 하나로 logistic regression model을 쓰려면 어떤 가정이 더 필요한가?</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>138개의 결과가 서로 독립이라고 가정해야 한다. 같은 비행의 고리 6개도 서로 독립이어야 한다. 또 설명변수가 온도뿐이므로, 같은 비행의 고리 6개는 상할 확률이 모두 같다고 가정한다. 같은 비행의 고리는 온도 말고도 같은 조건을 함께 겪으므로 독립이 아닐 수 있다. 복습할 곳은 <a href="#def-logistic-regression">logistic regression model의 정의</a>다.</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  function byId(id) { return document.getElementById(id); }
+  /* 비행 23회: [온도, 결과] */
+  var flights = [53, 57, 58, 63, 70, 70, 75].map(function (T) { return [T, 1]; }).concat(
+    [66, 67, 67, 67, 68, 69, 70, 70, 72, 73, 75, 76, 76, 78, 79, 81].map(function (T) { return [T, 0]; }));
+  /* 온도와 결과가 같은 점은 위로 쌓는다: [온도, 결과, 쌓은 순서] */
+  var spots = flights.map(function (f, i) {
+    return [f[0], f[1], flights.slice(0, i).filter(function (g) { return g[0] === f[0] && g[1] === f[1]; }).length];
+  });
+  function dots(fig, lift, step, cls) {
+    spots.forEach(function (f) { fig.point([f[0], f[1] + lift + step * f[2]], { cls: cls, r: 4.5 }); });
+  }
+  function p(t) { return 1 / (1 + Math.exp(-t)); }
+  function minus(v, d) { return (Number(v).toFixed(d)).replace('-', '−'); }
+  var B0 = -1.208490, B1 = -0.232163;
+  /* 세로 눈금을 lift만큼 올려 가로축을 그림 아래에 둔다. */
+  function lifted(lift, digits) { return function (v) { var u = Math.round((v - lift) * 1000) / 1000; return digits === undefined ? String(u).replace('-', '−') : minus(u, digits); }; }
+
+  Plot.create(byId('flights-plot'), {
+    x: [50, 84], y: [0, 1.65], xTicks: [55, 60, 65, 70, 75, 80], yTicks: [0.4, 0.9, 1.4], aspect: 0.7, maxWidth: 520,
+    pad: { l: 34, r: 14, t: 30, b: 44 }, xLabel: '이음매의 온도(화씨)', yLabel: '하나라도 상했으면 1', yFormat: lifted(0.4),
+    label: '비행 23회의 온도와 결과, least squares로 구한 직선. 77.7도보다 높은 온도에서 직선의 값이 0보다 작다'
+  }, function (fig) {
+    function line(T) { return 2.90476 - 0.0373809 * T + 0.4; }
+    fig.curve(line, { cls: 'accent', from: 53, to: 77.7 });
+    fig.curve(line, { cls: 'accent dashed', from: 77.7, to: 82 });
+    dots(fig, 0.4, 0.06, 'curve');
+    fig.text([83.7, 0.09], '0보다 작다', { anchor: 'end' });
+  });
+
+  Plot.create(byId('logistic-plot'), {
+    x: [-6, 6], y: [0, 1.1], xTicks: [-6, -4, -2, 0, 2, 4, 6], yTicks: [0.5, 1], aspect: 0.66, maxWidth: 460,
+    pad: { l: 18, r: 18, t: 18, b: 44 }, xLabel: 'log odds', yLabel: '', xFormat: function (v) { return String(v).replace('-', '−'); },
+    label: 'log odds를 확률로 바꾸는 S자 곡선. 0에서 0.5다'
+  }, function (fig) {
+    fig.curve(p, { cls: 'curve' });
+    fig.point([0, 0.5], { cls: 'accent' });
+    fig.point([1.3863, 0.8], { cls: 'accent' });
+    fig.text([1.3863, 0.8], '(1.39, 0.8)', { dx: 10, dy: 12 });
+    fig.point([-1.3863, 0.2], { cls: 'accent' });
+    fig.text([-1.3863, 0.2], '(−1.39, 0.2)', { dx: -10, dy: -6, anchor: 'end' });
+  });
+
+  var in0 = byId('fit-b0'), in1 = byId('fit-b1');
+  function loglik(b0, b1) {
+    return flights.reduce(function (s, f) { var t = b0 + b1 * (f[0] - 70); return s + f[1] * t - Math.log(1 + Math.exp(t)); }, 0);
+  }
+  var fit = Plot.create(byId('fit-plot'), {
+    x: [50, 84], y: [0, 1.3], xTicks: [55, 60, 65, 70, 75, 80], yTicks: [0.1, 0.6, 1.1], aspect: 0.66, maxWidth: 520,
+    pad: { l: 34, r: 14, t: 30, b: 44 }, xLabel: '이음매의 온도(화씨)', yLabel: '상할 확률', yFormat: lifted(0.1),
+    label: '비행 23회의 결과와 두 계수로 정한 확률의 곡선'
+  }, function (fig) {
+    var b0 = Number(in0.value), b1 = Number(in1.value);
+    function q(T) { return p(b0 + b1 * (T - 70)) + 0.1; }
+    spots.forEach(function (f) { if (!f[2]) fig.line([f[0], f[1] + 0.1], [f[0], q(f[0])], { cls: 'muted' }); });
+    fig.curve(q, { cls: 'accent' });
+    dots(fig, 0.1, 0.055, 'curve');
+  });
+  function writeFit() {
+    byId('fit-b0-value').textContent = minus(in0.value, 1);
+    byId('fit-b1-value').textContent = minus(in1.value, 2);
+    byId('fit-loglik').textContent = minus(loglik(Number(in0.value), Number(in1.value)), 3);
+    in0.setAttribute('aria-valuetext', minus(in0.value, 1));
+    in1.setAttribute('aria-valuetext', minus(in1.value, 2));
+  }
+  [in0, in1].forEach(function (input) { input.addEventListener('input', function () { writeFit(); fit.redraw(); }); });
+  writeFit();
+
+  /* log likelihood가 level인 점: 최댓점에서 방향마다 거리를 이분법으로 찾는다. */
+  function contour(level) {
+    var pts = [];
+    for (var k = 0; k <= 120; k++) {
+      var a = 2 * Math.PI * k / 120, u = Math.cos(a), w = 0.2 * Math.sin(a), lo = 0, hi = 40;
+      for (var j = 0; j < 50; j++) {
+        var mid = (lo + hi) / 2;
+        if (loglik(B0 + mid * u, B1 + mid * w) > level) lo = mid; else hi = mid;
+      }
+      pts.push([B0 + lo * u + 3.5, B1 + lo * w + 0.7]);
+    }
+    return pts;
+  }
+  var levels = [-10.5, -11, -12, -14, loglik(0, 0)].map(contour);
+  var steps = [[0, 0], [-0.8476, -0.1495], [-1.1316, -0.2113], [-1.2037, -0.2306], [-1.2085, -0.2322]]
+    .map(function (s) { return [s[0] + 3.5, s[1] + 0.7]; });
+  Plot.create(byId('top-plot'), {
+    x: [0, 4.5], y: [0, 0.8], xTicks: [0.5, 1.5, 2.5, 3.5, 4.5], yTicks: [0.1, 0.3, 0.5, 0.7], aspect: 0.75, maxWidth: 460,
+    pad: { l: 40, r: 14, t: 30, b: 44 }, xLabel: 'β₀', yLabel: 'β₁', xFormat: lifted(3.5), yFormat: lifted(0.7, 1),
+    label: '두 계수의 평면에 그린 log likelihood의 등고선과 Newton\'s method로 구한 다섯 점'
+  }, function (fig) {
+    levels.forEach(function (pts) {
+      for (var k = 1; k < pts.length; k++) fig.line(pts[k - 1], pts[k], { cls: 'muted' });
+    });
+    for (var i = 1; i < steps.length; i++) fig.line(steps[i - 1], steps[i], { cls: 'accent' });
+    steps.forEach(function (s) { fig.point(s, { cls: 'accent', r: 4.5 }); });
+    /* 글자 둘레를 배경색으로 칠해 곡선과 겹쳐도 읽힌다. */
+    function tag(at, str, o) {
+      var node = fig.text(at, str, o);
+      node.style.cssText = 'paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round';
+    }
+    tag(steps[0], '0', { dx: 8, dy: 16 });
+    tag(steps[1], '1', { dx: 7, dy: 17 });
+    tag(steps[2], '2', { dx: 3, dy: 20 });
+    tag(levels[0][70], '−10.5', { dy: 5, anchor: 'middle', cls: 'muted' });
+    tag(levels[4][104], '−15.94', { dy: 5, anchor: 'middle', cls: 'muted' });
+  });
+
+  Plot.create(byId('separated-plot'), {
+    x: [54, 76], y: [0, 1.3], xTicks: [55, 60, 65, 70, 75], yTicks: [0.1, 0.6, 1.1], aspect: 0.66, maxWidth: 460,
+    pad: { l: 34, r: 14, t: 30, b: 44 }, xLabel: '이음매의 온도(화씨)', yLabel: '상할 확률', yFormat: lifted(0.1),
+    label: '여섯 비행의 결과와 a가 0.2, 0.5, 2일 때의 곡선'
+  }, function (fig) {
+    [[0.2, 'muted'], [0.5, 'curve'], [2, 'accent']].forEach(function (c) {
+      fig.curve(function (T) { return p(-c[0] * (T - 65)) + 0.1; }, { cls: c[1] });
+    });
+    [[57, 1], [63, 1], [67, 0], [70, 0], [72, 0], [73, 0]].forEach(function (f) { fig.point([f[0], f[1] + 0.1], { cls: 'curve', r: 5 }); });
+    [['a = 0.2', 'muted', 0.95], ['a = 0.5', 'curve', 0.8], ['a = 2', 'accent', 0.65]].forEach(function (c) {
+      fig.line([69, c[2] + 0.1], [71, c[2] + 0.1], { cls: c[1] });
+      fig.text([71, c[2] + 0.1], c[0], { dx: 8, dy: 5, cls: c[1] === 'curve' ? '' : c[1] });
+    });
+  });
+
+  function ratio(id, y, ticks, lift, digits, fn, texts, name) {
+    Plot.create(byId(id), {
+      x: [53, 87], y: y, xTicks: [60, 70, 80], yTicks: ticks, aspect: 0.95, maxWidth: 340,
+      pad: { l: 32, r: 10, t: 16, b: 44 }, xLabel: '이음매의 온도(화씨)', yFormat: lifted(lift), label: name
+    }, function (fig) {
+      function h(T) { return fn(B0 + B1 * (T - 70)) + lift; }
+      fig.curve(h, { cls: 'curve', from: 53, to: 81 });
+      [60, 70].forEach(function (T, i) {
+        fig.line([T, h(T + 10)], [T + 10, h(T + 10)], { cls: 'muted dashed' });
+        fig.line([T, h(T)], [T, h(T + 10)], { cls: 'warm' });
+        fig.text([T, (h(T) + h(T + 10)) / 2], texts[i], { dx: -6, dy: 5, anchor: 'end' });
+      });
+      [60, 70, 80].forEach(function (T) { fig.point([T, h(T)], { cls: 'curve' }); });
+    });
+  }
+  ratio('ratio-log-plot', [0, 8], [1, 3, 5, 7], 5, 0, function (t) { return t; }, ['2.32', '2.32'], '온도에 따른 log odds의 직선. 10도 다른 두 값의 차이는 모두 2.32다');
+  ratio('ratio-prob-plot', [0, 1.05], [0.5, 1], 0, 1, p, ['0.52', '0.20'], '온도에 따른 확률의 곡선. 60도와 70도의 차이는 0.52, 70도와 80도의 차이는 0.20이다');
+
+  function bound(sign) {
+    return function (T) {
+      var x = T - 70, se = Math.sqrt(0.354334 + 2 * 0.023674 * x + 0.011715 * x * x);
+      return p(B0 + B1 * x + sign * 1.96 * se) + 0.1;
+    };
+  }
+  Plot.create(byId('answer-plot'), {
+    x: [50, 84], y: [0, 1.3], xTicks: [55, 60, 65, 70, 75, 80], yTicks: [0.1, 0.6, 1.1], aspect: 0.7, maxWidth: 520,
+    pad: { l: 34, r: 14, t: 30, b: 44 }, xLabel: '이음매의 온도(화씨)', yLabel: '상할 확률', yFormat: lifted(0.1),
+    label: '온도에 따른 확률의 곡선과 어림한 95% 신뢰구간. 60도에서 0.75, 70도에서 0.23이다'
+  }, function (fig) {
+    [-1, 1].forEach(function (s) { fig.curve(bound(s), { cls: 'accent dashed', from: 53, to: 81 }); });
+    fig.curve(function (T) { return p(B0 + B1 * (T - 70)) + 0.1; }, { cls: 'curve', from: 53, to: 81 });
+    dots(fig, 0.1, 0.055, 'hollow');
+    [[60, '0.75'], [70, '0.23']].forEach(function (m) {
+      var y = p(B0 + B1 * (m[0] - 70)) + 0.1;
+      fig.point([m[0], y], { cls: 'accent', r: 6 });
+      if (m[0] === 60) fig.text([m[0], y], m[1], { dx: -9, dy: 18, anchor: 'end' });
+      else fig.text([m[0], y], m[1], { dx: 9, dy: -7 });
+    });
+  });
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
