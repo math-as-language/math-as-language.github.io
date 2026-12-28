@@ -3,19 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>simple linear regression · 수학이라는 언어</title>
+<title>simple linear regression: 다시 뽑으면 달라지는 기울기 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="probability">
 <meta name="book:order" content="1985">
 <meta name="book:summary" content="자료로 구한 직선의 기울기는 표본을 다시 뽑으면 얼마나 달라지나?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
+<script src="../assets/js/plot.js" defer></script>
+<style>@media (max-width: 340px) { #table-weights :is(th, td) { padding-inline: 6px; } }</style>
 <meta name="description" content="자료로 구한 직선의 기울기는 표본을 다시 뽑으면 얼마나 달라지나?">
-<meta name="robots" content="noindex">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/339-regression.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="simple linear regression">
+<meta property="og:title" content="simple linear regression: 다시 뽑으면 달라지는 기울기">
 <meta property="og:description" content="자료로 구한 직선의 기울기는 표본을 다시 뽑으면 얼마나 달라지나?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/339-regression.html">
 <meta property="og:locale" content="ko_KR">
@@ -32,11 +34,1000 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>simple linear regression</h1>
+  <h1>simple linear regression: 다시 뽑으면 달라지는 기울기</h1>
   <p class="lead">자료로 구한 직선의 기울기는 표본을 다시 뽑으면 얼마나 달라지나?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">약을 1 mg 더 먹으면 몇 시간 더 잘까</h2>
+
+<p>잠이 오게 하는 약의 양을 1, 2, 3, 4, 5&nbsp;mg으로 정해 놓고, 다섯 사람에게 하나씩 먹였다. 평소보다 더 잔 시간은 차례로 2, 1, 4, 3, 5시간이었다. 이 다섯 점에 <a href="022-correlation.html#formula-line">맞춘 직선</a>은 $0.6+0.8x$이고 기울기는 0.8이다. 약의 양 $x$가 1&nbsp;mg 늘어날 때마다 직선의 값은 0.8시간씩 늘어난다.</p>
+
+<p>다른 다섯 사람에게 같은 양을 먹이면 더 잔 시간이 달라지고 직선도 달라진다.</p>
+
+<figure id="fig-redraw">
+  <div class="small-multiples two">
+    <div><p class="cell-title">이번 다섯 사람</p>
+  <svg class="plot" viewBox="0 0 320 236" width="320" height="236" role="img" aria-label="다섯 점 (1, 2), (2, 1), (3, 4), (4, 3), (5, 5)와 기울기가 0.8인 직선">
+    <path d="M34.0 194.0 L308.0 194.0" class="grid" fill="none"/>
+    <text x="28.0" y="198.0" class="tick" text-anchor="end">0</text>
+    <path d="M34.0 140.9 L308.0 140.9" class="grid" fill="none"/>
+    <text x="28.0" y="144.9" class="tick" text-anchor="end">2</text>
+    <path d="M34.0 87.8 L308.0 87.8" class="grid" fill="none"/>
+    <text x="28.0" y="91.8" class="tick" text-anchor="end">4</text>
+    <path d="M34.0 34.6 L308.0 34.6" class="grid" fill="none"/>
+    <text x="28.0" y="38.6" class="tick" text-anchor="end">6</text>
+    <path d="M34.0 194.0 L308.0 194.0" class="axis" fill="none"/>
+    <path d="M79.7 194.0 L79.7 198.0" class="axis" fill="none"/>
+    <text x="79.7" y="212.0" class="tick" text-anchor="middle">1</text>
+    <path d="M125.3 194.0 L125.3 198.0" class="axis" fill="none"/>
+    <text x="125.3" y="212.0" class="tick" text-anchor="middle">2</text>
+    <path d="M171.0 194.0 L171.0 198.0" class="axis" fill="none"/>
+    <text x="171.0" y="212.0" class="tick" text-anchor="middle">3</text>
+    <path d="M216.7 194.0 L216.7 198.0" class="axis" fill="none"/>
+    <text x="216.7" y="212.0" class="tick" text-anchor="middle">4</text>
+    <path d="M262.3 194.0 L262.3 198.0" class="axis" fill="none"/>
+    <text x="262.3" y="212.0" class="tick" text-anchor="middle">5</text>
+    <text x="308.0" y="231.0" class="axis-label" text-anchor="end">약의 양(mg)</text>
+    <text x="4.0" y="12.0" class="axis-label" text-anchor="start">더 잔 시간(시간)</text>
+    <path d="M66.0 163.2 L280.6 63.3" class="line warm" fill="none"/>
+    <circle cx="79.7" cy="140.9" r="4.5" class="dot curve"/>
+    <circle cx="125.3" cy="167.4" r="4.5" class="dot curve"/>
+    <circle cx="171.0" cy="87.8" r="4.5" class="dot curve"/>
+    <circle cx="216.7" cy="114.3" r="4.5" class="dot curve"/>
+    <circle cx="262.3" cy="61.2" r="4.5" class="dot curve"/>
+  </svg></div>
+    <div><p class="cell-title">스무 번 다시 뽑으면</p>
+  <svg class="plot" viewBox="0 0 320 236" width="320" height="236" role="img" aria-label="같은 약의 양에서 다시 뽑은 자료 스무 벌에 맞춘 직선 스무 개. 기울기는 0.06부터 0.97까지다">
+    <path d="M34.0 194.0 L308.0 194.0" class="grid" fill="none"/>
+    <text x="28.0" y="198.0" class="tick" text-anchor="end">0</text>
+    <path d="M34.0 140.9 L308.0 140.9" class="grid" fill="none"/>
+    <text x="28.0" y="144.9" class="tick" text-anchor="end">2</text>
+    <path d="M34.0 87.8 L308.0 87.8" class="grid" fill="none"/>
+    <text x="28.0" y="91.8" class="tick" text-anchor="end">4</text>
+    <path d="M34.0 34.6 L308.0 34.6" class="grid" fill="none"/>
+    <text x="28.0" y="38.6" class="tick" text-anchor="end">6</text>
+    <path d="M34.0 194.0 L308.0 194.0" class="axis" fill="none"/>
+    <path d="M79.7 194.0 L79.7 198.0" class="axis" fill="none"/>
+    <text x="79.7" y="212.0" class="tick" text-anchor="middle">1</text>
+    <path d="M125.3 194.0 L125.3 198.0" class="axis" fill="none"/>
+    <text x="125.3" y="212.0" class="tick" text-anchor="middle">2</text>
+    <path d="M171.0 194.0 L171.0 198.0" class="axis" fill="none"/>
+    <text x="171.0" y="212.0" class="tick" text-anchor="middle">3</text>
+    <path d="M216.7 194.0 L216.7 198.0" class="axis" fill="none"/>
+    <text x="216.7" y="212.0" class="tick" text-anchor="middle">4</text>
+    <path d="M262.3 194.0 L262.3 198.0" class="axis" fill="none"/>
+    <text x="262.3" y="212.0" class="tick" text-anchor="middle">5</text>
+    <text x="308.0" y="231.0" class="axis-label" text-anchor="end">약의 양(mg)</text>
+    <text x="4.0" y="12.0" class="axis-label" text-anchor="start">더 잔 시간(시간)</text>
+    <path d="M66.0 163.1 L280.6 106.5" class="line warm" fill="none" style="stroke-width:1.4;stroke-opacity:.6"/>
+    <path d="M66.0 138.4 L280.6 84.0" class="line warm" fill="none" style="stroke-width:1.4;stroke-opacity:.6"/>
+    <path d="M66.0 166.0 L280.6 87.5" class="line warm" fill="none" style="stroke-width:1.4;stroke-opacity:.6"/>
+    <path d="M66.0 176.1 L280.6 66.9" class="line warm" fill="none" style="stroke-width:1.4;stroke-opacity:.6"/>
+    <path d="M66.0 145.4 L280.6 90.0" class="line warm" fill="none" style="stroke-width:1.4;stroke-opacity:.6"/>
+    <path d="M66.0 168.3 L280.6 123.1" class="line warm" fill="none" style="stroke-width:1.4;stroke-opacity:.6"/>
+    <path d="M66.0 147.9 L280.6 138.0" class="line warm" fill="none" style="stroke-width:1.4;stroke-opacity:.6"/>
+    <path d="M66.0 181.4 L280.6 91.1" class="line warm" fill="none" style="stroke-width:1.4;stroke-opacity:.6"/>
+    <path d="M66.0 143.5 L280.6 97.9" class="line warm" fill="none" style="stroke-width:1.4;stroke-opacity:.6"/>
+    <path d="M66.0 144.7 L280.6 120.6" class="line warm" fill="none" style="stroke-width:1.4;stroke-opacity:.6"/>
+    <path d="M66.0 137.4 L280.6 78.4" class="line warm" fill="none" style="stroke-width:1.4;stroke-opacity:.6"/>
+    <path d="M66.0 157.9 L280.6 112.1" class="line warm" fill="none" style="stroke-width:1.4;stroke-opacity:.6"/>
+    <path d="M66.0 146.0 L280.6 93.9" class="line warm" fill="none" style="stroke-width:1.4;stroke-opacity:.6"/>
+    <path d="M66.0 141.6 L280.6 134.1" class="line warm" fill="none" style="stroke-width:1.4;stroke-opacity:.6"/>
+    <path d="M66.0 176.5 L280.6 70.7" class="line warm" fill="none" style="stroke-width:1.4;stroke-opacity:.6"/>
+    <path d="M66.0 191.4 L280.6 70.6" class="line warm" fill="none" style="stroke-width:1.4;stroke-opacity:.6"/>
+    <path d="M66.0 152.8 L280.6 59.8" class="line warm" fill="none" style="stroke-width:1.4;stroke-opacity:.6"/>
+    <path d="M66.0 143.6 L280.6 81.1" class="line warm" fill="none" style="stroke-width:1.4;stroke-opacity:.6"/>
+    <path d="M66.0 154.0 L280.6 100.0" class="line warm" fill="none" style="stroke-width:1.4;stroke-opacity:.6"/>
+    <path d="M66.0 145.5 L280.6 102.9" class="line warm" fill="none" style="stroke-width:1.4;stroke-opacity:.6"/>
+  </svg></div>
+  </div>
+  <figcaption><b>다시 뽑으면 직선이 달라진다.</b> 첫째 그림은 다섯 점과 거기에 맞춘 직선이다. 둘째 그림은 컴퓨터로 다섯 사람을 스무 번 다시 뽑아 그때마다 맞춘 직선이다. 약의 양은 그대로다. 스무 기울기는 0.06부터 0.97까지다.</figcaption>
+</figure>
+
+<p>이 점들은 컴퓨터로 다시 뽑아 볼 수 있게 지어낸 것이다. 뽑는 방법은 <a href="#made">다섯 점을 만든 방법</a>에서 밝힌다. 실제로 자료를 한 번만 모았다면 다섯 점과 직선 하나만 보인다.</p>
+
+<p>자료를 다시 모으면 표본에서 구한 답은 달라졌고, 그 정도를 <a href="308-statistical-inference.html#def-standard-error">standard error</a>로 나타냈다. 자료에 맞춘 직선의 기울기도 이렇게 나타낼 수 있을까?</p>
+
+<p class="question">자료로 구한 직선의 기울기는 표본을 다시 뽑으면 얼마나 달라지나?</p>
+
+<h2 id="model">약의 양마다 분포가 하나씩 있다</h2>
+
+<h3 id="true-line">우리가 모르는 직선</h3>
+
+<p>약을 3&nbsp;mg 먹은 사람이 여럿이면 더 잔 시간은 사람마다 다르다. 약의 양 $x$를 하나 정하면 더 잔 시간 $Y$의 분포가 하나 있고, 그 분포의 평균도 하나 있다.</p>
+
+<figure id="fig-bells">
+  <svg class="plot" viewBox="0 0 348 286" width="348" height="286" role="img" aria-label="약의 양 1, 2, 3, 4, 5 mg마다 세로로 세운 같은 폭의 종 모양. 가운데는 참 직선 1 더하기 0.5x 위에 있고, 다섯 점은 2, 1, 4, 3, 5에 있다">
+    <path d="M34.0 244.0 L336.0 244.0" class="grid" fill="none"/>
+    <text x="28.0" y="248.0" class="tick" text-anchor="end">−2</text>
+    <path d="M34.0 195.1 L336.0 195.1" class="grid" fill="none"/>
+    <text x="28.0" y="199.1" class="tick" text-anchor="end">0</text>
+    <path d="M34.0 146.2 L336.0 146.2" class="grid" fill="none"/>
+    <text x="28.0" y="150.2" class="tick" text-anchor="end">2</text>
+    <path d="M34.0 97.3 L336.0 97.3" class="grid" fill="none"/>
+    <text x="28.0" y="101.3" class="tick" text-anchor="end">4</text>
+    <path d="M34.0 48.4 L336.0 48.4" class="grid" fill="none"/>
+    <text x="28.0" y="52.4" class="tick" text-anchor="end">6</text>
+    <path d="M34.0 244.0 L336.0 244.0" class="axis" fill="none"/>
+    <path d="M64.7 244.0 L64.7 248.0" class="axis" fill="none"/>
+    <text x="64.7" y="262.0" class="tick" text-anchor="middle">1</text>
+    <path d="M115.9 244.0 L115.9 248.0" class="axis" fill="none"/>
+    <text x="115.9" y="262.0" class="tick" text-anchor="middle">2</text>
+    <path d="M167.1 244.0 L167.1 248.0" class="axis" fill="none"/>
+    <text x="167.1" y="262.0" class="tick" text-anchor="middle">3</text>
+    <path d="M218.3 244.0 L218.3 248.0" class="axis" fill="none"/>
+    <text x="218.3" y="262.0" class="tick" text-anchor="middle">4</text>
+    <path d="M269.5 244.0 L269.5 248.0" class="axis" fill="none"/>
+    <text x="269.5" y="262.0" class="tick" text-anchor="middle">5</text>
+    <text x="336.0" y="281.0" class="axis-label" text-anchor="end">약의 양(mg)</text>
+    <text x="4.0" y="12.0" class="axis-label" text-anchor="start">더 잔 시간(시간)</text>
+    <path d="M64.7 231.8 L65.1 231.8 L65.3 229.3 L65.4 226.9 L65.7 224.4 L66.0 222.0 L66.3 219.6 L66.8 217.1 L67.3 214.7 L68.0 212.2 L68.8 209.8 L69.7 207.3 L70.8 204.9 L72.0 202.4 L73.4 200.0 L75.0 197.6 L76.7 195.1 L78.5 192.7 L80.5 190.2 L82.7 187.8 L84.8 185.3 L87.1 182.9 L89.3 180.4 L91.5 178.0 L93.6 175.6 L95.5 173.1 L97.2 170.7 L98.7 168.2 L99.9 165.8 L100.8 163.3 L101.4 160.9 L101.6 158.4 L101.4 156.0 L100.8 153.6 L99.9 151.1 L98.7 148.7 L97.2 146.2 L95.5 143.8 L93.6 141.3 L91.5 138.9 L89.3 136.4 L87.1 134.0 L84.8 131.6 L82.7 129.1 L80.5 126.7 L78.5 124.2 L76.7 121.8 L75.0 119.3 L73.4 116.9 L72.0 114.4 L70.8 112.0 L69.7 109.6 L68.8 107.1 L68.0 104.7 L67.3 102.2 L66.8 99.8 L66.3 97.3 L66.0 94.9 L65.7 92.4 L65.4 90.0 L65.3 87.6 L65.1 85.1 L64.7 85.1 Z" class="area" style="fill:var(--muted);fill-opacity:.24;stroke:var(--muted);stroke-width:1"/>
+    <path d="M115.9 219.6 L116.3 219.6 L116.4 217.1 L116.6 214.7 L116.9 212.2 L117.2 209.8 L117.5 207.3 L118.0 204.9 L118.5 202.4 L119.2 200.0 L120.0 197.6 L120.9 195.1 L122.0 192.7 L123.2 190.2 L124.6 187.8 L126.1 185.3 L127.9 182.9 L129.7 180.4 L131.7 178.0 L133.8 175.6 L136.0 173.1 L138.3 170.7 L140.5 168.2 L142.7 165.8 L144.7 163.3 L146.7 160.9 L148.4 158.4 L149.9 156.0 L151.1 153.6 L152.0 151.1 L152.6 148.7 L152.8 146.2 L152.6 143.8 L152.0 141.3 L151.1 138.9 L149.9 136.4 L148.4 134.0 L146.7 131.6 L144.7 129.1 L142.7 126.7 L140.5 124.2 L138.3 121.8 L136.0 119.3 L133.8 116.9 L131.7 114.4 L129.7 112.0 L127.9 109.6 L126.1 107.1 L124.6 104.7 L123.2 102.2 L122.0 99.8 L120.9 97.3 L120.0 94.9 L119.2 92.4 L118.5 90.0 L118.0 87.6 L117.5 85.1 L117.2 82.7 L116.9 80.2 L116.6 77.8 L116.4 75.3 L116.3 72.9 L115.9 72.9 Z" class="area" style="fill:var(--muted);fill-opacity:.24;stroke:var(--muted);stroke-width:1"/>
+    <path d="M167.1 207.3 L167.5 207.3 L167.6 204.9 L167.8 202.4 L168.0 200.0 L168.3 197.6 L168.7 195.1 L169.2 192.7 L169.7 190.2 L170.4 187.8 L171.1 185.3 L172.1 182.9 L173.1 180.4 L174.4 178.0 L175.8 175.6 L177.3 173.1 L179.0 170.7 L180.9 168.2 L182.9 165.8 L185.0 163.3 L187.2 160.9 L189.4 158.4 L191.7 156.0 L193.8 153.6 L195.9 151.1 L197.9 148.7 L199.6 146.2 L201.1 143.8 L202.3 141.3 L203.2 138.9 L203.8 136.4 L203.9 134.0 L203.8 131.6 L203.2 129.1 L202.3 126.7 L201.1 124.2 L199.6 121.8 L197.9 119.3 L195.9 116.9 L193.8 114.4 L191.7 112.0 L189.4 109.6 L187.2 107.1 L185.0 104.7 L182.9 102.2 L180.9 99.8 L179.0 97.3 L177.3 94.9 L175.8 92.4 L174.4 90.0 L173.1 87.6 L172.1 85.1 L171.1 82.7 L170.4 80.2 L169.7 77.8 L169.2 75.3 L168.7 72.9 L168.3 70.4 L168.0 68.0 L167.8 65.6 L167.6 63.1 L167.5 60.7 L167.1 60.7 Z" class="area" style="fill:var(--muted);fill-opacity:.24;stroke:var(--muted);stroke-width:1"/>
+    <path d="M218.3 195.1 L218.7 195.1 L218.8 192.7 L219.0 190.2 L219.2 187.8 L219.5 185.3 L219.9 182.9 L220.3 180.4 L220.9 178.0 L221.5 175.6 L222.3 173.1 L223.3 170.7 L224.3 168.2 L225.6 165.8 L227.0 163.3 L228.5 160.9 L230.2 158.4 L232.1 156.0 L234.1 153.6 L236.2 151.1 L238.4 148.7 L240.6 146.2 L242.9 143.8 L245.0 141.3 L247.1 138.9 L249.1 136.4 L250.8 134.0 L252.3 131.6 L253.5 129.1 L254.4 126.7 L254.9 124.2 L255.1 121.8 L254.9 119.3 L254.4 116.9 L253.5 114.4 L252.3 112.0 L250.8 109.6 L249.1 107.1 L247.1 104.7 L245.0 102.2 L242.9 99.8 L240.6 97.3 L238.4 94.9 L236.2 92.4 L234.1 90.0 L232.1 87.6 L230.2 85.1 L228.5 82.7 L227.0 80.2 L225.6 77.8 L224.3 75.3 L223.3 72.9 L222.3 70.4 L221.5 68.0 L220.9 65.6 L220.3 63.1 L219.9 60.7 L219.5 58.2 L219.2 55.8 L219.0 53.3 L218.8 50.9 L218.7 48.4 L218.3 48.4 Z" class="area" style="fill:var(--muted);fill-opacity:.24;stroke:var(--muted);stroke-width:1"/>
+    <path d="M269.5 182.9 L269.9 182.9 L270.0 180.4 L270.2 178.0 L270.4 175.6 L270.7 173.1 L271.1 170.7 L271.5 168.2 L272.1 165.8 L272.7 163.3 L273.5 160.9 L274.4 158.4 L275.5 156.0 L276.8 153.6 L278.1 151.1 L279.7 148.7 L281.4 146.2 L283.3 143.8 L285.3 141.3 L287.4 138.9 L289.6 136.4 L291.8 134.0 L294.0 131.6 L296.2 129.1 L298.3 126.7 L300.2 124.2 L302.0 121.8 L303.5 119.3 L304.7 116.9 L305.6 114.4 L306.1 112.0 L306.3 109.6 L306.1 107.1 L305.6 104.7 L304.7 102.2 L303.5 99.8 L302.0 97.3 L300.2 94.9 L298.3 92.4 L296.2 90.0 L294.0 87.6 L291.8 85.1 L289.6 82.7 L287.4 80.2 L285.3 77.8 L283.3 75.3 L281.4 72.9 L279.7 70.4 L278.1 68.0 L276.8 65.6 L275.5 63.1 L274.4 60.7 L273.5 58.2 L272.7 55.8 L272.1 53.3 L271.5 50.9 L271.1 48.4 L270.7 46.0 L270.4 43.6 L270.2 41.1 L270.0 38.7 L269.9 36.2 L269.5 36.2 Z" class="area" style="fill:var(--muted);fill-opacity:.24;stroke:var(--muted);stroke-width:1"/>
+    <path d="M44.2 163.3 L325.8 96.1" class="line accent" fill="none"/>
+    <text x="336.0" y="181.7" class="label accent" text-anchor="end">참 직선</text>
+    <circle cx="64.7" cy="146.2" r="4.5" class="dot curve"/>
+    <circle cx="115.9" cy="170.7" r="4.5" class="dot curve"/>
+    <circle cx="167.1" cy="97.3" r="4.5" class="dot curve"/>
+    <circle cx="218.3" cy="121.8" r="4.5" class="dot curve"/>
+    <circle cx="269.5" cy="72.9" r="4.5" class="dot curve"/>
+  </svg>
+  <figcaption><b>약의 양마다 분포가 하나씩 있다.</b> 지어낸 자료의 그림이다. 세로로 세운 회색 곡선은 약의 양마다 더 잔 시간의 분포이고, 곡선이 가장 불룩한 높이가 평균이다. 청록 직선은 다섯 평균을 지난다. 점은 이번에 약을 먹은 다섯 사람이다.</figcaption>
+</figure>
+
+<p>약의 양이 달라지면 평균도 달라질 수 있다. 그러므로 $Y$의 평균은 $x$의 함수다.</p>
+
+<div class="box definition" id="def-regression-function">
+  <p class="box-label">정의 · regression function</p>
+  <p>$x$의 값마다 그때 $Y$의 평균을 대응시킨 함수를 <b>regression function</b>이라고 한다. 자료로 이 함수를 어림하는 일을 <b>regression</b>(회귀)이라고 한다.</p>
+</div>
+
+<p>$x$도 확률변수 $X$의 값이면 이 함수는 <a href="277-conditional-expectation.html#def-conditional-expectation">conditional expectation</a> $E(Y\mid X=x)$다. 회귀라는 이름은 <a href="277-conditional-expectation.html#toward-mean">키가 큰 아버지의 아들들이 평균 쪽으로 가는 현상</a>에서 왔다.</p>
+
+<p>이 장에서는 regression function이 직선이라고 놓는다. $x$일 때 $Y$의 평균을 $\beta_0+\beta_1x$로 쓴다. $\beta_0$은 ‘베타 영’, $\beta_1$은 ‘베타 일’이라고 읽는다. $\beta_0$은 이 직선의 $y$절편이고 $\beta_1$은 기울기다. 둘은 우리가 모르는 정해진 수다. 이 직선을 참 직선이라고 부르자.</p>
+
+<p>다섯 점에서 구한 절편 0.6과 기울기 0.8은 $\beta_0$과 $\beta_1$을 자료로 어림한 값이다. 어림한 값은 모자를 씌워 $\hat\beta_0$, $\hat\beta_1$으로 쓴다. $\hat\beta_1$은 ‘베타 일 햇’이라고 읽는다.</p>
+
+<h3 id="error">평균에서 벗어난 만큼</h3>
+
+<p>같은 양을 먹어도 사람마다 더 잔 시간이 다르므로, 잰 값은 평균과 다르다. $i$번째 사람이 더 잔 시간에서, 같은 양을 먹었을 때의 평균 $\beta_0+\beta_1x_i$를 뺀 값을 <b>오차</b>라고 하고 $\varepsilon_i$로 쓴다. ‘엡실론 아이’라고 읽는다. 극한에서 틈을 나타낸 $\varepsilon$과 글자만 같다. 잰 값은 평균에 오차를 더한 값이다.</p>
+
+<div class="box definition" id="def-simple-linear-regression">
+  <p class="box-label">정의 · simple linear regression model</p>
+  <p>$x_1,\ldots,x_n$은 정해진 수이고, 모두 같지는 않다. 다음과 같이 놓은 모형을 <b>simple linear regression model</b>이라고 한다.</p>
+  $$Y_i=\beta_0+\beta_1x_i+\varepsilon_i$$
+  <p>오차 $\varepsilon_1,\ldots,\varepsilon_n$은 서로 독립이다. 오차의 평균은 모두 0이고 분산은 모두 $\sigma^2$이다. $\beta_0$과 $\beta_1$을 <b>regression coefficient</b>라고 한다.</p>
+</div>
+
+<p>Simple은 $Y$를 설명하는 변수가 $x$ 하나뿐이라는 뜻이다. 모형은 오차의 평균과 분산만 정하고, 분포의 모양은 정하지 않는다.</p>
+
+<h3 id="made">다섯 점을 만든 방법</h3>
+
+<p>다섯 점은 이 모형으로 만들었다. 참 직선을 $1+0.5x$로 정하고, 오차 0.5, −1, 1.5, 0, 1.5를 차례로 더했다. 다시 뽑을 때는 약의 양과 참 직선을 그대로 두고, 오차 다섯 개를 표준편차가 1시간인 정규분포에서 서로 독립으로 새로 뽑았다. <a href="#fig-bells">약의 양마다 그린 회색 곡선</a>이 이 정규분포다. 처음 다섯 점의 오차는 뽑은 것이 아니라 정해 둔 수다.</p>
+
+<p>참 기울기는 0.5인데 다섯 점에서는 0.8이 나왔다. <a href="#fig-redraw">첫 그림</a>의 스무 기울기도 0.8이 아니라 0.5의 양쪽에 퍼져 있다. 실제 자료에서는 참 직선도 오차도 볼 수 없다. 여기서는 지어낸 자료라서 구한 값과 참값을 비교할 수 있다.</p>
+
+<p>약의 양은 실험하는 사람이 정한 수라서 다시 뽑아도 그대로다. 아버지와 아들의 키처럼 $x$도 우연히 뽑힌 자료도 있다. 그때는 이번에 뽑힌 $x$의 값들을 그대로 두고 $Y$만 다시 뽑는다고 생각한다. 그러면 이 장의 계산을 그대로 쓸 수 있다.</p>
+
+<h2 id="errors-in-slope">오차가 기울기로 들어간다</h2>
+
+<h3 id="one-point">점 하나를 올리면</h3>
+
+<p>오차가 커지면 점이 위로 올라간다. 다섯 점 가운데 하나만 1시간 올리면 기울기는 얼마나 바뀔까? 어느 점을 올려도 똑같이 바뀔까?</p>
+
+<figure id="fig-one-point">
+  <div class="small-multiples">
+    <div><p class="cell-title">1 mg의 점을 올리면</p>
+  <svg class="plot" viewBox="0 0 240 226" width="240" height="226" role="img" aria-label="1 mg의 점을 2시간에서 3시간으로 올리면 직선의 기울기가 0.8에서 0.6이 된다">
+    <path d="M26.0 184.0 L232.0 184.0" class="grid" fill="none"/>
+    <text x="20.0" y="188.0" class="tick" text-anchor="end">0</text>
+    <path d="M26.0 137.5 L232.0 137.5" class="grid" fill="none"/>
+    <text x="20.0" y="141.5" class="tick" text-anchor="end">2</text>
+    <path d="M26.0 91.1 L232.0 91.1" class="grid" fill="none"/>
+    <text x="20.0" y="95.1" class="tick" text-anchor="end">4</text>
+    <path d="M26.0 44.6 L232.0 44.6" class="grid" fill="none"/>
+    <text x="20.0" y="48.6" class="tick" text-anchor="end">6</text>
+    <path d="M26.0 184.0 L232.0 184.0" class="axis" fill="none"/>
+    <path d="M60.3 184.0 L60.3 188.0" class="axis" fill="none"/>
+    <text x="60.3" y="202.0" class="tick" text-anchor="middle">1</text>
+    <path d="M94.7 184.0 L94.7 188.0" class="axis" fill="none"/>
+    <text x="94.7" y="202.0" class="tick" text-anchor="middle">2</text>
+    <path d="M129.0 184.0 L129.0 188.0" class="axis" fill="none"/>
+    <text x="129.0" y="202.0" class="tick" text-anchor="middle">3</text>
+    <path d="M163.3 184.0 L163.3 188.0" class="axis" fill="none"/>
+    <text x="163.3" y="202.0" class="tick" text-anchor="middle">4</text>
+    <path d="M197.7 184.0 L197.7 188.0" class="axis" fill="none"/>
+    <text x="197.7" y="202.0" class="tick" text-anchor="middle">5</text>
+    <text x="232.0" y="221.0" class="axis-label" text-anchor="end">약의 양(mg)</text>
+    <text x="4.0" y="12.0" class="axis-label" text-anchor="start">더 잔 시간(시간)</text>
+    <path d="M39.7 162.6 L221.7 64.1" class="line muted dashed" fill="none"/>
+    <path d="M39.7 145.9 L221.7 72.0" class="line warm" fill="none"/>
+    <circle cx="94.7" cy="160.8" r="4.5" class="dot curve"/>
+    <circle cx="129.0" cy="91.1" r="4.5" class="dot curve"/>
+    <circle cx="163.3" cy="114.3" r="4.5" class="dot curve"/>
+    <circle cx="197.7" cy="67.8" r="4.5" class="dot curve"/>
+    <path d="M60.3 132.9 L60.3 118.9" class="line warm" fill="none" style="stroke-width:1.6"/>
+    <circle cx="60.3" cy="137.5" r="4" class="dot hollow"/>
+    <circle cx="60.3" cy="114.3" r="5" class="dot warm"/>
+    <text x="230.0" y="175.9" class="label warm" text-anchor="end">기울기 0.6</text>
+  </svg></div>
+    <div><p class="cell-title">3 mg의 점을 올리면</p>
+  <svg class="plot" viewBox="0 0 240 226" width="240" height="226" role="img" aria-label="3 mg의 점을 4시간에서 5시간으로 올리면 직선의 기울기가 0.8에서 0.8이 된다">
+    <path d="M26.0 184.0 L232.0 184.0" class="grid" fill="none"/>
+    <text x="20.0" y="188.0" class="tick" text-anchor="end">0</text>
+    <path d="M26.0 137.5 L232.0 137.5" class="grid" fill="none"/>
+    <text x="20.0" y="141.5" class="tick" text-anchor="end">2</text>
+    <path d="M26.0 91.1 L232.0 91.1" class="grid" fill="none"/>
+    <text x="20.0" y="95.1" class="tick" text-anchor="end">4</text>
+    <path d="M26.0 44.6 L232.0 44.6" class="grid" fill="none"/>
+    <text x="20.0" y="48.6" class="tick" text-anchor="end">6</text>
+    <path d="M26.0 184.0 L232.0 184.0" class="axis" fill="none"/>
+    <path d="M60.3 184.0 L60.3 188.0" class="axis" fill="none"/>
+    <text x="60.3" y="202.0" class="tick" text-anchor="middle">1</text>
+    <path d="M94.7 184.0 L94.7 188.0" class="axis" fill="none"/>
+    <text x="94.7" y="202.0" class="tick" text-anchor="middle">2</text>
+    <path d="M129.0 184.0 L129.0 188.0" class="axis" fill="none"/>
+    <text x="129.0" y="202.0" class="tick" text-anchor="middle">3</text>
+    <path d="M163.3 184.0 L163.3 188.0" class="axis" fill="none"/>
+    <text x="163.3" y="202.0" class="tick" text-anchor="middle">4</text>
+    <path d="M197.7 184.0 L197.7 188.0" class="axis" fill="none"/>
+    <text x="197.7" y="202.0" class="tick" text-anchor="middle">5</text>
+    <text x="232.0" y="221.0" class="axis-label" text-anchor="end">약의 양(mg)</text>
+    <text x="4.0" y="12.0" class="axis-label" text-anchor="start">더 잔 시간(시간)</text>
+    <path d="M39.7 162.6 L221.7 64.1" class="line muted dashed" fill="none"/>
+    <path d="M39.7 158.0 L221.7 59.5" class="line warm" fill="none"/>
+    <circle cx="60.3" cy="137.5" r="4.5" class="dot curve"/>
+    <circle cx="94.7" cy="160.8" r="4.5" class="dot curve"/>
+    <circle cx="163.3" cy="114.3" r="4.5" class="dot curve"/>
+    <circle cx="197.7" cy="67.8" r="4.5" class="dot curve"/>
+    <path d="M129.0 86.4 L129.0 72.5" class="line warm" fill="none" style="stroke-width:1.6"/>
+    <circle cx="129.0" cy="91.1" r="4" class="dot hollow"/>
+    <circle cx="129.0" cy="67.8" r="5" class="dot warm"/>
+    <text x="230.0" y="175.9" class="label warm" text-anchor="end">기울기 0.8</text>
+  </svg></div>
+    <div><p class="cell-title">5 mg의 점을 올리면</p>
+  <svg class="plot" viewBox="0 0 240 226" width="240" height="226" role="img" aria-label="5 mg의 점을 5시간에서 6시간으로 올리면 직선의 기울기가 0.8에서 1.0이 된다">
+    <path d="M26.0 184.0 L232.0 184.0" class="grid" fill="none"/>
+    <text x="20.0" y="188.0" class="tick" text-anchor="end">0</text>
+    <path d="M26.0 137.5 L232.0 137.5" class="grid" fill="none"/>
+    <text x="20.0" y="141.5" class="tick" text-anchor="end">2</text>
+    <path d="M26.0 91.1 L232.0 91.1" class="grid" fill="none"/>
+    <text x="20.0" y="95.1" class="tick" text-anchor="end">4</text>
+    <path d="M26.0 44.6 L232.0 44.6" class="grid" fill="none"/>
+    <text x="20.0" y="48.6" class="tick" text-anchor="end">6</text>
+    <path d="M26.0 184.0 L232.0 184.0" class="axis" fill="none"/>
+    <path d="M60.3 184.0 L60.3 188.0" class="axis" fill="none"/>
+    <text x="60.3" y="202.0" class="tick" text-anchor="middle">1</text>
+    <path d="M94.7 184.0 L94.7 188.0" class="axis" fill="none"/>
+    <text x="94.7" y="202.0" class="tick" text-anchor="middle">2</text>
+    <path d="M129.0 184.0 L129.0 188.0" class="axis" fill="none"/>
+    <text x="129.0" y="202.0" class="tick" text-anchor="middle">3</text>
+    <path d="M163.3 184.0 L163.3 188.0" class="axis" fill="none"/>
+    <text x="163.3" y="202.0" class="tick" text-anchor="middle">4</text>
+    <path d="M197.7 184.0 L197.7 188.0" class="axis" fill="none"/>
+    <text x="197.7" y="202.0" class="tick" text-anchor="middle">5</text>
+    <text x="232.0" y="221.0" class="axis-label" text-anchor="end">약의 양(mg)</text>
+    <text x="4.0" y="12.0" class="axis-label" text-anchor="start">더 잔 시간(시간)</text>
+    <path d="M39.7 162.6 L221.7 64.1" class="line muted dashed" fill="none"/>
+    <path d="M39.7 170.1 L221.7 46.9" class="line warm" fill="none"/>
+    <circle cx="60.3" cy="137.5" r="4.5" class="dot curve"/>
+    <circle cx="94.7" cy="160.8" r="4.5" class="dot curve"/>
+    <circle cx="129.0" cy="91.1" r="4.5" class="dot curve"/>
+    <circle cx="163.3" cy="114.3" r="4.5" class="dot curve"/>
+    <path d="M197.7 63.2 L197.7 49.2" class="line warm" fill="none" style="stroke-width:1.6"/>
+    <circle cx="197.7" cy="67.8" r="4" class="dot hollow"/>
+    <circle cx="197.7" cy="44.6" r="5" class="dot warm"/>
+    <text x="230.0" y="175.9" class="label warm" text-anchor="end">기울기 1.0</text>
+  </svg></div>
+  </div>
+  <figcaption><b>어느 점을 올리느냐에 따라 기울기가 다르게 바뀐다.</b> 빈 점을 1시간 올려 주황 점으로 옮겼다. 점선은 기울기가 0.8인 처음 직선이고, 주황 직선은 점을 옮긴 뒤 다시 맞춘 직선이다.</figcaption>
+</figure>
+
+<p>약의 양의 평균은 3&nbsp;mg이다. 평균보다 적은 쪽의 점을 올리면 직선이 덜 가팔라지고, 많은 쪽의 점을 올리면 더 가팔라진다. 평균에 있는 점을 올리면 직선 전체가 올라갈 뿐 기울기는 그대로다.</p>
+
+<h3 id="slope-formula">기울기를 오차로 쓰기</h3>
+
+<p>얼마나 바뀌는지는 <a href="089-orthogonality.html#formula-least-squares">least squares로 구한 기울기의 식</a>에서 나온다. 편차의 곱을 모두 더해 $x$의 편차의 제곱합으로 나눈다.</p>
+$$\hat\beta_1=\frac{\sum(x_i-\bar x)(y_i-\bar y)}{\sum(x_i-\bar x)^2}$$
+<p>분자를 전개하면 $\bar y$가 들어 있는 부분은 $-\bar y\sum(x_i-\bar x)$다. 편차의 합은 0이므로 이 부분은 0이다.</p>
+$$\hat\beta_1=\frac{\sum(x_i-\bar x)y_i}{\sum(x_i-\bar x)^2}$$
+<p>다섯 점에서 약의 양의 편차는 −2, −1, 0, 1, 2이고 제곱합은 10이다. 그래서 더 잔 시간에 차례로 −0.2, −0.1, 0, 0.1, 0.2를 곱해 더하면 기울기가 된다.</p>
+$$-0.4-0.1+0+0.3+1=0.8$$
+<p>5&nbsp;mg의 점에는 0.2를 곱한다. 이것이 5&nbsp;mg의 점을 1시간 올리면 기울기가 0.2 커지는 까닭이다.</p>
+
+<p>이제 $y_i$ 자리에 모형의 $Y_i=\beta_0+\beta_1x_i+\varepsilon_i$를 넣는다. $y_i$는 이번에 나온 값이고, $Y_i$는 뽑을 때마다 달라지는 확률변수다. 분자는 세 부분으로 나뉜다.</p>
+$$\begin{aligned}
+\sum(x_i-\bar x)Y_i&amp;=\beta_0\sum(x_i-\bar x)\\
+&amp;\quad+\beta_1\sum(x_i-\bar x)x_i\\
+&amp;\quad+\sum(x_i-\bar x)\varepsilon_i
+\end{aligned}$$
+<p>첫째 부분은 편차의 합이 0이어서 없어진다. 둘째 부분에서는 $x_i$를 $(x_i-\bar x)+\bar x$로 나누어 쓴다. 여기서도 $\bar x$를 곱한 부분은 편차의 합이 0이어서 없어진다.</p>
+$$\begin{aligned}
+\sum(x_i-\bar x)x_i&amp;=\sum(x_i-\bar x)^2\\
+&amp;\quad+\bar x\sum(x_i-\bar x)\\
+&amp;=\sum(x_i-\bar x)^2
+\end{aligned}$$
+<p>그래서 $\sum(x_i-\bar x)^2$으로 나누면 둘째 부분은 $\beta_1$이 된다. 셋째 부분에서는 오차마다 정해진 수를 곱해 더한 값이 남는다.</p>
+$$\hat\beta_1=\beta_1+\frac{\sum(x_i-\bar x)\varepsilon_i}{\sum(x_i-\bar x)^2}$$
+<p>다섯 점으로 확인하자.</p>
+
+<div class="table-wrap" id="table-weights">
+<table>
+  <caption><b>오차가 기울기에 더한 값.</b> 곱하는 수는 약의 양의 편차를 제곱합 10으로 나눈 것이다.</caption>
+  <thead><tr><th scope="col">약의 양(mg)</th><th scope="col">오차(시간)</th><th scope="col">곱하는 수</th><th scope="col">곱</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">1</th><td>0.5</td><td>−0.2</td><td>−0.1</td></tr>
+    <tr><th scope="row">2</th><td>−1</td><td>−0.1</td><td>0.1</td></tr>
+    <tr><th scope="row">3</th><td>1.5</td><td>0</td><td>0</td></tr>
+    <tr><th scope="row">4</th><td>0</td><td>0.1</td><td>0</td></tr>
+    <tr><th scope="row">5</th><td>1.5</td><td>0.2</td><td>0.3</td></tr>
+    <tr><th scope="row">합</th><td></td><td></td><td>0.3</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>참 기울기 0.5에 0.3을 더하면 구한 기울기 0.8이다. 자료를 다시 뽑으면 오차가 달라지므로 더하는 값도 달라진다.</p>
+
+<div class="box theorem" id="formula-slope">
+  <p class="box-label">공식 · 구한 기울기와 오차</p>
+  <p>$x_1,\ldots,x_n$은 정해진 수이고, 모두 같지는 않다. $Y_i=\beta_0+\beta_1x_i+\varepsilon_i$이다.</p>
+  <ul>
+    <li>$\hat\beta_1=\dfrac{\sum(x_i-\bar x)Y_i}{\sum(x_i-\bar x)^2}$<br>$Y_i$마다 $x$의 편차를 곱해 더하고, 편차의 제곱합으로 나눈다.</li>
+    <li>$\hat\beta_1=\beta_1+\dfrac{\sum(x_i-\bar x)\varepsilon_i}{\sum(x_i-\bar x)^2}$<br>구한 기울기는 두 부분의 합이다. 하나는 참 기울기이고, 다른 하나는 오차마다 정해진 수를 곱해 모두 더한 값이다.</li>
+  </ul>
+</div>
+
+<h2 id="spread">약의 양을 넓게 벌려 놓으면</h2>
+
+<h3 id="wider">간격을 두 배로 하면</h3>
+
+<p>다섯 점에서는 약의 양이 평균에서 먼 점일수록 기울기를 많이 바꾸었다. 이번에는 한 자료의 점들이 아니라, 약의 양을 다르게 정한 두 자료를 비교하자. 오차 스무 벌은 <a href="#fig-redraw">첫 그림</a>의 것을 그대로 쓴다. 이웃한 약의 양의 간격만 0.5&nbsp;mg에서 1&nbsp;mg으로 두 배로 넓힌다.</p>
+
+<p>양 끝의 점은 평균에서 더 멀어졌다. 스무 기울기는 서로 더 달라질까, 더 비슷해질까? 먼저 예상한 다음, 손잡이를 0.5로 옮기고 1까지 넓혀 보자.</p>
+
+<figure class="interactive" id="fig-spread">
+  <div class="plot-host" id="spread-plot"></div>
+  <p class="readout" id="spread-readout" aria-live="polite"><span style="flex-basis:100%;text-align:center">스무 직선의 기울기</span> <span style="flex-basis:100%;text-align:center">가장 작은 값 <b id="spread-min" style="display:inline-block;min-width:3em">0.06</b> 가장 큰 값 <b id="spread-max" style="display:inline-block;min-width:3em">0.97</b></span></p>
+  <div class="controls">
+    <div class="control"><label for="spread-gap">간격 <b id="spread-value" style="display:inline-block;min-width:2em">1.0</b> mg</label><input type="range" id="spread-gap" min="0.5" max="1.5" step="0.1" value="1"></div>
+  </div>
+  <figcaption><b>같은 오차로 구한 스무 직선.</b> 굵은 청록 직선은 참 직선이고, 그 위의 점 다섯은 약의 양이다. 주황 직선은 자료마다 맞춘 직선이다. 약의 양의 평균은 늘 3&nbsp;mg이다.</figcaption>
+</figure>
+
+<p>더 비슷해진다. 간격이 0.5&nbsp;mg이면 스무 기울기는 −0.38부터 1.43까지이고, 1&nbsp;mg이면 0.06부터 0.97까지다. 간격을 두 배로 하면, 스무 기울기가 참 기울기 0.5에서 벗어난 정도는 모두 절반이 된다.</p>
+
+<p>왜 그럴까? 간격이 좁은 자료와 넓은 자료에서 맨 오른쪽 점을 똑같이 1시간 올려 보자.</p>
+
+<figure id="fig-lever">
+  <div class="small-multiples two">
+    <div><p class="cell-title">간격 0.5 mg</p>
+  <svg class="plot" viewBox="0 0 320 250" width="320" height="250" role="img" aria-label="약의 양의 간격이 0.5 mg일 때 맨 오른쪽 점을 1시간 올리면 기울기가 1.10에서 1.50로 커진다">
+    <path d="M34.0 208.0 L308.0 208.0" class="grid" fill="none"/>
+    <text x="28.0" y="212.0" class="tick" text-anchor="end">0</text>
+    <path d="M34.0 156.0 L308.0 156.0" class="grid" fill="none"/>
+    <text x="28.0" y="160.0" class="tick" text-anchor="end">2</text>
+    <path d="M34.0 104.0 L308.0 104.0" class="grid" fill="none"/>
+    <text x="28.0" y="108.0" class="tick" text-anchor="end">4</text>
+    <path d="M34.0 52.0 L308.0 52.0" class="grid" fill="none"/>
+    <text x="28.0" y="56.0" class="tick" text-anchor="end">6</text>
+    <path d="M34.0 208.0 L308.0 208.0" class="axis" fill="none"/>
+    <path d="M46.5 208.0 L46.5 212.0" class="axis" fill="none"/>
+    <text x="46.5" y="226.0" class="tick" text-anchor="middle">0</text>
+    <path d="M88.0 208.0 L88.0 212.0" class="axis" fill="none"/>
+    <text x="88.0" y="226.0" class="tick" text-anchor="middle">1</text>
+    <path d="M129.5 208.0 L129.5 212.0" class="axis" fill="none"/>
+    <text x="129.5" y="226.0" class="tick" text-anchor="middle">2</text>
+    <path d="M171.0 208.0 L171.0 212.0" class="axis" fill="none"/>
+    <text x="171.0" y="226.0" class="tick" text-anchor="middle">3</text>
+    <path d="M212.5 208.0 L212.5 212.0" class="axis" fill="none"/>
+    <text x="212.5" y="226.0" class="tick" text-anchor="middle">4</text>
+    <path d="M254.0 208.0 L254.0 212.0" class="axis" fill="none"/>
+    <text x="254.0" y="226.0" class="tick" text-anchor="middle">5</text>
+    <path d="M295.5 208.0 L295.5 212.0" class="axis" fill="none"/>
+    <text x="295.5" y="226.0" class="tick" text-anchor="middle">6</text>
+    <text x="308.0" y="245.0" class="axis-label" text-anchor="end">약의 양(mg)</text>
+    <text x="4.0" y="12.0" class="axis-label" text-anchor="start">더 잔 시간(시간)</text>
+    <path d="M119.1 165.8 L222.9 94.3" class="line muted dashed" fill="none"/>
+    <path d="M119.1 173.6 L222.9 76.1" class="line warm" fill="none"/>
+    <circle cx="129.5" cy="143.0" r="4.5" class="dot curve"/>
+    <circle cx="150.2" cy="175.5" r="4.5" class="dot curve"/>
+    <circle cx="171.0" cy="104.0" r="4.5" class="dot curve"/>
+    <circle cx="191.8" cy="136.5" r="4.5" class="dot curve"/>
+    <path d="M212.5 85.8 L212.5 70.2" class="line warm" fill="none" style="stroke-width:1.6"/>
+    <circle cx="212.5" cy="91.0" r="4" class="dot hollow"/>
+    <circle cx="212.5" cy="65.0" r="5" class="dot warm"/>
+    <text x="306.0" y="200.2" class="label warm" text-anchor="end">기울기 1.10 → 1.50</text>
+  </svg></div>
+    <div><p class="cell-title">간격 1.5 mg</p>
+  <svg class="plot" viewBox="0 0 320 250" width="320" height="250" role="img" aria-label="약의 양의 간격이 1.5 mg일 때 맨 오른쪽 점을 1시간 올리면 기울기가 0.70에서 0.83로 커진다">
+    <path d="M34.0 208.0 L308.0 208.0" class="grid" fill="none"/>
+    <text x="28.0" y="212.0" class="tick" text-anchor="end">0</text>
+    <path d="M34.0 156.0 L308.0 156.0" class="grid" fill="none"/>
+    <text x="28.0" y="160.0" class="tick" text-anchor="end">2</text>
+    <path d="M34.0 104.0 L308.0 104.0" class="grid" fill="none"/>
+    <text x="28.0" y="108.0" class="tick" text-anchor="end">4</text>
+    <path d="M34.0 52.0 L308.0 52.0" class="grid" fill="none"/>
+    <text x="28.0" y="56.0" class="tick" text-anchor="end">6</text>
+    <path d="M34.0 208.0 L308.0 208.0" class="axis" fill="none"/>
+    <path d="M46.5 208.0 L46.5 212.0" class="axis" fill="none"/>
+    <text x="46.5" y="226.0" class="tick" text-anchor="middle">0</text>
+    <path d="M88.0 208.0 L88.0 212.0" class="axis" fill="none"/>
+    <text x="88.0" y="226.0" class="tick" text-anchor="middle">1</text>
+    <path d="M129.5 208.0 L129.5 212.0" class="axis" fill="none"/>
+    <text x="129.5" y="226.0" class="tick" text-anchor="middle">2</text>
+    <path d="M171.0 208.0 L171.0 212.0" class="axis" fill="none"/>
+    <text x="171.0" y="226.0" class="tick" text-anchor="middle">3</text>
+    <path d="M212.5 208.0 L212.5 212.0" class="axis" fill="none"/>
+    <text x="212.5" y="226.0" class="tick" text-anchor="middle">4</text>
+    <path d="M254.0 208.0 L254.0 212.0" class="axis" fill="none"/>
+    <text x="254.0" y="226.0" class="tick" text-anchor="middle">5</text>
+    <path d="M295.5 208.0 L295.5 212.0" class="axis" fill="none"/>
+    <text x="295.5" y="226.0" class="tick" text-anchor="middle">6</text>
+    <text x="308.0" y="245.0" class="axis-label" text-anchor="end">약의 양(mg)</text>
+    <text x="4.0" y="12.0" class="axis-label" text-anchor="start">더 잔 시간(시간)</text>
+    <path d="M36.1 189.2 L305.9 70.8" class="line muted dashed" fill="none"/>
+    <path d="M36.1 195.2 L305.9 54.4" class="line warm" fill="none"/>
+    <circle cx="46.5" cy="169.0" r="4.5" class="dot curve"/>
+    <circle cx="108.7" cy="188.5" r="4.5" class="dot curve"/>
+    <circle cx="171.0" cy="104.0" r="4.5" class="dot curve"/>
+    <circle cx="233.3" cy="123.5" r="4.5" class="dot curve"/>
+    <path d="M295.5 59.8 L295.5 44.2" class="line warm" fill="none" style="stroke-width:1.6"/>
+    <circle cx="295.5" cy="65.0" r="4" class="dot hollow"/>
+    <circle cx="295.5" cy="39.0" r="5" class="dot warm"/>
+    <text x="306.0" y="200.2" class="label warm" text-anchor="end">기울기 0.70 → 0.83</text>
+  </svg></div>
+  </div>
+  <figcaption><b>약의 양을 벌려 놓으면, 맨 오른쪽 점을 똑같이 올려도 기울기가 적게 바뀐다.</b> 간격이 0.5&nbsp;mg이면 기울기가 0.40 커지고, 1.5&nbsp;mg이면 0.13 커진다. 두 그림 모두 참 직선 $1+0.5x$에 처음의 오차 다섯 개를 더한 점이다. 점선은 점을 올리기 전의 직선이다.</figcaption>
+</figure>
+
+<p>두 그림 모두 주황 직선은 점선보다 3&nbsp;mg에서 0.2시간 높고, 맨 오른쪽 점의 자리에서 0.6시간 높다. 직선이 위로 움직인 만큼은 같다. 0.4시간이 더 벌어지는 동안 가로로 간 길이가 다르다. 첫째 그림에서는 1&nbsp;mg이고 둘째 그림에서는 3&nbsp;mg이다. 기울기는 세로로 달라진 만큼을 가로 길이로 나눈 값이므로, 가로 길이가 길면 적게 바뀐다.</p>
+
+<p><a href="#table-weights">오차에 곱하는 수</a>로도 확인하자. 곱하는 수는 편차를 제곱합으로 나눈 값이다. 한 자료 안에서는 모든 편차를 같은 제곱합으로 나누므로, 평균에서 먼 점일수록 곱하는 수의 절댓값이 크다. 그런데 간격을 두 배로 하면 편차는 두 배가 되고 제곱합은 네 배가 된다. 그래서 곱하는 수는 점마다 절반이 된다. 맨 오른쪽 점에 곱하는 수는 간격이 0.5, 1, 1.5&nbsp;mg일 때 차례로 0.4, 0.2, 약 0.13이다.</p>
+
+<p>넓힌 범위에서도 $Y$의 평균이 직선 위에 있다고 놓고 한 비교다. 약을 아주 많이 먹을 때도 더 자는 시간이 똑같은 비율로 커지는지는 알 수 없다. 직선이 맞지 않는 곳까지 $x$를 넓히면 이 계산을 쓸 수 없다.</p>
+
+<h3 id="slope-variance">기울기의 평균과 표준편차</h3>
+
+<p>이제 <a href="#formula-slope">기울기의 공식</a>에서 평균과 표준편차를 구한다. 평균부터 보자. 오차의 평균은 모두 0이다. 수를 곱해 더한 값의 평균도 0이므로 $E(\hat\beta_1)=\beta_1$이다. 구한 기울기는 뽑을 때마다 다르지만 평균은 참 기울기와 같다. $\hat\beta_1$은 <a href="317-point-estimation.html#def-unbiased">unbiased</a>다.</p>
+
+<p>다음은 분산이다. $\beta_1$은 정해진 수라서 분산에 영향을 주지 않는다. 오차는 서로 독립이므로 <a href="203-linearity-of-expectation.html#thm-variance-sum">분산을 더할 수 있다</a>. 오차에 수를 곱하면 분산에는 그 수의 제곱이 곱해진다. 오차의 분산은 모두 $\sigma^2$이므로 다섯 점에서는 다음과 같다.</p>
+$$\begin{aligned}
+V(\hat\beta_1)&amp;=(0.04+0.01+0\\
+&amp;\quad+0.01+0.04)\,\sigma^2\\
+&amp;=0.1\,\sigma^2
+\end{aligned}$$
+<p>다른 자료에서도 곱하는 수의 제곱을 더하면 된다.</p>
+$$\begin{aligned}
+V(\hat\beta_1)&amp;=\frac{\sum(x_i-\bar x)^2}{\left\{\sum(x_i-\bar x)^2\right\}^2}\,\sigma^2\\
+&amp;=\frac{\sigma^2}{\sum(x_i-\bar x)^2}
+\end{aligned}$$
+<p>제곱근을 구하면 표준편차다. 다시 뽑을 때 나오는 기울기의 표준편차이므로 $\hat\beta_1$의 standard error다.</p>
+
+<div class="box theorem" id="formula-standard-error">
+  <p class="box-label">공식 · 기울기의 standard error</p>
+  <p><a href="#def-simple-linear-regression">Simple linear regression model</a>이 맞을 때 성립한다. 오차가 정규분포를 따르지 않아도 된다.</p>
+  <ul>
+    <li>$E(\hat\beta_1)=\beta_1$<br>구한 기울기의 평균은 참 기울기다.</li>
+    <li>$\sigma(\hat\beta_1)=\dfrac{\sigma}{\sqrt{\sum(x_i-\bar x)^2}}$<br>오차의 표준편차를 $x$의 편차의 제곱합의 제곱근으로 나눈다.</li>
+  </ul>
+</div>
+
+<p>다시 뽑을 때 쓴 오차의 표준편차는 1시간이고 제곱합은 10이다. 그래서 기울기의 standard error는 $\frac1{\sqrt{10}}\approx0.316$이다. 1시간은 한 사람이 더 잔 시간이 평균에서 벗어나는 정도이고, 0.316은 다섯 사람으로 구한 기울기가 참 기울기에서 벗어나는 정도다.</p>
+
+<p><a href="#fig-redraw">첫 그림</a>의 스무 기울기를 이 값과 비교하자.</p>
+
+<figure id="fig-twenty-slopes">
+  <svg class="plot" viewBox="0 0 348 132" width="348" height="132" role="img" aria-label="스무 기울기를 수직선에 놓은 점. 참 기울기 0.5에서 양쪽으로 0.316만큼 떨어진 범위 안에 15개, 밖에 5개가 있다">
+    <rect x="79.0" y="34" width="176.0" height="56" class="band"/>
+    <path d="M14.0 90.0 L334.0 90.0" class="axis" fill="none"/>
+    <path d="M27.9 90.0 L27.9 94.0" class="axis" fill="none"/>
+    <text x="27.9" y="108.0" class="tick" text-anchor="middle">0</text>
+    <path d="M97.5 90.0 L97.5 94.0" class="axis" fill="none"/>
+    <text x="97.5" y="108.0" class="tick" text-anchor="middle">0.25</text>
+    <path d="M167.0 90.0 L167.0 94.0" class="axis" fill="none"/>
+    <text x="167.0" y="108.0" class="tick" text-anchor="middle">0.5</text>
+    <path d="M236.6 90.0 L236.6 94.0" class="axis" fill="none"/>
+    <text x="236.6" y="108.0" class="tick" text-anchor="middle">0.75</text>
+    <path d="M306.2 90.0 L306.2 94.0" class="axis" fill="none"/>
+    <text x="306.2" y="108.0" class="tick" text-anchor="middle">1</text>
+    <path d="M167.0 34.0 L167.0 90.0" class="line accent" fill="none"/>
+    <path d="M79.0 30.0 L79.0 38.0" class="line accent" fill="none" style="stroke-width:1.6"/>
+    <path d="M255.0 30.0 L255.0 38.0" class="line accent" fill="none" style="stroke-width:1.6"/>
+    <path d="M79.0 34.0 L255.0 34.0" class="line accent" fill="none" style="stroke-width:1.6"/>
+    <text x="123.0" y="24.0" class="label accent" text-anchor="middle">0.316</text>
+    <text x="211.0" y="24.0" class="label accent" text-anchor="middle">0.316</text>
+    <circle cx="44.6" cy="83.0" r="4.5" class="dot warm"/>
+    <circle cx="50.0" cy="73.0" r="4.5" class="dot warm"/>
+    <circle cx="81.6" cy="83.0" r="4.5" class="dot warm"/>
+    <circle cx="122.7" cy="83.0" r="4.5" class="dot warm"/>
+    <circle cx="128.7" cy="73.0" r="4.5" class="dot warm"/>
+    <circle cx="129.5" cy="63.0" r="4.5" class="dot warm"/>
+    <circle cx="129.9" cy="53.0" r="4.5" class="dot warm"/>
+    <circle cx="144.1" cy="83.0" r="4.5" class="dot warm"/>
+    <circle cx="148.3" cy="73.0" r="4.5" class="dot warm"/>
+    <circle cx="149.1" cy="63.0" r="4.5" class="dot warm"/>
+    <circle cx="151.4" cy="53.0" r="4.5" class="dot warm"/>
+    <circle cx="154.2" cy="83.0" r="4.5" class="dot warm"/>
+    <circle cx="159.4" cy="73.0" r="4.5" class="dot warm"/>
+    <circle cx="167.2" cy="83.0" r="4.5" class="dot warm"/>
+    <circle cx="202.8" cy="83.0" r="4.5" class="dot warm"/>
+    <circle cx="229.1" cy="83.0" r="4.5" class="dot warm"/>
+    <circle cx="235.3" cy="73.0" r="4.5" class="dot warm"/>
+    <circle cx="263.9" cy="83.0" r="4.5" class="dot warm"/>
+    <circle cx="271.4" cy="73.0" r="4.5" class="dot warm"/>
+    <circle cx="297.1" cy="83.0" r="4.5" class="dot warm"/>
+    <text x="334.0" y="128.0" class="axis-label" text-anchor="end">기울기(1 mg마다 시간)</text>
+  </svg>
+  <figcaption><b>스무 기울기와 standard error.</b> 점 하나가 자료 하나에서 구한 기울기다. 청록 세로선은 참 기울기 0.5이고, 색칠한 범위는 양쪽으로 0.316까지다. 스무 개 가운데 15개가 그 안에 있고 다섯 개는 밖에 있다.</figcaption>
+</figure>
+
+<p>기울기가 덜 달라지게 하는 방법은 하나 더 있다. 같은 약의 양마다 사람을 늘리는 것이다. 1부터 5&nbsp;mg까지 다섯 양을 두 사람씩 열 사람에게 먹이면 제곱합은 20이 되고, standard error는 $\frac1{\sqrt2}$배가 된다.</p>
+
+<h2 id="sigma">오차를 볼 수 없을 때</h2>
+
+<h3 id="residual">오차와 residual</h3>
+
+<p>실제 자료에서는 $\sigma$를 모른다. 오차는 참 직선에서 잰 차이라서 볼 수 없다. 볼 수 있는 것은 구한 직선에서 잰 차이, <a href="089-orthogonality.html#def-least-squares">residual</a>이다. $i$번째 residual을 $e_i$로 쓴다.</p>
+$$e_i=y_i-(\hat\beta_0+\hat\beta_1x_i)$$
+
+<figure id="fig-error-residual">
+  <div class="small-multiples two">
+    <div><p class="cell-title">참 직선까지: 오차</p>
+  <svg class="plot" viewBox="0 0 320 244" width="320" height="244" role="img" aria-label="참 직선까지: 오차. 차례로 0.5, −1, 1.5, 0, 1.5">
+    <path d="M34.0 202.0 L308.0 202.0" class="grid" fill="none"/>
+    <text x="28.0" y="206.0" class="tick" text-anchor="end">0</text>
+    <path d="M34.0 145.2 L308.0 145.2" class="grid" fill="none"/>
+    <text x="28.0" y="149.2" class="tick" text-anchor="end">2</text>
+    <path d="M34.0 88.5 L308.0 88.5" class="grid" fill="none"/>
+    <text x="28.0" y="92.5" class="tick" text-anchor="end">4</text>
+    <path d="M34.0 31.7 L308.0 31.7" class="grid" fill="none"/>
+    <text x="28.0" y="35.7" class="tick" text-anchor="end">6</text>
+    <path d="M34.0 202.0 L308.0 202.0" class="axis" fill="none"/>
+    <path d="M68.2 202.0 L68.2 206.0" class="axis" fill="none"/>
+    <text x="68.2" y="220.0" class="tick" text-anchor="middle">1</text>
+    <path d="M117.2 202.0 L117.2 206.0" class="axis" fill="none"/>
+    <text x="117.2" y="220.0" class="tick" text-anchor="middle">2</text>
+    <path d="M166.1 202.0 L166.1 206.0" class="axis" fill="none"/>
+    <text x="166.1" y="220.0" class="tick" text-anchor="middle">3</text>
+    <path d="M215.0 202.0 L215.0 206.0" class="axis" fill="none"/>
+    <text x="215.0" y="220.0" class="tick" text-anchor="middle">4</text>
+    <path d="M264.0 202.0 L264.0 206.0" class="axis" fill="none"/>
+    <text x="264.0" y="220.0" class="tick" text-anchor="middle">5</text>
+    <text x="308.0" y="239.0" class="axis-label" text-anchor="end">약의 양(mg)</text>
+    <text x="4.0" y="12.0" class="axis-label" text-anchor="start">더 잔 시간(시간)</text>
+    <path d="M43.8 166.5 L293.3 94.1" class="line accent" fill="none"/>
+    <path d="M68.2 145.2 L68.2 159.4" class="line curve" fill="none" style="stroke-width:1.8"/>
+    <circle cx="68.2" cy="145.2" r="4.5" class="dot curve"/>
+    <text x="68.2" y="135.2" class="label" text-anchor="middle">0.5</text>
+    <path d="M117.2 173.6 L117.2 145.2" class="line curve" fill="none" style="stroke-width:1.8"/>
+    <circle cx="117.2" cy="173.6" r="4.5" class="dot curve"/>
+    <text x="117.2" y="192.6" class="label" text-anchor="middle">−1</text>
+    <path d="M166.1 88.5 L166.1 131.0" class="line curve" fill="none" style="stroke-width:1.8"/>
+    <circle cx="166.1" cy="88.5" r="4.5" class="dot curve"/>
+    <text x="166.1" y="78.5" class="label" text-anchor="middle">1.5</text>
+    <circle cx="215.0" cy="116.8" r="4.5" class="dot curve"/>
+    <text x="215.0" y="106.8" class="label" text-anchor="middle">0</text>
+    <path d="M264.0 60.1 L264.0 102.6" class="line curve" fill="none" style="stroke-width:1.8"/>
+    <circle cx="264.0" cy="60.1" r="4.5" class="dot curve"/>
+    <text x="264.0" y="50.1" class="label" text-anchor="middle">1.5</text>
+  </svg></div>
+    <div><p class="cell-title">구한 직선까지: residual</p>
+  <svg class="plot" viewBox="0 0 320 244" width="320" height="244" role="img" aria-label="구한 직선까지: residual. 차례로 0.6, −1.2, 1, −0.8, 0.4">
+    <path d="M34.0 202.0 L308.0 202.0" class="grid" fill="none"/>
+    <text x="28.0" y="206.0" class="tick" text-anchor="end">0</text>
+    <path d="M34.0 145.2 L308.0 145.2" class="grid" fill="none"/>
+    <text x="28.0" y="149.2" class="tick" text-anchor="end">2</text>
+    <path d="M34.0 88.5 L308.0 88.5" class="grid" fill="none"/>
+    <text x="28.0" y="92.5" class="tick" text-anchor="end">4</text>
+    <path d="M34.0 31.7 L308.0 31.7" class="grid" fill="none"/>
+    <text x="28.0" y="35.7" class="tick" text-anchor="end">6</text>
+    <path d="M34.0 202.0 L308.0 202.0" class="axis" fill="none"/>
+    <path d="M68.2 202.0 L68.2 206.0" class="axis" fill="none"/>
+    <text x="68.2" y="220.0" class="tick" text-anchor="middle">1</text>
+    <path d="M117.2 202.0 L117.2 206.0" class="axis" fill="none"/>
+    <text x="117.2" y="220.0" class="tick" text-anchor="middle">2</text>
+    <path d="M166.1 202.0 L166.1 206.0" class="axis" fill="none"/>
+    <text x="166.1" y="220.0" class="tick" text-anchor="middle">3</text>
+    <path d="M215.0 202.0 L215.0 206.0" class="axis" fill="none"/>
+    <text x="215.0" y="220.0" class="tick" text-anchor="middle">4</text>
+    <path d="M264.0 202.0 L264.0 206.0" class="axis" fill="none"/>
+    <text x="264.0" y="220.0" class="tick" text-anchor="middle">5</text>
+    <text x="308.0" y="239.0" class="axis-label" text-anchor="end">약의 양(mg)</text>
+    <text x="4.0" y="12.0" class="axis-label" text-anchor="start">더 잔 시간(시간)</text>
+    <path d="M43.8 173.6 L293.3 57.8" class="line warm" fill="none"/>
+    <path d="M68.2 145.2 L68.2 162.3" class="line curve" fill="none" style="stroke-width:1.8"/>
+    <circle cx="68.2" cy="145.2" r="4.5" class="dot curve"/>
+    <text x="68.2" y="135.2" class="label" text-anchor="middle">0.6</text>
+    <path d="M117.2 173.6 L117.2 139.5" class="line curve" fill="none" style="stroke-width:1.8"/>
+    <circle cx="117.2" cy="173.6" r="4.5" class="dot curve"/>
+    <text x="117.2" y="192.6" class="label" text-anchor="middle">−1.2</text>
+    <path d="M166.1 88.5 L166.1 116.8" class="line curve" fill="none" style="stroke-width:1.8"/>
+    <circle cx="166.1" cy="88.5" r="4.5" class="dot curve"/>
+    <text x="166.1" y="78.5" class="label" text-anchor="middle">1</text>
+    <path d="M215.0 116.8 L215.0 94.1" class="line curve" fill="none" style="stroke-width:1.8"/>
+    <circle cx="215.0" cy="116.8" r="4.5" class="dot curve"/>
+    <text x="215.0" y="135.8" class="label" text-anchor="middle">−0.8</text>
+    <path d="M264.0 60.1 L264.0 71.4" class="line curve" fill="none" style="stroke-width:1.8"/>
+    <circle cx="264.0" cy="60.1" r="4.5" class="dot curve"/>
+    <text x="264.0" y="50.1" class="label" text-anchor="middle">0.4</text>
+  </svg></div>
+  </div>
+  <figcaption><b>같은 점이라도 어느 직선에서 재느냐에 따라 차이가 다르다.</b> 세로선이 점과 직선의 차이이고, 수는 그 값(시간)이다. 실제 자료에서는 둘째 그림만 그릴 수 있다.</figcaption>
+</figure>
+
+<p>오차를 제곱해 더하면 5.75이고, residual을 제곱해 더하면 3.6이다. 구한 직선은 다섯 점에서 세로로 잰 차이의 제곱합이 가장 작은 직선이다. 그러므로 어떤 자료에서도 residual의 제곱합은 오차의 제곱합보다 클 수 없다. 오차의 제곱합을 자료의 수로 나눈 값은 평균이 $\sigma^2$이다. Residual의 제곱합을 자료의 수로 나누면 평균이 $\sigma^2$보다 작다.</p>
+
+<h3 id="two-fewer">왜 $n-2$로 나누나</h3>
+
+<p>그러면 얼마로 나누어야 할까? Residual은 마음대로 나올 수 없다. <a href="089-orthogonality.html#key-normal">Least squares로 구한 residual은 식의 두 열과 orthogonal</a>이다. 여기서 두 열은 $(1,\ldots,1)$과 $(x_1,\ldots,x_n)$이다. 그래서 residual은 모두 더하면 0이고, $x_i$를 곱해 더해도 0이다.</p>
+$$\sum e_i=0,\qquad\sum x_ie_i=0$$
+<p>앞의 셋 0.6, −1.2, 1을 알면 식 두 개를 풀어 나머지 둘 −0.8, 0.4를 구할 수 있다. 자유롭게 정해지는 residual은 $5-2=3$개다. 5가 아니라 3으로 나누면 맞을 것 같다.</p>
+
+<p>정말 그런지 보려면, 오차 가운데 residual에 들어가지 않은 부분을 알아야 한다. 5&nbsp;mg의 점부터 보자. 오차는 1.5이고 residual은 0.4다. 나머지 1.1은 5&nbsp;mg에서 구한 직선이 참 직선보다 높은 만큼이다. 구한 직선은 평균 3&nbsp;mg에서 이미 0.5 높다. 기울기도 0.3 더 크므로, 2&nbsp;mg을 더 가면 0.6이 더 벌어진다.</p>
+$$1.5=0.5+0.6+0.4$$
+
+<figure id="fig-three-parts">
+  <svg class="plot" viewBox="0 0 348 268" width="348" height="268" role="img" aria-label="5 mg에서 참 직선부터 점까지의 오차 1.5가 아래부터 0.5, 0.6, 0.4로 나뉜다. 3 mg에서 두 직선의 높이의 차이는 0.5다">
+    <path d="M34.0 226.0 L336.0 226.0" class="grid" fill="none"/>
+    <text x="28.0" y="230.0" class="tick" text-anchor="end">2</text>
+    <path d="M34.0 167.2 L336.0 167.2" class="grid" fill="none"/>
+    <text x="28.0" y="171.2" class="tick" text-anchor="end">3</text>
+    <path d="M34.0 108.4 L336.0 108.4" class="grid" fill="none"/>
+    <text x="28.0" y="112.4" class="tick" text-anchor="end">4</text>
+    <path d="M34.0 49.5 L336.0 49.5" class="grid" fill="none"/>
+    <text x="28.0" y="53.5" class="tick" text-anchor="end">5</text>
+    <path d="M34.0 226.0 L336.0 226.0" class="axis" fill="none"/>
+    <path d="M72.3 226.0 L72.3 230.0" class="axis" fill="none"/>
+    <text x="72.3" y="244.0" class="tick" text-anchor="middle">3</text>
+    <path d="M168.2 226.0 L168.2 230.0" class="axis" fill="none"/>
+    <text x="168.2" y="244.0" class="tick" text-anchor="middle">4</text>
+    <path d="M264.1 226.0 L264.1 230.0" class="axis" fill="none"/>
+    <text x="264.1" y="244.0" class="tick" text-anchor="middle">5</text>
+    <text x="336.0" y="263.0" class="axis-label" text-anchor="end">약의 양(mg)</text>
+    <text x="4.0" y="12.0" class="axis-label" text-anchor="start">더 잔 시간(시간)</text>
+    <path d="M72.3 196.6 L264.1 137.8" class="line accent" fill="none"/>
+    <path d="M72.3 167.2 L264.1 73.1" class="line warm" fill="none"/>
+    <path d="M72.3 167.2 L264.1 108.4" class="line muted dashed" fill="none"/>
+    <path d="M72.3 196.6 L72.3 167.2" class="line curve" fill="none" style="stroke-width:3"/>
+    <text x="65.3" y="186.9" class="label" text-anchor="end">0.5</text>
+    <path d="M264.1 137.8 L264.1 108.4" class="line curve" fill="none" style="stroke-width:3;stroke-linecap:butt"/>
+    <path d="M264.1 108.4 L264.1 73.1" class="line curve" fill="none" style="stroke-width:3;stroke-linecap:butt"/>
+    <path d="M264.1 73.1 L264.1 49.5" class="line warm" fill="none" style="stroke-width:3;stroke-linecap:butt"/>
+    <path d="M258.1 137.8 L270.1 137.8" class="line curve" fill="none" style="stroke-width:1.6"/>
+    <path d="M258.1 108.4 L270.1 108.4" class="line curve" fill="none" style="stroke-width:1.6"/>
+    <path d="M258.1 73.1 L270.1 73.1" class="line curve" fill="none" style="stroke-width:1.6"/>
+    <circle cx="264.1" cy="49.5" r="4.5" class="dot curve"/>
+    <text x="275.1" y="128.1" class="label" text-anchor="start">0.5</text>
+    <text x="275.1" y="95.7" class="label" text-anchor="start">0.6</text>
+    <text x="275.1" y="66.3" class="label warm" text-anchor="start">0.4</text>
+    <text x="144.3" y="193.6" class="label accent" text-anchor="start">참 직선</text>
+    <text x="115.5" y="102.5" class="label warm" text-anchor="middle">구한 직선</text>
+  </svg>
+  <figcaption><b>5&nbsp;mg의 점에서 오차 1.5는 세 부분의 합이다.</b> 점선은 3&nbsp;mg에서 구한 직선과 만나고 참 직선과 평행하다. 5&nbsp;mg에서 참 직선부터 점선까지가 0.5, 점선부터 구한 직선까지가 0.6, 구한 직선부터 점까지가 0.4다.</figcaption>
+</figure>
+
+<p>다른 점의 오차도 이렇게 나뉜다. 이제 문자로 적자. 오차를 모두 더해 $n$으로 나눈 값을 $\bar\varepsilon$으로 쓰고 ‘엡실론 바’라고 읽는다. 모형의 식을 모두 더해 $n$으로 나누면 다음과 같다.</p>
+$$\bar Y=\beta_0+\beta_1\bar x+\bar\varepsilon$$
+<p>모형의 식에서 이 식을 빼면 $\beta_0$이 없어진다.</p>
+$$Y_i-\bar Y=\beta_1(x_i-\bar x)+(\varepsilon_i-\bar\varepsilon)$$
+<p>구한 직선은 두 평균의 점 $(\bar x,\bar Y)$를 지나고 기울기가 $\hat\beta_1$이다. 그래서 residual은 다음과 같다.</p>
+$$e_i=(Y_i-\bar Y)-\hat\beta_1(x_i-\bar x)$$
+<p>$Y_i-\bar Y$ 자리에 바로 앞의 식을 넣고, $\varepsilon_i$만 왼쪽에 남긴다.</p>
+$$\varepsilon_i=\bar\varepsilon+(\hat\beta_1-\beta_1)(x_i-\bar x)+e_i$$
+<p>첫째 부분은 $x=\bar x$에서 두 직선의 높이의 차이다. 둘째 부분은 기울기가 달라 생긴 차이이고, 셋째 부분은 residual이다. 다섯 점에서는 $\bar\varepsilon=0.5$이고 $\hat\beta_1-\beta_1=0.3$이다. 5&nbsp;mg의 점이면 $0.5+0.3\cdot2+0.4$로 앞에서 나눈 것과 같다.</p>
+
+<p>양변을 제곱해 모두 더하자. 오른쪽에는 세 부분의 제곱 말고도, 서로 다른 두 부분을 곱한 항이 나온다. 이 항들은 모두 더하면 0이다.</p>
+
+<ul>
+  <li>첫째와 둘째 부분: $\bar\varepsilon$과 $\hat\beta_1-\beta_1$은 어느 점에서나 같은 수다. 이 수로 묶으면 $\sum(x_i-\bar x)$가 남고, 편차의 합은 0이다.</li>
+  <li>첫째와 셋째 부분: $\bar\varepsilon$으로 묶으면 $\sum e_i$가 남는다. Residual의 합은 0이다.</li>
+  <li>둘째와 셋째 부분: $\hat\beta_1-\beta_1$로 묶으면 $\sum(x_i-\bar x)e_i$가 남는다. 이 합은 $\sum x_ie_i$에서 $\bar x\sum e_i$를 뺀 값이고, 둘 다 0이다.</li>
+</ul>
+
+<p>그러므로 제곱의 합만 남는다.</p>
+$$\begin{aligned}
+\sum\varepsilon_i^2&amp;=n\bar\varepsilon^2\\
+&amp;\quad+(\hat\beta_1-\beta_1)^2\sum(x_i-\bar x)^2\\
+&amp;\quad+\sum e_i^2
+\end{aligned}$$
+
+<figure id="fig-squares">
+  <svg class="plot" viewBox="0 0 348 232" width="348" height="232" role="img" aria-label="오차의 제곱합 5.75가 높이가 달라 생긴 제곱합 1.25, 기울기가 달라 생긴 제곱합 0.90, residual의 제곱합 3.60으로 나뉜다. 평균은 차례로 5시그마제곱, 시그마제곱, 시그마제곱, 3시그마제곱이다">
+    <text x="8.0" y="18.0" class="label accent" text-anchor="start">오차의 제곱합 5.75</text>
+    <text x="340.0" y="18.0" class="label muted" text-anchor="end">평균 5σ²</text>
+    <rect x="8.0" y="26" width="332.0" height="20" class="area" style="fill:var(--accent);fill-opacity:.6"/>
+    <text x="8.0" y="74.0" class="label" text-anchor="start">높이가 달라 생긴 제곱합 1.25</text>
+    <text x="340.0" y="74.0" class="label muted" text-anchor="end">평균 σ²</text>
+    <rect x="8.0" y="82" width="72.2" height="20" class="area" style="fill:var(--muted);fill-opacity:.6"/>
+    <text x="8.0" y="130.0" class="label" text-anchor="start">기울기가 달라 생긴 제곱합 0.90</text>
+    <text x="340.0" y="130.0" class="label muted" text-anchor="end">평균 σ²</text>
+    <rect x="80.2" y="138" width="52.0" height="20" class="area" style="fill:var(--muted);fill-opacity:.6"/>
+    <text x="8.0" y="186.0" class="label warm" text-anchor="start">residual의 제곱합 3.60</text>
+    <text x="340.0" y="186.0" class="label muted" text-anchor="end">평균 3σ²</text>
+    <rect x="132.1" y="194" width="207.9" height="20" class="area" style="fill:var(--warm);fill-opacity:.6"/>
+  </svg>
+  <figcaption><b>오차의 제곱합에서 두 부분이 빠지고 남은 것이 residual의 제곱합이다.</b> 빠진 두 부분은 $5\cdot0.5^2=1.25$와 $0.3^2\cdot10=0.9$다. 오른쪽에는 다시 뽑기를 되풀이할 때 각 부분의 평균을 적었다.</figcaption>
+</figure>
+
+<p>이제 자료를 다시 뽑을 때 이 합들의 평균을 구하자.</p>
+
+<ul>
+  <li>오차의 제곱합: 오차의 평균이 0이므로 오차를 제곱한 값의 평균은 분산 $\sigma^2$이다. $n$개를 더하면 $n\sigma^2$이다.</li>
+  <li>높이가 달라 생긴 부분: $\bar\varepsilon$은 평균이 0이고 분산이 $\frac{\sigma^2}n$이다. 그래서 $n\bar\varepsilon^2$의 평균은 $\sigma^2$이다.</li>
+  <li>기울기가 달라 생긴 부분: $\hat\beta_1$의 평균이 $\beta_1$이므로 $(\hat\beta_1-\beta_1)^2$의 평균은 $\hat\beta_1$의 분산이다. 이 분산 $\frac{\sigma^2}{\sum(x_i-\bar x)^2}$에 $\sum(x_i-\bar x)^2$을 곱하면 $\sigma^2$이다.</li>
+</ul>
+
+<p>전체에서 둘을 빼면 residual의 제곱합의 평균이 남는다.</p>
+$$\begin{aligned}
+E\left(\sum e_i^2\right)&amp;=n\sigma^2-\sigma^2-\sigma^2\\
+&amp;=(n-2)\sigma^2
+\end{aligned}$$
+<p>그래서 $n-2$로 나누면 평균이 꼭 $\sigma^2$이다. <a href="048-sampling.html#sample-variance">표본분산</a>에서는 평균 하나만 자료로 구해서 $n-1$로 나누었다. 직선에서는 절편과 기울기 두 개를 자료로 구해서 $n-2$로 나눈다. $n-2$를 residual의 <a href="315-chi-square-t-and-f-distributions.html#degrees">degrees of freedom</a>이라고 한다.</p>
+
+<h3 id="estimated">다섯 점의 답</h3>
+
+<p>Residual로 어림한 $\sigma$를 $\hat\sigma$으로 쓰고 ‘시그마 햇’이라고 읽는다. 다섯 점에서는 다음과 같다.</p>
+$$\hat\sigma^2=\frac{3.6}{5-2}=1.2,\qquad\hat\sigma\approx1.10$$
+<p>모르는 $\sigma$ 자리에 $\hat\sigma$을 넣으면 어림한 standard error를 얻는다.</p>
+$$\frac{\hat\sigma}{\sqrt{\sum(x_i-\bar x)^2}}=\sqrt{\frac{1.2}{10}}\approx0.346$$
+
+<div class="box theorem" id="formula-sigma">
+  <p class="box-label">공식 · residual로 어림하기</p>
+  <p><a href="#def-simple-linear-regression">Simple linear regression model</a>이 맞고 $n\ge3$일 때 쓴다. 오차가 정규분포를 따르지 않아도 된다.</p>
+  <ul>
+    <li>$\hat\sigma^2=\dfrac{\sum e_i^2}{n-2}$<br>Residual의 제곱합을 $n-2$로 나눈다.</li>
+    <li>$E(\hat\sigma^2)=\sigma^2$<br>$\hat\sigma^2$의 평균은 오차의 분산이다.</li>
+    <li>(기울기의 어림한 standard error) $=\dfrac{\hat\sigma}{\sqrt{\sum(x_i-\bar x)^2}}$<br>기울기의 standard error에서 $\sigma$ 자리에 $\hat\sigma$을 넣은 값이다.</li>
+  </ul>
+</div>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">처음 질문의 답</p>
+  <p>구한 기울기는 두 부분의 합이다. 하나는 참 기울기이고, 다른 하나는 오차마다 정해진 수를 곱해 모두 더한 값이다. Simple linear regression model이 맞으면, 표본을 다시 뽑을 때 나오는 기울기의 평균은 참 기울기이고 표준편차는 $\frac{\sigma}{\sqrt{\sum(x_i-\bar x)^2}}$이다. $\sigma$를 모르면 residual로 어림한다.</p>
+  <p>다섯 점에서 구한 기울기는 1&nbsp;mg마다 0.8시간이고, 어림한 standard error는 약 0.35시간이다.</p>
+</div>
+
+<h2 id="interval">참 기울기의 구간</h2>
+
+<h3 id="slope-interval">0.8의 양쪽에 붙일 폭</h3>
+
+<p>참 기울기가 있을 만한 범위도 정할 수 있다. 여기서 처음으로 <b>오차가 정규분포를 따른다</b>고 가정한다. 그러면 기울기도 정규분포를 따른다. <a href="287-sums-of-normal-random-variables.html#thm-linear-combination">서로 독립이고 정규분포를 따르는 값에 수를 곱해 더한 값</a>이기 때문이다.</p>
+
+<p>$\sigma$를 안다면 0.8의 양쪽에 standard error의 1.96배를 붙이면 된다. 우리가 아는 것은 어림한 standard error이고, 이 값도 뽑을 때마다 달라진다. 표본평균에서는 이럴 때 <a href="315-chi-square-t-and-f-distributions.html#thm-t">degrees of freedom이 $n-1$인 t-distribution</a>을 썼다. 기울기에서는 $n-2$가 된다.</p>
+
+<div class="box theorem" id="thm-slope-t">
+  <p class="box-label">정리 · 기울기의 t-distribution과 confidence interval</p>
+  <p><a href="#def-simple-linear-regression">Simple linear regression model</a>이 맞고 오차가 정규분포를 따른다고 하자. $n\ge3$이고 $\sigma\gt0$이다. 다음 $T$는 degrees of freedom이 $n-2$인 t-distribution을 따른다.</p>
+  $$T=\frac{\hat\beta_1-\beta_1}{\hat\sigma\big/\sqrt{\sum(x_i-\bar x)^2}}$$
+  <p>이 분포에서 $T$가 $-t$와 $t$ 사이에 있을 확률이 95%인 수를 $t$라고 하자. $\beta_1$의 95% confidence interval은 다음과 같다.</p>
+  $$\hat\beta_1\pm t\cdot\frac{\hat\sigma}{\sqrt{\sum(x_i-\bar x)^2}}$$
+  <p>구한 기울기의 양쪽에 어림한 standard error의 $t$배를 붙인다.</p>
+</div>
+
+<div class="box proof" id="proof-slope-t">
+  <p class="box-label">증명 · 축을 둘 정해 돌린다</p>
+  <details>
+    <summary>증명 보기</summary>
+    <p><a href="315-chi-square-t-and-f-distributions.html#proof-mean-variance">표본평균과 표본분산의 증명</a>에서는 첫 축만 정했다. 여기서는 축을 둘 정한다.</p>
+    <p><b>1. 표준정규분포로 바꾼다.</b> $Z_i=\frac{\varepsilon_i}\sigma$라고 하자. $Z_1,\ldots,Z_n$은 서로 독립이고 모두 표준정규분포를 따른다.</p>
+    <p><b>2. 두 축을 정한다.</b> 첫 축은 모든 성분이 $\frac1{\sqrt n}$인 벡터다. 둘째 축은 $i$번째 성분이 다음과 같은 벡터다.</p>
+    $$\frac{x_i-\bar x}{\sqrt{\sum(x_j-\bar x)^2}}$$
+    <p>두 벡터는 길이가 1이다. 편차의 합이 0이므로 서로 수직이다. 두 벡터에 <a href="090-orthonormal-bases.html#thm-extend">벡터를 더해 전체의 orthonormal basis로 늘리고</a> 차례로 행으로 놓으면 orthogonal matrix $Q$가 된다. $U=QZ$라고 하자.</p>
+    <p><b>3. 돌려도 분포가 같다.</b> $U_1,\ldots,U_n$은 <a href="291-multivariate-normal.html#thm-orthogonal">서로 독립이고 모두 표준정규분포를 따른다</a>.</p>
+    <p><b>4. 앞의 두 성분을 구한다.</b> 첫 성분은 $\bar\varepsilon$만으로, 둘째 성분은 $\hat\beta_1$만으로 정해진다. 둘째 식에는 <a href="#formula-slope">기울기의 공식</a>을 썼다.</p>
+    $$\begin{aligned}
+    U_1&amp;=\frac{\sqrt n\,\bar\varepsilon}\sigma\\
+    U_2&amp;=\frac{(\hat\beta_1-\beta_1)\sqrt{\sum(x_i-\bar x)^2}}\sigma
+    \end{aligned}$$
+    <p><b>5. 나머지는 residual의 제곱합이다.</b> 돌려도 길이가 같으므로 $\sum U_i^2=\frac{\sum\varepsilon_i^2}{\sigma^2}$이다. <a href="#two-fewer">오차의 제곱합을 세 부분으로 나눈 식</a>에서 앞의 두 부분은 $\sigma^2U_1^2$과 $\sigma^2U_2^2$이다. 둘을 빼면 다음이 남는다.</p>
+    $$\frac{\sum e_i^2}{\sigma^2}=U_3^2+\cdots+U_n^2$$
+    <p>서로 독립이고 표준정규분포를 따르는 값을 제곱해 $n-2$개 더한 것이다. 그러므로 <a href="315-chi-square-t-and-f-distributions.html#def-chi-square">degrees of freedom이 $n-2$인 chi-squared distribution</a>을 따르고, $U_1$, $U_2$와 독립이다.</p>
+    <p><b>6. t-distribution의 꼴로 쓴다.</b> $W=\frac{\sum e_i^2}{\sigma^2}$이라고 하면 $\frac{\hat\sigma}\sigma=\sqrt{\frac W{n-2}}$이다. $T$의 분자와 분모를 기울기의 standard error로 나눈다.</p>
+    $$T=\frac{U_2}{\hat\sigma/\sigma}=\frac{U_2}{\sqrt{W/(n-2)}}$$
+    <p>$U_2$와 $W$는 서로 독립이므로 <a href="315-chi-square-t-and-f-distributions.html#def-t">t-distribution의 정의</a>와 같은 꼴이다. $T$가 $-t$와 $t$ 사이에 있다는 부등식을 $\beta_1$에 관해 풀면 구간을 얻는다. $\blacksquare$</p>
+  </details>
+</div>
+
+<p>다섯 점에서는 degrees of freedom이 3이다. 컴퓨터로 구하면 $t$는 약 3.18이다. 양쪽에 붙이는 폭은 $3.18\cdot0.346\approx1.10$이고, 95% confidence interval은 −0.30부터 1.90까지다.</p>
+
+<figure id="fig-interval">
+  <svg class="plot" viewBox="0 0 348 134" width="348" height="134" role="img" aria-label="수직선 위에 0.8을 가운데로 −0.30부터 1.90까지 그은 구간. 0과 참 기울기 0.5가 구간 안에 있다">
+    <path d="M14.0 92.0 L334.0 92.0" class="axis" fill="none"/>
+    <path d="M35.3 92.0 L35.3 96.0" class="axis" fill="none"/>
+    <text x="35.3" y="110.0" class="tick" text-anchor="middle">−0.5</text>
+    <path d="M88.7 92.0 L88.7 96.0" class="axis" fill="none"/>
+    <text x="88.7" y="110.0" class="tick" text-anchor="middle">0</text>
+    <path d="M142.0 92.0 L142.0 96.0" class="axis" fill="none"/>
+    <text x="142.0" y="110.0" class="tick" text-anchor="middle">0.5</text>
+    <path d="M195.3 92.0 L195.3 96.0" class="axis" fill="none"/>
+    <text x="195.3" y="110.0" class="tick" text-anchor="middle">1</text>
+    <path d="M248.7 92.0 L248.7 96.0" class="axis" fill="none"/>
+    <text x="248.7" y="110.0" class="tick" text-anchor="middle">1.5</text>
+    <path d="M302.0 92.0 L302.0 96.0" class="axis" fill="none"/>
+    <text x="302.0" y="110.0" class="tick" text-anchor="middle">2</text>
+    <text x="334.0" y="130.0" class="axis-label" text-anchor="end">기울기(1 mg마다 시간)</text>
+    <path d="M88.7 34.0 L88.7 92.0" class="line muted dashed" fill="none"/>
+    <path d="M142.0 48.0 L142.0 92.0" class="line accent" fill="none" style="stroke-width:1.8"/>
+    <path d="M56.4 48.0 L291.6 48.0" class="line warm" fill="none" style="stroke-width:4"/>
+    <path d="M56.4 40.0 L56.4 56.0" class="line warm" fill="none"/>
+    <path d="M291.6 40.0 L291.6 56.0" class="line warm" fill="none"/>
+    <circle cx="174.0" cy="48.0" r="6" class="dot warm"/>
+    <text x="56.4" y="32.0" class="label warm" text-anchor="middle">−0.30</text>
+    <text x="174.0" y="32.0" class="label warm" text-anchor="middle">0.8</text>
+    <text x="291.6" y="32.0" class="label warm" text-anchor="middle">1.90</text>
+    <text x="148.0" y="76.0" class="label accent" text-anchor="start">참 기울기 0.5</text>
+  </svg>
+  <figcaption><b>참 기울기의 95% confidence interval.</b> 주황 점은 구한 기울기 0.8이다. 이번 구간에는 자료를 만들 때 정한 참 기울기 0.5도 있고 0도 있다.</figcaption>
+</figure>
+
+<p>95%는 자료를 다시 뽑아 구간을 만드는 일을 되풀이할 때 <a href="311-confidence-intervals.html#def-confidence-interval">구간이 참 기울기를 담는 비율</a>이다. 이번에 얻은 구간 하나에 대한 확률이 아니다. 다섯 점에서 3.18 대신 1.96을 곱하면, 되풀이해 만든 구간의 약 14%가 참 기울기를 담지 못한다.</p>
+
+<p>지금까지 구한 것과 그때 쓴 가정을 모아 보자. 정규분포는 $T$의 분포를 구할 때만 쓴다. 구간과 <a href="#zero">기울기가 0이라는 가설</a>의 검정은 이 분포로 구한다.</p>
+
+<div class="table-wrap" id="table-assumptions">
+<table class="explain">
+  <caption><b>구한 것마다 쓴 가정.</b></caption>
+  <thead><tr><th scope="col">구한 것</th><th scope="col">쓴 가정</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">기울기의 평균 $\beta_1$</th><td>평균이 직선 위에 있다</td></tr>
+    <tr><th scope="row">기울기의 분산</th><td>오차가 서로 독립이고, 오차의 분산이 모두 같다</td></tr>
+    <tr><th scope="row">$\hat\sigma^2$의 평균 $\sigma^2$</th><td>평균이 직선 위에 있다. 오차가 서로 독립이고, 오차의 분산이 모두 같다</td></tr>
+    <tr><th scope="row">$T$의 분포</th><td>평균이 직선 위에 있다. 오차가 서로 독립이고, 오차의 분산이 모두 같고, 오차가 정규분포를 따른다</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3 id="zero">기울기가 0이라는 가설</h3>
+
+<p>약의 양이 달라도 더 잔 시간의 평균이 같다면 참 기울기는 0이다. 이 가설을 다섯 점으로 검정하자. $T$의 $\beta_1$ 자리에 0을 넣는다.</p>
+$$T=\frac{0.8-0}{0.346}\approx2.31$$
+<p>참 기울기가 0이라고 가정할 때 $T$가 0에서 이만큼이거나 더 멀리 떨어질 확률이 <a href="309-hypothesis-testing.html#def-p-value">p-value</a>다. 계산하면 약 0.10이다. 기준이 0.05이면 가설을 버리지 못한다. 95% 구간에 0이 들어 있다는 것과 <a href="311-confidence-intervals.html#thm-duality">같은 판단</a>이다.</p>
+
+<p>버리지 못했다고 해서 참 기울기가 0이라는 뜻은 아니다. 구간에는 0도 있고 0.5도 있고 1.5도 있다. 이 자료를 만들 때 정한 참 기울기는 0.5였다. 다섯 사람의 자료로는 0과 0.5를 구별하지 못했을 뿐이다.</p>
+
+<p>구간에 0이 없을 때도 조심할 것이 있다. 아버지와 아들의 키처럼 $x$를 정하지 않고 모은 자료에서는, 구간에 0이 없다는 것만으로 $x$를 바꾸면 $Y$가 바뀐다고 결론지을 수 없다. 언제 원인이라고 말할 수 있는지는 <a href="342-potential-outcomes.html">potential outcome과 randomized experiment</a> 장에서 다룬다.</p>
+
+<div class="box proof" id="likelihood-line">
+  <p class="box-label">더 알아보기 · 정규분포와 least squares</p>
+  <p>오차가 정규분포를 따르면, likelihood를 가장 크게 하는 직선은 least squares로 구한 직선이다.</p>
+  <details>
+    <summary>까닭 보기</summary>
+    <p>$Y_i$는 평균이 $\beta_0+\beta_1x_i$, 분산이 $\sigma^2$인 정규분포를 따르고 서로 독립이다. <a href="318-maximum-likelihood.html#normal-mean">정규분포의 평균을 구할 때</a>처럼 값마다 곡선의 높이를 곱하면 likelihood는 다음과 같다.</p>
+    $$\begin{aligned}
+    &amp;\left(\frac1{\sigma\sqrt{2\pi}}\right)^n\\
+    &amp;\times e^{-\frac1{2\sigma^2}\sum(y_i-\beta_0-\beta_1x_i)^2}
+    \end{aligned}$$
+    <p>$\sigma$가 무엇이든, 지수에 있는 제곱합이 가장 작을 때 likelihood가 가장 크다. 이 제곱합은 자료와 직선의 세로 차이를 제곱해 더한 값이다. 그래서 답은 least squares로 구한 직선이다.</p>
+    <p>직선은 같지만 $\sigma^2$을 어림한 값은 다르다. Maximum likelihood로 구하면 residual의 제곱합을 $n$으로 나눈 값이 나온다. $n-2$로 나눈 $\hat\sigma^2$보다 작다.</p>
+  </details>
+</div>
+
+<h2 id="uses">Regression이 쓰이는 분야</h2>
+
+<div class="box uses" id="uses-box">
+  <p class="box-label">이 표현이 쓰이는 분야</p>
+  <ul>
+    <li><b>강화학습.</b> 바둑처럼 상황이 너무 많으면, 상황마다 앞으로 받을 점수의 합을 따로 적어 둘 수 없다. 그래서 상황의 특징으로 이 합을 예측하는 식을 자료로 맞춘다. 자료를 다시 모으면 식의 계수도 달라진다. <a href="1028-value-function-approximation.html">Value function approximation</a> 장에서 배운다.</li>
+    <li><b>광고.</b> 시장 200곳의 텔레비전 광고비와 판매량에 직선을 맞춘 예가 통계 교재에 있다. 광고비가 1,000달러 많아질 때 평균 판매량이 얼마나 많아지는지를 95% confidence interval로 나타내면 42개부터 53개까지다.</li>
+  </ul>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>이제 약의 양이 1&nbsp;mg 많아질 때 더 자는 시간이 평균 얼마나 달라지는지, 그리고 그 답이 다시 뽑을 때 얼마나 달라지는지 말할 수 있다. 그런데 4.5&nbsp;mg을 먹을 사람 한 명이 몇 시간 더 잘지 묻는다면 어떨까? 참 직선을 정확히 모를 뿐 아니라 사람마다 오차도 있다. <b>이 직선으로 새 $x$에서 나올 값 하나를 얼마나 정확히 예측할 수 있을까?</b> 이 물음은 <a href="340-prediction-intervals.html">prediction interval과 coefficient of determination</a> 장에서 다룬다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li>Regression function은 $x$의 값마다 그때 $Y$의 평균을 대응시킨 함수다. Simple linear regression model에서는 이 함수가 직선 $\beta_0+\beta_1x$이고, 잰 값은 이 직선의 값에 오차를 더한 것이다. 오차는 서로 독립이고 평균이 0이며 분산이 모두 $\sigma^2$이다.</li>
+    <li>이 모형에서 자료로 구한 기울기 $\hat\beta_1$은 두 부분의 합이다. 하나는 참 기울기 $\beta_1$이고, 다른 하나는 오차마다 정해진 수를 곱해 모두 더한 값이다. $\hat\beta_1$의 평균은 $\beta_1$이고 standard error는 $\frac{\sigma}{\sqrt{\sum(x_i-\bar x)^2}}$이다. 오차의 표준편차가 같으면, $x$의 편차의 제곱합이 클수록 standard error가 작다.</li>
+    <li>오차는 참 직선에서, residual은 구한 직선에서 잰 차이다. 오차는 볼 수 없으므로 residual의 제곱합을 $n-2$로 나누어 $\sigma^2$을 어림한다.</li>
+    <li>오차가 정규분포도 따르면, degrees of freedom이 $n-2$인 t-distribution으로 참 기울기의 confidence interval을 구한다. 구간에 0이 있어도 참 기울기가 0이라는 뜻은 아니다.</li>
+  </ul>
+</div>
+
+<h2 id="check-questions">확인 질문</h2>
+
+<div class="box try" id="check-heights">
+  <p class="box-label">1 · 아버지와 아들의 키</p>
+  <p><a href="277-conditional-expectation.html">아버지와 아들 1,078쌍의 키</a>(Pearson과 Lee, 1903)에 직선을 맞추면, 아버지의 키가 1인치 클 때 직선의 값은 0.519인치 크다. $\hat\sigma=2.36$인치이고, 아버지의 키의 편차의 제곱합은 7976제곱인치다. 기울기의 어림한 standard error와 95% confidence interval을 구하자. 자료가 많아 $t$는 1.96으로 놓는다. </p>
+  <p>이번에는 쌍이 다섯뿐이라고 하자. $\hat\sigma$은 그대로이고, 편차의 제곱합을 쌍의 수로 나눈 값도 그대로라고 하자. 어림한 standard error는 얼마가 되는가?</p>
+  <details>
+    <summary>답 보기</summary>
+    $$\frac{2.36}{\sqrt{7976}}\approx0.0264$$
+    <p>폭은 $1.96\cdot0.0264\approx0.052$이고 구간은 0.467부터 0.571까지다. 0은 이 구간에서 멀리 떨어져 있다. 아버지의 키도 우연히 뽑힌 값이므로, 이번에 뽑힌 아버지의 키를 그대로 두고 생각한 답이다.</p>
+    <p>제곱합을 쌍의 수로 나눈 값이 그대로이면, 쌍이 다섯일 때 제곱합은 $7976\cdot\frac5{1078}\approx37.0$이다.</p>
+    $$\frac{2.36}{\sqrt{37.0}}\approx0.388$$
+    <p>1,078쌍일 때의 약 15배다. 두 값이 이렇게 그대로일 때는 쌍이 많을수록 제곱합이 크고, 어림한 standard error는 작다. 복습할 곳은 <a href="#formula-sigma">residual로 어림하는 공식</a>이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-design">
+  <p class="box-label">2 · 약의 양을 어디에 놓을까</p>
+  <p>약의 양을 1&nbsp;mg부터 5&nbsp;mg까지에서 정해 네 사람에게 먹이려고 한다. 1, 2, 4, 5&nbsp;mg으로 정할 때와 1, 1, 5, 5&nbsp;mg으로 정할 때, 기울기의 standard error를 $\sigma$로 나타내 비교하자. 둘째 방법으로는 확인할 수 없는 것은 무엇인가?</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>평균은 둘 다 3&nbsp;mg이다. 편차의 제곱합은 첫째 방법이 $4+1+1+4=10$, 둘째 방법이 $4+4+4+4=16$이다. Standard error는 각각 $\frac\sigma{\sqrt{10}}\approx0.316\sigma$와 $\frac\sigma4=0.25\sigma$다. 둘째 방법에서 더 작다.</p>
+    <p>그러나 둘째 방법에는 1&nbsp;mg과 5&nbsp;mg 사이의 자료가 없다. 그 사이에서 더 잔 시간의 평균이 직선 위에 있는지 확인할 수 없다. 복습할 곳은 <a href="#wider">간격을 두 배로 한 소절</a>이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-correlation">
+  <p class="box-label">3 · 상관계수로 구한 T</p>
+  <p>다섯 점의 <a href="022-correlation.html">상관계수</a>는 $r=0.8$이다. 다음 값을 구해 <a href="#zero">기울기가 0이라는 가설의 $T$</a>와 비교하자. 절댓값이 1보다 작은 $r$이면 두 값이 언제나 같음을 보이자.</p>
+  $$\frac{r\sqrt{n-2}}{\sqrt{1-r^2}}$$
+  <p>힌트. Residual의 제곱합은 $(1-r^2)\sum(y_i-\bar y)^2$이고, 기울기는 $r\sqrt{\sum(y_i-\bar y)^2}$을 $\sqrt{\sum(x_i-\bar x)^2}$으로 나눈 값이다.</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>$\frac{0.8\sqrt3}{\sqrt{0.36}}\approx2.31$로 본문의 $T$와 같다. 언제나 같은 까닭은 다음과 같다.</p>
+    <p>가설의 $T$는 $\hat\beta_1\sqrt{\sum(x_i-\bar x)^2}$을 $\hat\sigma$으로 나눈 값이다. 힌트의 둘째 식을 넣으면 분자는 $r\sqrt{\sum(y_i-\bar y)^2}$이다. 첫째 식을 넣으면 분모는 다음과 같다.</p>
+    $$\hat\sigma=\sqrt{\frac{(1-r^2)\sum(y_i-\bar y)^2}{n-2}}$$
+    <p>$\sqrt{\sum(y_i-\bar y)^2}$을 약분하면 문제의 식이 남는다. 복습할 곳은 <a href="#formula-sigma">residual로 어림하는 공식</a>이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-words">
+  <p class="box-label">4 · 말 바로잡기</p>
+  <p>다음 말은 모두 틀렸다. 어디가 틀렸는지 찾아 고치자.</p>
+  <ul>
+    <li>가: 자료와 구한 직선의 세로 차이가 모형의 오차 $\varepsilon_i$다.</li>
+    <li>나: 한 사람이 더 잔 시간의 표준편차는 $\frac{\sigma}{\sqrt{\sum(x_i-\bar x)^2}}$이다.</li>
+    <li>다: 오차가 정규분포를 따르지 않으면 구한 기울기의 평균도 참 기울기와 다르다.</li>
+  </ul>
+  <details>
+    <summary>답 보기</summary>
+    <ul>
+      <li>가: 구한 직선에서 잰 차이는 residual이다. 오차는 참 직선에서 잰 차이여서 볼 수 없다.</li>
+      <li>나: 한 사람이 더 잔 시간의 표준편차는 $\sigma$다. 이 식은 다시 뽑을 때 나오는 기울기의 표준편차다.</li>
+      <li>다: 기울기의 평균을 구할 때는 $Y$의 평균이 직선 위에 있다는 것만 썼다. 정규분포는 $T$의 분포를 구할 때 썼다.</li>
+    </ul>
+    <p>복습할 곳은 <a href="#residual">오차와 residual</a>과 <a href="#table-assumptions">구한 것마다 쓴 가정</a>이다.</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  function byId(id) { return document.getElementById(id); }
+  var input = byId('spread-gap');
+  /* 자료 스무 벌의 [간격이 1일 때 참 기울기에서 벗어난 값, x = 3에서 직선의 높이] */
+  var samples = [[-0.0462, 2.2066], [-0.0644, 3.0967], [0.1284, 2.5014], [0.3750, 2.6858], [-0.0562, 2.8515], [-0.1377, 1.7997], [-0.4205, 1.9191], [0.2231, 2.1389], [-0.1348, 2.7411], [-0.3070, 2.2996], [-0.0276, 3.2182], [-0.1334, 2.2016], [-0.0826, 2.7655], [-0.4401, 2.1123], [0.3482, 2.6079], [0.4673, 2.3238], [0.2452, 3.2635], [0.0006, 3.0505], [-0.0673, 2.5017], [-0.1592, 2.6115]];
+  function gap() { return Number(input.value); }
+  function slope(s) { return 0.5 + s[0] / gap(); }
+  var fig = Plot.create(byId('spread-plot'), {
+    x: [0, 6.2], y: [-2, 7], xTicks: [1, 2, 3, 4, 5, 6], yTicks: [-2, 0, 2, 4, 6], aspect: 0.72, maxWidth: 460,
+    pad: { l: 30, r: 12, t: 12, b: 42 }, xLabel: '약의 양(mg)', yLabel: '더 잔 시간(시간)',
+    label: '약의 양의 간격을 바꿀 때 자료 스무 벌에 맞춘 직선과 참 직선'
+  }, function (fig) {
+    samples.forEach(function (s) {
+      var b = slope(s);
+      fig.line([0, s[1] - 3 * b], [6, s[1] + 3 * b], { cls: 'warm', extend: false }).setAttribute('style', 'stroke-width:1.4;stroke-opacity:.55');
+    });
+    fig.line([0, 1], [6, 4], { cls: 'accent', extend: false }).setAttribute('style', 'stroke-width:3');
+    [-2, -1, 0, 1, 2].forEach(function (k) {
+      var x = 3 + k * gap();
+      fig.point([x, 1 + 0.5 * x], { cls: 'accent', r: 5 });
+    });
+  });
+  function show(v) { return v.toFixed(2).replace('-', '−'); }
+  function writeValues() {
+    var slopes = samples.map(slope);
+    byId('spread-value').textContent = gap().toFixed(1);
+    byId('spread-min').textContent = show(Math.min.apply(null, slopes));
+    byId('spread-max').textContent = show(Math.max.apply(null, slopes));
+    input.setAttribute('aria-valuetext', '간격 ' + gap().toFixed(1) + ' 밀리그램');
+  }
+  input.addEventListener('input', function () { writeValues(); fig.redraw(); });
+  writeValues();
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
