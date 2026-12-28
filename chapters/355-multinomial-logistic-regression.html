@@ -3,20 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>multinomial logistic regression과 softmax function · 수학이라는 언어</title>
+<title>multinomial logistic regression: 결과가 셋 이상일 때의 확률 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="probability">
 <meta name="book:order" content="2065">
-<meta name="book:summary" content="답이 셋 이상이면 조건에 따라 달라지는 확률 여럿을 어떻게 한꺼번에 맞추나?">
+<meta name="book:summary" content="결과가 셋 이상이면 조건에 따라 달라지는 확률들을 어떻게 함께 구하나?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="답이 셋 이상이면 조건에 따라 달라지는 확률 여럿을 어떻게 한꺼번에 맞추나?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="결과가 셋 이상이면 조건에 따라 달라지는 확률들을 어떻게 함께 구하나?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/355-multinomial-logistic-regression.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="multinomial logistic regression과 softmax function">
-<meta property="og:description" content="답이 셋 이상이면 조건에 따라 달라지는 확률 여럿을 어떻게 한꺼번에 맞추나?">
+<meta property="og:title" content="multinomial logistic regression: 결과가 셋 이상일 때의 확률">
+<meta property="og:description" content="결과가 셋 이상이면 조건에 따라 달라지는 확률들을 어떻게 함께 구하나?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/355-multinomial-logistic-regression.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +33,667 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>multinomial logistic regression과 softmax function</h1>
-  <p class="lead">답이 셋 이상이면 조건에 따라 달라지는 확률 여럿을 어떻게 한꺼번에 맞추나?</p>
+  <h1>multinomial logistic regression: 결과가 셋 이상일 때의 확률</h1>
+  <p class="lead">결과가 셋 이상이면 조건에 따라 달라지는 확률들을 어떻게 함께 구하나?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">세 종의 날개 길이가 겹치는 자리</h2>
+
+<p>남극의 Palmer 기지 근처에는 아델리펭귄, 턱끈펭귄, 젠투펭귄이 둥지를 튼다. 연구자들이 2007년부터 2009년까지 세 섬에서 이 펭귄들의 날개 길이를 쟀다. 세 종의 날개 길이는 서로 겹친다.</p>
+
+<figure id="fig-penguins">
+  <div class="plot-host" id="penguins-plot"></div>
+  <figcaption><b>펭귄 342마리의 날개 길이.</b> 점 하나가 펭귄 한 마리다. 종마다 한 줄에 그렸고, 날개 길이가 같은 점은 위로 쌓았다. 점선은 205mm다. 자료: Gorman, Williams, Fraser(2014)와 R 패키지 palmerpenguins 0.1.1.</figcaption>
+</figure>
+
+<p>기록은 344마리분이고, 두 마리는 날개 길이가 빠져 있다. 나머지 342마리는 아델리펭귄 151마리, 턱끈펭귄 68마리, 젠투펭귄 123마리다. 종마다 둥지를 몇 개 살펴볼지는 연구자들이 정했다. 그래서 이 장의 확률은 세 종의 마릿수가 이와 같은 자료에서 구한 확률이다.</p>
+
+<p>날개 길이가 180mm인 펭귄 5마리는 모두 아델리펭귄이고, 220mm인 8마리는 모두 젠투펭귄이다. 205mm 근처는 다르다. 203mm부터 207mm까지의 11마리에는 세 종이 모두 있다. 날개 길이가 205mm인 펭귄이 아델리펭귄일 확률, 턱끈펭귄일 확률, 젠투펭귄일 확률은 각각 얼마일까?</p>
+
+<p class="question">결과가 셋 이상이면 조건에 따라 달라지는 확률들을 어떻게 함께 구하나?</p>
+
+<h2 id="separate">종마다 따로 구한 세 확률의 합</h2>
+
+<p><a href="354-logistic-regression.html#def-logistic-regression">Logistic regression</a>은 결과가 둘일 때 쓴다. 종이 셋이어도 한 종씩 물으면 결과가 둘이다. 아델리펭귄이면 1, 아니면 0으로 적고 logistic regression을 한다. 턱끈펭귄과 젠투펭귄도 각각 이렇게 한다. 그러면 날개 길이마다 확률 셋을 얻는다.</p>
+
+<div class="table-wrap" id="table-separate">
+<table class="explain">
+  <caption><b>종마다 따로 구한 확률</b></caption>
+  <thead><tr><th>날개 길이</th><th>아델리</th><th>턱끈</th><th>젠투</th><th>합</th></tr></thead>
+  <tbody>
+    <tr><td class="nowrap">200mm</td><td>0.35</td><td>0.19</td><td>0.01</td><td>0.55</td></tr>
+    <tr><td class="nowrap">205mm</td><td>0.17</td><td>0.17</td><td>0.22</td><td>0.56</td></tr>
+    <tr><td class="nowrap">210mm</td><td>0.08</td><td>0.14</td><td>0.86</td><td>1.08</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>이 자료의 펭귄은 세 종 가운데 하나다. 그래서 세 확률은 더해서 1이어야 한다. 그런데 205mm에서는 합이 0.56이고, 210mm에서는 1보다 크다. 세 확률을 따로 구할 때 '더해서 1'이라는 조건을 쓴 곳이 없기 때문이다.</p>
+
+<p>다른 날개 길이에서도 합은 대부분 1이 아니다. '세 확률의 합' 그림에서 곡선의 높이를 가로 점선의 높이 1과 비교해 보자.</p>
+
+<figure id="fig-sum">
+  <div class="small-multiples two">
+    <div><p class="cell-title">따로 구한 세 확률</p><div class="plot-host" id="separate-plot"></div></div>
+    <div><p class="cell-title">세 확률의 합</p><div class="plot-host" id="sum-plot"></div></div>
+  </div>
+  <figcaption><b>따로 구한 확률과 그 합.</b> 세로 점선은 205mm다. 합의 그림에서 가로 점선은 1이다. 합은 약 203mm에서 0.48로 가장 작다.</figcaption>
+</figure>
+
+<p><b>그러면 세 값을 합으로 나누면 되지 않을까?</b> 나누면 더해서 1이 되므로 확률로 쓸 수는 있다. 반올림하기 전의 값으로 나누면 205mm에서는 0.31, 0.30, 0.39가 된다. 하지만 두 가지 문제가 있다.</p>
+
+<ul>
+  <li><b>계수는 나누기 전의 확률로 정했다.</b> 세 식의 계수는 각각의 likelihood가 가장 커지도록 정한 것이다. 그래서 나눈 뒤의 확률로 계산한 likelihood도 가장 큰지는 알 수 없다. 205mm에서 나눈 값은 젠투펭귄이 가장 크다. 그런데 203mm부터 207mm까지의 11마리는 아델리펭귄 2마리, 턱끈펭귄 7마리, 젠투펭귄 2마리다. 11마리는 적으므로 이것만으로 나눈 값이 틀렸다고 할 수는 없다. 다만 다른 방법으로 구한 확률과 비교해 볼 이유는 된다.</li>
+  <li><b>나누기 전의 턱끈펭귄의 확률이 자료와 맞지 않는다.</b> 그림에서 이 확률은 날개가 긴 펭귄일수록 작다. 턱끈펭귄인지 아닌지의 log odds를 일차식 하나로 놓으면, 확률은 커지기만 하거나 작아지기만 하기 때문이다. 자료에서 턱끈펭귄의 비율은 커졌다가 작아진다. 189mm 이하에서는 77마리 가운데 12마리, 200mm부터 207mm까지는 25마리 가운데 16마리, 208mm 이상에서는 127마리 가운데 4마리다.</li>
+</ul>
+
+<p>그래서 순서를 바꾼다. 더해서 1이 되는 세 확률의 식을 먼저 세우고, 그 확률로 계수를 정하자.</p>
+
+<h2 id="pairs">두 종씩 비교하는 식</h2>
+
+<p>날개 길이를 하나 정하자. 그 길이의 펭귄이 아델리펭귄, 턱끈펭귄, 젠투펭귄일 확률을 차례로 $p_1$, $p_2$, $p_3$이라고 하자. 앞 장의 <a href="354-logistic-regression.html#def-log-odds">log odds</a> $\ln\frac p{1-p}$는 두 결과의 확률 $p$와 $1-p$를 비교한 값이다. 이제 결과가 셋이므로 두 종씩 비교한다.</p>
+
+<p>아델리펭귄이거나 턱끈펭귄이라는 것까지 안다고 하자. 이 조건에서 턱끈펭귄일 확률은 $\frac{p_2}{p_1+p_2}$이고, 아델리펭귄일 확률은 $\frac{p_1}{p_1+p_2}$이다. 이제 결과가 둘이고 두 확률은 더해서 1이다. 앞의 확률을 뒤의 확률로 나누면 $p_1+p_2$가 약분된다.</p>
+$$\frac{p_2}{p_1+p_2}\div\frac{p_1}{p_1+p_2}=\frac{p_2}{p_1}$$
+<p>그래서 $\frac{p_2}{p_1}$는 두 종만 보았을 때 턱끈펭귄의 odds다. 그 자연로그 $\ln\frac{p_2}{p_1}$를 '아델리펭귄과 비교한 턱끈펭귄의 log odds'라고 하자. 앞으로 log odds를 말할 때는 어느 두 종을 비교하는지 함께 적는다.</p>
+
+<p>앞 장처럼 log odds가 날개 길이의 일차식이라고 가정한다. 날개 길이에서 205를 뺀 수를 $x$라고 쓰면 205mm에서 $x=0$이다. 아델리펭귄과 비교하는 식은 두 개다.</p>
+$$\begin{aligned}
+\ln\frac{p_2}{p_1}&amp;=\beta_{20}+\beta_{21}x\\[9pt]
+\ln\frac{p_3}{p_1}&amp;=\beta_{30}+\beta_{31}x
+\end{aligned}$$
+<p>$\beta$의 첫째 첨자는 종의 번호다. 둘째 첨자가 0이면 절편이고, 1이면 $x$의 계수다. $\beta_{21}$은 '베타 이 일'이라고 읽는다.</p>
+
+<p>턱끈펭귄과 젠투펭귄을 비교하는 식은 따로 정하지 않아도 된다. 아래 식에서 위 식을 빼면 $\ln p_1$이 없어지기 때문이다.</p>
+$$\begin{aligned}
+\ln\frac{p_3}{p_2}&amp;=\ln\frac{p_3}{p_1}-\ln\frac{p_2}{p_1}\\[9pt]
+&amp;=(\beta_{30}-\beta_{20})+(\beta_{31}-\beta_{21})x
+\end{aligned}$$
+
+<figure id="fig-pairs">
+  <svg class="plot" viewBox="0 0 348 204" width="348" height="204" role="img" aria-label="아델리펭귄에서 턱끈펭귄과 젠투펭귄으로 선이 하나씩 나가고, 두 선에 일차식이 하나씩 적혀 있다. 턱끈펭귄과 젠투펭귄을 잇는 점선에는 두 식의 차라고 적혀 있다.">
+    <path d="M105.0 86.0 L240.0 40.0" class="line curve" fill="none"/>
+    <path d="M105.0 118.0 L240.0 164.0" class="line curve" fill="none"/>
+    <path d="M290.0 54.0 L290.0 150.0" class="line muted dashed" fill="none"/>
+    <rect x="6" y="84" width="100" height="36" rx="8" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <text x="56.0" y="107.0" class="label" text-anchor="middle">아델리(기준)</text>
+    <rect x="240" y="18" width="100" height="36" rx="8" style="fill:var(--paper);stroke:var(--warm);stroke-width:1.6"/>
+    <text x="290.0" y="41.0" class="label warm" text-anchor="middle">턱끈</text>
+    <rect x="240" y="150" width="100" height="36" rx="8" style="fill:var(--paper);stroke:var(--accent);stroke-width:1.6"/>
+    <text x="290.0" y="173.0" class="label accent" text-anchor="middle">젠투</text>
+    <text x="172.0" y="44.0" class="label" text-anchor="end">β₂₀ + β₂₁x</text>
+    <text x="172.0" y="172.0" class="label" text-anchor="end">β₃₀ + β₃₁x</text>
+    <text x="282.0" y="107.0" class="label muted" text-anchor="end">두 식의 차</text>
+  </svg>
+  <figcaption><b>식 두 개로 정해지는 세 비교.</b> 실선은 일차식을 놓은 비교이고, 점선은 두 식을 빼서 얻는 비교다.</figcaption>
+</figure>
+
+<p>이렇게 다른 결과와 비교할 결과 하나를 <b>기준</b>(baseline)이라고 한다. 결과가 $k$가지이면 기준을 뺀 결과마다 식이 하나씩, 모두 $k-1$개 있다.</p>
+
+<div class="box definition" id="def-multinomial-logistic-regression">
+  <p class="box-label">정의 · multinomial logistic regression model</p>
+  <p>결과는 $k$가지($k\ge2$) 가운데 하나이고, 자료마다 결과가 서로 독립이다. 설명변수의 값 $x_1,x_2,\ldots$는 정해진 수다. 이 값이 주어졌을 때 결과가 $j$일 확률을 $p_j$라고 하자. 결과 1을 기준으로 정하고, 다른 결과 $j=2,\ldots,k$에서 다음 식이 성립한다고 가정한 모형을 <b>multinomial logistic regression model</b>이라고 한다.</p>
+  $$\ln\frac{p_j}{p_1}=\beta_{j0}+\beta_{j1}x_1+\beta_{j2}x_2+\cdots$$
+  <p>이 모형으로 계수와 확률을 구하는 방법을 <b>multinomial logistic regression</b>이라고 한다.</p>
+</div>
+
+<p>결과의 번호는 이름일 뿐이고 순서를 뜻하지 않는다. 결과에 순서가 있을 때 쓰는 모형은 <a href="#ordinal">끝의 접힌 글</a>에 있다. 펭귄 자료에는 설명변수가 날개 길이 하나뿐이므로 앞으로도 $x$로 쓴다.</p>
+
+<h2 id="softmax">log odds에서 확률 셋을 구하는 식</h2>
+
+<p>두 log odds를 알면 세 확률을 구할 수 있을까? 계수는 아직 정하지 않았으므로 연습용 수로 계산해 보자. $\ln\frac{p_2}{p_1}=1$이고 $\ln\frac{p_3}{p_1}=-1$이라고 하자. <a href="036-exponential-and-log.html#def-log">로그의 정의</a>에 따라 $p_2$와 $p_3$을 $p_1$로 나타낼 수 있다.</p>
+$$p_2=e^1p_1,\qquad p_3=e^{-1}p_1$$
+<p>세 확률은 더해서 1이다.</p>
+$$\begin{aligned}
+p_1+e^1p_1+e^{-1}p_1&amp;=1\\
+(1+2.718+0.368)\,p_1&amp;\approx1\\
+p_1&amp;\approx\frac1{4.086}\approx0.245
+\end{aligned}$$
+<p>$p_2\approx\frac{2.718}{4.086}\approx0.665$이고 $p_3\approx\frac{0.368}{4.086}\approx0.090$이다. 세 확률의 분모가 모두 같다. 분자는 1, $e^1$, $e^{-1}$이다. 1은 $e^0$이다. 기준인 결과 1을 자기 자신과 비교한 log odds도 $\ln\frac{p_1}{p_1}=\ln1=0$이다. 그래서 세 log odds 0, 1, −1에서 세 확률을 모두 같은 방법으로 구한 것이 된다.</p>
+
+<figure id="fig-steps">
+  <svg class="plot" viewBox="0 0 348 188" width="348" height="188" role="img" aria-label="결과 1과 비교한 log odds 0, 1, −1을 지수함수의 값 1, 2.718, 0.368로 바꾸고 합 4.086으로 나누면 0.245, 0.665, 0.090이 된다.">
+    <text x="54.0" y="16.0" class="label" text-anchor="middle">log odds</text>
+    <path d="M4.0 100.0 L104.0 100.0" class="axis" fill="none"/>
+    <text x="22.0" y="94.0" class="tick" text-anchor="middle" style="fill:var(--ink)">0</text>
+    <text x="22.0" y="178.0" class="label" text-anchor="middle">1</text>
+    <rect x="43.0" y="70.0" width="22.0" height="30.0" style="fill:var(--warm);fill-opacity:.25;stroke:var(--warm);stroke-width:1.2"/>
+    <text x="54.0" y="64.0" class="tick" text-anchor="middle" style="fill:var(--ink)">1</text>
+    <text x="54.0" y="178.0" class="label warm" text-anchor="middle">2</text>
+    <rect x="75.0" y="100.0" width="22.0" height="30.0" style="fill:var(--accent);fill-opacity:.25;stroke:var(--accent);stroke-width:1.2"/>
+    <text x="86.0" y="145.0" class="tick" text-anchor="middle" style="fill:var(--ink)">−1</text>
+    <text x="86.0" y="178.0" class="label accent" text-anchor="middle">3</text>
+    <text x="174.0" y="16.0" class="label" text-anchor="middle">지수함수의 값</text>
+    <path d="M124.0 150.0 L224.0 150.0" class="axis" fill="none"/>
+    <rect x="131.0" y="116.0" width="22.0" height="34.0" style="fill:var(--ink);fill-opacity:.25;stroke:var(--ink);stroke-width:1.2"/>
+    <text x="142.0" y="110.0" class="tick" text-anchor="middle" style="fill:var(--ink)">1</text>
+    <text x="142.0" y="178.0" class="label" text-anchor="middle">1</text>
+    <rect x="163.0" y="57.6" width="22.0" height="92.4" style="fill:var(--warm);fill-opacity:.25;stroke:var(--warm);stroke-width:1.2"/>
+    <text x="174.0" y="51.6" class="tick" text-anchor="middle" style="fill:var(--ink)">2.718</text>
+    <text x="174.0" y="178.0" class="label warm" text-anchor="middle">2</text>
+    <rect x="195.0" y="137.5" width="22.0" height="12.5" style="fill:var(--accent);fill-opacity:.25;stroke:var(--accent);stroke-width:1.2"/>
+    <text x="206.0" y="131.5" class="tick" text-anchor="middle" style="fill:var(--ink)">0.368</text>
+    <text x="206.0" y="178.0" class="label accent" text-anchor="middle">3</text>
+    <text x="294.0" y="16.0" class="label" text-anchor="middle">합으로 나눈 값</text>
+    <path d="M244.0 150.0 L344.0 150.0" class="axis" fill="none"/>
+    <rect x="251.0" y="115.7" width="22.0" height="34.3" style="fill:var(--ink);fill-opacity:.25;stroke:var(--ink);stroke-width:1.2"/>
+    <text x="262.0" y="109.7" class="tick" text-anchor="middle" style="fill:var(--ink)">0.245</text>
+    <text x="262.0" y="178.0" class="label" text-anchor="middle">1</text>
+    <rect x="283.0" y="56.9" width="22.0" height="93.1" style="fill:var(--warm);fill-opacity:.25;stroke:var(--warm);stroke-width:1.2"/>
+    <text x="294.0" y="50.9" class="tick" text-anchor="middle" style="fill:var(--ink)">0.665</text>
+    <text x="294.0" y="178.0" class="label warm" text-anchor="middle">2</text>
+    <rect x="315.0" y="137.4" width="22.0" height="12.6" style="fill:var(--accent);fill-opacity:.25;stroke:var(--accent);stroke-width:1.2"/>
+    <text x="326.0" y="131.4" class="tick" text-anchor="middle" style="fill:var(--ink)">0.090</text>
+    <text x="326.0" y="178.0" class="label accent" text-anchor="middle">3</text>
+  </svg>
+  <figcaption><b>log odds 셋을 확률 셋으로 바꾸는 두 단계.</b> 아래의 1, 2, 3은 결과의 번호다. 결과 1과 비교한 log odds에서 지수함수의 값을 구하면 모두 양수가 되고, 그 합 4.086으로 나누면 더해서 1이 된다. 세로 눈금은 그림마다 다르다.</figcaption>
+</figure>
+
+<p>문자로도 똑같이 계산한다. 기준인 결과 1과 비교한 결과 $j$의 log odds를 $t_j$라고 하자. $t_2=\ln\frac{p_2}{p_1}$, $t_3=\ln\frac{p_3}{p_1}$이므로 $p_2=p_1e^{t_2}$, $p_3=p_1e^{t_3}$이다. 더해서 1이라는 식에서 $p_1$을 구한다.</p>
+$$\begin{aligned}
+p_1(1+e^{t_2}+e^{t_3})&amp;=1\\
+p_1&amp;=\frac1{1+e^{t_2}+e^{t_3}}
+\end{aligned}$$
+<p>$t_1=\ln\frac{p_1}{p_1}=0$이고 $1=e^{t_1}$이므로 세 확률은 모두 다음 꼴이다. $j$는 1, 2, 3 가운데 하나다.</p>
+$$p_j=\frac{e^{t_j}}{e^{t_1}+e^{t_2}+e^{t_3}}$$
+
+<div class="box definition" id="def-softmax">
+  <p class="box-label">정의 · softmax function</p>
+  <p>실수 $t_1,\ldots,t_k$에서 다음 $p_1,\ldots,p_k$를 구하는 함수를 <b>softmax function</b>이라고 한다.</p>
+  $$p_j=\frac{e^{t_j}}{e^{t_1}+\cdots+e^{t_k}}\qquad(j=1,\ldots,k)$$
+</div>
+
+<p>$e^{t_j}$은 언제나 양수이므로 $p_j$는 모두 0보다 크다. 분자를 모두 더하면 분모와 같으므로 $p_1+\cdots+p_k=1$이다. $t_1,\ldots,t_k$가 어떤 실수이든 확률 $k$개를 얻는다.</p>
+
+<p>$t_1,t_2,t_3$을 직접 바꾸어 보자. 처음 값은 앞의 0, 1, −1이다. Softmax function에는 어떤 실수든 넣을 수 있으므로 $t_1$도 0이 아닌 값으로 바꿀 수 있다. <b>$t_2$만 1에서 2로 바꾸면 $p_1$과 $p_3$은 어떻게 될까? $p_1$을 $p_3$으로 나눈 값도 달라질까?</b> 먼저 예상하고 움직인다.</p>
+
+<figure class="interactive" id="fig-softmax">
+  <div class="plot-host" id="softmax-plot"></div>
+  <p class="readout" aria-live="polite"><span style="flex:0 0 100%">$p_1\div p_3$ <b id="soft-ratio" style="display:inline-block;min-width:5em">2.718</b></span></p>
+  <div class="controls">
+    <div class="control">
+      <label for="soft-1">$t_1$ <b id="soft-1-value" style="display:inline-block;min-width:3em">0.0</b></label>
+      <input type="range" id="soft-1" min="-3" max="3" step="0.1" value="0">
+    </div>
+    <div class="control">
+      <label for="soft-2">$t_2$ <b id="soft-2-value" style="display:inline-block;min-width:3em">1.0</b></label>
+      <input type="range" id="soft-2" min="-3" max="3" step="0.1" value="1">
+    </div>
+    <div class="control">
+      <label for="soft-3">$t_3$ <b id="soft-3-value" style="display:inline-block;min-width:3em">−1.0</b></label>
+      <input type="range" id="soft-3" min="-3" max="3" step="0.1" value="-1">
+    </div>
+  </div>
+  <figcaption><b>$t_1,t_2,t_3$에서 softmax function으로 구한 확률 셋.</b> 막대의 높이와 위의 수가 확률이다. $p_1\div p_3$은 반올림하기 전의 확률로 계산했다. 반올림한 세 확률의 합은 1과 0.001 다를 수 있다.</figcaption>
+</figure>
+
+<p>$t_2$를 2로 바꾸면 세 확률은 0.114, 0.844, 0.042가 된다. 바꾸지 않은 결과 1과 3의 확률도 작아진다. 두 확률의 분모에도 $e^{t_2}$이 있기 때문이다. 하지만 $p_1\div p_3$은 2.718 그대로다. 나누면 같은 분모가 약분되어 $e^{t_1}\div e^{t_3}=e^{t_1-t_3}$만 남는다. 여기서는 $e^{0-(-1)}=e$다.</p>
+
+<h3 id="same-probabilities">같은 수를 더해도 그대로인 확률</h3>
+
+<p>확률 둘의 비는 $t_1-t_3$ 같은 차이로만 정해진다. 그러면 $t_1,t_2,t_3$에 똑같이 3을 더해 보자. 0, 1, −1이 3, 4, 2가 되고, 서로의 차이는 그대로다.</p>
+
+<figure id="fig-same">
+  <svg class="plot" viewBox="0 0 348 182" width="348" height="182" role="img" aria-label="수직선 두 줄. 위에는 0, 1, −1, 아래에는 3, 4, 2가 있다. 점 사이의 간격이 같고, 두 줄의 확률은 모두 0.245, 0.665, 0.090이다.">
+    <path d="M18.0 58.0 L336.0 58.0" class="axis" fill="none"/>
+    <circle cx="96.0" cy="58" r="6" class="dot" style="fill:var(--ink)"/>
+    <text x="96.0" y="80.0" class="tick" text-anchor="middle" style="fill:var(--ink)">0</text>
+    <text x="96.0" y="44.0" class="label" text-anchor="middle">0.245</text>
+    <circle cx="148.0" cy="58" r="6" class="dot" style="fill:var(--warm)"/>
+    <text x="148.0" y="80.0" class="tick" text-anchor="middle" style="fill:var(--ink)">1</text>
+    <text x="148.0" y="44.0" class="label warm" text-anchor="middle">0.665</text>
+    <circle cx="44.0" cy="58" r="6" class="dot" style="fill:var(--accent)"/>
+    <text x="44.0" y="80.0" class="tick" text-anchor="middle" style="fill:var(--ink)">−1</text>
+    <text x="44.0" y="44.0" class="label accent" text-anchor="middle">0.090</text>
+    <path d="M18.0 148.0 L336.0 148.0" class="axis" fill="none"/>
+    <circle cx="252.0" cy="148" r="6" class="dot" style="fill:var(--ink)"/>
+    <text x="252.0" y="170.0" class="tick" text-anchor="middle" style="fill:var(--ink)">3</text>
+    <text x="252.0" y="134.0" class="label" text-anchor="middle">0.245</text>
+    <circle cx="304.0" cy="148" r="6" class="dot" style="fill:var(--warm)"/>
+    <text x="304.0" y="170.0" class="tick" text-anchor="middle" style="fill:var(--ink)">4</text>
+    <text x="304.0" y="134.0" class="label warm" text-anchor="middle">0.665</text>
+    <circle cx="200.0" cy="148" r="6" class="dot" style="fill:var(--accent)"/>
+    <text x="200.0" y="170.0" class="tick" text-anchor="middle" style="fill:var(--ink)">2</text>
+    <text x="200.0" y="134.0" class="label accent" text-anchor="middle">0.090</text>
+    <text x="336.0" y="24.0" class="label" text-anchor="end">처음 값 0, 1, −1</text>
+    <text x="12.0" y="114.0" class="label" text-anchor="start">모두 3을 더한 값</text>
+  </svg>
+  <figcaption><b>$t_1,t_2,t_3$이 달라도 확률은 같다.</b> 점 아래의 세 값을 softmax function에 함께 넣으면 점 위의 확률 셋이 나온다. 두 줄에서 점 사이의 간격이 같다.</figcaption>
+</figure>
+
+<p>어떤 수 $a$를 더해도 마찬가지다. $e^{t_j+a}=e^a e^{t_j}$이므로 분자와 분모의 모든 항에 $e^a$이 곱해지고, 약분된다.</p>
+$$\frac{e^{t_j+a}}{e^{t_1+a}+e^{t_2+a}+e^{t_3+a}}=\frac{e^{t_j}}{e^{t_1}+e^{t_2}+e^{t_3}}$$
+
+<p>기준과 비교한 log odds를 쓰면 기준의 $t_1$은 언제나 0이다. $t_1$을 0으로 정해 두지 않으면 어떻게 될까? $t_1$도 $\beta_{10}+\beta_{11}x$로 쓰고, 여섯 계수를 모두 자료로 정한다고 해 보자. 세 절편에 모두 0.1을 더하면 $t_1,t_2,t_3$에 모두 0.1이 더해진다. 세 $x$의 계수에 모두 0.1을 더하면 $t_1,t_2,t_3$에 모두 $0.1x$가 더해진다. 어느 쪽이든 펭귄마다 세 값에 같은 수가 더해지므로 확률은 그대로다. 0.1 대신 다른 어떤 수를 더해도 그렇다. 확률이 같은 계수가 끝없이 많으므로 자료로는 그 가운데 하나를 정할 수 없다.</p>
+
+<p>기준의 두 계수를 0으로 정하면 이런 일이 없다. 확률이 정해지면 $\ln\frac{p_2}{p_1}$가 정해진다. 날개 길이가 다른 두 곳에서 이 값을 알면 직선 $\beta_{20}+\beta_{21}x$도 하나로 정해진다. 젠투펭귄의 식도 그렇다. 턱끈펭귄이나 젠투펭귄을 기준으로 정해도 된다. 예를 들어 턱끈펭귄이 새 기준이면 $t_1,t_2,t_3$에서 모두 $t_2$를 뺀다. 그러면 턱끈펭귄의 값이 0이 된다. 세 값에서 같은 수를 뺐으므로, 계수는 달라져도 확률은 같다.</p>
+
+<div class="box theorem" id="formula-softmax">
+  <p class="box-label">공식 · softmax function의 성질</p>
+  <p>$t_1,\ldots,t_k$는 실수이고 $p_1,\ldots,p_k$는 softmax function으로 구한 확률이다. $j$와 $l$은 결과의 번호다.</p>
+  <ul>
+    <li>$\ln\dfrac{p_j}{p_l}=t_j-t_l$<br>두 결과를 비교한 log odds는 $t_j$와 $t_l$의 차이다. 다른 결과의 값과는 상관없다.</li>
+    <li>모든 $t_j$에 같은 수 $a$를 더해도 $p_1,\ldots,p_k$는 그대로다.</li>
+    <li>$t_j\gt t_l$이면 $p_j\gt p_l$이다.<br>$t_j$가 가장 큰 결과의 확률이 가장 크다. 그 확률이 1이라는 뜻은 아니다.</li>
+    <li>$k=2$이고 $t_1=0$이면 $p_2=\dfrac{e^{t_2}}{1+e^{t_2}}=\dfrac1{1+e^{-t_2}}$<br>결과가 둘이면 <a href="354-logistic-regression.html#formula-odds">log odds를 확률로 바꾸는 식</a>과 같다.</li>
+  </ul>
+</div>
+
+<h2 id="fit">342마리로 네 계수를 정하는 방법</h2>
+
+<h3 id="likelihood">관찰한 종의 확률을 곱한다</h3>
+
+<p>이제 더해서 1이 되는 세 확률의 식이 있다. 네 계수 $\beta_{20},\beta_{21},\beta_{30},\beta_{31}$은 앞 장처럼 <a href="318-maximum-likelihood.html#def-likelihood">likelihood</a>가 가장 커지도록 정한다. 네 계수를 정하면 펭귄마다 세 확률이 정해진다. 그 가운데 관찰한 종의 확률을 하나씩 가져와 342개를 모두 곱한 것이 likelihood $L$이다.</p>
+
+<p>확률을 곱한 것은 펭귄마다 종이 서로 독립이라고 가정했기 때문이다. 그런데 이 가정은 이 자료에 꼭 맞지는 않는다. 연구자들은 둥지마다 두 마리를 쟀고, 같은 둥지의 두 마리는 종이 같았다. 그래서 이 장에서는 구한 확률이 얼마나 정확한지는 다루지 않는다.</p>
+
+<p>펭귄마다 어느 종의 확률을 가져올지 0과 1로 적자. $i$번째 펭귄이 $j$번 종이면 $y_{ij}=1$, 아니면 $y_{ij}=0$이다. 펭귄마다 1이 하나뿐인 <a href="272-multinomial-distribution.html#one-trial">one-hot vector</a>가 된다. $i$번째 펭귄의 날개 길이에서 구한 세 확률은 $p_{i1},p_{i2},p_{i3}$으로 쓴다. $y_{ij}$와 $p_{ij}$에서 첫째 첨자 $i$는 펭귄의 번호, 둘째 첨자 $j$는 종의 번호다.</p>
+
+<p>$i$번째 펭귄의 날개 길이에서 205를 뺀 값은 $x_i$로 쓴다. 이 첨자도 펭귄의 번호다. <a href="#def-multinomial-logistic-regression">정의</a>의 $x_1,x_2,\ldots$에서는 첨자가 설명변수의 번호였다. 펭귄 자료에는 설명변수가 하나뿐이므로 그 번호는 쓰지 않는다.</p>
+
+<div class="table-wrap" id="table-one-hot">
+<table class="explain">
+  <caption><b>펭귄 세 마리를 0과 1로 적기</b></caption>
+  <thead><tr><th>날개 길이</th><th>관찰한 종</th><th>$y_{i1}$</th><th>$y_{i2}$</th><th>$y_{i3}$</th><th>곱에 들어가는 확률</th></tr></thead>
+  <tbody>
+    <tr><td class="nowrap">190mm</td><td>아델리</td><td>1</td><td>0</td><td>0</td><td>$p_{i1}$</td></tr>
+    <tr><td class="nowrap">205mm</td><td>턱끈</td><td>0</td><td>1</td><td>0</td><td>$p_{i2}$</td></tr>
+    <tr><td class="nowrap">215mm</td><td>젠투</td><td>0</td><td>0</td><td>1</td><td>$p_{i3}$</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>곱에 자연로그를 취하면 합이 된다. 한 펭귄이 log likelihood에 더하는 값은 관찰한 종의 확률의 로그다. 0과 1을 쓰면 관찰한 종이 무엇이든 같은 식으로 쓸 수 있다. 1이 곱해진 항만 0이 아니기 때문이다.</p>
+$$y_{i1}\ln p_{i1}+y_{i2}\ln p_{i2}+y_{i3}\ln p_{i3}$$
+
+<h3 id="score">최댓점에서 성립하는 식</h3>
+
+<p>Log likelihood가 가장 커지는 계수, 즉 최댓점을 찾으려면 계수로 미분해야 한다. 먼저 자료 하나에서 결과 2를 관찰했다고 하자. 이 자료가 더하는 값은 $\ln p_2$다. 자료 하나만 보므로 $i$는 쓰지 않는다.</p>
+$$\ln p_2=t_2-\ln(e^{t_1}+e^{t_2}+e^{t_3})$$
+<p>관찰한 결과의 $t_2$는 두 항에 모두 있다. $t_2$로 미분하면 다음과 같다.</p>
+$$1-\frac{e^{t_2}}{e^{t_1}+e^{t_2}+e^{t_3}}=1-p_2$$
+<p>다른 결과의 $t_1$은 뒤의 항에만 있다. $t_1$로 미분하면 1이 없다.</p>
+$$-\frac{e^{t_1}}{e^{t_1}+e^{t_2}+e^{t_3}}=-p_1$$
+<p>$t_3$으로 미분한 값도 이와 같이 $-p_3$이다. 관찰한 결과 2에서는 $y_2=1$이고, 다른 결과에서는 $y_1=y_3=0$이다. 그러므로 세 값은 모두 한 식으로 쓸 수 있다.</p>
+$$y_j-p_j$$
+<p>결과 1이나 3을 관찰했을 때도 관찰한 결과의 $y_j$만 1이므로 같은 식이다. $t_1,t_2,t_3$이 0, 1, −1이면 확률은 0.245, 0.665, 0.090이다. 결과 2를 관찰했을 때 이 값은 −0.245, 0.335, −0.090이다.</p>
+
+<figure id="fig-score">
+  <svg class="plot" viewBox="0 0 348 206" width="348" height="206" role="img" aria-label="결과 2를 관찰했을 때 관찰한 값 0, 1, 0과 확률 0.245, 0.665, 0.090. 관찰한 값에서 확률을 뺀 값은 −0.245, +0.335, −0.090이다.">
+    <path d="M34.0 30.0 L340.0 30.0" class="grid" fill="none"/>
+    <path d="M34.0 150.0 L340.0 150.0" class="axis" fill="none"/>
+    <text x="26.0" y="34.0" class="tick" text-anchor="end">1</text>
+    <text x="26.0" y="154.0" class="tick" text-anchor="end">0</text>
+    <rect x="58.0" y="120.6" width="52.0" height="29.4" style="fill:var(--ink);fill-opacity:.25;stroke:var(--ink);stroke-width:1.2"/>
+    <path d="M84.0 150.0 L84.0 120.6" class="line curve" fill="none"/>
+    <circle cx="84" cy="150" r="5" class="dot hollow"/>
+    <text x="84.0" y="174.0" class="label" text-anchor="middle">결과 1</text>
+    <text x="84.0" y="196.0" class="label" text-anchor="middle">−0.245</text>
+    <rect x="160.0" y="70.2" width="52.0" height="79.8" style="fill:var(--warm);fill-opacity:.25;stroke:var(--warm);stroke-width:1.2"/>
+    <path d="M186.0 30.0 L186.0 70.2" class="line curve" fill="none"/>
+    <circle cx="186" cy="30" r="5" class="dot hollow"/>
+    <text x="186.0" y="174.0" class="label warm" text-anchor="middle">결과 2</text>
+    <text x="186.0" y="196.0" class="label" text-anchor="middle">+0.335</text>
+    <rect x="262.0" y="139.2" width="52.0" height="10.8" style="fill:var(--accent);fill-opacity:.25;stroke:var(--accent);stroke-width:1.2"/>
+    <path d="M288.0 150.0 L288.0 139.2" class="line curve" fill="none"/>
+    <circle cx="288" cy="150" r="5" class="dot hollow"/>
+    <text x="288.0" y="174.0" class="label accent" text-anchor="middle">결과 3</text>
+    <text x="288.0" y="196.0" class="label" text-anchor="middle">−0.090</text>
+  </svg>
+  <figcaption><b>관찰한 값에서 확률을 뺀 값.</b> 결과 2를 관찰했다. 빈 점이 관찰한 값 0, 1, 0이고 막대가 확률이다. 아래에 적은 수는 관찰한 값에서 확률을 뺀 값이고, 셋을 더하면 0이다.</figcaption>
+</figure>
+
+<p>이 식은 log likelihood를 더 크게 하려면 $t_1,t_2,t_3$을 어떻게 바꾸어야 하는지 나타낸다. 관찰한 결과에서는 $y_j-p_j$가 양수이므로 $t_j$를 크게 하고, 다른 결과에서는 음수이므로 $t_j$를 작게 한다.</p>
+
+<p>이제 계수로 미분한다. $i$번째 펭귄에서 $t_2$는 $\beta_{20}+\beta_{21}x_i$다. $\beta_{20}$으로 미분하면 1, $\beta_{21}$로 미분하면 $x_i$다. $\beta_{20}$과 $\beta_{21}$은 $t_1$과 $t_3$에는 없다. <a href="053-derivative-rules.html#formula-chain">합성함수의 미분법</a>에 따라 $y_{i2}-p_{i2}$에 1과 $x_i$를 각각 곱하고, 342마리를 모두 더한다. $\sum_i$는 모든 펭귄에 대한 합이다.</p>
+$$\begin{aligned}
+\frac{\partial}{\partial\beta_{20}}\ln L&amp;=\sum_i(y_{i2}-p_{i2})\\[9pt]
+\frac{\partial}{\partial\beta_{21}}\ln L&amp;=\sum_i(y_{i2}-p_{i2})x_i
+\end{aligned}$$
+<p>젠투펭귄의 두 계수로 미분한 식은 여기서 첨자 2를 3으로 바꾼 것이다. 최댓점에서는 <a href="130-multivariable-extrema.html#thm-stationary">네 기울기가 모두 0</a>이다. 결과가 둘일 때의 <a href="354-logistic-regression.html#formula-score">식</a>이 기준을 뺀 종마다 한 쌍씩 나온다.</p>
+
+<p>기준인 아델리펭귄에서도 같은 식이 성립한다. 펭귄마다 세 $y_{ij}$의 합도 1, 세 $p_{ij}$의 합도 1이므로 $y_{ij}-p_{ij}$ 셋을 더하면 0이다. 턱끈펭귄과 젠투펭귄에서 두 합이 0이면 아델리펭귄에서도 0이다.</p>
+
+<div class="box theorem" id="formula-score-multinomial">
+  <p class="box-label">공식 · 구한 계수가 만족하는 식</p>
+  <p>설명변수가 하나인 multinomial logistic regression model에서 구한 계수가 log likelihood의 최댓점이라고 하자. $x_i$는 $i$번째 자료에서 설명변수의 값이고, $\hat p_{ij}$는 구한 계수로 계산한 확률이다. 기준을 포함한 모든 결과 $j$에서 다음이 성립한다.</p>
+  <ul>
+    <li>$\sum_i(y_{ij}-\hat p_{ij})=0$<br>결과 $j$의 확률을 모든 자료에서 구해 더하면, 결과가 $j$인 자료의 수와 같다.</li>
+    <li>$\sum_i(y_{ij}-\hat p_{ij})x_i=0$<br>관찰한 값에서 구한 확률을 뺀 값에 설명변수의 값을 곱해 모두 더해도 0이다. 설명변수가 여럿이면 변수마다 이런 식이 하나씩 있다.</li>
+  </ul>
+</div>
+
+<h3 id="one-top">최댓점의 개수</h3>
+
+<p>네 기울기가 0인 계수를 찾아도 그것이 최댓점인지, 최댓점이 더 있는지는 따로 확인해야 한다. 어느 계수에서든 한 방향으로 직선을 따라 옮기며 log likelihood를 두 번 미분해 보자. 펭귄 한 마리마다 어떤 확률변수의 분산에 −1을 곱한 값이 나온다. 분산은 0보다 작을 수 없으므로 두 번 미분한 값은 0보다 클 수 없다. 날개 길이가 서로 다른 펭귄이 있으므로, 342마리를 모두 더한 값은 0도 될 수 없다. 이 계산은 아래의 접힌 증명에 있다.</p>
+
+<div class="box theorem" id="thm-one-top">
+  <p class="box-label">정리 · multinomial logistic regression의 최댓점</p>
+  <p>Multinomial logistic regression model에서 기준의 계수를 모두 0으로 정했다고 하자. 1로만 된 열과 설명변수의 열은 <a href="081-basis-and-dimension.html#def-independence">linearly independent</a>라고 하자. 설명변수가 하나이면, 자료마다 적은 설명변수의 값 $x_i$ 가운데 서로 다른 값이 둘 이상 있다는 뜻이다. 그러면 log likelihood는 나머지 계수의 <a href="145-convexity.html#def-convexity">strictly concave function</a>이다. 최댓점은 하나뿐이거나 없고, 모든 기울기가 0인 계수가 있으면 그 계수가 최댓점이다.</p>
+</div>
+
+<div class="box proof" id="proof-one-top">
+  <p class="box-label">증명 · 두 번 미분한 값은 분산에 −1을 곱한 값이다</p>
+  <details>
+    <summary>증명 보기</summary>
+    <p>계수 전체를 한 방향으로 $h$만큼 옮긴다. 결과 $j$의 두 계수는 $\beta_{j0}+hv_{j0}$, $\beta_{j1}+hv_{j1}$이 된다. $v_{j0}$과 $v_{j1}$은 옮기는 방향을 정하는 수이고, 모두 0은 아니다. 기준의 계수는 0으로 정했으므로 $v_{10}=v_{11}=0$이다.</p>
+    <p>설명변수의 값이 $x$인 자료 하나를 보자. $s_j=v_{j0}+v_{j1}x$라고 하면 $t_j$는 $t_j+hs_j$로 바뀐다. 이 자료의 결과가 $r$이면 log likelihood에 더하는 값은 다음과 같다. $\sum_l$은 모든 결과에 대한 합이다.</p>
+    $$t_r+hs_r-\ln\sum_l e^{t_l+hs_l}$$
+    <p>$h$로 미분하면 다음을 얻는다. $p_l$은 옮긴 계수로 구한 확률이다.</p>
+    $$s_r-\sum_l p_ls_l$$
+    <p>$m=\sum_l p_ls_l$이라고 쓰자. 결과 $l$의 확률이 $p_l$일 때 값이 $s_l$인 확률변수의 기댓값이다. $\ln p_l=t_l+hs_l-\ln\sum_q e^{t_q+hs_q}$를 $h$로 미분하면 $s_l-m$이므로 $p_l$을 미분하면 $p_l(s_l-m)$이다. 한 번 더 미분한다. $s_r$은 $h$와 상관없으므로 없어진다.</p>
+    $$\begin{aligned}
+    &amp;-\sum_l p_l(s_l-m)s_l\\[9pt]
+    &amp;\quad=-\left(\sum_l p_ls_l^2-m\sum_l p_ls_l\right)\\[9pt]
+    &amp;\quad=-\left(\sum_l p_ls_l^2-m^2\right)
+    \end{aligned}$$
+    <p>괄호 안은 이 확률변수의 <a href="047-random-variables.html#def-variance">분산</a>이므로 0 이상이다. 모든 $p_l$이 0보다 크므로, 분산이 0이려면 $s_1,\ldots,s_k$가 모두 같아야 한다. $s_1=0$이므로 모두 0이어야 한다.</p>
+    <p>자료를 모두 더한 값이 0이려면 모든 자료에서 $v_{j0}+v_{j1}x=0$이어야 한다. $x$의 값이 다른 두 자료가 있으므로 $v_{j0}=v_{j1}=0$이다. 그런데 $v$는 모두 0은 아니라고 했다. 따라서 두 번 미분한 값은 언제나 음수다. 어느 직선 위에서나 그러므로 log likelihood는 strictly concave function이다. 설명변수가 여럿이면 $s_j=v_{j0}+v_{j1}x_1+v_{j2}x_2+\cdots$로 쓴다. 열이 linearly independent이므로 이때도 모든 자료에서 $s_j=0$이 되는 $v$는 모두 0인 것뿐이다.</p>
+    <p>모든 기울기가 0인 계수에서 다른 계수까지 직선을 따라 옮겨 가자. 처음에는 한 번 미분한 값이 0이고, 두 번 미분한 값은 언제나 음수다. 그러면 그 뒤로 한 번 미분한 값도 음수이므로 log likelihood가 작아진다. 다른 어느 계수에서도 값이 더 작으므로 처음 계수가 하나뿐인 최댓점이다. 최댓점에서는 모든 기울기가 0이므로, 최댓점이 둘일 수는 없다.</p>
+  </details>
+</div>
+
+<p>기준의 계수를 0으로 정하지 않으면 최댓점이 하나뿐일 수 없다. <a href="#same-probabilities">세 절편에 같은 수를 더해도</a> likelihood가 같기 때문이다.</p>
+
+<p>이 정리로는 최댓점이 있는지 알 수 없다. <a href="354-logistic-regression.html#separated">최댓점이 없는 자료</a>도 있다. 하지만 펭귄 342마리의 자료에는 최댓점이 있다. 203mm와 210mm에 세 종이 모두 있기 때문이다. 이 사실에서 최댓점이 있다는 결론을 얻는 계산은 아래의 접힌 증명에 있다.</p>
+
+<div class="box proof" id="proof-exists">
+  <p class="box-label">증명 · 펭귄 342마리의 자료에는 최댓점이 있다</p>
+  <details>
+    <summary>증명 보기</summary>
+    <p>203mm와 210mm에는 세 종이 모두 있다. 그래서 두 곳 가운데 하나라도 $t_2$나 $t_3$의 절댓값이 한없이 커지면 log likelihood가 한없이 작아진다. 두 곳의 $t_2$와 $t_3$을 알면 네 계수도 정해진다. 그러므로 네 계수가 한정된 범위를 벗어나면 log likelihood는 계수가 모두 0일 때보다 작다. 이것을 차례로 계산하자.</p>
+    <p>계수가 모두 0이면 확률은 모두 $\frac13$이고 log likelihood는 $342\ln\frac13\approx-375.73$이다.</p>
+    <p>203mm에는 아델리펭귄 1마리, 턱끈펭귄 3마리, 젠투펭귄 1마리가 있다. 아델리펭귄과 턱끈펭귄 한 마리씩이 더하는 값은 $\ln p_1+\ln p_2$다. 이 값은 $-|t_2|$보다 작다. $t_2\ge0$이면 $p_1=\frac1{1+e^{t_2}+e^{t_3}}\lt e^{-t_2}$이고 $p_2\lt1$이기 때문이다. $t_2\lt0$이면 $p_2=p_1e^{t_2}\lt e^{t_2}$이고 $p_1\lt1$이다. 아델리펭귄과 젠투펭귄으로 똑같이 계산하면 $\ln p_1+\ln p_3\lt-|t_3|$이다.</p>
+    <p>다른 펭귄이 더하는 값은 모두 0보다 작다. 그러므로 203mm에서 $|t_2|$나 $|t_3|$이 376보다 크면 log likelihood는 −376보다 작고, 계수가 모두 0일 때보다도 작다. 210mm에는 세 종이 1마리, 3마리, 10마리 있으므로 여기서도 그렇다.</p>
+    <p>따라서 계수가 모두 0일 때보다 log likelihood가 작지 않은 계수에서는 두 곳의 $t_2$와 $t_3$이 모두 −376 이상 376 이하다. 203mm에서 $t_2=\beta_{20}-2\beta_{21}$이고 210mm에서 $t_2=\beta_{20}+5\beta_{21}$이다. 두 값의 범위가 한정되어 있으므로 $\beta_{20}$과 $\beta_{21}$의 범위도 한정된다. $\beta_{30}$과 $\beta_{31}$도 그렇다. 이 범위는 경계를 포함하고 log likelihood는 연속이다. <a href="130-multivariable-extrema.html#closed-square">이런 범위에서 연속인 함수에는 최댓값이 있다</a>. 변수가 넷일 때도 이 사실을 증명하지 않고 받아들인다. 범위 밖의 값은 모두 계수가 모두 0일 때보다 작으므로, 이 범위에서 찾은 최댓점이 모든 계수 가운데 최댓점이다.</p>
+  </details>
+</div>
+
+<h3 id="fitted-coefficients">구한 네 계수</h3>
+
+<p>이 자료에는 최댓점이 있고, <a href="#thm-one-top">앞의 정리</a>에 따라 그 최댓점은 하나뿐이다. 최댓점은 앞 장처럼 <a href="354-logistic-regression.html#newton-two">Newton's method</a>를 되풀이해 구한다. 네 기울기를 모은 벡터가 score다. 앞 장의 행렬 $J$는 log likelihood를 두 번 미분한 값의 부호를 바꾸어 모은 것이고, 여기서는 계수가 넷이므로 4×4 행렬이다. 네 계수를 모두 0으로 놓고 시작하면 여덟 번 계산한 뒤에는 소수 넷째 자리까지 바뀌지 않는다. 이렇게 구한 계수는 하나뿐인 최댓점의 근삿값이다. 구한 식은 다음과 같다.</p>
+$$\begin{aligned}
+\ln\frac{\hat p_2}{\hat p_1}&amp;=0.7799+0.1297x\\[9pt]
+\ln\frac{\hat p_3}{\hat p_1}&amp;=-0.1127+0.7167x
+\end{aligned}$$
+
+<h2 id="answer">날개 길이가 205mm인 펭귄의 세 확률</h2>
+
+<p>205mm에서는 $x=0$이므로 $\hat t_1=0$, $\hat t_2=0.7799$, $\hat t_3=-0.1127$이다. 지수함수의 값은 1, 2.1813, 0.8934이고 합은 4.0747이다. 합으로 나누면 세 확률이 나온다.</p>
+$$\begin{aligned}
+\hat p_1&amp;=\frac1{4.0747}\approx0.245\\[9pt]
+\hat p_2&amp;=\frac{2.1813}{4.0747}\approx0.535\\[9pt]
+\hat p_3&amp;=\frac{0.8934}{4.0747}\approx0.219
+\end{aligned}$$
+<p>셋째 자리까지 반올림한 세 확률을 더하면 0.999다. 반올림하기 전의 합은 1이다. 다른 날개 길이의 확률도 이렇게 구한다.</p>
+
+<div class="table-wrap" id="table-answer">
+<table class="explain">
+  <caption><b>함께 구한 세 확률</b></caption>
+  <thead><tr><th>날개 길이</th><th>아델리</th><th>턱끈</th><th>젠투</th></tr></thead>
+  <tbody>
+    <tr><td class="nowrap">190mm</td><td>0.762</td><td>0.238</td><td>0.001보다 작다</td></tr>
+    <tr><td class="nowrap">200mm</td><td>0.462</td><td>0.527</td><td>0.011</td></tr>
+    <tr><td class="nowrap">205mm</td><td>0.245</td><td>0.535</td><td>0.219</td></tr>
+    <tr><td class="nowrap">210mm</td><td>0.027</td><td>0.112</td><td>0.861</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>185mm부터 225mm까지 날개 길이마다 log odds와 세 확률을 구해 그리면 다음과 같다.</p>
+
+<figure id="fig-answer">
+  <div class="small-multiples" style="grid-template-columns:1fr">
+    <div><p class="cell-title">아델리펭귄과 비교한 log odds</p><div class="plot-host" id="lines-plot"></div></div>
+    <div><p class="cell-title">세 종의 확률</p><div class="plot-host" id="answer-plot"></div></div>
+  </div>
+  <figcaption><b>직선 셋이 더해서 1인 확률 셋이 된다.</b> 위에서 기준인 아델리펭귄의 값은 언제나 0이다. 날개 길이마다 위의 세 값을 softmax function에 넣으면 아래의 세 확률이 나온다. 세로 점선은 205mm다.</figcaption>
+</figure>
+
+<p>205mm에서는 턱끈펭귄일 확률이 가장 크다. <a href="#separate">따로 구해서 합으로 나눈 값</a>은 젠투펭귄이 가장 컸다. 두 방법의 확률로 342마리의 log likelihood를 구하면, 합으로 나눈 확률에서는 약 −161.29, 함께 구한 확률에서는 약 −143.83이다. 이 자료에서는 함께 구한 확률에서 관찰한 종들이 나올 확률이 더 크다.</p>
+
+<h3 id="coefficients">계수의 부호와 확률</h3>
+
+<p>구한 $\hat\beta_{21}\approx0.1297$은 양수다. 그러면 날개가 더 긴 펭귄일수록 턱끈펭귄일 확률이 클까? 그렇지 않다. <a href="#table-answer">표</a>에서 턱끈펭귄일 확률은 205mm에서 0.535인데 210mm에서는 0.112다.</p>
+
+<p>$\beta_{21}$은 턱끈펭귄을 아델리펭귄과 비교한 식의 계수다. 210mm와 205mm를 비교하면 다음과 같다.</p>
+<ul>
+  <li>아델리펭귄과 비교한 턱끈펭귄의 odds는 $e^{5\times0.1297}\approx1.91$배다.</li>
+  <li>젠투펭귄과 비교한 턱끈펭귄의 odds는 $e^{5\times(0.1297-0.7167)}\approx0.053$배다.</li>
+</ul>
+<p>두 길이를 비교하면, 아델리펭귄과 비교한 odds는 210mm에서 더 크고 젠투펭귄과 비교한 odds는 210mm에서 훨씬 작다. 210mm에서는 젠투펭귄일 확률이 0.861로 커서, 턱끈펭귄일 확률은 205mm에서보다 작다. <a href="#fig-answer">그림</a>에서도 턱끈펭귄의 확률은 약 203mm까지 커졌다가 그 뒤로 작아진다. 어느 종의 확률이 커지는지 알려면 $t_1,t_2,t_3$을 모두 보아야 한다.</p>
+
+<div class="box theorem" id="formula-coefficient">
+  <p class="box-label">공식 · 계수와 두 결과의 비교</p>
+  <p>기준이 결과 1인 multinomial logistic regression model이다. 다른 설명변수의 값은 같고, 한 설명변수 $x_1$의 값만 $c$ 큰 조건을 처음 조건과 비교한다.</p>
+  <ul>
+    <li>$\dfrac{p_j}{p_1}$는 $e^{c\beta_{j1}}$배다.<br>기준과 비교한 결과 $j$의 odds가 몇 배인지 나타낸다.</li>
+    <li>$\dfrac{p_j}{p_l}$는 $e^{c(\beta_{j1}-\beta_{l1})}$배다.<br>결과 $l$과 비교할 때는 두 계수의 차이를 쓴다.</li>
+  </ul>
+  <p>확률 $p_j$가 $e^{c\beta_{j1}}$배라는 뜻은 아니다.</p>
+</div>
+
+<p>이 배수는 날개 길이가 다른 펭귄끼리 비교한 값이다. 한 펭귄의 날개가 자라면 종이 바뀐다는 뜻이 아니고, 날개 길이가 <a href="341-multiple-regression.html#not-cause">원인</a>이라는 뜻도 아니다.</p>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">처음 질문의 답</p>
+  <p>결과 하나를 기준으로 정하고, 다른 결과마다 기준과 비교한 log odds가 조건의 일차식이라고 가정한다. 기준에는 0을, 다른 결과에는 그 일차식의 값을 놓고 softmax function으로 계산하면 모두 0보다 크고 더해서 1인 확률을 얻는다. 계수는 이 확률로 계산한 likelihood가 가장 커지도록 함께 정한다.</p>
+  <p>펭귄 342마리의 자료로 구하면, 날개 길이가 205mm일 때 아델리펭귄, 턱끈펭귄, 젠투펭귄일 확률은 약 0.245, 0.535, 0.219다.</p>
+</div>
+
+<details id="ordinal">
+  <summary>결과에 순서가 있을 때: ordinal regression</summary>
+  <p>병의 정도가 가벼움, 중간, 무거움인 것처럼 결과에 순서가 있기도 하다. Multinomial logistic regression model에는 이 순서가 들어 있지 않다. 번호를 바꾸어 붙여도 같은 모형이다.</p>
+  <p>순서를 쓰려면 결과가 $j$ 이하일 확률 $q_j$를 생각한다. 세 결과이면 $q_1$은 가벼움일 확률이고, $q_2$는 가벼움이거나 중간일 확률이다. $j=1,2$에서 $q_j$의 log odds를 다음과 같이 놓는다. $\alpha_1\lt\alpha_2$다.</p>
+  $$\ln\frac{q_j}{1-q_j}=\alpha_j+\beta x$$
+  <p>결과의 순서를 써서 확률을 구하는 방법을 <b>ordinal regression</b>이라고 한다. 위의 모형은 그런 방법에 쓰는 모형 가운데 하나이고, proportional odds model이라고 한다. $x$의 계수 $\beta$는 두 식에서 같다. 그래서 계수가 넷이 아니라 $\alpha_1,\alpha_2,\beta$ 셋이다.</p>
+  <p>$x$의 계수가 다르면 두 직선이 만나고, 만난 점의 한쪽에서는 $q_1\gt q_2$가 된다. 그러면 결과가 중간일 확률 $q_2-q_1$이 음수가 된다. 계수가 같고 $\alpha_1\lt\alpha_2$이면 두 직선이 평행해서 이런 일이 없다.</p>
+</details>
+
+<h2 id="uses">확률 여럿을 함께 구하는 분야</h2>
+
+<div class="box uses" id="uses-box">
+  <p class="box-label">이 표현이 쓰이는 분야</p>
+  <ul>
+    <li><b>응급실.</b> 한 통계 교재는 응급실에 온 환자의 상태가 뇌졸중, 약물 과다 복용, 뇌전증 발작 가운데 어느 것인지 예측하는 문제를 예로 든다. 세 상태에는 정해진 순서가 없다. 증상을 설명변수로 쓰면 이 장의 방법으로 세 확률을 구할 수 있다.</li>
+    <li><b>기계학습.</b> 결과가 여러 가지인 문제를 푸는 <a href="954-neural-networks.html">neural network</a>에서는 결과마다 $t_j$를 하나씩 계산하고, 마지막에 softmax function을 써서 확률로 바꾼다.</li>
+    <li><b>강화학습.</b> 할 수 있는 행동마다 $t_j$를 하나씩 정하고, softmax function으로 각 행동을 할 확률을 구하는 방법이 있다. 모든 $t_j$에 1000을 더해도 이 확률은 그대로다.</li>
+  </ul>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>펭귄의 종은 셋이고, 앞 장의 결과는 1과 0 둘이었다. 결과가 정해진 몇 가지 가운데 하나였으므로 기준을 뺀 결과마다 식을 하나씩 세울 수 있었다. 그런데 하루 동안 일어난 사고의 수처럼 0, 1, 2, …로 끝없이 이어지는 결과도 있다. <b>결과가 횟수일 때 조건에 따라 달라지는 평균을 어떻게 구할까?</b> 이 물음은 <a href="356-poisson-regression.html">Poisson regression</a> 장에서 다룬다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li>결과마다 logistic regression을 따로 하면 구한 확률의 합이 1이 아닐 수 있다. 그래서 더해서 1이 되는 확률의 식을 먼저 세우고, 그 확률로 계수를 정한다.</li>
+    <li>Multinomial logistic regression에서는 기준과 비교한 log odds $\ln\frac{p_j}{p_1}$가 설명변수의 일차식이라고 가정한다.</li>
+    <li>Softmax function은 실수 $t_1,\ldots,t_k$를 확률 $p_j=\frac{e^{t_j}}{e^{t_1}+\cdots+e^{t_k}}$로 바꾼다. 모든 $t_j$에 같은 수를 더해도 확률은 그대로다. 그래서 기준의 $t_1$을 0으로 정한다.</li>
+    <li>Log likelihood의 최댓점에서는 결과 $j$마다 $\sum_i(y_{ij}-\hat p_{ij})=0$이다. 설명변수가 하나이고 $i$번째 자료에서 그 값이 $x_i$이면 $\sum_i(y_{ij}-\hat p_{ij})x_i=0$이기도 하다.</li>
+    <li>기준의 계수를 0으로 정하고 1로만 된 열과 설명변수의 열이 linearly independent이면, 최댓점은 하나뿐이거나 없다.</li>
+    <li>계수는 두 결과를 비교한 odds가 몇 배인지 정한다. 계수가 양수여도 그 결과의 확률은 작아질 수 있다.</li>
+  </ul>
+</div>
+
+<h2 id="check-questions">확인 질문</h2>
+
+<div class="box try" id="check-softmax">
+  <p class="box-label">1 · softmax function으로 확률 구하기</p>
+  <p>$t_1=\ln2$, $t_2=0$, $t_3=\ln5$를 softmax function으로 확률로 바꾸자. $t_1,t_2,t_3$에 모두 3을 더하면 확률은 어떻게 되는가?</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>지수함수의 값은 2, 1, 5이고 합은 8이다. 확률은 $\frac28=0.25$, $\frac18=0.125$, $\frac58=0.625$다. 모두 3을 더해도 확률은 같다. 분자와 분모에 $e^3$이 곱해지고 약분되기 때문이다. 복습할 곳은 <a href="#formula-softmax">softmax function의 성질</a>이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-two">
+  <p class="box-label">2 · 결과가 둘일 때</p>
+  <p>결과가 둘이고 softmax function에 넣는 값이 $t_1$, $t_2$다. $t_1$이 0이 아니어도 $p_2$는 차이 $t_2-t_1$만으로 정해진다. $p_2$를 이 차이로 나타내자.</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>$p_2=\frac{e^{t_2}}{e^{t_1}+e^{t_2}}$의 분자와 분모를 $e^{t_2}$으로 나누면 $p_2=\frac1{e^{t_1-t_2}+1}=\frac1{1+e^{-(t_2-t_1)}}$이다. 앞 장의 $\frac1{1+e^{-t}}$에서 $t$가 $t_2-t_1$인 식이다. 복습할 곳은 <a href="#same-probabilities">같은 수를 더해도 그대로인 확률</a>이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-baseline">
+  <p class="box-label">3 · 기준을 바꾸기</p>
+  <p>본문에서 구한 두 식으로, 젠투펭귄과 비교한 턱끈펭귄의 log odds를 $x$의 일차식으로 쓰자. 날개가 10mm 긴 펭귄에서 이 odds는 몇 배인가? $e^{-5.87}\approx0.0028$을 써도 좋다.</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>첫째 식에서 둘째 식을 빼면 $\ln\frac{\hat p_2}{\hat p_3}=0.8926-0.5870x$다. 10mm 길면 $x$가 10 크므로 odds는 $e^{-5.870}\approx0.0028$배다. 젠투펭귄을 기준으로 정해 계수를 직접 구하면 턱끈펭귄의 식은 $0.8926-0.5869x$다. $x$의 계수가 넷째 자리에서 다른 것은 반올림한 0.1297과 0.7167로 뺄셈을 했기 때문이다. 복습할 곳은 <a href="#pairs">두 종씩 비교하는 식</a>과 <a href="#formula-coefficient">계수와 두 결과의 비교</a>다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-score">
+  <p class="box-label">4 · 설명변수가 없는 모형</p>
+  <p>날개 길이를 쓰지 않고, 모든 펭귄에서 세 확률이 각각 같다고 가정하자. 아델리펭귄 151마리, 턱끈펭귄 68마리, 젠투펭귄 123마리로 $\hat p_1$, $\hat p_2$, $\hat p_3$을 구하자.</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>절편으로 미분한 식만 쓴다. 아델리펭귄에서는 $\sum_i(y_{i1}-\hat p_1)=151-342\hat p_1=0$이므로 $\hat p_1=\frac{151}{342}\approx0.442$다. 다른 두 종도 이렇게 계산하면 $\hat p_2=\frac{68}{342}\approx0.199$, $\hat p_3=\frac{123}{342}\approx0.360$이다. 자료에서 각 종이 차지하는 비율이고, <a href="318-maximum-likelihood.html#proof-kinds">종류가 셋 이상일 때 maximum likelihood로 구한 확률</a>과 같다. 복습할 곳은 <a href="#formula-score-multinomial">구한 계수가 만족하는 식</a>이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-sign">
+  <p class="box-label">5 · 문장 바로잡기</p>
+  <p>'기준이 아닌 결과의 계수가 양수이면, 설명변수의 값이 클수록 그 결과의 확률이 크다.' 이 문장은 옳은가? 틀렸다면 바르게 고쳐 보자.</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>틀렸다. 턱끈펭귄의 계수는 양수지만, 턱끈펭귄일 확률은 205mm에서 0.535이고 210mm에서 0.112다. '확률'을 '기준과 비교한 odds'로 고치면 옳다. 결과가 둘뿐이면 원래 문장도 옳다. 비교할 다른 결과가 기준 하나뿐이기 때문이다. 복습할 곳은 <a href="#coefficients">계수의 부호와 확률</a>이다.</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  function byId(id) { return document.getElementById(id); }
+  /* [날개 길이, 아델리, 턱끈, 젠투] */
+  var birds = [[172,1,0,0],[174,1,0,0],[176,1,0,0],[178,3,1,0],[179,1,0,0],[180,5,0,0],[181,5,2,0],[182,3,0,0],[183,2,0,0],[184,7,0,0],[185,8,1,0],[186,7,0,0],[187,10,6,0],[188,5,1,0],[189,6,1,0],[190,19,3,0],[191,10,3,0],[192,5,2,0],[193,10,5,0],[194,3,2,0],[195,11,6,0],[196,6,4,0],[197,5,5,0],[198,4,4,0],[199,4,2,0],[200,2,2,0],[201,1,5,0],[202,2,2,0],[203,1,3,1],[205,1,2,0],[206,0,1,0],[207,0,1,1],[208,1,0,7],[209,0,0,5],[210,1,3,10],[211,0,0,2],[212,0,1,6],[213,0,0,6],[214,0,0,6],[215,0,0,12],[216,0,0,8],[217,0,0,6],[218,0,0,5],[219,0,0,5],[220,0,0,8],[221,0,0,5],[222,0,0,6],[223,0,0,2],[224,0,0,3],[225,0,0,4],[226,0,0,1],[228,0,0,4],[229,0,0,2],[230,0,0,7],[231,0,0,1]];
+  var kinds = ['curve', 'warm', 'accent'];
+  var A = [[0, 0], [0.7799213, 0.1297417], [-0.1127225, 0.7166823]];
+  var S = [[-1.566690, -0.1890984], [-1.609682, -0.0352609], [-1.285315, 0.6223796]];
+  function minus(v, d) { return Number(v).toFixed(d).replace('-', '−'); }
+  function soft(t) {
+    var e = t.map(Math.exp), sum = e.reduce(function (a, b) { return a + b; }, 0);
+    return e.map(function (v) { return v / sum; });
+  }
+  function lines(mm) { return A.map(function (b) { return b[0] + b[1] * (mm - 205); }); }
+  function apart(k, mm) { return 1 / (1 + Math.exp(-(S[k][0] + S[k][1] * (mm - 205)))); }
+  /* 글자 둘레를 배경색으로 칠해 곡선과 겹쳐도 읽힌다. */
+  function tag(fig, at, str, o) {
+    var node = fig.text(at, str, o);
+    node.style.cssText = 'paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round';
+  }
+  function label(k) { return k ? kinds[k] : ''; }
+
+  Plot.create(byId('penguins-plot'), {
+    x: [170, 233], y: [0, 47], xTicks: [170, 180, 190, 200, 210, 220, 230], yTicks: [], aspect: 0.84, maxWidth: 560,
+    pad: { l: 18, r: 10, t: 26, b: 44 }, xLabel: '날개 길이(mm)',
+    label: '세 종 342마리의 날개 길이. 아델리펭귄 172–210mm, 턱끈펭귄 178–212mm, 젠투펭귄 203–231mm'
+  }, function (fig) {
+    var r = 0.45 * Math.min(fig.sx(1) - fig.sx(0), fig.sy(0) - fig.sy(1));
+    fig.line([205, 0], [205, 47], { cls: 'muted dashed' });
+    [26, 15.5, 0].forEach(function (base, k) {
+      if (base) fig.line([170, base], [233, base], { cls: 'muted' });
+      birds.forEach(function (b) {
+        for (var n = 0; n < b[k + 1]; n++) fig.point([b[0], base + 0.8 + n], { cls: kinds[k], r: r }).style.strokeWidth = '0.5';
+      });
+    });
+    tag(fig, [205, 47], '205mm', { anchor: 'middle', dy: -8 });
+    tag(fig, [231, 31], '아델리펭귄', { anchor: 'end' });
+    tag(fig, [231, 18.5], '턱끈펭귄', { anchor: 'end', cls: 'warm' });
+    tag(fig, [172, 5], '젠투펭귄', { cls: 'accent' });
+  });
+
+  Plot.create(byId('separate-plot'), {
+    x: [172, 231], y: [0, 1.05], xTicks: [180, 200, 220], yTicks: [0.5, 1], aspect: 0.95, maxWidth: 340,
+    pad: { l: 32, r: 10, t: 14, b: 44 }, xLabel: '날개 길이(mm)',
+    label: '따로 구한 확률의 곡선 셋. 아델리펭귄과 턱끈펭귄은 작아지기만 하고 젠투펭귄은 커지기만 한다'
+  }, function (fig) {
+    fig.line([205, 0], [205, 1.05], { cls: 'muted dashed' });
+    [0, 1, 2].forEach(function (k) { fig.curve(function (mm) { return apart(k, mm); }, { cls: kinds[k] }); });
+    tag(fig, [175, 0.8], '아델리');
+    tag(fig, [175, 0.24], '턱끈', { cls: 'warm' });
+    tag(fig, [229, 0.86], '젠투', { cls: 'accent', anchor: 'end' });
+  });
+  Plot.create(byId('sum-plot'), {
+    x: [172, 231], y: [0, 1.5], xTicks: [180, 200, 220], yTicks: [0.5, 1, 1.5], aspect: 0.95, maxWidth: 340,
+    pad: { l: 32, r: 10, t: 14, b: 44 }, xLabel: '날개 길이(mm)',
+    label: '따로 구한 세 확률의 합. 180mm에서 1.28, 약 203mm에서 0.48, 210mm에서 1.08이다'
+  }, function (fig) {
+    function sum(mm) { return apart(0, mm) + apart(1, mm) + apart(2, mm); }
+    fig.line([205, 0], [205, 1.5], { cls: 'muted dashed' });
+    fig.line([172, 1], [231, 1], { cls: 'muted dashed' });
+    fig.curve(sum, { cls: 'curve' });
+    fig.point([205, sum(205)], { cls: 'curve' });
+    tag(fig, [205, sum(205)], '0.56', { dx: 10, dy: 12 });
+  });
+
+  var inputs = [1, 2, 3].map(function (n) { return byId('soft-' + n); });
+  function numbers() { return inputs.map(function (el) { return Number(el.value); }); }
+  var bars = Plot.create(byId('softmax-plot'), {
+    x: [0.4, 3.6], y: [0, 1.12], xTicks: [1, 2, 3], yTicks: [0, 0.5, 1], aspect: 0.6, maxWidth: 460,
+    pad: { l: 34, r: 12, t: 10, b: 30 }, xFormat: function (n) { return '결과 ' + n; },
+    label: '손잡이로 정한 t₁, t₂, t₃에서 구한 확률 셋의 막대'
+  }, function (fig) {
+    soft(numbers()).forEach(function (p, k) {
+      var node = fig.rect([k + 0.7, 0], [k + 1.3, p]);
+      var c = ['var(--ink)', 'var(--warm)', 'var(--accent)'][k];
+      node.style.cssText = 'fill:' + c + ';fill-opacity:.25;stroke:' + c + ';stroke-width:1.2';
+      tag(fig, [k + 1, p], p.toFixed(3), { anchor: 'middle', dy: -7, cls: label(k) });
+    });
+  });
+  function writeSoft() {
+    var t = numbers(), p = soft(t);
+    t.forEach(function (v, k) {
+      byId('soft-' + (k + 1) + '-value').textContent = minus(v, 1);
+      inputs[k].setAttribute('aria-valuetext', minus(v, 1));
+    });
+    byId('soft-ratio').textContent = (p[0] / p[2]).toFixed(3);
+  }
+  inputs.forEach(function (el) { el.addEventListener('input', function () { writeSoft(); bars.redraw(); }); });
+  writeSoft();
+
+  /* 음수 눈금이 있으므로 15만큼 올려 가로축을 그림 아래에 둔다. */
+  Plot.create(byId('lines-plot'), {
+    x: [185, 225], y: [0, 31], xTicks: [190, 200, 210, 220], yTicks: [5, 15, 25], aspect: 0.5, maxWidth: 520,
+    pad: { l: 38, r: 12, t: 10, b: 28 }, yFormat: function (v) { return minus(v - 15, 0); },
+    label: '아델리펭귄과 비교한 log odds의 직선 셋. 아델리펭귄은 0, 턱끈펭귄은 천천히, 젠투펭귄은 빠르게 커진다'
+  }, function (fig) {
+    fig.line([205, 0], [205, 31], { cls: 'muted dashed' });
+    [0, 1, 2].forEach(function (k) {
+      fig.curve(function (mm) { return lines(mm)[k] + 15; }, { cls: kinds[k] });
+      fig.point([205, lines(205)[k] + 15], { cls: kinds[k] });
+    });
+    tag(fig, [224.5, 15], '아델리', { anchor: 'end', dy: 19 });
+    tag(fig, [224.5, 17.4], '턱끈', { anchor: 'end', dy: -10, cls: 'warm' });
+    tag(fig, [217, 26], '젠투', { anchor: 'end', cls: 'accent' });
+  });
+  Plot.create(byId('answer-plot'), {
+    x: [185, 225], y: [0, 1.05], xTicks: [190, 200, 210, 220], yTicks: [0.5, 1], aspect: 0.66, maxWidth: 520,
+    pad: { l: 38, r: 12, t: 10, b: 44 }, xLabel: '날개 길이(mm)',
+    label: '함께 구한 세 확률의 곡선. 205mm에서 아델리펭귄 0.245, 턱끈펭귄 0.535, 젠투펭귄 0.219다'
+  }, function (fig) {
+    fig.line([205, 0], [205, 1.05], { cls: 'muted dashed' });
+    [0, 1, 2].forEach(function (k) {
+      fig.curve(function (mm) { return soft(lines(mm))[k]; }, { cls: kinds[k] });
+      fig.point([205, soft(lines(205))[k]], { cls: kinds[k] });
+    });
+    tag(fig, [187, 0.62], '아델리');
+    tag(fig, [187, 0.33], '턱끈', { cls: 'warm' });
+    tag(fig, [224, 0.88], '젠투', { anchor: 'end', cls: 'accent' });
+    tag(fig, [205, 0.535], '0.535', { dx: 8, dy: -8, cls: 'warm' });
+    tag(fig, [205, 0.245], '0.245', { dx: -9, dy: 0, anchor: 'end' });
+    tag(fig, [205, 0.219], '0.219', { dx: 9, dy: 14, cls: 'accent' });
+  });
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
