@@ -3,19 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>transportation problem과 minimum-cost flow problem · 수학이라는 언어</title>
+<title>minimum-cost flow problem: 지점마다 나가는 양에서 들어오는 양을 뺀 식 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="operations-research">
 <meta name="book:order" content="3720">
 <meta name="book:summary" content="창고를 거치고 길마다 한도가 있는 배송도 수송 문제처럼 한 가지 식으로 적을 수 있나?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+/* 조작 그림: 막대를 움직여도 자리가 바뀌지 않게 칸의 폭과 알림 줄의 높이를 고정한다 */
+#balance-table { width: 100%; max-width: 460px; margin: 0 auto; table-layout: fixed; }
+#balance-table th, #balance-table td { padding-inline: 1px; text-align: center; white-space: nowrap; }
+#balance-table th:first-child { width: 22%; }
+#balance-table .is-bad { color: var(--warm); font-weight: 700; }
+#fig-balance .readout > div { flex-basis: 100%; text-align: center; }
+#balance-note { min-height: 3.6em; }
+#balance-WB-value, #balance-QW-value, #balance-QB-value { display: inline-block; min-width: 1.4em; text-align: right; }
+#three-table { width: 100%; max-width: 480px; margin-inline: auto; }
+#three-table th, #three-table td, #fig-table-gap th, #fig-table-gap td { padding-inline: 4px; text-align: center; white-space: nowrap; }
+#fig-table-gap table { width: 100%; max-width: 420px; margin-inline: auto; table-layout: fixed; }
+#fig-table-gap .is-gap { color: var(--warm); font-weight: 700; }
+#table-remaining table { width: 100%; max-width: 480px; }
+#table-remaining th, #table-remaining td { padding-inline: 4px; text-align: center; }
+#table-symbols table { width: 100%; min-width: 0; max-width: 520px; margin-inline: auto; }
+#table-symbols th, #table-symbols td { padding-inline: 6px; white-space: normal; word-break: keep-all; }
+#table-symbols th:first-child { width: 3.2em; }
+@media (max-width: 350px) { #three-table, #table-remaining table { font-size: 0.82em; } #three-table th, #three-table td, #table-remaining th, #table-remaining td { padding-inline: 2px; } }
+</style>
 <script src="../assets/js/book.js"></script>
 <meta name="description" content="창고를 거치고 길마다 한도가 있는 배송도 수송 문제처럼 한 가지 식으로 적을 수 있나?">
-<meta name="robots" content="noindex">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/686-min-cost-flow-problem.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="transportation problem과 minimum-cost flow problem">
+<meta property="og:title" content="minimum-cost flow problem: 지점마다 나가는 양에서 들어오는 양을 뺀 식">
 <meta property="og:description" content="창고를 거치고 길마다 한도가 있는 배송도 수송 문제처럼 한 가지 식으로 적을 수 있나?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/686-min-cost-flow-problem.html">
 <meta property="og:locale" content="ko_KR">
@@ -32,11 +52,978 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>transportation problem과 minimum-cost flow problem</h1>
+  <h1>minimum-cost flow problem: 지점마다 나가는 양에서 들어오는 양을 뺀 식</h1>
   <p class="lead">창고를 거치고 길마다 한도가 있는 배송도 수송 문제처럼 한 가지 식으로 적을 수 있나?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">창고가 생긴 배송망</h2>
+
+<p><a href="684-optimization-modeling.html#problem">mathematical programming model</a> 장에서는 공장 P와 Q의 물건을 도시 A, B, C로 보내는 계획을 세웠다. 가장 싼 계획의 비용은 380만 원이었고, P→B로 30톤을 보냈다. 이제 배송망이 두 군데 바뀐다. P→B로는 25톤까지만 보낼 수 있다. 그리고 Q와 도시 사이에 창고 W가 생겨서, Q의 물건을 W를 거쳐 A나 B로 보낼 수도 있다. 수는 모두 이 장에서 예로 정한 것이다.</p>
+
+<figure id="fig-network">
+  <svg class="plot" viewBox="0 0 360 304" width="440" height="372" role="img" aria-labelledby="fig-network-title">
+  <title id="fig-network-title">공장 P에 50톤, Q에 40톤이 있고 도시 A, B, C는 30톤씩 받는다. 1톤의 운임은 P에서 A, B, C로 차례로 5, 4, 2, Q에서 A, B, C, 창고 W로 7, 9, 3, 2, W에서 A와 B로 3, 4다. P→B의 한도는 25톤, Q→W의 한도는 20톤이다. 창고 W 옆에는 물음표가 있다.</title>
+  <defs><marker id="fig-network-accent" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--accent)"/></marker><marker id="fig-network-warm" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--warm)"/></marker><marker id="fig-network-curve" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink)"/></marker></defs>
+  <line x1="51.6" y1="140.5" x2="193.1" y2="47.7" class="line accent" style="stroke-width:1.8" marker-end="url(#fig-network-accent)"/>
+  <line x1="51.6" y1="163.5" x2="193.1" y2="256.3" class="line accent" style="stroke-width:1.8" marker-end="url(#fig-network-accent)"/>
+  <line x1="55" y1="152" x2="99" y2="152" class="line accent" style="stroke-width:1.8" marker-end="url(#fig-network-accent)"/>
+  <line x1="214" y1="131" x2="214" y2="59" class="line warm" style="stroke-width:1.8" marker-end="url(#fig-network-warm)"/>
+  <line x1="214" y1="173" x2="214" y2="245" class="line warm" style="stroke-width:1.8" marker-end="url(#fig-network-warm)"/>
+  <line x1="193" y1="152" x2="149" y2="152" class="line warm" style="stroke-width:1.8" marker-end="url(#fig-network-warm)"/>
+  <line x1="235" y1="152" x2="301" y2="152" class="line warm" style="stroke-width:1.8" marker-end="url(#fig-network-warm)"/>
+  <line x1="311.5" y1="136.8" x2="231.2" y2="52.1" class="line curve" style="stroke-width:1.8" marker-end="url(#fig-network-curve)"/>
+  <line x1="311.5" y1="167.2" x2="231.2" y2="251.9" class="line curve" style="stroke-width:1.8" marker-end="url(#fig-network-curve)"/>
+  <rect x="16" y="136" width="36" height="32" rx="3" class="area fill-accent" style=""/>
+  <text x="34" y="157" class="label" text-anchor="middle" style="font-size:16px">P</text>
+  <text x="34" y="186" class="label" text-anchor="middle" style="font-size:14px">50톤</text>
+  <circle cx="124" cy="152" r="17" class="line muted" style="fill:var(--paper)"/>
+  <text x="124" y="157" class="label" text-anchor="middle" style="font-size:16px">C</text>
+  <text x="124" y="186" class="label" text-anchor="middle" style="font-size:14px">30톤</text>
+  <rect x="196" y="136" width="36" height="32" rx="3" class="area fill-warm" style=""/>
+  <text x="214" y="157" class="label" text-anchor="middle" style="font-size:16px">Q</text>
+  <text x="204" y="188" class="label" text-anchor="end" style="font-size:14px">40톤</text>
+  <rect x="308" y="136" width="36" height="32" rx="3" class="line curve" style="fill:var(--paper);stroke-width:1.6"/>
+  <text x="326" y="157" class="label" text-anchor="middle" style="font-size:16px">W</text>
+  <text x="326" y="186" class="label" text-anchor="middle" style="font-size:14px">? 톤</text>
+  <circle cx="214" cy="34" r="17" class="line muted" style="fill:var(--paper)"/>
+  <text x="214" y="39" class="label" text-anchor="middle" style="font-size:16px">A</text>
+  <text x="238" y="39" class="label" text-anchor="start" style="font-size:14px">30톤</text>
+  <circle cx="214" cy="270" r="17" class="line muted" style="fill:var(--paper)"/>
+  <text x="214" y="275" class="label" text-anchor="middle" style="font-size:16px">B</text>
+  <text x="238" y="276" class="label" text-anchor="start" style="font-size:14px">30톤</text>
+  <text x="124" y="98" class="label accent" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">5</text>
+  <text x="124" y="216" class="label accent" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">4</text>
+  <text x="79" y="144" class="label accent" text-anchor="middle" style="font-size:14px">2</text>
+  <text x="214" y="98" class="label warm" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">7</text>
+  <text x="214" y="216" class="label warm" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">9</text>
+  <text x="169" y="144" class="label warm" text-anchor="middle" style="font-size:14px">3</text>
+  <text x="270" y="144" class="label warm" text-anchor="middle" style="font-size:14px">2</text>
+  <text x="270" y="98" class="label" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">3</text>
+  <text x="270" y="216" class="label" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">4</text>
+  <text x="92" y="236" class="label" text-anchor="middle" style="font-size:13.5px">한도 25톤</text>
+  <text x="270" y="171" class="label" text-anchor="middle" style="font-size:13.5px">한도 20톤</text>
+  </svg>
+  <figcaption><b>창고 W를 거치는 길이 생겼다.</b> 길에 적힌 수는 1톤의 운임(만 원)이다. 길이 엇갈리지 않게 도시의 위치를 바꾸어 그렸다. W에는 처음에 물건이 없고 끝난 뒤에도 남기지 않는다.</figcaption>
+</figure>
+
+<p>P→B의 한도는 식 한 줄이면 된다. P→B의 양을 $x_{PB}$톤이라고 하면 $x_{PB}\le25$다. 창고는 어디에 적어야 할까?</p>
+
+<div class="box attempt" id="attempt-table">
+  <p class="box-label">시도 · 계획표에 창고의 행과 열을 더한다</p>
+  <p>수송 계획의 표에서 물건을 보내는 공장은 행이고, 받는 도시는 열이었다. W는 물건을 받으므로 열을 하나 더하고, 보내므로 행도 하나 더한다.</p>
+  <figure id="fig-table-gap">
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">톤</th><th scope="col">A</th><th scope="col">B</th><th scope="col">C</th><th scope="col">W</th><th scope="col">합</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">P</th><td></td><td></td><td></td><td>–</td><td>50</td></tr>
+        <tr><th scope="row">Q</th><td></td><td></td><td></td><td></td><td>40</td></tr>
+        <tr><th scope="row">W</th><td></td><td></td><td>–</td><td>–</td><td class="is-gap">?</td></tr>
+        <tr><th scope="row">합</th><td>30</td><td>30</td><td>30</td><td class="is-gap">?</td><td></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <figcaption><b>W의 두 합에 적을 수가 없다.</b> 줄표(–)는 길이 없는 칸이다.</figcaption>
+  </figure>
+  <p>다른 행과 열의 합은 문제에 주어졌다. 하지만 W로 몇 톤이 들어올지는 계획을 세워야 정해진다. 아는 것은 들어온 양과 나간 양이 같다는 것뿐이다.</p>
+  <p class="verdict"><b>막힌 곳.</b> 수송 계획의 등식은 모두 '합 = 주어진 수'였다. 계획표를 그대로 늘리면 W의 합에 적을 주어진 수가 없다.</p>
+</div>
+
+<p>창고를 적지 않고 운임만 고칠 수는 없을까? Q→W→A로 1톤을 보내면 $2+3=5$, Q→W→B로 보내면 $2+4=6$이 든다. Q→A의 7과 Q→B의 9보다 싸다. 그래서 원래 계획표에서 두 칸의 운임을 5와 6으로 바꾸면 될 것 같다. 그런데 Q→W로는 모두 20톤까지만 보낼 수 있다. A로 갈 물건과 B로 갈 물건이 이 20톤을 나누어 쓰는데, 고친 계획표에는 이 조건이 없다.</p>
+
+<p class="question">창고를 거치고 길마다 한도가 있는 배송도 수송 문제처럼 한 가지 식으로 적을 수 있나?</p>
+
+<h2 id="transportation">수송 계획의 등식은 두 종류였다</h2>
+
+<p>창고의 등식을 찾기 전에, 창고가 없던 수송 계획의 등식을 다시 보자. 공장 P와 도시 A의 등식은 다음과 같았다.</p>
+
+$$\begin{aligned}
+x_{PA}+x_{PB}+x_{PC}&amp;=50\\
+x_{PA}+x_{QA}&amp;=30
+\end{aligned}$$
+
+<p>첫 식은 P에서 <em>나가는</em> 양의 합이고, 둘째 식은 A로 <em>들어오는</em> 양의 합이다. 공장의 등식은 모두 첫째 꼴이고, 도시의 등식은 모두 둘째 꼴이다.</p>
+
+<p>공장과 도시가 많아지면 덧셈을 짧게 써야 한다. 물건을 보내는 곳을 공급지, 받는 곳을 수요지라고 하자. 공급지 하나를 $i$, 수요지 하나를 $j$로 나타내고, $i$에서 $j$로 보내는 양을 $x_{ij}$로 쓴다. '엑스 아이 제이'라고 읽는다. $i$가 P이고 $j$가 A이면 $x_{ij}$는 $x_{PA}$다.</p>
+
+<p>P에서 나가는 양의 합은 <a href="041-sequences.html#sigma">합의 기호 $\sum$</a>로 줄여 쓴다.</p>
+
+$$\sum_{j}x_{Pj}=x_{PA}+x_{PB}+x_{PC}$$
+
+<p>'시그마 제이, 엑스 피 제이'라고 읽는다. $\sum$ 아래에 $j$만 적으면 모든 수요지 $j$에 대하여 더한다는 뜻이다.</p>
+
+<p>공급지 $i$가 보낼 양을 $s_i$, 수요지 $j$가 받을 양을 $d_j$로 쓴다. $s$는 공급을 뜻하는 supply, $d$는 수요를 뜻하는 demand의 첫 글자다. 앞의 두 등식은 다음과 같은 꼴이 된다.</p>
+
+$$\sum_jx_{ij}=s_i,\qquad \sum_ix_{ij}=d_j$$
+
+<p>$i$에서 $j$로 1톤을 보내는 운임을 $c_{ij}$라고 하면 이 길의 비용은 $c_{ij}x_{ij}$다. 전체 비용은 모든 $i$와 $j$의 짝에서 이 값을 더한 것이므로 $\sum$를 두 번 쓴다.</p>
+
+<div class="box definition" id="def-transportation">
+  <p class="box-label">정의 · transportation problem</p>
+  <p>공급지 $i$의 공급량 $s_i\ge0$, 수요지 $j$의 수요량 $d_j\ge0$, 한 단위를 보내는 비용 $c_{ij}$가 주어졌을 때, 다음 문제를 <b>transportation problem</b>(수송 문제)이라고 한다.</p>
+  $$\begin{aligned}
+  &amp;\text{minimize}\\
+  &amp;\quad\sum_i\sum_jc_{ij}x_{ij}\\
+  &amp;\text{subject to}\\
+  &amp;\quad\sum_jx_{ij}=s_i\quad(\text{모든 }i)\\
+  &amp;\quad\sum_ix_{ij}=d_j\quad(\text{모든 }j)\\
+  &amp;\quad x_{ij}\ge0\quad(\text{모든 }i,\,j)
+  \end{aligned}$$
+  <p>보낼 수 없는 길이 있으면 그 변수를 빼거나 0으로 정한다.</p>
+</div>
+
+<p>창고는 받기도 하고 보내기도 한다. 그래서 나가는 양만 더한 등식으로도, 들어오는 양만 더한 등식으로도 나타낼 수 없다. 두 양을 한 등식에 함께 적어 보자.</p>
+
+<h2 id="balance">나가는 양에서 들어오는 양을 뺀다</h2>
+
+<p>창고 W로 들어온 물건은 모두 나간다. Q→W로 들어온 양이 W→A와 W→B로 나간 양의 합과 같다는 뜻이다.</p>
+
+$$x_{QW}=x_{WA}+x_{WB}$$
+
+<p>$x_{QW}$를 이항하면 우변이 수가 된다.</p>
+
+$$(x_{WA}+x_{WB})-x_{QW}=0$$
+
+<p>좌변은 나가는 양에서 들어오는 양을 뺀 값이다. 이 값을 공장과 도시에서도 구해 보자. <a href="#fig-three-places">다음 계획</a>은 이 계산을 해 보려고 정한 예이고, 가장 싼 계획은 아니다.</p>
+
+<figure id="fig-three-places">
+  <svg class="plot" viewBox="0 0 360 304" width="440" height="372" role="img" aria-labelledby="fig-three-places-title">
+  <title id="fig-three-places-title">계획 하나의 양. P→A 20, P→B 20, P→C 10, Q→A 5, Q→B 5, Q→C 20, Q→W 10, W→A 5, W→B 5톤이다. P, W, A의 테두리가 굵다.</title>
+  <defs><marker id="fig-three-places-accent" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--accent)"/></marker><marker id="fig-three-places-warm" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--warm)"/></marker><marker id="fig-three-places-curve" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink)"/></marker></defs>
+  <line x1="51.6" y1="140.5" x2="193.1" y2="47.7" class="line accent" style="stroke-width:1.8" marker-end="url(#fig-three-places-accent)"/>
+  <line x1="51.6" y1="163.5" x2="193.1" y2="256.3" class="line accent" style="stroke-width:1.8" marker-end="url(#fig-three-places-accent)"/>
+  <line x1="55" y1="152" x2="99" y2="152" class="line accent" style="stroke-width:1.8" marker-end="url(#fig-three-places-accent)"/>
+  <line x1="214" y1="131" x2="214" y2="59" class="line warm" style="stroke-width:1.8" marker-end="url(#fig-three-places-warm)"/>
+  <line x1="214" y1="173" x2="214" y2="245" class="line warm" style="stroke-width:1.8" marker-end="url(#fig-three-places-warm)"/>
+  <line x1="193" y1="152" x2="149" y2="152" class="line warm" style="stroke-width:1.8" marker-end="url(#fig-three-places-warm)"/>
+  <line x1="235" y1="152" x2="301" y2="152" class="line warm" style="stroke-width:1.8" marker-end="url(#fig-three-places-warm)"/>
+  <line x1="311.5" y1="136.8" x2="231.2" y2="52.1" class="line curve" style="stroke-width:1.8" marker-end="url(#fig-three-places-curve)"/>
+  <line x1="311.5" y1="167.2" x2="231.2" y2="251.9" class="line curve" style="stroke-width:1.8" marker-end="url(#fig-three-places-curve)"/>
+  <rect x="16" y="136" width="36" height="32" rx="3" class="area fill-accent" style="stroke-width:3;stroke:var(--ink);stroke-opacity:1"/>
+  <text x="34" y="157" class="label" text-anchor="middle" style="font-size:16px">P</text>
+  <circle cx="124" cy="152" r="17" class="line muted" style="fill:var(--paper)"/>
+  <text x="124" y="157" class="label" text-anchor="middle" style="font-size:16px">C</text>
+  <rect x="196" y="136" width="36" height="32" rx="3" class="area fill-warm" style=""/>
+  <text x="214" y="157" class="label" text-anchor="middle" style="font-size:16px">Q</text>
+  <rect x="308" y="136" width="36" height="32" rx="3" class="line curve" style="fill:var(--paper);stroke-width:3"/>
+  <text x="326" y="157" class="label" text-anchor="middle" style="font-size:16px">W</text>
+  <circle cx="214" cy="34" r="17" class="line muted" style="fill:var(--paper);stroke-width:3;stroke:var(--ink);stroke-opacity:1"/>
+  <text x="214" y="39" class="label" text-anchor="middle" style="font-size:16px">A</text>
+  <circle cx="214" cy="270" r="17" class="line muted" style="fill:var(--paper)"/>
+  <text x="214" y="275" class="label" text-anchor="middle" style="font-size:16px">B</text>
+  <text x="124" y="98" class="label accent" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">20</text>
+  <text x="124" y="216" class="label accent" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">20</text>
+  <text x="79" y="144" class="label accent" text-anchor="middle" style="font-size:14px">10</text>
+  <text x="214" y="98" class="label warm" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">5</text>
+  <text x="214" y="216" class="label warm" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">5</text>
+  <text x="169" y="144" class="label warm" text-anchor="middle" style="font-size:14px">20</text>
+  <text x="270" y="144" class="label warm" text-anchor="middle" style="font-size:14px">10</text>
+  <text x="270" y="98" class="label" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">5</text>
+  <text x="270" y="216" class="label" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">5</text>
+  </svg>
+  <div class="table-wrap">
+  <table id="three-table">
+    <thead><tr><th scope="col">지점</th><th scope="col">나가는 양</th><th scope="col">들어오는 양</th><th scope="col">차</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">창고 W</th><td>5+5=10</td><td>10</td><td>0</td></tr>
+      <tr><th scope="row">공장 P</th><td>20+20+10=50</td><td>0</td><td>50</td></tr>
+      <tr><th scope="row">도시 A</th><td>0</td><td>20+5+5=30</td><td>−30</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <figcaption><b>창고, 공장, 도시에서 같은 계산을 한다.</b> 길에 적힌 수는 보내는 양(톤)이다. 표의 차는 나가는 양에서 들어오는 양을 뺀 값이다.</figcaption>
+</figure>
+
+<p>공장 P의 차는 공급량 50이다. 도시 A의 차는 −30이고, 30톤을 받는다는 뜻이다. 창고 W로 들어오는 양의 합과 W에서 나가는 양의 합은 주어지지 않았지만, 두 합의 차는 언제나 0이어야 한다. 도시의 수요량에 −를 붙이면 세 지점의 등식이 모두 한 꼴이 된다.</p>
+
+<div class="box key" id="key-balance">
+  <p class="box-label">핵심 생각</p>
+  <p>(나가는 양) − (들어오는 양) = (지점마다 주어진 수)</p>
+  <p>공장에 주어진 수는 공급량이고 창고에 주어진 수는 0이다. 도시에 주어진 수는 수요량에 −를 붙인 수다.</p>
+</div>
+
+<p>도시 A의 등식 $x_{PA}+x_{QA}+x_{WA}=30$도 양변에 $-1$을 곱하면 이 꼴이 된다. A에서는 나가는 길이 없으므로 나가는 양이 0이다.</p>
+
+$$0-(x_{PA}+x_{QA}+x_{WA})=-30$$
+
+<p><a href="685-production-planning-models.html#balance">multiperiod planning model</a> 장에서는 수요로 내보낸 양도 나간 양으로 세어서, 들어온 양과 나간 양이 같았다. 이 장에서는 길로 오간 양만 센다. 그래서 도시의 차가 0이 아니라 −30이다.</p>
+
+<p>이제 계획을 바꾸어 보자. <a href="#fig-balance">다음 그림</a>은 앞의 계획에서 시작한다. 막대를 움직이기 전에 짐작해 보자. W→B의 양만 5톤 늘리면 여섯 지점 가운데 어디의 차가 바뀔까?</p>
+
+<figure class="interactive" id="fig-balance">
+  <div class="plot-host">
+  <svg class="plot" viewBox="0 0 360 304" width="440" height="372" role="img" aria-labelledby="fig-balance-title">
+  <title id="fig-balance-title">배송망의 길마다 보내는 양. 막대로 W→B, Q→W, Q→B의 양을 바꾼다. 지점마다의 차는 그림 아래의 표에 있다.</title>
+  <defs><marker id="fig-balance-accent" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--accent)"/></marker><marker id="fig-balance-warm" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--warm)"/></marker><marker id="fig-balance-curve" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink)"/></marker></defs>
+  <line x1="51.6" y1="140.5" x2="193.1" y2="47.7" class="line accent" style="stroke-width:1.4" marker-end="url(#fig-balance-accent)"/>
+  <line x1="51.6" y1="163.5" x2="193.1" y2="256.3" class="line accent" style="stroke-width:1.4" marker-end="url(#fig-balance-accent)"/>
+  <line x1="55" y1="152" x2="99" y2="152" class="line accent" style="stroke-width:1.4" marker-end="url(#fig-balance-accent)"/>
+  <line x1="214" y1="131" x2="214" y2="59" class="line warm" style="stroke-width:1.4" marker-end="url(#fig-balance-warm)"/>
+  <line x1="214" y1="173" x2="214" y2="245" class="line warm" style="stroke-width:3" marker-end="url(#fig-balance-warm)"/>
+  <line x1="193" y1="152" x2="149" y2="152" class="line warm" style="stroke-width:1.4" marker-end="url(#fig-balance-warm)"/>
+  <line x1="235" y1="152" x2="301" y2="152" class="line warm" style="stroke-width:3" marker-end="url(#fig-balance-warm)"/>
+  <line x1="311.5" y1="136.8" x2="231.2" y2="52.1" class="line curve" style="stroke-width:1.4" marker-end="url(#fig-balance-curve)"/>
+  <line x1="311.5" y1="167.2" x2="231.2" y2="251.9" class="line curve" style="stroke-width:3" marker-end="url(#fig-balance-curve)"/>
+  <rect x="16" y="136" width="36" height="32" rx="3" class="area fill-accent" style=""/>
+  <text x="34" y="157" class="label" text-anchor="middle" style="font-size:16px">P</text>
+  <circle cx="124" cy="152" r="17" class="line muted" style="fill:var(--paper)"/>
+  <text x="124" y="157" class="label" text-anchor="middle" style="font-size:16px">C</text>
+  <rect x="196" y="136" width="36" height="32" rx="3" class="area fill-warm" style=""/>
+  <text x="214" y="157" class="label" text-anchor="middle" style="font-size:16px">Q</text>
+  <rect x="308" y="136" width="36" height="32" rx="3" class="line curve" style="fill:var(--paper);stroke-width:1.6"/>
+  <text x="326" y="157" class="label" text-anchor="middle" style="font-size:16px">W</text>
+  <circle cx="214" cy="34" r="17" class="line muted" style="fill:var(--paper)"/>
+  <text x="214" y="39" class="label" text-anchor="middle" style="font-size:16px">A</text>
+  <circle cx="214" cy="270" r="17" class="line muted" style="fill:var(--paper)"/>
+  <text x="214" y="275" class="label" text-anchor="middle" style="font-size:16px">B</text>
+  <text x="124" y="98" class="label accent" text-anchor="middle" id="amount-PA" style="font-size:14px;paint-order:stroke;stroke:var(--paper);stroke-width:7px;stroke-linejoin:round">20</text>
+  <text x="124" y="216" class="label accent" text-anchor="middle" id="amount-PB" style="font-size:14px;paint-order:stroke;stroke:var(--paper);stroke-width:7px;stroke-linejoin:round">20</text>
+  <text x="79" y="144" class="label accent" text-anchor="middle" id="amount-PC" style="font-size:14px">10</text>
+  <text x="214" y="98" class="label warm" text-anchor="middle" id="amount-QA" style="font-size:14px;paint-order:stroke;stroke:var(--paper);stroke-width:7px;stroke-linejoin:round">5</text>
+  <text x="214" y="216" class="label warm" text-anchor="middle" id="amount-QB" style="font-size:14px;paint-order:stroke;stroke:var(--paper);stroke-width:7px;stroke-linejoin:round">5</text>
+  <text x="169" y="144" class="label warm" text-anchor="middle" id="amount-QC" style="font-size:14px">20</text>
+  <text x="270" y="144" class="label warm" text-anchor="middle" id="amount-QW" style="font-size:14px">10</text>
+  <text x="270" y="98" class="label" text-anchor="middle" id="amount-WA" style="font-size:14px;paint-order:stroke;stroke:var(--paper);stroke-width:7px;stroke-linejoin:round">5</text>
+  <text x="270" y="216" class="label" text-anchor="middle" id="amount-WB" style="font-size:14px;paint-order:stroke;stroke:var(--paper);stroke-width:7px;stroke-linejoin:round">5</text>
+  </svg>
+  </div>
+  <table id="balance-table" aria-label="지점마다 나가는 양에서 들어오는 양을 뺀 차(톤)">
+    <thead><tr><th scope="col">지점</th><th scope="col">P</th><th scope="col">Q</th><th scope="col">W</th><th scope="col">A</th><th scope="col">B</th><th scope="col">C</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">차</th><td id="diff-P">50</td><td id="diff-Q">40</td><td id="diff-W">0</td><td id="diff-A">−30</td><td id="diff-B">−30</td><td id="diff-C">−30</td></tr>
+      <tr><th scope="row">주어진 수</th><td>50</td><td>40</td><td>0</td><td>−30</td><td>−30</td><td>−30</td></tr>
+    </tbody>
+  </table>
+  <div class="readout" aria-live="polite"><div id="balance-note">여섯 지점의 차가 모두 주어진 수와 같다.</div></div>
+  <div class="controls">
+    <div class="control"><label for="balance-WB">W→B의 양 = <b id="balance-WB-value">5</b>톤</label><input type="range" id="balance-WB" min="0" max="20" step="5" value="5" aria-valuetext="5톤"></div>
+    <div class="control"><label for="balance-QW">Q→W의 양 = <b id="balance-QW-value">10</b>톤</label><input type="range" id="balance-QW" min="0" max="20" step="5" value="10" aria-valuetext="10톤"></div>
+    <div class="control"><label for="balance-QB">Q→B의 양 = <b id="balance-QB-value">5</b>톤</label><input type="range" id="balance-QB" min="0" max="20" step="5" value="5" aria-valuetext="5톤"></div>
+  </div>
+  <figcaption><b>세 길의 양과 여섯 지점의 차.</b> 굵은 세 길의 양을 막대로 바꾼다. 차가 주어진 수와 다른 지점은 다른 색으로 표시한다.</figcaption>
+</figure>
+
+<p>W와 B의 차만 바뀐다. W에서는 나가는 양이 5 늘어 차가 5가 되고, B에서는 들어오는 양이 5 늘어 차가 −35가 된다. 이 상태에서 Q→W를 5톤 늘리고 Q→B를 5톤 줄이면 여섯 지점이 다시 모두 맞는다. B로 가던 5톤이 Q→B 대신 Q→W→B로 간 것이다.</p>
+
+<h2 id="model">지점마다 등식 하나, 길마다 한도 하나</h2>
+
+<p>배송망이 커지면 등식을 하나하나 적기 어렵다. 어떤 배송망에나 쓸 수 있게 기호를 정하자.</p>
+
+<p>공장, 창고, 도시는 <a href="044-graph-theory.html#directed">유향그래프</a>의 꼭짓점이고 길은 화살표다. 이 장에서는 꼭짓점을 <b>node</b>, 화살표를 <b>arc</b>라고 한다. node를 모두 모은 집합은 $V$, arc를 모두 모은 집합은 $E$로 쓴다. 처음 배송망에서 $V$의 원소는 여섯, $E$의 원소는 아홉이다. 한 node에서 나가 같은 node로 들어가는 arc는 없다고 하자.</p>
+
+<p>node 하나를 $v$라고 하자. <a href="#key-balance">핵심 생각</a>에서 '지점마다 주어진 수'라고 한 것을 $v$의 <b>net supply</b>(순공급)라고 한다. $b_v$로 쓰고 '비 브이'라고 읽는다. 공급량과 수요량은 0 이상이지만 net supply에는 부호가 있다. 공급지의 net supply는 공급량이고, 수요지의 net supply는 수요량에 −를 붙인 수다. 창고처럼 $b_v=0$인 node는 받은 물건을 그대로 내보내는 중간 지점이다.</p>
+
+<p>arc 하나를 $e$라고 하자. $e$로 보내는 양을 $x_e$로 쓴다. 양은 나누어 보낼 수 있으므로 $x_e$는 정수가 아니어도 되는 실수다. $e$로 한 단위를 보내는 비용은 $c_e$, $e$의 한도는 $u_e$로 쓴다. 한도가 없으면 $u_e=\infty$로 쓴다.</p>
+
+<p><a href="045-network-optimization.html#flow">연결망 위의 최적화</a> 장에서는 한도를 용량이라 하고 $c(e)$로 썼다. 이 장의 $c_e$는 용량이 아니라 비용이다.</p>
+
+<figure id="fig-model">
+  <svg class="plot" viewBox="0 0 360 304" width="440" height="372" role="img" aria-labelledby="fig-model-title">
+  <title id="fig-model-title">배송망의 node마다 net supply를, arc마다 운임과 한도를 적었다. net supply는 P 50, Q 40, W 0, A, B, C −30이다. P→B는 4와 25, Q→W는 2와 20이고 나머지 arc의 한도는 무한대다.</title>
+  <defs><marker id="fig-model-accent" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--accent)"/></marker><marker id="fig-model-warm" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--warm)"/></marker><marker id="fig-model-curve" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink)"/></marker></defs>
+  <line x1="51.6" y1="140.5" x2="193.1" y2="47.7" class="line accent" style="stroke-width:1.8" marker-end="url(#fig-model-accent)"/>
+  <line x1="51.6" y1="163.5" x2="193.1" y2="256.3" class="line accent" style="stroke-width:1.8" marker-end="url(#fig-model-accent)"/>
+  <line x1="55" y1="152" x2="99" y2="152" class="line accent" style="stroke-width:1.8" marker-end="url(#fig-model-accent)"/>
+  <line x1="214" y1="131" x2="214" y2="59" class="line warm" style="stroke-width:1.8" marker-end="url(#fig-model-warm)"/>
+  <line x1="214" y1="173" x2="214" y2="245" class="line warm" style="stroke-width:1.8" marker-end="url(#fig-model-warm)"/>
+  <line x1="193" y1="152" x2="149" y2="152" class="line warm" style="stroke-width:1.8" marker-end="url(#fig-model-warm)"/>
+  <line x1="235" y1="152" x2="301" y2="152" class="line warm" style="stroke-width:1.8" marker-end="url(#fig-model-warm)"/>
+  <line x1="311.5" y1="136.8" x2="231.2" y2="52.1" class="line curve" style="stroke-width:1.8" marker-end="url(#fig-model-curve)"/>
+  <line x1="311.5" y1="167.2" x2="231.2" y2="251.9" class="line curve" style="stroke-width:1.8" marker-end="url(#fig-model-curve)"/>
+  <rect x="16" y="136" width="36" height="32" rx="3" class="area fill-accent" style=""/>
+  <text x="34" y="157" class="label" text-anchor="middle" style="font-size:16px">P</text>
+  <text x="34" y="186" class="label" text-anchor="middle" style="font-size:14px">50</text>
+  <circle cx="124" cy="152" r="17" class="line muted" style="fill:var(--paper)"/>
+  <text x="124" y="157" class="label" text-anchor="middle" style="font-size:16px">C</text>
+  <text x="124" y="186" class="label" text-anchor="middle" style="font-size:14px">−30</text>
+  <rect x="196" y="136" width="36" height="32" rx="3" class="area fill-warm" style=""/>
+  <text x="214" y="157" class="label" text-anchor="middle" style="font-size:16px">Q</text>
+  <text x="204" y="188" class="label" text-anchor="end" style="font-size:14px">40</text>
+  <rect x="308" y="136" width="36" height="32" rx="3" class="line curve" style="fill:var(--paper);stroke-width:1.6"/>
+  <text x="326" y="157" class="label" text-anchor="middle" style="font-size:16px">W</text>
+  <text x="326" y="186" class="label" text-anchor="middle" style="font-size:14px">0</text>
+  <circle cx="214" cy="34" r="17" class="line muted" style="fill:var(--paper)"/>
+  <text x="214" y="39" class="label" text-anchor="middle" style="font-size:16px">A</text>
+  <text x="238" y="39" class="label" text-anchor="start" style="font-size:14px">−30</text>
+  <circle cx="214" cy="270" r="17" class="line muted" style="fill:var(--paper)"/>
+  <text x="214" y="275" class="label" text-anchor="middle" style="font-size:16px">B</text>
+  <text x="238" y="276" class="label" text-anchor="start" style="font-size:14px">−30</text>
+  <text x="124" y="98" class="label accent" text-anchor="middle" style="font-size:13.5px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">5 / ∞</text>
+  <text x="124" y="216" class="label accent" text-anchor="middle" style="font-size:13.5px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">4 / 25</text>
+  <text x="79" y="144" class="label accent" text-anchor="middle" style="font-size:13.5px">2 / ∞</text>
+  <text x="214" y="98" class="label warm" text-anchor="middle" style="font-size:13.5px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">7 / ∞</text>
+  <text x="214" y="216" class="label warm" text-anchor="middle" style="font-size:13.5px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">9 / ∞</text>
+  <text x="169" y="144" class="label warm" text-anchor="middle" style="font-size:13.5px">3 / ∞</text>
+  <text x="270" y="144" class="label warm" text-anchor="middle" style="font-size:13.5px">2 / 20</text>
+  <text x="270" y="98" class="label" text-anchor="middle" style="font-size:13.5px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">3 / ∞</text>
+  <text x="270" y="216" class="label" text-anchor="middle" style="font-size:13.5px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">4 / ∞</text>
+  </svg>
+  <figcaption><b>문제에 주어진 수를 모두 적은 배송망.</b> node 옆의 수는 $b_v$, arc의 두 수는 $c_e$와 $u_e$(운임 / 한도)다.</figcaption>
+</figure>
+
+<div class="table-wrap" id="table-symbols">
+<table class="explain">
+  <thead><tr><th scope="col">기호</th><th scope="col">뜻</th><th scope="col">처음 배송망의 예</th></tr></thead>
+  <tbody>
+    <tr><td>$b_v$</td><td>node $v$의 net supply</td><td>P는 50, W는 0, A는 −30</td></tr>
+    <tr><td>$x_e$</td><td>arc $e$로 보내는 양</td><td>Q→W에서 $x_{QW}$</td></tr>
+    <tr><td>$c_e$</td><td>arc $e$로 한 단위를 보내는 비용</td><td>Q→W에서 2</td></tr>
+    <tr><td>$u_e$</td><td>arc $e$의 한도</td><td>Q→W에서 20</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>이제 node마다의 등식을 쓰자. W에서 나가는 arc는 WA와 WB다. $v$에서 나가는 arc의 집합을 $\delta^+(v)$로 쓰고 '델타 플러스 브이'라고 읽는다. 그러면 $\delta^+(W)=\{WA,\,WB\}$이고, W에서 나가는 양은 다음과 같다.</p>
+
+$$\sum_{e\in\delta^+(W)}x_e=x_{WA}+x_{WB}$$
+
+<p>$v$로 들어오는 arc의 집합은 $\delta^-(v)$로 쓰고 '델타 마이너스 브이'라고 읽는다. ${\delta^-(W)=\{QW\}}$이다. 두 기호의 $+$와 $-$는 나가는 arc인지 들어오는 arc인지를 나타내는 표시다.</p>
+
+<p>'나가는 양에서 들어오는 양을 뺀 값이 net supply와 같다'는 등식을 <b>flow balance constraint</b>(흐름 균형)라고 하고, 줄여서 flow balance라고 한다. 배송 문제에서는 모든 node의 flow balance를 만족하고 모든 arc의 한도를 지키는 계획 가운데 비용이 가장 작은 것을 찾는다.</p>
+
+<div class="box definition" id="def-min-cost-flow">
+  <p class="box-label">정의 · minimum-cost flow problem</p>
+  <p>유향그래프 $G=(V,E)$의 node마다 net supply $b_v$가, arc마다 한 단위의 비용 $c_e$와 한도 $u_e\ge0$이 주어졌을 때, 다음 문제를 <b>minimum-cost flow problem</b>(최소 비용 흐름 문제)이라고 한다. $u_e$는 $\infty$여도 된다.</p>
+  $$\begin{aligned}
+  &amp;\text{minimize}\\
+  &amp;\quad\sum_{e\in E}c_ex_e\\
+  &amp;\text{subject to}\\
+  &amp;\quad\sum_{e\in\delta^+(v)}x_e-\sum_{e\in\delta^-(v)}x_e=b_v\\
+  &amp;\hspace{7em}(\text{모든 }v\in V)\\
+  &amp;\quad0\le x_e\le u_e\quad(\text{모든 }e\in E)
+  \end{aligned}$$
+  <p>첫 조건은 node마다 '나가는 양에서 들어오는 양을 뺀 값이 net supply와 같다'는 뜻이고, 둘째 조건은 arc마다 '보내는 양이 0 이상이고 한도 이하다'라는 뜻이다.</p>
+</div>
+
+<p>처음 배송망에서 flow balance를 모두 풀어 쓰면 여섯 줄이다. 도시의 등식은 나가는 양이 없어서 모두 $-$로 시작한다.</p>
+
+<div id="six-equations">
+$$\begin{aligned}
+\text{P:}\quad&amp;x_{PA}+x_{PB}+x_{PC}=50\\
+\text{Q:}\quad&amp;x_{QA}+x_{QB}+x_{QC}+x_{QW}=40\\
+\text{W:}\quad&amp;x_{WA}+x_{WB}-x_{QW}=0\\
+\text{A:}\quad&amp;{-}x_{PA}-x_{QA}-x_{WA}=-30\\
+\text{B:}\quad&amp;{-}x_{PB}-x_{QB}-x_{WB}=-30\\
+\text{C:}\quad&amp;{-}x_{PC}-x_{QC}=-30
+\end{aligned}$$
+</div>
+
+<p>한도는 $x_{PB}\le25$와 $x_{QW}\le20$이고, 아홉 양은 모두 0 이상이다. 작은 배송망에서 같은 식을 직접 세워 보자.</p>
+
+<figure id="fig-transshipment">
+<svg class="plot" viewBox="0 0 340 178" width="416" height="218" role="img" aria-label="S의 공급은 3, H는 중간 창고, T의 수요는 3이다. 상자 하나를 보내는 비용과 한도는 S→H가 1과 2, H→T가 1과 3, S→T가 5와 3이다.">
+    <defs><marker id="relay-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--accent)"/></marker><marker id="relay-direct" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink)"/></marker></defs>
+    <path class="line accent" d="M55 116L155 56" marker-end="url(#relay-arrow)"/>
+    <path class="line accent" d="M185 56L285 116" marker-end="url(#relay-arrow)"/>
+    <path class="line curve" d="M57 125H283" marker-end="url(#relay-direct)"/>
+    <g fill="var(--paper)" stroke="var(--muted)" stroke-width="1.6"><circle cx="40" cy="125" r="17"/><circle cx="170" cy="47" r="17"/><circle cx="300" cy="125" r="17"/></g>
+    <g class="label" text-anchor="middle" style="font-size:15px">
+      <text x="40" y="130">S</text><text x="170" y="52">H</text><text x="300" y="130">T</text>
+      <text x="40" y="159">공급 3</text><text x="170" y="20">중간 지점</text><text x="300" y="159">수요 3</text>
+      <text class="label accent" x="87" y="68">1 / 2</text><text class="label accent" x="253" y="68">1 / 3</text><text x="170" y="114">5 / 3</text>
+    </g>
+  </svg>
+  <figcaption><b>출발지 S, 중간 창고 H, 도착지 T.</b> S에 상자 3개가 있고 T는 3개를 받는다. arc의 두 수는 상자 하나를 보내는 비용(달러)과 한도다.</figcaption>
+</figure>
+
+<div class="box try" id="try-transshipment">
+  <p class="box-label">직접 해 보기</p>
+  <p><a href="#fig-transshipment">작은 배송망</a>에서 H를 거쳐 보내는 양을 $q$라고 하자. S→T로 바로 보내는 양과 총비용을 $q$의 식으로 나타내 보자. 한도를 모두 지키면서 비용을 가장 작게 하는 $q$는 얼마인가?</p>
+  <details><summary>풀이 보기</summary>
+    <p>H의 net supply는 0이므로 들어온 양이 모두 나간다. 그래서 $x_{SH}=x_{HT}=q$다. S의 net supply가 3이므로 $x_{ST}=3-q$다. 한도는 $0\le q\le2$, $0\le q\le3$, ${0\le3-q\le3}$이고, 모두 만족하는 범위는 $0\le q\le2$다.</p>
+    <p>비용은 $q+q+5(3-q)=15-3q$다. $q$가 클수록 비용이 작으므로 $q=2$일 때 가장 작다. SH로 2개, HT로 2개, ST로 1개를 보내고 비용은 9달러다.</p>
+  </details>
+</div>
+
+<h2 id="cheapest">창고가 있으면 360만 원까지 줄어든다</h2>
+
+<p>처음 배송망에서 가장 싼 계획을 찾자. 변수가 아홉이므로, <a href="684-optimization-modeling.html#two-numbers">mathematical programming model</a> 장에서처럼 등식을 써서 몇 개만 남긴다. 한도가 있는 P→B와 Q→W의 양을 남기면 한도를 그대로 쓸 수 있다. 여기에 운임이 비싸서 되도록 쓰지 않을 Q→A와 Q→B의 양을 함께 남긴다. 나머지 다섯 양은 <a href="#six-equations">flow balance</a>에서 차례로 정해진다.</p>
+
+<div class="table-wrap" id="table-remaining">
+<table>
+  <thead><tr><th scope="col">등식</th><th scope="col">정해지는 양</th></tr></thead>
+  <tbody>
+    <tr><td>B</td><td>$x_{WB}=30-x_{PB}-x_{QB}$</td></tr>
+    <tr><td>W</td><td>$x_{WA}=x_{QW}-x_{WB}$</td></tr>
+    <tr><td>A</td><td>$x_{PA}=30-x_{QA}-x_{WA}$</td></tr>
+    <tr><td>P</td><td>$x_{PC}=50-x_{PA}-x_{PB}$</td></tr>
+    <tr><td>Q</td><td>$x_{QC}=40-x_{QA}-x_{QB}-x_{QW}$</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>위에서부터 차례로 대입하면 다섯 양이 모두 $x_{PB}$, $x_{QW}$, $x_{QA}$, $x_{QB}$의 식이 된다. 첫째 줄과 다섯째 줄은 이미 그런 식이고, 가운데 세 줄은 다음과 같이 된다.</p>
+
+$$\begin{aligned}
+x_{WA}&amp;=x_{PB}+x_{QW}+x_{QB}-30\\
+x_{PA}&amp;=60-x_{PB}-x_{QW}\\
+&amp;\quad-x_{QA}-x_{QB}\\
+x_{PC}&amp;=x_{QW}+x_{QA}+x_{QB}-10
+\end{aligned}$$
+
+<p>아홉 양에 운임을 곱해 더하고 정리하면 비용은 다음과 같다.</p>
+
+$$430-2x_{PB}-x_{QW}+x_{QA}+2x_{QB}$$
+
+<p>빼는 항은 크게, 더하는 항은 작게 해야 비용이 작다. 한도에서 $x_{PB}\le25$이고 $x_{QW}\le20$이다. 또 $x_{QA}\ge0$이고 $x_{QB}\ge0$이다. 따라서 비용은 다음 값 이상이다.</p>
+
+$$430-2\cdot25-20+0+0=360$$
+
+<p>360이 되려면 네 양이 25, 20, 0, 0이어야 한다. 표에 대입하면 나머지는 W→B 5톤, W→A 15톤, P→A 15톤, P→C 10톤, Q→C 20톤이다. 모두 0 이상이므로 실제로 쓸 수 있는 계획이고, 비용이 360만 원인 계획은 이것 하나뿐이다.</p>
+
+<figure id="fig-plan">
+  <svg class="plot" viewBox="0 0 360 304" width="440" height="372" role="img" aria-labelledby="fig-plan-title">
+  <title id="fig-plan-title">가장 싼 계획. P→A 15, P→B 25, P→C 10, Q→C 20, Q→W 20, W→A 15, W→B 5톤이고 Q→A와 Q→B는 0톤이다. P→B와 Q→W는 한도까지 찼다.</title>
+  <defs><marker id="fig-plan-accent" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--accent)"/></marker><marker id="fig-plan-muted" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--muted)"/></marker><marker id="fig-plan-warm" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--warm)"/></marker><marker id="fig-plan-curve" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink)"/></marker></defs>
+  <line x1="51.6" y1="140.5" x2="193.1" y2="47.7" class="line accent" style="stroke-width:1.8" marker-end="url(#fig-plan-accent)"/>
+  <line x1="51.6" y1="163.5" x2="193.1" y2="256.3" class="line accent" style="stroke-width:3.6" marker-end="url(#fig-plan-accent)"/>
+  <line x1="55" y1="152" x2="99" y2="152" class="line accent" style="stroke-width:1.8" marker-end="url(#fig-plan-accent)"/>
+  <line x1="214" y1="131" x2="214" y2="59" class="line muted" style="stroke-width:1.8;stroke-dasharray:4 5" marker-end="url(#fig-plan-muted)"/>
+  <line x1="214" y1="173" x2="214" y2="245" class="line muted" style="stroke-width:1.8;stroke-dasharray:4 5" marker-end="url(#fig-plan-muted)"/>
+  <line x1="193" y1="152" x2="149" y2="152" class="line warm" style="stroke-width:1.8" marker-end="url(#fig-plan-warm)"/>
+  <line x1="235" y1="152" x2="301" y2="152" class="line warm" style="stroke-width:3.6" marker-end="url(#fig-plan-warm)"/>
+  <line x1="311.5" y1="136.8" x2="231.2" y2="52.1" class="line curve" style="stroke-width:1.8" marker-end="url(#fig-plan-curve)"/>
+  <line x1="311.5" y1="167.2" x2="231.2" y2="251.9" class="line curve" style="stroke-width:1.8" marker-end="url(#fig-plan-curve)"/>
+  <rect x="16" y="136" width="36" height="32" rx="3" class="area fill-accent" style=""/>
+  <text x="34" y="157" class="label" text-anchor="middle" style="font-size:16px">P</text>
+  <circle cx="124" cy="152" r="17" class="line muted" style="fill:var(--paper)"/>
+  <text x="124" y="157" class="label" text-anchor="middle" style="font-size:16px">C</text>
+  <rect x="196" y="136" width="36" height="32" rx="3" class="area fill-warm" style=""/>
+  <text x="214" y="157" class="label" text-anchor="middle" style="font-size:16px">Q</text>
+  <rect x="308" y="136" width="36" height="32" rx="3" class="line curve" style="fill:var(--paper);stroke-width:1.6"/>
+  <text x="326" y="157" class="label" text-anchor="middle" style="font-size:16px">W</text>
+  <circle cx="214" cy="34" r="17" class="line muted" style="fill:var(--paper)"/>
+  <text x="214" y="39" class="label" text-anchor="middle" style="font-size:16px">A</text>
+  <circle cx="214" cy="270" r="17" class="line muted" style="fill:var(--paper)"/>
+  <text x="214" y="275" class="label" text-anchor="middle" style="font-size:16px">B</text>
+  <text x="124" y="98" class="label accent" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">15</text>
+  <text x="124" y="216" class="label accent" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">25</text>
+  <text x="79" y="144" class="label accent" text-anchor="middle" style="font-size:14px">10</text>
+  <text x="214" y="98" class="label muted" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">0</text>
+  <text x="214" y="216" class="label muted" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">0</text>
+  <text x="169" y="144" class="label warm" text-anchor="middle" style="font-size:14px">20</text>
+  <text x="270" y="144" class="label warm" text-anchor="middle" style="font-size:14px">20</text>
+  <text x="270" y="98" class="label" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">15</text>
+  <text x="270" y="216" class="label" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">5</text>
+  </svg>
+  <figcaption><b>가장 싼 계획.</b> 길에 적힌 수는 보내는 양(톤)이다. 굵은 두 길은 한도까지 찼고, 점선인 두 길은 쓰지 않는다.</figcaption>
+</figure>
+
+<p>창고가 없고 P→B의 한도만 있으면 어떨까? <a href="684-optimization-modeling.html#formula-plan">창고가 없는 배송망의 비용</a>은 P→A의 양 $x$와 P→B의 양 $y$로 $520-x-4y$였다. $x+y\le50$이고 이제 $y\le25$이므로 다음과 같다.</p>
+
+$$\begin{aligned}
+x+4y&amp;=(x+y)+3y\\
+&amp;\le50+3\cdot25=125
+\end{aligned}$$
+
+<p>비용은 $520-125=395$ 이상이고, $x=y=25$일 때 395가 된다. 창고를 거치는 길을 쓰면 35만 원이 줄어든다.</p>
+
+<p>그런데 위의 표에는 C의 등식이 없다. 표의 식을 대입해 보면 $x_{PC}+x_{QC}$는 네 양이 얼마이든 30이다. C의 등식은 왜 쓰지 않아도 맞을까?</p>
+
+<h2 id="totals">등식을 모두 더하면 0이 된다</h2>
+
+<p><a href="#fig-balance">W→B의 막대를 움직였을 때</a> W와 B의 차만 바뀌었다. <a href="#six-equations">여섯 등식</a>에서도 $x_{WB}$는 W의 등식에 $+x_{WB}$로 한 번, B의 등식에 $-x_{WB}$로 한 번 나온다. 다른 길의 양도 출발지의 등식에 $+$로, 도착지의 등식에 $-$로 한 번씩 나온다. 그래서 여섯 등식의 좌변을 모두 더하면 0이다.</p>
+
+<p>어떤 배송망에서도 마찬가지다. arc에는 출발하는 node와 도착하는 node가 하나씩 있고, 둘은 서로 다르기 때문이다. 좌변의 합이 0이므로 등식을 모두 만족하는 계획이 있으려면 우변의 합도 0이어야 한다. 처음 배송망에서는 $50+40+0-30-30-30=0$이다.</p>
+
+<p>C의 등식은 다른 다섯 등식에서 나온다. P, Q, W, A, B의 등식을 더하면 C와 이어진 길만 남는다. 좌변은 $x_{PC}+x_{QC}$이고 우변은 $50+40+0-30-30=30$이다. 양변에 $-1$을 곱하면 C의 등식이다. 그래서 따로 쓰지 않아도 맞았다.</p>
+
+<p>공급량의 합과 수요량의 합이 다르면 어떻게 할까? Q에 40톤이 아니라 50톤이 있다고 하자. 공급은 100톤이고 수요는 90톤이어서 모든 등식을 만족하는 계획이 없다. 남는 10톤을 공장에 두어도 된다면, 남은 물건을 받는 가짜 수요지 D를 더한다. D의 수요량은 10톤이고, P→D와 Q→D의 운임은 0이며 한도는 없다.</p>
+
+<figure id="fig-dummy">
+  <svg class="plot" viewBox="0 0 360 366" width="440" height="447" role="img" aria-labelledby="fig-dummy-title">
+  <title id="fig-dummy-title">배송망에 가짜 수요지 D를 더했다. P→D와 Q→D의 운임은 0이다. net supply는 P 50, Q 50, W 0, A, B, C −30, D −10이다.</title>
+  <defs><marker id="fig-dummy-accent" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--accent)"/></marker><marker id="fig-dummy-warm" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--warm)"/></marker><marker id="fig-dummy-curve" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink)"/></marker></defs>
+  <line x1="50.2" y1="168.7" x2="194.7" y2="49.9" class="line accent" style="stroke-width:1.4" marker-end="url(#fig-dummy-accent)"/>
+  <line x1="50.1" y1="195.4" x2="194.8" y2="316" class="line accent" style="stroke-width:1.4" marker-end="url(#fig-dummy-accent)"/>
+  <line x1="53.5" y1="174.2" x2="100.8" y2="155.3" class="line accent" style="stroke-width:1.4" marker-end="url(#fig-dummy-accent)"/>
+  <line x1="214" y1="161" x2="214" y2="59" class="line warm" style="stroke-width:1.4" marker-end="url(#fig-dummy-warm)"/>
+  <line x1="214" y1="203" x2="214" y2="307" class="line warm" style="stroke-width:1.4" marker-end="url(#fig-dummy-warm)"/>
+  <line x1="194.5" y1="174.2" x2="147.2" y2="155.3" class="line warm" style="stroke-width:1.4" marker-end="url(#fig-dummy-warm)"/>
+  <line x1="235" y1="182" x2="301" y2="182" class="line warm" style="stroke-width:1.4" marker-end="url(#fig-dummy-warm)"/>
+  <line x1="313.3" y1="165.3" x2="229.1" y2="53.9" class="line curve" style="stroke-width:1.4" marker-end="url(#fig-dummy-curve)"/>
+  <line x1="313.4" y1="198.8" x2="229" y2="312" class="line curve" style="stroke-width:1.4" marker-end="url(#fig-dummy-curve)"/>
+  <line x1="53.5" y1="189.8" x2="100.8" y2="208.7" class="line accent" style="stroke-width:2.2;stroke-dasharray:4 5" marker-end="url(#fig-dummy-accent)"/>
+  <line x1="194.5" y1="189.8" x2="147.2" y2="208.7" class="line warm" style="stroke-width:2.2;stroke-dasharray:4 5" marker-end="url(#fig-dummy-warm)"/>
+  <rect x="16" y="166" width="36" height="32" rx="3" class="area fill-accent" style=""/>
+  <text x="34" y="187" class="label" text-anchor="middle" style="font-size:16px">P</text>
+  <text x="34" y="216" class="label" text-anchor="middle" style="font-size:14px">50</text>
+  <circle cx="124" cy="146" r="17" class="line muted" style="fill:var(--paper)"/>
+  <text x="124" y="151" class="label" text-anchor="middle" style="font-size:16px">C</text>
+  <rect x="196" y="166" width="36" height="32" rx="3" class="area fill-warm" style=""/>
+  <text x="214" y="187" class="label" text-anchor="middle" style="font-size:16px">Q</text>
+  <text x="204" y="218" class="label" text-anchor="end" style="font-size:14px">50</text>
+  <rect x="308" y="166" width="36" height="32" rx="3" class="line curve" style="fill:var(--paper);stroke-width:1.6"/>
+  <text x="326" y="187" class="label" text-anchor="middle" style="font-size:16px">W</text>
+  <text x="326" y="216" class="label" text-anchor="middle" style="font-size:14px">0</text>
+  <circle cx="214" cy="34" r="17" class="line muted" style="fill:var(--paper)"/>
+  <text x="214" y="39" class="label" text-anchor="middle" style="font-size:16px">A</text>
+  <text x="238" y="39" class="label" text-anchor="start" style="font-size:14px">−30</text>
+  <circle cx="214" cy="332" r="17" class="line muted" style="fill:var(--paper)"/>
+  <text x="214" y="337" class="label" text-anchor="middle" style="font-size:16px">B</text>
+  <text x="238" y="338" class="label" text-anchor="start" style="font-size:14px">−30</text>
+  <circle cx="124" cy="218" r="17" class="line muted" style="fill:var(--paper);stroke-dasharray:4 3"/>
+  <text x="124" y="223" class="label" text-anchor="middle" style="font-size:16px">D</text>
+  <text x="144" y="238" class="label" text-anchor="start" style="font-size:14px">−10</text>
+  <text x="169" y="76" class="label accent" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">5</text>
+  <text x="142" y="277" class="label accent" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">4</text>
+  <text x="79" y="169" class="label accent" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">2</text>
+  <text x="214" y="113" class="label warm" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">7</text>
+  <text x="214" y="262" class="label warm" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">9</text>
+  <text x="169" y="169" class="label warm" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">3</text>
+  <text x="270" y="174" class="label warm" text-anchor="middle" style="font-size:14px">2</text>
+  <text x="270" y="113" class="label" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">3</text>
+  <text x="270" y="262" class="label" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">4</text>
+  <text x="79" y="205" class="label accent" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">0</text>
+  <text x="169" y="205" class="label warm" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">0</text>
+  <text x="146" y="137" class="label" text-anchor="start" style="font-size:14px">−30</text>
+  </svg>
+  <figcaption><b>남는 10톤을 받는 가짜 지점 D.</b> node 옆의 수는 net supply이고 합은 0이다. arc의 수는 운임이다. 점선으로 보낸 양은 실제로는 공장에 남겨 둔 양이다. P→B와 Q→W의 한도는 처음 배송망과 같다.</figcaption>
+</figure>
+
+<div class="box definition" id="def-dummy">
+  <p class="box-label">정의 · dummy node</p>
+  <p>공급량의 합과 수요량의 합이 다를 때, 두 합을 같게 하려고 더하는 가짜 지점을 <b>dummy node</b>라고 한다.</p>
+</div>
+
+<p>비용을 다시 구해 보자. P에서 D로 $x_{PD}$톤을 보내면 Q에서 D로 $10-x_{PD}$톤을 보낸다. 앞에서 남긴 네 양을 그대로 두면 P→C는 $x_{PD}$톤 줄고 Q→C는 $x_{PD}$톤 늘어난다. 운임은 P→C가 2, Q→C가 3이므로 비용은 $x_{PD}$만큼 커진다.</p>
+
+$$\begin{aligned}&amp;430-2x_{PB}-x_{QW}\\&amp;\quad+x_{QA}+2x_{QB}+x_{PD}\end{aligned}$$
+
+<p>따라서 가장 작은 비용은 $x_{PD}=0$일 때의 360이다. 남는 10톤을 모두 Q에 두고 나머지는 <a href="#fig-plan">앞의 계획</a>대로 보내면 된다.</p>
+
+<p>반대로 수요가 10톤 많으면 net supply가 $+10$인 가짜 공급지를 더하고, 모든 도시로 가는 arc를 둔다. 이 지점에서 나간 양은 도시가 받지 못한 양이다. 1톤을 못 받을 때마다 드는 비용이 있으면 그 arc의 운임으로 적는다. 수요를 반드시 채워야 하는 문제라면 이 답은 쓸 수 있는 계획이 아니라, 어느 도시에서 몇 톤이 모자라는지를 나타낸다.</p>
+
+<div class="box theorem" id="formula-totals">
+  <p class="box-label">공식 · net supply의 합</p>
+  <p>minimum-cost flow problem의 flow balance에 대하여 다음이 성립한다.</p>
+  <ul>
+    <li>모든 조건을 만족하는 $x$가 있으면 $\displaystyle\sum_{v\in V}b_v=0$이다.<br>arc마다 $+x_e$와 $-x_e$가 한 번씩 나와서 좌변의 합이 0이기 때문이다.</li>
+    <li>$\displaystyle\sum_{v\in V}b_v=0$이면 어느 등식이든 하나는 나머지 등식에서 나온다.<br>나머지를 모두 더하고 양변에 $-1$을 곱하면 된다.</li>
+  </ul>
+  <p>합이 0이어도 한도 때문에 계획이 없을 수 있다.</p>
+</div>
+
+<h2 id="incidence">길 하나가 행렬의 열 하나가 된다</h2>
+
+<p>길 하나는 두 등식에만 나온다. 이 규칙을 행렬로 나타내면 여섯 등식을 하나로 쓸 수 있다. $x_{WB}$의 계수를 P, Q, W, A, B, C의 등식에서 차례로 적으면 0, 0, 1, 0, −1, 0이다.</p>
+
+<figure id="fig-incidence">
+  <svg class="plot" viewBox="0 0 340 226" width="416" height="277" role="img" aria-labelledby="fig-incidence-title">
+  <title id="fig-incidence-title">W에서 B로 가는 arc. W→B 열의 성분은 P 0, Q 0, W 1, A 0, B −1, C 0이다.</title>
+  <defs><marker id="fig-incidence-ink" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink)"/></marker></defs>
+  <line x1="60" y1="121" x2="60" y2="162" class="line curve" style="stroke-width:3" marker-end="url(#fig-incidence-ink)"/>
+  <rect x="42" y="87" width="36" height="32" rx="3" class="line curve" style="fill:var(--paper);stroke-width:1.6"/>
+  <circle cx="60" cy="187" r="17" class="line muted" style="fill:var(--paper)"/>
+  <text x="60" y="108" class="label" text-anchor="middle" style="font-size:16px">W</text>
+  <text x="60" y="192" class="label" text-anchor="middle" style="font-size:16px">B</text>
+  <text x="262" y="24" class="label" text-anchor="middle" style="font-size:14px">W→B</text>
+  <line x1="82" y1="103" x2="196" y2="105" class="line accent" style="stroke-width:1.4;stroke-dasharray:3 4"/>
+  <line x1="82" y1="184" x2="196" y2="171" class="line warm" style="stroke-width:1.4;stroke-dasharray:3 4"/>
+  <rect x="232" y="34" width="60" height="30" rx="2" class="line muted" style="fill:none;stroke-width:1"/>
+  <text x="214" y="54" class="label" text-anchor="middle" style="font-size:15px">P</text>
+  <text x="262" y="54" class="label muted" text-anchor="middle" style="font-size:15px">0</text>
+  <rect x="232" y="66" width="60" height="30" rx="2" class="line muted" style="fill:none;stroke-width:1"/>
+  <text x="214" y="86" class="label" text-anchor="middle" style="font-size:15px">Q</text>
+  <text x="262" y="86" class="label muted" text-anchor="middle" style="font-size:15px">0</text>
+  <rect x="232" y="98" width="60" height="30" rx="2" class="area fill-accent" style=""/>
+  <text x="214" y="118" class="label" text-anchor="middle" style="font-size:15px">W</text>
+  <text x="262" y="118" class="label" text-anchor="middle" style="font-size:15px">1</text>
+  <rect x="232" y="130" width="60" height="30" rx="2" class="line muted" style="fill:none;stroke-width:1"/>
+  <text x="214" y="150" class="label" text-anchor="middle" style="font-size:15px">A</text>
+  <text x="262" y="150" class="label muted" text-anchor="middle" style="font-size:15px">0</text>
+  <rect x="232" y="162" width="60" height="30" rx="2" class="area fill-warm" style=""/>
+  <text x="214" y="182" class="label" text-anchor="middle" style="font-size:15px">B</text>
+  <text x="262" y="182" class="label" text-anchor="middle" style="font-size:15px">−1</text>
+  <rect x="232" y="194" width="60" height="30" rx="2" class="line muted" style="fill:none;stroke-width:1"/>
+  <text x="214" y="214" class="label" text-anchor="middle" style="font-size:15px">C</text>
+  <text x="262" y="214" class="label muted" text-anchor="middle" style="font-size:15px">0</text>
+  <text x="140" y="94" class="label accent" text-anchor="middle" style="font-size:13px">나가는 양 +</text>
+  <text x="140" y="168" class="label warm" text-anchor="middle" style="font-size:13px">들어오는 양 −</text>
+  </svg>
+  <figcaption><b>W→B의 열에는 1과 −1이 하나씩 있다.</b> W에서는 나가므로 1, B로는 들어오므로 −1이다. 다른 지점의 성분은 0이다.</figcaption>
+</figure>
+
+<p>다른 여덟 길의 계수도 세로로 적어 나란히 놓으면 행이 6개, 열이 9개인 행렬이 된다.</p>
+
+<figure id="fig-matrix">
+  <svg class="plot" viewBox="0 0 360 224" width="440" height="274" role="img" aria-labelledby="fig-matrix-title">
+  <title id="fig-matrix-title">행은 P, Q, W, A, B, C, 열은 PA, PB, PC, QA, QB, QC, QW, WA, WB인 표. 열마다 출발지의 행에 1, 도착지의 행에 −1이 있고 나머지는 0이다.</title>
+  <rect x="321" y="6" width="34" height="212" rx="3" class="area fill-accent"/>
+  <rect x="4" y="94" width="352" height="28" rx="3" class="line curve" style="fill:none;stroke-width:1.4"/>
+  <text x="46" y="23" class="label" text-anchor="middle" style="font-size:13px">PA</text>
+  <text x="82.5" y="23" class="label" text-anchor="middle" style="font-size:13px">PB</text>
+  <text x="119" y="23" class="label" text-anchor="middle" style="font-size:13px">PC</text>
+  <text x="155.5" y="23" class="label" text-anchor="middle" style="font-size:13px">QA</text>
+  <text x="192" y="23" class="label" text-anchor="middle" style="font-size:13px">QB</text>
+  <text x="228.5" y="23" class="label" text-anchor="middle" style="font-size:13px">QC</text>
+  <text x="265" y="23" class="label" text-anchor="middle" style="font-size:13px">QW</text>
+  <text x="301.5" y="23" class="label" text-anchor="middle" style="font-size:13px">WA</text>
+  <text x="338" y="23" class="label" text-anchor="middle" style="font-size:13px">WB</text>
+  <text x="16" y="51" class="label" text-anchor="middle" style="font-size:14px">P</text>
+  <text x="46" y="51" class="label" text-anchor="middle" style="font-size:14px">1</text>
+  <text x="82.5" y="51" class="label" text-anchor="middle" style="font-size:14px">1</text>
+  <text x="119" y="51" class="label" text-anchor="middle" style="font-size:14px">1</text>
+  <text x="155.5" y="51" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="192" y="51" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="228.5" y="51" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="265" y="51" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="301.5" y="51" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="338" y="51" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="16" y="82" class="label" text-anchor="middle" style="font-size:14px">Q</text>
+  <text x="46" y="82" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="82.5" y="82" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="119" y="82" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="155.5" y="82" class="label" text-anchor="middle" style="font-size:14px">1</text>
+  <text x="192" y="82" class="label" text-anchor="middle" style="font-size:14px">1</text>
+  <text x="228.5" y="82" class="label" text-anchor="middle" style="font-size:14px">1</text>
+  <text x="265" y="82" class="label" text-anchor="middle" style="font-size:14px">1</text>
+  <text x="301.5" y="82" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="338" y="82" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="16" y="113" class="label" text-anchor="middle" style="font-size:14px">W</text>
+  <text x="46" y="113" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="82.5" y="113" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="119" y="113" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="155.5" y="113" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="192" y="113" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="228.5" y="113" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="265" y="113" class="label" text-anchor="middle" style="font-size:14px">−1</text>
+  <text x="301.5" y="113" class="label" text-anchor="middle" style="font-size:14px">1</text>
+  <text x="338" y="113" class="label" text-anchor="middle" style="font-size:14px">1</text>
+  <text x="16" y="144" class="label" text-anchor="middle" style="font-size:14px">A</text>
+  <text x="46" y="144" class="label" text-anchor="middle" style="font-size:14px">−1</text>
+  <text x="82.5" y="144" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="119" y="144" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="155.5" y="144" class="label" text-anchor="middle" style="font-size:14px">−1</text>
+  <text x="192" y="144" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="228.5" y="144" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="265" y="144" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="301.5" y="144" class="label" text-anchor="middle" style="font-size:14px">−1</text>
+  <text x="338" y="144" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="16" y="175" class="label" text-anchor="middle" style="font-size:14px">B</text>
+  <text x="46" y="175" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="82.5" y="175" class="label" text-anchor="middle" style="font-size:14px">−1</text>
+  <text x="119" y="175" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="155.5" y="175" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="192" y="175" class="label" text-anchor="middle" style="font-size:14px">−1</text>
+  <text x="228.5" y="175" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="265" y="175" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="301.5" y="175" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="338" y="175" class="label" text-anchor="middle" style="font-size:14px">−1</text>
+  <text x="16" y="206" class="label" text-anchor="middle" style="font-size:14px">C</text>
+  <text x="46" y="206" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="82.5" y="206" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="119" y="206" class="label" text-anchor="middle" style="font-size:14px">−1</text>
+  <text x="155.5" y="206" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="192" y="206" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="228.5" y="206" class="label" text-anchor="middle" style="font-size:14px">−1</text>
+  <text x="265" y="206" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="301.5" y="206" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="338" y="206" class="label muted" text-anchor="middle" style="font-size:14px">0</text>
+  </svg>
+  <figcaption><b>여섯 등식의 계수.</b> 색칠한 열이 W→B다. 테두리를 두른 W의 행을 가로로 읽으면 W의 등식 $-x_{QW}+x_{WA}+x_{WB}$의 계수다.</figcaption>
+</figure>
+
+<div class="box definition" id="def-incidence">
+  <p class="box-label">정의 · incidence matrix</p>
+  <p>유향그래프에서 node마다 행을 하나, arc마다 열을 하나 두자. arc의 열에는 출발하는 node의 행에 $1$, 도착하는 node의 행에 $-1$, 나머지 행에 $0$을 적는다. 이 행렬을 그 그래프의 <b>incidence matrix</b>라고 한다.</p>
+</div>
+
+<p>node가 $n$개, arc가 $m$개이면 $n\times m$ 행렬이다. 이 장에서는 $N$으로 쓴다. 다른 장과 책에서는 $A$로도 쓴다. <a href="044-graph-theory.html#adjacency">인접행렬</a>은 행과 열이 모두 꼭짓점이지만, incidence matrix는 행이 node이고 열이 arc다.</p>
+
+<p>등식의 좌변이 행렬의 곱이 되는지 <a href="#fig-transshipment">작은 배송망</a>에서 확인하자. 행은 S, H, T, 열은 SH, HT, ST의 차례로 둔다. 보내는 양도 같은 차례로 세로로 쓴다.</p>
+
+$$\begin{aligned}
+&amp;\begin{pmatrix}1&amp;0&amp;1\\-1&amp;1&amp;0\\0&amp;-1&amp;-1\end{pmatrix}
+\begin{pmatrix}x_{SH}\\x_{HT}\\x_{ST}\end{pmatrix}\\
+&amp;\qquad=\begin{pmatrix}x_{SH}+x_{ST}\\-x_{SH}+x_{HT}\\-x_{HT}-x_{ST}\end{pmatrix}
+\end{aligned}$$
+
+<p>우변의 세 성분은 S, H, T에서 나가는 양에서 들어오는 양을 뺀 값이다. 모든 arc의 양을 모은 벡터를 $x$, 모든 node의 net supply를 모은 벡터를 $b$라고 하면 flow balance 전체가 $Nx=b$ 하나가 된다.</p>
+
+<p>비용도 짧게 쓸 수 있다. arc마다의 비용을 $x$와 같은 차례로 모은 벡터를 $c$라고 하자. 세로로 쓴 $c$를 가로로 바꾸어 쓴 것을 $c^T$로 쓰고 '씨 티'라고 읽는다. $c^Tx$는 같은 차례의 성분끼리 곱해 더한 수다. 작은 배송망에서는 다음과 같다.</p>
+
+$$\begin{aligned}
+c^Tx&amp;=\begin{pmatrix}1&amp;1&amp;5\end{pmatrix}\begin{pmatrix}x_{SH}\\x_{HT}\\x_{ST}\end{pmatrix}\\
+&amp;=x_{SH}+x_{HT}+5x_{ST}
+\end{aligned}$$
+
+<p>한도를 모은 벡터를 $u$라고 하고, 모든 arc에서 $0\le x_e\le u_e$라는 것을 $0\le x\le u$로 쓴다. 그러면 node와 arc가 몇 개이든 문제를 한 가지 식으로 적을 수 있다.</p>
+
+$$\begin{aligned}
+\text{minimize}\quad&amp;c^Tx\\
+\text{subject to}\quad&amp;Nx=b\\
+&amp;0\le x\le u
+\end{aligned}$$
+
+<div class="box theorem" id="formula-incidence">
+  <p class="box-label">공식 · incidence matrix로 쓴 minimum-cost flow problem</p>
+  <p>$N$은 유향그래프의 incidence matrix이고, $x$, $c$, $u$의 성분은 $N$의 열과, $b$의 성분은 $N$의 행과 차례가 같다.</p>
+  <ul>
+    <li>$Nx$의 $v$ 성분은 $\displaystyle\sum_{e\in\delta^+(v)}x_e-\sum_{e\in\delta^-(v)}x_e$다.<br>node $v$에서 나가는 양에서 들어오는 양을 뺀 값이다.</li>
+    <li>minimize $c^Tx$ subject to $Nx=b$, $0\le x\le u$<br>flow balance를 만족하고 한도를 지키면서 비용을 가장 작게 한다.</li>
+    <li>$N$의 행을 모두 더하면 모든 성분이 0이다.<br>열마다 $1$과 $-1$이 하나씩 있기 때문이다.</li>
+  </ul>
+</div>
+
+<h2 id="special">다른 세 문제도 같은 식으로 적는다</h2>
+
+<p>창고도 한도도 없는 수송 문제는 이 식으로 적을 수 있을까? 최단 경로와 가장 큰 흐름은 어떨까? 셋을 차례로 적어 보자.</p>
+
+<h3 id="as-transportation">transportation problem</h3>
+
+<p>공급지에서 수요지로 바로 가는 arc만 있고 한도가 없는 배송망이다. 공급지에서는 $b_i=s_i$, 수요지에서는 $b_j=-d_j$로 둔다. 공급지에는 들어오는 arc가 없으므로 flow balance가 $\sum_jx_{ij}=s_i$다. 수요지에는 나가는 arc가 없으므로 $-\sum_ix_{ij}=-d_j$이고, 양변에 $-1$을 곱하면 <a href="#def-transportation">수요지의 등식</a>이다.</p>
+
+<h3 id="as-shortest">최단 경로</h3>
+
+<p>처음 배송망에서 Q에서 B로 가는 <a href="045-network-optimization.html#def-shortest">최단 경로</a>를 찾자. 길의 길이는 운임으로 한다. 1톤을 Q에서 B로 보내는 문제로 바꾸어 $b_Q=1$, $b_B=-1$, 나머지 net supply는 0으로 둔다. 한도는 모두 없앤다.</p>
+
+<p>P로는 들어오는 길이 없으므로 P에서 나가는 양은 모두 0이다. A와 C에서는 나가는 길이 없으므로 A와 C로 들어오는 양도 모두 0이다. 그러면 Q→W→B로 $q$톤, Q→B로 $1-q$톤을 보내는 계획만 남는다. $0\le q\le1$이고 비용은 다음과 같다.</p>
+
+$$(2+4)q+9(1-q)=9-3q$$
+
+<p>$q=1$일 때 6으로 가장 작다. 1톤을 모두 Q→W→B로 보내는 계획이고, 이 경로가 최단 경로다.</p>
+
+<figure id="fig-shortest">
+  <svg class="plot" viewBox="0 0 360 304" width="440" height="372" role="img" aria-labelledby="fig-shortest-title">
+  <title id="fig-shortest-title">Q의 net supply는 1, B는 −1, 나머지는 0이다. Q→W의 운임 2와 W→B의 운임 4를 지나는 경로가 굵다. Q→B의 운임은 9다.</title>
+  <defs><marker id="fig-shortest-muted" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--muted)"/></marker><marker id="fig-shortest-accent" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--accent)"/></marker></defs>
+  <line x1="51.6" y1="140.5" x2="193.1" y2="47.7" class="line muted" style="stroke-width:1.4" marker-end="url(#fig-shortest-muted)"/>
+  <line x1="51.6" y1="163.5" x2="193.1" y2="256.3" class="line muted" style="stroke-width:1.4" marker-end="url(#fig-shortest-muted)"/>
+  <line x1="55" y1="152" x2="99" y2="152" class="line muted" style="stroke-width:1.4" marker-end="url(#fig-shortest-muted)"/>
+  <line x1="214" y1="131" x2="214" y2="59" class="line muted" style="stroke-width:1.4" marker-end="url(#fig-shortest-muted)"/>
+  <line x1="214" y1="173" x2="214" y2="245" class="line muted" style="stroke-width:1.4" marker-end="url(#fig-shortest-muted)"/>
+  <line x1="193" y1="152" x2="149" y2="152" class="line muted" style="stroke-width:1.4" marker-end="url(#fig-shortest-muted)"/>
+  <line x1="235" y1="152" x2="301" y2="152" class="line accent" style="stroke-width:3.6" marker-end="url(#fig-shortest-accent)"/>
+  <line x1="311.5" y1="136.8" x2="231.2" y2="52.1" class="line muted" style="stroke-width:1.4" marker-end="url(#fig-shortest-muted)"/>
+  <line x1="311.5" y1="167.2" x2="231.2" y2="251.9" class="line accent" style="stroke-width:3.6" marker-end="url(#fig-shortest-accent)"/>
+  <rect x="16" y="136" width="36" height="32" rx="3" class="area fill-accent" style=""/>
+  <text x="34" y="157" class="label" text-anchor="middle" style="font-size:16px">P</text>
+  <text x="34" y="186" class="label" text-anchor="middle" style="font-size:14px">0</text>
+  <circle cx="124" cy="152" r="17" class="line muted" style="fill:var(--paper)"/>
+  <text x="124" y="157" class="label" text-anchor="middle" style="font-size:16px">C</text>
+  <text x="124" y="186" class="label" text-anchor="middle" style="font-size:14px">0</text>
+  <rect x="196" y="136" width="36" height="32" rx="3" class="area fill-warm" style=""/>
+  <text x="214" y="157" class="label" text-anchor="middle" style="font-size:16px">Q</text>
+  <text x="204" y="188" class="label" text-anchor="end" style="font-size:14px">1</text>
+  <rect x="308" y="136" width="36" height="32" rx="3" class="line curve" style="fill:var(--paper);stroke-width:1.6"/>
+  <text x="326" y="157" class="label" text-anchor="middle" style="font-size:16px">W</text>
+  <text x="326" y="186" class="label" text-anchor="middle" style="font-size:14px">0</text>
+  <circle cx="214" cy="34" r="17" class="line muted" style="fill:var(--paper)"/>
+  <text x="214" y="39" class="label" text-anchor="middle" style="font-size:16px">A</text>
+  <text x="238" y="39" class="label" text-anchor="start" style="font-size:14px">0</text>
+  <circle cx="214" cy="270" r="17" class="line muted" style="fill:var(--paper)"/>
+  <text x="214" y="275" class="label" text-anchor="middle" style="font-size:16px">B</text>
+  <text x="238" y="276" class="label" text-anchor="start" style="font-size:14px">−1</text>
+  <text x="124" y="98" class="label muted" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">5</text>
+  <text x="124" y="216" class="label muted" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">4</text>
+  <text x="79" y="144" class="label muted" text-anchor="middle" style="font-size:14px">2</text>
+  <text x="214" y="98" class="label muted" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">7</text>
+  <text x="214" y="216" class="label muted" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">9</text>
+  <text x="169" y="144" class="label muted" text-anchor="middle" style="font-size:14px">3</text>
+  <text x="270" y="144" class="label accent" text-anchor="middle" style="font-size:14px">2</text>
+  <text x="270" y="98" class="label muted" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">3</text>
+  <text x="270" y="216" class="label accent" text-anchor="middle" style="font-size:14px;paint-order:stroke;stroke:var(--bg);stroke-width:7px;stroke-linejoin:round">4</text>
+  </svg>
+  <figcaption><b>net supply를 1과 −1로 바꾸고 한도를 없앤 배송망.</b> node 옆의 수는 net supply, arc의 수는 길이다. 굵은 경로의 길이는 $2+4=6$이다.</figcaption>
+</figure>
+
+<p>1톤을 여러 길에 나누어 보내면 최단 거리보다 싸질 수 있을까? arc의 길이가 모두 0 이상이면 그럴 수 없다. 출발하는 node를 $s$, 도착하는 node를 $t$라고 하자. $s$에서 node $v$까지의 최단 거리는 <a href="045-network-optimization.html#def-shortest">연결망 위의 최적화</a> 장에서처럼 $d(v)$로 쓴다. 수요량 $d_j$와는 다른 수다. $s$에서 갈 수 없는 node는 증명 끝에서 따로 확인한다. $i$에서 $j$로 가는 arc $e$마다 <a href="045-network-optimization.html#formula-dijkstra">$d(j)\le d(i)+c_e$</a>이므로 $c_e\ge d(j)-d(i)$다. 양변에 $x_e\ge0$을 곱해 모든 arc에서 더하면 다음과 같다.</p>
+
+$$\sum_{e\in E}c_ex_e\ge\sum_{e:\,i\to j}\bigl(d(j)-d(i)\bigr)x_e$$
+
+<p>$\sum$ 아래의 $e:i\to j$는 arc마다 출발하는 node를 $i$, 도착하는 node를 $j$로 쓴다는 뜻이다. 우변에서 같은 node의 최단 거리가 곱해진 항끼리 묶자. Q에서 B로 보내는 앞의 예에서 W를 보면, Q→W의 항에 $d(W)x_{QW}$가 있고 W→A와 W→B의 항에 $-d(W)x_{WA}$와 $-d(W)x_{WB}$가 있다. 셋을 묶으면 다음과 같다.</p>
+
+$$d(W)\,(x_{QW}-x_{WA}-x_{WB})$$
+
+<p>괄호 안은 W로 들어오는 양에서 나가는 양을 뺀 값이므로 $-b_W$다. 다른 node에서도 똑같이 묶으면 $d(v)$에 $-b_v$가 곱해진다. 그래서 우변은 $-\sum_vd(v)b_v$다. $b_s=1$, $b_t=-1$이고 다른 $b_v$는 0이며 $d(s)=0$이므로 이 값은 $d(t)$다. 어떻게 나누어 보내도 비용은 최단 거리 이상이다. 최단 경로로 1톤을 모두 보내면 비용이 최단 거리와 같으므로, 이것이 최솟값이다.</p>
+
+<div class="box proof" id="proof-shortest">
+  <details><summary>출발지에서 갈 수 없는 node가 있을 때</summary>
+    <p>처음 배송망의 P처럼 $s$에서 갈 수 없는 node에는 최단 거리가 없다. 그런 node의 $d(v)$는 갈 수 있는 node의 최단 거리 가운데 가장 큰 값으로 정한다. 이때도 모든 arc $e:i\to j$에서 $d(j)\le d(i)+c_e$인지 확인하면 된다.</p>
+    <ol>
+      <li>$i$로 갈 수 있으면 $e$를 지나 $j$로도 갈 수 있다. 두 값이 모두 최단 거리이므로 부등식이 성립한다.</li>
+      <li>$i$로 갈 수 없으면 $d(i)$는 정한 값 가운데 가장 크다. 그래서 $d(j)\le d(i)$이고, $c_e\ge0$이므로 부등식이 성립한다.</li>
+    </ol>
+  </details>
+</div>
+
+<h3 id="as-max-flow">maximum flow</h3>
+
+<p>비용은 생각하지 않고 <a href="#fig-transshipment">작은 배송망</a>의 S에서 T로 상자를 가장 많이 보내 보자. <a href="045-network-optimization.html#flow">가장 큰 흐름</a>을 찾는 문제이고 영어로 maximum flow problem이라고 한다. 몇 개를 보낼지 모르므로 S와 T의 net supply에 적을 수가 없다.</p>
+
+<p>앞의 두 문제와 달리 arc를 하나 더한다. T에서 S로 돌아가는 arc다. T에 온 상자를 모두 이 arc로 S에 돌려보낸다고 하면 S와 T도 중간 지점이 되어, 모든 net supply가 0이 된다. 원래 배송망에는 S로 들어오는 arc가 없다. 그래서 S의 flow balance에서 T→S로 간 양 $x_{TS}$는 S에서 나가는 양, 즉 S에서 T로 보낸 양과 같다.</p>
+
+<p>원래 arc의 한도는 그대로 두고 비용은 0으로 바꾼다. 더한 arc만 비용을 −1로, 한도를 ∞로 둔다. $c_e$는 음수여도 된다.</p>
+
+<figure id="fig-max-flow">
+  <svg class="plot" viewBox="0 0 340 218" width="416" height="267" role="img" aria-labelledby="fig-max-flow-title">
+  <title id="fig-max-flow-title">S→H는 0과 2, H→T는 0과 3, S→T는 0과 3이다. T에서 S로 가는 점선 arc를 더했고 −1과 무한대를 적었다. 세 node의 net supply는 모두 0이다.</title>
+  <defs><marker id="fig-max-flow-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--ink)"/></marker><marker id="fig-max-flow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--accent)"/></marker></defs>
+  <path class="line curve" d="M55 116L155 56" marker-end="url(#fig-max-flow-ink)"/>
+  <path class="line curve" d="M185 56L285 116" marker-end="url(#fig-max-flow-ink)"/>
+  <path class="line curve" d="M59 125H280" marker-end="url(#fig-max-flow-ink)"/>
+  <path class="line accent" style="stroke-width:3;stroke-dasharray:6 5" d="M292 143C262 206 78 206 48 144" marker-end="url(#fig-max-flow-accent)"/>
+  <circle cx="40" cy="125" r="17" class="line muted" style="fill:var(--paper)"/>
+  <text x="40" y="130" class="label" text-anchor="middle" style="font-size:16px">S</text>
+  <circle cx="170" cy="47" r="17" class="line muted" style="fill:var(--paper)"/>
+  <text x="170" y="52" class="label" text-anchor="middle" style="font-size:16px">H</text>
+  <circle cx="300" cy="125" r="17" class="line muted" style="fill:var(--paper)"/>
+  <text x="300" y="130" class="label" text-anchor="middle" style="font-size:16px">T</text>
+  <text x="170" y="20" class="label" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="16" y="130" class="label" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="325" y="130" class="label" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="86" y="76" class="label" text-anchor="middle" style="font-size:14px">0 / 2</text>
+  <text x="254" y="76" class="label" text-anchor="middle" style="font-size:14px">0 / 3</text>
+  <text x="170" y="116" class="label" text-anchor="middle" style="font-size:14px">0 / 3</text>
+  <text x="170" y="212" class="label accent" text-anchor="middle" style="font-size:14px">−1 / ∞</text>
+  </svg>
+  <figcaption><b>T에서 S로 돌아가는 arc를 더한다.</b> node 옆의 수는 net supply, arc의 두 수는 비용과 한도다. 원래 arc 셋의 비용은 0이다.</figcaption>
+</figure>
+
+<p>비용의 합은 $-x_{TS}$다. 비용을 가장 작게 하는 것은 $x_{TS}$를 가장 크게 하는 것과 같다. S에서 나가는 두 arc의 한도가 2와 3이므로 $x_{TS}\le5$다. S→H와 H→T로 2, S→T로 3을 보내면 5가 된다. 따라서 비용의 최솟값은 −5이고 가장 큰 흐름의 크기는 5다. 최솟값이 음수인 것은 더한 arc의 비용을 −1로 정했기 때문이다.</p>
+
+<div class="box theorem" id="formula-special">
+  <p class="box-label">공식 · minimum-cost flow problem으로 적은 세 문제</p>
+  <ul>
+    <li><b>transportation problem.</b> 공급지에서 수요지로 가는 arc만 두고 ${b_i=s_i}$, ${b_j=-d_j}$, ${u_e=\infty}$로 정한다.<br>조건을 만족하는 수송 계획이 있으면, 비용의 최솟값이 가장 작은 수송 비용이다.</li>
+    <li><b>최단 경로.</b> $s\ne t$이고 $s$에서 $t$로 가는 경로가 있으며, arc의 길이 $c_e$는 모두 0 이상이다. $b_s=1$, $b_t=-1$, 나머지 $b_v=0$, $u_e=\infty$로 정한다.<br>비용의 최솟값이 $s$에서 $t$까지의 최단 거리다.</li>
+    <li><b>maximum flow.</b> $s$로 들어오는 arc와 $t$에서 나가는 arc가 없고, 가장 큰 흐름이 있다. 비용이 −1이고 한도가 ∞인 arc $t\to s$를 더한다. 원래 arc는 한도를 그대로 두고 비용을 0으로, 모든 $b_v$를 0으로 정한다.<br>비용의 최솟값에 $-1$을 곱하면 가장 큰 흐름의 크기다.</li>
+  </ul>
+</div>
+
+<h2 id="answer">처음 질문에 답한다</h2>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">질문의 답</p>
+  <p>적을 수 있다. 창고는 net supply가 0인 node다. node마다 '나가는 양에서 들어오는 양을 뺀 값이 net supply와 같다'는 등식을 하나씩, arc마다 한도를 하나씩 적는다. 이 조건을 만족하는 계획 가운데 비용이 가장 작은 것을 찾으면 된다.</p>
+  <p>행렬로 쓰면 $Nx=b$, $0\le x\le u$를 만족하면서 $c^Tx$를 가장 작게 하는 문제다. 수송 문제도 이 식으로 적을 수 있다.</p>
+</div>
+
+<p>이 식에서는 창고가 받은 양을 그대로 내보내고, 1톤의 운임이 보내는 양과 관계없이 같다고 가정했다. 처음 배송망의 360만 원도 이 가정이 맞을 때의 답이다.</p>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="box-uses">
+  <p class="box-label">지점과 길로 나타내는 문제들</p>
+  <ul>
+    <li><b>물류.</b> 공장, 물류 창고, 매장을 node로, 운송 구간을 arc로 두고 구간마다 보낼 양을 정한다.</li>
+    <li><b>생산과 재고.</b> 같은 창고를 이번 주의 node와 다음 주의 node로 나누면, 다음 주로 넘기는 재고가 두 node를 잇는 arc의 양이 된다. <a href="688-time-expanded-networks.html">time-expanded network</a> 장에서 다룬다.</li>
+    <li><b>일 배정.</b> 사람과 일의 수가 같고 한 사람이 일을 하나씩 한다고 하자. 사람마다 공급량을 1, 일마다 수요량을 1로 두고 길마다 0이나 1만 보내는 수송 문제다. <a href="162-assignment-and-hungarian-method.html">assignment problem</a> 장에서 다룬다.</li>
+  </ul>
+</div>
+
+<details id="history">
+  <summary>수송 문제의 역사</summary>
+  <p>1930년 톨스토이(A. N. Tolstoĭ)는 소련 철도망에서 공급지 10곳과 수요지 68곳의 화물 수송 계획을 세웠다. 1941년에는 히치콕(F. L. Hitchcock)이 여러 공장의 물건을 여러 도시로 가장 싸게 나누어 보내는 문제를 식으로 적었다. 쿠프만스(T. C. Koopmans)도 1940년대에 선박 수송에서 같은 문제를 따로 연구했다. 단치히(G. B. Dantzig)는 1951년에 이 문제를 simplex method로 푸는 방법을 발표했다. <a href="https://homepages.cwi.nl/~lex/files/histco.pdf#page=11">Schrijver의 역사 연구</a>, <a href="https://cowles.yale.edu/sites/default/files/2022-09/m13-all.pdf#page=373">Dantzig (1951)</a></p>
+</details>
+
+<h2 id="pitfalls">헷갈리기 쉬운 곳</h2>
+
+<h3 id="signs">부호를 반대로 정한 책도 있다</h3>
+
+<p>들어오는 양에서 나가는 양을 빼는 책도 있다. 그러면 $b_v$는 공급지에서 공급량에 −를 붙인 수, 수요지에서 수요량이 되고, incidence matrix의 1과 −1도 서로 바뀐다. 등식의 양변에 $-1$을 곱한 것이므로 답은 같다. 다른 책의 식을 읽을 때는 어느 양을 앞에 두었는지 먼저 확인한다.</p>
+
+<p><a href="103-graph-laplacian.html#incidence">graph Laplacian</a> 장의 incidence matrix $B$는 변이 행이고, 변의 시작점에 −1, 끝점에 1을 적는다. 두 행렬에서 변의 방향과 순서, 꼭짓점의 순서를 같게 두면 $N=-B^T$다.</p>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<ul>
+  <li>길 하나에 물건이 너무 몰리지 않게, 아홉 양 가운데 가장 큰 값을 작게 하고 싶다고 하자. '가장 큰 값'은 길마다 보내는 양에 비용을 곱해 더한 식이 아니다. 이런 목적도 일차식으로 적을 수 있을까? <a href="687-piecewise-linear-objectives.html">piecewise linear objective</a> 장에서 다룬다.</li>
+  <li>incidence matrix의 열에는 1과 −1이 하나씩만 있다. 이 규칙을 쓰면 큰 배송망의 문제를 더 빨리 풀 수 있을까? <a href="765-network-simplex-method.html">network simplex method</a> 장에서 다룬다.</li>
+  <li>이 장에서 구한 가장 싼 계획은 길마다 보내는 양이 모두 정수였다. 공급량, 수요량, 유한한 한도가 모두 정수이고 가장 싼 계획이 있으면, 그 가운데 길마다 보내는 양이 모두 정수인 것도 있을까? <a href="159-min-cost-flow-and-unimodularity.html">total unimodularity</a> 장에서 다룬다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li><a href="#def-min-cost-flow">minimum-cost flow problem</a>은 node마다 flow balance를 만족하고 arc마다 한도를 지키면서 비용을 가장 작게 하는 문제다. net supply $b_v$는 공급지에서 공급량, 수요지에서 수요량에 −를 붙인 수, 중간 지점에서 0이다.</li>
+    <li>arc 하나의 양은 두 등식에 $+$와 $-$로 한 번씩 나온다. 그래서 <a href="#formula-totals">net supply의 합이 0</a>이어야 한다. 공급량의 합과 수요량의 합이 다를 때, 물건을 남기거나 덜 받아도 되면 <a href="#def-dummy">dummy node</a>를 더해 남긴 양이나 받지 못한 양을 나타낸다.</li>
+    <li>모든 등식은 <a href="#def-incidence">incidence matrix</a> $N$을 써서 $Nx=b$로 쓸 수 있다. $N$의 열마다 1과 −1이 하나씩 있다.</li>
+    <li><a href="#formula-special">수송 문제, 최단 경로, maximum flow</a>도 minimum-cost flow problem으로 적을 수 있다. maximum flow에서는 도착지에서 출발지로 돌아가는 arc를 더한다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-matrix">
+  <p class="box-label">질문 1</p>
+  <p>작업장 1에 상자가 6개, 작업장 2에 4개 있고, 도서관 3과 4는 5개씩 받는다. 상자 하나를 보내는 비용은 1→3이 1달러, 1→4가 4달러, 2→3이 3달러, 2→4가 8달러다. 한도는 없다.</p>
+  <ul>
+    <li>행을 1, 2, 3, 4, 열을 1→3, 1→4, 2→3, 2→4의 차례로 두고 incidence matrix $N$과 벡터 $b$를 적어 보자.</li>
+    <li>$Nx=b$의 셋째 행은 어떤 뜻인가?</li>
+    <li>2→3으로 보내는 양을 $t$라고 하고 가장 작은 비용을 구해 보자.</li>
+  </ul>
+  <details><summary>답 보기</summary>
+    $$N=\begin{pmatrix}1&amp;1&amp;0&amp;0\\0&amp;0&amp;1&amp;1\\-1&amp;0&amp;-1&amp;0\\0&amp;-1&amp;0&amp;-1\end{pmatrix}$$
+    $$b=\begin{pmatrix}6\\4\\-5\\-5\end{pmatrix}$$
+    <p>1→3으로 보내는 양을 $x_{13}$으로 쓰자. 셋째 행은 $-x_{13}-x_{23}=-5$다. 양변에 $-1$을 곱하면 $x_{13}+x_{23}=5$, 즉 도서관 3이 5개를 받는다는 뜻이다. 넷째 행도 이렇게 바꾸면 네 등식은 다음과 같다.</p>
+    $$\begin{aligned}
+    \text{작업장 1:}\quad&amp;x_{13}+x_{14}=6\\
+    \text{작업장 2:}\quad&amp;x_{23}+x_{24}=4\\
+    \text{도서관 3:}\quad&amp;x_{13}+x_{23}=5\\
+    \text{도서관 4:}\quad&amp;x_{14}+x_{24}=5
+    \end{aligned}$$
+    <p>비용은 $x_{13}+4x_{14}+3x_{23}+8x_{24}$다. $x_{23}=t$이면 등식에서 ${x_{13}=5-t}$, ${x_{14}=1+t}$, ${x_{24}=4-t}$다. 모두 0 이상이려면 $0\le t\le4$다. 위의 세 식을 비용에 대입하면 다음과 같다.</p>
+    $$\begin{aligned}&amp;(5-t)+4(1+t)+3t+8(4-t)\\&amp;\quad=41-2t\end{aligned}$$
+    <p>$t=4$일 때 가장 작고 33달러다. 이때 1→3으로 1개, 1→4로 5개, 2→3으로 4개를 보낸다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-column">
+  <p class="box-label">질문 2</p>
+  <p><a href="#fig-network">처음 배송망</a>에서 $x_{WA}$만 1 늘리면 어느 node의 등식에서 좌변이 어떻게 바뀌는가? 이것을 써서 incidence matrix의 열마다 1과 −1이 하나씩 있는 까닭과, 모든 등식을 만족하는 계획이 있으려면 $b_v$의 합이 0이어야 하는 까닭을 설명해 보자.</p>
+  <details><summary>답 보기</summary>
+    <p>W의 좌변은 1 늘어나고 A의 좌변은 1 줄어든다. 다른 좌변은 그대로다. 열의 성분은 양을 1 늘릴 때 좌변이 바뀌는 만큼이므로, WA의 열은 W의 행이 1, A의 행이 −1이고 나머지는 0이다.</p>
+    <p>어느 arc의 양을 바꾸어도 늘어난 만큼 다른 좌변이 줄어든다. 그래서 좌변의 합은 언제나 0이다. 등식이 모두 성립하면 우변의 합 $\sum_{v\in V}b_v$도 0이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-capacity">
+  <p class="box-label">질문 3</p>
+  <p><a href="#fig-transshipment">작은 배송망</a>에서 arc는 그대로 두고 S의 상자 수와 T가 받을 상자 수를 모두 6으로 바꾸었다. T→S는 더하지 않는다. net supply의 합은 얼마인가? 모든 조건을 만족하는 계획이 있는가?</p>
+  <details><summary>답 보기</summary>
+    <p>net supply는 S가 6, H가 0, T가 −6이므로 합은 0이다. 하지만 계획은 없다. S에서 나가는 arc는 S→H와 S→T뿐이고 한도의 합은 $2+3=5$다. 6개를 모두 내보낼 수 없다. net supply의 합이 0이라는 것은 필요조건이고 충분조건은 아니다.</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var need = { P: 50, Q: 40, W: 0, A: -30, B: -30, C: -30 };
+  var amount = { PA: 20, PB: 20, PC: 10, QA: 5, QB: 5, QC: 20, QW: 10, WA: 5, WB: 5 };
+  var sliders = ['WB', 'QW', 'QB'];
+  function byId(id) { return document.getElementById(id); }
+  function signed(n) { return String(n).replace('-', '−'); }
+  function show() {
+    sliders.forEach(function (r) {
+      amount[r] = Number(byId('balance-' + r).value);
+      byId('balance-' + r + '-value').textContent = amount[r];
+      byId('balance-' + r).setAttribute('aria-valuetext', amount[r] + '톤');
+      byId('amount-' + r).textContent = amount[r];
+    });
+    var bad = Object.keys(need).filter(function (v) {
+      var diff = Object.keys(amount).reduce(function (sum, r) {
+        return sum + (r[0] === v ? amount[r] : 0) - (r[1] === v ? amount[r] : 0);
+      }, 0);
+      var cell = byId('diff-' + v);
+      cell.textContent = signed(diff);
+      cell.className = diff === need[v] ? '' : 'is-bad';
+      return diff !== need[v];
+    });
+    byId('balance-note').textContent = bad.length
+      ? '차가 주어진 수와 다른 지점: ' + bad.join(', ')
+      : '여섯 지점의 차가 모두 주어진 수와 같다.';
+  }
+  sliders.forEach(function (r) { byId('balance-' + r).addEventListener('input', show); });
+  show();
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
