@@ -3,20 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>sequential decision problem · 수학이라는 언어</title>
+<title>sequential decision problem: 새로 알게 될 때마다 다시 정하는 문제 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="reinforcement-learning">
 <meta name="book:order" content="5305">
-<meta name="book:summary" content="정하고, 새 소식을 듣고, 다시 정하는 문제를 풀기 전에 무엇을 적어야 하나?">
+<meta name="book:summary" content="정하고, 새 정보를 얻고, 다시 정하는 문제를 풀려면 먼저 무엇을 적어야 하나?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+/* 좁은 화면에서도 표가 한눈에 들어오고, 조작 그림의 막대가 움직이지 않게 한다 */
+#table-plans table { width: 100%; max-width: 560px; }
+#table-plans th, #table-plans td { padding-inline: 3px; text-align: center; }
+#table-plans tr > :first-child { text-align: left; white-space: normal; }
+#table-symbols table, #table-needs table, #table-five table, #table-kinds table { width: 100%; }
+#table-five th { width: 39%; }
+#table-five th:first-child { width: 22%; }
+#table-symbols th, #table-symbols td, #table-needs th, #table-needs td, #table-five th, #table-five td, #table-kinds th, #table-kinds td { padding-inline: 5px; vertical-align: top; }
+#threshold-readout { display: block; text-align: center; }
+#threshold-readout > div { white-space: nowrap; }
+#threshold-buy-value, #threshold-sell-value { display: inline-block; min-width: 1.4em; text-align: right; }
+</style>
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="정하고, 새 소식을 듣고, 다시 정하는 문제를 풀기 전에 무엇을 적어야 하나?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="정하고, 새 정보를 얻고, 다시 정하는 문제를 풀려면 먼저 무엇을 적어야 하나?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/1003-sequential-decision-problems.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="sequential decision problem">
-<meta property="og:description" content="정하고, 새 소식을 듣고, 다시 정하는 문제를 풀기 전에 무엇을 적어야 하나?">
+<meta property="og:title" content="sequential decision problem: 새로 알게 될 때마다 다시 정하는 문제">
+<meta property="og:description" content="정하고, 새 정보를 얻고, 다시 정하는 문제를 풀려면 먼저 무엇을 적어야 하나?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/1003-sequential-decision-problems.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +46,708 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>sequential decision problem</h1>
-  <p class="lead">정하고, 새 소식을 듣고, 다시 정하는 문제를 풀기 전에 무엇을 적어야 하나?</p>
+  <h1>sequential decision problem: 새로 알게 될 때마다 다시 정하는 문제</h1>
+  <p class="lead">정하고, 새 정보를 얻고, 다시 정하는 문제를 풀려면 먼저 무엇을 적어야 하나?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">낮의 가격은 낮이 되어야 안다</h2>
+
+<p>전력망에 연결한 battery가 하나 있다. 전기를 1 MWh까지 담을 수 있고, 아침에는 비어 있다. 아침, 낮, 저녁에 한 번씩 전기를 1 MWh 사거나, 1 MWh 팔거나, 그대로 둔다. 아침에 1 MWh를 샀다고 하자. 낮의 가격을 보고 나면 무엇을 할까?</p>
+
+<figure id="fig-opening">
+  <svg class="plot" viewBox="0 0 340 250" width="422" height="310" role="img" aria-labelledby="fig-opening-title">
+  <title id="fig-opening-title">아침에 가격 5로 1 MWh를 사서 battery가 찼다. 낮의 가격은 15이거나 5다. 두 경우 모두 지금 팔지 저녁까지 기다릴지 정해야 하고, 저녁의 가격은 아직 모른다.</title>
+  <text x="45" y="18" class="label" text-anchor="middle" style="font-size:14px">아침</text>
+  <text x="174" y="18" class="label" text-anchor="middle" style="font-size:14px">낮</text>
+  <text x="302" y="18" class="label" text-anchor="middle" style="font-size:14px">저녁</text>
+  <rect x="6" y="96" width="78" height="72" rx="8" class="line muted" style="fill:none;stroke-width:1.5"/>
+  <text x="45" y="118" class="label" text-anchor="middle" style="font-size:14px">가격 5</text>
+  <rect x="30" y="136" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="60.5" y="141" width="3" height="6" style="fill:var(--muted)"/><rect x="33" y="139" width="24" height="10" style="fill:var(--accent)"/>
+  <line x1="88" y1="118" x2="117" y2="82.2" class="line muted" style="stroke-width:1.8"/><polygon points="122,76 120.5,85 113.5,79.4" style="fill:var(--muted)"/>
+  <line x1="88" y1="146" x2="117" y2="181.8" class="line muted" style="stroke-width:1.8"/><polygon points="122,188 113.5,184.6 120.5,179" style="fill:var(--muted)"/>
+  <rect x="126" y="30" width="96" height="66" rx="8" class="line muted" style="fill:none;stroke-width:1.5"/>
+  <text x="174" y="54" class="label" text-anchor="middle" style="font-size:16px">가격 15</text>
+  <rect x="159" y="68" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="189.5" y="73" width="3" height="6" style="fill:var(--muted)"/><rect x="162" y="71" width="24" height="10" style="fill:var(--accent)"/>
+  <rect x="126" y="160" width="96" height="66" rx="8" class="line muted" style="fill:none;stroke-width:1.5"/>
+  <text x="174" y="184" class="label" text-anchor="middle" style="font-size:16px">가격 5</text>
+  <rect x="159" y="198" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="189.5" y="203" width="3" height="6" style="fill:var(--muted)"/><rect x="162" y="201" width="24" height="10" style="fill:var(--accent)"/>
+  <text x="174" y="118" class="label" text-anchor="middle" style="font-size:14px">지금 팔까,</text>
+  <text x="174" y="137" class="label" text-anchor="middle" style="font-size:14px">저녁까지 기다릴까?</text>
+  <line x1="226" y1="63" x2="256" y2="63" class="line muted" style="stroke-width:1.8;stroke-dasharray:4 4"/><polygon points="264,63 256,67.5 256,58.5" style="fill:var(--muted)"/>
+  <line x1="226" y1="193" x2="256" y2="193" class="line muted" style="stroke-width:1.8;stroke-dasharray:4 4"/><polygon points="264,193 256,197.5 256,188.5" style="fill:var(--muted)"/>
+  <rect x="268" y="30" width="66" height="66" rx="8" class="line muted" style="fill:none;stroke-width:1.5;stroke-dasharray:4 4"/>
+  <text x="301" y="69" class="label" text-anchor="middle" style="font-size:14px">가격 ?</text>
+  <rect x="268" y="160" width="66" height="66" rx="8" class="line muted" style="fill:none;stroke-width:1.5;stroke-dasharray:4 4"/>
+  <text x="301" y="199" class="label" text-anchor="middle" style="font-size:14px">가격 ?</text>
+  </svg>
+  <figcaption><b>두 낮에 똑같이 정해야 할까?</b> 가격은 1 MWh에 몇만 원인지를 나타낸다. 초록색으로 채운 battery에는 1 MWh가 들어 있다. 저녁의 가격은 아직 모른다.</figcaption>
+</figure>
+
+<p>아침의 가격은 5만 원이다. 낮과 저녁의 가격은 그때가 되어야 안다. 각각 확률 $\frac12$로 5만 원 또는 15만 원이고, 두 가격은 서로 독립이다. 저녁에는 battery를 비워 돌려주어야 하므로, 남은 전기는 저녁의 가격에 모두 판다.</p>
+
+<p>사고파는 전기는 바로 들어오고 나가며, 그때 잃는 전기는 없다고 하자. 이 장의 수는 모두 예로 정한 것이다. 돈은 만 원, 전기는 MWh 단위로 쓰고 단위는 생략한다.</p>
+
+<p class="question">정하고, 새 정보를 얻고, 다시 정하는 문제를 풀려면 먼저 무엇을 적어야 하나?</p>
+
+<h2 id="plan">하루의 매매를 아침에 모두 정하면</h2>
+
+<p><a href="685-production-planning-models.html#model">multiperiod planning model</a> 장에서는 네 주의 생산량을 첫째 주가 시작하기 전에 모두 정했다. 네 주의 수요를 미리 다 안다고 가정했기 때문이다. 여기서도 가격을 짐작해 하루의 매매를 한꺼번에 정해 보자.</p>
+
+<div class="box attempt" id="attempt-plan">
+  <p class="box-label">시도 · 아침에 사서 낮에 팔기로 정해 둔다</p>
+  <p>낮의 가격이 15일 것으로 보고, 아침에 사서 낮에 팔기로 한다. 짐작대로 되면 5를 내고 15를 받아 10을 번다.</p>
+  <p class="verdict"><b>막힌 곳.</b> 낮의 가격이 5이면 5에 산 전기를 5에 판다. 그 뒤 저녁의 가격이 15가 되어도 팔 전기가 없다.</p>
+</div>
+
+<p>낮과 저녁의 가격은 네 경우이고, 각 경우의 확률은 $\frac14$이다. 네 경우에 이 계획을 그대로 실행하고 받은 돈의 합을 구해 보자. 낸 돈은 음수로 더한다. 5에 사서 15에 팔면 합은 ${-5+15=10}$이다.</p>
+
+<figure id="fig-plan-paths">
+  <svg class="plot" viewBox="0 0 340 298" width="422" height="370" role="img" aria-labelledby="fig-plan-paths-title">
+  <title id="fig-plan-paths-title">아침에 사서 낮에 파는 계획. 낮과 저녁의 가격이 15와 15, 15와 5이면 합은 10이다. 5와 15, 5와 5이면 합은 0이다. 5와 15인 경우에는 낮에 이미 팔아 저녁에 팔 전기가 없다.</title>
+  <rect x="2" y="2" width="164" height="142" rx="8" class="line muted" style="fill:none;stroke-width:1.5"/>
+  <text x="32" y="23" class="label muted" text-anchor="middle" style="font-size:14px">아침</text>
+  <text x="32" y="46" class="label" text-anchor="middle" style="font-size:18px">5</text>
+  <text x="32" y="70" class="label accent" text-anchor="middle" style="font-size:14px">산다</text>
+  <rect x="17" y="81" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="47.5" y="86" width="3" height="6" style="fill:var(--muted)"/><rect x="20" y="84" width="24" height="10" style="fill:var(--accent)"/>
+  <text x="84" y="23" class="label muted" text-anchor="middle" style="font-size:14px">낮</text>
+  <text x="84" y="46" class="label" text-anchor="middle" style="font-size:18px">15</text>
+  <text x="84" y="70" class="label warm" text-anchor="middle" style="font-size:14px">판다</text>
+  <rect x="69" y="81" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="99.5" y="86" width="3" height="6" style="fill:var(--muted)"/>
+  <text x="136" y="23" class="label muted" text-anchor="middle" style="font-size:14px">저녁</text>
+  <text x="136" y="46" class="label" text-anchor="middle" style="font-size:18px">15</text>
+  <text x="136" y="70" class="label muted" text-anchor="middle" style="font-size:14px">그대로</text>
+  <rect x="121" y="81" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="151.5" y="86" width="3" height="6" style="fill:var(--muted)"/>
+  <text x="84" y="127" class="label" text-anchor="middle" style="font-size:15px">받은 돈의 합 10</text>
+  <rect x="174" y="2" width="164" height="142" rx="8" class="line muted" style="fill:none;stroke-width:1.5"/>
+  <text x="204" y="23" class="label muted" text-anchor="middle" style="font-size:14px">아침</text>
+  <text x="204" y="46" class="label" text-anchor="middle" style="font-size:18px">5</text>
+  <text x="204" y="70" class="label accent" text-anchor="middle" style="font-size:14px">산다</text>
+  <rect x="189" y="81" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="219.5" y="86" width="3" height="6" style="fill:var(--muted)"/><rect x="192" y="84" width="24" height="10" style="fill:var(--accent)"/>
+  <text x="256" y="23" class="label muted" text-anchor="middle" style="font-size:14px">낮</text>
+  <text x="256" y="46" class="label" text-anchor="middle" style="font-size:18px">15</text>
+  <text x="256" y="70" class="label warm" text-anchor="middle" style="font-size:14px">판다</text>
+  <rect x="241" y="81" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="271.5" y="86" width="3" height="6" style="fill:var(--muted)"/>
+  <text x="308" y="23" class="label muted" text-anchor="middle" style="font-size:14px">저녁</text>
+  <text x="308" y="46" class="label" text-anchor="middle" style="font-size:18px">5</text>
+  <text x="308" y="70" class="label muted" text-anchor="middle" style="font-size:14px">그대로</text>
+  <rect x="293" y="81" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="323.5" y="86" width="3" height="6" style="fill:var(--muted)"/>
+  <text x="256" y="127" class="label" text-anchor="middle" style="font-size:15px">받은 돈의 합 10</text>
+  <rect x="2" y="152" width="164" height="142" rx="8" class="area fill-accent"/>
+  <text x="32" y="173" class="label muted" text-anchor="middle" style="font-size:14px">아침</text>
+  <text x="32" y="196" class="label" text-anchor="middle" style="font-size:18px">5</text>
+  <text x="32" y="220" class="label accent" text-anchor="middle" style="font-size:14px">산다</text>
+  <rect x="17" y="231" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="47.5" y="236" width="3" height="6" style="fill:var(--muted)"/><rect x="20" y="234" width="24" height="10" style="fill:var(--accent)"/>
+  <text x="84" y="173" class="label muted" text-anchor="middle" style="font-size:14px">낮</text>
+  <text x="84" y="196" class="label" text-anchor="middle" style="font-size:18px">5</text>
+  <text x="84" y="220" class="label warm" text-anchor="middle" style="font-size:14px">판다</text>
+  <rect x="69" y="231" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="99.5" y="236" width="3" height="6" style="fill:var(--muted)"/>
+  <text x="136" y="173" class="label muted" text-anchor="middle" style="font-size:14px">저녁</text>
+  <text x="136" y="196" class="label" text-anchor="middle" style="font-size:18px">15</text>
+  <text x="136" y="220" class="label muted" text-anchor="middle" style="font-size:14px">그대로</text>
+  <rect x="121" y="231" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="151.5" y="236" width="3" height="6" style="fill:var(--muted)"/>
+  <text x="84" y="277" class="label" text-anchor="middle" style="font-size:15px">받은 돈의 합 0</text>
+  <rect x="174" y="152" width="164" height="142" rx="8" class="line muted" style="fill:none;stroke-width:1.5"/>
+  <text x="204" y="173" class="label muted" text-anchor="middle" style="font-size:14px">아침</text>
+  <text x="204" y="196" class="label" text-anchor="middle" style="font-size:18px">5</text>
+  <text x="204" y="220" class="label accent" text-anchor="middle" style="font-size:14px">산다</text>
+  <rect x="189" y="231" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="219.5" y="236" width="3" height="6" style="fill:var(--muted)"/><rect x="192" y="234" width="24" height="10" style="fill:var(--accent)"/>
+  <text x="256" y="173" class="label muted" text-anchor="middle" style="font-size:14px">낮</text>
+  <text x="256" y="196" class="label" text-anchor="middle" style="font-size:18px">5</text>
+  <text x="256" y="220" class="label warm" text-anchor="middle" style="font-size:14px">판다</text>
+  <rect x="241" y="231" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="271.5" y="236" width="3" height="6" style="fill:var(--muted)"/>
+  <text x="308" y="173" class="label muted" text-anchor="middle" style="font-size:14px">저녁</text>
+  <text x="308" y="196" class="label" text-anchor="middle" style="font-size:18px">5</text>
+  <text x="308" y="220" class="label muted" text-anchor="middle" style="font-size:14px">그대로</text>
+  <rect x="293" y="231" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="323.5" y="236" width="3" height="6" style="fill:var(--muted)"/>
+  <text x="256" y="277" class="label" text-anchor="middle" style="font-size:15px">받은 돈의 합 0</text>
+  </svg>
+  <figcaption><b>아침에 사서 낮에 파는 계획.</b> 큰 수는 가격이고, battery는 그때의 매매를 마친 뒤의 모습이다. 색칠한 칸에서는 저녁의 가격이 15인데 팔 전기가 없다.</figcaption>
+</figure>
+
+<p>네 합은 10, 10, 0, 0이므로 평균은 5다. 다른 계획은 어떨까? battery에는 1까지만 담을 수 있고 저녁에는 비워야 한다. 그래서 하루에 한 번 사서 그 뒤에 한 번 파는 세 계획과, 아무것도 하지 않는 계획이 전부다.</p>
+
+<div class="table-wrap" id="table-plans">
+<table>
+  <caption>계획마다 받은 돈의 합과 평균. 위의 두 수는 차례로 낮과 저녁의 가격이다.</caption>
+  <thead><tr><th scope="col">계획</th><th scope="col">15, 15</th><th scope="col">15, 5</th><th scope="col">5, 15</th><th scope="col">5, 5</th><th scope="col">평균</th></tr></thead>
+  <tbody>
+    <tr><td>매매하지 않는다</td><td>0</td><td>0</td><td>0</td><td>0</td><td><b>0</b></td></tr>
+    <tr><td>낮에 사서 저녁에 판다</td><td>0</td><td>−10</td><td>10</td><td>0</td><td><b>0</b></td></tr>
+    <tr><td>아침에 사서 낮에 판다</td><td>10</td><td>10</td><td>0</td><td>0</td><td><b>5</b></td></tr>
+    <tr><td>아침에 사서 저녁에 판다</td><td>10</td><td>0</td><td>10</td><td>0</td><td><b>5</b></td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>매매를 아침에 모두 정해 두면 평균은 5를 넘지 못한다. 낮이 되면 가격을 알 수 있는데도 그 가격을 쓰지 않기 때문이다.</p>
+
+<h2 id="rule">낮의 가격을 본 뒤에 정한다</h2>
+
+<p>이번에는 아침에 사 두기만 하고, 낮에 할 일은 낮의 가격을 본 뒤에 정한다. 낮의 가격이 15이면 팔고 5이면 기다린다. 저녁에는 남은 전기를 판다.</p>
+
+<figure id="fig-rule">
+  <svg class="plot" viewBox="0 0 340 298" width="422" height="370" role="img" aria-labelledby="fig-rule-title">
+  <title id="fig-rule-title">낮의 가격이 15이면 팔고 5이면 기다리는 규칙. 낮과 저녁의 가격이 15와 15, 15와 5, 5와 15이면 합은 10이고, 5와 5이면 0이다.</title>
+  <rect x="2" y="2" width="164" height="142" rx="8" class="line muted" style="fill:none;stroke-width:1.5"/>
+  <text x="32" y="23" class="label muted" text-anchor="middle" style="font-size:14px">아침</text>
+  <text x="32" y="46" class="label" text-anchor="middle" style="font-size:18px">5</text>
+  <text x="32" y="70" class="label accent" text-anchor="middle" style="font-size:14px">산다</text>
+  <rect x="17" y="81" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="47.5" y="86" width="3" height="6" style="fill:var(--muted)"/><rect x="20" y="84" width="24" height="10" style="fill:var(--accent)"/>
+  <text x="84" y="23" class="label muted" text-anchor="middle" style="font-size:14px">낮</text>
+  <text x="84" y="46" class="label" text-anchor="middle" style="font-size:18px">15</text>
+  <text x="84" y="70" class="label warm" text-anchor="middle" style="font-size:14px">판다</text>
+  <rect x="69" y="81" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="99.5" y="86" width="3" height="6" style="fill:var(--muted)"/>
+  <text x="136" y="23" class="label muted" text-anchor="middle" style="font-size:14px">저녁</text>
+  <text x="136" y="46" class="label" text-anchor="middle" style="font-size:18px">15</text>
+  <text x="136" y="70" class="label muted" text-anchor="middle" style="font-size:14px">그대로</text>
+  <rect x="121" y="81" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="151.5" y="86" width="3" height="6" style="fill:var(--muted)"/>
+  <text x="84" y="127" class="label" text-anchor="middle" style="font-size:15px">받은 돈의 합 10</text>
+  <rect x="174" y="2" width="164" height="142" rx="8" class="line muted" style="fill:none;stroke-width:1.5"/>
+  <text x="204" y="23" class="label muted" text-anchor="middle" style="font-size:14px">아침</text>
+  <text x="204" y="46" class="label" text-anchor="middle" style="font-size:18px">5</text>
+  <text x="204" y="70" class="label accent" text-anchor="middle" style="font-size:14px">산다</text>
+  <rect x="189" y="81" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="219.5" y="86" width="3" height="6" style="fill:var(--muted)"/><rect x="192" y="84" width="24" height="10" style="fill:var(--accent)"/>
+  <text x="256" y="23" class="label muted" text-anchor="middle" style="font-size:14px">낮</text>
+  <text x="256" y="46" class="label" text-anchor="middle" style="font-size:18px">15</text>
+  <text x="256" y="70" class="label warm" text-anchor="middle" style="font-size:14px">판다</text>
+  <rect x="241" y="81" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="271.5" y="86" width="3" height="6" style="fill:var(--muted)"/>
+  <text x="308" y="23" class="label muted" text-anchor="middle" style="font-size:14px">저녁</text>
+  <text x="308" y="46" class="label" text-anchor="middle" style="font-size:18px">5</text>
+  <text x="308" y="70" class="label muted" text-anchor="middle" style="font-size:14px">그대로</text>
+  <rect x="293" y="81" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="323.5" y="86" width="3" height="6" style="fill:var(--muted)"/>
+  <text x="256" y="127" class="label" text-anchor="middle" style="font-size:15px">받은 돈의 합 10</text>
+  <rect x="2" y="152" width="164" height="142" rx="8" class="area fill-accent"/>
+  <text x="32" y="173" class="label muted" text-anchor="middle" style="font-size:14px">아침</text>
+  <text x="32" y="196" class="label" text-anchor="middle" style="font-size:18px">5</text>
+  <text x="32" y="220" class="label accent" text-anchor="middle" style="font-size:14px">산다</text>
+  <rect x="17" y="231" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="47.5" y="236" width="3" height="6" style="fill:var(--muted)"/><rect x="20" y="234" width="24" height="10" style="fill:var(--accent)"/>
+  <text x="84" y="173" class="label muted" text-anchor="middle" style="font-size:14px">낮</text>
+  <text x="84" y="196" class="label" text-anchor="middle" style="font-size:18px">5</text>
+  <text x="84" y="220" class="label muted" text-anchor="middle" style="font-size:14px">그대로</text>
+  <rect x="69" y="231" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="99.5" y="236" width="3" height="6" style="fill:var(--muted)"/><rect x="72" y="234" width="24" height="10" style="fill:var(--accent)"/>
+  <text x="136" y="173" class="label muted" text-anchor="middle" style="font-size:14px">저녁</text>
+  <text x="136" y="196" class="label" text-anchor="middle" style="font-size:18px">15</text>
+  <text x="136" y="220" class="label warm" text-anchor="middle" style="font-size:14px">판다</text>
+  <rect x="121" y="231" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="151.5" y="236" width="3" height="6" style="fill:var(--muted)"/>
+  <text x="84" y="277" class="label" text-anchor="middle" style="font-size:15px">받은 돈의 합 10</text>
+  <rect x="174" y="152" width="164" height="142" rx="8" class="line muted" style="fill:none;stroke-width:1.5"/>
+  <text x="204" y="173" class="label muted" text-anchor="middle" style="font-size:14px">아침</text>
+  <text x="204" y="196" class="label" text-anchor="middle" style="font-size:18px">5</text>
+  <text x="204" y="220" class="label accent" text-anchor="middle" style="font-size:14px">산다</text>
+  <rect x="189" y="231" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="219.5" y="236" width="3" height="6" style="fill:var(--muted)"/><rect x="192" y="234" width="24" height="10" style="fill:var(--accent)"/>
+  <text x="256" y="173" class="label muted" text-anchor="middle" style="font-size:14px">낮</text>
+  <text x="256" y="196" class="label" text-anchor="middle" style="font-size:18px">5</text>
+  <text x="256" y="220" class="label muted" text-anchor="middle" style="font-size:14px">그대로</text>
+  <rect x="241" y="231" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="271.5" y="236" width="3" height="6" style="fill:var(--muted)"/><rect x="244" y="234" width="24" height="10" style="fill:var(--accent)"/>
+  <text x="308" y="173" class="label muted" text-anchor="middle" style="font-size:14px">저녁</text>
+  <text x="308" y="196" class="label" text-anchor="middle" style="font-size:18px">5</text>
+  <text x="308" y="220" class="label warm" text-anchor="middle" style="font-size:14px">판다</text>
+  <rect x="293" y="231" width="30" height="16" rx="3" class="line muted" style="fill:none;stroke-width:1.6"/><rect x="323.5" y="236" width="3" height="6" style="fill:var(--muted)"/>
+  <text x="256" y="277" class="label" text-anchor="middle" style="font-size:15px">받은 돈의 합 0</text>
+  </svg>
+  <figcaption><b>낮의 가격을 보고 정하는 규칙.</b> 색칠한 칸에서는 낮에 기다렸다가 저녁에 15를 받는다. 앞의 계획으로는 0이었던 합이 10이 된다.</figcaption>
+</figure>
+
+<p>네 합은 10, 10, 10, 0이고 평균은 7.5다. 이 예에서 이 규칙의 평균은 미리 정한 네 계획의 평균보다 모두 크다.</p>
+
+<p>아침에 적어 둔 것이 무엇인지 비교해 보자. 앞에서는 '낮에 판다'는 결정을 적었다. 이번에는 '15이면 팔고 5이면 기다린다'는 규칙을 적었다. 낮에 실제로 무엇을 할지는 낮의 가격이 나와야 정해진다.</p>
+
+<div class="box definition" id="def-policy">
+  <p class="box-label">정의 · policy</p>
+  <p>결정할 때 알고 있는 것에 따라 어떤 결정을 할지 정해 둔 규칙을 <b>policy</b>라고 한다.</p>
+</div>
+
+<p>미리 정한 계획도 policy의 하나다. 낮의 가격이 얼마이든 같은 결정을 하는 policy다. 그러므로 앞의 두 방법은 모두 policy이고, 하나는 낮의 가격을 쓰지 않고 다른 하나는 쓴다.</p>
+
+<h2 id="timing">규칙을 실행하려면 무엇을 알아야 하나</h2>
+
+<p>규칙대로 하려면 팔 전기가 남아 있는지와 지금의 가격을 알아야 한다. 아침, 낮, 저녁을 차례로 $t=0,1,2$로 쓰자. 마지막으로 결정하는 시각은 $T$로 쓴다. 여기서는 $T=2$다. 시각 $t$의 양과 가격과 결정은 다음 기호로 쓴다. 앞의 규칙에서는 아침에 1을 샀다.</p>
+
+<div class="table-wrap" id="table-symbols">
+<table class="explain">
+  <thead><tr><th scope="col">기호</th><th scope="col">뜻</th><th scope="col">아침의 값</th></tr></thead>
+  <tbody>
+    <tr><td>$R_t$</td><td>결정하기 전 battery에 남은 양</td><td class="nowrap">$R_0=0$</td></tr>
+    <tr><td>$p_t$</td><td>1 MWh의 가격(price)</td><td class="nowrap">$p_0=5$</td></tr>
+    <tr><td>$x_t$</td><td>결정. 1을 사면 1, 1을 팔면 −1, 그대로 두면 0</td><td class="nowrap">$x_0=1$</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>결정하기 전에 아는 두 수를 묶어 $S_t=(R_t,p_t)$로 쓰고 시각 $t$의 <b>state</b>라고 한다. 아침의 state는 $S_0=(0,5)$다. 두 가지면 늘 충분한지는 <a href="#state">뒤에서</a> 따져 본다.</p>
+
+<p><a href="684-optimization-modeling.html#def-decision-variable">decision variable</a> $x_t$는 시각마다 하나씩 있다. 매매한 뒤의 양 $R_t+x_t$는 0 이상 1 이하여야 하고, 저녁에는 0이어야 한다.</p>
+
+$$\begin{aligned}
+&amp;x_t\in\{-1,0,1\}\\
+&amp;0\le R_t+x_t\le1\quad(t\lt T)\\
+&amp;R_T+x_T=0
+\end{aligned}$$
+
+<h3 id="information">새 정보는 결정한 뒤에 온다</h3>
+
+<p>아침에 $x_0$을 정한 뒤에야 낮의 가격을 알게 된다. 이렇게 시각 $t$의 결정 뒤에 바깥에서 새로 오는 정보를 <b>exogenous information</b>이라 하고 $W_{t+1}$로 쓴다. 이 예에서는 다음 시각의 가격이다. 낮의 가격이 $W_1$, 저녁의 가격이 $W_2$다.</p>
+
+<figure id="fig-timeline">
+  <svg class="plot" viewBox="0 0 340 226" width="422" height="280" role="img" aria-labelledby="fig-timeline-title">
+  <title id="fig-timeline-title">차례는 S0, x0, W1, S1, x1, W2, S2, x2다. 아침에 x0을 정할 때 아는 것은 S0뿐이고 W1부터는 모른다. 낮에 x1을 정할 때는 S1까지 알고 W2부터는 모른다.</title>
+  <text x="42" y="18" class="label" text-anchor="middle" style="font-size:14px">아침</text>
+  <text x="170" y="18" class="label" text-anchor="middle" style="font-size:14px">낮</text>
+  <text x="298" y="18" class="label" text-anchor="middle" style="font-size:14px">저녁</text>
+  <text x="4" y="48" class="label" text-anchor="start" style="font-size:14.5px">아침에 <tspan style="font-style:italic">x</tspan><tspan dy="4" style="font-size:12px">0</tspan><tspan dy="-4">&#8203;</tspan>을 정할 때</text>
+  <line x1="8" y1="80" x2="334" y2="80" class="line muted"/>
+  <circle cx="22" cy="80" r="17" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.8"/>
+  <text x="22" y="85" class="label" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">S</tspan><tspan dy="4" style="font-size:12px">0</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <circle cx="62" cy="80" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2.4"/>
+  <text x="62" y="85" class="label" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">x</tspan><tspan dy="4" style="font-size:12px">0</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <circle cx="106" cy="80" r="17" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.4;stroke-dasharray:3 4"/>
+  <text x="106" y="85" class="label muted" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">W</tspan><tspan dy="4" style="font-size:12px">1</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <circle cx="150" cy="80" r="17" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.4;stroke-dasharray:3 4"/>
+  <text x="150" y="85" class="label muted" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">S</tspan><tspan dy="4" style="font-size:12px">1</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <circle cx="190" cy="80" r="17" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.4;stroke-dasharray:3 4"/>
+  <text x="190" y="85" class="label muted" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">x</tspan><tspan dy="4" style="font-size:12px">1</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <circle cx="234" cy="80" r="17" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.4;stroke-dasharray:3 4"/>
+  <text x="234" y="85" class="label muted" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">W</tspan><tspan dy="4" style="font-size:12px">2</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <circle cx="278" cy="80" r="17" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.4;stroke-dasharray:3 4"/>
+  <text x="278" y="85" class="label muted" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">S</tspan><tspan dy="4" style="font-size:12px">2</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <circle cx="318" cy="80" r="17" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.4;stroke-dasharray:3 4"/>
+  <text x="318" y="85" class="label muted" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">x</tspan><tspan dy="4" style="font-size:12px">2</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="209" y="118" class="label muted" text-anchor="middle" style="font-size:14px">아직 모른다</text>
+  <path d="M84 102 H334" class="line muted dashed"/>
+  <text x="4" y="146" class="label" text-anchor="start" style="font-size:14.5px">낮에 <tspan style="font-style:italic">x</tspan><tspan dy="4" style="font-size:12px">1</tspan><tspan dy="-4">&#8203;</tspan>을 정할 때</text>
+  <line x1="8" y1="178" x2="334" y2="178" class="line muted"/>
+  <circle cx="22" cy="178" r="17" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.8"/>
+  <text x="22" y="183" class="label" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">S</tspan><tspan dy="4" style="font-size:12px">0</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <circle cx="62" cy="178" r="17" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.8"/>
+  <text x="62" y="183" class="label" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">x</tspan><tspan dy="4" style="font-size:12px">0</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <circle cx="106" cy="178" r="17" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.8"/>
+  <text x="106" y="183" class="label" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">W</tspan><tspan dy="4" style="font-size:12px">1</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <circle cx="150" cy="178" r="17" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.8"/>
+  <text x="150" y="183" class="label" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">S</tspan><tspan dy="4" style="font-size:12px">1</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <circle cx="190" cy="178" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2.4"/>
+  <text x="190" y="183" class="label" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">x</tspan><tspan dy="4" style="font-size:12px">1</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <circle cx="234" cy="178" r="17" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.4;stroke-dasharray:3 4"/>
+  <text x="234" y="183" class="label muted" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">W</tspan><tspan dy="4" style="font-size:12px">2</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <circle cx="278" cy="178" r="17" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.4;stroke-dasharray:3 4"/>
+  <text x="278" y="183" class="label muted" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">S</tspan><tspan dy="4" style="font-size:12px">2</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <circle cx="318" cy="178" r="17" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.4;stroke-dasharray:3 4"/>
+  <text x="318" y="183" class="label muted" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">x</tspan><tspan dy="4" style="font-size:12px">2</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="273" y="216" class="label muted" text-anchor="middle" style="font-size:14px">아직 모른다</text>
+  <path d="M212 200 H334" class="line muted dashed"/>
+  </svg>
+  <figcaption><b>결정할 때는 그 뒤에 올 정보를 쓸 수 없다.</b> 위에서 아래로, 아침과 낮에 결정할 때를 나타냈다. 초록색 원이 지금 정하는 것이고, 점선 원은 아직 정해지지 않은 것이다.</figcaption>
+</figure>
+
+<p>$x_t$와 $W_{t+1}$은 첨자가 다르다. 첨자는 그것이 정해지는 시각을 나타내기 때문이다. $x_0$을 정하는 아침에는 $W_1$의 값을 모르므로 $W_1$은 확률변수다. 낮이 되면 $W_1$의 값을 알고, 그 값을 보고 $x_1$을 정한다.</p>
+
+<div class="box definition" id="def-sequential-decision-problem">
+  <p class="box-label">정의 · sequential decision problem</p>
+  <p>state를 보고 결정한 다음 새 정보를 얻고, 다음 state에서 다시 결정하는 문제를 <b>sequential decision problem</b>이라고 한다. 이 장에서는 다음 차례로 진행된다.</p>
+  $$S_0,x_0,W_1,S_1,x_1,W_2,\ldots,S_T,x_T$$
+</div>
+
+<h3 id="policy-notation">policy에 따른 결정을 적는 법</h3>
+
+<p>policy의 이름으로는 $\pi$를 쓴다. policy $\pi$를 따를 때 시각 $t$에 state $S_t$를 보고 하는 결정을 $X_t^\pi(S_t)$로 쓴다. '엑스 티 파이'라고 읽는다. 위에 쓴 $\pi$는 거듭제곱의 지수가 아니라 어느 policy인지를 나타낸다.</p>
+
+<p>앞의 규칙을 $\pi$라고 하자. 낮의 state가 $(1,15)$이면 팔고 $(1,5)$이면 기다리므로 다음과 같다.</p>
+
+$$X_1^\pi(1,15)=-1,\qquad X_1^\pi(1,5)=0$$
+
+<p>저녁의 state가 $(1,5)$이면 전기를 비워야 하므로 $X_2^\pi(1,5)=-1$이다. state가 같아도 시각이 다르면 결정이 다를 수 있다. 그래서 $X$에도 첨자 $t$를 붙인다. 시각은 첨자에 적었으므로 state에는 다시 적지 않는다.</p>
+
+<h2 id="transition">다음 state를 계산한다</h2>
+
+<p>아침에 $x_0=1$로 정했고, 낮의 가격이 $W_1=15$로 나왔다고 하자. 낮의 state는 무엇일까?</p>
+
+<figure id="fig-transition">
+  <svg class="plot" viewBox="0 0 340 190" width="422" height="236" role="img" aria-labelledby="fig-transition-title">
+  <title id="fig-transition-title">아침의 state는 남은 양 0, 가격 5다. x0=1을 더해 낮의 남은 양은 1이 되고, 낮의 가격은 새로 온 W1=15다.</title>
+  <text x="108" y="18" class="label" text-anchor="middle" style="font-size:14px">아침 <tspan style="font-style:italic">S</tspan><tspan dy="4" style="font-size:12px">0</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="292" y="18" class="label" text-anchor="middle" style="font-size:14px">낮 <tspan style="font-style:italic">S</tspan><tspan dy="4" style="font-size:12px">1</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="4" y="60" class="label" text-anchor="start" style="font-size:14px">남은 양</text>
+  <rect x="78" y="34" width="60" height="42" rx="8" class="line muted" style="fill:none;stroke-width:1.5"/>
+  <text x="108" y="61" class="label" text-anchor="middle" style="font-size:18px">0</text>
+  <line x1="142" y1="55" x2="250" y2="55" class="line accent" style="stroke-width:1.8"/><polygon points="258,55 250,59.5 250,50.5" style="fill:var(--accent)"/>
+  <text x="198" y="45" class="label accent" text-anchor="middle" style="font-size:14px"><tspan style="font-style:italic">x</tspan><tspan dy="4" style="font-size:12px">0</tspan><tspan dy="-4">&#8203;</tspan> = 1을 더한다</text>
+  <rect x="262" y="34" width="60" height="42" rx="8" class="area fill-accent"/>
+  <text x="292" y="61" class="label" text-anchor="middle" style="font-size:18px">1</text>
+  <text x="4" y="116" class="label" text-anchor="start" style="font-size:14px">가격</text>
+  <rect x="78" y="90" width="60" height="42" rx="8" class="line muted" style="fill:none;stroke-width:1.5"/>
+  <text x="108" y="117" class="label" text-anchor="middle" style="font-size:18px">5</text>
+  <rect x="262" y="90" width="60" height="42" rx="8" class="area fill-warm"/>
+  <text x="292" y="117" class="label" text-anchor="middle" style="font-size:18px">15</text>
+  <text x="202" y="165" class="label warm" text-anchor="middle" style="font-size:14px"><tspan style="font-style:italic">W</tspan><tspan dy="4" style="font-size:12px">1</tspan><tspan dy="-4">&#8203;</tspan> = 15가 새로 온다</text>
+  <path d="M276 160 H292 V146" class="line warm" style="stroke-width:1.8"/><polygon points="292,136 287.5,145 296.5,145" style="fill:var(--warm)"/>
+  </svg>
+  <figcaption><b>남은 양은 결정으로 바뀌고, 가격은 새 정보로 바뀐다.</b> 아침의 state $(0,5)$에서 낮의 state $(1,15)$가 된다.</figcaption>
+</figure>
+
+<p>남은 양에는 산 양을 더한다. $R_1=0+1=1$이다. 가격은 계산하지 않고 새로 알게 된 값을 적는다. $p_1=15$다. 따라서 $S_1=(1,15)$다.</p>
+
+<p>지금의 state와 결정, 새 정보를 알면 다음 state가 하나로 정해진다. 이 셋에서 다음 state를 구하는 함수를 <b>transition function</b>이라 하고 $S^M$으로 쓴다. '에스 엠'이라고 읽는다. $M$은 모형(model)의 첫 글자이고 지수가 아니다. $S_t$는 state 하나이고, $S^M$은 state를 구하는 함수다.</p>
+
+<div class="box theorem" id="formula-transition">
+  <p class="box-label">공식 · battery의 다음 state</p>
+  <p>state는 $S_t=(R_t,p_t)$이고 ${0\le t\lt T}$다. 저녁의 결정 $x_T$ 뒤에는 다음 state를 구하지 않는다.</p>
+  <ul>
+    <li>$S_{t+1}=S^M(S_t,x_t,W_{t+1})$<br>지금의 state, 결정, 새 정보로 다음 state를 구한다.</li>
+    <li>$R_{t+1}=R_t+x_t$<br>남은 양에 산 양을 더한다. 팔면 $x_t=-1$이므로 1이 줄어든다.</li>
+    <li>$p_{t+1}=W_{t+1}$<br>다음 가격은 새로 알게 된 가격이다.</li>
+  </ul>
+</div>
+
+<h2 id="state">남은 양과 지금 가격이면 늘 충분한가</h2>
+
+<p>state에 남은 양 $R_t$만 적으면 모자란다. 낮에 똑같이 1이 남아 있어도, 팔아서 받는 돈은 가격에 따라 5일 수도 있고 15일 수도 있다. 그래서 가격 $p_t$도 적었다.</p>
+
+<p>그러면 지난 가격은 적지 않아도 될까? 이 절에서만 가격이 다르게 정해진다고 하자. battery의 조건은 그대로다. 아침과 낮의 가격은 날마다 다를 수 있고, 낮의 가격은 아침보다 오르거나 내린다. 저녁의 가격은 5나 15다. 낮에 가격이 올랐으면 저녁의 가격이 15일 확률은 $\frac34$이고, 내렸으면 $\frac14$이다.</p>
+
+<p>낮의 가격이 똑같이 10이었던 두 날을 비교하자. 아침의 가격은 한 날에는 5, 다른 날에는 15였다.</p>
+
+<figure id="fig-two-histories">
+  <div class="small-multiples two">
+    <div>
+      <p class="cell-title">아침에 5였던 낮</p>
+      <svg class="plot" viewBox="0 0 340 216" width="422" height="268" role="img" aria-labelledby="hist-up-title">
+  <title id="hist-up-title">아침 가격 5, 낮 가격 10이다. 저녁 가격은 확률 3/4로 15, 확률 1/4로 5다. 지금 팔면 10, 기다리면 평균 12.5이다.</title>
+  <text x="36" y="16" class="label" text-anchor="middle" style="font-size:14px">아침</text>
+  <text x="140" y="16" class="label" text-anchor="middle" style="font-size:14px">낮</text>
+  <text x="236" y="16" class="label" text-anchor="middle" style="font-size:14px">저녁</text>
+  <line x1="36" y1="172" x2="140" y2="117" class="line muted" style="stroke-width:2.4"/>
+  <line x1="140" y1="117" x2="236" y2="62" class="line muted" style="stroke-width:5"/>
+  <line x1="140" y1="117" x2="236" y2="172" class="line muted" style="stroke-width:1.6;stroke-dasharray:5 5"/>
+  <circle cx="36" cy="172" r="6" style="fill:var(--ink)"/>
+  <text x="36" y="159" class="label" text-anchor="middle" style="font-size:16px">5</text>
+  <circle cx="140" cy="117" r="6" style="fill:var(--ink)"/>
+  <text x="140" y="104" class="label" text-anchor="middle" style="font-size:16px">10</text>
+  <circle cx="236" cy="62" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+  <text x="250" y="67" class="label" text-anchor="start" style="font-size:16px">15</text>
+  <text x="276" y="67" class="label" text-anchor="start" style="font-size:14px">확률 3/4</text>
+  <circle cx="236" cy="172" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+  <text x="250" y="177" class="label" text-anchor="start" style="font-size:16px">5</text>
+  <text x="276" y="177" class="label" text-anchor="start" style="font-size:14px">확률 1/4</text>
+  <text x="88" y="208" class="label warm" text-anchor="middle" style="font-size:15px">지금 팔면 10</text>
+  <text x="236" y="208" class="label accent" text-anchor="middle" style="font-size:15px">기다리면 평균 12.5</text>
+  </svg>
+    </div>
+    <div>
+      <p class="cell-title">아침에 15였던 낮</p>
+      <svg class="plot" viewBox="0 0 340 216" width="422" height="268" role="img" aria-labelledby="hist-down-title">
+  <title id="hist-down-title">아침 가격 15, 낮 가격 10이다. 저녁 가격은 확률 1/4로 15, 확률 3/4로 5다. 지금 팔면 10, 기다리면 평균 7.5이다.</title>
+  <text x="36" y="16" class="label" text-anchor="middle" style="font-size:14px">아침</text>
+  <text x="140" y="16" class="label" text-anchor="middle" style="font-size:14px">낮</text>
+  <text x="236" y="16" class="label" text-anchor="middle" style="font-size:14px">저녁</text>
+  <line x1="36" y1="62" x2="140" y2="117" class="line muted" style="stroke-width:2.4"/>
+  <line x1="140" y1="117" x2="236" y2="62" class="line muted" style="stroke-width:1.6;stroke-dasharray:5 5"/>
+  <line x1="140" y1="117" x2="236" y2="172" class="line muted" style="stroke-width:5"/>
+  <circle cx="36" cy="62" r="6" style="fill:var(--ink)"/>
+  <text x="36" y="49" class="label" text-anchor="middle" style="font-size:16px">15</text>
+  <circle cx="140" cy="117" r="6" style="fill:var(--ink)"/>
+  <text x="140" y="104" class="label" text-anchor="middle" style="font-size:16px">10</text>
+  <circle cx="236" cy="62" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+  <text x="250" y="67" class="label" text-anchor="start" style="font-size:16px">15</text>
+  <text x="276" y="67" class="label" text-anchor="start" style="font-size:14px">확률 1/4</text>
+  <circle cx="236" cy="172" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+  <text x="250" y="177" class="label" text-anchor="start" style="font-size:16px">5</text>
+  <text x="276" y="177" class="label" text-anchor="start" style="font-size:14px">확률 3/4</text>
+  <text x="88" y="208" class="label warm" text-anchor="middle" style="font-size:15px">지금 팔면 10</text>
+  <text x="236" y="208" class="label accent" text-anchor="middle" style="font-size:15px">기다리면 평균 7.5</text>
+  </svg>
+    </div>
+  </div>
+  <figcaption><b>남은 양도 지금 가격도 같지만 저녁 가격의 확률이 다르다.</b> 두 낮 모두 battery에 1이 남아 있고 가격은 10이다. 굵은 선이 확률이 큰 쪽이다.</figcaption>
+</figure>
+
+<p>두 날 모두 아침에 1을 샀다고 하자. 아침에 낸 돈은 다르지만, 낮에 무엇을 정하든 그 돈은 바뀌지 않는다. 그래서 앞으로 받을 돈만 비교한다. 지금 팔면 두 낮 모두 10을 받는다. 저녁까지 기다릴 때 받을 돈의 평균은 다음과 같다.</p>
+
+$$\begin{aligned}
+\text{아침 5:}\;\;&amp;\tfrac34\cdot15+\tfrac14\cdot5=12.5\\
+\text{아침 15:}\;\;&amp;\tfrac14\cdot15+\tfrac34\cdot5=7.5
+\end{aligned}$$
+
+<p>평균을 크게 하려면 아침에 5였던 낮에는 기다리고, 15였던 낮에는 지금 팔아야 한다. 그런데 state에 남은 양과 지금 가격만 적으면 두 낮의 state는 모두 $(1,10)$이다. 같은 시각에 state가 같으면 policy의 결정도 같으므로, 두 낮에 다르게 정할 수 없다. 저녁 가격의 확률이 아침의 가격에 따라 다르면, 낮의 state에 아침의 가격도 적어야 한다.</p>
+
+$$S_1=(R_1,\,p_1,\,p_0)$$
+
+<p>전날 저녁의 가격도 적어야 할까? 아침과 낮의 가격을 알면 저녁 가격의 확률이 정해진다. 전날의 가격을 더 알아도 그 확률은 그대로다. 할 수 있는 결정도, 팔아서 받는 돈도 바뀌지 않는다. 어떤 계산에도 필요하지 않으므로 적지 않는다.</p>
+
+<div class="box definition" id="def-state">
+  <p class="box-label">정의 · state variable</p>
+  <p>지나온 기록에서 계산할 수 있는 것 가운데 다음 셋을 계산하는 데 필요한 것을 모두 모은 것을 <b>state variable</b>이라고 한다. 필요 없는 것은 넣지 않는다.</p>
+  <ul>
+    <li>지금 할 수 있는 결정</li>
+    <li>결정에 따라 받는 돈이나 점수</li>
+    <li>앞으로의 state와 그 확률</li>
+  </ul>
+</div>
+
+<p>이 절의 낮에서 하나씩 확인해 보자.</p>
+
+<div class="table-wrap" id="table-needs">
+<table class="explain">
+  <thead><tr><th scope="col">계산할 것</th><th scope="col">필요한 것</th></tr></thead>
+  <tbody>
+    <tr><td>팔 수 있는가</td><td>남은 양 $R_1$</td></tr>
+    <tr><td>팔면 얼마를 받는가</td><td>지금 가격 $p_1$</td></tr>
+    <tr><td>저녁의 가격이 5일 확률과 15일 확률</td><td>$p_1$과 아침의 가격 $p_0$</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>기록을 그대로 옮겨 적지 않아도 된다. 그래서 정의에서 '기록에서 계산할 수 있는 것'이라고 했다. 남은 양은 $R_1=R_0+x_0$으로 계산한 값이다. 아침의 가격 대신 '올랐다' 또는 '내렸다'만 적어도 저녁 가격의 확률을 알 수 있다.</p>
+
+<p>처음의 문제에서는 아침의 가격이 5로 정해져 있고 낮과 저녁의 가격은 서로 독립이므로 $(R_t,p_t)$면 충분하다. 무엇을 적어야 하는지는 이렇게 문제에 따라 다르다.</p>
+
+<p>필요한 것을 모두 적었다면, 지금의 state와 결정을 알 때 그 전의 기록을 더 알아도 다음 state의 확률은 바뀌지 않는다. <a href="385-markov-chain.html#def-markov-property">Markov property</a>에 결정을 더한 것이다. 지금 글자만으로 모자랄 때 <a href="385-markov-chain.html#longer-memory">앞 글자까지 묶어 state로 한 것</a>처럼, 여기서도 아침의 가격을 state에 넣었다.</p>
+
+<p>워런 파월(Warren Powell)은 교재에서 state에 적는 것을 셋으로 나눈다.</p>
+
+<div class="table-wrap" id="table-kinds">
+<table class="explain">
+  <thead><tr><th scope="col">종류</th><th scope="col">예</th></tr></thead>
+  <tbody>
+    <tr><td>가진 자원</td><td>battery에 남은 전기</td></tr>
+    <tr><td>그 밖에 정확히 아는 것</td><td>지금 가격, 아침의 가격</td></tr>
+    <tr><td>정확히 모르는 것의 확률분포(belief)</td><td>저녁의 가격이 15일 확률이 $\frac14$인지 $\frac34$인지 모를 때, 지금까지의 기록으로 구한 두 경우의 확률. <a href="1309-partially-observable-markov-decision-processes.html">partially observable Markov decision process</a> 장에서 다룬다</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="objective">policy를 무엇으로 비교하나</h2>
+
+<p>시각 $t$의 결정으로 받는 돈을 그때의 <b>contribution</b>이라 하고 $C(S_t,x_t)$로 쓴다. 돈이 아닌 문제에서는 결정의 결과를 나타내는 수를 정해 contribution으로 쓴다. battery에서는 가격에 산 양을 곱한 만큼 돈을 내므로 다음과 같다.</p>
+
+$$C(S_t,x_t)=-p_tx_t$$
+
+<p>아침에 5에 사면 $C(S_0,1)=-5$이고, 낮에 15에 팔면 $C(S_1,-1)=15$다. <a href="391-markov-reward-processes.html#def-markov-reward-process">Markov reward process</a>의 reward $r_i$는 state만 알면 정해졌다. contribution은 그때의 결정까지 알아야 정해진다.</p>
+
+<h3 id="one-path">가격이 같아도 policy가 다르면</h3>
+
+<p>이번에는 하루에 열두 번 정하고 가격도 더 여러 가지인 날을 보자. 시각은 $t=0$부터 $11$까지다. 용량은 그대로 1이고, 처음에는 비어 있다. 가격이 차례로 정해진 기록 하나를 <a href="374-random-walk.html">random walk</a> 장에서처럼 <b>sample path</b>라고 한다. 여기서는 sample path 하나를 정해 두고 policy만 바꾸어 본다.</p>
+
+<p>policy는 기준 둘로 정한다. 비어 있고 가격이 '사는 기준' 이하이면 1을 산다. 차 있고 가격이 '파는 기준' 이상이면 1을 판다. 그 밖에는 그대로 둔다. 마지막 시각에는 기준과 관계없이 사지 않고, 남은 전기를 모두 판다.</p>
+
+<p>처음 화면에서 사는 기준은 8이다. 9로 올리면 첫 전기를 더 일찍 산다. 막대를 움직이기 전에 짐작해 보자. 받은 돈의 합은 커질까, 작아질까?</p>
+
+<figure class="interactive" id="fig-threshold">
+  <div class="plot-host" id="threshold-plot"></div>
+  <div class="readout" id="threshold-readout" aria-live="polite">
+    <div>산 가격 <b id="threshold-bought">6, 5</b></div>
+    <div>판 가격 <b id="threshold-sold">16, 14</b></div>
+    <div>받은 돈의 합 <b id="threshold-total">19</b></div>
+  </div>
+  <div class="controls">
+    <div class="control"><label for="threshold-buy">사는 기준 <b id="threshold-buy-value">8</b> 이하</label><input type="range" id="threshold-buy" min="4" max="9" step="1" value="8"></div>
+    <div class="control"><label for="threshold-sell">파는 기준 <b id="threshold-sell-value">14</b> 이상</label><input type="range" id="threshold-sell" min="11" max="16" step="1" value="14"></div>
+  </div>
+  <figcaption><b>기준을 바꾸면 같은 가격에서도 매매가 달라질 수 있다.</b> 회색 선은 정해 둔 가격이다. 초록색 점은 산 시각, 주황색 점은 판 시각이고, 점 옆의 수는 그때의 contribution이다. 두 점선은 기준이다. 맨 아래 초록색 띠는 battery가 차 있는 동안이다.</figcaption>
+</figure>
+
+<p>합은 19에서 16으로 작아진다. 첫 전기를 6이 아니라 9에 사서 3을 더 냈고, 나머지 매매는 같다. 사는 기준을 8로 되돌리고 파는 기준을 11로 내리면 합은 다시 19이지만, 사고파는 시각은 처음 화면과 다르다.</p>
+
+<p>이 합은 이 sample path에서 나온 결과다. 가격이 다르게 나오면 같은 policy로도 합이 다를 수 있다. 그래서 합 하나만 보고 어느 policy가 나은지 정할 수 없다. 기준을 정하는 방법은 <a href="1006-policy-function-approximation.html">policy function approximation</a> 장에서 다룬다.</p>
+
+<h3 id="mean">sample path마다 받은 합을 평균한다</h3>
+
+<p>이제 아침, 낮, 저녁에 한 번씩 정하는 처음의 battery로 돌아가자. 아침의 가격은 5이고, 낮과 저녁의 가격은 서로 독립으로 5 또는 15다. sample path는 넷이고 확률은 모두 $\frac14$이다.</p>
+
+<figure id="fig-average">
+  <div class="plot-host" id="average-plot"></div>
+  <figcaption><b>점은 sample path 하나에서 받은 합이고, 가로선은 네 합의 평균이다.</b> 계획은 아침에 사서 낮에 파는 것이고, 규칙은 낮의 가격이 15이면 팔고 5이면 기다리는 것이다. 실제로 받는 합은 10이나 0이고, 5나 7.5를 받는 날은 없다.</figcaption>
+</figure>
+
+<p>규칙으로 받는 합은 확률 $\frac34$으로 10이고, 확률 $\frac14$로 0이다. 계획으로 받는 합은 10일 확률과 0일 확률이 모두 $\frac12$이다. 그래서 평균은 다음과 같다.</p>
+
+$$\begin{aligned}
+\text{규칙:}\;\;&amp;\tfrac34\cdot10+\tfrac14\cdot0=7.5\\
+\text{계획:}\;\;&amp;\tfrac12\cdot10+\tfrac12\cdot0=5
+\end{aligned}$$
+
+<p>이 평균은 아침의 state가 $S_0=(0,5)$인 것을 알고 구했다. 처음 state를 조건으로 한 <a href="277-conditional-expectation.html#def-conditional-expectation">conditional expectation</a>이다.</p>
+
+<p>식으로 적으려면 합부터 쓴다. policy $\pi$를 따르면 시각 $t$의 결정은 $X_t^\pi(S_t)$이고, 그때의 contribution은 $C\bigl(S_t,X_t^\pi(S_t)\bigr)$다. 이것을 처음부터 마지막 시각까지 더한 뒤 기댓값을 구한다. policy마다 정해지는 이 기댓값을 비교한다.</p>
+
+<div class="box theorem" id="formula-objective">
+  <p class="box-label">공식 · policy를 비교하는 objective function</p>
+  <p>결정하는 시각은 $t=0,1,\ldots,T$이고, 처음 state $S_0$은 주어져 있다. policy는 할 수 있는 결정만 한다. 결정은 $x_t=X_t^\pi(S_t)$로 하고, 그 뒤의 state는 $S_{t+1}=S^M(S_t,x_t,W_{t+1})$로 구한다.</p>
+  $$E\Bigl(\sum_{t=0}^{T}C\bigl(S_t,X_t^\pi(S_t)\bigr)\,\Big|\,S_0\Bigr)$$
+  <p>처음 state를 알 때, policy $\pi$를 따라 받는 contribution의 합의 평균이다. 이 평균이 가장 큰 policy를 찾는 문제는 앞에 $\max$를 붙여 적는다.</p>
+  $$\max_\pi E\Bigl(\sum_{t=0}^{T}C\bigl(S_t,X_t^\pi(S_t)\bigr)\,\Big|\,S_0\Bigr)$$
+  <p>$\max$ 아래의 $\pi$는 바꾸어 가며 비교하는 것이 policy임을 나타낸다.</p>
+</div>
+
+<p><a href="685-production-planning-models.html#model">생산 계획의 모형</a>에서는 생산량을 바꾸어 가며 비교했다. 여기서는 policy를 바꾸어 가며 비교한다. 미리 정한 계획도 policy이므로 이 비교에 함께 들어간다.</p>
+
+<h2 id="answer">처음 질문에 답한다</h2>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">질문의 답</p>
+  <p>매매의 차례를 하나 적는 대신, 지금 아는 것에 따라 결정하는 policy를 찾는 문제로 적는다. 그러려면 다섯 가지를 적어야 한다.</p>
+  <ul>
+    <li><b>state variable.</b> 할 수 있는 결정, 결정에 따른 contribution, 앞으로의 state와 그 확률을 계산하는 데 필요한 것</li>
+    <li><b>decision variable.</b> 시각마다 정하는 것과 그것이 만족해야 할 조건</li>
+    <li><b>exogenous information.</b> 결정한 뒤에 바깥에서 새로 오는 정보</li>
+    <li><b>transition function.</b> state, 결정, 새 정보로 다음 state를 구하는 식</li>
+    <li><b>objective function.</b> policy를 따라 받는 contribution의 합의 평균</li>
+  </ul>
+  <p>어떤 방법으로 policy를 찾을지는 다섯 가지를 다 적은 뒤에 정한다.</p>
+</div>
+
+<h3 id="production">생산 계획도 이렇게 적는다</h3>
+
+<p>네 주의 생산 계획으로 돌아가 보자. 이번에는 $t$째 주의 수요 $d_t$를 그 주가 되어야 안다고 하자. $x_t$는 $t$째 주의 생산량, $I_t$는 그 주가 끝날 때의 재고이고, $t$는 1부터 4까지다. 첫째 주가 시작할 때의 재고는 $I_0=0$이다. 넷째 주 뒤의 수요는 다루지 않으므로, 다음 수요와 다음 state는 $t=1,2,3$에만 있다.</p>
+
+<div class="table-wrap" id="table-five">
+<table class="explain">
+  <caption>같은 다섯 가지로 적은 두 문제. 다음 수요의 확률은 지난 수요와 관계없다고 가정했다.</caption>
+  <thead><tr><th scope="col">적을 것</th><th scope="col">battery</th><th scope="col">생산 계획</th></tr></thead>
+  <tbody>
+    <tr><td>state variable</td><td>$(R_t,\,p_t)$<br>남은 양, 지금 가격</td><td>$(I_{t-1},\,d_t)$<br>지난주의 재고, 이번 주의 수요</td></tr>
+    <tr><td>decision variable</td><td>$x_t$<br>사면 1, 팔면 −1, 그대로 두면 0. 매매한 뒤의 양은 0 이상 1 이하, 저녁에는 0</td><td>$x_t$<br>이번 주의 생산량. 0 이상 30 이하</td></tr>
+    <tr><td>exogenous information</td><td>$W_{t+1}$<br>다음 가격</td><td>$d_{t+1}$<br>다음 주의 수요</td></tr>
+    <tr><td>transition function</td><td>$(R_t+x_t,$ $W_{t+1})$</td><td>$(I_{t-1}+x_t-d_t,$ $d_{t+1})$</td></tr>
+    <tr><td>objective function</td><td>받는 돈의 합의 평균을 크게</td><td>비용의 합의 평균을 작게</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>그러면 네 주의 생산량을 첫째 주에 모두 정해 둘 필요가 없다. 첫째 주에는 $x_1$만 정하고, 다음 주부터는 그 주의 재고와 수요를 본 뒤에 정한다. 처음에 적는 것은 생산량 넷이 아니라, 재고와 수요에 따라 얼마나 만들지 정하는 policy다.</p>
+
+<p>수요를 모를 때는 더 정할 것이 있다. $I_0=0$이고 한 주에 30톤까지 만들 수 있으므로, 첫 두 주의 수요를 더해 60톤을 넘으면 두 주 안에 다 채울 수 없다. 이런 일이 생길 수 있으면 모자랄 때 어떻게 할지도 문제에 적어야 한다. battery에서 저녁에 남은 전기를 어떻게 할지 정한 것과 마찬가지다.</p>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="box-uses">
+  <p class="box-label">결정하고, 새로 알게 되고, 다시 결정하는 일</p>
+  <ul>
+    <li><b>재고 주문.</b> 가게는 남은 물건의 수를 보고 주문할 양을 정한다. 그 뒤에 손님이 얼마나 사 가는지를 알게 되고, 남은 물건의 수가 바뀐다.</li>
+    <li><b>약의 처방.</b> 의사는 환자의 지금 상태를 보고 약을 정한다. 약에 대한 반응은 처방한 뒤에 안다. 그 반응을 보고 약을 계속 쓸지 바꿀지 다시 정한다.</li>
+  </ul>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>이 장에서는 가격이 5와 15일 확률을 예로 정해 두었다. 실제로는 지난 가격의 기록만 있다. 그 기록에서 앞으로 올 가격의 확률을 어떻게 정할까? <a href="1004-uncertainty-modeling.html">uncertainty modeling</a> 장에서 다룬다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li><a href="#def-policy">policy</a>는 결정할 때 아는 것에 따라 무엇을 할지 정해 둔 규칙이다. 미리 정한 계획도 policy의 하나다.</li>
+    <li><a href="#information">$W_{t+1}$은 $x_t$를 정한 뒤에 온다.</a> 그래서 $x_t$를 정할 때 $W_{t+1}$의 값을 쓸 수 없다.</li>
+    <li><a href="#def-state">state</a>에 무엇을 적을지는 문제에 따라 다르다. 남은 양과 지금 가격이 같아도 지난 가격에 따라 앞날의 확률이 다르면 지난 가격도 적는다.</li>
+    <li>한 sample path에서 받은 합과 <a href="#formula-objective">그 합의 평균</a>은 다르다. policy는 처음 state를 알 때의 평균으로 비교한다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-future">
+  <p class="box-label">질문 1</p>
+  <p>한 친구가 battery의 규칙을 이렇게 적었다. "아침에 산다. 저녁의 가격이 낮의 가격보다 높으면 낮에 기다리고, 그렇지 않으면 낮에 판다." 이것은 policy인가?</p>
+  <details><summary>답 보기</summary>
+    <p>policy가 아니다. 낮에 $x_1$을 정할 때 저녁의 가격 $W_2$는 아직 오지 않았다. 이 규칙은 낮에 알 수 없는 것을 써서 결정하므로 실행할 수 없다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-worse">
+  <p class="box-label">질문 2</p>
+  <p>낮의 가격을 보고 정하는 다른 policy가 있다. 아침에 사고, 낮의 가격이 15이면 기다리고 5이면 판다. 저녁에는 남은 전기를 판다. 가격의 확률이 <a href="#problem">처음의 문제</a>와 같을 때, 받는 합의 평균은 얼마인가? 네 계획 가운데 평균이 가장 큰 것과 비교해 보자.</p>
+  <details><summary>답 보기</summary>
+    <p>낮과 저녁의 가격이 15와 15이면 저녁에 팔아 $15-5=10$이다. 15와 5이면 기다렸다가 5에 팔아 0이다. 낮의 가격이 5이면 5에 팔아 언제나 0이다. 네 합은 10, 0, 0, 0이고 평균은 2.5다.</p>
+    <p>네 계획의 평균 가운데 가장 큰 5보다 작다. 가격을 보고 정한다고 해서 언제나 미리 정한 계획보다 나은 것은 아니다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-delay">
+  <p class="box-label">질문 3</p>
+  <p>조건 하나를 바꾸어, 아침에 산 전기가 낮의 결정을 마친 뒤에야 battery에 들어온다고 하자. 낮의 state에 남은 양과 지금 가격만 적으면 무엇을 알 수 없는가? 무엇을 더 적어야 할까?</p>
+  <details><summary>답 보기</summary>
+    <p>낮에는 아침에 샀든 사지 않았든 battery에 남은 양이 0이다. 낮에 그대로 둔다고 하자. 아침에 샀다면 저녁에는 1이 남아 있고, 사지 않았다면 0이다. 그래서 남은 양과 지금 가격만으로는 저녁의 state를 구할 수 없다.</p>
+    <p>아침에 샀지만 아직 들어오지 않은 양을 더 적는다. 저녁의 남은 양은 낮의 매매를 마친 뒤의 양에 이 양을 더해 구한다. 낮에 할 수 있는 결정도 이 양에 따라 다르다. 들어올 전기가 1이면 낮에 더 살 수 없다. 더 사면 저녁에 2가 되어 용량 1을 넘는다. 아직 들어오지 않은 전기는 낮에 팔 수도 없다.</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  function minus(n) { return String(n).replace('-', '−'); }
+
+  /* 두 policy가 네 sample path에서 받은 합과 평균 */
+  Plot.create(document.getElementById('average-plot'), {
+    x: [0, 4], y: [-1, 12], aspect: 0.62, maxWidth: 440,
+    xTicks: [], yTicks: [0, 5, 10], yLabel: '받은 돈의 합', pad: { l: 34, r: 12, t: 14, b: 34 },
+    label: '계획의 네 합은 10, 10, 0, 0이고 평균은 5다. 규칙의 네 합은 10, 10, 10, 0이고 평균은 7.5다.'
+  }, function (fig) {
+    [['계획', 1, [10, 10, 0, 0], 5, 'warm'], ['규칙', 3, [10, 10, 10, 0], 7.5, 'accent']].forEach(function (g) {
+      fig.line([g[1] - 0.7, g[3]], [g[1] + 0.7, g[3]], { cls: g[4] });
+      fig.text([g[1], g[3]], '평균 ' + g[3], { dy: -9, anchor: 'middle', cls: g[4] });
+      g[2].forEach(function (v, i) { fig.point([g[1] + (i - 1.5) * 0.3, v], { cls: 'curve', r: 5 }); });
+      fig.text([g[1], -1], g[0], { dy: 22, anchor: 'middle' });
+    });
+  });
+
+  /* 기준 둘로 정한 policy를 sample path 하나에서 실행한다 */
+  var PRICE = [9, 6, 8, 12, 7, 4, 11, 16, 13, 5, 10, 14], LAST = PRICE.length - 1;
+  var buy = document.getElementById('threshold-buy'), sell = document.getElementById('threshold-sell');
+  function run() {
+    var left = 0, moves = [];
+    PRICE.forEach(function (p, t) {
+      var x = 0;
+      if (t === LAST) x = -left;
+      else if (left === 0 && p <= Number(buy.value)) x = 1;
+      else if (left === 1 && p >= Number(sell.value)) x = -1;
+      if (x) moves.push({ t: t, p: p, x: x });
+      left += x;
+    });
+    return { moves: moves };
+  }
+  var plot = Plot.create(document.getElementById('threshold-plot'), {
+    x: [0, 11.6], y: [-3, 20], aspect: 0.72, maxWidth: 560,
+    xTicks: [], yTicks: [0, 5, 10, 15], yLabel: '가격', pad: { l: 32, r: 8, t: 14, b: 30 },
+    label: '열두 시각의 가격 9, 6, 8, 12, 7, 4, 11, 16, 13, 5, 10, 14와 사고판 시각. 산 가격과 판 가격은 그림 아래에 적혀 있다.'
+  }, function (fig) {
+    var r = run(), b = Number(buy.value), s = Number(sell.value);
+    PRICE.forEach(function (p, t) { fig.text([t, -3], String(t), { dy: 18, anchor: 'middle', cls: 'muted' }); });
+    fig.line([0, b], [11.6, b], { cls: 'accent dashed' }).style.strokeWidth = 1.3;
+    fig.line([0, s], [11.6, s], { cls: 'warm dashed' }).style.strokeWidth = 1.3;
+    r.moves.forEach(function (m, i) {
+      if (m.x > 0) fig.rect([m.t, -2.4], [r.moves[i + 1].t, -1], { cls: 'fill-accent' });
+    });
+    PRICE.forEach(function (p, t) {
+      if (t) fig.line([t - 1, PRICE[t - 1]], [t, p], { cls: 'muted' });
+    });
+    PRICE.forEach(function (p, t) { fig.point([t, p], { cls: 'muted', r: 3 }).style.fill = 'var(--muted)'; });
+    r.moves.forEach(function (m) {
+      var cls = m.x > 0 ? 'accent' : 'warm';
+      fig.point([m.t, m.p], { cls: cls, r: 6.5 });
+      /* 시각 0의 글자는 세로축과 겹치지 않게 점의 오른쪽 위에 둔다 */
+      if (m.t === 0) fig.text([m.t, m.p], '−' + m.p, { dx: 10, dy: -3, anchor: 'start', cls: cls });
+      else fig.text([m.t, m.p], m.x > 0 ? '−' + m.p : '+' + m.p, { dy: m.x > 0 ? 21 : -12, anchor: 'middle', cls: cls });
+    });
+  });
+  function show() {
+    var r = run(), total = 0, sides = { '1': [], '-1': [] };
+    r.moves.forEach(function (m) { total -= m.p * m.x; sides[m.x].push(m.p); });
+    document.getElementById('threshold-bought').textContent = sides['1'].join(', ');
+    document.getElementById('threshold-sold').textContent = sides['-1'].join(', ');
+    document.getElementById('threshold-total').textContent = minus(total);
+    document.getElementById('threshold-buy-value').textContent = buy.value;
+    document.getElementById('threshold-sell-value').textContent = sell.value;
+    buy.setAttribute('aria-valuetext', '가격 ' + buy.value + ' 이하이면 산다');
+    sell.setAttribute('aria-valuetext', '가격 ' + sell.value + ' 이상이면 판다');
+    plot.redraw();
+  }
+  buy.addEventListener('input', show);
+  sell.addEventListener('input', show);
+  show();
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
