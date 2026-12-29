@@ -3,20 +3,44 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>stochastic gradient descent · 수학이라는 언어</title>
+<title>Stochastic gradient descent: 뽑은 자료로 어림한 gradient로 움직이기 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="optimization">
 <meta name="book:order" content="4330">
-<meta name="book:summary" content="자료 하나만 뽑아 어림한 gradient로 걸어도 가장 낮은 곳에 닿나?">
+<meta name="book:summary" content="gradient를 자료 일부로 어림해 움직일 때, step size를 어떻게 정해야 가장 낮은 자리에 얼마든지 가까워지는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+/* 이 장의 조작 그림에서만 쓴다: 값의 줄 수를 고정해 막대가 오르내리지 않게 한다 */
+#fixed-readout { display: block; text-align: center; }
+#fixed-readout span { display: block; white-space: nowrap; }
+/* 좁은 화면: 지도와 손잡이가 한 화면에 들어오게 손잡이와 값을 두 그림 사이에 둔다 */
+@media screen and (max-width: 560px) {
+  #fig-fixed .small-multiples { display: contents; }
+  #fig-fixed .small-multiples > div { grid-column: 1 / -1; margin-inline: 6px; }
+  #fig-fixed .controls { order: 1; margin-top: 0; }
+  #fig-fixed .readout { order: 2; margin: 0 0 .6em; }
+  #fig-fixed .small-multiples > div:last-child { order: 3; }
+  #fig-fixed figcaption { order: 4; }
+}
+/* 너비 320 근처에서 다섯 열이 상자 안에 모두 보이게 칸의 좌우 여백을 줄인다 */
+@media screen and (max-width: 350px) {
+  #table-fixed th, #table-fixed td { padding-inline: .4em; }
+}
+.plot .line.contour { stroke-width: 1; opacity: .6; }
+.plot .line.thin { stroke-width: 1; }
+.plot .line.heavy { stroke-width: 5; }
+/* 이 그림의 틀은 원점을 지나지 않으므로 축을 그리지 않는다 */
+#split-plot .axis { display: none; }
+</style>
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="자료 하나만 뽑아 어림한 gradient로 걸어도 가장 낮은 곳에 닿나?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="gradient를 자료 일부로 어림해 움직일 때, step size를 어떻게 정해야 가장 낮은 자리에 얼마든지 가까워지는가?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/808-stochastic-gradient-descent.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="stochastic gradient descent">
-<meta property="og:description" content="자료 하나만 뽑아 어림한 gradient로 걸어도 가장 낮은 곳에 닿나?">
+<meta property="og:title" content="Stochastic gradient descent: 뽑은 자료로 어림한 gradient로 움직이기">
+<meta property="og:description" content="gradient를 자료 일부로 어림해 움직일 때, step size를 어떻게 정해야 가장 낮은 자리에 얼마든지 가까워지는가?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/808-stochastic-gradient-descent.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,13 +56,867 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>stochastic gradient descent</h1>
-  <p class="lead">자료 하나만 뽑아 어림한 gradient로 걸어도 가장 낮은 곳에 닿나?</p>
+  <h1>Stochastic gradient descent: 뽑은 자료로 어림한 gradient로 움직이기</h1>
+  <p class="lead">gradient를 자료 일부로 어림해 움직일 때, step size를 어떻게 정해야 가장 낮은 자리에 얼마든지 가까워지는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<h2 id="problem">고리가 100만 개인 장대</h2>
+
+<p><a href="773-gradient-descent.html#one-rope">gradient descent 장</a>에서는 높이가 6&nbsp;m인 장대를 세울 자리를 찾았다. 땅에 박힌 고리마다 장대의 꼭대기까지 줄을 곧게 맨다. 줄의 길이의 합이 가장 작아지는 자리를, gradient의 반대 방향으로 되풀이해 움직여 찾았다.</p>
+
+<p>고리가 100만 개이면 장대를 한 번 움직일 때마다 줄 100만 개의 gradient를 계산해야 한다. 고리를 하나만 뽑으면 줄 하나만 계산하고 움직일 수 있다. 그 대신 움직이는 방향은 전체의 gradient로 정한 방향과 다르다.</p>
+
+<p>고리가 셋일 때 두 방법으로 12번씩 움직여 보자. 고리는 $(0,0)$, $(10,0)$, $(3,8)$에 있고 장대는 $(10,8)$에서 출발한다. step size는 같다.</p>
+
+<figure id="fig-two-paths">
+  <div class="small-multiples two">
+    <div>
+      <p class="cell-title">줄 셋을 모두 계산: 줄 36개</p>
+      <div class="plot-host" id="all-map"></div>
+    </div>
+    <div>
+      <p class="cell-title">줄 하나씩 뽑아 계산: 줄 12개</p>
+      <div class="plot-host" id="one-map"></div>
+    </div>
+  </div>
+  <figcaption><b>두 방법으로 12번 움직인 장대.</b> 빈 동그라미가 고리, 십자 표시가 가장 낮은 자리 $x^*$다. 가는 곡선은 줄의 길이의 평균이 같은 자리를 이은 등고선이다. 하나씩 뽑을 때는 난수로 고리를 정했다.</figcaption>
+</figure>
+
+<p>줄을 모두 계산하면 12번 만에 가장 낮은 자리 $x^*$까지의 거리가 0.0004&nbsp;m보다 작아진다. 하나씩 뽑으면 가까워졌다가 멀어지기를 되풀이한다. 고리를 차례로 뽑아 끝까지 움직인 결과 하나를 <b>기록</b>이라고 하자. 그림의 기록에서는 여섯 번째에 2.12&nbsp;m까지 가까워졌지만 열한 번째에는 6.48&nbsp;m였고, 12번 뒤의 거리는 2.81&nbsp;m다.</p>
+
+<p>고리가 셋일 때는 하나씩 뽑아 얻는 이득이 없다. 줄 12개를 계산하면 전체의 gradient로는 네 번 움직일 수 있고, 그때 거리는 이미 0.28&nbsp;m다. 이득은 고리가 많을 때 생긴다. 고리가 100만 개일 때 하나씩 뽑아 2000번 움직이려면 줄 2000개를 계산하면 된다. 전체의 gradient를 한 번 구하는 계산의 500분의 1이다. 이 방법으로도 $x^*$에 얼마든지 가까워질 수 있다면 계산을 크게 줄일 수 있다.</p>
+
+<p class="question">gradient를 자료 일부로 어림해 움직일 때, step size를 어떻게 정해야 가장 낮은 자리에 얼마든지 가까워지는가?</p>
+
+<h2 id="estimate">줄 하나로 어림한 gradient</h2>
+
+<p>줄 하나의 gradient가 전체의 gradient와 얼마나 다른지 계산해 보자. 그러려면 줄여야 할 함수부터 정해야 한다. <a href="773-gradient-descent.html#one-rope">gradient descent 장</a>에서는 줄의 길이의 합을 썼지만, 이 장에서는 평균을 쓴다. 고리가 $n$개이고, 장대가 $x$에 있을 때 고리 $a_i$에 맨 줄의 길이를 $f_i(x)$라고 하자.</p>
+
+$$\begin{aligned}
+f_i(x)&amp;=\sqrt{\lVert x-a_i\rVert^2+36}\\[6pt]
+f(x)&amp;=\frac1n\sum_{i=1}^nf_i(x)
+\end{aligned}$$
+
+<p>평균은 합을 $n$으로 나눈 값이므로, 가장 낮은 자리 $x^*$는 합을 쓸 때와 같고 gradient는 $\frac1n$배가 된다. 앞의 그림에서는 이 평균의 gradient에 $\eta=6$을 곱해 움직였다. 고리가 셋이므로, 합의 gradient에 $\eta=2$를 곱한 것과 같은 이동이다.</p>
+
+<p>이제 줄 하나의 gradient를 구하자. 고리에서 장대로 가는 방향의 벡터다.</p>
+
+$$\nabla f_i(x)=\frac{x-a_i}{\sqrt{\lVert x-a_i\rVert^2+36}}$$
+
+<p>$(10,8)$에서 세 줄의 gradient는 다음과 같다.</p>
+
+$$\begin{aligned}
+\nabla f_1&amp;\approx(0.707,\,0.566)\\
+\nabla f_2&amp;=(0,\,0.8)\\
+\nabla f_3&amp;\approx(0.759,\,0)
+\end{aligned}$$
+
+<p>셋의 평균이 $\nabla f\approx(0.489,\,0.455)$이다. 어느 줄의 gradient도 $\nabla f$와 같지 않다.</p>
+
+<figure id="fig-three-pulls">
+  <div class="plot-host" id="pulls-plot"></div>
+  <figcaption><b>$(10,8)$에서 $\eta=6$으로 한 번 움직이면 갈 수 있는 자리.</b> 뽑은 고리를 향해 움직이므로, 가는 화살표 셋 가운데 하나만 일어난다. 굵은 화살표는 전체의 gradient로 움직인 것이고, 그 끝은 세 화살표의 끝을 평균한 자리다.</figcaption>
+</figure>
+
+<p>한 번만 보면 틀리지만, 평균하면 맞다. 고리의 번호 $I$를 각각 확률 $\frac13$로 뽑고 $G=\nabla f_I(x)$라고 하자. 벡터의 기댓값은 성분마다 구한 기댓값을 성분으로 하는 벡터다.</p>
+
+$$E(G)=\sum_{i=1}^3\frac13\nabla f_i(x)=\nabla f(x)$$
+
+<p>$f$를 평균으로 정했기 때문에 기댓값이 그대로 $\nabla f(x)$가 된다. 합으로 정했다면 뽑은 gradient에 $n$을 곱해야 한다. 이런 어림에 이름을 붙이자.</p>
+
+<div class="box definition" id="def-sgd">
+  <p class="box-label">정의 · stochastic gradient descent</p>
+  <p>점 $x$에서 무작위로 정해지는 벡터 $G$의 기댓값이 $\nabla f(x)$이면, $G$를 $x$에서 $f$의 <b>stochastic gradient</b>라고 한다.</p>
+  <p>출발점 $X_0$과 양수 $\eta_0,\eta_1,\eta_2,\dots$를 정한다. $k$번 움직인 뒤의 점 $X_k$에서 새로 구한 stochastic gradient를 $G_k$라고 하자. 다음과 같이 되풀이해 움직이는 방법을 <b>stochastic gradient descent</b>라고 하고, 줄여서 SGD로 쓴다.</p>
+  $$X_{k+1}=X_k-\eta_kG_k$$
+</div>
+
+<p>장대에서는 고리 하나를 뽑고, 그 줄의 gradient를 구하고, $\eta_k$를 곱해 지금 자리에서 뺀다. 앞의 기록에서는 처음에 고리 $a_2$가 뽑혔다. 그래서 $(10,8)-6\,(0,0.8)=(10,3.2)$로 움직였다.</p>
+
+<p>점을 소문자 $x_k$ 대신 대문자 $X_k$로 쓴 까닭은 이 점이 확률변수이기 때문이다. gradient descent에서는 출발점과 step size를 정하면 모든 점이 정해졌다. 여기서는 뽑은 번호에 따라 점이 달라진다. step size에도 번호를 붙여 매번 다른 값을 쓸 수 있게 했다.</p>
+
+<div class="box theorem" id="formula-unbiased">
+  <p class="box-label">공식 · 자료 하나로 어림한 gradient</p>
+  <p>$f=\frac1n\sum_{i=1}^nf_i$이고 $f_i$는 모두 미분가능하다. 번호 $I$는 1부터 $n$까지에서 각각 확률 $\frac1n$로 뽑는다.</p>
+  <ul>
+    <li>$E\bigl(\nabla f_I(x)\bigr)=\nabla f(x)$<br>뽑은 하나의 gradient는 stochastic gradient다. 한 번 구하려면 gradient를 $n$개가 아니라 하나만 계산하면 된다.</li>
+  </ul>
+</div>
+
+<h2 id="fixed">step size를 고정하고 되풀이하면</h2>
+
+<p>12번은 움직인 횟수가 너무 적었을 수도 있다. gradient descent에서는 $\eta$를 알맞게 고정하고 계속 움직이면 gradient의 길이가 0에 수렴했다. 줄을 하나씩 뽑을 때도 $\eta=6$으로 고정하고 2000번까지 움직이면 거리가 0에 가까워질까? 먼저 예상한 다음 손잡이를 6으로 옮겨 확인하자.</p>
+
+<figure class="interactive" id="fig-fixed">
+  <div class="small-multiples two">
+    <div>
+      <p class="cell-title">처음 60번 움직인 자리</p>
+      <div class="plot-host" id="fixed-map"></div>
+    </div>
+    <div>
+      <p class="cell-title">움직인 횟수와 $x^*$까지의 거리</p>
+      <div class="plot-host" id="fixed-distance"></div>
+    </div>
+  </div>
+  <p class="readout" id="fixed-readout" aria-live="polite"></p>
+  <div class="controls">
+    <div class="control">
+      <label for="fixed-eta">step size $\eta$</label>
+      <input type="range" id="fixed-eta" min="0.5" max="12" step="0.5" value="0.5">
+    </div>
+  </div>
+  <figcaption><b>고정한 step size로 2000번 움직인 기록 하나.</b> 거리의 세로축은 한 눈금마다 10배가 되는 로그 눈금이다. 모든 $\eta$에서 같은 순서로 고리를 뽑는다. 앞의 12번짜리 기록과는 다른 난수를 썼다.</figcaption>
+</figure>
+
+<p>$\eta=6$이면 0에 가까워지지 않는다. 100번째부터 2000번째까지 거리는 1.8&nbsp;m와 6.5&nbsp;m 사이에서 커졌다 작아졌다 하고, 평균은 3.76&nbsp;m다. $\eta$를 줄이면 이 평균도 작아진다.</p>
+
+<div class="box attempt" id="attempt-longer">
+  <p class="box-label">시도 · 고정한 step size로 더 오래 움직인다</p>
+  <p>기록 하나는 우연히 가까울 수도, 멀 수도 있다. 그래서 step size마다 기록 300개를 만들어 거리를 평균했다.</p>
+  <div class="table-wrap" id="table-fixed">
+  <table>
+    <caption><b>$x^*$까지의 거리의 평균(m).</b> 첫 행의 수는 움직인 횟수다. 모두 $(10,8)$에서 출발했고, 처음 거리는 7.92&nbsp;m다.</caption>
+    <thead><tr><th>$\eta$</th><th>10</th><th>100</th><th>1000</th><th>2000</th></tr></thead>
+    <tbody>
+      <tr><td>12</td><td>5.83</td><td>5.80</td><td>5.79</td><td>5.76</td></tr>
+      <tr><td>6</td><td>3.70</td><td>3.84</td><td>3.86</td><td>3.65</td></tr>
+      <tr><td>3</td><td>2.45</td><td>2.56</td><td>2.59</td><td>2.38</td></tr>
+      <tr><td>1</td><td>3.20</td><td>1.42</td><td>1.47</td><td>1.37</td></tr>
+      <tr><td>0.3</td><td>6.08</td><td>0.88</td><td>0.79</td><td>0.75</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>$\eta=6$에서는 열 번 만에 평균이 3.7&nbsp;m쯤으로 줄지만, 그 뒤로는 2000번을 움직여도 거의 그대로다. $\eta$가 12, 3, 1일 때도 100번 뒤와 2000번 뒤의 평균이 비슷하다. $\eta=0.3$은 천천히 가까워져서 1000번 뒤부터 거의 그대로다.</p>
+  <p class="verdict"><b>막힌 곳.</b> 고정한 step size로 오래 움직여도 거리의 평균은 어떤 값 근처에서 더 줄어들지 않았다. $\eta$가 작을수록 그 값도 작다. 그런데 $\eta=0.3$은 10번 뒤에 6.08&nbsp;m로 가장 멀다. 어림한 gradient의 기댓값은 정확한데 왜 $x^*$에 가까워지지 않을까?</p>
+</div>
+
+<h2 id="at-lowest">가장 낮은 자리에 세워도 움직인다</h2>
+
+<p>까닭을 찾으려고 장대를 처음부터 $x^*\approx(4.11,\,2.71)$에 세우자. 전체의 gradient는 0이므로 gradient descent라면 움직이지 않는다. 줄을 하나 뽑으면 어떨까? 세 줄의 gradient는 다음과 같다.</p>
+
+$$\begin{aligned}
+\nabla f_1(x^*)&amp;\approx(0.530,\,0.349)\\
+\nabla f_2(x^*)&amp;\approx(-0.667,\,0.306)\\
+\nabla f_3(x^*)&amp;\approx(0.137,\,-0.655)
+\end{aligned}$$
+
+<p>더하면 0이다. 그러나 하나하나는 0이 아니고 길이가 0.63에서 0.74쯤 된다. $\eta=6$으로 한 번 움직이면 어느 줄을 뽑든 $x^*$에서 3.8&nbsp;m 넘게 멀어진다.</p>
+
+<figure id="fig-at-lowest">
+  <div class="plot-host" id="lowest-plot"></div>
+  <figcaption><b>$x^*$에서 $\eta=6$으로 한 번 움직인 자리.</b> 세 화살표를 더하면 0이지만, 실제로는 하나만 일어난다. 고리의 색은 $(10,8)$에서 움직인 그림과 같다.</figcaption>
+</figure>
+
+<p>$x^*$에서 0인 것은 세 gradient의 평균이다. 뽑은 하나는 평균에서 떨어져 있다. 떨어진 정도를 기댓값으로 나타내면 다음과 같다. 이것을 <b>어림한 gradient의 분산</b>이라고 하자. 성분마다 구한 분산을 더한 값이다.</p>
+
+$$\begin{aligned}
+&amp;E\lVert G-\nabla f(x)\rVert^2\\[6pt]
+&amp;=\frac1n\sum_{i=1}^n\lVert\nabla f_i(x)-\nabla f(x)\rVert^2
+\end{aligned}$$
+
+<p>$x^*$에서 이 값은 약 0.46이다. $x^*$에서 멀리 있을 때는 전체의 gradient 방향으로 가까워지는 양이 크다. $x^*$에 가까워지면 전체의 gradient는 0에 가까워진다. 그러나 어림한 gradient의 분산은 0에 가까워지지 않는다. 가까워지는 양과 멀어지는 양이 어느 거리에서 같아지는지 계산해 보자.</p>
+
+<h2 id="balance">가까워지는 양과 멀어지는 양</h2>
+
+<p>장대에서는 줄의 길이에 제곱근이 있어 다음 거리의 평균을 간단한 식으로 쓰기 어렵다. 그래서 평균을 정확히 계산할 수 있는 문제로 바꾸자. 고리를 직선 위의 세 수 0, 3, 9에 놓고, 줄의 길이 대신 거리의 제곱의 절반을 평균한다.</p>
+
+$$\begin{aligned}
+f(x)&amp;=\frac13\cdot\frac12\bigl(x^2+(x-3)^2\\
+&amp;\qquad\qquad+(x-9)^2\bigr)
+\end{aligned}$$
+
+<p>도함수는 $\frac13\bigl(x+(x-3)+(x-9)\bigr)=x-4$이므로, 가장 낮은 자리는 세 수의 평균 $x^*=4$다. 세 수 가운데 하나를 뽑아 $Y$라고 하면 stochastic gradient는 $x-Y$다. 한 번 움직인 자리는 $x-\eta(x-Y)$이고, $\eta=\frac12$이면 지금 자리와 뽑은 수의 한가운데다.</p>
+
+<h3 id="two-starts">4와 10에서 한 번 움직이기</h3>
+
+<p>먼저 가장 낮은 자리 4에서 $\eta=\frac12$로 움직이자. 0, 3, 9를 뽑으면 차례로 2, 3.5, 6.5가 된다. 4까지의 거리의 제곱을 평균하면 다음과 같다.</p>
+
+$$\frac{(-2)^2+(-0.5)^2+2.5^2}3=3.5$$
+
+<p>0이던 거리의 제곱이 평균 3.5로 커졌다. 이 수는 뽑은 수의 분산에서 나온다. $Y$의 분산은 $\sigma^2=\frac{16+1+25}3=14$이고, 여기에 $\eta^2=\frac14$을 곱하면 3.5다.</p>
+
+<p>이번에는 10에서 움직이자. 거리의 제곱은 36이다. 다음 자리는 5, 6.5, 9.5 가운데 하나이고, 거리의 제곱의 평균은 다음과 같다.</p>
+
+$$\frac{1^2+2.5^2+5.5^2}3=12.5$$
+
+<p>12.5는 9와 3.5를 더한 수다. 전체의 gradient로 움직이면 거리가 6에서 3으로 줄어 거리의 제곱이 9가 된다. 여기에 뽑은 수의 분산 때문에 3.5가 더해졌다. 멀리 있을 때는 줄어드는 양 27이 더해지는 양 3.5보다 훨씬 크다.</p>
+
+<h3 id="expected-square">거리의 제곱의 기댓값</h3>
+
+<p>여러 번 움직일 때도 같은 계산을 할 수 있다. $k$번 움직인 뒤 거리의 제곱의 기댓값을 $D_k$라고 하자.</p>
+
+$$D_k=E\lVert X_k-x^*\rVert^2$$
+
+<p>수의 평균을 구하는 문제에서는 $D_k=E\bigl((X_k-x^*)^2\bigr)$이다. $X_k$에서 뽑은 수를 $Y_k$라고 하자. 움직인 뒤의 차를 두 부분으로 나눈다.</p>
+
+$$\begin{aligned}
+&amp;X_{k+1}-x^*\\
+&amp;=X_k-\eta(X_k-Y_k)-x^*\\
+&amp;=(1-\eta)(X_k-x^*)+\eta(Y_k-x^*)
+\end{aligned}$$
+
+<p>제곱하면 두 제곱과 곱 $2\eta(1-\eta)(X_k-x^*)(Y_k-x^*)$가 나온다. $X_k$는 앞에서 뽑은 수로 정해졌고 $Y_k$는 새로 뽑은 수이므로 둘은 서로 독립이다. 그래서 <a href="203-linearity-of-expectation.html#thm-independent-product">곱의 기댓값은 기댓값의 곱</a>이다. $E(Y_k)=x^*$이므로 이 항의 기댓값은 0이다. 두 제곱의 기댓값만 더하면 된다.</p>
+
+$$D_{k+1}=(1-\eta)^2D_k+\eta^2\sigma^2$$
+
+<p>앞 항은 전체의 gradient로 움직였을 때의 값이고, 뒤 항은 어림한 gradient의 분산 때문에 더해지는 값이다. $\eta=\frac12$이면 $D_{k+1}=\frac14D_k+3.5$이고, $D_0=36$에서 시작해 12.5, 6.625, 5.156, …으로 이어진다.</p>
+
+<figure id="fig-balance">
+  <div class="plot-host" id="balance-plot"></div>
+  <figcaption><b>$\eta=\frac12$일 때 지금의 $D$와 다음의 $D$.</b> 굵은 직선의 높이가 다음 값이다. 점선 $y=D$보다 낮은 곳에서는 $D$가 줄어들고 높은 곳에서는 커진다. 두 직선이 만나는 $\frac{14}3\approx4.67$에서는 그대로다. 직선이 세로축과 만나는 높이 3.5가 $\eta^2\sigma^2$이다.</figcaption>
+</figure>
+
+<p>$D$가 변하지 않는 값은 $D=(1-\eta)^2D+\eta^2\sigma^2$을 풀어 구한다. $1-(1-\eta)^2=\eta(2-\eta)$이므로 답은 $\frac{\eta\sigma^2}{2-\eta}$이다. $D_{k+1}$의 식에서 이 값을 빼면 다음과 같다.</p>
+
+$$\begin{aligned}
+&amp;D_{k+1}-\frac{\eta\sigma^2}{2-\eta}\\[6pt]
+&amp;=(1-\eta)^2\left(D_k-\frac{\eta\sigma^2}{2-\eta}\right)
+\end{aligned}$$
+
+<p>차이가 움직일 때마다 $(1-\eta)^2$배가 된다. $0&lt;\eta&lt;2$이면 $(1-\eta)^2$은 1보다 작으므로 차이는 0에 수렴한다.</p>
+
+<div class="box theorem" id="formula-balance">
+  <p class="box-label">공식 · 평균을 구하는 문제에서 고정한 step size</p>
+  <p>$f(x)=\frac1n\sum_{i=1}^n\frac12(x-a_i)^2$이고 $x^*$와 $\sigma^2$은 $a_1,\dots,a_n$의 평균과 분산이다. $\sigma^2&gt;0$, $0&lt;\eta&lt;2$이고, $X_0$은 정해진 수다. 매번 $a_1,\dots,a_n$에서 하나를 같은 확률로 독립으로 뽑는다.</p>
+  <ul>
+    <li>$D_{k+1}=(1-\eta)^2D_k+\eta^2\sigma^2$<br>앞 항에서 줄어들고, 뒤 항만큼 더해진다.</li>
+    <li>$\displaystyle\lim_{k\to\infty}D_k=\frac{\eta\sigma^2}{2-\eta}$<br>극한이 양수이므로 $D_k$는 0에 수렴하지 않는다. $\eta$가 작을수록 극한도 작다.</li>
+  </ul>
+</div>
+
+<p>이제 이 문제에서는 까닭을 증명했다. 가까이 갈수록 줄어드는 양은 작아지는데 더해지는 양 $\eta^2\sigma^2$은 그대로여서, 두 양이 같아지는 값에 수렴한다. 장대에서 본 것은 모의실험의 결과다. 그래도 가장 낮은 자리에서 어림한 gradient의 분산이 0이 아니라는 점은 같다.</p>
+
+<p>$D_k$는 모든 기록에 걸친 기댓값이다. 기록 하나가 어느 순간 4에 아주 가까워지는 일은 있을 수 있다. 또 모든 $f_i$가 같은 점에서 가장 작으면 그 점에서는 어림한 gradient의 분산이 0이다. 그때는 고정한 step size로도 $D_k$가 0에 수렴할 수 있다. 세 수가 모두 4인 경우가 그렇다.</p>
+
+<h3 id="minibatch">여러 개를 뽑아 평균하면</h3>
+
+<p>극한 $\frac{\eta\sigma^2}{2-\eta}$을 줄이려면 $\sigma^2$이나 $\eta$를 줄여야 한다. 자료를 여러 개 뽑아 평균하면 $\sigma^2$ 대신 더 작은 분산을 쓸 수 있다. 한 번 움직일 때마다 자료 $B$개를 되돌려 놓으며 독립으로 뽑고, 그 gradient의 평균을 $G_k$로 쓴다. 이렇게 뽑은 $B$개를 <b>minibatch</b>라고 한다.</p>
+
+<p>평균의 기댓값은 여전히 $\nabla f(X_k)$이고, <a href="048-sampling.html#formula-sample-mean">독립으로 뽑은 $B$개의 평균의 분산은 $\frac1B$배</a>다. 그래서 $D_k$의 극한은 다음과 같다.</p>
+
+$$\frac{\eta}{2-\eta}\cdot\frac{\sigma^2}B$$
+
+<p>대신 한 번 움직일 때 gradient를 $B$개 계산한다. 극한을 100분의 1로 줄이려면 매번 100배를 계산해야 한다. $B$를 아무리 크게 정해도 고정해 두면 극한은 양수다. 그래서 이번에는 $\eta$를 줄여 보자.</p>
+
+<h2 id="decrease">step size를 줄여 간다</h2>
+
+<p>처음부터 작은 $\eta$로 고정하면 될까? 세 수 0, 3, 9에서 $\eta=\frac18$이면 $D_k$의 극한은 $\frac{14}{15}\approx0.93$이고, $\eta=\frac1{32}$이면 $\frac29\approx0.22$다. 그런데 $\eta$가 작을수록 극한에 가까워지는 데 오래 걸린다.</p>
+
+<figure id="fig-tradeoff">
+  <div class="plot-host" id="tradeoff-plot"></div>
+  <figcaption><b>step size 셋으로 구한 $D_k$.</b> 세로축은 로그 눈금이고, 점선은 각 $\eta$에서의 극한이다. 빈 동그라미는 $D_k$가 처음으로 극한의 1.1배 이하가 된 곳이다.</figcaption>
+</figure>
+
+<p>극한의 1.1배 이하가 되기까지 $\eta=\frac12$은 4번, $\frac18$은 23번, $\frac1{32}$은 117번 움직였다. 큰 $\eta$는 빨리 줄어들지만 극한이 크고, 작은 $\eta$는 극한이 작지만 느리다. 그러면 처음에는 크게 움직이고 갈수록 step size를 줄이면 어떨까?</p>
+
+<h3 id="sample-mean-rule">표본평균은 step size를 줄인 결과다</h3>
+
+<p>이렇게 줄이는 방법은 이미 쓴 적이 있다. 뽑은 수의 평균으로 세 수의 평균을 어림하는 방법이다. 수를 $k$개 뽑은 평균이 $X_k$이면 $k$개의 합은 $kX_k$다. 하나를 더 뽑아 $Y_k$가 나오면 새 평균은 다음과 같다.</p>
+
+$$\begin{aligned}
+X_{k+1}&amp;=\frac{kX_k+Y_k}{k+1}\\[6pt]
+&amp;=X_k-\frac1{k+1}(X_k-Y_k)
+\end{aligned}$$
+
+<p>$X_k-Y_k$가 stochastic gradient이므로, 이 식은 $\eta_k=\frac1{k+1}$로 움직이는 stochastic gradient descent다. 처음에는 $\eta_0=1$이어서 $X_0$이 무엇이든 $X_1$은 처음 뽑은 수가 된다.</p>
+
+<figure id="fig-sample-mean">
+  <div class="plot-host" id="mean-plot"></div>
+  <figcaption><b>고정한 step size와 줄어드는 step size.</b> 10에서 출발해 200번 움직인 기록 하나씩이다. 두 기록에서 뽑은 수는 같다. 가로 점선이 세 수의 평균 4다.</figcaption>
+</figure>
+
+<p>$\eta=\frac14$로 고정한 기록은 200번까지도 크게 변한다. 51번째부터 200번째까지 가장 작은 값은 약 1.3, 가장 큰 값은 약 7.5다. $\eta_k=\frac1{k+1}$인 기록은 같은 동안 3.5와 4.2 사이에 있다.</p>
+
+<p>$X_k$는 뽑은 수 $k$개의 평균이므로 기댓값이 4이고, <a href="048-sampling.html#formula-sample-mean">분산은 $\frac{\sigma^2}k$</a>이다. 그러므로 $k\ge1$에서 $D_k=\frac{14}k$이고 0에 수렴한다. step size를 줄이면 얼마든지 가까워지는 예를 하나 찾았다.</p>
+
+<h3 id="too-fast">너무 빨리 줄이면</h3>
+
+<p>줄이기만 하면 언제나 되는 것은 아니다. 장대에서 $\eta_k=\frac3{(k+1)^2}$으로 정해 보자. 3, $\frac34$, $\frac13$, …으로 줄어든다.</p>
+
+<p>줄 하나의 gradient는 길이가 1보다 작다. 분모 $\sqrt{\lVert x-a_i\rVert^2+36}$이 분자의 길이 $\lVert x-a_i\rVert$보다 크기 때문이다. 그래서 $k$번 움직인 뒤 출발점에서 떨어진 거리는 step size를 모두 더한 값보다 작다. 그 합은 6을 넘지 못한다. $j\ge2$이면 $\frac1{j^2}&lt;\frac1{j(j-1)}=\frac1{j-1}-\frac1j$이고, 이 차를 모두 더하면 1이기 때문이다.</p>
+
+$$\sum_{k=0}^\infty\frac3{(k+1)^2}\le3\,(1+1)=6$$
+
+<p>출발점에서 $x^*$까지의 거리는 7.91&nbsp;m보다 크다. 그러므로 어떤 순서로 고리가 뽑혀도, 몇 번을 움직여도 $x^*$까지 1.9&nbsp;m 넘게 떨어져 있다.</p>
+
+<figure id="fig-too-fast">
+  <div class="plot-host" id="fast-plot"></div>
+  <figcaption><b>$\eta_k=\frac3{(k+1)^2}$으로는 원 밖으로 나가지 못한다.</b> 점선은 출발점 $(10,8)$에서 거리가 6인 원이다. 원 안의 꺾은선은 2000번 움직인 기록 하나다. $x^*$는 원 밖에 있다.</figcaption>
+</figure>
+
+<p>step size를 0에 가깝게 줄이면서도 합은 한없이 커져야 이런 한도가 없어진다. $\eta_k=\frac1{k+1}$은 둘 다 만족한다. <a href="067-infinite-series.html#formula-harmonic">harmonic series $1+\frac12+\frac13+\cdots$은 양의 무한대로 발산</a>하기 때문이다. 이 두 성질이면 다른 함수에서도 충분한지 알아보자.</p>
+
+<h2 id="general">다른 함수에서도 같은 식이 나오는가</h2>
+
+<p>평균을 구하는 문제에서는 한 번 움직인 뒤의 거리의 제곱의 기댓값을 두 항으로 나누었다. 앞 항은 전체의 gradient로 움직였을 때의 값 $(1-\eta)^2D_k$이고, 뒤 항은 뽑은 수의 분산 때문에 더해지는 $\eta^2\sigma^2$이다. $f$가 다른 함수 $f_1,\dots,f_n$의 평균일 때도 이렇게 나눌 수 있는지 보자.</p>
+
+<p>지금의 점 $x$를 정해 두고, 뽑는 번호만 무작위라고 하자. 전체의 gradient로 움직인 점을 먼저 찍고, 실제로 움직인 점이 거기서 얼마나 벗어나는지 본다.</p>
+
+<figure id="fig-split">
+  <div class="plot-host" id="split-plot"></div>
+  <figcaption><b>전체의 gradient로 움직인 점과 어림의 오차.</b> 장대가 $x=(10,8)$에 있고 $\eta=6$일 때다. 굵은 화살표는 전체의 gradient로 움직인 것이고, 점선은 그 끝과 $x^*$를 이은 선이다. 가는 화살표의 끝은 고리를 하나 뽑아 움직였을 때 가는 자리다.</figcaption>
+</figure>
+
+<p>움직인 뒤의 점과 $x^*$의 차를 이렇게 두 부분으로 나누어 쓴다.</p>
+
+$$\begin{aligned}
+&amp;x-\eta G-x^*\\
+&amp;=\bigl(x-\eta\nabla f(x)-x^*\bigr)\\
+&amp;\quad-\eta\bigl(G-\nabla f(x)\bigr)
+\end{aligned}$$
+
+<p>앞의 벡터는 뽑은 번호와 상관없이 정해져 있다. 뒤의 벡터는 그림의 가는 화살표 가운데 하나다. $E(G)=\nabla f(x)$이므로 뒤의 벡터의 기댓값은 0이다. 그림에서는 세 화살표를 더하면 0이다. 그래서 길이의 제곱을 전개하면 두 벡터의 내적의 기댓값도 0이다.</p>
+
+$$\begin{aligned}
+&amp;E\lVert x-\eta G-x^*\rVert^2\\[6pt]
+&amp;=\lVert x-\eta\nabla f(x)-x^*\rVert^2\\[6pt]
+&amp;\quad+\eta^2E\lVert G-\nabla f(x)\rVert^2
+\end{aligned}$$
+
+<p>둘째 항에는 어림한 gradient의 분산이 있다. 평균을 구하는 문제에서는 이 분산이 어디에서나 $\sigma^2$이었지만, 다른 함수에서는 $x$에 따라 달라질 수 있다. 그래서 분산이 어디에서나 $\sigma^2$ 이하라는 조건을 둔다. 그러면 더해지는 양은 $\eta^2\sigma^2$ 이하다.</p>
+
+<p>평균을 구하는 문제에서는 첫 항이 $(1-\eta)^2\lVert x-x^*\rVert^2$이었다. 다른 함수에서는 $f$에 대한 두 조건으로 첫 항의 상계를 구한다. $f$가 <a href="774-gradient-descent-convergence.html#def-strongly-convex">$\mu$-strongly convex</a>이면 $x^*$에서 멀수록 전체의 gradient로 움직일 때 많이 가까워진다. $f$가 <a href="773-gradient-descent.html#def-l-smooth">$L$-smooth</a>이고 $0&lt;\eta\le\frac1L$이면 한 번에 너무 멀리 움직이지 않는다. 두 조건이 성립하면 첫 항은 $(1-\mu\eta)\lVert x-x^*\rVert^2$ 이하다. 그 계산은 <a href="#proof-one-move">접힌 증명</a>에 있다.</p>
+
+<p>이제 $x$ 대신 확률변수 $X_k$를 쓴다. 이번 번호는 $X_k$와 독립이므로, $X_k=x$일 때의 conditional expectation에도 위의 상계를 쓸 수 있다. 이것을 $X_k$의 값에 걸쳐 다시 평균하면 <a href="277-conditional-expectation.html#thm-total">law of total expectation</a>에 따라 $D_{k+1}$의 상계가 된다.</p>
+
+<div class="box theorem" id="thm-one-move">
+  <p class="box-label">정리 · 한 번 움직인 뒤의 거리의 제곱</p>
+  <p>$f=\frac1n\sum_{i=1}^nf_i$가 $\mathbb R^m$에서 $L$-smooth이고 $\mu$-strongly convex이며, 최솟점은 $x^*$다. $f_i$는 모두 미분가능하고, 모든 $x$에서 다음이 성립한다.</p>
+  $$\frac1n\sum_{i=1}^n\lVert\nabla f_i(x)-\nabla f(x)\rVert^2\le\sigma^2$$
+  <p>정해진 점 $X_0$에서 출발한다. 번호는 매번 $1,\dots,n$에서 같은 확률로 독립으로 뽑고, 뽑은 $f_i$의 gradient를 $G_k$로 쓴다. $\eta_k$는 미리 정한 수이고 $0&lt;\eta_k\le\frac1L$이다. 그러면 모든 $k\ge0$에서 다음이 성립한다.</p>
+  $$D_{k+1}\le(1-\mu\eta_k)D_k+\eta_k^2\sigma^2$$
+  <p>$\eta_k$가 모두 $\eta$로 같으면 $D_k$는 다음 값을 넘지 않는다.</p>
+  $$D_k\le(1-\mu\eta)^kD_0+\frac{\eta\sigma^2}\mu$$
+</div>
+
+<div class="box proof" id="proof-one-move">
+  <p class="box-label">증명 · 전체의 gradient로 움직인 부분과 고정한 step size</p>
+  <details>
+    <summary>두 부등식의 증명 보기</summary>
+    <p>먼저 $0&lt;\eta\le\frac1L$이면 $\lVert x-\eta\nabla f(x)-x^*\rVert^2\le(1-\mu\eta)\lVert x-x^*\rVert^2$임을 보인다.</p>
+    <ol>
+      <li><b>전개한다.</b> 길이의 제곱을 전개하면 다음과 같다.
+        $$\begin{aligned}
+&amp;\lVert x-\eta\nabla f(x)-x^*\rVert^2\\[4pt]
+&amp;=\lVert x-x^*\rVert^2\\[4pt]
+&amp;\quad-2\eta\,\nabla f(x)^T(x-x^*)\\[4pt]
+&amp;\quad+\eta^2\lVert\nabla f(x)\rVert^2
+\end{aligned}$$</li>
+      <li><b>가운데 항에 strong convexity를 쓴다.</b> strongly convex function의 정의에 $y=x^*$를 대입하고 이항한다.
+        $$\begin{aligned}
+&amp;\nabla f(x)^T(x-x^*)\\[4pt]
+&amp;\ge f(x)-f(x^*)\\[4pt]
+&amp;\quad+\frac\mu2\lVert x-x^*\rVert^2
+\end{aligned}$$</li>
+      <li><b>마지막 항에 $L$-smooth라는 조건을 쓴다.</b> $x$에서 step size $\frac1L$로 전체의 gradient를 따라 움직이면 함숫값이 <a href="773-gradient-descent.html#formula-decrease">$\frac1{2L}\lVert\nabla f(x)\rVert^2$ 이상 줄어든다</a>. 함숫값은 $f(x^*)$보다 작아질 수 없으므로 다음이 성립한다.
+        $$\begin{aligned}
+&amp;\lVert\nabla f(x)\rVert^2\\[4pt]
+&amp;\le2L\bigl(f(x)-f(x^*)\bigr)
+\end{aligned}$$</li>
+      <li><b>합친다.</b> 두 부등식을 전개한 식에 쓰면 다음 상계를 얻는다.
+        $$\begin{aligned}
+&amp;(1-\mu\eta)\lVert x-x^*\rVert^2\\[4pt]
+&amp;-2\eta(1-L\eta)\bigl(f(x)-f(x^*)\bigr)
+\end{aligned}$$
+        $\eta\le\frac1L$이면 $1-L\eta\ge0$이고 $f(x)-f(x^*)\ge0$이다. 둘째 항이 0 이하이므로 첫 항만으로도 상계다.</li>
+    </ol>
+    <p>이제 step size를 $\eta$로 고정한다. $c=\frac{\eta\sigma^2}\mu$로 놓으면 $\eta^2\sigma^2=\mu\eta c$이므로, 첫 결론은 다음과 같다.</p>
+    $$D_{k+1}-c\le(1-\mu\eta)(D_k-c)$$
+    <p>$\mu\le L$이고 $\eta\le\frac1L$이므로 $1-\mu\eta\ge0$이다. 되풀이해 쓰면 $D_k-c\le(1-\mu\eta)^k(D_0-c)$이다. $c\ge0$이므로 우변은 $(1-\mu\eta)^kD_0$ 이하다.</p>
+  </details>
+</div>
+
+<p>세 수 0, 3, 9에서는 $L=\mu=1$이고 $\sigma^2=14$다. $D_0=36$, $\eta=\frac12$이면 정리의 상계는 $\frac12\cdot36+3.5=21.5$다. 정확한 값 12.5보다 크다. 정리는 조건을 만족하는 모든 함수에서 성립하는 상계를 주므로, 한 함수에서 계산한 값과 다를 수 있다. $D_k$가 0에 수렴하지 않는다는 것도 이 정리로는 알 수 없고, <a href="#formula-balance">평균을 구하는 문제의 등식</a>으로 알아냈다.</p>
+
+<p>조건을 만족하지 않는 문제도 많다. 장대의 $f$는 어림한 gradient의 분산에 상계가 있지만 <a href="774-gradient-descent-convergence.html#say">평면 전체에서 strongly convex가 아니다</a>. 자료를 직선에 맞추는 least squares에서는 $x$가 멀어질수록 어림한 gradient의 분산이 한없이 커질 수 있다. $\eta_k\le\frac1L$도 증명에 쓴 충분조건이다.</p>
+
+<h2 id="answer">step size를 어떻게 줄여야 하는가</h2>
+
+<p>정리의 부등식에서 더해지는 양은 $\eta_k^2\sigma^2$ 이하이고, 줄어드는 양은 $\mu\eta_kD_k$ 이상이다. 그래서 $D_k$가 $\frac{\eta_k\sigma^2}\mu$보다 크면 $D_{k+1}$은 $D_k$보다 작다. $\eta_k$가 0에 수렴하면 이 기준도 0에 수렴한다. 다만 $\eta_k$가 너무 빨리 작아지면 $D_k$가 충분히 줄어들기 전에 거의 움직이지 않게 된다. $\eta_k$가 0에 수렴하고 합이 무한이면 충분하다는 것을 증명할 수 있다.</p>
+
+<div class="box theorem" id="thm-decrease">
+  <p class="box-label">정리 · 줄어드는 step size</p>
+  <p><a href="#thm-one-move">한 번 움직인 뒤의 거리의 제곱</a> 정리의 조건이 모두 성립한다고 하자. $\eta_k\to0$이고 $\sum_{k=0}^\infty\eta_k=\infty$이면 다음이 성립한다.</p>
+  $$\lim_{k\to\infty}E\lVert X_k-x^*\rVert^2=0$$
+</div>
+
+<div class="box proof" id="proof-decrease">
+  <p class="box-label">증명 · 어떤 양수보다도 작아진다</p>
+  <details>
+    <summary>$D_k\to0$의 증명 보기</summary>
+    <p>양수 $\varepsilon$을 하나 정하고, 어느 번호부터 $D_k$가 $2\varepsilon$ 이하임을 보인다.</p>
+    <ol>
+      <li><b>더해지는 양을 $\varepsilon$으로 나타낸다.</b> $\eta_k\to0$이므로 어떤 번호 $K$부터는 $\eta_k\sigma^2\le\mu\varepsilon$이다. 그러면 $\eta_k^2\sigma^2\le\mu\eta_k\varepsilon$이다.</li>
+      <li><b>$\varepsilon$과의 차를 본다.</b> 이것을 정리의 부등식에 쓰고 양변에서 $\varepsilon$을 뺀다. $k\ge K$이면 다음이 성립한다.
+        $$D_{k+1}-\varepsilon\le(1-\mu\eta_k)(D_k-\varepsilon)$$</li>
+      <li><b>되풀이한다.</b> $1-\mu\eta_j\ge0$이므로 $k&gt;K$에서 다음과 같이 이어 쓸 수 있다. 마지막에는 $D_K-\varepsilon$을 그보다 큰 $D_K$로 바꾸었다.
+        $$\begin{aligned}
+&amp;D_k-\varepsilon\\[4pt]
+&amp;\le\prod_{j=K}^{k-1}(1-\mu\eta_j)\,(D_K-\varepsilon)\\[4pt]
+&amp;\le\prod_{j=K}^{k-1}(1-\mu\eta_j)\,D_K
+\end{aligned}$$</li>
+      <li><b>곱을 합으로 바꾼다.</b> <a href="774-gradient-descent-convergence.html#count">$1-t\le e^{-t}$</a>이고 $D_K\ge0$이므로 다음이 성립한다.
+        $$D_k\le\varepsilon+e^{-\mu(\eta_K+\cdots+\eta_{k-1})}D_K$$</li>
+      <li><b>합이 무한이라는 조건을 쓴다.</b> $\eta_K$부터 더한 합도 한없이 커지므로 마지막 항은 0에 수렴한다. 그래서 어느 번호부터 $D_k\le2\varepsilon$이다. $D_k\ge0$이고 $\varepsilon$은 어떤 양수여도 되므로 $D_k\to0$이다.</li>
+    </ol>
+  </details>
+</div>
+
+<p>거리의 평균도 0에 수렴한다. 분산은 0 이상이므로, <a href="203-linearity-of-expectation.html#thm-variance">거리의 평균의 제곱</a>은 거리의 제곱의 평균 $D_k$를 넘지 않기 때문이다.</p>
+
+<h3 id="robbins-monro">Robbins–Monro conditions</h3>
+
+<p>위의 정리는 기댓값에 대한 것이다. 기록 하나하나가 수렴하는지 말할 때는 다음 두 식을 조건으로 쓴다.</p>
+
+<div class="box definition" id="def-robbins-monro">
+  <p class="box-label">정의 · Robbins–Monro conditions</p>
+  <p>양수 $\eta_0,\eta_1,\eta_2,\dots$가 다음 두 식을 모두 만족하면 <b>Robbins–Monro conditions</b>를 만족한다고 한다.</p>
+  $$\sum_{k=0}^\infty\eta_k=\infty,\qquad\sum_{k=0}^\infty\eta_k^2&lt;\infty$$
+  <p>step size를 모두 더한 급수는 양의 무한대로 발산하고, 제곱을 모두 더한 급수는 수렴한다는 뜻이다.</p>
+</div>
+
+<ul>
+  <li><b>합이 무한이다.</b> 줄 하나의 gradient의 길이가 1 이하일 때, step size의 합이 $S$이면 출발점에서 $S$보다 먼 곳에는 닿지 못한다. 합이 무한이면 이런 한도가 없다.</li>
+  <li><b>제곱의 합이 유한하다.</b> <a href="067-infinite-series.html#thm-term-test">수렴하는 급수의 항은 0에 수렴</a>하므로 $\eta_k\to0$이다. 또 어림한 gradient의 분산 때문에 더해지는 양은 처음부터 끝까지 모두 더해도 $\sigma^2\sum\eta_k^2$ 이하로 유한하다.</li>
+</ul>
+
+<p>두 식이 성립하면 $\eta_k\to0$이고 합이 무한이므로, 정리의 다른 조건이 성립할 때 $D_k\to0$이다. 그러나 제곱의 합이 유한하지 않아도 $D_k\to0$일 수 있다. 세 수 0, 3, 9의 문제에서 $X_0=10$으로 정하고 네 규칙을 비교하자. 수는 $D_{k+1}=(1-\eta_k)^2D_k+14\eta_k^2$으로 계산했다.</p>
+
+<figure id="fig-conditions">
+  <div class="plot-host" id="conditions-plot"></div>
+  <figcaption><b>step size의 네 규칙과 $D_k$의 변화.</b> 곡선에 적은 식이 $\eta_k$이고, 두 축 모두 로그 눈금이다. $\frac12$과 $\frac1{(k+1)^2}$의 곡선은 평평해지고, 나머지 두 곡선은 계속 내려간다. 점은 아래 표에 적은 값이다.</figcaption>
+</figure>
+
+<div class="table-wrap" id="table-conditions">
+<table>
+  <caption><b>step size의 네 규칙과 $D_k$.</b> 처음 값은 모두 $D_0=36$이다.</caption>
+  <thead><tr><th>$\eta_k$</th><th>$D_{10}$</th><th>$D_{1000}$</th><th>$D_{100000}$</th></tr></thead>
+  <tbody>
+    <tr><td>$\frac12$</td><td>4.667</td><td>4.667</td><td>4.667</td></tr>
+    <tr><td>$\frac1{(k+1)^2}$</td><td>4.906</td><td>4.066</td><td>4.058</td></tr>
+    <tr><td>$\frac1{k+1}$</td><td>1.4</td><td>0.014</td><td>0.00014</td></tr>
+    <tr><td>$\frac1{\sqrt{k+1}}$</td><td>2.794</td><td>0.227</td><td>0.022</td></tr>
+  </tbody>
+</table>
+</div>
+
+<ul>
+  <li>$\frac12$은 합도 제곱의 합도 무한이고, 0에 수렴하지 않는다. $D_k$는 $\frac{14}3$에 수렴한다.</li>
+  <li>$\frac1{(k+1)^2}$은 합이 유한하다. $D_1=14$이고, 그 뒤로는 $D_k$에 $\left(1-\frac1{(k+1)^2}\right)^2$이 곱해지고 0 이상인 수가 더해진다. $1-\frac1{j^2}=\frac{(j-1)(j+1)}{j^2}$이므로 $j=2$부터 $m$까지 곱하면 $\frac{m+1}{2m}$이고, 이 수는 $\frac12$보다 크다. 그래서 $D_k$는 언제나 $14\cdot\frac14=3.5$보다 크다.</li>
+  <li>$\frac1{k+1}$은 합이 무한이고 제곱의 합이 유한해서 Robbins–Monro conditions를 만족한다. $k\ge1$에서 $D_k=\frac{14}k$이다.</li>
+  <li>$\frac1{\sqrt{k+1}}$은 제곱의 합이 harmonic series여서 무한이다. 그래도 $\eta_k\to0$이고 합이 무한이므로 $D_k\to0$이다.</li>
+</ul>
+
+<p>제곱의 합에 대한 조건은 기록 하나하나의 수렴에 쓴다. 한 번 움직인 뒤의 거리의 제곱 정리의 조건에 Robbins–Monro conditions를 더하면, <b>확률 1로</b> $X_k$가 $x^*$에 수렴한다. $X_k$가 $x^*$에 수렴할 확률이 1이라는 뜻이다. 이 책에서는 여기서 증명하지 않고 받아들인다. <a href="1321-stochastic-approximation.html">stochastic approximation</a> 장에서 다룰 예정이다.</p>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">처음 질문의 답</p>
+  <p>step size를 0에 수렴하게 줄이되, 모두 더한 합은 무한이 되게 정한다. 그러면 $x^*$까지의 거리의 제곱의 기댓값이 0에 수렴한다. 예를 들어 $\eta_k=\frac1{L(k+1)}$로 정하면 된다.</p>
+  <p>이 답을 증명할 때 쓴 조건은 넷이다. $f$는 $L$-smooth이고 strongly convex다. 어림한 gradient의 분산에 상계가 있다. 자료는 매번 같은 확률로 독립으로 뽑는다. step size는 모두 $\frac1L$ 이하다.</p>
+</div>
+
+<h2 id="say">이제 할 수 있는 말: 다시 장대로</h2>
+
+<p>장대에서도 step size를 줄여 보자. $\eta_k=\frac{12}{k+12}$로 정하면 처음에는 1이고, 12번 움직인 뒤에는 $\frac12$, 108번 뒤에는 $\frac1{10}$이다. harmonic series에서 앞의 몇 항을 빼고 12를 곱한 것이므로 합은 무한이고, 제곱의 합은 유한하다.</p>
+
+<figure id="fig-pole">
+  <div class="plot-host" id="pole-plot"></div>
+  <figcaption><b>장대에서 $x^*$까지의 거리의 평균.</b> step size마다 기록 300개를 평균했다. $\eta=6$과 $\eta=1$의 값은 앞의 표와 같은 모의실험에서 나왔다. 두 축 모두 로그 눈금이다.</figcaption>
+</figure>
+
+<p>$\eta=1$로 고정하면 100번 뒤에 1.42&nbsp;m, 2000번 뒤에 1.37&nbsp;m로 거의 같다. $\frac{12}{k+12}$로 줄이면 100번 뒤에 0.82&nbsp;m, 1000번 뒤에 0.22&nbsp;m, 2000번 뒤에 0.14&nbsp;m로 계속 줄어든다. 장대는 평면 전체에서 strongly convex가 아니어서 위의 정리를 쓸 수 없다. 이 결과는 증명이 아니라 모의실험으로 얻은 것이다.</p>
+
+<p>이제 고리 100만 개를 다시 생각하자. 하나씩 뽑으면 2000번 움직이는 데 줄 2000개만 계산한다. 고리가 몇 개이든 마찬가지다. 정리의 부등식 $D_{k+1}\le(1-\mu\eta_k)D_k+\eta_k^2\sigma^2$에도 자료의 수 $n$은 나오지 않는다. 정리의 조건을 만족하는 함수에서는 이 부등식으로 충분한 횟수를 구할 수 있다. 그 횟수는 $\mu$, $\sigma^2$, $D_0$과 step size로 정해진다. 그래서 자료가 아주 많아 전체의 gradient를 한 번 구하기도 어려울 때 stochastic gradient descent를 쓴다.</p>
+
+<h2 id="root">gradient가 아닌 함수에도 같은 식을 쓴다</h2>
+
+<p>stochastic gradient descent는 $\nabla f(x)=0$의 해를 찾는 방법이기도 하다. $\nabla f(x)$를 정확히 모르고 기댓값이 $\nabla f(x)$인 값만 얻을 수 있어도 움직일 수 있었다. $\nabla f$ 자리에 다른 함수 $h$를 써도 같은 식을 만들 수 있다.</p>
+
+<div class="box definition" id="def-stochastic-approximation">
+  <p class="box-label">정의 · stochastic approximation</p>
+  <p>$h(x)=0$의 해를 찾으려고 한다. $h(X_k)$를 직접 계산하는 대신, 지금의 점이 $X_k$일 때 기댓값이 $h(X_k)$인 값 $H_k$를 얻는다. 양수 $\eta_k$를 정해 다음과 같이 되풀이하는 방법을 <b>stochastic approximation</b>이라고 한다.</p>
+  $$X_{k+1}=X_k-\eta_kH_k$$
+</div>
+
+<p>평균하면 해에 가까워지는 방향으로 움직여야 한다. 해를 $x^*$라고 할 때, $x\ne x^*$인 모든 $x$에서 $(x-x^*)^Th(x)&gt;0$이면 된다. 변수가 하나이면 $h$가 해의 오른쪽에서 양수, 왼쪽에서 음수라는 뜻이다. 부호가 반대이면 $-h$를 쓴다. $f$가 strongly convex이고 $h=\nabla f$이면 이 조건은 저절로 성립한다. 이 조건으로 알 수 있는 것은 방향뿐이다. 수렴하려면 step size, $H_k$의 분산, $h$가 커지는 빠르기에 대한 조건도 필요하다.</p>
+
+<p>$h(x)=x-E(Y)$로 정하면 해는 $E(Y)$다. $Y$를 한 번 관찰한 값이 $Y_k$이면 $H_k=X_k-Y_k$이고, 식은 다음과 같다.</p>
+
+$$X_{k+1}=X_k+\eta_k(Y_k-X_k)$$
+
+<p><a href="#fig-sample-mean">표본평균을 구할 때 쓴 식</a>이다. 새로 관찰한 값과 지금 값의 차에 $\eta_k$를 곱해 더한다. 강화학습에서는 앞으로 받을 보상의 기댓값을 이런 식으로 어림한다. <a href="1019-temporal-difference-learning.html">temporal-difference learning</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="box-uses">
+  <p class="box-label">자료가 많거나 하나씩 들어올 때</p>
+  <ul>
+    <li><b>신경망의 학습.</b> 자료마다 예측이 얼마나 틀렸는지 나타내는 함수가 있고, 그 평균을 최소화한다. 자료가 아주 많으므로 minibatch를 뽑아 어림한 gradient로 움직인다. 이 평균은 strongly convex가 아닌 경우가 많아서 이 장의 정리로 수렴을 보장할 수는 없다.</li>
+    <li><b>하나씩 들어오는 자료.</b> 표본평균을 $X_{k+1}=X_k-\frac1{k+1}(X_k-Y_k)$로 구하면 앞에서 받은 수를 모두 저장하지 않아도 된다. 지금의 평균과 받은 개수만 있으면 된다.</li>
+  </ul>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<ul>
+  <li><b>step size를 줄이지 않고 가까워질 수 있을까?</b> $\eta_k=\frac1{k+1}$이면 $D_k=\frac{14}k$이므로, $D_k$를 100분의 1로 줄이려면 움직이는 횟수를 100배로 늘려야 한다. $f$가 strongly convex이고 $L$-smooth일 때 step size를 $\frac1L$로 고정하고 전체의 gradient로 움직이면, <a href="774-gradient-descent-convergence.html#thm-strongly-convex">오차가 매번 1보다 작은 일정한 수를 곱한 값 이하</a>가 되었다. 자료가 유한 개일 때 어림한 gradient의 분산을 0에 가깝게 줄여 가는 방법은 <a href="809-stochastic-variance-reduced-gradient.html">variance reduction과 SVRG</a> 장에서 다룰 예정이다.</li>
+  <li><b>변수마다 step size를 다르게 정하면 어떨까?</b> 이 장에서는 모든 성분에 같은 $\eta_k$를 곱했다. 앞에서 얻은 gradient의 크기를 보고 성분마다 step size를 정하는 방법은 <a href="962-adaptive-learning-rates.html">AdaGrad, RMSProp, Adam</a> 장에서 다룰 예정이다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="box-recap">
+  <p class="box-label">이 장에서 가져갈 것</p>
+  <ul>
+    <li>$f$가 $f_1,\dots,f_n$의 평균이면, 같은 확률로 하나를 뽑아 구한 gradient의 기댓값은 <a href="#formula-unbiased">$\nabla f(x)$</a>다. 이런 어림으로 움직이는 방법이 <a href="#def-sgd">stochastic gradient descent</a>다.</li>
+    <li>평균을 구하는 문제에서 step size를 0과 2 사이의 수로 고정하면 거리의 제곱의 기댓값은 <a href="#formula-balance">$\frac{\eta\sigma^2}{2-\eta}$에 수렴한다</a>. 어림한 gradient의 분산 $\sigma^2$이 양수이면 이 극한도 양수다.</li>
+    <li>$f$가 $L$-smooth이고 $\mu$-strongly convex이며, 어림한 gradient의 분산이 어디에서나 $\sigma^2$ 이하이고, 번호를 매번 같은 확률로 독립으로 뽑고, $0&lt;\eta_k\le\frac1L$이면 <a href="#thm-one-move">$D_{k+1}\le(1-\mu\eta_k)D_k+\eta_k^2\sigma^2$</a>이다.</li>
+    <li>같은 조건에서 $\eta_k\to0$이고 $\sum\eta_k=\infty$이면 <a href="#thm-decrease">$D_k\to0$</a>이다. <a href="#def-robbins-monro">Robbins–Monro conditions</a>를 만족하면 이 두 조건도 성립한다.</li>
+    <li>기댓값이 $h(X_k)$인 값으로 $h(x)=0$의 해를 찾는 같은 꼴의 방법이 <a href="#def-stochastic-approximation">stochastic approximation</a>이다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="question-limit">
+  <p class="box-label">질문 1</p>
+  <p>수 2와 10의 평균을 stochastic gradient descent로 구한다. $f(x)=\frac12\left(\frac{(x-2)^2}2+\frac{(x-10)^2}2\right)$이고, 매번 두 수 가운데 하나를 같은 확률로 독립으로 뽑는다.</p>
+  <ol>
+    <li>$\eta=\frac15$로 고정하면 $D_k$는 어떤 수에 수렴하는가?</li>
+    <li>매번 수를 네 개씩, 되돌려 놓으며 독립으로 뽑아 평균하면 극한은 얼마가 되는가?</li>
+    <li>한 번에 하나씩 뽑으면서 $D_k$를 0에 수렴하게 하려면 step size를 어떻게 정하면 되는가?</li>
+  </ol>
+  <details>
+    <summary>답 보기</summary>
+    <ol>
+      <li>평균은 6이고 분산은 $\sigma^2=\frac{16+16}2=16$이다. 극한은 $\frac{\eta\sigma^2}{2-\eta}=\frac{16/5}{9/5}=\frac{16}9$이다.</li>
+      <li>네 개의 평균의 분산은 $\frac{16}4=4$이므로 극한은 $\frac49$다. 한 번 움직일 때 계산은 네 배가 된다.</li>
+      <li>$\eta_k=\frac1{k+1}$로 정하면 된다. $X_k$는 뽑은 $k$개의 평균이 되고 $D_k=\frac{16}k$이다.</li>
+    </ol>
+    <p>막혔다면 <a href="#balance">'가까워지는 양과 멀어지는 양'</a>을 다시 읽어 보자.</p>
+  </details>
+</div>
+
+<div class="box try" id="question-average">
+  <p class="box-label">질문 2</p>
+  <p>누군가 "stochastic gradient의 기댓값은 전체의 gradient와 같다. 그러므로 움직일 때마다 $x^*$에 가까워진다"라고 말했다. 세 수 0, 3, 9에서 $X_k=5$, $\eta=\frac12$일 때를 계산해, 이 말이 맞는지 확인해 보자. 거리의 제곱의 평균은 줄어드는가?</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>맞지 않다. $x^*=4$이므로 지금 거리는 1이다. 9를 뽑으면 $X_{k+1}=7$이 되어 거리가 3으로 커진다.</p>
+    <p>거리의 제곱의 평균도 커진다. 0, 3, 9를 뽑으면 다음 자리는 2.5, 4, 7이고, 거리의 제곱의 평균은 $\frac{2.25+0+9}3=3.75$다. 지금의 1보다 크다. 전체의 gradient로 움직이면 1에서 $\frac14$로 줄어들지만, 어림한 gradient의 분산 때문에 3.5가 더해진다.</p>
+    <p>막혔다면 <a href="#at-lowest">'가장 낮은 자리에 세워도 움직인다'</a>와 <a href="#two-starts">'4와 10에서 한 번 움직이기'</a>를 다시 읽어 보자.</p>
+  </details>
+</div>
+
+<div class="box try" id="question-rules">
+  <p class="box-label">질문 3</p>
+  <p><a href="#thm-one-move">한 번 움직인 뒤의 거리의 제곱</a> 정리의 조건을 만족하는 문제가 있고 $L=1$이다. 다음 세 규칙을 살펴보자.</p>
+  $$\left(\frac12\right)^k,\quad\frac1{(k+1)^{1/3}},\quad\frac1{10(k+1)}$$
+  <ol>
+    <li>Robbins–Monro conditions를 만족하는 규칙은 어느 것인가?</li>
+    <li>이 장의 정리로 $D_k\to0$이라고 할 수 있는 규칙은 어느 것인가?</li>
+  </ol>
+  <details>
+    <summary>답 보기</summary>
+    <ol>
+      <li>$\frac1{10(k+1)}$뿐이다. $\left(\frac12\right)^k$은 합이 2로 유한하다. $\frac1{(k+1)^{1/3}}$은 제곱이 $\frac1{(k+1)^{2/3}}$이고, <a href="067-infinite-series.html#thm-p-series">p-series</a>에서 $p=\frac23\le1$이므로 제곱의 합이 무한이다.</li>
+      <li>$\frac1{(k+1)^{1/3}}$과 $\frac1{10(k+1)}$이다. 둘 다 0에 수렴하고 합이 무한이다. $\left(\frac12\right)^k$에는 정리를 쓸 수 없다. 세 수 0, 3, 9에서 $D_0=36$으로 계산하면 $D_k$는 약 3.09에 수렴한다.</li>
+    </ol>
+    <p>수렴한다고 해서 빠른 것은 아니다. 세 수 0, 3, 9에서 $\frac1{10(k+1)}$을 쓰면 10만 번 움직인 뒤에도 $D_k$는 약 3.18이다.</p>
+    <p>막혔다면 <a href="#robbins-monro">'Robbins–Monro conditions'</a>를 다시 읽어 보자.</p>
+  </details>
+</div>
 
 </article>
 </main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var rings = [[0, 0], [10, 0], [3, 8]], start = [10, 8], low = [4.10921, 2.70691];
+  var ringClass = ['accent', 'warm', 'curve'], names = ['a₁', 'a₂', 'a₃'];
+  function host(id) { return document.getElementById(id); }
+  function log10(v) { return Math.log(v) / Math.LN10; }
+  function power(e) { return e >= 0 ? String(Math.pow(10, e)) : (Math.pow(10, e)).toFixed(-e); }
+  /* 로그 눈금: 가로축이 맨 아래에 오도록 10의 bottom제곱을 높이 0으로 둔다 */
+  function scaled(bottom) { return function (y) { return power(y + bottom); }; }
+  function none() { return ''; }
+  /* 축 이름은 위 경계선보다 위에 적어 곡선과 겹치지 않게 한다 */
+  function topLabel(fig, x, y, text) { fig.text([x, y], text, { cls: 'muted', dy: -9 }); }
+  function pull(p, i) {
+    var a = rings[i], s = Math.sqrt(Math.pow(p[0] - a[0], 2) + Math.pow(p[1] - a[1], 2) + 36);
+    return [(p[0] - a[0]) / s, (p[1] - a[1]) / s];
+  }
+  function mean(p) {
+    var g = [0, 1, 2].map(function (i) { return pull(p, i); });
+    return [(g[0][0] + g[1][0] + g[2][0]) / 3, (g[0][1] + g[1][1] + g[2][1]) / 3];
+  }
+  function move(p, g, eta) { return [p[0] - eta * g[0], p[1] - eta * g[1]]; }
+  function away(p) { return Math.hypot(p[0] - low[0], p[1] - low[1]); }
+  /* 난수: s에 48271을 곱해 2³¹ − 1로 나눈 나머지를 다음 s로 쓴다. 씨는 808 */
+  function draws(n) {
+    var s = 808, out = [];
+    for (var k = 0; k < n; k++) { s = s * 48271 % 2147483647; out.push(Math.floor(s * 3 / 2147483647)); }
+    return out;
+  }
+  function walk(order, eta) {
+    var p = [start];
+    order.forEach(function (i, k) { p.push(move(p[k], pull(p[k], i), eta(k))); });
+    return p;
+  }
+  function polyline(fig, points, cls) {
+    var shape = fig.curve(function () { return 0; }, { cls: cls });
+    shape.setAttribute('d', points.map(function (p, i) { return (i ? 'L' : 'M') + fig.sx(p[0]).toFixed(1) + ' ' + fig.sy(p[1]).toFixed(1); }).join(''));
+    return shape;
+  }
+  function arrow(fig, a, b, cls) {
+    var d = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d];
+    var s = 9 / Math.abs(fig.sx(1) - fig.sx(0));
+    polyline(fig, [a, b], cls);
+    polyline(fig, [[b[0] - s * u[0] - s * 0.55 * u[1], b[1] - s * u[1] + s * 0.55 * u[0]], b, [b[0] - s * u[0] + s * 0.55 * u[1], b[1] - s * u[1] - s * 0.55 * u[0]]], cls);
+  }
+  function cross(fig, p) {
+    var s = 6 / Math.abs(fig.sx(1) - fig.sx(0));
+    fig.line([p[0] - s, p[1] - s], [p[0] + s, p[1] + s], { cls: 'curve' });
+    fig.line([p[0] - s, p[1] + s], [p[0] + s, p[1] - s], { cls: 'curve' });
+  }
+
+  /* 등고선: 평균은 low에서 멀어질수록 커지므로 방향마다 높이가 level인 거리를 이분법으로 찾는다 */
+  function average(p) { return rings.reduce(function (s, a) { return s + Math.sqrt(Math.pow(p[0] - a[0], 2) + Math.pow(p[1] - a[1], 2) + 36) / 3; }, 0); }
+  function ring(level) {
+    var points = [];
+    for (var i = 0; i <= 72; i++) {
+      var c = Math.cos(i * Math.PI / 36), s = Math.sin(i * Math.PI / 36), a = 0, b = 40;
+      for (var j = 0; j < 30; j++) { var m = (a + b) / 2; if (average([low[0] + m * c, low[1] + m * s]) < level) a = m; else b = m; }
+      points.push([low[0] + a * c, low[1] + a * s]);
+    }
+    return points;
+  }
+  var contours = [8.4, 8.8, 9.4, 10.2].map(ring);
+  function ground(fig) {
+    contours.forEach(function (c) { polyline(fig, c, 'muted contour'); });
+    rings.forEach(function (a) { fig.point(a, { cls: 'hollow' }); });
+  }
+  function mapOpts(label) { return { x: [-3, 13], y: [-5, 11], aspect: 1, maxWidth: 380, pad: { l: 14, r: 14, t: 14, b: 14 }, label: label }; }
+  function trail(fig, p) {
+    ground(fig);
+    polyline(fig, p, 'accent');
+    p.forEach(function (q, k) { fig.point(q, { cls: 'accent', r: k ? 3.4 : 5.5 }); });
+    cross(fig, low);
+    fig.text(start, 'X₀', { dx: 9, dy: -6 });
+  }
+
+  /* 처음 두 자취. 하나씩 뽑은 순서는 Python random.Random(808)의 첫 열두 결과다 */
+  var all = [start];
+  for (var k0 = 0; k0 < 12; k0++) all.push(move(all[k0], mean(all[k0]), 6));
+  Plot.create(host('all-map'), mapOpts('등고선 위에서 가장 낮은 자리로 곧장 다가가는 자취'), function (fig) { trail(fig, all); });
+  var one = walk([1, 1, 2, 1, 2, 0, 1, 0, 1, 1, 1, 0], function () { return 6; });
+  Plot.create(host('one-map'), mapOpts('가장 낮은 자리 근처를 이리저리 옮겨 다니는 자취'), function (fig) { trail(fig, one); });
+
+  function threeMoves(fig, from, labels) {
+    rings.forEach(function (a, i) {
+      var to = move(from, pull(from, i), 6);
+      fig.line(to, a, { cls: 'muted dashed' });
+      fig.point(a, { cls: 'hollow' });
+      arrow(fig, from, to, ringClass[i]);
+      labels(i, to, a);
+    });
+  }
+  Plot.create(host('pulls-plot'), {
+    x: [-1.5, 12.5], y: [-3, 11], aspect: 1, maxWidth: 440, pad: { l: 12, r: 12, t: 12, b: 12 },
+    label: '(10, 8)에서 고리 셋을 향해 하나씩 그은 화살표 셋과, 그 끝을 평균한 자리로 가는 굵은 화살표'
+  }, function (fig) {
+    arrow(fig, start, move(start, mean(start), 6), 'muted heavy');
+    var at = [[-10, -6, 'end'], [-10, 2, 'end'], [0, -12, 'middle']], ringAt = [[14, 22], [0, 22], [-18, -8]];
+    threeMoves(fig, start, function (i, to, a) {
+      fig.text(to, names[i] + (i === 1 ? '를' : '을') + ' 뽑으면', { cls: i === 2 ? '' : ringClass[i], dx: at[i][0], dy: at[i][1], anchor: at[i][2] });
+      fig.text(a, names[i], { dx: ringAt[i][0], dy: ringAt[i][1], anchor: 'middle' });
+    });
+    fig.point(start, { cls: 'curve', r: 5 });
+    fig.text(start, '(10, 8)', { dy: -12, anchor: 'middle' });
+    fig.text(move(start, mean(start), 6), '전체', { cls: 'muted', dx: 4, dy: 24, anchor: 'middle' });
+  });
+  Plot.create(host('lowest-plot'), {
+    x: [-1.5, 11.5], y: [-3, 10], aspect: 1, maxWidth: 420, pad: { l: 12, r: 12, t: 12, b: 12 },
+    label: '가장 낮은 자리에서 고리 셋을 향해 하나씩 그은 화살표. 길이는 3.80, 4.40, 4.02 m다'
+  }, function (fig) {
+    var at = [[-6, -10, 'end'], [6, -10, 'start'], [10, 4, 'start']], ringAt = [[14, 22], [0, 22], [0, -12]];
+    threeMoves(fig, low, function (i, to, a) {
+      fig.text([(low[0] + to[0]) / 2, (low[1] + to[1]) / 2], away(to).toFixed(2) + ' m', { cls: i === 2 ? '' : ringClass[i], dx: at[i][0], dy: at[i][1], anchor: at[i][2] });
+      fig.text(a, names[i], { dx: ringAt[i][0], dy: ringAt[i][1], anchor: 'middle' });
+    });
+    fig.point(low, { cls: 'curve', r: 5 });
+    fig.text(low, 'x*', { dy: 22, anchor: 'middle' });
+  });
+
+  /* 차를 둘로 나눈 그림: 전체의 gradient로 움직인 점에서 실제로 갈 세 점으로 화살표를 긋는다 */
+  Plot.create(host('split-plot'), {
+    x: [3, 11.6], y: [1.2, 9.8], aspect: 1, maxWidth: 440, pad: { l: 12, r: 12, t: 12, b: 12 },
+    label: '(10, 8)에서 전체의 gradient로 움직인 점까지 굵은 화살표가 있고, 그 점에서 고리마다 실제로 가는 세 점으로 화살표가 하나씩 나간다'
+  }, function (fig) {
+    var exact = move(start, mean(start), 6), at = [[-6, 2, 'end'], [0, 22, 'middle'], [0, -12, 'middle']];
+    fig.line(low, exact, { cls: 'muted dashed' });
+    arrow(fig, start, exact, 'muted heavy');
+    rings.forEach(function (a, i) {
+      var to = move(start, pull(start, i), 6);
+      arrow(fig, exact, to, ringClass[i]);
+      fig.text(to, names[i] + (i === 1 ? '를' : '을') + ' 뽑으면', { cls: i === 2 ? '' : ringClass[i], dx: at[i][0], dy: at[i][1], anchor: at[i][2] });
+    });
+    fig.point(start, { cls: 'curve', r: 5 });
+    fig.point(exact, { cls: 'curve', r: 4 });
+    cross(fig, low);
+    fig.text(start, 'x', { dy: -12, anchor: 'middle' });
+    fig.text(low, 'x*', { dy: 22, anchor: 'middle' });
+    fig.text(exact, '전체의 gradient', { cls: 'muted', dx: 14, dy: 4 });
+  });
+
+  /* 조작 그림 */
+  var slider = host('fixed-eta'), readout = host('fixed-readout'), order = draws(2000), record = [], far = [];
+  function compute() { var eta = Number(slider.value); record = walk(order, function () { return eta; }); far = record.map(away); }
+  compute();
+  var map = Plot.create(host('fixed-map'), mapOpts('처음 60번 움직인 자리를 등고선 위에 이은 그림'), function (fig) { trail(fig, record.slice(0, 61)); });
+  var narrow = window.matchMedia('(max-width: 560px)');
+  var distOpts = {
+    x: [0, 2000], y: [0, 3], aspect: narrow.matches ? 0.62 : 1, maxWidth: 380, pad: { l: 42, r: 20, t: 26, b: 40 },
+    xTicks: [0, 500, 1000, 1500, 2000], yTicks: [0, 1, 2, 3], yFormat: scaled(-2), xLabel: '움직인 횟수 k',
+    label: '움직인 횟수마다 가장 낮은 자리까지의 거리를 로그 눈금으로 나타낸 그래프'
+  };
+  var distances = Plot.create(host('fixed-distance'), distOpts, function (fig) {
+    topLabel(fig, 0, 3, '거리 (m)');
+    polyline(fig, far.map(function (d, k) { return [k, log10(d) + 2]; }), 'accent thin');
+  });
+  narrow.addEventListener('change', function () { distOpts.aspect = narrow.matches ? 0.62 : 1; distances.rebuild(); });
+  function update() {
+    compute();
+    var late = far.slice(100), eta = Number(slider.value).toFixed(1);
+    var m = late.reduce(function (s, d) { return s + d; }, 0) / late.length;
+    readout.innerHTML = '<span>η = <b>' + eta + '</b></span><span>100번째부터 평균 거리 <b>' + m.toFixed(2) + ' m</b></span>';
+    slider.setAttribute('aria-valuetext', eta);
+    map.redraw(); distances.redraw();
+  }
+  slider.addEventListener('input', update);
+  update();
+
+  Plot.create(host('balance-plot'), {
+    x: [0, 40], y: [0, 40], aspect: 0.92, maxWidth: 460, pad: { l: 40, r: 16, t: 26, b: 40 },
+    xTicks: [0, 10, 20, 30, 40], yTicks: [0, 10, 20, 30, 40], xLabel: '지금의 D',
+    label: '기울기 1/4, 절편 3.5인 직선과 y = D가 14/3에서 만난다. 36에서 시작한 값이 12.5, 6.625로 줄어든다'
+  }, function (fig) {
+    function next(d) { return d / 4 + 3.5; }
+    topLabel(fig, 0, 40, '다음의 D');
+    fig.line([0, 0], [40, 40], { cls: 'muted dashed' });
+    fig.curve(next, { cls: 'curve' });
+    var d = 36;
+    for (var k = 0; k < 4; k++) {
+      fig.line([d, d], [d, next(d)], { cls: 'accent' });
+      fig.line([d, next(d)], [next(d), next(d)], { cls: 'accent' });
+      fig.point([d, next(d)], { cls: 'accent', r: 4 });
+      d = next(d);
+    }
+    fig.point([14 / 3, 14 / 3], { cls: 'warm', r: 5.5 });
+    fig.point([0, 3.5], { cls: 'curve' });
+    fig.text([36, 12.5], '36 → 12.5', { cls: 'accent', dy: 24, dx: 14, anchor: 'end' });
+    fig.text([12.5, 6.625], '12.5 → 6.625', { cls: 'accent', dy: 24, anchor: 'middle' });
+    fig.text([14 / 3, 14 / 3], '14/3', { cls: 'warm', dx: -4, dy: -14, anchor: 'middle' });
+    fig.text([29, 29], 'y = D', { cls: 'muted', dx: -10, dy: -4, anchor: 'end' });
+  });
+
+  Plot.create(host('tradeoff-plot'), {
+    x: [0, 130], y: [0, 3], aspect: 0.72, maxWidth: 540, pad: { l: 42, r: 16, t: 26, b: 40 },
+    xTicks: [0, 20, 40, 60, 80, 100, 120], yTicks: [0, 1, 2, 3], yFormat: scaled(-1), xLabel: '움직인 횟수 k',
+    label: '로그 눈금에서 step size 1/2은 빨리 내려가 14/3에서 평평해지고, 1/8과 1/32은 천천히 내려가 더 낮은 곳에서 평평해진다'
+  }, function (fig) {
+    topLabel(fig, 0, 3, 'Dₖ');
+    [[1 / 2, 'warm', 4, 'η = 1/2'], [1 / 8, 'accent', 23, 'η = 1/8'], [1 / 32, 'curve', 117, 'η = 1/32']].forEach(function (s) {
+      var limit = s[0] * 14 / (2 - s[0]), d = 36, p = [];
+      for (var k = 0; k <= 130; k++) { p.push([k, log10(d) + 1]); d = (1 - s[0]) * (1 - s[0]) * d + 14 * s[0] * s[0]; }
+      fig.line([0, log10(limit) + 1], [130, log10(limit) + 1], { cls: s[1] + ' dashed' });
+      polyline(fig, p, s[1]);
+      fig.point(p[s[2]], { cls: 'hollow', r: 5 });
+      if (s[1] === 'curve') fig.text(p[45], s[3], { dx: 9, dy: 0 });
+      else fig.text([130, log10(limit) + 1], s[3], { cls: s[1], dy: -10, anchor: 'end' });
+    });
+  });
+
+  Plot.create(host('mean-plot'), {
+    x: [0, 200], y: [0, 10.5], aspect: 0.66, maxWidth: 540, pad: { l: 34, r: 16, t: 26, b: 40 },
+    xTicks: [0, 50, 100, 150, 200], yTicks: [0, 2, 4, 6, 8, 10], xLabel: '움직인 횟수 k',
+    label: '두 기록이 10에서 시작한다. 50번 뒤부터 고정한 step size의 기록은 1과 8 사이에서 크게 변하고, 줄어드는 step size의 기록은 4 가까이에 있다'
+  }, function (fig) {
+    topLabel(fig, 0, 10.5, '점의 위치');
+    var a = 10, b = 10, fixed = [[0, 10]], shrink = [[0, 10]];
+    draws(200).forEach(function (i, k) {
+      var y = [0, 3, 9][i];
+      a -= (a - y) / 4; b -= (b - y) / (k + 1);
+      fixed.push([k + 1, a]); shrink.push([k + 1, b]);
+    });
+    fig.line([0, 4], [200, 4], { cls: 'muted dashed' });
+    polyline(fig, fixed, 'warm thin');
+    polyline(fig, shrink, 'accent');
+    fig.text([200, 8.6], 'η = 1/4로 고정', { cls: 'warm', anchor: 'end' });
+    fig.line([166, 1.6], [166, 3.7], { cls: 'accent thin' });
+    fig.text([200, 0.5], 'ηₖ = 1/(k + 1)', { cls: 'accent', anchor: 'end' });
+  });
+
+  Plot.create(host('fast-plot'), {
+    x: [-1.5, 16.5], y: [-2.5, 15.5], aspect: 1, maxWidth: 440, pad: { l: 12, r: 12, t: 12, b: 12 },
+    label: '(10, 8)이 중심이고 반지름이 6인 원 안에 꺾은선이 있고, 가장 낮은 자리는 원 밖에 있다'
+  }, function (fig) {
+    ground(fig);
+    var circle = [];
+    for (var i = 0; i <= 120; i++) circle.push([10 + 6 * Math.cos(i * Math.PI / 60), 8 + 6 * Math.sin(i * Math.PI / 60)]);
+    polyline(fig, circle, 'warm dashed');
+    var p = walk(order, function (k) { return 3 / ((k + 1) * (k + 1)); });
+    polyline(fig, p, 'accent');
+    p.slice(0, 5).concat([p[2000]]).forEach(function (q, k) { fig.point(q, { cls: 'accent', r: k ? 3.4 : 5.5 }); });
+    cross(fig, low);
+    fig.text(start, 'X₀', { dx: 9, dy: -6 });
+    fig.text(low, 'x*', { dx: -12, dy: 4, anchor: 'end' });
+    fig.text([10, 14], '거리 6', { cls: 'warm', dy: -8, anchor: 'middle' });
+  });
+
+  Plot.create(host('conditions-plot'), {
+    x: [0, 5], y: [0, 6], aspect: 0.8, maxWidth: 540, pad: { l: 52, r: 26, t: 26, b: 40 },
+    xTicks: [0, 1, 2, 3, 4, 5], yTicks: [0, 1, 2, 3, 4, 5, 6], xFormat: power, yFormat: scaled(-4), xLabel: '움직인 횟수 k',
+    label: '두 축이 로그 눈금인 그래프. 1/2과 1/(k+1)²의 곡선은 4와 5 사이에서 평평해지고, 1/(k+1)과 1/√(k+1)의 곡선은 계속 내려간다'
+  }, function (fig) {
+    topLabel(fig, 0, 6, 'Dₖ');
+    [['warm', '1/2', function () { return 1 / 2; }, 5, 0, -10],
+     ['muted', '1/(k + 1)²', function (k) { return 1 / ((k + 1) * (k + 1)); }, 5, 0, 20],
+     ['accent', '1/(k + 1)', function (k) { return 1 / (k + 1); }, 3, -10, 10],
+     ['curve', '1/√(k + 1)', function (k) { return 1 / Math.sqrt(k + 1); }, 5, 0, 20]
+    ].forEach(function (s) {
+      var d = 36, p = [], marks = [], at = 1;
+      for (var k = 1; k <= 100000; k++) {
+        var e = s[2](k - 1);
+        d = (1 - e) * (1 - e) * d + 14 * e * e;
+        if (k >= at || k === 100000) { p.push([log10(k), log10(d) + 4]); at = Math.max(k + 1, k * 1.08); }
+        if (k === 10 || k === 1000 || k === 100000) marks.push([log10(k), log10(d) + 4]);
+      }
+      polyline(fig, p, s[0]);
+      marks.forEach(function (q) { fig.point(q, { cls: s[0] === 'muted' ? 'hollow' : s[0], r: 3.2 }); });
+      fig.text(marks[(s[3] - 1) / 2], s[1], { cls: s[0] === 'curve' ? '' : s[0], dx: s[4], dy: s[5], anchor: 'end' });
+    });
+  });
+
+  /* 기록 300개의 거리의 평균. 씨 808인 모의실험에서 미리 구한 값이다 */
+  var times = [1, 2, 3, 5, 7, 10, 15, 20, 30, 50, 70, 100, 150, 200, 300, 500, 700, 1000, 1500, 2000];
+  Plot.create(host('pole-plot'), {
+    x: [0, 3.35], y: [0, 2], aspect: 0.7, maxWidth: 540, pad: { l: 42, r: 16, t: 26, b: 40 },
+    xTicks: [0, 1, 2, 3], yTicks: [0, 1, 2], xFormat: power, yFormat: scaled(-1), xLabel: '움직인 횟수 k',
+    label: '두 축이 로그 눈금인 그래프. 6과 1로 고정하면 평평해지고, 12/(k+12)로 줄이면 계속 내려간다'
+  }, function (fig) {
+    topLabel(fig, 0, 2, '평균 거리 (m)');
+    [['warm', 'η = 6', [4.572, 3.807, 3.65, 3.749, 3.742, 3.702, 3.812, 3.816, 3.67, 3.712, 3.78, 3.839, 3.76, 3.733, 3.784, 3.777, 3.774, 3.863, 3.827, 3.654], 19, -12, 'end'],
+     ['curve', 'η = 1', [7.259, 6.648, 6.065, 5.056, 4.206, 3.203, 2.225, 1.707, 1.538, 1.315, 1.446, 1.419, 1.432, 1.382, 1.344, 1.431, 1.458, 1.472, 1.39, 1.367], 19, -12, 'end'],
+     ['accent', 'ηₖ = 12/(k + 12)', [7.259, 6.694, 6.189, 5.376, 4.735, 3.998, 3.186, 2.628, 1.985, 1.334, 1.045, 0.815, 0.608, 0.503, 0.411, 0.307, 0.255, 0.215, 0.165, 0.138], 14, 18, 'end']
+    ].forEach(function (s) {
+      var p = s[2].map(function (d, i) { return [log10(times[i]), log10(d) + 1]; });
+      polyline(fig, p, s[0]);
+      p.forEach(function (q) { fig.point(q, { cls: s[0], r: 3.2 }); });
+      fig.text(p[s[3]], s[1], { cls: s[0] === 'curve' ? '' : s[0], dy: s[4], dx: s[3] === 14 ? -8 : 0, anchor: s[5] });
+    });
+  });
+});
+</script>
 </body>
 </html>
