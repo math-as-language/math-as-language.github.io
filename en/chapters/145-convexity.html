@@ -9,6 +9,7 @@
 <meta name="book:summary" content="Under what conditions is every local minimum also a global minimum?">
 <link rel="stylesheet" href="../../assets/css/book.css">
 <script src="../../assets/js/book.js"></script>
+<script src="../../assets/js/plot.js" defer></script>
 <meta name="description" content="Under what conditions is every local minimum also a global minimum?">
 <link rel="canonical" href="https://math-as-language.github.io/en/chapters/145-convexity.html">
 <link rel="alternate" hreflang="ko" href="https://math-as-language.github.io/chapters/145-convexity.html">
@@ -38,21 +39,114 @@
 </header>
 
 <!-- BODY:START -->
-<p>Let's work on this question with the terrain from the chapter on <a href="126-multivariable-derivative.html#problem">derivatives in several variables</a>, where the elevation is $f(x,y)=x^2+xy+2y^2$. This function is our model throughout the chapter.</p>
+<h2 id="problem">A valley that passes every test</h2>
 
-<h2 id="convexity">When a local minimum is a global minimum</h2>
+<p>A mountain path runs east and west. Let $x$ be the distance in kilometers east of a landmark, with negative values to the west. The elevation in hundreds of meters above a reference level is</p>
 
-<p>On terrain with several valleys, we could reach the bottom of one without ever seeing a lower valley elsewhere. There's a difference between a point that is lower than its neighbors and a point that is lowest over the entire domain. Certain shapes of functions make these descriptions coincide. Let's start with a way to compare the points between any two locations.</p>
+$$h(x)=x^4-4x^2+x$$
 
-<h3 id="convex-set">All points between two allowed locations are allowed</h3>
+<p>In thick fog you can see only your feet. You walk downhill and stop at $x\approx1.3470$, at an elevation of about $-2.6186$. Are you at the bottom? Here $h'(x)=4x^3-8x+1$ vanishes and $h''(x)=12x^2-8$ is about 13.8. By the <a href="130-multivariable-extrema.html#thm-second-test">Second Derivative Test</a>, you have found a strict local minimum. A short step in either direction takes you uphill.</p>
 
-<p>First consider the set of positions we may occupy. A point on the segment joining $p$ and $q$ has the form $(1-t)p+tq$ for $0\le t\le1$. At $t=0$ it is $p$, at $t=1$ it is $q$, and in between it is a weighted sum of the two vectors.</p>
+<p>The fog lifts. In another valley to the west, at $x\approx-1.4730$, the elevation is about $-5.4442$. That’s over 280 meters below where you stopped.</p>
+
+<figure id="fig-two-valleys">
+  <div class="small-multiples two">
+    <div><p class="cell-title">Near the stopping point</p><div class="plot-host" id="near-plot"></div></div>
+    <div><p class="cell-title">The whole mountain path</p><div class="plot-host" id="whole-plot"></div></div>
+  </div>
+  <figcaption><b>Zoom in on the eastern valley.</b> The horizontal axis measures distance $x$ east of the landmark and the vertical axis shows elevation $h(x)$. The left panel enlarges the rectangle on the right.</figcaption>
+</figure>
+
+<p>The test tells us <a href="130-multivariable-extrema.html#extrema">what happens near the point</a>. Yet on the <a href="126-multivariable-derivative.html#problem">hill</a> $f(x,y)=x^2+xy+2y^2$, the origin was the lowest point on the entire plane. What makes the hill different from the mountain path?</p>
+
+<p class="question">Under what conditions is every local minimum also a global minimum?</p>
+
+<h2 id="attempts">Two ways to look for a lower point</h2>
+
+<div class="box attempt" id="attempt-count">
+  <p class="box-label">Attempt 1 · Find and compare all the valleys</p>
+  <p>The roots of $h'(x)=0$ are approximately $-1.4730$, $0.1260$, and $1.3470$. The middle point is a peak. The other two are valley bottoms. Since $x^4$ dominates as $|x|$ grows, the path rises without bound at both ends. The deeper valley contains the global minimum.</p>
+  <p>Now consider $h(x_1)+\cdots+h(x_{10})$. Each variable can sit at the bottom of either valley. That gives $2^{10}=1024$ local minima. With thirty variables we get $2^{30}$, over a billion.</p>
+  <p class="verdict"><b>Where we get stuck.</b> Here we can count the valleys because each variable contributes independently. When the variables interact, how can we tell whether we missed a valley?</p>
+</div>
+
+<div class="box attempt" id="attempt-samples">
+  <p class="box-label">Attempt 2 · Sample the elevation</p>
+  <p>On a path of elevation $x^2$, we stop at $x=0$. Every kilometer in either direction we record elevations of 1, 4, 9, and so on. Could any point be lower than 0?</p>
+  <p>Try the same measurements on $x^2\cos 2\pi x$. At every integer $x$, the cosine equals 1, so all the readings agree. For $0&lt;|x|&lt;\frac14$ the cosine is positive, so 0 is again a local minimum. Yet the elevation at $x=2.5$ is $-6.25$.</p>
+  <p class="verdict"><b>Where we get stuck.</b> Even if we measure every 0.1 km, $x^2\cos20\pi x$ will match $x^2$ at every stop. A finite set of readings leaves gaps between samples.</p>
+</div>
+
+<figure id="fig-samples">
+  <div class="plot-host" id="samples-plot"></div>
+  <figcaption><b>Two paths with identical readings.</b> The dots mark elevations every kilometer. Both the solid curve $x^2\cos2\pi x$ and the dashed parabola $x^2$ pass through them.</figcaption>
+</figure>
+
+<p>What condition could tell us something about every point between two measurements?</p>
+
+<h2 id="idea">Walk straight toward a lower point</h2>
+
+<p>Call the point where you stopped $a$ and the bottom of the western valley $q$. Although $q$ is lower, your first steps toward it take you uphill. The ridge rises above the segment joining $(a,h(a))$ to $(q,h(q))$ on the graph.</p>
+
+<p>Imagine the graph stays on or below that segment. The segment slopes down as soon as you leave $a$ toward $q$. Then even an arbitrarily small step that way takes you below $h(a)$. How could $a$ be a local minimum?</p>
+
+<figure id="fig-squeeze">
+  <svg class="plot" viewBox="0 0 342 236" width="440" role="img" aria-label="A segment slopes downward from a to q. The regions meet only at a."><path class="area band" d="M52.4 188L300.4 82.4L300.4 218.8L52.4 218.8Z" style="fill-opacity:.2"/><path class="area band warm" d="M222.9 82.4L300.4 82.4L300.4 34L222.9 34Z" style="fill-opacity:.24"/><path class="line warm" d="M222.9 82.4L300.4 82.4"/><path class="line accent" d="M52.4 188L300.4 82.4" style="stroke-width:3"/><circle class="dot curve" cx="52.4" cy="188" r="5.5"/><circle class="dot curve" cx="300.4" cy="82.4" r="5.5"/><text class="label" x="315.4" y="87.4" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">a</text><text class="label" x="38.4" y="188" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">q</text><text class="label accent" x="150.3" y="120.8" text-anchor="end" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">Segment</text><text class="label warm" x="212.7" y="62.2" text-anchor="end" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">Local minimum</text><text class="label accent" x="195" y="188" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">Below chord</text></svg>
+  <figcaption><b>A lower point near $a$.</b> The teal region lies on or below the segment toward $q$. For a local minimum, the graph near $a$ must lie in the orange region, at or above the starting height. The two regions meet only at the starting point.</figcaption>
+</figure>
+
+<p>Try moving the endpoints below. The second path, $x^4+x$, drops the term $-4x^2$ from the mountain path. Predict which paths can rise above a segment joining two points on the graph.</p>
+
+<figure class="interactive" id="fig-try-chord">
+  <div class="plot-host" id="chord-plot"></div>
+  <p class="readout" id="chord-readout" aria-live="polite"></p>
+  <div class="controls">
+    <div class="button-row">
+      <button type="button" class="tap" data-road="0" aria-pressed="true">Mountain path $x^4-4x^2+x$</button>
+      <button type="button" class="tap" data-road="1" aria-pressed="false">Other path $x^4+x$</button>
+    </div>
+    <div class="control">
+      <label for="chord-p">First endpoint</label>
+      <input type="range" id="chord-p" min="-18" max="18" step="1" value="9">
+    </div>
+    <div class="control">
+      <label for="chord-q">Second endpoint</label>
+      <input type="range" id="chord-q" min="-18" max="18" step="1" value="17">
+    </div>
+  </div>
+  <figcaption><b>Move the endpoints.</b> The teal segment joins the two points. Orange shading marks where the graph rises above it.</figcaption>
+</figure>
+
+<p>Put an endpoint in each valley on the mountain path. Orange appears. For $x^4+x$ the graph stays below or on the segment wherever you put the endpoints. We’ll prove this with the <a href="#hessian-test">Hessian test</a>.</p>
+
+<div class="box key" id="key-chord">
+  <p class="box-label">Key idea</p>
+  <p>Suppose you can walk in a straight line between any two allowed points. Suppose also that the graph along that route never rises above the segment joining the two elevations. Then every local minimum is a global minimum.</p>
+</div>
+
+<p>The first condition concerns where we can walk. The second concerns the elevation along the way.</p>
+
+<h2 id="convex-set">When does the whole segment stay inside the set?</h2>
+
+<p>A river covers $-1&lt;x&lt;1$ on a path of elevation $x^2+x$. At $x=1$ you face an uphill climb to the east and water to the west. Your elevation of 2 is the lowest you can reach nearby. Across the river, at $x=-1$, the elevation is 0.</p>
+
+<figure id="fig-river">
+  <div class="plot-host" id="river-plot"></div>
+  <figcaption><b>A river cuts the path in two.</b> The segment from 1 to $-1$ crosses the shaded river. The dashed continuation shows that $x^2+x$ itself has just one valley.</figcaption>
+</figure>
+
+<p>Our argument used points along the segment from $a$ to $q$. We need to be able to reach them.</p>
+
+<p>First consider the set of positions we may occupy. A point on the segment joining $p$ and $q$ has the form $(1-t)p+tq$ for $0\le t\le1$. At $t=0$ it is $p$, and at $t=1$ it is $q$. At $t=\frac14$ it is a quarter of the way from $p$ to $q$. The weights on $p$ and $q$ are $1-t$ and $t$.</p>
 
 <div class="box definition" id="def-convex-set">
   <p class="box-label">Definition · Convex set</p>
   <p>A set $C\subset\mathbb R^n$ is a <b>convex set</b> if the entire segment joining any two points $p,q\in C$ is contained in $C$.</p>
   $$(1-t)p+tq\in C\quad(0\le t\le1).$$
-  <p>A weighted sum of vectors with nonnegative weights that add to 1 is called a <b>convex combination</b>. By repeatedly joining pairs of points, we see that any convex combination of finitely many points of $C$ is also in $C$.</p>
+  <p>Read this as “For every $t$ from 0 to 1 inclusive, the point $(1-t)p+tq$ belongs to $C$.”</p>
+  <p>A weighted sum of finitely many vectors with nonnegative weights that add to 1 is called a <b>convex combination</b>. For vectors $p_1,\ldots,p_k$ we write</p>
+  $$\begin{aligned}&amp;t_1p_1+\cdots+t_kp_k\\&amp;(t_1,\ldots,t_k\ge0,\ t_1+\cdots+t_k=1)\end{aligned}$$
+  <p>The point $(1-t)p+tq$ is a convex combination of two vectors.</p>
 </div>
 
 <figure id="fig-convex-sets">
@@ -85,13 +179,73 @@
   <figcaption><b>Join two points by a straight segment.</b> In both regions choose the same two points $p=(-1.5,0)$ and $q=(1.5,0)$. The disk $x^2+y^2\le4$ contains the entire segment. In the annulus $1\le x^2+y^2\le4$, part of the segment leaves the region. The annulus therefore fails the definition of a convex set.</figcaption>
 </figure>
 
-<p>An entire straight line, a disk, and a triangle with its interior and boundary are examples of convex sets. For the disk we can check this using the <a href="089-orthogonality.html#length">triangle inequality for the norm</a>. The norm of $(1-t)p+tq$ is at most $(1-t)\lVert p\rVert+t\lVert q\rVert$. If both endpoint norms are at most 2, so is the norm at every point of the segment.</p>
+<p>The path cut by the river contains $-1$ and 1 but omits 0, so it fails the segment test. An entire straight line, a disk, and a triangle with its interior and boundary are examples of convex sets. For the disk we can check this using the <a href="089-orthogonality.html#length">triangle inequality for the norm</a>. The norm of $(1-t)p+tq$ is at most $(1-t)\lVert p\rVert+t\lVert q\rVert$. If both endpoint norms are at most 2, so is the norm at every point of the segment.</p>
 
-<p>In particular, regions given by linear inequalities and solution sets of linear equations are convex. If $Ax=b$ holds at two points, applying $A$ to their convex combination gives $(1-t)b+tb=b$. Inequalities obey the same calculation component by component. An intersection of convex sets is convex, since each segment with endpoints in the intersection stays in every set.</p>
+<h3 id="half-spaces">Regions defined by linear inequalities</h3>
 
-<h3 id="convex-function">The elevation at an intermediate point is below the chord</h3>
+<p>For a nonzero vector $c$ and a real number $d$, the set of all $x$ satisfying $c^Tx\le d$ is a <b>halfspace</b>. In the plane it consists of one side of the line $c^Tx=d$ together with the line itself. If $p$ and $q$ belong to the halfspace, then for $0\le t\le1$,</p>
 
-<p>Now suppose our allowed region is convex. In our terrain model, $p=(1,3)^T$ and $q=(4,0)^T$ have elevations 22 and 16. The midpoint $(2.5,1.5)^T$ has elevation 14.5, which is lower than the average of the two elevations, 19.</p>
+$$\begin{aligned}
+c^T\big((1-t)p+tq\big)&amp;=(1-t)c^Tp+tc^Tq\\
+&amp;\le(1-t)d+td=d
+\end{aligned}$$
+
+<p>The weights $1-t$ and $t$ are nonnegative, so the inequalities keep their direction. This proves that a halfspace is convex. Solution sets of linear equations are convex too. If $Ap=Aq=b$, then $A((1-t)p+tq)=(1-t)b+tb=b$. One example is the straight road $x+y=4$ from the section on <a href="130-multivariable-extrema.html#lagrange">Lagrange multipliers</a>.</p>
+
+<p>An intersection of convex sets is convex, since each segment with endpoints in the intersection stays in every set. In particular, any system of linear inequalities defines a convex region.</p>
+
+<figure id="fig-half-planes">
+  <div class="small-multiples">
+    <div><p class="cell-title">$x+y\le4$</p><svg class="plot" viewBox="0 0 181 181" width="200" role="img" aria-label="The line x+y=4 and the half-plane below it"><clipPath id="halfa"><rect x="8" y="8" width="165.0" height="165.0"/></clipPath><g clip-path="url(#halfa)"><path class="area fill-accent" d="M8 -7L188 173L8 173Z"/><path class="axis" d="M8 133L173 133"/><path class="axis" d="M48 173L48 8"/><path class="line accent" d="M-2 -17L198 183"/></g><path class="line muted" d="M8 8L173 8L173 173L8 173Z" stroke-opacity=".5"/></svg></div>
+    <div><p class="cell-title">Also $x\ge0$, $y\ge0$</p><svg class="plot" viewBox="0 0 181 181" width="200" role="img" aria-label="The three inequalities define a triangle."><clipPath id="halfb"><rect x="8" y="8" width="165.0" height="165.0"/></clipPath><g clip-path="url(#halfb)"><path class="area fill-accent" d="M48 133L148 133L48 33Z"/><path class="axis" d="M8 133L173 133"/><path class="axis" d="M48 173L48 8"/><path class="line accent" d="M-2 -17L198 183"/><path class="line accent" d="M48 133L148 133"/><path class="line accent" d="M48 133L48 33"/></g><path class="line muted" d="M8 8L173 8L173 173L8 173Z" stroke-opacity=".5"/></svg></div>
+    <div><p class="cell-title">Union of two convex sets</p><svg class="plot" viewBox="0 0 181 181" width="200" role="img" aria-label="Part of the segment between points in the two disks lies outside their union."><path class="area fill-accent" d="M90.6 106.2L92.2 109.2L94 112.1L96 114.7L98.3 117.2L100.8 119.5L103.5 121.5L106.4 123.3L109.4 124.8L112.6 126L115.8 127L119.2 127.6L122.5 128L125.9 128L129.3 127.7L132.6 127.2L135.9 126.3L139 125.1L142.1 123.7L145 122L147.8 120L150.3 117.8L152.7 115.4L154.8 112.7L156.7 109.9L158.3 107L159.6 103.9L160.7 100.6L161.4 97.3L161.9 94L162 90.6L161.9 87.2L161.4 83.9L160.7 80.6L159.6 77.4L158.3 74.3L156.7 71.3L154.8 68.5L152.7 65.9L150.3 63.4L147.8 61.2L145 59.3L142.1 57.6L139 56.1L135.9 54.9L132.6 54.1L129.3 53.5L125.9 53.2L122.5 53.3L119.2 53.6L115.8 54.3L112.6 55.2L109.4 56.4L106.4 57.9L103.5 59.7L100.8 61.8L98.3 64L96 66.5L94 69.2L92.2 72L90.6 75L89.1 72L87.3 69.2L85.2 66.5L82.9 64L80.4 61.8L77.7 59.7L74.8 57.9L71.8 56.4L68.7 55.2L65.4 54.3L62.1 53.6L58.7 53.3L55.3 53.2L52 53.5L48.6 54.1L45.4 54.9L42.2 56.1L39.1 57.6L36.2 59.3L33.5 61.2L30.9 63.4L28.6 65.9L26.5 68.5L24.6 71.3L23 74.3L21.6 77.4L20.6 80.6L19.8 83.9L19.4 87.2L19.2 90.6L19.4 94L19.8 97.3L20.6 100.6L21.6 103.9L23 107L24.6 109.9L26.5 112.7L28.6 115.4L30.9 117.8L33.5 120L36.2 122L39.1 123.7L42.2 125.1L45.4 126.3L48.6 127.2L52 127.7L55.3 128L58.7 128L62.1 127.6L65.4 127L68.7 126L71.8 124.8L74.8 123.3L77.7 121.5L80.4 119.5L82.9 117.2L85.2 114.7L87.3 112.1L89.1 109.2L90.6 106.2Z"/><path class="line muted" d="M8 8L173.2 8L173.2 173.2L8 173.2Z" stroke-opacity=".5"/><path class="line accent" d="M56.6 58L74.9 58"/><path class="line accent" d="M106.4 58L124.6 58"/><path class="line warm" d="M74.9 58L106.4 58" style="stroke-width:3"/><circle class="dot curve" cx="56.6" cy="58" r="4.5"/><circle class="dot curve" cx="124.6" cy="58" r="4.5"/></svg></div>
+  </div>
+  <figcaption><b>Intersections and unions.</b> Adding two inequalities to the first region gives the triangle in the second panel. In the union of two disks, the orange part of the segment lies outside both disks.</figcaption>
+</figure>
+
+<h3 id="convex-hull">What can we reach by joining points repeatedly?</h3>
+
+<p>Consider $\frac12p_1+\frac14p_2+\frac14p_3$. First move a third of the way from $p_1$ to $p_2$, reaching $m=\frac23p_1+\frac13p_2$. Then move a quarter of the way from $m$ to $p_3$. Expanding $\frac34m+\frac14p_3$ gives exactly the combination we wanted.</p>
+
+<figure id="fig-combination">
+  <div class="small-multiples two">
+    <div><p class="cell-title">Join two segments</p><svg class="plot" viewBox="0 0 280 230" width="300" role="img" aria-label="Choose m between p₁ and p₂, then take a point between m and p₃."><path class="area band" d="M26 196L254 196L71.6 44Z"/><path class="line accent" d="M26 196L254 196"/><path class="line accent" d="M102 196L71.6 44"/><circle class="dot curve" cx="26" cy="196" r="5"/><circle class="dot curve" cx="254" cy="196" r="5"/><circle class="dot curve" cx="71.6" cy="44" r="5"/><circle class="dot accent" cx="102" cy="196" r="5"/><circle class="dot warm" cx="94.4" cy="158" r="5.5"/><text class="label" x="26" y="218" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">p₁</text><text class="label" x="254" y="218" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">p₂</text><text class="label" x="71.6" y="32" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">p₃</text><text class="label accent" x="102" y="218" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">m</text><text class="label warm" x="105.4" y="160" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">target</text></svg></div>
+    <div><p class="cell-title">Convex hull of seven points</p><svg class="plot" viewBox="0 0 280 230" width="300" role="img" aria-label="A pentagon with five of the points as vertices and the other two inside."><path class="area fill-accent" d="M26 158L102 196L231.2 173.2L254 82L124.8 36.4Z"/><circle class="dot curve" cx="26" cy="158" r="5"/><circle class="dot curve" cx="102" cy="196" r="5"/><circle class="dot curve" cx="231.2" cy="173.2" r="5"/><circle class="dot curve" cx="254" cy="82" r="5"/><circle class="dot curve" cx="124.8" cy="36.4" r="5"/><circle class="dot curve" cx="109.6" cy="127.6" r="5"/><circle class="dot curve" cx="170.4" cy="112.4" r="5"/></svg></div>
+  </div>
+  <figcaption><b>Two steps along segments.</b> On the left we reach the marked point via $m$. On the right the shaded pentagon contains exactly the convex combinations of the seven points.</figcaption>
+</figure>
+
+<p>For $k$ points, suppose the weights $t_1,\ldots,t_k$ are nonnegative and sum to 1. If $t_k=1$, the result is $p_k$. Otherwise, factor out the total weight $1-t_k$ of the first $k-1$ points.</p>
+
+$$\begin{aligned}
+&amp;t_1p_1+\cdots+t_kp_k\\
+&amp;=(1-t_k)\Big(\tfrac{t_1}{1-t_k}p_1+\cdots+\tfrac{t_{k-1}}{1-t_k}p_{k-1}\Big)+t_kp_k
+\end{aligned}$$
+
+<p>The weights in parentheses are nonnegative and sum to 1. If every convex combination of $k-1$ points in $C$ belongs to $C$, the point in parentheses belongs to $C$. The final combination lies on the segment from that point to $p_k$. Starting with two points and repeating this step proves the claim for every finite number of points in a convex set.</p>
+
+<p>The <b>convex hull</b> of a set $S$, written $\operatorname{conv}S$, consists of all convex combinations of points in $S$. Read “conv $S$” as “the convex hull of $S$.” Combining two such sums with weights $1-t$ and $t$ leaves all weights nonnegative with total 1, so the hull is convex. It contains $S$, and every convex set containing $S$ contains all these combinations. Thus it is the smallest convex set containing $S$.</p>
+
+<p>The convex hull of the path on both sides of the river is the whole real line. On that line $x^2+x=(x+\frac12)^2-\frac14$ has minimum value $-\frac14$. This gives a lower bound on the path. The actual minimum is 0 at $x=-1$, since $x(x+1)\ge0$ on both banks.</p>
+
+<div class="box theorem" id="formula-convex-set">
+  <p class="box-label">Formula · Convex sets</p>
+  <p>Let $p,q,p_1,\ldots,p_k\in\mathbb R^n$. Let $c\ne0$ be a vector, $d$ a real number, $A$ a matrix and $b$ a vector of compatible dimensions.</p>
+  <ul>
+    <li>$(1-t)p+tq$ for $0\le t\le1$<br>This traces the segment from $p$ to $q$. The set $C$ is convex if it contains this segment for every $p,q\in C$.</li>
+    <li>$t_1p_1+\cdots+t_kp_k$ with $t_i\ge0$ and $t_1+\cdots+t_k=1$<br>This is a convex combination. If all the $p_i$ belong to the same convex set, so does the sum.</li>
+    <li>$c^Tx\le d$ and $Ax=b$<br>The halfspace defined by the inequality and the solution set of the equation are convex. Intersections of convex sets are convex. Unions may fail to be convex.</li>
+    <li>$\operatorname{conv}S$<br>The convex hull of $S$ consists of all convex combinations of points in $S$. It is the smallest convex set containing $S$.</li>
+  </ul>
+</div>
+
+<h2 id="convexity">The graph lies on or below every chord</h2>
+
+<p>On a convex set we can compare the elevation along a segment with the elevations at its endpoints.</p>
+
+<h3 id="convex-function">Compare the midpoint with the average of the two endpoint elevations</h3>
+
+<p>On the hill $f(x,y)=x^2+xy+2y^2$, the points $p=(1,3)^T$ and $q=(4,0)^T$ have elevations 22 and 16. The midpoint $(2.5,1.5)^T$ has elevation 14.5, which is lower than the average of the two elevations, 19.</p>
 
 <figure id="fig-chord">
   <svg class="plot" viewBox="0 0 355 255" width="355" height="255" role="img" aria-label="Graph of z=2(x−3)²+14 along x+y=4, chord from x=1 to 4, tangent at x=2, and comparison of heights 19 and 14.5 at x=2.5.">
@@ -133,21 +287,32 @@
   <figcaption><b>Elevations along the segment.</b> Along the line $x+y=4$, substituting $y=4-x$ gives an elevation of $2(x-3)^2+14$. The midpoint of the chord connecting the graph at $x=1,4$ has elevation 19. The graph itself has elevation 14.5 there. The tangent at $x=2$ also lies below the graph.</figcaption>
 </figure>
 
+<p>At a fraction $t$ of the way from $p$ to $q$, the elevation is $f((1-t)p+tq)$. The segment joining $(p,f(p))$ and $(q,f(q))$ on the graph is a <b>chord</b>. Its height at the same position is $(1-t)f(p)+tf(q)$, the weighted average of the endpoint values.</p>
+
 <div class="box definition" id="def-convexity">
   <p class="box-label">Definition · Convex function</p>
   <p>A real-valued function $f$ on a convex set $C$ is a <b>convex function</b> if for every $p,q\in C$ and $0\le t\le1$ we have</p>
   $$f((1-t)p+tq)\le(1-t)f(p)+tf(q).$$
-  <p>The left side is the actual function value at the intermediate point, while the right side is a weighted average of the endpoint values. This property is called <b>convexity</b>. The function is <b>strictly convex</b> if strict inequality holds whenever $p\ne q$ and $0&lt;t&lt;1$. We call $f$ <b>concave</b> if $-f$ is convex.</p>
+  <p>The left side is the actual function value at the intermediate point, while the right side is a weighted average of the endpoint values. This property is called <b>convexity</b>.</p>
+  <p>For $f$ to be <b>strictly convex</b>, we require the following for every pair of distinct points $p,q\in C$ and every $0&lt;t&lt;1$.</p>
+  $$f((1-t)p+tq)&lt;(1-t)f(p)+tf(q)$$
+  <p>We call $f$ <b>concave</b> if $-f$ is convex.</p>
 </div>
 
-<p>The definition of convexity makes no assumption of differentiability. For example, $|x|$ is convex by the triangle inequality, and it is nondifferentiable at 0. When differentiation is possible, it also offers a way to test for convexity.</p>
+<p>For a concave function the inequality reverses, so the graph lies on or above every chord. An affine function $c^Tx+d$ gives equality for every chord and is both convex and concave.</p>
+
+<p>The definition of convexity makes no assumption of differentiability. For example, $|x|$ is convex by the triangle inequality, $|(1-t)p+tq|\le(1-t)|p|+t|q|$, and it is nondifferentiable at 0.</p>
+
+<h3 id="answer">When every local minimum is global</h3>
+
+<p>When we can move only within $C$, we compare $a\in C$ with other points of $C$. We call $a$ a <a href="130-multivariable-extrema.html#extrema">local minimum</a> on $C$ if some radius $r&gt;0$ works as follows. For every $x\in C$ with $\lVert x-a\rVert&lt;r$, we have $f(x)\ge f(a)$. The norm measures the distance from $x$ to $a$. If $f(x)\ge f(a)$ for every $x\in C$, then $a$ is a <b>global minimum</b> on $C$.</p>
 
 <div class="box theorem" id="thm-local-global">
   <p class="box-label">Theorem · Local and global minima of convex functions</p>
   <p>For a convex function $f$ on a convex set $C$, every local minimum $a\in C$ is a global minimum. A strictly convex function has at most one global minimizer.</p>
 </div>
 
-<p>Why? Suppose some other point has a smaller value, $f(q)&lt;f(a)$. Every point of the segment from $a$ to $q$ belongs to $C$, and for $0&lt;t\le1$ convexity gives</p>
+<p>Recall the <a href="#fig-squeeze">diagram of the two regions</a>. Suppose some other point has a smaller value, $f(q)&lt;f(a)$. Every point of the segment from $a$ to $q$ belongs to $C$, and for $0&lt;t\le1$ convexity gives</p>
 
 $$\begin{aligned}
 &amp;f((1-t)a+tq)\\
@@ -155,63 +320,506 @@ $$\begin{aligned}
 &amp;&lt;f(a).
 \end{aligned}$$
 
-<p>We can choose $t$ arbitrarily small, so there are points with smaller values arbitrarily close to $a$. This contradicts our assumption that $a$ is a local minimum. Similarly, if a strictly convex function had two distinct global minimizers, their midpoint would have a value less than the average of the two minimum values, a contradiction. Existence is a separate question. For example, $f(x)=e^x$ is strictly convex on the real line since its second derivative is positive (a condition we will soon establish). Its value keeps decreasing as $x$ decreases, so no minimum is attained.</p>
+<p>The first inequality follows from convexity. For the second, multiply $f(q)&lt;f(a)$ by $t&gt;0$ and add $(1-t)f(a)$. The distance from $(1-t)a+tq$ to $a$ is $\lVert t(q-a)\rVert=t\lVert q-a\rVert$. Choose $0&lt;t&lt;\min(1,r/\lVert q-a\rVert)$. This gives a point in $C$ within distance $r$ of $a$ with a smaller value, contradicting local minimality.</p>
 
-<h3 id="supporting">A tangent plane at one point tells us about the whole graph</h3>
+<p>If a strictly convex function had two distinct global minimizers, their midpoint would have a value strictly less than the average of the two minimum values. That average is the minimum itself, a contradiction.</p>
 
-<p>For a convex function, every chord lies on or above the graph. Let's move one endpoint toward the other to obtain a property of the tangent line. For a differentiable function $f$ on an open convex set, choose $a,q$ and let $0&lt;t\le1$. Convexity gives</p>
+<h3 id="existence">Does a minimum exist? Is it unique?</h3>
 
-$$f(q)-f(a)\ge\frac{f(a+t(q-a))-f(a)}{t}.$$
+<p>A strictly convex function has at most one minimizer. For example, $e^x$ is strictly convex on $\mathbb R$ by the <a href="#thm-convex-tests">second-order test for convexity</a>, yet decreasing $x$ always gives a smaller value.</p>
 
-<p>Taking $t\to0^+$ on the right gives the linear approximation at $a$ in the direction of $q-a$. Hence</p>
+<p>What happens if one square has coefficient zero? Take $(x-3y)^2+0y^2$. In the coordinates $u=x-3y$, $v=y$ this is $u^2+0v^2$. Its <a href="130-multivariable-extrema.html#try-degenerate">Hessian has a zero eigenvalue</a>. Every point on $x=3y$ minimizes it. Another example is $\max(|x|-1,0)$. Read $\max(u,v)$ as “the maximum of $u$ and $v$.” It gives the larger number, or their common value if they are equal.</p>
 
-$$f(q)\ge f(a)+\nabla f(a)^T(q-a).$$
+<p>If two points minimize a convex function, so does every point between them. If both endpoint values equal the minimum $m$, convexity bounds every intermediate value above by $(1-t)m+tm=m$, and minimality bounds it below by $m$. This rules out the isolated local minima of <a href="#attempt-count">Attempt 1</a>.</p>
+
+<figure id="fig-minimizers">
+  <div class="small-multiples">
+    <div><p class="cell-title">One · $x^2$</p><svg class="plot" viewBox="0 0 179 155" width="200" role="img" aria-label="The only minimizer is 0."><clipPath id="mina"><rect x="8" y="8" width="163.2" height="139.4"/></clipPath><g clip-path="url(#mina)"><path class="axis" d="M8 130.4L171.2 130.4"/><path class="line curve" d="M8 -65.4L13.1 -41.7L18.2 -19.5L23.3 1.1L28.4 20.2L33.5 37.8L38.6 53.9L43.7 68.4L48.8 81.4L53.9 92.9L59 102.9L64.1 111.3L69.2 118.2L74.3 123.5L77.7 126.2L79.4 127.3L82.8 129L84.5 129.6L86.2 130.1L89.6 130.4L93 130.1L94.7 129.6L96.4 129L99.8 127.3L101.5 126.2L104.9 123.5L110 118.2L115.1 111.3L120.2 102.9L125.3 92.9L130.4 81.4L135.5 68.4L140.6 53.9L145.7 37.8L150.8 20.2L155.9 1.1L161 -19.5L166.1 -41.7L171.2 -65.4" style="stroke-width:2.6"/></g><circle class="dot accent" cx="89.6" cy="130.4" r="5.5"/></svg></div>
+    <div><p class="cell-title">Many · $\max(|x|-1,0)$</p><svg class="plot" viewBox="0 0 179 155" width="200" role="img" aria-label="Every point from −1 to 1 minimizes the function."><clipPath id="minb"><rect x="8" y="8" width="163.2" height="139.4"/></clipPath><g clip-path="url(#minb)"><path class="axis" d="M8 130.4L171.2 130.4"/><path class="line curve" d="M8 82.8L55.6 130.4L123.6 130.4L171.2 82.8" style="stroke-width:2.6"/></g><path class="line accent" d="M55.6 130.4L123.6 130.4" style="stroke-width:5"/></svg></div>
+    <div><p class="cell-title">None · $e^x$</p><svg class="plot" viewBox="0 0 179 155" width="200" role="img" aria-label="Moving left lowers the value toward 0 without reaching it."><clipPath id="minc"><rect x="8" y="8" width="163.2" height="139.4"/></clipPath><g clip-path="url(#minc)"><path class="axis" d="M8 130.4L171.2 130.4"/><path class="line curve" d="M8 127.3L19.9 126L30.1 124.5L38.6 122.8L47.1 120.7L55.6 117.9L62.4 115.1L69.2 111.7L76 107.6L82.8 102.6L87.9 98.1L93 92.8L98.1 86.7L103.2 79.7L108.3 71.5L113.4 61.9L116.8 54.7L121.9 42.5L125.3 33.2L130.4 17.5L133.8 5.6L137.2 -7.5L140.6 -22L144 -38L147.4 -55.7L150.8 -75.3L154.2 -96.9L159.3 -133.7L162.7 -161.5L166.1 -192.2L171.2 -244.4" style="stroke-width:2.6"/></g></svg></div>
+  </div>
+  <figcaption><b>One, many, or no minimizers.</b> The first and third functions are strictly convex. The middle one is flat on $[-1,1]$, and every point in that interval minimizes it. All three panels use the same scale.</figcaption>
+</figure>
+
+<div class="box theorem" id="formula-convexity">
+  <p class="box-label">Formula · Convex functions and global minima</p>
+  <p>Let $f$ be real-valued on a convex set $C$, with $p,q\in C$ and $0\le t\le1$.</p>
+  <ul>
+    <li>$f((1-t)p+tq)\le(1-t)f(p)+tf(q)$<br>For a convex function the graph lies at or below the chord for every choice of $p,q,t$. This inequality defines convexity.</li>
+    <li>$f((1-t)p+tq)&lt;(1-t)f(p)+tf(q)$<br>Strict convexity requires this for all $p\ne q$ and $0&lt;t&lt;1$. If $-f$ is convex, $f$ is concave.</li>
+    <li>$f(x)\ge f(a)$ for all $x\in C$ with $\lVert x-a\rVert&lt;r$<br>If $a\in C$ and some $r&gt;0$ works, $a$ is a local minimum on $C$. For convex $f$ the inequality then holds throughout $C$, so $a$ is a global minimum.</li>
+    <li>A strictly convex function has at most one minimizer. For a convex function, any segment between minimizers consists entirely of minimizers.</li>
+  </ul>
+</div>
+
+<h2 id="tests">Tests that avoid checking every pair of points</h2>
+
+<p>Once we know a function is convex, a local test can settle the original question. How can we establish convexity without checking infinitely many chords? Differentiation offers two tests.</p>
+
+<h3 id="supporting">The graph lies on or above every tangent plane</h3>
+
+<p>For a convex function, every chord lies on or above the graph. Let's move one endpoint toward the other to obtain a property of the tangent line. For a differentiable convex function $f$ on an open convex set, choose $a,q$ in the set and let $0&lt;t\le1$. Since $a+t(q-a)=(1-t)a+tq$, convexity gives</p>
+
+$$f(a+t(q-a))\le f(a)+t\big(f(q)-f(a)\big)$$
+
+<p>Subtract $f(a)$ from both sides and divide by $t$.</p>
+
+$$f(q)-f(a)\ge\frac{f(a+t(q-a))-f(a)}{t}$$
+
+<p>As $t\to0^+$ in the <a href="#fig-chord-to-tangent">figure below</a>, the right side approaches the derivative of $t\mapsto f(a+t(q-a))$ at $t=0$. By the <a href="126-multivariable-derivative.html#path-derivative">chain rule along a path</a>, this derivative is $\nabla f(a)^T(q-a)$. The left side stays fixed, so the inequality holds in the limit.</p>
+
+$$f(q)\ge f(a)+\nabla f(a)^T(q-a)$$
+
+<figure id="fig-chord-to-tangent">
+  <svg class="plot" viewBox="0 0 400 285" width="460" role="img" aria-label="Three chords of a parabola approach the tangent at a. Their slopes approach 1."><path class="axis" d="M44 246L359 246"/><path class="axis" d="M74 273.2L74 18.2"/><path class="line muted dashed" d="M324 246L324 33.5"/><path class="line curve" d="M44 242.9L54.8 244.7L61.9 245.5L69.1 245.9L79.9 245.9L87 245.4L97.8 244.1L105 242.7L115.7 240.1L122.9 237.9L133.7 233.9L144.4 229.1L151.6 225.5L158.8 221.6L169.6 215L180.3 207.6L187.5 202.2L198.3 193.5L205.4 187.3L212.6 180.7L223.4 170.1L230.5 162.7L241.3 150.8L252.1 138.2L259.2 129.3L266.4 120.1L277.2 105.6L287.9 90.4L295.1 79.8L305.9 63.2L313.1 51.7L323.8 33.8L331 21.4" style="stroke-width:2.6"/><path class="line accent" d="M124 237.5L324 33.5" style="stroke-width:3"/><path class="line accent" d="M244 147.7L324 87.9" style="stroke-width:1.2"/><path class="line accent" d="M124 237.5L244 147.7" style="stroke-width:3"/><path class="line accent" d="M174 212L324 135.5" style="stroke-width:1.2"/><path class="line accent" d="M124 237.5L174 212" style="stroke-width:3"/><path class="line warm dashed" d="M44 264.7L324 169.5"/><circle class="dot accent" cx="324" cy="33.5" r="4.5"/><circle class="dot accent" cx="244" cy="147.7" r="4.5"/><circle class="dot accent" cx="174" cy="212" r="4.5"/><circle class="dot curve" cx="124" cy="237.5" r="5.5"/><circle class="dot warm" cx="324" cy="169.5" r="4.5"/><text class="label accent" x="333" y="38.5" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">3</text><text class="label accent" x="333" y="92.9" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">2.2</text><text class="label accent" x="333" y="140.5" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">1.5</text><text class="label warm" x="333" y="174.5" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">1</text><text class="label" x="124" y="266" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">a</text><text class="label" x="324" y="266" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">q</text></svg>
+  <figcaption><b>Chords approaching the tangent to $x^2$.</b> Start at $a=0.5$ and move the other endpoint from $q=2.5$ toward $a$. The thick segments correspond to $t=1,0.6,0.25$. Thin lines extend them to $q$. Their slopes 3, 2.2, and 1.5 approach the slope 1 of the dashed tangent. At $q$ all four lines have height at most $q^2$.</figcaption>
+</figure>
 
 <p>Even at a distant point $q$, the tangent approximation lies below or on the actual graph. If the gradient at $a$ is zero, then $f(q)\ge f(a)$, so $a$ is a global minimizer. The tangent plane supports the entire graph from below.</p>
 
+<figure id="fig-tangents">
+  <div class="small-multiples two">
+    <div><p class="cell-title">Convex curve $x^4+x$</p><div class="plot-host" id="under-plot"></div></div>
+    <div><p class="cell-title">Mountain path $h$</p><div class="plot-host" id="cross-plot"></div></div>
+  </div>
+  <figcaption><b>Does the graph stay above its tangents?</b> The orange dashed lines are tangents. All three lie on or below $x^4+x$. On the mountain path the western valley dips below the horizontal tangent at our stopping point.</figcaption>
+</figure>
+
+<p>We can calculate the gap between the hill and its tangent plane exactly. Start at any point $a$ and move by $(u,v)$ to $q$. Expanding the quadratic gives</p>
+
+$$\begin{aligned}
+&amp;f(q)-\big(f(a)+\nabla f(a)^T(q-a)\big)\\
+&amp;=u^2+uv+2v^2\\
+&amp;=\left(u+\tfrac v2\right)^2+\tfrac74v^2
+\end{aligned}$$
+
+<p>Both squares are nonnegative. For the gap to vanish, the second term forces $v=0$ and then the first forces $u=0$. Thus the graph touches this plane only at $a$. When $a=(1,1)$ the tangent plane has height $4+3u+5v$.</p>
+
+<figure id="fig-hill-plane">
+  <svg class="plot" viewBox="0 0 380 330" width="460" role="img" aria-label="The hill meets its tangent plane at (1,1) and lies above it everywhere else."><path class="area fill-warm" d="M156.3 262.3L300.1 189.3L223.7 63.7L79.9 136.7Z"/><path class="line accent" d="M156.3 222.3L153.2 221.1L150 219.6L146.8 217.8L140.4 213.5L137.2 210.9L134.1 208L127.7 201.4L121.3 193.7L118.1 189.5L111.8 180.1L108.6 175L105.4 169.6L99 158.1L92.7 145.4L89.5 138.6L79.9 116.7" style="stroke-width:1.1" stroke-opacity=".75"/><path class="line accent" d="M156.3 222.3L168.3 220.9L174.3 220L186.3 217.9L192.3 216.5L198.3 215.1L210.2 211.8L216.2 209.9L228.2 205.8L234.2 203.5L246.2 198.5L252.2 195.8L264.2 190L276.1 183.7L282.1 180.3L300.1 169.3" style="stroke-width:1.1" stroke-opacity=".75"/><path class="line accent" d="M174.3 220L171.1 218.6L167.9 216.9L164.8 215L158.4 210.2L155.2 207.4L152 204.3L145.6 197.3L142.5 193.4L136.1 184.7L129.7 174.9L126.5 169.6L123.4 164.1L117 152.1L107.4 132L97.9 109.4" style="stroke-width:1.1" stroke-opacity=".75"/><path class="line accent" d="M146.8 217.8L158.8 216.1L164.8 215L176.7 212.3L182.7 210.8L194.7 207.4L200.7 205.5L206.7 203.4L218.7 198.8L224.7 196.3L236.6 191L242.6 188.1L254.6 181.8L260.6 178.5L272.6 171.5L290.5 159.8" style="stroke-width:1.1" stroke-opacity=".75"/><path class="line accent" d="M192.3 216.5L189.1 214.9L182.7 210.8L179.5 208.4L173.2 202.6L166.8 195.8L163.6 191.9L157.2 183.4L154.1 178.7L147.7 168.5L144.5 163L141.3 157.2L135 144.8L125.4 124.1L115.8 100.9" style="stroke-width:1.1" stroke-opacity=".75"/><path class="line accent" d="M137.2 210.9L143.2 209.9L155.2 207.4L161.2 205.9L173.2 202.6L179.2 200.8L191.1 196.6L197.1 194.3L209.1 189.4L221.1 183.8L227.1 180.9L239.1 174.5L245 171.1L263 160.1L281 147.9" style="stroke-width:1.1" stroke-opacity=".75"/><path class="line accent" d="M210.2 211.8L207.1 210L200.7 205.5L197.5 202.8L191.1 196.6L184.8 189.4L181.6 185.3L175.2 176.4L172 171.5L165.7 160.9L162.5 155.1L156.1 142.9L152.9 136.3L143.4 115L133.8 91.2" style="stroke-width:1.1" stroke-opacity=".75"/><path class="line accent" d="M127.7 201.4L139.7 198.8L145.6 197.3L157.6 193.9L163.6 191.9L169.6 189.9L181.6 185.3L193.6 180.2L199.6 177.4L205.5 174.5L217.5 168.3L223.5 165L235.5 157.9L253.5 146.3L271.4 133.4" style="stroke-width:1.1" stroke-opacity=".75"/><path class="line accent" d="M228.2 205.8L221.8 201.4L218.7 198.8L215.5 196L209.1 189.4L205.9 185.7L199.6 177.4L196.4 172.9L190 163L183.6 151.9L180.4 146L177.3 139.8L170.9 126.6L161.3 104.6L151.8 80.2" style="stroke-width:1.1" stroke-opacity=".75"/><path class="line accent" d="M118.1 189.5L124.1 188L136.1 184.7L142.1 182.9L154.1 178.7L160.1 176.4L172 171.5L184 165.9L190 163L202 156.6L208 153.2L225.9 142.2L243.9 130L261.9 116.5" style="stroke-width:1.1" stroke-opacity=".75"/><path class="line accent" d="M246.2 198.5L239.8 193.8L236.6 191L233.4 187.9L227.1 180.9L220.7 172.8L217.5 168.3L211.2 158.5L208 153.2L204.8 147.6L198.4 135.6L188.9 115.6L179.3 93L169.8 67.9" style="stroke-width:1.1" stroke-opacity=".75"/><path class="line accent" d="M108.6 175L114.6 173.4L126.5 169.6L132.5 167.6L144.5 163L150.5 160.5L162.5 155.1L168.5 152.2L180.4 146L186.4 142.7L198.4 135.6L216.4 124L234.4 111.2L252.3 97" style="stroke-width:1.1" stroke-opacity=".75"/><path class="line accent" d="M264.2 190L257.8 184.8L254.6 181.8L248.2 175L245 171.1L241.9 167L235.5 157.9L229.1 147.7L225.9 142.2L222.8 136.4L216.4 124L206.8 103.3L197.3 80.1L187.7 54.4" style="stroke-width:1.1" stroke-opacity=".75"/><path class="line accent" d="M99 158.1L105 156.2L117 152.1L129 147.4L135 144.8L146.9 139.3L152.9 136.3L164.9 130L170.9 126.6L188.9 115.6L206.8 103.3L224.8 89.8L242.8 75.1" style="stroke-width:1.1" stroke-opacity=".75"/><path class="line accent" d="M282.1 180.3L278.9 177.6L272.6 171.5L269.4 168L263 160.1L259.8 155.8L253.5 146.3L250.3 141.1L243.9 130L237.5 117.7L234.4 111.2L224.8 89.8L215.2 66L205.7 39.7" style="stroke-width:1.1" stroke-opacity=".75"/><path class="line accent" d="M89.5 138.6L95.5 136.6L107.4 132L113.4 129.5L125.4 124.1L131.4 121.2L143.4 115L149.4 111.7L161.3 104.6L179.3 93L197.3 80.1L215.2 66L233.2 50.7" style="stroke-width:1.1" stroke-opacity=".75"/><path class="line accent" d="M300.1 169.3L296.9 166.4L290.5 159.8L284.2 152.1L281 147.9L277.8 143.3L271.4 133.4L265.1 122.4L261.9 116.5L258.7 110.3L252.3 97L242.8 75.1L233.2 50.7L223.7 23.7" style="stroke-width:1.1" stroke-opacity=".75"/><path class="line accent" d="M79.9 116.7L91.9 112L97.9 109.4L109.9 103.9L115.8 100.9L127.8 94.6L133.8 91.2L151.8 80.2L169.8 67.9L187.7 54.4L205.7 39.7L223.7 23.7" style="stroke-width:1.1" stroke-opacity=".75"/><path class="line curve" d="M156.3 222.3L156.3 262.3" style="stroke-width:2"/><circle class="dot accent" cx="156.3" cy="222.3" r="4"/><circle class="dot warm" cx="156.3" cy="262.3" r="4"/><path class="line curve" d="M300.1 169.3L300.1 189.3" style="stroke-width:2"/><circle class="dot accent" cx="300.1" cy="169.3" r="4"/><circle class="dot warm" cx="300.1" cy="189.3" r="4"/><path class="line curve" d="M223.7 23.7L223.7 63.7" style="stroke-width:2"/><circle class="dot accent" cx="223.7" cy="23.7" r="4"/><circle class="dot warm" cx="223.7" cy="63.7" r="4"/><path class="line curve" d="M79.9 116.7L79.9 136.7" style="stroke-width:2"/><circle class="dot accent" cx="79.9" cy="116.7" r="4"/><circle class="dot warm" cx="79.9" cy="136.7" r="4"/><circle class="dot curve" cx="190" cy="163" r="5.5"/></svg>
+  <figcaption><b>A tangent plane beneath the hill.</b> The teal mesh shows the hill and the orange plane is tangent at $(1,1)$. Each vertical segment measures the gap $u^2+uv+2v^2$. Along any ray from the point of contact this gap grows with distance. The vertical scale is compressed.</figcaption>
+</figure>
+
+<p>The converse holds as well. If every tangent plane lies on or below the graph, the function is convex. With two continuous derivatives, we can also test how the graph bends in each direction.</p>
+
 <div class="box theorem" id="thm-convex-tests">
   <p class="box-label">Theorem · First- and second-order conditions for convexity</p>
-  <p>Let $f$ be differentiable on an open convex set $U$. It is convex if and only if for every $a,q\in U$,</p>
+  <p>Let $f$ be differentiable on an open convex set $U$. It is convex if and only if the following inequality holds for every $a,q\in U$.</p>
   $$f(q)\ge f(a)+\nabla f(a)^T(q-a)$$
-  <p>holds. If $f$ is $C^2$, another necessary and sufficient condition is that $H_f(a)$ is positive semidefinite at every $a$ in $U$, meaning all its eigenvalues are nonnegative. If the Hessian is positive definite everywhere in $U$, then $f$ is strictly convex.</p>
+  <p>If $f$ is $C^2$, another necessary and sufficient condition for convexity is that the <a href="130-multivariable-extrema.html#def-hessian">Hessian matrix $H_f(a)$</a> be <a href="097-symmetric-matrices.html#definiteness">positive semidefinite</a> at every $a\in U$, meaning all its eigenvalues are nonnegative. If the Hessian is positive definite everywhere in $U$, then $f$ is strictly convex.</p>
 </div>
 
+<p>Recall the <a href="097-symmetric-matrices.html#definiteness">quadratic form test</a>. Positive semidefiniteness means $w^TH_f(a)w\ge0$ for every vector $w$. Positive definiteness means $w^TH_f(a)w&gt;0$ for every nonzero $w$.</p>
+
 <div class="box proof" id="proof-convex-tests">
-  <p class="box-label">Proof · Return to one-dimensional properties along segments</p>
+  <p class="box-label">Proof · Reduce the tests to one variable along a segment</p>
   <details>
     <summary>Show the converse of the tangent inequality and the Hessian test</summary>
-    <p><b>1. Suppose the tangent inequality holds.</b> Choose $p,q$ and let $z=(1-t)p+tq$. Apply the assumed inequality with starting point $z$ and endpoints $p$ and $q$.</p>
-    $$\begin{aligned}
+    <p>We have proved that convexity implies the tangent plane inequality. Three steps complete the proof.</p>
+    <ol>
+      <li><b>From the tangent inequality to convexity.</b> Choose $p,q\in U$ and $0\le t\le1$. Let $z=(1-t)p+tq$. Apply the assumed inequality with starting point $z$ and endpoints $p$ and $q$.
+      $$\begin{aligned}
 f(p)&amp;\ge f(z)+\nabla f(z)^T(p-z),\\
-f(q)&amp;\ge f(z)+\nabla f(z)^T(q-z).
+f(q)&amp;\ge f(z)+\nabla f(z)^T(q-z)
 \end{aligned}$$
-    <p>Multiply the first inequality by $1-t$ and the second by $t$, then add. Since $(1-t)(p-z)+t(q-z)=0$, the gradient terms cancel. The remaining inequality is the definition of convexity. We proved the other direction above.</p>
-    <p><b>2. From the Hessian to convexity.</b> Define $q_0(t)=f(p+t(q-p))$. By the chain rule,</p>
-$$q_0''(t)=(q-p)^TH_f(p+t(q-p))(q-p).$$
-<p>If the Hessian is positive semidefinite, then this quantity is always nonnegative. The <a href="052-extrema.html#mean-value">Mean Value Theorem</a> implies that $q_0'$ is nondecreasing. Applying the Mean Value Theorem again, we get for $0&lt;t&lt;1$</p>
-    $$\frac{q_0(t)-q_0(0)}{t}\le\frac{q_0(1)-q_0(t)}{1-t}.$$
-    <p>Each average rate equals a value of $q_0'$ in its respective interval, and the first interval lies to the left of the second. Rearranging yields $q_0(t)\le(1-t)q_0(0)+tq_0(1)$. If the Hessian is positive definite everywhere and $p\ne q$, these inequalities are strict.</p>
-    <p><b>3. From convexity to the Hessian.</b> For any point $a$ and direction $w$, sufficiently small $t$ gives $a\pm tw$ inside $U$. Apply convexity at the midpoint.</p>
-    $$f(a+tw)+f(a-tw)-2f(a)\ge0.$$
-    <p>By the <a href="130-multivariable-extrema.html#thm-taylor">second-order Taylor formula</a>, dividing by $t^2$ gives a quantity approaching $w^TH_f(a)w$ as $t\to0$. The limit is nonnegative for every $w$, which means the Hessian is positive semidefinite.</p>
+      Multiply the first inequality by $1-t$ and the second by $t$, then add. Since $(1-t)(p-z)+t(q-z)=0$, the gradient terms cancel. We get $(1-t)f(p)+tf(q)\ge f(z)$, the definition of convexity.</li>
+      <li><b>From the Hessian to convexity.</b> Define $q_0(t)=f(p+t(q-p))$. Applying the chain rule twice gives
+      $$\begin{aligned}
+z_t&amp;=p+t(q-p),\\
+q_0''(t)&amp;=(q-p)^TH_f(z_t)(q-p).
+\end{aligned}$$
+      If the Hessian is positive semidefinite, this quantity is nonnegative. The <a href="052-extrema.html#mean-value">Mean Value Theorem</a> implies that $q_0'$ is nondecreasing. Apply the theorem again on $[0,t]$ and $[t,1]$ for $0&lt;t&lt;1$.
+      $$\frac{q_0(t)-q_0(0)}{t}\le\frac{q_0(1)-q_0(t)}{1-t}$$
+      Each average rate equals a value of $q_0'$ inside its interval. The first point lies to the left of the second, so the first rate is at most the second. Multiply by $t(1-t)&gt;0$ and rearrange to get $q_0(t)\le(1-t)q_0(0)+tq_0(1)$. At the endpoints equality holds. If the Hessian is positive definite everywhere and $p\ne q$, then $q_0''&gt;0$ and the inequality is strict for $0&lt;t&lt;1$.</li>
+      <li><b>From convexity to the Hessian.</b> For any $a\in U$ and vector $w$, openness gives $a\pm tw\in U$ for all sufficiently small $t&gt;0$. Apply convexity at their midpoint $a$.
+      $$f(a+tw)+f(a-tw)-2f(a)\ge0$$
+      In the two <a href="130-multivariable-extrema.html#thm-taylor">second-order Taylor expansions</a>, the linear terms cancel. Dividing the left side by $t^2$ gives a quantity approaching $w^TH_f(a)w$ as $t\to0$. The limit is nonnegative for every $w$, so the Hessian is positive semidefinite.</li>
+    </ol>
   </details>
 </div>
 
-<p>Our terrain's <a href="130-multivariable-extrema.html#hessian">Hessian</a> is positive definite everywhere. Thus $f$ is strictly convex on the whole plane, and the origin, where the gradient is zero, is its unique global minimizer. The <a href="130-multivariable-extrema.html#thm-second-test">Second Derivative Test</a> at a point gave local information. The Hessian condition throughout the domain gives information about the whole shape. Strict convexity can also occur with a zero eigenvalue at some points. For instance, $x^4$ is strictly convex in one variable since its derivative $4x^3$ is strictly increasing, and it has second derivative zero at the origin.</p>
+<h3 id="hessian-test">The Hessian at one point and the Hessian everywhere</h3>
 
-<p>The tangent inequality still helps when we restrict the allowed region. Suppose a differentiable convex function is defined on an open convex set $U$, and we allow only points of a convex subset $C$, with $a\in C$. If $\nabla f(a)^T(q-a)\ge0$ for every $q\in C$, the inequality gives $f(q)\ge f(a)$. Conversely, at a minimizer $a$, the rate of change as $t\to0^+$ along any allowed segment $a+t(q-a)$ must be nonnegative. Thus the inequality on the gradient is a first-order optimality condition for this convex problem.</p>
+<p>In one variable the Hessian has just one entry, $f''$. On an open interval the test requires $f''\ge0$ everywhere. The mountain path has $h''(x)=12x^2-8$, negative for $|x|&lt;\sqrt{2/3}\approx0.8165$. That’s where the ridge lies. By contrast, $x^4+x$ has second derivative $12x^2\ge0$ everywhere. This explains why the <a href="#fig-try-chord">interactive graph</a> never shows orange for that path.</p>
+
+<figure id="fig-bend">
+  <div class="plot-host" id="bend-plot"></div>
+  <figcaption><b>Where the path bends downward.</b> The shading marks $|x|&lt;\sqrt{2/3}$, where $h''&lt;0$. The path bends upward on either side. The teal dot marks our stopping point.</figcaption>
+</figure>
+
+<p>On the interval $x&gt;\sqrt{2/3}$ we have $h''&gt;0$, so $h$ is strictly convex there. Our stopping point at $x\approx1.3470$ lies in this interval and has $h'=0$. The horizontal tangent gives a global lower bound on this interval. Strict convexity makes this the unique minimum there.</p>
+
+<p>Our hill's <a href="130-multivariable-extrema.html#hessian">Hessian</a> $\begin{pmatrix}2&amp;1\\1&amp;4\end{pmatrix}$ has positive eigenvalues $3\pm\sqrt2$ everywhere. Thus $f$ is strictly convex on the whole plane, and the origin, where the gradient is zero, is its unique global minimizer. The <a href="130-multivariable-extrema.html#thm-second-test">Second Derivative Test</a> at a point gave local information. Testing the Hessian everywhere gives a conclusion about the entire domain.</p>
+
+<p>What if the graph bends upward along both coordinate axes? For $r(x,y)=2x^2+6xy+2y^2$, both $r(t,0)$ and $r(0,t)$ equal $2t^2$. But the Hessian $\begin{pmatrix}4&amp;6\\6&amp;4\end{pmatrix}$ has eigenvalues 10 and $-2$. We can see the failure of convexity directly. Both $(1,-1)$ and $(-1,1)$ have elevation $-2$. Their midpoint, the origin, has elevation 0, above the average of $-2$.</p>
+
+<figure id="fig-diagonal">
+  <div class="small-multiples two">
+    <div><p class="cell-title">Along the $x$-axis · $2t^2$</p><svg class="plot" viewBox="0 0 220 200" width="250" role="img" aria-label="The graph bends upward below the chord."><path class="axis" d="M12.5 100L207.5 100"/><path class="axis" d="M110 188.4L110 11.6"/><path class="line curve" d="M22.6 14.7L28.5 25.7L34.3 35.9L43 49.9L48.8 58.2L54.7 65.8L60.5 72.6L66.3 78.7L72.1 84L78 88.5L83.8 92.3L89.6 95.4L95.4 97.6L101.3 99.1L104.2 99.6L110 100L115.8 99.6L118.7 99.1L124.6 97.6L130.4 95.4L136.2 92.3L142 88.5L147.9 84L153.7 78.7L159.5 72.6L165.3 65.8L174.1 54.1L179.9 45.4L185.7 35.9L191.5 25.7L197.4 14.7" style="stroke-width:2.8"/><path class="line accent" d="M32 32L188 32" style="stroke-width:2.6"/><circle class="dot accent" cx="32" cy="32" r="5"/><circle class="dot accent" cx="188" cy="32" r="5"/><text class="tick" x="116" y="26" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">2</text></svg></div>
+    <div><p class="cell-title">Along $(t,-t)$ · $-2t^2$</p><svg class="plot" viewBox="0 0 220 200" width="250" role="img" aria-label="The graph bends downward above the chord."><path class="axis" d="M12.5 100L207.5 100"/><path class="axis" d="M110 188.4L110 11.6"/><path class="area fill-warm" d="M32 168L37.2 159.2L42.4 151.1L47.6 143.5L52.8 136.6L60.6 127.3L65.8 121.8L71 117L78.8 110.9L84 107.6L89.2 104.8L94.4 102.7L99.6 101.2L104.8 100.3L110 100L115.2 100.3L120.4 101.2L125.6 102.7L130.8 104.8L136 107.6L141.2 110.9L149 117L154.2 121.8L159.4 127.3L164.6 133.3L169.8 140L177.6 151.1L182.8 159.2L188 168Z"/><path class="line curve" d="M22.6 185.3L28.5 174.3L34.3 164.1L40.1 154.6L45.9 145.9L54.7 134.2L60.5 127.4L66.3 121.3L72.1 116L78 111.5L83.8 107.7L89.6 104.6L95.4 102.4L101.3 100.9L104.2 100.4L110 100L115.8 100.4L118.7 100.9L124.6 102.4L130.4 104.6L136.2 107.7L142 111.5L147.9 116L153.7 121.3L159.5 127.4L165.3 134.2L174.1 145.9L179.9 154.6L185.7 164.1L191.5 174.3L197.4 185.3" style="stroke-width:2.8"/><path class="line accent" d="M32 168L188 168" style="stroke-width:2.6"/><circle class="dot accent" cx="32" cy="168" r="5"/><circle class="dot accent" cx="188" cy="168" r="5"/><text class="tick" x="116" y="184" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">−2</text></svg></div>
+  </div>
+  <figcaption><b>Two cross sections of $r$.</b> The marked points correspond to $t=-1$ and $t=1$. Along $(t,-t)$ the graph rises above the segment joining them.</figcaption>
+</figure>
+
+<p>Positive definiteness everywhere suffices for strict convexity. What about $x^4$, whose second derivative $12x^2$ vanishes at 0? In step 2 of the proof, we get strict inequality whenever the derivative along a nonconstant segment is strictly increasing. Since $4x^3$ is strictly increasing on $\mathbb R$, $x^4$ is strictly convex.</p>
+
+<h3 id="build">Build new convex functions</h3>
+
+<p>Sometimes we can recognize convexity directly from a formula. Consider sums and pointwise maxima.</p>
+
+<div class="box theorem" id="thm-build">
+  <p class="box-label">Theorem · Sums and maxima</p>
+  <p>If $f_1,f_2$ are convex on a convex set $C$ and $\alpha,\beta\ge0$, both of the following functions are convex on $C$.</p>
+  $$\begin{gathered}\alpha f_1(x)+\beta f_2(x),\\\max\big(f_1(x),f_2(x)\big)\end{gathered}$$
+  <p>If $f_1$ is strictly convex and $\alpha&gt;0$, the sum $\alpha f_1+\beta f_2$ is strictly convex.</p>
+</div>
+
+<p>Multiply the convexity inequalities for $f_1$ and $f_2$ by $\alpha$ and $\beta$ and add them. The nonnegative weights preserve the inequalities. If the first inequality is strict and $\alpha&gt;0$, the sum also has strict inequality.</p>
+
+<p>Put $M(x)=\max(f_1(x),f_2(x))$. For $i=1,2$ we have $f_i(p)\le M(p)$ and $f_i(q)\le M(q)$. Thus for $p,q\in C$ and $0\le t\le1$,</p>
+
+$$\begin{aligned}
+f_i((1-t)p+tq)&amp;\le(1-t)f_i(p)+tf_i(q)\\
+&amp;\le(1-t)M(p)+tM(q)
+\end{aligned}$$
+
+<p>Both values at $(1-t)p+tq$ satisfy the same upper bound, so their maximum does too. Repeat this argument for any finite number of functions. For instance, $|x|=\max(x,-x)$ is convex. The maximum of finitely many affine functions is convex. Their minimum is concave, since negating the minimum gives the maximum of the negatives.</p>
+
+<figure id="fig-max-sum">
+  <div class="small-multiples">
+    <div><p class="cell-title">Average</p><svg class="plot" viewBox="0 0 179 155" width="200" role="img" aria-label="The average has one valley."><clipPath id="suma"><rect x="8" y="8" width="163.2" height="139.4"/></clipPath><g clip-path="url(#suma)"><path class="axis" d="M8 130.4L171.2 130.4"/><path class="line muted" d="M8 63.8L13.1 77.3L18.2 89.3L23.3 99.7L28.4 108.6L33.5 116L38.6 121.9L42 125L43.7 126.2L45.4 127.3L48.8 129L52.2 130.1L53.9 130.3L55.6 130.4L59 130.1L62.4 129L64.1 128.3L65.8 127.3L69.2 125L70.9 123.5L74.3 120.1L79.4 113.7L84.5 105.8L89.6 96.4L94.7 85.4L99.8 72.9L104.9 58.9L110 43.4L115.1 26.3L120.2 7.7L125.3 -12.5L130.4 -34.2L135.5 -57.4L140.6 -82.1L145.7 -108.4L150.8 -136.2L155.9 -165.5L161 -196.3L171.2 -262.6"/><path class="line muted" d="M8 -262.6L18.2 -196.3L23.3 -165.5L28.4 -136.2L33.5 -108.4L38.6 -82.1L43.7 -57.4L48.8 -34.2L53.9 -12.5L59 7.7L64.1 26.3L69.2 43.4L74.3 58.9L79.4 72.9L84.5 85.4L89.6 96.4L94.7 105.8L99.8 113.7L104.9 120.1L106.6 121.9L110 125L111.7 126.2L115.1 128.3L116.8 129L120.2 130.1L123.6 130.4L125.3 130.3L127 130.1L130.4 129L133.8 127.3L135.5 126.2L137.2 125L140.6 121.9L145.7 116L150.8 108.6L155.9 99.7L161 89.3L166.1 77.3L171.2 63.8"/><path class="line curve" d="M8 -99.4L13.1 -75.7L18.2 -53.5L23.3 -32.9L28.4 -13.8L33.5 3.8L38.6 19.9L43.7 34.4L48.8 47.4L53.9 58.9L59 68.9L64.1 77.3L69.2 84.2L74.3 89.5L77.7 92.2L79.4 93.3L81.1 94.3L84.5 95.6L86.2 96.1L89.6 96.4L93 96.1L94.7 95.6L96.4 95L99.8 93.3L101.5 92.2L104.9 89.5L110 84.2L115.1 77.3L120.2 68.9L125.3 58.9L130.4 47.4L135.5 34.4L140.6 19.9L145.7 3.8L150.8 -13.8L155.9 -32.9L161 -53.5L166.1 -75.7L171.2 -99.4" style="stroke-width:3.2"/></g></svg></div>
+    <div><p class="cell-title">Maximum</p><svg class="plot" viewBox="0 0 179 155" width="200" role="img" aria-label="The upper curve has one valley."><clipPath id="sumb"><rect x="8" y="8" width="163.2" height="139.4"/></clipPath><g clip-path="url(#sumb)"><path class="axis" d="M8 130.4L171.2 130.4"/><path class="line muted" d="M8 63.8L13.1 77.3L18.2 89.3L23.3 99.7L28.4 108.6L33.5 116L38.6 121.9L42 125L43.7 126.2L45.4 127.3L48.8 129L52.2 130.1L53.9 130.3L55.6 130.4L59 130.1L62.4 129L64.1 128.3L65.8 127.3L69.2 125L70.9 123.5L74.3 120.1L79.4 113.7L84.5 105.8L89.6 96.4L94.7 85.4L99.8 72.9L104.9 58.9L110 43.4L115.1 26.3L120.2 7.7L125.3 -12.5L130.4 -34.2L135.5 -57.4L140.6 -82.1L145.7 -108.4L150.8 -136.2L155.9 -165.5L161 -196.3L171.2 -262.6"/><path class="line muted" d="M8 -262.6L18.2 -196.3L23.3 -165.5L28.4 -136.2L33.5 -108.4L38.6 -82.1L43.7 -57.4L48.8 -34.2L53.9 -12.5L59 7.7L64.1 26.3L69.2 43.4L74.3 58.9L79.4 72.9L84.5 85.4L89.6 96.4L94.7 105.8L99.8 113.7L104.9 120.1L106.6 121.9L110 125L111.7 126.2L115.1 128.3L116.8 129L120.2 130.1L123.6 130.4L125.3 130.3L127 130.1L130.4 129L133.8 127.3L135.5 126.2L137.2 125L140.6 121.9L145.7 116L150.8 108.6L155.9 99.7L161 89.3L166.1 77.3L171.2 63.8"/><path class="line curve" d="M8 -262.6L18.2 -196.3L23.3 -165.5L28.4 -136.2L33.5 -108.4L38.6 -82.1L43.7 -57.4L48.8 -34.2L53.9 -12.5L59 7.7L64.1 26.3L69.2 43.4L74.3 58.9L79.4 72.9L84.5 85.4L89.6 96.4L94.7 85.4L99.8 72.9L104.9 58.9L110 43.4L115.1 26.3L120.2 7.7L125.3 -12.5L130.4 -34.2L135.5 -57.4L140.6 -82.1L145.7 -108.4L150.8 -136.2L155.9 -165.5L161 -196.3L171.2 -262.6" style="stroke-width:3.2"/></g></svg></div>
+    <div><p class="cell-title">Minimum</p><svg class="plot" viewBox="0 0 179 155" width="200" role="img" aria-label="The lower curve has two valleys."><clipPath id="sumc"><rect x="8" y="8" width="163.2" height="139.4"/></clipPath><g clip-path="url(#sumc)"><path class="axis" d="M8 130.4L171.2 130.4"/><path class="area fill-warm" d="M55.6 130.4L59 130.1L61.3 129.5L63.5 128.5L65.8 127.3L68.1 125.8L72.6 121.9L76 118.2L80.5 112.1L85.1 104.9L89.6 96.4L94.1 104.9L98.7 112.1L103.2 118.2L106.6 121.9L110 125L112.3 126.6L114.5 128L116.8 129L119.1 129.8L121.3 130.2L123.6 130.4Z"/><path class="line muted" d="M8 63.8L13.1 77.3L18.2 89.3L23.3 99.7L28.4 108.6L33.5 116L38.6 121.9L42 125L43.7 126.2L45.4 127.3L48.8 129L52.2 130.1L53.9 130.3L55.6 130.4L59 130.1L62.4 129L64.1 128.3L65.8 127.3L69.2 125L70.9 123.5L74.3 120.1L79.4 113.7L84.5 105.8L89.6 96.4L94.7 85.4L99.8 72.9L104.9 58.9L110 43.4L115.1 26.3L120.2 7.7L125.3 -12.5L130.4 -34.2L135.5 -57.4L140.6 -82.1L145.7 -108.4L150.8 -136.2L155.9 -165.5L161 -196.3L171.2 -262.6"/><path class="line muted" d="M8 -262.6L18.2 -196.3L23.3 -165.5L28.4 -136.2L33.5 -108.4L38.6 -82.1L43.7 -57.4L48.8 -34.2L53.9 -12.5L59 7.7L64.1 26.3L69.2 43.4L74.3 58.9L79.4 72.9L84.5 85.4L89.6 96.4L94.7 105.8L99.8 113.7L104.9 120.1L106.6 121.9L110 125L111.7 126.2L115.1 128.3L116.8 129L120.2 130.1L123.6 130.4L125.3 130.3L127 130.1L130.4 129L133.8 127.3L135.5 126.2L137.2 125L140.6 121.9L145.7 116L150.8 108.6L155.9 99.7L161 89.3L166.1 77.3L171.2 63.8"/><path class="line curve" d="M8 63.8L11.4 72.9L14.8 81.4L19.9 92.9L23.3 99.7L26.7 105.8L31.8 113.7L35.2 118.2L38.6 121.9L42 125L43.7 126.2L45.4 127.3L48.8 129L52.2 130.1L55.6 130.4L59 130.1L62.4 129L64.1 128.3L65.8 127.3L69.2 125L72.6 121.9L76 118.2L81.1 111.3L84.5 105.8L89.6 96.4L94.7 105.8L98.1 111.3L101.5 116L106.6 121.9L110 125L111.7 126.2L115.1 128.3L116.8 129L120.2 130.1L123.6 130.4L127 130.1L128.7 129.6L130.4 129L133.8 127.3L137.2 125L138.9 123.5L144 118.2L149.1 111.3L152.5 105.8L157.6 96.4L162.7 85.4L166.1 77.3L171.2 63.8" style="stroke-width:3.2"/><path class="line accent" d="M55.6 130.4L123.6 130.4" style="stroke-width:3"/></g><circle class="dot accent" cx="55.6" cy="130.4" r="5"/><circle class="dot accent" cx="123.6" cy="130.4" r="5"/></svg></div>
+  </div>
+  <figcaption><b>Three ways to combine $(x+1)^2$ and $(x-1)^2$.</b> The thin curves are the two parabolas. The thick graph shows the resulting function. The pointwise minimum has two valleys and rises above the teal segment between their bottoms.</figcaption>
+</figure>
+
+<p>Subtracting convex functions can also destroy convexity. The mountain path $h(x)=(x^4+x)-4x^2$ is the difference of two convex functions.</p>
+
+<div class="box theorem" id="formula-tests">
+  <p class="box-label">Formula · Tests for convexity</p>
+  <p>Let $U$ be open and convex. The first test assumes $f$ is differentiable on $U$. The next two assume $f$ is $C^2$ on $U$.</p>
+  <ul>
+    <li>$f(q)\ge f(a)+\nabla f(a)^T(q-a)$<br>A differentiable function is convex exactly when this holds for all $a,q\in U$. The right side is the height at $q$ of the tangent plane at $a$. For convex $f$, $\nabla f(a)=0$ makes $a$ a global minimum.</li>
+    <li>$w^TH_f(a)w\ge0$ for every $a\in U$ and every vector $w$<br>The Hessian is positive semidefinite everywhere if and only if $f$ is convex. In one variable this means $f''\ge0$ everywhere.</li>
+    <li>$w^TH_f(a)w&gt;0$ for every $a\in U$ and every $w\ne0$<br>A positive definite Hessian everywhere implies strict convexity. The converse fails for $x^4$.</li>
+    <li>$\alpha f_1+\beta f_2$ for $\alpha,\beta\ge0$, and $\max(f_1,f_2)$<br>If $f_1,f_2$ are convex on a convex set $C$, both functions are convex on $C$. The difference $f_1-f_2$ need not be convex.</li>
+  </ul>
+</div>
+
+<div class="box try" id="try-tests">
+  <p class="box-label">Try it yourself</p>
+  <p>Which functions are convex on their entire domains? For each convex function, decide whether a minimum exists and whether it is unique.</p>
+  <ul>
+    <li>$x^2+|x|$ on $\mathbb R$</li>
+    <li>$\max(0,x-1)$ on $\mathbb R$</li>
+    <li>$x^2-4xy+y^2$ on $\mathbb R^2$</li>
+  </ul>
+  <details>
+    <summary>Show answers</summary>
+    <ul>
+      <li>The sum is strictly convex because $x^2$ has second derivative 2 and $|x|$ is convex. The value is 0 at 0 and positive everywhere else, so the unique minimizer is 0.</li>
+      <li>This maximum of two affine functions is convex. Every $x\le1$ gives the minimum value 0.</li>
+      <li>Along $(t,t)$ the value is $-2t^2$. At $(1,1)$ and $(-1,-1)$ it is $-2$, yet at their midpoint it is 0. This violates convexity.</li>
+    </ul>
+  </details>
+</div>
+
+<h2 id="constrained">Minimizing under constraints</h2>
+
+<p>In the <a href="130-multivariable-extrema.html#constrained-example">constrained example</a> we used <a href="130-multivariable-extrema.html#lagrange">Lagrange multipliers</a> to find the candidate $(3,1)$ on the road $x+y=4$. We can check it by writing every point on the road as $(3+t,1-t)$. Substituting gives $f(3+t,1-t)=14+2t^2$, which is smallest at $t=0$. Can we prove that $(3,1)$ is the lowest point without expanding the expression? The gradient there is nonzero, so the <a href="#supporting">tangent plane</a> slopes. We can still use its inequality.</p>
+
+<h3 id="first-order">What if every feasible direction is level or uphill?</h3>
+
+<p>On the hill restrict your walk to the square $1\le x\le3$, $1\le y\le3$. The gradient at the southwest corner $a=(1,1)$ is $(3,5)^T$. For every $q$ in the square, both components of $q-a$ are nonnegative, so $\nabla f(a)^T(q-a)\ge0$. The tangent plane inequality gives $f(q)\ge f(a)=4$. The corner is the lowest point in the square.</p>
+
+<figure id="fig-corner">
+  <svg class="plot" viewBox="0 0 329 289" width="400" role="img" aria-label="The gradient at the southwest corner points into the square. The square lies on one side of the line perpendicular to the gradient."><clipPath id="corn"><rect x="12" y="12" width="305.0" height="265.0"/></clipPath><g clip-path="url(#corn)"><path class="axis" d="M12 187L317 187"/><path class="axis" d="M142 277L142 12"/><path class="area fill-accent" d="M192 137L292 137L292 37L192 37Z"/><circle class="line muted" r="1" vector-effect="non-scaling-stroke" transform="matrix(100 0 -37.8 -75.6 142 187)"/><path class="line warm dashed" d="M-58 -13L442 287"/></g><path class="line muted" d="M12 12L317 12L317 277L12 277Z" stroke-opacity=".5"/><path d="M192 137L223.4 84.7" style="fill:none;stroke:var(--accent);stroke-width:3"/><path d="M228 77L226.8 86.8L219.9 82.7Z" style="fill:var(--accent)"/><circle class="dot curve" cx="192" cy="137" r="5.5"/><text class="label accent" x="235" y="79" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">∇f = (3, 5)</text><text class="label" x="188" y="159" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">a</text><text class="label muted" x="74.5" y="218" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">level 4</text></svg>
+  <figcaption><b>A minimum with a nonzero gradient.</b> The ellipse is the contour at elevation 4. The dashed line through $a$ is perpendicular to the gradient. The whole square lies on that line or on the side the gradient points toward. The arrow is shortened.</figcaption>
+</figure>
+
+<div class="box theorem" id="thm-first-order">
+  <p class="box-label">Theorem · First-order optimality condition</p>
+  <p>Let $f$ be differentiable and convex on an open convex set $U$. Let $C\subseteq U$ be convex and $a\in C$. Then $a$ minimizes $f$ on $C$ if and only if for every $q\in C$,</p>
+  $$\nabla f(a)^T(q-a)\ge0$$
+</div>
+
+<p>If this inequality holds, the tangent plane inequality gives $f(q)\ge f(a)$. Conversely, suppose $a$ minimizes $f$ on $C$. For any $q\in C$ and $0&lt;t\le1$, convexity of $C$ puts $a+t(q-a)$ in $C$. Thus $\frac{f(a+t(q-a))-f(a)}{t}\ge0$. Letting $t\to0^+$ gives $\nabla f(a)^T(q-a)\ge0$.</p>
+
+<p>When $C=U$, the condition reduces to $\nabla f(a)=0$. Since $U$ is open, for every vector $w$ we can choose $s&gt;0$ small enough that both $a+sw$ and $a-sw$ belong to $U$. Substituting each point for $q$ gives $s\nabla f(a)^Tw\ge0$ and $-s\nabla f(a)^Tw\ge0$. Thus $\nabla f(a)^Tw=0$ for every $w$. Taking $w=\nabla f(a)$ gives $\lVert\nabla f(a)\rVert^2=0$, so the gradient vanishes. Conversely, a zero gradient gives equality for every $q$.</p>
+
+<h3 id="line">One candidate suffices on a straight road</h3>
+
+<p>Let $g(x,y)=x+y$. At $a=(3,1)^T$, $\nabla f(a)=(7,7)^T=7\nabla g(a)$. For every $q$ on the road, $g(q)=g(a)=4$. Since $g$ is affine, $\nabla g(a)^T(q-a)=g(q)-g(a)=0$. Hence $\nabla f(a)^T(q-a)=7\cdot0=0$. The <a href="#supporting">tangent plane inequality</a> gives $f(q)\ge f(a)$. Strict convexity of the hill makes $(3,1)$ the unique minimizer on this line.</p>
+
+<p>The argument works for any road $x+y=b$. At $(3b/4,b/4)$ we have $\nabla f=\frac{7b}4\nabla g$, so this point uniquely minimizes the elevation on that road.</p>
+
+<p>The tangent plane at $(3,1)$ has height $14+7(x+y-4)$. Along the road $x+y-4=0$, so the plane has constant height 14. The hill stays on or above this plane.</p>
+
+<figure id="fig-road-plane">
+  <svg class="plot" viewBox="0 0 362 298" width="430" role="img" aria-label="The road is tangent to the ellipse at (3,1) and follows the level curve at 14 on the tangent plane."><clipPath id="rdp"><rect x="12" y="12" width="338.4" height="273.6"/></clipPath><g clip-path="url(#rdp)"><path class="axis" d="M12 170.4L350.4 170.4"/><path class="axis" d="M170.4 285.6L170.4 12"/><circle class="area band" r="1" vector-effect="non-scaling-stroke" transform="matrix(134.7 0 -50.9 -101.8 170.4 170.4)"/><circle class="line accent" r="1" vector-effect="non-scaling-stroke" transform="matrix(134.7 0 -50.9 -101.8 170.4 170.4)"/><path class="line warm" d="M98.4 -45.6L458.4 314.4" style="stroke-width:3.4" stroke-opacity=".45"/><path class="line warm dashed" d="M62.4 -9.6L458.4 386.4"/><path class="line warm dashed" d="M62.4 -45.6L458.4 350.4"/><path class="line warm dashed" d="M62.4 -81.6L458.4 314.4"/></g><path class="line muted" d="M12 12L350.4 12L350.4 285.6L12 285.6Z" stroke-opacity=".5"/><circle class="dot curve" cx="278.4" cy="134.4" r="5.5"/><text class="label warm" x="102" y="35" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">0</text><text class="label warm" x="138" y="35" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">7</text><text class="label warm" x="174" y="35" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">14</text><text class="label" x="288.4" y="126.4" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(3, 1)</text><text class="label accent" x="91.2" y="145.2" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">Below 14</text></svg>
+  <figcaption><b>A level route on the tangent plane.</b> The dashed lines are contours of the tangent plane at $(3,1)$. Its contour at 14 coincides with the road $x+y=4$. The teal ellipse is the hill’s contour at 14. It touches the road at $(3,1)$ and encloses every point with elevation below 14.</figcaption>
+</figure>
+
+<p>We used the affine constraint to write $\nabla g(a)^T(q-a)=g(q)-g(a)$. Consider instead the circle $x^2+y^2=1$ with objective $f(x,y)=x$. At $(1,0)$ the gradient $(1,0)$ equals $\frac12(2,0)$, so the multiplier equation holds. Yet $x$ is largest there. A chord between distinct points on the circle leaves the circle, so the feasible set fails the convexity condition.</p>
+
+<h3 id="saddle">Derive the saddle point inequality from the tangent plane</h3>
+
+<p>For the road, the <a href="130-multivariable-extrema.html#sensitivity">Lagrangian</a> is $L(x,\lambda)=f(x)-\lambda(g(x)-4)$, where $x=(x_1,x_2)$ and $g(x)=x_1+x_2$. With $a=(3,1)$ and $\lambda_*=7$ we can prove the following for every $x$ and $\lambda$.</p>
+
+$$L(a,\lambda)=L(a,\lambda_*)\le L(x,\lambda_*)$$
+
+<p>Since $g(a)=4$, the left side equals $f(a)$ for any $\lambda$. For the right inequality, use $\nabla f(a)^T(x-a)=7\nabla g(a)^T(x-a)=7(g(x)-4)$ in the tangent plane inequality.</p>
+
+$$f(x)\ge f(a)+7(g(x)-4)$$
+
+<p>This holds even off the road. Subtracting $7(g(x)-4)$ gives $L(x,\lambda_*)\ge f(a)=L(a,\lambda_*)$. Holding $\lambda_*$ fixed, $a$ minimizes $L$. Holding $a$ fixed, every $\lambda$ gives the same value, so $\lambda_*$ maximizes $L$. Together these make $(a,\lambda_*)$ a <b>saddle point</b> of $L$.</p>
+
+<p>The same proof works whenever $f$ is differentiable and convex on an open convex set $U$, $g$ is affine, $a\in U$, $g(a)=b$, and $\nabla f(a)=\lambda_*\nabla g(a)$. Replace 4 by $b$ in $L$. For every feasible $x\in U$, $f(x)=L(x,\lambda_*)\ge f(a)$. We’ll study inequality constraints and the relation between minimization and maximization in <a href="786-kkt-and-lagrangian-duality.html">KKT conditions and Lagrangian duality</a>.</p>
+
+<div class="box theorem" id="formula-constrained">
+  <p class="box-label">Formula · Constrained minimization</p>
+  <p>Let $f$ be differentiable and convex on an open convex set $U$, let $C\subseteq U$ be convex and let $a\in C$. Suppose $g$ is affine and $b$ is real.</p>
+  <ul>
+    <li>$\nabla f(a)^T(q-a)\ge0$ for every $q\in C$<br>This first-order optimality condition is necessary and sufficient for $a$ to minimize $f$ on $C$. If $C=U$, it reduces to $\nabla f(a)=0$.</li>
+    <li>$\nabla g(a)^T(q-a)=g(q)-g(a)$<br>This identity holds for affine $g$. If $g(a)=b$ and $\nabla f(a)=\lambda_*\nabla g(a)$, then $f(q)\ge f(a)$ for every $q\in U$ with $g(q)=b$.</li>
+    <li>$L(a,\lambda)=L(a,\lambda_*)\le L(x,\lambda_*)$<br>For $L(x,\lambda)=f(x)-\lambda(g(x)-b)$ and $a,\lambda_*$ as above, this holds for all $x\in U$ and all real $\lambda$. The pair $(a,\lambda_*)$ is a saddle point.</li>
+  </ul>
+</div>
+
+<h2 id="say">What we can say now</h2>
+
+<p>Back on the foggy mountain path, our local test settled what happens near our feet. The sign of the second derivative lets us extend the conclusion to an entire interval. Our stopping point is lowest on $x&gt;\sqrt{2/3}$. Points outside that interval need separate attention.</p>
+
+<p>If the elevation had been $x^4+x$, we could have stopped searching as soon as we solved $4x^3+1=0$, at $x\approx-0.6300$. Convexity on the entire line makes that point a global minimum. On the hill, finding one point with zero gradient settles the question too.</p>
+
+<p>Recall the 1024 local minima in <a href="#attempt-count">Attempt 1</a>. Replacing $h$ by $x^4+x$ gives $(x_1^4+x_1)+\cdots+(x_{10}^4+x_{10})$, a sum of convex functions. Finding a single local minimum now suffices.</p>
+
+<h2 id="uses">Where this language is used</h2>
+
+<div class="box uses">
+  <p class="box-label">When we need to know whether a solution is globally optimal</p>
+  <ul>
+    <li><b>Fitting a line.</b> Each residual is affine in the slope and intercept. The square of $c^Tx-d$ has Hessian $2cc^T$, and $w^T(2cc^T)w=2(c^Tw)^2\ge0$. Each squared residual is convex and so is their sum. For least squares <a href="339-regression.html">regression</a>, any zero of the gradient gives a best fit.</li>
+    <li><b>Production planning.</b> Linear inequalities for material and time limits define a convex set of feasible plans. An affine cost or profit is both convex and concave. Any locally optimal plan is globally optimal. For a linear program in standard form, the <a href="146-simplex-method.html">simplex method</a> uses reduced costs to test whether any feasible direction can improve the objective.</li>
+    <li><b>Planning for the worst case.</b> If each scenario has a cost affine in the plan, the worst cost is a maximum of affine functions. This function is convex even where it has corners. The local-to-global theorem applies at those corners because it requires no derivatives.</li>
+    <li><b>Machine learning.</b> If the loss is convex over a convex set of model parameters, all local minima give the same loss. A <a href="954-neural-networks.html">neural network</a> usually has a nonconvex loss, so finding a local minimum leaves the global question open.</li>
+  </ul>
+</div>
+
+<h2 id="pitfalls">Common pitfalls</h2>
+
+<h3 id="domain-first">Check the domain before the second derivative</h3>
+
+<p>The second derivative of $1/x^2$ is $6/x^4&gt;0$ wherever the function is defined. Its domain omits 0, the midpoint of $-1$ and 1. The convexity test requires a convex domain. On the interval $x&gt;0$ the test applies and the function is strictly convex.</p>
+
+<h3 id="not-necessary">A nonconvex function can have just one valley</h3>
+
+<p>The function $\frac{x^2}{1+x^2}$ equals 0 at 0 and is positive elsewhere, so 0 is its unique global minimizer. Its derivative $\frac{2x}{(1+x^2)^2}$ vanishes only at 0, ruling out other local minima. Yet the values at 1 and 3 are 0.5 and 0.9, with average 0.7. The midpoint value at 2 is 0.8, so the function fails the convexity test. Convexity is sufficient for every local minimum to be global. This example shows why the converse fails.</p>
+
+<h3 id="maximum">What about a local maximum?</h3>
+
+<p>On $[-1,2]$ the convex function $x^2$ has a local maximum at $-1$ with value 1. The global maximum occurs at 2 with value 4. For a concave function $f$ on a convex set, every local maximum is global. Apply our theorem to $-f$.</p>
+
+<h2 id="open">Questions still open</h2>
+
+<ul>
+  <li>Which problems with several constraints can we turn into <a href="776-convex-optimization-problems.html">convex optimization problems</a>? What can we use in place of a gradient at a corner?</li>
+  <li>Even with a unique minimum, the equation $\nabla f=0$ may have no convenient closed-form solution. How quickly can <a href="773-gradient-descent.html">gradient descent</a> approach that minimum?</li>
+  <li>If linear inequalities define the feasible region and the objective is affine, where should we look for a minimum? We’ll explore this in the <a href="146-simplex-method.html">simplex method</a>.</li>
+</ul>
 
 <h2 id="recap">Looking back</h2>
 
 <div class="box recap">
   <p class="box-label">What to take from this chapter</p>
   <ul>
-    <li>A convex set contains the entire segment between every pair of points in it. A convex function on such a set has its graph on or below its chords, and every local minimum is global.</li>
+    <li>A <a href="#def-convex-set">convex set</a> contains the entire segment between every pair of points in it. A <a href="#def-convexity">convex function</a> on such a set has its graph on or below its chords.</li>
+    <li>For a convex function on a convex set, <a href="#thm-local-global">every local minimum is global</a>. Strict convexity guarantees uniqueness if a minimum exists. Existence needs a separate check.</li>
+    <li>A differentiable function on an open convex set is convex exactly when <a href="#thm-convex-tests">every tangent plane lies on or below the graph</a>. For a $C^2$ function this is equivalent to a positive semidefinite Hessian everywhere. Positive definiteness everywhere implies strict convexity, but the converse fails.</li>
+    <li>If $f$ is differentiable and convex on an open convex set $U$ and $C\subseteq U$ is convex, $a\in C$ minimizes $f$ over $C$ exactly when <a href="#thm-first-order">$\nabla f(a)^T(q-a)\ge0$ for all $q\in C$</a>. For an affine equality $g(x)=b$, any feasible $a$ with $\nabla f(a)=\lambda\nabla g(a)$ satisfies this condition.</li>
   </ul>
+</div>
+
+<h3 id="check-questions">Check your understanding</h3>
+
+<div class="box try" id="check-sets">
+  <p class="box-label">1. Which sets are convex?</p>
+  <p>For each of the <a href="#fig-check-sets">four regions</a>, decide whether it is convex. For each failure, find a segment that leaves the region. The third region is the infinite strip $0\le y\le1$. Use inequalities to explain why it is convex.</p>
+  <figure id="fig-check-sets">
+    <div class="small-multiples four">
+      <div><p class="cell-title">A. Half disk</p><svg class="plot" viewBox="0 0 150 140" width="160" role="img" aria-label="A filled half disk"><path class="area fill-accent" d="M135 95L134.7 88.7L133.7 82.5L132.1 76.5L129.8 70.6L128.5 67.8L125.3 62.3L121.6 57.2L117.4 52.6L112.8 48.4L110.3 46.5L105 43L99.4 40.2L93.5 37.9L87.5 36.3L81.3 35.3L75 35L68.7 35.3L65.6 35.7L59.5 37L53.5 39L47.8 41.5L42.3 44.7L37.2 48.4L32.6 52.6L28.4 57.2L24.7 62.3L21.5 67.8L19 73.5L17 79.5L16.3 82.5L15.3 88.7L15 95Z"/></svg></div>
+      <div><p class="cell-title">B. Crescent</p><svg class="plot" viewBox="0 0 150 140" width="160" role="img" aria-label="A crescent with a curved cutout"><path class="area fill-accent" d="M102.8 22.8L99.8 20.8L93.5 17.5L86.8 15L83.4 14.1L76.3 12.8L72.7 12.6L65.6 12.7L62 13.1L58.5 13.7L51.6 15.5L45 18.2L41.8 19.9L35.8 23.8L30.3 28.4L27.8 30.9L23.3 36.5L21.3 39.4L17.9 45.7L15.3 52.4L14.3 55.8L12.9 62.9L12.6 66.4L12.6 73.6L12.9 77.1L14.3 84.2L15.3 87.6L16.5 91L19.5 97.5L23.3 103.5L25.5 106.4L30.3 111.6L35.8 116.2L41.8 120.1L45 121.8L51.6 124.5L55 125.5L62 126.9L69.2 127.5L72.7 127.4L79.9 126.6L86.8 125L90.2 123.8L96.7 120.9L102.8 117.2L98.3 117.5L93.7 117.3L89.2 116.8L82.5 115.1L78.3 113.4L74.2 111.4L68.5 107.6L65 104.7L61.8 101.4L59 97.8L56.5 94L54.4 89.9L52.7 85.7L51.4 81.3L50.5 76.8L50 70L50.2 65.4L51.4 58.7L52.7 54.3L54.4 50.1L56.5 46L59 42.2L61.8 38.6L65 35.3L70.3 31L74.2 28.6L78.3 26.6L82.5 24.9L86.9 23.7L91.4 22.9L96 22.5L102.8 22.8Z"/></svg></div>
+      <div><p class="cell-title">C. Strip</p><svg class="plot" viewBox="0 0 150 140" width="160" role="img" aria-label="An infinite horizontal strip between two parallel lines"><rect class="area band" x="0" y="45" width="150" height="50" style="fill-opacity:.24"/><path class="line accent" d="M0 45L150 45"/><path class="line accent" d="M0 95L150 95"/><text class="tick" x="143" y="40" text-anchor="end" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">y=1</text><text class="tick" x="143" y="111" text-anchor="end" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">y=0</text></svg></div>
+      <div><p class="cell-title">D. Circle</p><svg class="plot" viewBox="0 0 150 140" width="160" role="img" aria-label="A circle without its interior"><circle class="line accent" cx="75" cy="70" r="55" style="stroke-width:3"/></svg></div>
+    </div>
+    <figcaption><b>Four regions.</b> Include the shaded areas and the boundaries shown. The fourth set consists only of points on the circumference.</figcaption>
+  </figure>
+  <details>
+    <summary>Show answer</summary>
+    <p>The first and third are convex. The half disk is the intersection of a disk and a halfspace. The strip is the intersection of the halfspaces $y\le1$ and $-y\le0$. Directly, if $0\le y_1,y_2\le1$ then $0\le(1-t)y_1+ty_2\le1$ for $0\le t\le1$. The segment between the tips of the crescent crosses the cutout. A segment between distinct points on the circle leaves it immediately. Review <a href="#half-spaces">regions defined by linear inequalities</a>.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-range">
+  <p class="box-label">2. How far does convexity take us?</p>
+  <p>The function $k(x)=x^3-3x$ has a local minimum at $x=1$ with value $-2$. What is the largest open interval on which $k$ is convex? Use convexity to find an open interval on which 1 is a global minimizer. Does it minimize $k$ over all real numbers?</p>
+  <details>
+    <summary>Show answer</summary>
+    <p>Since $k''(x)=6x$, the second derivative is positive on $(0,\infty)$ and negative for $x&lt;0$. Thus $(0,\infty)$ is the largest such open interval. The function remains convex on $[0,\infty)$ by continuity at 0. On the open interval $k'(1)=0$ and strict convexity makes 1 the unique minimizer. Over all real numbers we have $k(-3)=-18$, lower than $-2$. Review <a href="#hessian-test">the Hessian test</a>.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-line">
+  <p class="box-label">3. Minimize on a line without eliminating a variable</p>
+  <p>Where on $x+y=4$ does $k(x,y)=e^x+e^y$ attain its minimum? Use convexity to explain why your point is the unique minimizer on the whole line.</p>
+  <details>
+    <summary>Show hint and answer</summary>
+    <p>Hint · The off-diagonal entries of the Hessian are zero.</p>
+    <p>The multiplier equation $(e^x,e^y)=\lambda(1,1)$ gives $x=y$. Combining this with $x+y=4$ gives $a=(2,2)$ and $\lambda=e^2$.</p>
+    <p>The Hessian $\begin{pmatrix}e^x&amp;0\\0&amp;e^y\end{pmatrix}$ has positive eigenvalues $e^x,e^y$ everywhere, so $k$ is strictly convex on the plane. For every $q$ on the line, $\nabla k(a)^T(q-a)=e^2(4-4)=0$. Hence $a$ is the unique minimizer, with value $2e^2\approx14.78$. Review <a href="#line">the straight road argument</a>.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-claims">
+  <p class="box-label">4. Correct three claims</p>
+  <p>Explain the error in each claim.</p>
+  <ul>
+    <li>“A convex function on the real line must have exactly one minimizer.”</li>
+    <li>“The second derivative of $x^4$ is zero at 0, so the function can’t be strictly convex.”</li>
+    <li>“My function fails the convexity test, so the local minimum I found can’t be global.”</li>
+  </ul>
+  <details>
+    <summary>Show answers</summary>
+    <ul>
+      <li>There may be none or many. The function $e^x$ has none. Every $x\in[-1,1]$ minimizes $\max(|x|-1,0)$. Strict convexity guarantees at most one. Review <a href="#existence">existence and uniqueness</a>.</li>
+      <li>A positive second derivative everywhere suffices for strict convexity. The converse fails. The derivative $4x^3$ is strictly increasing, so $x^4$ is strictly convex. See <a href="#hessian-test">the Hessian test</a>.</li>
+      <li>We need more information. For example, <a href="#not-necessary">$\frac{x^2}{1+x^2}$</a> fails convexity and still has a global minimum at 0.</li>
+    </ul>
+  </details>
 </div>
 <!-- BODY:END -->
 
 </article>
 </main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  function byId(id) { return document.getElementById(id); }
+  function num(value, digits) {
+    return value.toFixed(digits).replace(/^-(0(?:\.0+)?)$/, '$1').replace('-', '−');
+  }
+  function h(x) { return x * x * x * x - 4 * x * x + x; }
+  function k(x) { return x * x * x * x + x; }
+  function none() { return ''; }
+  function tick(fig, p, s, o) { fig.text(p, s, o).setAttribute('class', 'tick'); }
+  function between(fig, top, bottom, from, to, cls) {
+    var node = fig.curve(top, { cls: 'muted' }), d = '', i, x;
+    for (i = 0; i <= 80; i++) { x = from + (to - from) * i / 80; d += (i ? 'L' : 'M') + fig.sx(x).toFixed(1) + ' ' + fig.sy(top(x)).toFixed(1); }
+    for (i = 80; i >= 0; i--) { x = from + (to - from) * i / 80; d += 'L' + fig.sx(x).toFixed(1) + ' ' + fig.sy(bottom(x)).toFixed(1); }
+    node.setAttribute('d', d + 'Z');
+    node.setAttribute('class', 'area ' + cls);
+  }
+  function plot(id, x, y, xt, yt, label, draw, more) {
+    var opts = { x: x, y: y, aspect: 0.72, maxWidth: 320, pad: { l: 34, r: 12, t: 12, b: 30 }, xTicks: xt, yTicks: yt, xFormat: none, yFormat: none, label: label };
+    Object.keys(more || {}).forEach(function (key) { opts[key] = more[key]; });
+    return Plot.create(byId(id), opts, function (fig) {
+      xt.forEach(function (v) { tick(fig, [v, y[0]], num(v, v % 1 ? 1 : 0), { anchor: 'middle', dy: 17 }); });
+      yt.forEach(function (v) { tick(fig, [x[0], v], num(v, v % 1 ? 1 : 0), { anchor: 'end', dx: -6, dy: 4 }); });
+      draw(fig);
+    });
+  }
+  var A = 1.346997, Q = -1.472998, B = -0.629961;
+
+  plot('near-plot', [1.05, 1.65], [-2.8, -1.7], [1.1, 1.3, 1.5], [-2.6, -2.2, -1.8], 'The path rises in both directions from the stopping point near 1.347.', function (fig) {
+    var node = fig.curve(h, { cls: 'curve' });
+    node.ownerSVGElement.querySelectorAll('line.axis').forEach(function (e) { e.setAttribute('class', 'grid'); });
+    fig.point([A, h(A)], { cls: 'accent', r: 5.5 });
+  });
+  plot('whole-plot', [-2.3, 2.3], [-6, 3], [-2, -1, 0, 1, 2], [-5, -2.5, 0], 'The western valley lies below the stopping point in the eastern valley.', function (fig) {
+    fig.rect([1.05, -2.8], [1.65, -1.7], { cls: 'band' });
+    fig.rect([1.05, -2.8], [1.65, -1.7], { cls: 'line muted' }).setAttribute('class', 'line muted');
+    fig.curve(h, { cls: 'curve' });
+    fig.point([A, h(A)], { cls: 'accent', r: 5.5 });
+    fig.point([Q, h(Q)], { cls: 'curve', r: 5.5 });
+  });
+
+  plot('samples-plot', [-3.3, 3.3], [-10, 11], [-3, -2, -1, 0, 1, 2, 3], [-5, 0, 5, 9], 'The curves agree at every integer and separate between samples.', function (fig) {
+    fig.curve(function (x) { return x * x; }, { cls: 'muted dashed' });
+    fig.curve(function (x) { return x * x * Math.cos(2 * Math.PI * x); }, { cls: 'curve' });
+    [-3, -2, -1, 0, 1, 2, 3].forEach(function (x) { fig.point([x, x * x], { cls: 'accent', r: 5 }); });
+  }, { maxWidth: 520, aspect: 0.6 });
+
+  plot('river-plot', [-2.3, 1.8], [-1, 5], [-2, -1, 0, 1], [0, 2, 4], 'A river covers the interval between −1 and 1. The elevations at the banks are 0 and 2.', function (fig) {
+    function f(x) { return x * x + x; }
+    fig.rect([-1, -1], [1, 5], { cls: 'fill-warm' });
+    fig.curve(f, { cls: 'muted dashed', from: -1, to: 1 });
+    fig.curve(f, { cls: 'curve', from: -2.3, to: -1 });
+    fig.curve(f, { cls: 'curve', from: 1, to: 1.8 });
+    fig.point([1, 2], { cls: 'accent', r: 5.5 });
+    fig.point([-1, 0], { cls: 'curve', r: 5.5 });
+    fig.text([-0.5, 3.4], 'River', { cls: 'warm', anchor: 'middle' });
+  }, { maxWidth: 440 });
+
+  plot('under-plot', [-2, 2], [-7, 7], [-1, 0, 1], [-5, 0, 5], 'Three tangent lines lie on or below the graph of x⁴+x.', function (fig) {
+    [-1.2, B, 1].forEach(function (c) {
+      fig.curve(function (x) { return k(c) + (4 * c * c * c + 1) * (x - c); }, { cls: 'warm dashed' });
+    });
+    fig.curve(k, { cls: 'curve' });
+    [-1.2, B, 1].forEach(function (c) { fig.point([c, k(c)], { cls: 'curve' }); });
+  });
+  plot('cross-plot', [-2, 2], [-7, 7], [-1, 0, 1], [-5, 0, 5], 'The western valley dips below the horizontal tangent at the stopping point.', function (fig) {
+    fig.curve(function () { return h(A); }, { cls: 'warm dashed' });
+    fig.curve(h, { cls: 'curve' });
+    fig.point([A, h(A)], { cls: 'accent', r: 5.5 });
+  });
+
+  plot('bend-plot', [-2.3, 2.3], [-6, 3], [-2, -1, 0, 1, 2], [-5, -2.5, 0], 'The shaded interval where the path bends downward excludes our stopping point.', function (fig) {
+    var r = Math.sqrt(2 / 3);
+    fig.rect([-r, -6], [r, 3], { cls: 'fill-warm' });
+    fig.curve(h, { cls: 'curve' });
+    fig.point([A, h(A)], { cls: 'accent', r: 5.5 });
+    fig.text([0, -3.4], 'Bends down', { cls: 'warm', anchor: 'middle' });
+  }, { maxWidth: 440 });
+
+  var roads = [h, k], road = h;
+  var ends = [byId('chord-p'), byId('chord-q')], readout = byId('chord-readout');
+  var buttons = document.querySelectorAll('#fig-try-chord button[data-road]');
+  function place() {
+    var p = Number(ends[0].value) / 10, q = Number(ends[1].value) / 10;
+    return p < q ? [p, q] : [q, p];
+  }
+  function chord(p, q) {
+    return function (x) { return p === q ? road(p) : road(p) + (road(q) - road(p)) * (x - p) / (q - p); };
+  }
+  var walk = plot('chord-plot', [-2, 2], [-6, 13], [-1, 0, 1], [-5, 0, 5, 10], 'A chord between two endpoints and the graph between them.', function (fig) {
+    var e = place(), c = chord(e[0], e[1]);
+    if (e[0] < e[1]) between(fig, function (x) { return Math.max(road(x), c(x)); }, c, e[0], e[1], 'fill-warm');
+    fig.curve(road, { cls: 'curve' });
+    fig.line([e[0], road(e[0])], [e[1], road(e[1])], { cls: 'accent' });
+    e.forEach(function (x) { fig.point([x, road(x)], { cls: 'accent', r: 5.5 }); });
+  }, { maxWidth: 520, aspect: 0.66 });
+  function show() {
+    var e = place(), c = chord(e[0], e[1]), gap = 0;
+    for (var i = 0; i <= 400; i++) {
+      var x = e[0] + (e[1] - e[0]) * i / 400;
+      gap = Math.max(gap, road(x) - c(x));
+    }
+    readout.innerHTML = '<span>Endpoints <b>' + num(e[0], 1) + '</b>, <b>' + num(e[1], 1) + '</b></span><span>' +
+      (e[0] === e[1] ? 'Move the endpoints apart' : gap >= 0.005 ? 'Largest sampled rise above chord <b>' + num(gap, 2) + '</b>' : gap > 1e-9 ? 'Rise above chord under <b>0.005</b>' : 'Graph stays <b>on or below</b> the chord') + '</span>';
+    ends.forEach(function (s) { s.setAttribute('aria-valuetext', 'x = ' + num(Number(s.value) / 10, 1)); });
+    walk.redraw();
+  }
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () {
+      road = roads[Number(b.getAttribute('data-road'))];
+      buttons.forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+      show();
+    });
+  });
+  ends.forEach(function (s) { s.addEventListener('input', show); });
+  show();
+});
+</script>
 </body>
 </html>

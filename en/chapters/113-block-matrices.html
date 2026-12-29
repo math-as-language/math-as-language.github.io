@@ -9,6 +9,7 @@
 <meta name="book:summary" content="If we view a large matrix as a table of smaller matrices, can we carry out elimination and inversion block by block?">
 <link rel="stylesheet" href="../../assets/css/book.css">
 <script src="../../assets/js/book.js"></script>
+<script src="../../assets/js/plot.js" defer></script>
 <meta name="description" content="If we view a large matrix as a table of smaller matrices, can we carry out elimination and inversion block by block?">
 <link rel="canonical" href="https://math-as-language.github.io/en/chapters/113-block-matrices.html">
 <link rel="alternate" hreflang="ko" href="https://math-as-language.github.io/chapters/113-block-matrices.html">
@@ -38,16 +39,16 @@
 </header>
 
 <!-- BODY:START -->
-<h2 id="problem">Find the temperatures in two connected regions</h2>
+<h2 id="problem">Finding just the last two temperatures</h2>
 
 <p>Six points are connected in a line. The two ends are held at 10°C and 30°C, respectively. Let's make a simple model of heat transfer. Let the amount of heat flowing between two points be proportional to their temperature difference, with a coefficient of 1 for every connection. There are no heat sources or sinks in the interior. Once the temperature reaches a steady state, the heat flowing into each interior point balances the heat flowing out. Each interior temperature is then the average of its two neighbors.</p>
 
 <figure id="fig-heat-chain">
-  <svg class="plot" viewBox="0 0 336 96" width="336" height="96" role="img" aria-label="The points 10 degrees, x1, x2, y1, y2, and 30 degrees are connected in order. x1 and x2 form the left group, and y1 and y2 form the right group. The groups share the connection between x2 and y1.">
+  <svg class="plot" viewBox="0 0 336 96" width="336" height="96" role="img" aria-label="The points 10 degrees, x1, x2, y1, y2, and 30 degrees are connected in order. x1 and x2 form the first group, and y1 and y2 form the second group. The groups share the connection between x2 and y1.">
     <rect class="band" x="57" y="23" width="110" height="64" rx="5"/>
     <rect class="band warm" x="170" y="23" width="110" height="64" rx="5"/>
-    <text class="label accent" x="112" y="15" text-anchor="middle">Left x</text>
-    <text class="label warm" x="225" y="15" text-anchor="middle">Right y</text>
+    <text class="label accent" x="112" y="15" text-anchor="middle">left x</text>
+    <text class="label warm" x="225" y="15" text-anchor="middle">right y</text>
     <line class="line muted" x1="28" y1="49" x2="308" y2="49"/>
     <circle class="dot curve" cx="28" cy="49" r="5"/>
     <circle class="dot accent" cx="84" cy="49" r="5.5"/><circle class="dot accent" cx="140" cy="49" r="5.5"/>
@@ -74,13 +75,15 @@ $$
 \begin{pmatrix}10\\0\\0\\30\end{pmatrix}
 $$
 
-<p>Call this matrix $M$. With four variables we could easily solve the system by ordinary <a href="039-vectors-and-matrices.html#elimination">elimination</a>. In a model of a much more complex space, we might have thousands of unknowns on either side. We'd like a way to calculate that takes advantage of the relationships between the two groups.</p>
+<p>Call this coefficient matrix $M$. Before solving the system, estimate the four temperatures. We’ll use your estimate to check the answer.</p>
 
-<p class="question">If we can work out how the left-hand temperatures respond, can we write a smaller system of equations involving only the right-hand temperatures?</p>
+<p>Suppose we need only $y_1$ and $y_2$. The <a href="084-lu-factorization.html">elimination method from LU factorization</a> removes one variable at a time. Here we can eliminate $x_1$ and then $x_2$. With thousands of variables in the first group, how could we account for their combined effect on $y_1,y_2$?</p>
 
-<h2 id="blocks">Let a smaller matrix occupy each position</h2>
+<p class="question">Can we eliminate the whole first group at once and get equations for just the last two temperatures?</p>
 
-<p>Divide both the rows and the columns of $M$ according to the two groups. The first two rows contain the equations for the left group and the last two contain those for the right group. The first two columns contain the coefficients of the left-hand temperatures, and the last two contain the coefficients of the right-hand temperatures. Label the resulting four pieces $A,B,C,D$.</p>
+<h2 id="blocks">Splitting a matrix into smaller matrices</h2>
+
+<p>Call $x_1,x_2$ the first group and $y_1,y_2$ the second group. Divide the rows and columns of $M$ accordingly. The first two rows give the equations for the first group and the last two give those for the second. The first two columns contain the coefficients of $x_1,x_2$ and the last two those of $y_1,y_2$. Label the four pieces $A,B,C,D$.</p>
 
 <figure id="fig-block-cut">
   <svg class="plot" viewBox="0 0 336 164" width="336" height="164" role="img" aria-label="The four-by-four matrix is partitioned after its second row and column. The top-left block A is 2,-1;-1,2, the top-right B is 0,0;-1,0, the bottom-left C is 0,-1;0,0, and the bottom-right D is 2,-1;-1,2.">
@@ -107,24 +110,29 @@ $$
 
 <div class="box definition" id="def-block-matrix">
   <p class="box-label">Definition · Block matrix</p>
-  <p>A <b>block matrix</b> is a matrix written by partitioning its rows and columns into groups and treating each resulting submatrix as a block. There can be several ways to partition the same matrix.</p>
+  <p>Group consecutive rows of a matrix together and do the same for the columns. Where a group of rows meets a group of columns, the entries form a smaller matrix called a <b>block</b>. Writing the matrix as an array of these blocks gives a <b>block matrix</b>.</p>
   $$M=\begin{pmatrix}A&amp;B\\C&amp;D\end{pmatrix}$$
-  <p>Suppose the first group has $p$ variables, the second has $q$, and we split the rows into groups of those same sizes. The dimensions of the blocks are as follows.</p>
-  $$
-  \begin{array}{c|cc}
-   &amp;p&amp;q\\\hline
-  p&amp;A:\ p\times p&amp;B:\ p\times q\\
-  q&amp;C:\ q\times p&amp;D:\ q\times q
-  \end{array}
-  $$
-  <p>All blocks in the same block row have the same number of rows. All blocks in the same block column have the same number of columns. In our temperature example, $p=q=2$.</p>
+  <p>Read this as “$M$ has $A$ and $B$ across the top and $C$ and $D$ across the bottom.” Each letter inside the parentheses stands for a matrix.</p>
+  <p>Blocks that share the same group of rows form a <b>block row</b>. Those that share the same group of columns form a <b>block column</b>. The first block row of $M$ contains $A$ and $B$, and its first block column contains $A$ and $C$.</p>
 </div>
+
+<p>A matrix can be split in many ways, so we specify where the divisions fall. Suppose the first group has $p$ variables and the second has $q$, and we split the rows into groups of those same sizes. The dimensions of the blocks are as follows.</p>
+
+$$
+\begin{array}{c|cc}
+ &amp;p&amp;q\\\hline
+p&amp;A:\ p\times p&amp;B:\ p\times q\\
+q&amp;C:\ q\times p&amp;D:\ q\times q
+\end{array}
+$$
+
+  <p>All blocks in the same block row have the same number of rows. All blocks in the same block column have the same number of columns. In our temperature example, $p=q=2$.</p>
 
 <p>Collect the left-hand temperatures in a column vector $x=(x_1,x_2)^T$, and the right-hand temperatures in $y=(y_1,y_2)^T$. The two groups on the right-hand side are $f=(10,0)^T$ and $g=(0,30)^T$. Stack the groups to define two vectors.</p>
 
 $$z=\begin{pmatrix}x\\y\end{pmatrix},\qquad b=\begin{pmatrix}f\\g\end{pmatrix}$$
 
-<p>Our original equation is $Mz=b$. Computing the top two rows and the bottom two rows of the product separately gives us</p>
+<p>Each of the first $p$ rows of $M$ starts with a row of $A$ and ends with a row of $B$. Its dot product with $z$ therefore has two parts, one from $x$ and one from $y$. Collecting these gives $Ax+By$ at the top of $Mz$. The same calculation gives $Cx+Dy$ at the bottom. Our system $Mz=b$ becomes</p>
 
 $$
 \begin{pmatrix}A&amp;B\\C&amp;D\end{pmatrix}
@@ -133,29 +141,78 @@ $$
 =\begin{pmatrix}f\\g\end{pmatrix}
 $$
 
-<p>At the top, $Ax$ and $By$ each have $p$ components. At the bottom, $Cx$ and $Dy$ each have $q$ components. Vectors of the same size can be added. Our original four equations have become two vector equations.</p>
+<p>Both $Ax$ and $By$ have $p$ entries, and both $Cx$ and $Dy$ have $q$, so the sums make sense. The four scalar equations now fit into two vector equations.</p>
 
-<h3 id="block-multiplication">When can we multiply by blocks?</h3>
+<h3 id="block-multiplication">How to split matrices for block multiplication</h3>
 
-<p>The same rule works for matrix products. In <a href="039-vectors-and-matrices.html#product">matrix multiplication</a>, each column of the right-hand matrix is an input to the left-hand matrix. Collect several columns into a block, and the same computation still works. In the following example, $N$ has $p$ rows in its first block row and $q$ in its second.</p>
+<p>Replace $z$ with a matrix $N$. In <a href="039-vectors-and-matrices.html#product">matrix multiplication</a>, we apply $M$ to each column of $N$. Split the rows of $N$ into groups of $p$ and $q$ and split its columns wherever you like. Label each block with the letter in the same position in $M$ and add a prime. As in <a href="088-change-of-basis.html">Change of basis</a>, read $A'$ as “$A$ prime.”</p>
 
-$$N=\begin{pmatrix}E&amp;F\\G&amp;H\end{pmatrix}$$
+$$N=\begin{pmatrix}A'&amp;B'\\C'&amp;D'\end{pmatrix}$$
 $$
 MN=\begin{pmatrix}
-AE+BG&amp;AF+BH\\
-CE+DG&amp;CF+DH
+AA'+BC'&amp;AB'+BD'\\
+CA'+DC'&amp;CB'+DD'
 \end{pmatrix}
 $$
 
-<p>For the first block column, we apply $M$ to the corresponding columns of the top input $E$ and bottom input $G$. The output at the top is $AE+BG$, and at the bottom it is $CE+DG$. Apply the same rule to the second block column. <b>The column partition of the left-hand matrix must match the row partition of the right-hand matrix.</b> This ensures that the individual block products are defined.</p>
+<p>In the first block column of $N$, each column consists of a column of $A'$ stacked above a column of $C'$. Applying the rule for $Mz$ gives a column of $AA'+BC'$ above a column of $CA'+DC'$. For the second block column use $B'$ and $D'$ in place of $A'$ and $C'$. Keep the blocks of $M$ on the left in each product. The order matters for matrices.</p>
+
+<p><b>The column partition of the left-hand matrix must match the row partition of the right-hand matrix.</b> Then in each product such as $AA'$, the number of columns in the first block equals the number of rows in the second.</p>
+
+<figure id="fig-partition">
+  <div class="small-multiples two">
+    <div><p class="cell-title">Compatible blocks</p>
+    <svg class="plot" viewBox="0 0 220 138" width="220" height="138" role="img" aria-label="The two column groups of size 2 match the two row groups of size 2."><rect class="fill-accent" x="20" y="42" width="20" height="20"/><rect class="fill-accent" x="40" y="42" width="20" height="20"/><rect class="fill-warm" x="60" y="42" width="20" height="20"/><rect class="fill-warm" x="80" y="42" width="20" height="20"/><rect class="fill-accent" x="20" y="62" width="20" height="20"/><rect class="fill-accent" x="40" y="62" width="20" height="20"/><rect class="fill-warm" x="60" y="62" width="20" height="20"/><rect class="fill-warm" x="80" y="62" width="20" height="20"/><rect class="fill-accent" x="20" y="82" width="20" height="20"/><rect class="fill-accent" x="40" y="82" width="20" height="20"/><rect class="fill-warm" x="60" y="82" width="20" height="20"/><rect class="fill-warm" x="80" y="82" width="20" height="20"/><path class="line curve" d="M60 37 V107"/><text class="label" x="40" y="30" text-anchor="middle">2 cols</text><text class="label" x="80" y="30" text-anchor="middle">2 cols</text><rect class="fill-accent" x="130" y="32" width="20" height="20"/><rect class="fill-accent" x="150" y="32" width="20" height="20"/><rect class="fill-accent" x="130" y="52" width="20" height="20"/><rect class="fill-accent" x="150" y="52" width="20" height="20"/><rect class="fill-warm" x="130" y="72" width="20" height="20"/><rect class="fill-warm" x="150" y="72" width="20" height="20"/><rect class="fill-warm" x="130" y="92" width="20" height="20"/><rect class="fill-warm" x="150" y="92" width="20" height="20"/><path class="line curve" d="M125 72 H175"/><text class="label" x="178" y="57" text-anchor="start">2 rows</text><text class="label" x="178" y="97" text-anchor="start">2 rows</text><text class="label muted" x="110" y="132" text-anchor="middle">Matching partitions</text></svg></div>
+    <div><p class="cell-title">Incompatible blocks</p>
+    <svg class="plot" viewBox="0 0 220 138" width="220" height="138" role="img" aria-label="Column groups of 2 and 2 meet row groups of 1 and 3."><rect class="fill-accent" x="20" y="42" width="20" height="20"/><rect class="fill-accent" x="40" y="42" width="20" height="20"/><rect class="fill-warm" x="60" y="42" width="20" height="20"/><rect class="fill-warm" x="80" y="42" width="20" height="20"/><rect class="fill-accent" x="20" y="62" width="20" height="20"/><rect class="fill-accent" x="40" y="62" width="20" height="20"/><rect class="fill-warm" x="60" y="62" width="20" height="20"/><rect class="fill-warm" x="80" y="62" width="20" height="20"/><rect class="fill-accent" x="20" y="82" width="20" height="20"/><rect class="fill-accent" x="40" y="82" width="20" height="20"/><rect class="fill-warm" x="60" y="82" width="20" height="20"/><rect class="fill-warm" x="80" y="82" width="20" height="20"/><path class="line curve" d="M60 37 V107"/><text class="label" x="40" y="30" text-anchor="middle">2 cols</text><text class="label" x="80" y="30" text-anchor="middle">2 cols</text><rect class="fill-accent" x="130" y="32" width="20" height="20"/><rect class="fill-accent" x="150" y="32" width="20" height="20"/><rect class="fill-warm" x="130" y="52" width="20" height="20"/><rect class="fill-warm" x="150" y="52" width="20" height="20"/><rect class="fill-warm" x="130" y="72" width="20" height="20"/><rect class="fill-warm" x="150" y="72" width="20" height="20"/><rect class="fill-warm" x="130" y="92" width="20" height="20"/><rect class="fill-warm" x="150" y="92" width="20" height="20"/><path class="line curve" d="M125 52 H175"/><text class="label" x="178" y="47" text-anchor="start">1 row</text><text class="label" x="178" y="87" text-anchor="start">3 rows</text><text class="label muted" x="110" y="132" text-anchor="middle">Mismatched partitions</text></svg></div>
+  </div>
+  <figcaption><b>Match the column and row divisions.</b> In both diagrams we can multiply the full $3\times4$ and $4\times2$ matrices. In the second diagram, block multiplication would pair a block with two columns with one that has only one row. Split the four rows into two pairs to fix this.</figcaption>
+</figure>
 
 <p>For addition, we add corresponding blocks of two identically partitioned matrices. Scalar multiplication applies to each block. When taking the <a href="085-fundamental-subspaces.html#transpose">transpose</a>, we transpose the entire arrangement of blocks as well as the individual blocks.</p>
 
 $$M^T=\begin{pmatrix}A^T&amp;C^T\\B^T&amp;D^T\end{pmatrix}$$
 
-<h2 id="schur-complement">The relationship that remains after eliminating the first group</h2>
+<div class="box theorem" id="formula-block-operations">
+  <p class="box-label">Formula · Block matrix operations</p>
+  <p>Let $M=\begin{pmatrix}A&amp;B\\C&amp;D\end{pmatrix}$ and $N=\begin{pmatrix}A'&amp;B'\\C'&amp;D'\end{pmatrix}$, and let $c$ be real. For multiplication, match the column groups of $M$ to the row groups of the right factor. For addition, use matrices of the same size with identical partitions.</p>
+  <ul>
+    <li>$\begin{pmatrix}A&amp;B\\C&amp;D\end{pmatrix}\begin{pmatrix}x\\y\end{pmatrix}=\begin{pmatrix}Ax+By\\Cx+Dy\end{pmatrix}$<br>Within each block row, multiply the first block by $x$ and the second by $y$, then add the products. Stack the two resulting vectors.</li>
+    <li>$MN=\begin{pmatrix}AA'+BC'&amp;AB'+BD'\\CA'+DC'&amp;CB'+DD'\end{pmatrix}$<br>Follow the rule for $2\times2$ matrices, keeping each block of $M$ on the left.</li>
+    <li>$M+N=\begin{pmatrix}A+A'&amp;B+B'\\C+C'&amp;D+D'\end{pmatrix}$, $cM=\begin{pmatrix}cA&amp;cB\\cC&amp;cD\end{pmatrix}$<br>Add corresponding blocks. Multiply each block by the scalar.</li>
+    <li>$M^T=\begin{pmatrix}A^T&amp;C^T\\B^T&amp;D^T\end{pmatrix}$<br>Swap the positions of $B$ and $C$ and transpose each block.</li>
+  </ul>
+</div>
 
-<p>Return to the two vector equations. If $A$ has an <a href="039-vectors-and-matrices.html#inverse">inverse</a>, we can use the first equation to determine $x$. With $I_p$ denoting the identity matrix of size $p$, we have $A^{-1}A=I_p$.</p>
+<h2 id="schur-complement">Eliminating the first group at once</h2>
+
+<p>First eliminate $x$ from $ax+by=f$, $cx+dy=g$, where all the letters stand for numbers. If $a\ne0$, subtract $\frac ca$ times the first equation from the second.</p>
+
+$$\left(d-\frac{bc}a\right)y=g-\frac{cf}a$$
+
+<div class="box attempt" id="attempt-scalar">
+  <p class="box-label">Attempt · Replace numbers with matrices</p>
+  <p>Replace $a,b,c,d$ with blocks $A,B,C,D$ and $f,g$ with vectors. To divide by $a$, we now multiply by $A^{-1}$, assuming it exists. Where should it go? For numbers we can rearrange the factors of $\frac{bc}a$ freely. Let’s try putting the inverse first.</p>
+  $$(D-A^{-1}BC)y=g-A^{-1}Cf$$
+  <p>In the temperature example $Cf=0$, so this gives</p>
+  $$\begin{aligned}2y_1-\tfrac43y_2&amp;=0\\-y_1+\tfrac43y_2&amp;=30\end{aligned}$$
+  <p>Adding the equations gives $y_1=30$. The first equation then gives $y_2=45$.</p>
+  <figure id="fig-wrong-order">
+  <svg class="plot" viewBox="10 0 316 196" width="316" height="196" role="img" aria-label="The wrong order gives y1 = 30 and y2 = 45, even though both neighbors of y2 are at 30 degrees.">
+<rect class="band" x="12" y="94" width="312" height="64"/>
+<path class="line muted" d="M12 158 H324 M12 94 H324"/>
+<path class="line warm dashed" d="M196 94 L252 46 L308 94"/>
+<circle class="dot curve" cx="28" cy="158" r="5"/><circle class="dot curve" cx="308" cy="94" r="5"/><circle class="dot warm" cx="196" cy="94" r="5.5"/><circle class="dot warm" cx="252" cy="46" r="5.5"/>
+<text class="label" x="28" y="146" text-anchor="middle">10°C</text><text class="label" x="306" y="114" text-anchor="middle">30°C</text><text class="label warm" x="196" y="114" text-anchor="middle">30°C</text><text class="label warm" x="252" y="34" text-anchor="middle">45°C</text>
+<text class="tick" x="28" y="182" text-anchor="middle">end</text><text class="label accent" x="84" y="182" text-anchor="middle">x₁</text><text class="label accent" x="140" y="182" text-anchor="middle">x₂</text><text class="label warm" x="196" y="182" text-anchor="middle">y₁</text><text class="label warm" x="252" y="182" text-anchor="middle">y₂</text><text class="tick" x="308" y="182" text-anchor="middle">end</text></svg>
+  <figcaption><b>Hotter than either end.</b> The shaded band spans 10°C to 30°C. The predicted 45°C falls outside it.</figcaption>
+</figure>
+  <p class="verdict"><b>What went wrong?</b> Both neighbors of $y_2$ are at 30°C, so their average must be 30°C. The dimensions allow the subtraction only because $p=q$ here. The matrix $A^{-1}BC$ is $p\times p$ and $D$ is $q\times q$. In this example $A^{-1}BC$, $CBA^{-1}$ and $CA^{-1}B$ are three different matrices. The scalar formula gives us no way to choose among them.</p>
+</div>
+
+<h3 id="response">How $x$ changes with $y$</h3>
+
+<p>Let’s derive the order directly. Assume $A$ has an <a href="039-vectors-and-matrices.html#inverse">inverse</a>. Move $By$ to the right in $Ax+By=f$ and multiply both sides on the left by $A^{-1}$. Write $I_p$ for the $p\times p$ identity matrix, read “$I$ sub $p$.” The subscript gives its size. Since $A^{-1}A=I_p$, we get</p>
 
 $$
 \begin{aligned}
@@ -164,7 +221,7 @@ x&amp;= A^{-1}f-A^{-1}By
 \end{aligned}
 $$
 
-<p>Whenever we change $y$ on the right, the value of $x$ satisfying the first equation changes according to this formula. Here are the smaller matrix calculations for the heat model.</p>
+<p>Multiplying on the left puts $A^{-1}$ before both $f$ and $By$. Each choice of $y$ now determines exactly one $x$ satisfying the first equation. In our example $\det A=4-1=3$, so the inverse formula for a $2\times2$ matrix gives</p>
 
 $$
 A^{-1}=\frac13\begin{pmatrix}2&amp;1\\1&amp;2\end{pmatrix},
@@ -173,16 +230,34 @@ A^{-1}B=\frac13\begin{pmatrix}-1&amp;0\\-2&amp;0\end{pmatrix}
 $$
 
 <div class="box try" id="try-response">
-  <p class="box-label">Try it · How the two nearby temperatures respond</p>
-  <p>For the moment, prescribe the two temperatures on the right and consider the temperatures $x_1,x_2$ that satisfy only the two equations on the left. Keep the left end at 10°C. If we change $y=(20,25)^T$ to $y=(23,25)^T$, by how much must $x_1,x_2$ rise? Use the term $-A^{-1}By$ to calculate their changes. Also calculate the change in the left-hand side of the first equation for the right-hand group.</p>
+  <p class="box-label">Try it · Raise $y_1$ by 3°C</p>
+  <p>For the moment, prescribe the two temperatures on the right and consider the temperatures $x_1,x_2$ that satisfy only the two equations on the left. Keep the left end at 10°C. If we change $y=(20,25)^T$ to $y=(23,25)^T$, by how much must $x_1,x_2$ rise? Use the term $-A^{-1}By$ to calculate their changes. Also calculate the change in the left-hand side of the first equation for the second group.</p>
   <details>
-    <summary>Show hint and answer</summary>
-    <p>The change in $y$ is $(3,0)^T$. The change in $x$ is therefore $-A^{-1}B(3,0)^T=(1,2)^T$. The first temperature on the left rises by 1°C, and the second, which is closer to the middle connection, rises by 2°C.</p>
-    <p>Look at the first equation for the right-hand temperatures, whose left-hand side is $-x_2+2y_1-y_2$. The change of 6 contributed by $y_1$ combines with a change of $-2$ contributed by $x_2$, giving an increase of 4 in the left-hand side. This includes the response required by the two equations for the left-hand group.</p>
+    <summary>Show answer</summary>
+    <p>The change in $y$ is $(3,0)^T$. The change in $x$ is therefore $-A^{-1}B(3,0)^T=(1,2)^T$. The temperature $x_1$ rises by 1°C and $x_2$, which is closer to $y_1$, rises by 2°C.</p>
+    <p>Look at the first equation for the right-hand temperatures, whose left-hand side is $-x_2+2y_1-y_2$. The change of 6 contributed by $y_1$ combines with a change of $-2$ contributed by $x_2$, giving an increase of 4 in the left-hand side. This includes the response required by the two equations for the first group.</p>
   </details>
 </div>
 
-<p>We can incorporate the <em>entire</em> response of the first group into the second equation. Substitute the expression for $x$ into $Cx+Dy=g$.</p>
+<p>Move the slider to change $y_1$. How do $x_1$ and $x_2$ respond?</p>
+
+<figure class="interactive" id="fig-response">
+  <div class="plot-host" id="response-plot"></div>
+  <p class="readout" id="response-readout" aria-live="polite"></p>
+  <div class="controls">
+    <div class="control">
+      <label for="response-y">Temperature at $y_1$ <b id="response-y-value">20</b>°C</label>
+      <input type="range" id="response-y" min="14" max="29" step="1" value="20">
+    </div>
+  </div>
+  <figcaption><b>How $x_1$ and $x_2$ respond to $y_1$.</b> We hold $y_2$ at 25°C. The filled dots for $x_1,x_2$ satisfy the first two equations. The open circles mark the positions for $y_1=20$. We still have to satisfy the last two equations.</figcaption>
+</figure>
+
+<p>Since each interior temperature in the first group is the average of its neighbors, the differences between consecutive terms of $10,x_1,x_2,y_1$ are equal. These temperatures form an arithmetic sequence, so $x_1$ and $x_2$ divide the interval from 10 to $y_1$ into thirds.</p>
+
+<h3 id="reduced-equation">Solving the equation that contains only $y$</h3>
+
+<p>Substitute $x=A^{-1}f-A^{-1}By$ into $Cx+Dy=g$. Expand the product, move $CA^{-1}f$ to the right, and factor out $y$ on the right.</p>
 
 $$
 \begin{aligned}
@@ -191,16 +266,19 @@ C(A^{-1}f-A^{-1}By)+Dy&amp;=g\\
 \end{aligned}
 $$
 
+<p>Only $y$ remains. The matrix multiplying it has a name.</p>
+
 <div class="box definition" id="def-schur-complement">
   <p class="box-label">Definition · Schur complement</p>
-  <p>When the top-left square block $A$ in a block matrix $M$ is invertible, the coefficient matrix left after eliminating the first group of variables is</p>
+  <p>Suppose $M=\begin{pmatrix}A&amp;B\\C&amp;D\end{pmatrix}$ has square blocks $A,D$ and $A$ is invertible. The <b>Schur complement</b> of $A$ in $M$ is</p>
   $$S=D-CA^{-1}B$$
-  <p>and we call it the <b>Schur complement</b> of $A$ in $M$. The matrix $S$ has dimensions $q\times q$. We can solve the full linear system in the following order.</p>
-  $$\begin{aligned} Sy&amp;=g-CA^{-1}f\\ x&amp;=A^{-1}(f-By) \end{aligned}$$
-  <p>Each $y$ satisfying the first line determines exactly one $x$ by the second line. The resulting pair $(x,y)$ satisfies both original equations, and every solution of the original system must satisfy the first line. If $S$ is invertible, the original equation therefore has a unique solution for every $f,g$. If $S$ is singular, taking $f=g=0$ yields a nonzero $y$ satisfying $Sy=0$ as well as the zero vector, so the original equation has at least two solutions. Thus invertibility of $S$ is exactly the condition for a unique solution for every right-hand side.</p>
 </div>
 
-<p>In our temperature example, $C=B^T$. Subtract the calculated product $CA^{-1}B$ from $D$ to obtain</p>
+<p>Like $D$, $S$ is $q\times q$. The block $D$ gives the coefficients of $y$ in the second group of equations. The term $-CA^{-1}B$ accounts for how changing $y$ changes $x$ and how that change feeds back into the second group. For $1\times1$ blocks, the formula gives $d-\frac{bc}a$.</p>
+
+<aside class="margin-note">Issai Schur used this matrix in a determinant formula in 1917. Emilie Haynsworth named the Schur complement in 1968. The <a href="106-hermitian-and-unitary-matrices.html">Schur decomposition</a> also bears Schur’s name. See <a href="https://homepages.tuni.fi/simo.puntanen/Styan-85-Tampere.pdf#page=3">Styan’s historical and statistical account</a>.</aside>
+
+<p>In our temperature example $C=B^T$ and $CA^{-1}B=\begin{pmatrix}2/3&amp;0\\0&amp;0\end{pmatrix}$. Subtract this product from $D$.</p>
 
 $$
 \begin{aligned}
@@ -210,9 +288,9 @@ S&amp;=\begin{pmatrix}2&amp;-1\\-1&amp;2\end{pmatrix}
 \end{aligned}
 $$
 
-<p>Because of the first group's response, the coefficient of $y_1$ in the first equation on the right has changed from 2 to $4/3$. Our activity above gave an increase of 4 when we raised $y_1$ by 3. The results agree.</p>
+<p>The coefficient of $y_1$ in the third equation has dropped from 2 to $\frac43$. This explains the increase of $\frac43\cdot3=4$ we found <a href="#try-response">when we raised $y_1$ by 3°C</a>.</p>
 
-<p>The right-hand side is $g-CA^{-1}f=(10/3,30)^T$. We can now solve for the right-hand temperatures.</p>
+<p>Since $CA^{-1}f=\left(-\frac{10}3,0\right)^T$, the new right-hand side is $g-CA^{-1}f=\left(\frac{10}3,30\right)^T$. We have two equations in $y_1,y_2$ alone.</p>
 
 $$
 \begin{aligned}
@@ -221,7 +299,7 @@ $$
 \end{aligned}
 $$
 
-<p>From the second equation, $y_2=15+y_1/2$. Substituting into the first gives $(5/6)y_1=55/3$, so $y_1=22,\ y_2=26$. We can recover the two temperatures in the first group as well.</p>
+<p>The second equation gives $y_2=15+\frac{y_1}2$. Substituting into the first gives $\frac43y_1-15-\frac{y_1}2=\frac{10}3$, so $\frac56y_1=\frac{55}3$. Thus $y_1=22$ and $y_2=26$. We found both temperatures before computing $x$. To recover $x$, use $x=A^{-1}(f-By)$. Since $By=(0,-22)^T$, we have $f-By=(10,22)^T$.</p>
 
 $$
 x=A^{-1}\begin{pmatrix}10\\22\end{pmatrix}
@@ -229,11 +307,44 @@ x=A^{-1}\begin{pmatrix}10\\22\end{pmatrix}
 =\begin{pmatrix}14\\18\end{pmatrix}
 $$
 
-<p>We get temperatures of 10, 14, 18, 22, 26, and 30 at the six points, with a difference of 4°C between neighbors. Each interior temperature satisfies the original condition of being the average of its neighbors.</p>
+<p>The six temperatures are 10, 14, 18, 22, 26 and 30°C. Each step is 4°C, so every interior temperature is the average of its neighbors. How close was your estimate?</p>
 
-<h3 id="block-elimination">Eliminate an entire group in one step</h3>
+<p>We can interpret the reduced system as a shorter chain. Rewrite $\frac43y_1-y_2=\frac{10}3$ as</p>
 
-<p>Eliminating one variable at a time was a matter of making entries below a pivot zero. We can make the entire lower-left block $C$ a zero matrix. Since $CA^{-1}A=C$, multiply the first block row on the left by $CA^{-1}$ and subtract it from the second block row. This operation is called <b>block elimination</b>.</p>
+$$\tfrac13(y_1-10)+(y_1-y_2)=0$$
+
+<p>This balances the heat flow at $y_1$. The left endpoint now connects directly to $y_1$ with coefficient $\frac13$. This coefficient captures the effect of both points we eliminated.</p>
+
+<figure id="fig-reduced-chain">
+  <svg class="plot" viewBox="0 0 336 196" width="336" height="196" role="img" aria-label="Three links of coefficient 1 between 10 degrees and y1 become a single link of coefficient one third. The remaining links stay the same.">
+<path class="line muted" d="M28 42 H308"/><path class="line accent" d="M28 42 H196"/>
+<text class="tick" x="56" y="32" text-anchor="middle">1</text><text class="tick" x="112" y="32" text-anchor="middle">1</text><text class="tick" x="168" y="32" text-anchor="middle">1</text><text class="tick" x="224" y="32" text-anchor="middle">1</text><text class="tick" x="280" y="32" text-anchor="middle">1</text>
+<circle class="dot curve" cx="28" cy="42" r="5.5"/><circle class="dot accent" cx="84" cy="42" r="5.5"/><circle class="dot accent" cx="140" cy="42" r="5.5"/><circle class="dot warm" cx="196" cy="42" r="5.5"/><circle class="dot warm" cx="252" cy="42" r="5.5"/><circle class="dot curve" cx="308" cy="42" r="5.5"/>
+<text class="label" x="28" y="66" text-anchor="middle">10°C</text><text class="label accent" x="84" y="66" text-anchor="middle">x₁</text><text class="label accent" x="140" y="66" text-anchor="middle">x₂</text><text class="label warm" x="196" y="66" text-anchor="middle">y₁</text><text class="label warm" x="252" y="66" text-anchor="middle">y₂</text><text class="label" x="308" y="66" text-anchor="middle">30°C</text>
+<path class="line muted" d="M112 80 V104 M106 98 L112 104 L118 98"/><text class="label muted" x="126" y="97" text-anchor="start">Eliminate x₁ and x₂</text>
+<path class="line muted" d="M196 146 H308"/><path class="line accent dashed" d="M28 146 H196"/>
+<text class="label accent" x="112" y="136" text-anchor="middle">1/3</text><text class="tick" x="224" y="136" text-anchor="middle">1</text><text class="tick" x="280" y="136" text-anchor="middle">1</text>
+<circle class="dot curve" cx="28" cy="146" r="5.5"/><circle class="dot warm" cx="196" cy="146" r="5.5"/><circle class="dot warm" cx="252" cy="146" r="5.5"/><circle class="dot curve" cx="308" cy="146" r="5.5"/>
+<text class="label" x="28" y="170" text-anchor="middle">10°C</text><text class="label warm" x="196" y="170" text-anchor="middle">y₁</text><text class="label warm" x="252" y="170" text-anchor="middle">y₂</text><text class="label" x="308" y="170" text-anchor="middle">30°C</text></svg>
+  <figcaption><b>Three links become one.</b> The numbers above the links are heat transfer coefficients. The temperatures $x_1,x_2$ divide the interval from 10 to $y_1$ into thirds. Each original link carries a heat flow of $\frac13(y_1-10)$ toward the left. A single link with coefficient $\frac13$ carries the same flow. The lower chain gives $Sy=g-CA^{-1}f$.</figcaption>
+</figure>
+
+<div class="box key" id="key-elimination">
+  <p class="box-label">Key idea</p>
+  <p>If $A$ is invertible, we can eliminate the entire first group $x$ at once. The coefficient matrix in the remaining equation $Sy=g-CA^{-1}f$ is the Schur complement $S=D-CA^{-1}B$. The term $-CA^{-1}B$ accounts for the response of $x$ to $y$.</p>
+</div>
+
+<p>Whenever $A$ is invertible, solve for $y$ first and then recover $x$.</p>
+
+$$\begin{aligned} Sy&amp;=g-CA^{-1}f\\ x&amp;=A^{-1}(f-By) \end{aligned}$$
+
+  <p>Each $y$ satisfying the first line determines exactly one $x$ by the second line. The resulting pair $(x,y)$ satisfies both original equations, and every solution of the original system must satisfy the first line. If $S$ is invertible, the original equation therefore has a unique solution for every $f,g$. If $S$ is singular, taking $f=g=0$ yields a nonzero $y$ satisfying $Sy=0$ as well as the zero vector, so the original equation has at least two solutions. Thus invertibility of $S$ is exactly the condition for a unique solution for every right-hand side.</p>
+
+<h3 id="block-elimination">Writing elimination as a matrix product</h3>
+
+<p>As in <a href="084-lu-factorization.html">LU factorization</a>, one matrix multiplication on the left performs an elimination step. Multiply the first block row $A\ \ B$ on the left by $CA^{-1}$ to obtain $C\ \ CA^{-1}B$. Subtract this from the second block row $C\ \ D$ to make its first block zero. This operation is called <b>block elimination</b>.</p>
+
+<p>Write the matrix that multiplies $M$ on the left as $E_L$, read “$E$ sub $L$.” The $L$ stands for “left.” Here $0$ denotes the $p\times q$ zero matrix, and $I_q$ is the $q\times q$ identity matrix. The second block row of $E_L$ tells us to subtract $CA^{-1}$ times the first block row from the second.</p>
 
 $$E_L=\begin{pmatrix}I_p&amp;0\\-CA^{-1}&amp;I_q\end{pmatrix}$$
 $$E_LM=\begin{pmatrix}A&amp;B\\0&amp;S\end{pmatrix}$$
@@ -257,26 +368,47 @@ $$E_LM=\begin{pmatrix}A&amp;B\\0&amp;S\end{pmatrix}$$
   <figcaption><b>The Schur complement appears beside the eliminated block.</b> The first block row stays the same. In the second, $C-CA^{-1}A=0$ and $D-CA^{-1}B=S$. The same operation on the right-hand side produces $g-CA^{-1}f$.</figcaption>
 </figure>
 
-<p>We call a matrix with only zero blocks below its square diagonal blocks a <b>block upper triangular matrix</b>. We can solve $Sy=g-CA^{-1}f$ and then use the first equation to find $x$. For a large $A$, we can compute $A^{-1}B$ by solving $AZ=B$ for $Z$. As with <a href="039-vectors-and-matrices.html#elimination">LU factorization</a>, we can reuse the results of elimination for several right-hand sides.</p>
+<p>For our temperatures, $CA^{-1}=\frac13\begin{pmatrix}-1&amp;-2\\0&amp;0\end{pmatrix}$. Subtract $-\frac13$ times row 1 and $-\frac23$ times row 2 from row 3. Row 4 stays the same. Row 3 becomes $\left(0,0,\frac43,-1\right)$, just as in ordinary elimination. The multiplier must satisfy $ZA=C$, so $Z=CA^{-1}$ is the only choice.</p>
 
-<p>If $D$ is invertible, we can eliminate the second group first. Substitute $y=D^{-1}(g-Cx)$ into the first equation to obtain $A-BD^{-1}C$ as its coefficient matrix.</p>
+<p>A <b>block upper triangular matrix</b> such as $E_LM$ has square <b>diagonal blocks</b> and zero blocks everywhere below them.</p>
 
-<h2 id="block-determinant">Break a large determinant into two smaller ones</h2>
+<p>To compute $A^{-1}B$, solve $AZ=B$ one column at a time. Each system has the same coefficient matrix $A$, so we can reuse one <a href="084-lu-factorization.html">LU factorization</a> for all the columns.</p>
 
-<p>The matrix $E_LM$ we just obtained still has $B$ in the top-right block. We can clear that block by multiplying on the right, which performs operations on the columns.</p>
+<p>If $D$ is invertible, we can eliminate the second group first. Substitute $y=D^{-1}(g-Cx)$ into the first equation to get $(A-BD^{-1}C)x=f-BD^{-1}g$. Its coefficient matrix $A-BD^{-1}C$ is the <b>Schur complement</b> of $D$ in $M$.</p>
 
-$$E_R=\begin{pmatrix}I_p&amp;-A^{-1}B\\0&amp;I_q\end{pmatrix}$$
-$$
-E_LME_R
-=\begin{pmatrix}A&amp;0\\0&amp;S\end{pmatrix}
-$$
+<div class="box theorem" id="formula-schur-complement">
+  <p class="box-label">Formula · Schur complement and block elimination</p>
+  <p>Let $M=\begin{pmatrix}A&amp;B\\C&amp;D\end{pmatrix}$ with $A$ invertible of size $p\times p$ and $D$ of size $q\times q$. In $Mz=b$, write $z=\begin{pmatrix}x\\y\end{pmatrix}$ and $b=\begin{pmatrix}f\\g\end{pmatrix}$ with matching partitions.</p>
+  <ul>
+    <li>$S=D-CA^{-1}B$<br>The Schur complement of $A$ in $M$ has the same dimensions as $D$.</li>
+    <li>$Sy=g-CA^{-1}f$, $x=A^{-1}(f-By)$<br>Solve for $y$ first, then recover $x$. The system has a unique solution for every right-hand side if and only if $S$ is invertible.</li>
+    <li>$\begin{pmatrix}I_p&amp;0\\-CA^{-1}&amp;I_q\end{pmatrix}\begin{pmatrix}A&amp;B\\C&amp;D\end{pmatrix}=\begin{pmatrix}A&amp;B\\0&amp;S\end{pmatrix}$<br>Subtract $CA^{-1}$ times the first block row from the second. This replaces $C$ by zero and $D$ by $S$.</li>
+    <li>$A-BD^{-1}C$ (when $D$ is invertible)<br>Eliminating the second group first leaves the Schur complement of $D$ in $M$.</li>
+  </ul>
+</div>
 
-<p>The top-right block becomes $-AA^{-1}B+B=0$. The two groups now occupy separate diagonal blocks of a <a href="107-jordan-form.html#decomposition">block diagonal matrix</a>. The matrices $E_L,E_R$ are respectively lower and upper triangular, with all diagonal entries equal to 1. Their determinants are both 1. We can use the <a href="092-determinants.html#properties">product rule for determinants</a>.</p>
+<h2 id="block-determinant">The determinant from two smaller matrices</h2>
+
+<p>Can we use the four blocks to compute the determinant of our $4\times4$ matrix $M$? The formula $ad-bc$ for a $2\times2$ determinant suggests two approaches.</p>
+
+<div class="box attempt" id="attempt-determinant">
+  <p class="box-label">Attempt · Apply $ad-bc$ to blocks</p>
+  <p>We could replace $a,b,c,d$ by the four block determinants. We saw this fail in the <a href="093-computing-determinants.html">four-block example in Computing determinants</a>. Or we could multiply and subtract the blocks first, then take the determinant of $AD-BC$. Try both with the temperature matrix.</p>
+  $$\begin{aligned}
+  &amp;\det A\det D-\det B\det C\\
+  &amp;=3\cdot3-0\cdot0=9\\[6pt]
+  &amp;\det(AD-BC)\\
+  &amp;=\det\begin{pmatrix}5&amp;-4\\-4&amp;4\end{pmatrix}=4
+  \end{aligned}$$
+  <p class="verdict"><b>What went wrong?</b> The two answers disagree. Eliminating one variable at a time gives pivots $2,\frac32,\frac43,\frac54$, so the determinant is $2\cdot\frac32\cdot\frac43\cdot\frac54=5$. Both attempts fail.</p>
+</div>
+
+<p>After <a href="#block-elimination">block elimination</a>, $E_LM$ has a zero lower-left block. By the <a href="093-computing-determinants.html">block triangular determinant theorem</a>, $\det(E_LM)=\det A\,\det S$. The elimination matrix $E_L$ is lower triangular with ones on the diagonal, so multiplying by it preserves the determinant.</p>
 
 <div class="box theorem" id="thm-determinant">
-  <p class="box-label">Theorem · Determinant and invertibility via the Schur complement</p>
-  <p>Suppose the square matrix $M$ is partitioned into four blocks, the diagonal blocks $A,D$ are square, and $A$ is invertible. Then</p>
-  $$\det M=\det A\cdot\det S.$$
+  <p class="box-label">Theorem · Schur complement and determinant</p>
+  <p>Suppose $M=\begin{pmatrix}A&amp;B\\C&amp;D\end{pmatrix}$ has square diagonal blocks and $A$ is invertible. Then</p>
+  $$\det M=\det A\cdot\det S$$
   <p>Moreover, $M$ is invertible if and only if $S$ is invertible.</p>
 </div>
 
@@ -284,17 +416,18 @@ $$
   <p class="box-label">Proof · Product formula for the determinant</p>
   <details>
     <summary>Show proof</summary>
-    <p><b>1. Find the determinants of the two elimination matrices.</b> Viewed in terms of their scalar entries, the two matrices are triangular matrices even if the blocks have different sizes. Every diagonal entry is 1, so $\det E_L=\det E_R=1$.</p>
-    <p><b>2. Compute the determinant using the two diagonal blocks.</b> The determinant of a block diagonal matrix equals the product of the determinants of its diagonal blocks. In the <a href="092-determinants.html#permutation-formula">permutation formula</a>, nonzero terms can occur only when the first $p$ rows are assigned the first $p$ columns and the remaining rows are assigned the remaining columns. The sign of the whole permutation is the product of the signs of the permutations within the groups. The full sum therefore splits into a product of two determinants.</p>
+    <p><b>1. Compute $\det E_L$.</b> For any block sizes $p,q$, every entry above the main diagonal of $E_L$ is zero. The two identity blocks supply ones along the diagonal. Thus $E_L$ is lower triangular and $\det E_L=1$.</p>
+    <p><b>2. Compute $\det(E_LM)$ in two ways.</b> Use the <a href="092-determinants.html#thm-product">determinant of a product</a> in the first line and the <a href="093-computing-determinants.html">block triangular determinant theorem</a> in the second.</p>
     $$\begin{aligned}
-    \det(E_LME_R)&amp;=\det M\\
-    \det(E_LME_R)&amp;=\det A\cdot\det S
+    \det(E_LM)&amp;=\det E_L\det M=\det M\\
+    \det(E_LM)&amp;=\det A\cdot\det S
     \end{aligned}$$
-    <p><b>3. Determine when the matrix is invertible.</b> Since the determinant of $A$ is nonzero, the product $\det A\cdot\det S$ is nonzero precisely when $\det S\ne0$. By the criterion that <a href="092-determinants.html#invertibility">a matrix is invertible if and only if its determinant is nonzero</a>, $M$ is invertible exactly when $S$ is.</p>
+    <p>To see the second equality from the <a href="093-computing-determinants.html">permutation expansion</a>, suppose one of the first $p$ rows uses a column beyond the first $p$. A later row must then use one of the first $p$ columns, contributing a zero from the lower-left block. Every surviving term pairs the first $p$ rows with the first $p$ columns and the remaining rows with the remaining columns. There are no inversions between the groups, so the sign is the product of the two permutation signs. The sum therefore factors as $\det A\,\det S$.</p>
+    <p><b>3. Test for invertibility.</b> Since $\det A\ne0$, the two expressions give $\det M=\det A\,\det S$, so $\det M\ne0$ if and only if $\det S\ne0$. A <a href="092-determinants.html#thm-invertible">square matrix is invertible if and only if its determinant is nonzero</a>, which proves the second claim.</p>
   </details>
 </div>
 
-<p>We obtain the determinant of our original matrix by computing just two smaller determinants.</p>
+<p>In the temperature example, we need just two $2\times2$ determinants.</p>
 
 $$
 \det A=3,\qquad
@@ -302,53 +435,97 @@ $$
 $$
 $$\det M=3\cdot\frac53=5$$
 
-<aside class="margin-note">This name comes from a long history of matrix calculations. In 1968, Emilie Haynsworth introduced the name Schur complement in honor of the determinant relationship that Issai Schur used in a 1917 paper. The name is also linked to the problem of determining the signs of a matrix's eigenvalues, which we will encounter shortly. See <a href="https://homepages.tuni.fi/simo.puntanen/Styan-85-Tampere.pdf#page=3">George Styan's historical and statistical study</a>.</aside>
+<p>This agrees with the product of the pivots.</p>
 
-<h2 id="block-inverse">The same small matrix appears in the inverse</h2>
+<div class="box theorem" id="formula-block-determinant">
+  <p class="box-label">Formula · Schur complement and determinant</p>
+  <p>Suppose $M=\begin{pmatrix}A&amp;B\\C&amp;D\end{pmatrix}$ has square diagonal blocks, $A$ is invertible and $S=D-CA^{-1}B$.</p>
+  <ul>
+    <li>$\det M=\det A\,\det S$<br>Multiply the determinants of $A$ and its Schur complement.</li>
+    <li>$M$ is invertible $\iff$ $S$ is invertible<br>$M$ is invertible if and only if $S$ is invertible.</li>
+  </ul>
+</div>
 
-<p>Suppose both $M$ and $A$ are invertible. To invert the block diagonal matrix produced by the two elimination operations, put the inverses of its diagonal blocks at the same positions. Multiplying the corresponding blocks gives $I_p,I_q$. We can use this inverse and the two elimination matrices to obtain the inverse of the entire $M$.</p>
+<h2 id="block-inverse">The inverse in blocks</h2>
+
+<p>We eliminated $C$ with a block row operation. To eliminate $B$, multiply the first block column $\begin{pmatrix}A\\0\end{pmatrix}$ of $E_LM$ on the right by $A^{-1}B$. This gives $\begin{pmatrix}B\\0\end{pmatrix}$. Subtract it from the second block column $\begin{pmatrix}B\\S\end{pmatrix}$ to clear $B$ while keeping $S$. Column operations act by multiplication on the right. Read $E_R$ as “$E$ sub $R$,” where $R$ stands for “right.”</p>
+
+$$E_R=\begin{pmatrix}I_p&amp;-A^{-1}B\\0&amp;I_q\end{pmatrix}$$
+$$
+E_LME_R
+=\begin{pmatrix}A&amp;0\\0&amp;S\end{pmatrix}
+$$
+
+<figure id="fig-two-sides">
+  <svg class="plot" viewBox="0 0 336 130" width="336" height="130" role="img" aria-label="Multiplication on the left by E L clears C and produces S. Multiplication on the right by E R clears B."><rect class="fill-accent" x="8" y="34" width="36" height="32"/><text class="label accent" x="26" y="55" text-anchor="middle">A</text><rect fill="none" stroke="var(--muted)" x="44" y="34" width="36" height="32"/><text class="label" x="62" y="55" text-anchor="middle">B</text><rect fill="none" stroke="var(--muted)" x="8" y="66" width="36" height="32"/><text class="label" x="26" y="87" text-anchor="middle">C</text><rect class="fill-warm" x="44" y="66" width="36" height="32"/><text class="label warm" x="62" y="87" text-anchor="middle">D</text><path class="line muted" d="M88 66 h36 m-6 -5 l6 5 l-6 5"/><text class="label muted" x="106" y="54" text-anchor="middle">E<tspan baseline-shift="sub" font-size="12">L</tspan></text><text class="tick" x="106" y="86" text-anchor="middle">left</text><rect class="fill-accent" x="132" y="34" width="36" height="32"/><text class="label accent" x="150" y="55" text-anchor="middle">A</text><rect fill="none" stroke="var(--muted)" x="168" y="34" width="36" height="32"/><text class="label" x="186" y="55" text-anchor="middle">B</text><rect x="132" y="66" width="36" height="32" fill="none" stroke="var(--muted)" stroke-dasharray="4 3"/><text class="label muted" x="150" y="87" text-anchor="middle">0</text><rect class="fill-warm" x="168" y="66" width="36" height="32"/><text class="label warm" x="186" y="87" text-anchor="middle">S</text><path class="line muted" d="M212 66 h36 m-6 -5 l6 5 l-6 5"/><text class="label muted" x="230" y="54" text-anchor="middle">E<tspan baseline-shift="sub" font-size="12">R</tspan></text><text class="tick" x="230" y="86" text-anchor="middle">right</text><rect class="fill-accent" x="256" y="34" width="36" height="32"/><text class="label accent" x="274" y="55" text-anchor="middle">A</text><rect x="292" y="34" width="36" height="32" fill="none" stroke="var(--muted)" stroke-dasharray="4 3"/><text class="label muted" x="310" y="55" text-anchor="middle">0</text><rect x="256" y="66" width="36" height="32" fill="none" stroke="var(--muted)" stroke-dasharray="4 3"/><text class="label muted" x="274" y="87" text-anchor="middle">0</text><rect class="fill-warm" x="292" y="66" width="36" height="32"/><text class="label warm" x="310" y="87" text-anchor="middle">S</text>
+<text class="label" x="44" y="118" text-anchor="middle">M</text><text class="label" x="168" y="118" text-anchor="middle">E<tspan baseline-shift="sub" font-size="12">L</tspan>M</text><text class="label" x="292" y="118" text-anchor="middle">E<tspan baseline-shift="sub" font-size="12">L</tspan>ME<tspan baseline-shift="sub" font-size="12">R</tspan></text></svg>
+  <figcaption><b>Multiply on the left to clear $C$ and on the right to clear $B$.</b> Both steps use $A^{-1}$. The first produces $S$ and the second leaves it in place.</figcaption>
+</figure>
+
+<p>We recognize $E_LME_R$ as a <b>block diagonal matrix</b> from <a href="107-jordan-form.html#decomposition">Jordan normal form</a>. Only the square blocks along the diagonal can have nonzero entries. If $A$ and $S$ are invertible, replace them by $A^{-1}$ and $S^{-1}$ to invert the matrix. Block multiplication gives $AA^{-1}=I_p$ and $SS^{-1}=I_q$ on the diagonal. We can now use $E_L$ and $E_R$ to recover $M^{-1}$.</p>
 
 <div class="box theorem" id="thm-block-inverse">
-  <p class="box-label">Theorem · Block inverse</p>
-  <p>When $A,S$ are invertible, abbreviate $P=A^{-1}B$ and $G=CA^{-1}$. Then</p>
-  $$M^{-1}=\begin{pmatrix}
-  A^{-1}+PS^{-1}G&amp;-PS^{-1}\\
-  -S^{-1}G&amp;S^{-1}
-  \end{pmatrix}.$$
-  <p>In particular, the bottom-right block is $S^{-1}$.</p>
+  <p class="box-label">Theorem · Inverse of a block matrix</p>
+  <p>Let $M=\begin{pmatrix}A&amp;B\\C&amp;D\end{pmatrix}$ have square diagonal blocks. If $A$ and $S=D-CA^{-1}B$ are invertible, then $M$ is invertible and $M^{-1}$ has the following blocks.</p>
+  <ul>
+    <li>Top left $A^{-1}+A^{-1}BS^{-1}CA^{-1}$</li>
+    <li>Top right $-A^{-1}BS^{-1}$</li>
+    <li>Bottom left $-S^{-1}CA^{-1}$</li>
+    <li>Bottom right $S^{-1}$</li>
+  </ul>
 </div>
 
 <div class="box proof" id="proof-block-inverse">
-  <p class="box-label">Proof · Read the elimination product in reverse</p>
+  <p class="box-label">Proof · Recovering $M^{-1}$ after elimination</p>
   <details>
     <summary>Show proof</summary>
-    <p><b>1. Invert the block diagonal matrix.</b> The inverse of $E_LME_R$ has $A^{-1}$ and $S^{-1}$ as its diagonal blocks. Inverting a product reverses the order of its factors, so</p>
-    $$(E_LME_R)^{-1}=E_R^{-1}M^{-1}E_L^{-1}.$$
-    <p>Multiply both sides by $E_R$ on the left and by $E_L$ on the right to obtain</p>
+    <p><b>1. Write $M^{-1}$ as a product of three matrices.</b> Since $S$ is invertible, <a href="#thm-determinant">the determinant theorem</a> gives invertibility of $M$. Like $E_L$, $E_R$ is triangular with ones on the diagonal, so it has determinant 1 and is invertible. Inverting a product reverses the order of its factors.</p>
+    $$(E_LME_R)^{-1}=E_R^{-1}M^{-1}E_L^{-1}$$
+    <p>The left side is the inverse of $\begin{pmatrix}A&amp;0\\0&amp;S\end{pmatrix}$, namely $\begin{pmatrix}A^{-1}&amp;0\\0&amp;S^{-1}\end{pmatrix}$. Multiply on the left by $E_R$ and on the right by $E_L$ to isolate $M^{-1}$.</p>
     $$
     M^{-1}=E_R
     \begin{pmatrix}A^{-1}&amp;0\\0&amp;S^{-1}\end{pmatrix}
     E_L
     $$
-    <p><b>2. Carry out the two block products.</b> Multiplying the middle matrix by $E_L$ first produces $-S^{-1}G$ in the bottom-left block. Then multiply by $E_R$ on the left.</p>
+    <p><b>2. Multiply twice by blocks.</b> Start with the middle matrix and $E_L$.</p>
     $$
-    \begin{aligned}
-    M^{-1}&amp;=\begin{pmatrix}I_p&amp;-P\\0&amp;I_q\end{pmatrix}
-    \begin{pmatrix}A^{-1}&amp;0\\-S^{-1}G&amp;S^{-1}\end{pmatrix}\\
-    &amp;=\begin{pmatrix}
-    A^{-1}+PS^{-1}G&amp;-PS^{-1}\\
-    -S^{-1}G&amp;S^{-1}
-    \end{pmatrix}.
-    \end{aligned}
+    \begin{pmatrix}A^{-1}&amp;0\\0&amp;S^{-1}\end{pmatrix}E_L
+    $$
+    $$
+    =\begin{pmatrix}A^{-1}&amp;0\\-S^{-1}CA^{-1}&amp;S^{-1}\end{pmatrix}
+    $$
+    <p>Multiply on the left by $E_R$, one block column at a time. For the first block column we get</p>
+    $$
+    \begin{pmatrix}I_p&amp;-A^{-1}B\\0&amp;I_q\end{pmatrix}
+    \begin{pmatrix}A^{-1}\\-S^{-1}CA^{-1}\end{pmatrix}
+    $$
+    $$
+    =\begin{pmatrix}A^{-1}+A^{-1}BS^{-1}CA^{-1}\\-S^{-1}CA^{-1}\end{pmatrix}
+    $$
+    <p>The second block column gives the other two blocks.</p>
+    $$
+    \begin{pmatrix}I_p&amp;-A^{-1}B\\0&amp;I_q\end{pmatrix}
+    \begin{pmatrix}0\\S^{-1}\end{pmatrix}
+    $$
+    $$
+    =\begin{pmatrix}-A^{-1}BS^{-1}\\S^{-1}\end{pmatrix}
     $$
   </details>
 </div>
 
-<p>In the heat model, $S^{-1}$ is</p>
+<p>In the temperature example $\det S=\frac53$, so the $2\times2$ inverse formula gives</p>
 
-$$S^{-1}=\frac15\begin{pmatrix}6&amp;3\\3&amp;4\end{pmatrix}$$
+$$S^{-1}=\frac35\begin{pmatrix}2&amp;1\\1&amp;4/3\end{pmatrix}=\frac15\begin{pmatrix}6&amp;3\\3&amp;4\end{pmatrix}$$
 
-<p>Use this matrix, the expression for $P=A^{-1}B$ found earlier, and in this example the fact that $G=P^T$, to put the four blocks together.</p>
+<p>Multiply the earlier result for $A^{-1}B$ by $S^{-1}$ and change the sign to obtain the top-right block. Since $M$ is symmetric, $(M^{-1})^T=(M^T)^{-1}=M^{-1}$. Thus $M^{-1}$ is symmetric too, and its bottom-left block is the transpose of the top-right block.</p>
+
+$$-A^{-1}BS^{-1}=\frac15\begin{pmatrix}2&amp;1\\4&amp;2\end{pmatrix}$$
+
+<p>To get the top-left block, multiply the top-right block by $-CA^{-1}$ on the right and add $A^{-1}$.</p>
+
+$$\frac13\begin{pmatrix}2&amp;1\\1&amp;2\end{pmatrix}+\frac1{15}\begin{pmatrix}2&amp;4\\4&amp;8\end{pmatrix}=\frac15\begin{pmatrix}4&amp;3\\3&amp;6\end{pmatrix}$$
+
+<p>Putting the four blocks together gives</p>
 
 $$
 M^{-1}=\frac15
@@ -358,31 +535,80 @@ M^{-1}=\frac15
 \end{pmatrix}
 $$
 
-<p>Multiplying this matrix by the original right-hand side $(10,0,0,30)^T$ again gives $(14,18,22,26)^T$. The block formed by the last two rows and columns is exactly $S^{-1}$, a different matrix from $D^{-1}=\frac13\begin{pmatrix}2&amp;1\\1&amp;2\end{pmatrix}$. The block $S^{-1}$ incorporates the influence that passes through the first group.</p>
+<p>Multiplying this by the original right-hand side $(10,0,0,30)^T$ gives $(14,18,22,26)^T$ again.</p>
 
-<h2 id="definite-blocks">Use two smaller quadratic forms to determine the signs</h2>
+<p>Why does the bottom-right block $S^{-1}$ differ from $D^{-1}=\frac13\begin{pmatrix}2&amp;1\\1&amp;2\end{pmatrix}$? Add one unit of heat at $y_1$. The third entry on the right increases by one, so the four temperatures rise by the third column of $M^{-1}$. Its last two entries form the first column of $S^{-1}$. If we hold $x_1,x_2$ fixed instead, only the first entry on the right of $Dy=g-Cx$ increases by one. The changes in $y_1,y_2$ then form the first column of $D^{-1}$.</p>
 
-<p>Recall what it means for a real symmetric matrix $M$ to be <a href="097-symmetric-matrices.html#definiteness">positive definite</a>. Its quadratic form $z^TMz$ must be positive for every vector with $z\ne0$. The matrix in our heat model is symmetric as well. Dividing $M$ into the two groups gives symmetric diagonal blocks $A,D$ and $C=B^T$.</p>
+<figure id="fig-inverse-response">
+  <div class="small-multiples two">
+    <div><p class="cell-title">All four temperatures free</p>
+    <svg class="plot" viewBox="0 0 336 172" width="336" height="172" role="img" aria-label="With all four temperatures free, the increases are 0.4, 0.8, 1.2 and 0.6."><path class="axis" d="M16 130 H320"/><path class="line muted" d="M28 130 L84 102 L140 74 L196 46 L252 88 L308 130"/><circle class="dot curve" cx="28" cy="130" r="5"/><circle class="dot accent" cx="84" cy="102" r="5"/><circle class="dot accent" cx="140" cy="74" r="5"/><circle class="dot warm" cx="196" cy="46" r="5"/><circle class="dot warm" cx="252" cy="88" r="5"/><circle class="dot curve" cx="308" cy="130" r="5"/><text class="label accent" x="84" y="90" text-anchor="middle">0.4</text><text class="label accent" x="140" y="62" text-anchor="middle">0.8</text><text class="label warm" x="196" y="34" text-anchor="middle">1.2</text><text class="label warm" x="252" y="76" text-anchor="middle">0.6</text><text class="tick" x="28" y="154" text-anchor="middle">end</text><text class="label accent" x="84" y="154" text-anchor="middle">x₁</text><text class="label accent" x="140" y="154" text-anchor="middle">x₂</text><text class="label warm" x="196" y="154" text-anchor="middle">y₁</text><text class="label warm" x="252" y="154" text-anchor="middle">y₂</text><text class="tick" x="308" y="154" text-anchor="middle">end</text></svg></div>
+    <div><p class="cell-title">$x_1,x_2$ held fixed</p>
+    <svg class="plot" viewBox="0 0 336 172" width="336" height="172" role="img" aria-label="Holding x1 and x2 fixed gives increases of two thirds and one third for y1 and y2."><path class="axis" d="M16 130 H320"/><path class="line muted" d="M28 130 L84 130 L140 130 L196 83.3 L252 106.7 L308 130"/><circle class="dot curve" cx="28" cy="130" r="5"/><circle class="dot accent" cx="84" cy="130" r="5"/><circle class="dot accent" cx="140" cy="130" r="5"/><circle class="dot warm" cx="196" cy="83.3" r="5"/><circle class="dot warm" cx="252" cy="106.7" r="5"/><circle class="dot curve" cx="308" cy="130" r="5"/><text class="label accent" x="84" y="118" text-anchor="middle">0</text><text class="label accent" x="140" y="118" text-anchor="middle">0</text><text class="label warm" x="196" y="71.3" text-anchor="middle">2/3</text><text class="label warm" x="252" y="94.7" text-anchor="middle">1/3</text><text class="tick" x="28" y="154" text-anchor="middle">end</text><text class="label accent" x="84" y="154" text-anchor="middle">x₁</text><text class="label accent" x="140" y="154" text-anchor="middle">x₂</text><text class="label warm" x="196" y="154" text-anchor="middle">y₁</text><text class="label warm" x="252" y="154" text-anchor="middle">y₂</text><text class="tick" x="308" y="154" text-anchor="middle">end</text></svg></div>
+  </div>
+  <figcaption><b>When $x$ can rise, $y$ rises more.</b> Both plots use the same scale for the temperature increases. The changes in $y_1,y_2$ are the first column of $S^{-1}$, $\left(\frac65,\frac35\right)^T$, in the first plot and the first column of $D^{-1}$, $\left(\frac23,\frac13\right)^T$, in the second.</figcaption>
+</figure>
 
-<p>Divide $z$ into the groups $x,y$ and expand the quadratic form. The expressions $x^TBy$ and $y^TB^Tx$ are scalars that are transposes of one another, so they are equal.</p>
+<p>The matrix $S^{-1}$ includes the effect of $y$ on $x$ and the resulting effect of $x$ back on $y$. Holding $x$ fixed removes that feedback.</p>
+
+<div class="box theorem" id="formula-block-inverse">
+  <p class="box-label">Formula · Inverse of a block matrix</p>
+  <p>Let $M=\begin{pmatrix}A&amp;B\\C&amp;D\end{pmatrix}$ have square diagonal blocks of sizes $p$ and $q$. Assume $A$ and $S=D-CA^{-1}B$ are invertible. Set $E_L=\begin{pmatrix}I_p&amp;0\\-CA^{-1}&amp;I_q\end{pmatrix}$ and $E_R=\begin{pmatrix}I_p&amp;-A^{-1}B\\0&amp;I_q\end{pmatrix}$.</p>
+  <ul>
+    <li>$E_LME_R=\begin{pmatrix}A&amp;0\\0&amp;S\end{pmatrix}$<br>Elimination on the left and right makes $M$ block diagonal.</li>
+    <li>$\begin{pmatrix}A&amp;0\\0&amp;S\end{pmatrix}^{-1}=\begin{pmatrix}A^{-1}&amp;0\\0&amp;S^{-1}\end{pmatrix}$<br>Invert each diagonal block separately.</li>
+    <li>$M^{-1}=E_R\begin{pmatrix}A^{-1}&amp;0\\0&amp;S^{-1}\end{pmatrix}E_L$<br>Reading across each row of $M^{-1}$ gives $A^{-1}+A^{-1}BS^{-1}CA^{-1}$ and $-A^{-1}BS^{-1}$ on top, then $-S^{-1}CA^{-1}$ and $S^{-1}$ below.</li>
+  </ul>
+</div>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">Answer</p>
+  <p>We can eliminate whole blocks and compute the inverse block by block. To eliminate the first group, we need an invertible $A$ and must keep the factors in order. The smaller matrices $A,S$ determine the determinant and invertibility of $M$. If $S$ is invertible too, we can express $M^{-1}$ in terms of $A^{-1},S^{-1},B,C$.</p>
+</div>
+
+<h2 id="say">What we can say now</h2>
+
+<p>To find $y_1,y_2$ we needed only $Sy=g-CA^{-1}f$. The numbers $\frac43$ and $\frac{10}3$ already account for $x_1,x_2$ and the left endpoint. We can also answer three questions about $M$ using $A$ and $S$.</p>
+
+<div class="table-wrap">
+<table class="explain" id="table-say">
+  <caption>Three questions when $A$ is invertible</caption>
+  <thead><tr><th>For $M$</th><th>Result</th><th>Example</th></tr></thead>
+  <tbody>
+    <tr><td>$\det M$</td><td>$\det A\det S$</td><td>$3\cdot\frac53=5$</td></tr>
+    <tr><td>Can we invert $M$?</td><td>Yes if and only if we can invert $S$</td><td>Yes</td></tr>
+    <tr><td>Lower right of $M^{-1}$, if it exists</td><td>$S^{-1}$</td><td>$\frac15\begin{pmatrix}6&amp;3\\3&amp;4\end{pmatrix}$</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3 id="definite-blocks">Eliminating the first group in a quadratic form</h3>
+
+<p><a href="098-positive-definite-matrices.html">Positive definite matrices</a> ended with a question. What matrix remains when we eliminate several variables at once?</p>
+
+<p>A real symmetric matrix $M$ is <a href="098-positive-definite-matrices.html">positive definite</a> if its <a href="097-symmetric-matrices.html#def-quadratic-form">quadratic form</a> $z^TMz$ is positive for every nonzero $z$. The temperature matrix is symmetric. When the row and column partitions match, transposing the blocks in $M^T=M$ gives $A^T=A$, $D^T=D$ and $C=B^T$. Expanding $z^TMz$ gives $x^TAx+x^TBy+y^TB^Tx+y^TDy$. The scalar $x^TBy$ equals its transpose $y^TB^Tx$, so</p>
 
 $$z^TMz=x^TAx+2x^TBy+y^TDy$$
 
-<p>Recall how we completed the square for one variable in the <a href="097-symmetric-matrices.html#positive-tests">pivot-based test for positive definiteness</a>. Now collect the entire first group in the expression $x+A^{-1}By$. When $A$ is positive definite, it is invertible and $A^{-1}$ is symmetric. Completing the square gives</p>
+<p>To eliminate one variable we completed a square in $x_1$. Now we collect all terms involving $x$ into one quadratic form in $x+A^{-1}By$. Assume $A$ is invertible. Its inverse is symmetric because $(A^{-1})^T=(A^T)^{-1}=A^{-1}$. This gives the following identity, which we verify in step 2 of the proof below.</p>
 
 $$\begin{aligned}
 z^TMz={}&amp;(x+A^{-1}By)^TA(x+A^{-1}By)\\
-&amp;+y^T(D-B^TA^{-1}B)y.
+&amp;+y^T(D-B^TA^{-1}B)y
 \end{aligned}$$
 
-<p>The matrix in the second term is exactly $S$. Fix $y$ and let $x$ vary freely. The first quadratic form takes nonnegative values, with zero attained at $x=-A^{-1}By$. The smallest height attainable at this fixed $y$ is therefore $y^TSy$.</p>
+<p>The second line is independent of $x$. The matrix between $y^T$ and $y$ is $S=D-B^TA^{-1}B$, the Schur complement for $C=B^T$. This is what remains after eliminating several variables at once. A $1\times1$ block $A$ gives the earlier single-variable calculation.</p>
+
+<p>Suppose $A$ is positive definite and hold $y$ fixed. The first term is nonnegative and vanishes exactly when $x=-A^{-1}By$. Thus the minimum of $z^TMz$ over $x$ is $y^TSy$. The minimizing $x$ is just <a href="#response">the response of $x$ to $y$</a> with $f=0$.</p>
+
+<p>In the temperature example, fix $y=(3,0)^T$. The minimum occurs at $x=-A^{-1}By=(1,2)^T$. Take $x=(t,2t)^T$ along the line through this point and the origin. Then $x^TAx=6t^2$, $2x^TBy=-12t$ and $y^TDy=18$, giving $z^TMz=6t^2-12t+18=6(t-1)^2+12$.</p>
 
 <figure id="fig-minimum">
-  <svg class="plot" viewBox="0 0 330 190" width="330" height="190" role="img" aria-label="When y=(3,0) and x=(t,2t), the value of z transpose M z is 6(t-1) squared plus 12. Its minimum height of 12 occurs at t=1.">
+  <svg class="plot" viewBox="0 0 330 190" width="330" height="190" role="img" aria-label="With y fixed at (3,0) and x = (t,2t), the quadratic form is 6(t−1) squared plus 12, with minimum 12 at t = 1.">
     <line class="axis" x1="108" y1="25" x2="108" y2="154"/>
     <line class="axis" x1="30" y1="154" x2="306" y2="154"/>
     <path class="axis" d="M103 32 L108 25 L113 32 M299 149 L306 154 L299 159" fill="none"/>
-    <text class="label" x="108" y="17" text-anchor="middle">Height</text><text class="label" x="317" y="158" text-anchor="middle">t</text>
+    <text class="label" x="108" y="17" text-anchor="middle">zᵀMz</text><text class="label" x="317" y="158" text-anchor="middle">t</text>
     <path class="line accent" d="M46 42.4 Q108 116.8 170 116.8 Q232 116.8 294 42.4" fill="none"/>
     <path class="line warm dashed" d="M108 116.8 H170 V154" fill="none"/>
     <circle class="dot warm" cx="170" cy="116.8" r="4.5"/>
@@ -392,339 +618,256 @@ z^TMz={}&amp;(x+A^{-1}By)^TA(x+A^{-1}By)\\
       <text x="46" y="171">−1</text><text x="108" y="171">0</text><text x="170" y="171">1</text><text x="232" y="171">2</text><text x="294" y="171">3</text>
     </g>
   </svg>
-  <figcaption><b>The minimum height left after varying one group.</b> For the matrix $M$ in our main example, fix $y=(3,0)^T$ and vary along $x=(t,2t)^T$. The height is $6(t-1)^2+12$. At $t=1$ we have $x=-A^{-1}By=(1,2)^T$. The height 12 is precisely $y^TSy$.</figcaption>
+  <figcaption><b>The minimum of $z^TMz$ as $x$ varies.</b> Along $x=(t,2t)^T$ with $y=(3,0)^T$, the minimum occurs at $t=1$. There $x=(1,2)^T$ and the value is $12=y^TSy=\frac43\cdot9$.</figcaption>
 </figure>
 
 <div class="box theorem" id="thm-definite">
   <p class="box-label">Theorem · Schur complement and positive definiteness</p>
-  <p>The real symmetric matrix $M=\begin{pmatrix}A&amp;B\\B^T&amp;D\end{pmatrix}$ is positive definite if and only if $A$ is positive definite and its Schur complement $S=D-B^TA^{-1}B$, which then exists, is also positive definite.</p>
+  <p>Let $M=\begin{pmatrix}A&amp;B\\B^T&amp;D\end{pmatrix}$ be real and symmetric with square diagonal blocks. Then $M$ is positive definite if and only if $A$ is positive definite and its Schur complement $S=D-B^TA^{-1}B$, which then exists, is also positive definite.</p>
 </div>
+
+<p>Test $A$ first. If it is positive definite, it is invertible and we can compute $S$.</p>
 
 <div class="box proof" id="proof-definite">
-  <p class="box-label">Proof · Examine the two groups in turn</p>
+  <p class="box-label">Proof · Test the two groups in turn</p>
   <details>
     <summary>Show proof</summary>
-    <p><b>1. Obtain a necessary condition.</b> Suppose $M$ is positive definite. For $z=(x,0)^T$ with $x\ne0$, we have $z^TMz=x^TAx&gt;0$. Thus $A$ is positive definite, so $A^{-1}$ exists.</p>
-    <p><b>2. Complete the square to determine the sign of $S$.</b> Since $A$ is symmetric, $(A^{-1})^T=A^{-1}$. Expanding the first term gives</p>
+    <p><b>1. Positive definiteness of $M$ implies that of $A$.</b> Take any $x\ne0$ and set $z=\begin{pmatrix}x\\0\end{pmatrix}$. Then $x^TAx=z^TMz&gt;0$. Hence $A$ is positive definite and invertible.</p>
+    <p><b>2. Under the same assumption, $S$ is positive definite.</b> Using $(A^{-1})^T=A^{-1}$, expand the first term.</p>
     $$\begin{aligned}
     &amp;(x+A^{-1}By)^TA(x+A^{-1}By)\\
-    &amp;=x^TAx+2x^TBy+y^TB^TA^{-1}By.
+    &amp;=x^TAx+2x^TBy+y^TB^TA^{-1}By
     \end{aligned}$$
-    <p>Add $y^T(D-B^TA^{-1}B)y$ to recover the original quadratic form. Now choose any $y\ne0$ and set $x=-A^{-1}By$. Since $z$ is nonzero, we have $z^TMz=y^TSy&gt;0$. The matrix $S$ is symmetric, so it is positive definite.</p>
-    <p><b>3. Obtain the sufficient condition.</b> Suppose $A,S$ are both positive definite. For $z\ne0$, if $y\ne0$, then the second term $y^TSy&gt;0$ and the first is nonnegative. If $y=0$, then $x\ne0$ and the first term $x^TAx&gt;0$. In both cases $z^TMz&gt;0$.</p>
+    <p>Adding $y^T(D-B^TA^{-1}B)y$ gives $x^TAx+2x^TBy+y^TDy=z^TMz$. For any $y\ne0$ choose $x=-A^{-1}By$. The first term vanishes and $z\ne0$, so $y^TSy=z^TMz&gt;0$. Since $D$ and $B^TA^{-1}B$ are symmetric, so is $S$. Thus $S$ is positive definite.</p>
+    <p><b>3. Conversely, assume $A$ and $S$ are positive definite.</b> Take any $z\ne0$. If $y\ne0$, the second term $y^TSy$ is positive and the first is nonnegative. If $y=0$, then $x\ne0$, so the first term is $x^TAx&gt;0$ and the second is zero. Either way $z^TMz&gt;0$.</p>
   </details>
 </div>
 
-<p>In the example, $A$ is positive definite since its first diagonal entry is 2 and its determinant is 3, both positive. The first pivot of $S$ is $4/3$, and the second is $2-1/(4/3)=5/4$. Both are positive, so $S$ is positive definite. By the theorem, the original $4\times4$ matrix $M$ is positive definite as well.</p>
+<p>In the temperature example, the top-left entry of $A$ is 2 and $\det A=3$. Both are positive, so <a href="098-positive-definite-matrices.html">Sylvester’s criterion</a> gives positive definiteness of $A$. Both pivots of $S$, $\frac43$ and $2-\frac1{4/3}=\frac54$, are positive too. Hence $S$ and therefore $M$ are positive definite. The four pivots of $M$ are precisely the two pivots of $A$ followed by those of $S$.</p>
 
-<h2 id="woodbury">Must a change in one connection require a whole new inverse?</h2>
-
-<p>Let's make a single change to our original heat model. Double the heat transfer coefficient on the middle connection between $x_2$ and $y_1$, keeping every other coefficient unchanged. The two heat balance equations for the temperatures adjacent to this connection become</p>
-
-$$\begin{aligned}
-(x_2-x_1)+2(x_2-y_1)&amp;=0\\
-2(y_1-x_2)+(y_1-y_2)&amp;=0
-\end{aligned}$$
-
-<p>The change adds $x_2-y_1$ to the equation for $x_2$ and the opposite quantity to the equation for $y_1$. For $z=(x_1,x_2,y_1,y_2)^T$, let $u=(0,1,-1,0)^T$. Then $u^Tz=x_2-y_1$.</p>
-
-$$
-uu^Tz=\begin{pmatrix}
-0\\x_2-y_1\\-(x_2-y_1)\\0
-\end{pmatrix}
-$$
-
-<p>Hence the new coefficient matrix is $\widetilde M=M+uu^T$. Recall from the discussion of <a href="085-fundamental-subspaces.html#outer-product">outer products and rank-one matrices</a> that every output of $uu^T$ is a multiple of a single direction $u$. The change has rank one. All four changed entries of $M$ come from the product involving this one direction.</p>
-
-<p>We already know $M^{-1}$. Can we use the structure of this change when computing the new inverse?</p>
-
-<h3 id="low-rank-update">Introduce a small group of new variables</h3>
-
-<p>Let $M$ be a large $n\times n$ square matrix whose inverse we already know. In general, write the change in the form $URV$, where $U$ is $n\times k$, $R$ is an invertible $k\times k$ matrix, and $V$ is $k\times n$. Every output of $URV$ is a linear combination of the $k$ columns of $U$, so the rank is at most $k$. Adding such a small-rank matrix is called a <b>low-rank update</b>.</p>
-
-<p>The temperature example is the case $U=u$, $R=[1]$, $V=u^T$, and $k=1$. If we change the heat transfer coefficient of the middle connection by a large amount, producing an update $c\,uu^T$, its rank is still one for any nonzero $c$. Even a change of large magnitude can act in just one direction.</p>
-
-<p>Let's solve the new equation $(M+URV)z=b$. Introduce a new variable $w=RVz$, a vector with $k$ components. The equation $Mz+Uw=b$ gives us $z=M^{-1}(b-Uw)$.</p>
-
-<p>Multiply both sides of $w=RVz$ by $R^{-1}$ and substitute the expression for $z$ we just found.</p>
-
-$$\begin{aligned}
-R^{-1}w&amp;=Vz\\
-&amp;=VM^{-1}b-VM^{-1}Uw\\
-(R^{-1}+VM^{-1}U)w&amp;=VM^{-1}b
-\end{aligned}$$
-
-<p>Call the $k\times k$ matrix in parentheses $K$. If $K$ is invertible, solve the small system for $w$ and then substitute the result into $z=M^{-1}b-M^{-1}Uw$.</p>
-
-<figure id="fig-small-system">
-  <svg class="plot" viewBox="0 0 336 155" width="336" height="155" role="img" aria-label="Start with the n-component vector z0 = M inverse b. Solve the small system Kw = Vz0 for the k-component vector w. Calculate the correction M inverse U w with n components and subtract it from z0 to obtain z.">
-    <rect class="fill-accent" x="8" y="24" width="94" height="56" rx="4"/>
-    <rect class="fill-warm" x="126" y="24" width="84" height="56" rx="4"/>
-    <rect class="fill-accent" x="234" y="24" width="94" height="56" rx="4"/>
-    <text class="label" x="55" y="46" text-anchor="middle">z₀ = M⁻¹b</text><text class="tick" x="55" y="66" text-anchor="middle">n entries</text>
-    <text class="label warm" x="168" y="46" text-anchor="middle">Kw = Vz₀</text><text class="tick" x="168" y="66" text-anchor="middle">k entries</text>
-    <text class="label" x="281" y="46" text-anchor="middle">M⁻¹Uw</text><text class="tick" x="281" y="66" text-anchor="middle">n entries</text>
-    <path class="line muted" d="M104 52 H124 M118 47 L124 52 L118 57 M212 52 H232 M226 47 L232 52 L226 57" fill="none"/>
-    <path class="line muted" d="M55 82 V104 H121 V115 M116 109 L121 115 L126 109 M281 82 V104 H215 V115 M210 109 L215 115 L220 109" fill="none"/>
-    <rect class="fill-accent" x="83" y="116" width="170" height="32" rx="4"/>
-    <text class="label" x="168" y="136" text-anchor="middle">z = z₀ − M⁻¹Uw</text>
-  </svg>
-  <figcaption><b>The new system has just $k$ unknowns.</b> We reuse computations involving the original $M$ and solve $Kw=Vz_0$ in the middle. When $k$ is much smaller than $n$, the size of $K$ offers a computational advantage.</figcaption>
-</figure>
-
-<p>Combine the steps into one expression. Since $w=K^{-1}VM^{-1}b$,</p>
-
-$$
-\begin{aligned}
-z&amp;=M^{-1}b-M^{-1}UK^{-1}VM^{-1}b\\
-&amp;=(M^{-1}-M^{-1}UK^{-1}VM^{-1})b
-\end{aligned}
-$$
-
-<p>We obtain the new solution from this expression for any input $b$. The matrix in parentheses is therefore the new inverse.</p>
-
-<div class="box theorem" id="thm-woodbury">
-  <p class="box-label">Theorem · Woodbury matrix identity</p>
-  <p>Let $M$ be an invertible $n\times n$ matrix, $R$ an invertible $k\times k$ matrix, and $U,V$ matrices of sizes $n\times k$ and $k\times n$, respectively.</p>
-  $$K=R^{-1}+VM^{-1}U$$
-  <p>Then $M+URV$ is invertible if and only if $K$ is invertible. Under this condition, the <b>Woodbury matrix identity</b> holds.</p>
-  $$\begin{aligned}
-  (M+URV)^{-1}
-  &amp;=M^{-1}\\
-  &amp;\quad-M^{-1}UK^{-1}VM^{-1}.
-  \end{aligned}$$
+<div class="box theorem" id="formula-definite">
+  <p class="box-label">Formula · Schur complement and positive definiteness</p>
+  <p>Let $M=\begin{pmatrix}A&amp;B\\B^T&amp;D\end{pmatrix}$ be real and symmetric with square diagonal blocks and $A$ invertible. Write $S=D-B^TA^{-1}B$ and $z=\begin{pmatrix}x\\y\end{pmatrix}$.</p>
+  <ul>
+    <li>$z^TMz=(x+A^{-1}By)^TA(x+A^{-1}By)+y^TSy$<br>Evaluate the quadratic form of $A$ at $x+A^{-1}By$ and add the quadratic form of $S$ at $y$.</li>
+    <li>If $A$ is positive definite, $z^TMz\ge y^TSy$<br>For fixed $y$, equality holds exactly when $x=-A^{-1}By$.</li>
+    <li>$M$ is positive definite $\iff$ $A$ and $S$ are positive definite<br>Test $A$ first. If it passes, test its Schur complement.</li>
+  </ul>
 </div>
 
-<div class="box proof" id="proof-woodbury">
-  <p class="box-label">Proof · Eliminate in two directions from the same block matrix</p>
-  <details>
-    <summary>Show proof</summary>
-    <p><b>1. Write the two groups of equations as one matrix.</b> The equations $Mz+Uw=b$ and $Vz-R^{-1}w=0$ used in our derivation form the block system</p>
-    $$\begin{pmatrix}M&amp;U\\V&amp;-R^{-1}\end{pmatrix}\begin{pmatrix}z\\w\end{pmatrix}=\begin{pmatrix}b\\0\end{pmatrix}$$
-    <p><b>2. Eliminate $w$ first.</b> Reorder both the row groups and the column groups according to $(w,z)$.</p>
-    $$\begin{pmatrix}-R^{-1}&amp;V\\U&amp;M\end{pmatrix}\begin{pmatrix}w\\z\end{pmatrix}=\begin{pmatrix}0\\b\end{pmatrix}$$
-    <p>Permuting the rows and the columns consists of invertible operations, so the coefficient matrix retains its invertibility status. The Schur complement of the invertible top-left block $-R^{-1}$ is now $M-U(-R)V=M+URV$. By our <a href="#thm-determinant">theorem on invertibility</a>, the large block matrix is invertible if and only if $M+URV$ is invertible.</p>
-    <p><b>3. Eliminate $z$ first.</b> In the original ordering the top-left block $M$ is invertible, and its Schur complement is $-R^{-1}-VM^{-1}U=-K$. By the same theorem, the large block matrix is invertible if and only if $K$ is invertible. Under this condition, the substitution in the main text yields a unique solution for each $b$, so the matrix in parentheses must be $(M+URV)^{-1}$.</p>
-  </details>
-</div>
+<h3 id="conditional-covariance">How much uncertainty remains in one group once we know the other?</h3>
 
-<p>The difference between the new and old inverses has a factor $M^{-1}U$ on the left, so its rank is at most $k$. A low-rank update to the original matrix also gives a low-rank change to its inverse. A general update of the form $UV$ is covered by setting $R=I_k$. If we have an update $URV$ with a singular $R$, we can combine $UR$ into a single block and apply this case.</p>
+<p>The Schur complement also measures what remains after accounting for one group of random variables. Collect the two groups into vectors $X$ and $Y$. How uncertain is $Y$ once we know $X$?</p>
 
-<p>When $k$ is much smaller than $n$ and computations with the original $M$ are fast, using the small inverse $K^{-1}$ can save substantial work. To compute $M^{-1}b$ and $M^{-1}U$, we can use an existing factorization of $M$ to solve several systems with the same coefficient matrix.</p>
-
-<h3 id="rank-one">With a change in one direction, the denominator becomes a number</h3>
-
-<p>For $k=1$, let $R=[1]$, $U=u$, and $V=v^T$. The matrix $K$ is now the scalar $1+v^TM^{-1}u$. This case is called the <b>Sherman–Morrison formula</b>.</p>
-
-$$\begin{aligned}
-(M+uv^T)^{-1}
-&amp;=M^{-1}\\
-&amp;\quad-\frac{M^{-1}uv^TM^{-1}}{1+v^TM^{-1}u}.
-\end{aligned}$$
-
-<p>The denominator $1+v^TM^{-1}u$ must be nonzero. This condition guarantees that the inverse still exists after the rank-one update.</p>
-
-<p>For the updated heat model $\widetilde M=M+uu^T$, take $v=u$. Use the inverse $M^{-1}$ we found earlier.</p>
-
-$$
-h=\begin{pmatrix}1\\2\\-2\\-1\end{pmatrix},\qquad
-M^{-1}u=\frac15h
-$$
-$$1+u^TM^{-1}u=1+\frac45=\frac95$$
-
-<p>Since $M^{-1}$ is symmetric, $u^TM^{-1}=h^T/5$. We obtain the new inverse by subtracting a single rank-one matrix from the old inverse.</p>
-
-$$\widetilde M^{-1}=M^{-1}-\frac1{45}hh^T$$
-
-<p>Let $z_0=(14,18,22,26)^T$ be the original solution, so $z_0=M^{-1}b$. Apply the correction formula for the new inverse to $b$.</p>
-
-$$\begin{aligned}
-z_{\rm new}&amp;=z_0-\frac{h}{45}(h^Tb)\\
-&amp;=z_0+\frac49h\\
-&amp;=\frac19\begin{pmatrix}130\\170\\190\\230\end{pmatrix}
-\end{aligned}$$
-
-<p>Here $h^Tb=10-30=-20$. The temperature difference on the middle connection has shrunk to $20/9$, while the temperature difference on every other connection is $40/9$. Multiplying the middle difference of $20/9$ by its doubled heat transfer coefficient gives the same amount of heat transfer, $40/9$ in our model's units, as on the other connections.</p>
-
-<figure id="fig-new-chain">
-  <svg class="plot" viewBox="0 0 336 166" width="336" height="166" role="img" aria-label="The temperatures before the update are 10, 14, 18, 22, 26, and 30. After doubling the middle heat transfer coefficient, they are 10, 130/9, 170/9, 190/9, 230/9, and 30.">
-    <text class="label muted" x="168" y="15" text-anchor="middle">Original connections</text>
-    <line class="line muted" x1="22" y1="40" x2="314" y2="40"/>
-    <g class="dot curve">
-      <circle cx="22" cy="40" r="4.5"/><circle cx="80.4" cy="40" r="4.5"/><circle cx="138.8" cy="40" r="4.5"/>
-      <circle cx="197.2" cy="40" r="4.5"/><circle cx="255.6" cy="40" r="4.5"/><circle cx="314" cy="40" r="4.5"/>
-    </g>
-    <g class="label" text-anchor="middle">
-      <text x="22" y="63">10</text><text x="80.4" y="63">14</text><text x="138.8" y="63">18</text><text x="197.2" y="63">22</text><text x="255.6" y="63">26</text><text x="314" y="63">30</text>
-    </g>
-    <text class="label warm" x="168" y="102" text-anchor="middle">Middle coefficient doubled</text>
-    <line class="line muted" x1="22" y1="126" x2="314" y2="126"/>
-    <line class="line warm" x1="138.8" y1="123" x2="197.2" y2="123"/><line class="line warm" x1="138.8" y1="129" x2="197.2" y2="129"/>
-    <g class="dot curve"><circle cx="22" cy="126" r="4.5"/><circle cx="314" cy="126" r="4.5"/></g>
-    <g class="dot warm"><circle cx="80.4" cy="126" r="4.5"/><circle cx="138.8" cy="126" r="4.5"/><circle cx="197.2" cy="126" r="4.5"/><circle cx="255.6" cy="126" r="4.5"/></g>
-    <g class="label" text-anchor="middle">
-      <text x="22" y="150">10</text><text x="80.4" y="150">130/9</text><text x="138.8" y="150">170/9</text><text x="197.2" y="150">190/9</text><text x="255.6" y="150">230/9</text><text x="314" y="150">30</text>
-    </g>
-  </svg>
-  <figcaption><b>How the new connection modifies the old solution.</b> The double line represents the stronger middle connection. In the new steady state, the amount of heat transfer is the same across every connection. Thus the middle temperature difference is half the difference across the others. A matrix correction in one direction gives us the entire new set of temperatures.</figcaption>
-</figure>
-
-<h2 id="sylvester">Separate two groups within the same transformation</h2>
-
-<p>Block notation also lets us describe the problem of separating two groups of a transformation with different eigenvalues. In the <a href="097-symmetric-matrices.html#schur">Schur decomposition</a> we represented a transformation using an upper triangular matrix. Partition that matrix into two groups. We obtain square diagonal blocks $P,Q$ joined by an upper-right block $F$.</p>
-
-$$T=\begin{pmatrix}P&amp;F\\0&amp;Q\end{pmatrix}$$
-
-<p>In elimination, we chose the row and column operations suited to the equations. To express the input and output of the same transformation in a new basis, we use a <a href="095-eigenvalues.html#diagonalization">similarity transformation</a> $W^{-1}TW$, with $W$ taking the input to the original coordinates and $W^{-1}$ taking the output back to the new coordinates. The following two block matrices with $X$ and $-X$ in the upper-right positions are inverses of one another.</p>
-
-$$
-W=\begin{pmatrix}I_p&amp;X\\0&amp;I_q\end{pmatrix},
-\quad W^{-1}=\begin{pmatrix}I_p&amp;-X\\0&amp;I_q\end{pmatrix}
-$$
-$$W^{-1}TW=\begin{pmatrix}P&amp;F+PX-XQ\\0&amp;Q\end{pmatrix}$$
-
-<p>The upper-right block vanishes if we find a matrix $X$ with $PX-XQ=-F$. If $P,Q$ were each a single number, then $PX-XQ=(P-Q)X$, and we could divide by the difference of the two distinct numbers. What condition plays that role for general matrices?</p>
-
-<div class="box definition" id="def-sylvester">
-  <p class="box-label">Definition · Sylvester equation</p>
-  <p>Choose either the real numbers or the complex numbers as the field of scalars. Given square matrices $P,Q$ of sizes $p\times p$ and $q\times q$, and a $p\times q$ matrix $H$ over that field, the matrix equation</p>
-  $$PX-XQ=H$$
-  <p>is called a <b>Sylvester equation</b>. The unknown matrix $X$ also has size $p\times q$ and has entries in the same field.</p>
-</div>
-
-<div class="box theorem" id="thm-sylvester">
-  <p class="box-label">Theorem · Uniqueness of solutions to the Sylvester equation</p>
-  <p>Suppose $P,Q,H,X$ are all real matrices, or all complex matrices. For given $P,Q$, the equation has exactly one solution $X$ in that field for every $H$ in the same field if and only if $P,Q$ have no complex eigenvalue in common.</p>
-</div>
-
-<div class="box proof" id="proof-sylvester">
-  <p class="box-label">Proof · Transform to triangular form and solve column by column</p>
-  <details>
-    <summary>Show proof</summary>
-    <p><b>1. Triangularize the two matrices.</b> Use the <a href="097-symmetric-matrices.html#schur">complex Schur decomposition</a> to write $P=UT_PU^*$ and $Q=VT_QV^*$. The matrices $U,V$ are unitary, so $U^{-1}=U^*$ and $V^{-1}=V^*$. The matrices $T_P,T_Q$ are upper triangular and their diagonal entries are the corresponding eigenvalues. Set $Y=U^*XV$ and $G=U^*HV$ to obtain</p>
-    $$T_PY-YT_Q=G$$
-    <p>This change of coordinates is invertible.</p>
-    <p><b>2. Find the columns from left to right.</b> Let $t_{ij}$ be the $(i,j)$ entry of $T_Q$, and let $y_j,g_j$ be the $j$th columns of $Y,G$, respectively. Since $T_Q$ is upper triangular, the equation for the $j$th column becomes</p>
-    $$(T_P-t_{jj}I_p)y_j=g_j+\sum_{i&lt;j}t_{ij}y_i.$$
-    <p>With no eigenvalue in common, every diagonal entry of $T_P-t_{jj}I_p$ is nonzero, so the matrix is invertible. Starting with the first column and using the preceding columns at each step, we uniquely determine every $y_j$. Thus $X=UYV^*$ is unique. For real matrices $P,Q,H$, the entrywise conjugate of this complex solution is also a solution. By uniqueness the solution is real.</p>
-    <p><b>3. Consider the case of a common eigenvalue.</b> Given a common eigenvalue $\lambda$, we can choose a nonzero column vector $a$ and a nonzero row vector $b^T$ such that $Pa=\lambda a$ and $b^TQ=\lambda b^T$. The second vector exists because $Q^T$ and $Q$ have the same characteristic polynomial. The nonzero matrix $ab^T$ then satisfies $Pab^T-ab^TQ=0$. For real matrices, the real and imaginary parts of this matrix also solve the homogeneous equation, with at least one nonzero. Whenever a solution exists for any $H$, we can add a nonzero homogeneous solution, so it cannot be unique.</p>
-  </details>
-</div>
-
-<div class="box try" id="try-sylvester">
-  <p class="box-label">Try it · Remove the connection between diagonal blocks</p>
-  <p>Let $P=\operatorname{diag}(1,2)$, $Q=[4]$, and $F=(3,4)^T$. Find a column vector $X=(x_1,x_2)^T$ making the top-right block of $W^{-1}TW$ zero. Compare the eigenvalues of the two diagonal blocks.</p>
-  <details>
-    <summary>Show hint and answer</summary>
-    <p>Writing $PX-XQ=-F$ in components gives $(1-4)x_1=-3$ and $(2-4)x_2=-4$. The unique solution is $X=(1,2)^T$. The eigenvalues 1 and 2 are distinct from 4. Indeed, $F+PX-XQ=(0,0)^T$, so $W^{-1}TW=\operatorname{diag}(1,2,4)$.</p>
-  </details>
-</div>
-
-<details id="sylvester-decay">
-  <summary>Explore further · Low-rank approximations when groups of eigenvalues are separated</summary>
-  <p>A Sylvester equation can help us beyond finding its solution for a given right-hand side. It can explain when a matrix $X$ we already know can be well approximated by a low-rank matrix. Let's investigate one sufficient condition.</p>
-  <p>Suppose $P,Q$ are real symmetric matrices with eigenvalues of absolute value at most 1 and at least 2, respectively, and $H$ is a real matrix with $\operatorname{rank}H=r$. The sets of eigenvalues are disjoint, so $PX-XQ=H$ has a unique real solution $X$. The matrix $Q^{-1}$ exists, and we can rearrange the equation as</p>
-  $$X=-HQ^{-1}+PXQ^{-1}.$$
-  <p>The first term has rank at most $r$. Repeatedly substitute this expression for the remaining $X$ on the right. For a positive integer $\ell$, we obtain</p>
-  $$\begin{aligned}
-  X_\ell&amp;=-\sum_{j=0}^{\ell-1}P^jHQ^{-(j+1)}\\
-  X-X_\ell&amp;=P^\ell XQ^{-\ell}.
-  \end{aligned}$$
-  <p>Every term of the sum has rank at most $r$, so $X_\ell$ has rank at most $\ell r$. Denote by $\|X\|_2$ the largest length of an output when the input vector has length 1. The spectral theorem gives $\|P\|_2\le1$ and $\|Q^{-1}\|_2\le1/2$. The maximum stretch of successive transformations is at most the product of their maximum stretches. Therefore</p>
-  $$\|X-X_\ell\|_2\le 2^{-\ell}\|X\|_2.$$
-  <p>The <a href="099-singular-values.html">singular values</a> are the square roots of the eigenvalues of $X^TX$, with the largest $\min(p,q)$ values listed in decreasing order. Suppose $\ell r&lt;\min(p,q)$. Consider the orthonormal eigenvectors of $X^TX$ corresponding to the first $\ell r+1$ singular values. In their span there is a unit vector $a$ for which $X_\ell a=0$, since $X_\ell$ has rank at most $\ell r$. In this direction, $\|Xa\|_2$ is at least $\sigma_{\ell r+1}(X)$ and is equal to $\|(X-X_\ell)a\|_2$. Hence</p>
-  $$\sigma_{\ell r+1}(X)\le2^{-\ell}\|X\|_2.$$
-  <p>This explains why singular values can decay rapidly when $H$ has low rank and the groups of eigenvalues are separated as above. Ideas of this kind help us determine which matrices can be represented accurately using a small number of entries. <a href="https://ocw.mit.edu/courses/18-065-matrix-methods-in-data-analysis-signal-processing-and-machine-learning-spring-2018/resources/lecture-17-rapidly-decreasing-singular-values/">Lecture 17 of MIT 18.065</a> develops this question.</p>
-</details>
-
-<h2 id="say">What we can say now</h2>
-
-<p>The same idea of incorporating the influence of the first group into a relationship for the remaining group applies in statistics. Recall the chapter where we <a href="022-correlation.html#attempt-product">multiplied the temperature and sales deviations</a>. We added the products of the paired deviations from each day to study how the two quantities changed together. For random variables, we can take the <a href="047-random-variables.html#expectation">expectation</a> of the product of the two deviations over possible outcomes. This is called their covariance.</p>
-
-<p>Suppose two random vectors $X,Y$ together follow a multivariate normal distribution, with all their component means equal to zero. Each component is then its own deviation from the mean. For instance, $\operatorname{Cov}(X_i,Y_j)=\operatorname{E}[X_iY_j]$. Partition the matrix of covariances between all pairs of components as follows.</p>
+<p>The <b>covariance</b> of two random variables is the <a href="047-random-variables.html#expectation">expected value</a> of the product of their deviations from their means. For <a href="102-principal-components.html#def-covariance">covariance in a data set</a>, we averaged these products, as when we <a href="022-correlation.html#attempt-product">multiplied the deviations of temperature and sales</a>. Read $\operatorname{Cov}(X_i,Y_j)$ as “the covariance of $X_i$ and $Y_j$.” Collect all pairwise covariances into the <b>covariance matrix</b> of the stacked vector. Divide it into blocks for the two groups.</p>
 
 $$\operatorname{Cov}\begin{pmatrix}X\\Y\end{pmatrix}
 =\begin{pmatrix}A&amp;B\\C&amp;D\end{pmatrix}$$
 
-<p>For instance, the $(i,j)$ entry of $A$ is the expectation of $X_iX_j$, and $C$ contains the expectations of $Y_iX_j$. Assume the full covariance matrix is positive definite and $A$ is invertible. How much uncertainty remains in $Y$ after we learn the value of $X$?</p>
+<p>Suppose the stacked vector has a <a href="291-multivariate-normal.html">multivariate normal distribution</a> with a positive definite covariance matrix. The covariance matrix of $Y$ given $X=x$ is called its <b>conditional covariance</b>. It is the Schur complement $S=D-CA^{-1}B$ for every value of $x$.</p>
 
-<p>Let $Z=Y-LX$ be the random vector left after subtracting a part $LX$ that represents the influence of $X$. If $X$ has $p$ components and $Y$ has $q$, then $L$ is a $q\times p$ matrix. Which $L$ makes all the cross-covariances between $Z$ and $X$ vanish? Since $Z$ has mean zero and expectation is linear, we get</p>
+<p>Use the temperature matrix $M$ as the covariance matrix. Before observing $X$, the variance of $Y_1$ is the first diagonal entry of $D$, namely 2. Afterward it is the first diagonal entry of $S$, namely $\frac43$. The variance of $Y_2$ stays at 2 because its covariances with all components of $X$ are zero.</p>
 
-$$\begin{aligned}
-\operatorname{Cov}(Z,X)
-&amp;=\operatorname{E}[(Y-LX)X^T]\\
-&amp;=C-LA.
-\end{aligned}$$
+<p>The mean can shift too. If all means start at zero, the mean of $Y$ given $X=x$ is $CA^{-1}x$. In our example the first row of $CA^{-1}$ is $\left(-\frac13,-\frac23\right)$, so $x=(-1,-1)^T$ gives a mean of $\frac13+\frac23=1$ for $Y_1$. In the <a href="048-sampling.html#def-normal">notation for a normal distribution</a>, $N(m,\sigma^2)$ has mean $m$ and variance $\sigma^2$.</p>
 
-<p>This expression is zero when $LA=C$. Multiplying on the right by the inverse of $A$ gives $L=CA^{-1}$. Therefore $Z=Y-CA^{-1}X$. We can now compute the covariance of $Z$ itself. Because $Z$ has mean zero, $\operatorname{Cov}(Z)=\operatorname{E}[ZZ^T]$. Expand $ZZ^T$ and take expectations. Using $C=B^T$ and the symmetry of $A^{-1}$ gives</p>
+<figure id="fig-conditional">
+  <div class="plot-host" id="conditional-plot"></div>
+  <figcaption><b>Observing $X$ shifts and narrows the distribution of $Y_1$.</b> Here all initial means are zero and the covariance matrix is $M$. The dashed curve shows $N(0,2)$ before the observation. The solid curve shows $N\left(1,\frac43\right)$ given $X=(-1,-1)^T$. The observed value affects the conditional mean while the conditional variance stays the same.</figcaption>
+</figure>
 
-$$
-\begin{aligned}
-\operatorname{Cov}(Z)
-&amp;= D-CA^{-1}B-CA^{-1}B\\
-&amp;\quad+CA^{-1}AA^{-1}B\\
-&amp;=D-CA^{-1}B=S.
-\end{aligned}
-$$
+<details id="conditional-covariance-why">
+  <summary>Why does the Schur complement appear?</summary>
+  <p>Subtracting each mean preserves covariance, so assume all means are zero. Then $\operatorname{Cov}(X_i,Y_j)=E(X_iY_j)$. Read $E(X_iY_j)$ as “the expected value of the product of $X_i$ and $Y_j$.” For a matrix of random variables, $E(\ )$ takes the expectation of each entry. Thus $A=E(XX^T)$ and $C=E(YX^T)$ have entries $E(X_iX_j)$ and $E(Y_iX_j)$ respectively. By <a href="#thm-definite">the preceding theorem</a>, $A$ is positive definite and invertible.</p>
+  <p><b>1. Subtract the part of $Y$ explained by $X$.</b> Suppose $X$ has $p$ components and $Y$ has $q$. Choose a $q\times p$ matrix $L$ so that every component of $Z=Y-LX$ has zero covariance with every component of $X$. Write $\operatorname{Cov}(Z,X)$ for the matrix of these cross-covariances and $\operatorname{Cov}(Z)$ for the covariance matrix of $Z$. Linearity of expectation gives</p>
+  $$\begin{aligned}
+  \operatorname{Cov}(Z,X)
+  &amp;=E((Y-LX)X^T)\\
+  &amp;=C-LA
+  \end{aligned}$$
+  <p>Set $LA=C$ and multiply on the right by $A^{-1}$. Then $L=CA^{-1}$ and $Z=Y-CA^{-1}X$. This is the same multiplier we used on the first block row in elimination.</p>
+  <p><b>2. Compute the covariance of $Z$.</b> Since $Z$ has mean zero, $\operatorname{Cov}(Z)=E(ZZ^T)$. Expand $ZZ^T=YY^T-YX^TL^T-LXY^T+LXX^TL^T$. Using $E(XY^T)=B$ gives $D-CL^T-LB+LAL^T$. Since $C=B^T$ and $A^{-1}$ is symmetric, $L^T=A^{-1}B$.</p>
+  $$
+  \begin{aligned}
+  \operatorname{Cov}(Z)
+  &amp;= D-CA^{-1}B-CA^{-1}B\\
+  &amp;\quad+CA^{-1}AA^{-1}B\\
+  &amp;=D-CA^{-1}B=S
+  \end{aligned}
+  $$
+  <p><b>3. Observing $X$ leaves the distribution of $Z$ unchanged.</b> We use two properties proved in <a href="291-multivariate-normal.html">Multivariate normal distributions</a>. First, $Z$ and $X$ are jointly normal because their components are linear combinations of the original variables. Second, for jointly normal vectors, zero cross-covariances imply independence. Thus $Z$ is independent of $X$. Given $X=x$, adding the fixed vector $CA^{-1}x$ to $Z$ gives $Y$ with the same covariance matrix $S$.</p>
+  <p>For other distributions, <a href="102-principal-components.html#pitfall-zero-covariance">zero covariance can coexist with dependence</a>, so step 3 needs the joint normality assumption here.</p>
+</details>
 
-<p>The vectors $Z$ and $X$ are obtained by linear operations on the original jointly normal vector $X,Y$, so they are jointly normal. For this distribution, zero covariance between the two groups implies independence. Our choice of $L$ gives $\operatorname{Cov}(Z,X)=0$, and therefore $Z$ and $X$ are independent.</p>
-
-<p>Because of independence, observing a particular value $X=x$ leaves the distribution and covariance of $Z$ unchanged. The value $Y=CA^{-1}x+Z$ now differs from $Z$ by a fixed vector, so it has the same variability as $Z$. Hence the conditional covariance of $Y$ is $S$.</p>
-
-<p>If the matrix $M$ from our earlier example is used as the covariance matrix, the variance of the first component of $Y$ goes from 2 before observation to $4/3$ afterward, while the second component's variance stays at 2. The matrix describes how much uncertainty has been reduced by learning $X$. This conclusion relies on properties of the joint multivariate normal distribution. We explore those properties in <a href="291-multivariate-normal.html">the multivariate normal distribution</a>.</p>
-
-<h2 id="uses">Where this language is used</h2>
-
-<div class="box uses">
+<div class="box theorem" id="formula-conditional">
+  <p class="box-label">Formula · Conditional covariance</p>
+  <p>Suppose $X,Y$ are jointly normal with zero means and positive definite covariance matrix $\begin{pmatrix}A&amp;B\\C&amp;D\end{pmatrix}$.</p>
   <ul>
-    <li><b>Divide a large region to compute within it.</b> Dividing a model of heat transfer or structural deformation into smaller regions gives us interior unknowns and unknowns at the boundaries between regions. Eliminating the interiors produces Schur complements that describe the equations left at the boundaries. In <a href="1058-sparse-linear-systems.html">preconditioning and GMRES for sparse linear systems</a>, we extend these ideas to much larger calculations.</li>
-    <li><b>Least squares with a stream of incoming data.</b> In <a href="089-orthogonality.html#least-squares">least squares</a>, adding a new observation row $a^T$ to a data matrix $J$ changes the coefficient matrix in the normal equations from $J^TJ$ to $J^TJ+aa^T$. With an existing inverse, a rank-one update gives us a new inverse, and the new right-hand side gives us an updated solution.</li>
-    <li><b>Constrained optimization.</b> In an optimization problem, the variables to be chosen and the multipliers corresponding to the constraints can be grouped into a system of equations. Eliminating one group leads to a Schur complement. We explore the meaning of these conditions in <a href="786-kkt-and-lagrangian-duality.html">KKT conditions and Lagrangian duality</a>.</li>
+    <li>Covariance of $Y$ given $X=x$ is $S=D-CA^{-1}B$.<br>The conditional covariance is the Schur complement, independent of $x$.</li>
+    <li>Mean of $Y$ given $X=x$ is $CA^{-1}x$.<br>Multiply $x$ on the left by $CA^{-1}$ to find the shift in the mean.</li>
   </ul>
 </div>
 
-<h2 id="pitfalls">Common points of confusion</h2>
+<h2 id="uses">Where this language is used</h2>
 
-<p>Using the Schur complement $D-CA^{-1}B$ requires $A$ to be invertible. For example, the matrix $M=\begin{pmatrix}0&amp;I\\I&amp;0\end{pmatrix}$ has two zero diagonal blocks but satisfies $M^2=I$, so its inverse exists. This particular partition fails to meet the assumptions of the formula involving $A^{-1}$. We can look for a different pivot by changing the order of rows or columns.</p>
+<div class="box uses" id="box-uses">
+  <p class="box-label">Solving the equations left after elimination</p>
+  <ul>
+    <li><b>Dividing a region into smaller parts.</b> In heat transfer and structural deformation, we can separate variables inside each region from those on the boundaries. Eliminating the interior variables leaves a system for the boundary variables with the Schur complement as its coefficient matrix. We’ll use this method for large <a href="1058-sparse-linear-systems.html">sparse linear systems</a>.</li>
+    <li><b>Constrained optimization.</b> Some systems group the decision variables together and assign one multiplier to each constraint. Eliminating one group gives a Schur complement. We’ll see what these equations mean in <a href="786-kkt-and-lagrangian-duality.html">KKT conditions and Lagrangian duality</a>.</li>
+  </ul>
+</div>
 
-<p>The order of factors matters in block multiplication. Applying an expression such as the familiar scalar $ad-bc$ to blocks in a determinant requires additional conditions. For example, take the four blocks $A=\operatorname{diag}(2,1)$, $D=\operatorname{diag}(3,2)$, and $B=C=\begin{pmatrix}0&amp;1\\1&amp;0\end{pmatrix}$. The Schur complement is $\operatorname{diag}(2,3/2)$, giving $\det M=6$. Computing $\det(AD-BC)=5$ instead demonstrates the discrepancy.</p>
+<h2 id="pitfalls">Common pitfalls</h2>
 
-<p>Exploiting block structure can save work. The actual savings depend on the sizes of $A$ and $S$, the number of zero entries that remain, and whether an existing factorization is available. Subtracting $CA^{-1}B$ may introduce nonzero entries at positions that were originally zero.</p>
+<h3 id="pitfall-singular">$M$ can be invertible even when $A$ is singular</h3>
 
-<h2 id="open">Questions that remain</h2>
+<p>The formula $D-CA^{-1}B$ requires an invertible $A$. Yet the following matrix has zero diagonal blocks and is its own inverse because its square is the identity.</p>
 
-<p>We found the Woodbury identity when studying a change in part of a matrix. Now suppose every entry changes continuously with time. How can we express the instantaneous change in the inverse in terms of the change in the original matrix? We pursue this question in <a href="769-matrix-calculus.html">matrix calculus</a>.</p>
+$$M=\begin{pmatrix}0&amp;I\\I&amp;0\end{pmatrix}$$
 
-<p>If we subdivide space until there are millions of unknowns, even the Schur complement can be large. How can we combine applying this matrix with methods that approach the solution iteratively? The study of <a href="1058-sparse-linear-systems.html">large sparse linear systems</a> takes up that problem.</p>
+<p>To use our inverse formula, reorder the rows or columns to put an invertible block at the top left. Swapping the two block rows here puts $I$ in that position. Sometimes moving the partition suffices. Here every proper split at the same row and column leaves an all-zero row in the top-left block.</p>
+
+<h3 id="pitfall-ad-bc">When can we use $ad-bc$ for blocks?</h3>
+
+<p>The temperature example was one failure of the scalar determinant rule. Try these four blocks.</p>
+
+$$\begin{aligned}
+A&amp;=\begin{pmatrix}2&amp;0\\0&amp;1\end{pmatrix},&amp;D&amp;=\begin{pmatrix}3&amp;0\\0&amp;2\end{pmatrix}\\
+B&amp;=C=\begin{pmatrix}0&amp;1\\1&amp;0\end{pmatrix}
+\end{aligned}$$
+
+<p>The Schur complement is diagonal with entries $2,\frac32$, so $\det S=3$ and $\det M=\det A\,\det S=2\cdot3=6$. Yet $\det(AD-BC)=5$. For four equally sized blocks with $A$ invertible, the determinant of a product gives $\det A\,\det(D-CA^{-1}B)=\det\big(A(D-CA^{-1}B)\big)$. Expanding gives</p>
+
+$$\begin{aligned}&amp;\det A\det(D-CA^{-1}B)\\&amp;=\det(AD-ACA^{-1}B)\end{aligned}$$
+
+<p>If $AC=CA$, then $ACA^{-1}=CAA^{-1}=C$, so $\det M=\det(AD-CB)$. Notice the order $CB$. In the example above $AC\ne CA$.</p>
+
+<div class="box theorem" id="formula-same-size">
+  <p class="box-label">Formula · Determinant with four equal-sized blocks</p>
+  <p>Let $A,B,C,D$ all be $n\times n$ with $A$ invertible, and let $M=\begin{pmatrix}A&amp;B\\C&amp;D\end{pmatrix}$.</p>
+  <ul>
+    <li>$\det M=\det(AD-ACA^{-1}B)$<br>Combine $\det A$ and $\det S$ into the determinant of a single product.</li>
+    <li>If $AC=CA$, then $\det M=\det(AD-CB)$<br>When $A$ and $C$ commute, subtract $CB$ from $AD$. Keep the order of the factors in $CB$.</li>
+  </ul>
+</div>
+
+<h3 id="pitfall-cost">Splitting into blocks does not always reduce the work</h3>
+
+<p>The cost depends on the sizes of $A$ and $S$, how many entries stay zero after elimination and whether we can reuse an <a href="084-lu-factorization.html">LU factorization</a>. Subtracting $CA^{-1}B$ from $D$ can turn zeros into nonzero entries. Draw a link between two variables when one appears with a nonzero coefficient in the other’s equation. Suppose one variable connects to all the others, which have no links among themselves. Eliminate it first. Here $A=(a)$ with $a\ne0$, and every entry of the column $C$ and the row $B$ is nonzero. Thus every entry of $CA^{-1}B=\frac1aCB$ is nonzero, connecting every pair of remaining variables.</p>
+
+<figure id="fig-fill-in">
+  <div class="small-multiples two">
+    <div><p class="cell-title">Before elimination</p>
+    <svg class="plot" viewBox="0 0 160 140" width="160" height="140" role="img" aria-label="One variable connects to four others, with no other links."><path class="line accent" d="M80 118 L20 72 M80 118 L52 22 M80 118 L108 22 M80 118 L140 72"/><circle class="dot warm" cx="20" cy="72" r="6"/><circle class="dot warm" cx="52" cy="22" r="6"/><circle class="dot warm" cx="108" cy="22" r="6"/><circle class="dot warm" cx="140" cy="72" r="6"/><circle class="dot accent" cx="80" cy="118" r="6"/></svg></div>
+    <div><p class="cell-title">After eliminating one variable</p>
+    <svg class="plot" viewBox="0 0 160 140" width="160" height="140" role="img" aria-label="Removing the lower variable connects each remaining pair, creating six links."><path class="line accent dashed" d="M20 72 L52 22 M20 72 L108 22 M20 72 L140 72 M52 22 L108 22 M52 22 L140 72 M108 22 L140 72"/><circle class="dot warm" cx="20" cy="72" r="6"/><circle class="dot warm" cx="52" cy="22" r="6"/><circle class="dot warm" cx="108" cy="22" r="6"/><circle class="dot warm" cx="140" cy="72" r="6"/><circle cx="80" cy="118" r="6" fill="none" stroke="var(--muted)" stroke-dasharray="3 3"/></svg></div>
+  </div>
+  <figcaption><b>Elimination adds connections.</b> Each dot represents a variable. Four links connect the lower dot to the others. After elimination the four remaining dots are connected in pairs, giving six links. The open circle marks the variable we removed and the dashed lines show the new links.</figcaption>
+</figure>
+
+<h2 id="open">Open questions</h2>
+
+<ul>
+  <li>If only the middle heat transfer coefficient changes, can we reuse $M^{-1}$? See <a href="114-woodbury-identity.html">The Woodbury identity</a>.</li>
+  <li>With millions of variables, even the Schur complement may be too large to store. Can we approach the solution using only products of $S$ with vectors? See <a href="1058-sparse-linear-systems.html">Sparse linear systems</a>.</li>
+</ul>
+
+<details id="sylvester">
+  <summary>Further reading · Using similarity to clear the upper-right block with the Sylvester equation</summary>
+  <p>This section is optional. The letters $P,Q,F,H,X$ have new meanings here.</p>
+  <p>The <a href="106-hermitian-and-unitary-matrices.html">Schur decomposition</a> expresses a square complex matrix in an orthonormal basis as an upper triangular matrix $T$. Split its rows and columns at the same point. This gives square diagonal blocks $P,Q$ and a zero lower-left block.</p>
+  $$T=\begin{pmatrix}P&amp;F\\0&amp;Q\end{pmatrix}$$
+  <p>Clearing $F$ would make $T$ block diagonal so the two groups could act independently. In elimination we chose $E_L,E_R$ separately. To represent the same map in a different basis we need a <a href="088-change-of-basis.html">similar matrix</a> $W^{-1}TW$. Multiplication by $W$ on the right forces us to multiply by $W^{-1}$ on the left. The following two matrices are inverses.</p>
+  $$
+  W=\begin{pmatrix}I_p&amp;X\\0&amp;I_q\end{pmatrix},
+  \quad W^{-1}=\begin{pmatrix}I_p&amp;-X\\0&amp;I_q\end{pmatrix}
+  $$
+  $$W^{-1}TW=\begin{pmatrix}P&amp;F+PX-XQ\\0&amp;Q\end{pmatrix}$$
+  <p>To clear the upper-right block, solve $PX-XQ=-F$. For scalars, $PX-XQ=(P-Q)X$, so we could divide $-F$ by $P-Q$ whenever $P\ne Q$. What condition works for matrices?</p>
+  <div class="box definition" id="def-sylvester">
+    <p class="box-label">Definition · Sylvester equation</p>
+    <p>Work over the real or complex numbers. Given a $p\times p$ matrix $P$, a $q\times q$ matrix $Q$ and a $p\times q$ matrix $H$, the following equation for a $p\times q$ matrix $X$ over the same field is called a <b>Sylvester equation</b>.</p>
+    $$PX-XQ=H$$
+  </div>
+  <div class="box theorem" id="thm-sylvester">
+    <p class="box-label">Theorem · Uniqueness for the Sylvester equation</p>
+  <p>Suppose $P,Q,H,X$ are all real matrices, or all complex matrices. For given $P,Q$, the equation has exactly one solution $X$ in that field for every $H$ in the same field if and only if $P,Q$ have no complex eigenvalue in common.</p>
+  </div>
+  <div class="box proof" id="proof-sylvester">
+    <p class="box-label">Proof · Reduce to triangular form and solve column by column</p>
+    <details>
+      <summary>Show proof</summary>
+      <p><b>1. Triangularize the two matrices.</b> Use the <a href="106-hermitian-and-unitary-matrices.html">Schur decomposition</a> to write $P=U_PT_PU_P^*$ and $Q=U_QT_QU_Q^*$. The unitary matrices $U_P,U_Q$ have inverses $U_P^*,U_Q^*$. The upper triangular matrices $T_P,T_Q$ have the eigenvalues of $P,Q$ on their respective diagonals. Write $\tilde X=U_P^*XU_Q$ and $\tilde H=U_P^*HU_Q$. Read $\tilde X$ as “$X$ tilde.” Multiply the equation on the left by $U_P^*$ and on the right by $U_Q$ to get</p>
+      $$T_P\tilde X-\tilde XT_Q=\tilde H$$
+      <p>We can recover $X=U_P\tilde XU_Q^*$ uniquely from $\tilde X$.</p>
+      <p><b>2. Solve from left to right when there is no shared eigenvalue.</b> Write $t_{ij}$ for entry $(i,j)$ of $T_Q$ and $\tilde x_j,\tilde h_j$ for column $j$ of $\tilde X,\tilde H$. Since $T_Q$ is upper triangular, its entries below row $j$ in column $j$ vanish. Column $j$ of $\tilde XT_Q$ is therefore $\sum_{i\le j}t_{ij}\tilde x_i$. Move its last term to the left to get</p>
+      $$(T_P-t_{jj}I_p)\tilde x_j=\tilde h_j+\sum_{i&lt;j}t_{ij}\tilde x_i$$
+      <p>Each $t_{jj}$ is an eigenvalue of $Q$. Subtracting it from each eigenvalue of $P$ gives the diagonal entries of $T_P-t_{jj}I_p$. They are all nonzero, so this triangular matrix is invertible. The right side uses only columns already found, determining each $\tilde x_j$ uniquely. Thus $X=U_P\tilde XU_Q^*$ is unique. For real $P,Q,H$, conjugating every entry gives another solution. Uniqueness forces the solution to equal its conjugate, so it is real.</p>
+      <p><b>3. A shared eigenvalue prevents uniqueness.</b> Suppose $P,Q$ share an eigenvalue $\lambda$. Since $Q^T$ has the same characteristic polynomial as $Q$, there are nonzero columns $a,c$ with $Pa=\lambda a$ and $Q^Tc=\lambda c$. Transposing the second equation gives $c^TQ=\lambda c^T$. Hence $ac^T\ne0$ and $Pac^T-ac^TQ=\lambda ac^T-\lambda ac^T=0$. For real $P,Q$, the real and imaginary parts of $ac^T$ separately solve this homogeneous equation, and at least one is nonzero. Adding a nonzero homogeneous solution to any solution gives another. In particular, $H=0$ admits both zero and a nonzero solution.</p>
+    </details>
+  </div>
+  <div class="box try" id="try-sylvester">
+    <p class="box-label">Try it · Clear the upper-right block</p>
+    <p>Take $P=\operatorname{diag}(1,2)$, $Q=(4)$ and $F=(3,4)^T$. In the <a href="088-change-of-basis.html">change of basis notation</a>, read $\operatorname{diag}(1,2)$ as “the diagonal matrix with entries 1 and 2.” All off-diagonal entries are zero. Find $X=(x_1,x_2)^T$ that makes the upper-right block of $W^{-1}TW$ zero. Do $P$ and $Q$ share an eigenvalue?</p>
+    <details>
+      <summary>Show answer</summary>
+    <p>Writing $PX-XQ=-F$ in components gives $(1-4)x_1=-3$ and $(2-4)x_2=-4$. The unique solution is $X=(1,2)^T$. The eigenvalues 1 and 2 are distinct from 4. Indeed, $F+PX-XQ=(0,0)^T$, so $W^{-1}TW=\operatorname{diag}(1,2,4)$.</p>
+    </details>
+  </div>
+  <div class="box theorem" id="formula-sylvester">
+    <p class="box-label">Formula · Sylvester equation</p>
+    <p>Let $T=\begin{pmatrix}P&amp;F\\0&amp;Q\end{pmatrix}$ with $P$ of size $p\times p$, $Q$ of size $q\times q$ and $F,X$ of size $p\times q$. Set $W=\begin{pmatrix}I_p&amp;X\\0&amp;I_q\end{pmatrix}$.</p>
+    <ul>
+      <li>$W^{-1}=\begin{pmatrix}I_p&amp;-X\\0&amp;I_q\end{pmatrix}$, $W^{-1}TW=\begin{pmatrix}P&amp;F+PX-XQ\\0&amp;Q\end{pmatrix}$<br>The transformed matrix is block diagonal when $X$ solves $PX-XQ=-F$.</li>
+      <li>$PX-XQ=H$ has a unique solution for every $H$ $\iff$ $P$ and $Q$ share no complex eigenvalue.<br>For real $P,Q,H$, the unique solution is real.</li>
+    </ul>
+  </div>
+  <details id="sylvester-decay">
+    <summary>Explore further · When is the solution close to a low-rank matrix?</summary>
+    <p>How accurately can we approximate the solution by a <a href="101-low-rank-approximation.html">low-rank matrix</a>? Suppose $P,Q$ are real symmetric matrices. Every eigenvalue of $P$ has absolute value at most 1 and every eigenvalue of $Q$ has absolute value at least 2. Let $H$ be a real matrix of rank $r$.</p>
+    <p>The eigenvalues are disjoint, so the solution $X$ is unique and real. Since zero is outside the spectrum of $Q$, we can multiply $XQ=PX-H$ on the right by $Q^{-1}$.</p>
+    $$X=-HQ^{-1}+PXQ^{-1}$$
+    <p>The first term has rank at most $r$. Repeatedly substitute this expression for the remaining $X$ on the right. For each positive integer $\ell$, read “ell” and written as a script lowercase L, we obtain</p>
+    $$\begin{aligned}
+    X_\ell&amp;=-\sum_{j=0}^{\ell-1}P^jHQ^{-(j+1)}\\
+    X-X_\ell&amp;=P^\ell XQ^{-\ell}
+    \end{aligned}$$
+    <p>Each summand has rank at most $r$, so $X_\ell$ has rank at most $\ell r$. The <a href="101-low-rank-approximation.html">2-norm</a> $\|P\|_2$ is the maximum factor by which $P$ stretches a vector. For a symmetric matrix it equals the largest absolute eigenvalue, so $\|P\|_2\le1$. The eigenvalues of $Q^{-1}$ are reciprocals of those of $Q$, so $\|Q^{-1}\|_2\le\frac12$. Using the <a href="101-low-rank-approximation.html">product bound for the 2-norm</a> gives $\|P^\ell XQ^{-\ell}\|_2\le\|P\|_2^\ell\,\|X\|_2\,\|Q^{-1}\|_2^\ell$. Thus</p>
+    $$\|X-X_\ell\|_2\le 2^{-\ell}\|X\|_2$$
+    <p>List the singular values in decreasing order $\sigma_1(X),\sigma_2(X),\ldots$ and assume $\ell r&lt;\min(p,q)$. By the <a href="101-low-rank-approximation.html">Eckart–Young–Mirsky theorem</a> the distance in the 2-norm from $X$ to any matrix of rank at most $\ell r$ is at least $\sigma_{\ell r+1}(X)$. Thus $\sigma_{\ell r+1}(X)\le\|X-X_\ell\|_2$. If $X$ already has rank at most $\ell r$, that singular value is zero and the same bound holds.</p>
+    $$\sigma_{\ell r+1}(X)\le2^{-\ell}\|X\|_2$$
+    <p>When $H$ has low rank and the eigenvalues of $P$ and $Q$ differ this much in magnitude, the singular values of $X$ decrease rapidly. We can approximate $X$ accurately with a low-rank matrix that takes less space to store. See <a href="https://ocw.mit.edu/courses/18-065-matrix-methods-in-data-analysis-signal-processing-and-machine-learning-spring-2018/resources/lecture-17-rapidly-decreasing-singular-values/">MIT 18.065, Lecture 17</a>.</p>
+  </details>
+</details>
 
 <h2 id="recap">Looking back</h2>
 
-<div class="box recap">
+<div class="box recap" id="box-recap">
   <p class="box-label">Ideas to take with you</p>
   <ul>
-    <li>We can multiply and add by blocks when the row and column partitions match appropriately. Block elimination operates on a group of rows at once.</li>
-    <li>For invertible $A$, the matrix $S=D-CA^{-1}B$ describes the remaining relationship, including the response of the first group. We have $\det M=\det A\det S$. When $M$ is also invertible, the bottom-right block of the inverse is $S^{-1}$.</li>
+    <li>To multiply by blocks, match the columns of the left matrix to the rows of the right matrix and keep the factors in order. To add by blocks, use identical partitions.</li>
+    <li>If $A,D$ are square and $A$ is invertible, eliminating $x$ leaves the Schur complement $S=D-CA^{-1}B$. Its term $-CA^{-1}B$ accounts for the response of $x$ to $y$.</li>
+    <li>Then $\det M=\det A\det S$. The matrix $M$ is invertible if and only if $S$ is invertible, in which case the bottom-right block of $M^{-1}$ is $S^{-1}$.</li>
     <li>A real symmetric matrix is positive definite if and only if $A$ and its Schur complement $S$ are both positive definite.</li>
-    <li>The Woodbury matrix identity reuses an existing inverse after a low-rank update. A Sylvester equation arises when we want a basis that removes connections between diagonal blocks while representing the same transformation. With no eigenvalue in common, the two matrices give a unique solution for every right-hand side.</li>
   </ul>
 </div>
 
 <h3 id="questions">Check your understanding</h3>
 
 <div class="box try" id="question-partition">
-  <p class="box-label">1. Where should we partition the matrices to multiply them?</p>
+  <p class="box-label">1. Where should we split the matrices for block multiplication?</p>
   $$P=\begin{pmatrix}1&amp;2&amp;3\\4&amp;0&amp;1\end{pmatrix},\quad Q=\begin{pmatrix}1&amp;0\\2&amp;1\\1&amp;2\end{pmatrix}$$
-  <p>The columns of $P$ are divided into groups of 2 and 1, and the rows of $Q$ into groups of 1 and 2. Can we apply the rules of <a href="#block-multiplication">block multiplication</a> to these partitions? Repartition $Q$ appropriately and find $PQ$.</p>
+  <p>Split the columns of $P$ into groups of 2 and 1 and the rows of $Q$ into groups of 1 and 2. Can we multiply these blocks directly? If necessary, split $Q$ again and compute $PQ$.</p>
   <details>
-    <summary>Show hint and answer</summary>
-    <p>Hint. The number of columns in a left-hand block must equal the number of rows in the corresponding right-hand block.</p>
-    <p>The product $PQ$ is defined. To compute it block by block, partition the rows of $Q$ into groups of 2 and 1. The product is</p>
+    <summary>Show answer</summary>
+    <p>No. The first block of $P$ has two columns, but the first block of $Q$ has only one row. Split the rows of $Q$ into groups of 2 and 1.</p>
     $$\begin{aligned}
-    PQ&amp;=\begin{pmatrix}1&amp;2\\4&amp;0\end{pmatrix}\begin{pmatrix}1&amp;0\\2&amp;1\end{pmatrix}
-    +\begin{pmatrix}3\\1\end{pmatrix}\begin{pmatrix}1&amp;2\end{pmatrix}\\
-    &amp;=\begin{pmatrix}5&amp;2\\4&amp;0\end{pmatrix}+\begin{pmatrix}3&amp;6\\1&amp;2\end{pmatrix}
-    =\begin{pmatrix}8&amp;8\\5&amp;2\end{pmatrix}.
+    PQ&amp;=\begin{pmatrix}1&amp;2\\4&amp;0\end{pmatrix}\begin{pmatrix}1&amp;0\\2&amp;1\end{pmatrix}\\
+    &amp;\quad+\begin{pmatrix}3\\1\end{pmatrix}\begin{pmatrix}1&amp;2\end{pmatrix}\\
+    &amp;=\begin{pmatrix}5&amp;2\\4&amp;0\end{pmatrix}+\begin{pmatrix}3&amp;6\\1&amp;2\end{pmatrix}\\
+    &amp;=\begin{pmatrix}8&amp;8\\5&amp;2\end{pmatrix}
     \end{aligned}$$
+    <p>Review <a href="#block-multiplication">how to split matrices for block multiplication</a>.</p>
   </details>
 </div>
 
@@ -734,45 +877,79 @@ $$
   \begin{pmatrix}x_1\\x_2\\y\end{pmatrix}=\begin{pmatrix}4\\3\\11\end{pmatrix}$$
   <p>Group the unknowns as $x=(x_1,x_2)^T$ and $y$. Find the Schur complement of $A$ and the solution to the system. Also find the determinant of the original matrix and the bottom-right entry of its inverse.</p>
   <details>
-    <summary>Show hint and answer</summary>
-    <p>Hint. Solve <a href="#def-schur-complement">$Sy=g-CA^{-1}f$</a> first and then recover $x$.</p>
-    <p>We have $A=\operatorname{diag}(2,1)$, $B=(1,1)^T$, $C=(1,2)$, and $D=[4]$, so $S=[4-(1/2+2)]=[3/2]$. Since $CA^{-1}f=8$, we get $\tfrac32 y=11-8=3$, hence $y=2$. Substitution into the first equation gives $2x_1+2=4$ and $x_2+2=3$, so $x=(1,1)^T$. The determinant is $\det A\det S=2\cdot(3/2)=3$. The bottom-right entry of the inverse is $S^{-1}=2/3$.</p>
+    <summary>Show answer</summary>
+    <p>We have $A=\operatorname{diag}(2,1)$, $B=(1,1)^T$, $C=(1,2)$, and $D=[4]$, so $S=[4-(1/2+2)]=[3/2]$. Since $CA^{-1}f=8$, we get $\tfrac32 y=11-8=3$, hence $y=2$. Substitution into the first equation gives $2x_1+2=4$ and $x_2+2=3$, so $x=(1,1)^T$.</p>
+    <p>The determinant is $\det A\det S=2\cdot(3/2)=3$. The bottom-right entry of the inverse is $S^{-1}=2/3$. Review <a href="#def-schur-complement">the Schur complement</a> and <a href="#thm-block-inverse">the inverse in blocks</a>.</p>
   </details>
 </div>
 
 <div class="box try" id="question-positive">
-  <p class="box-label">3. What if both diagonal blocks are positive definite?</p>
+  <p class="box-label">3. Are positive definite diagonal blocks enough?</p>
   <p>Partition the following symmetric matrix according to its first two variables and its last variable.</p>
   $$M_1=\begin{pmatrix}2&amp;0&amp;3\\0&amp;1&amp;0\\3&amp;0&amp;2\end{pmatrix}$$
   <p>Both diagonal blocks are positive definite. Is $M_1$ positive definite? Find an input vector to the quadratic form that verifies your conclusion.</p>
   <details>
-    <summary>Show hint and answer</summary>
-    <p>Hint. In the <a href="#definite-blocks">completion of the square</a>, set $x=-A^{-1}By$ to make the first term zero.</p>
-    <p>Since $A=\operatorname{diag}(2,1)$, $B=(3,0)^T$, and $D=[2]$, the Schur complement is $2-9/2=-5/2$. For $y=2$, choosing $x=(-3,0)^T$ makes the first quadratic form zero. Thus for $z=(-3,0,2)^T$ we get $z^TM_1z=(-5/2)\cdot 2^2=-10$. This rules out positive definiteness of $M_1$.</p>
+    <summary>Show answer</summary>
+    <p>Here $A=\operatorname{diag}(2,1)$, $B=(3,0)^T$ and $D=[2]$. Since the Schur complement is $2-9/2=-5/2$, the theorem rules out positive definiteness of $M_1$.</p>
+    <p>Choose $x=-A^{-1}By$ to make the first term zero. For $y=2$ this gives $x=(-3,0)^T$. Thus $z=(-3,0,2)^T$ gives $z^TM_1z=(-5/2)\cdot2^2=-10$. Review <a href="#definite-blocks">eliminating the first group in a quadratic form</a>.</p>
   </details>
 </div>
 
-<div class="box try" id="question-update">
-  <p class="box-label">4. Update the inverse after a low-rank change</p>
-  <p>Let $M_2=\operatorname{diag}(2,3)$, $u=(1,1)^T$, and $v=(0,1)^T$. Find the inverse of $M_2+uv^T$ using the <a href="#rank-one">Sherman–Morrison formula</a>. Then determine whether the new inverse exists if we change $v$ to $(0,-3)^T$.</p>
+<div class="box try" id="question-choose">
+  <p class="box-label">4. Which group should we eliminate first?</p>
+  $$\begin{pmatrix}1&amp;1&amp;1\\1&amp;1&amp;0\\1&amp;0&amp;1\end{pmatrix}$$
+  <p>Split the variables into the first two and the last one. Someone claims that since the top-left block has determinant zero, the whole matrix must be singular. Is that true? Keep this partition and eliminate the second group first to check.</p>
   <details>
-    <summary>Show hint and answer</summary>
-    <p>Hint. First compute $M_2^{-1}u=(1/2,1/3)^T$ and examine the denominator.</p>
-    <p>In the first case the denominator is $1+1/3=4/3$, and $v^TM_2^{-1}=(0,1/3)$. Subtracting the correction matrix gives</p>
-    $$
-    \begin{aligned}
-    (M_2+uv^T)^{-1}
-    &amp;=\begin{pmatrix}1/2&amp;0\\0&amp;1/3\end{pmatrix}
-    -\begin{pmatrix}0&amp;1/8\\0&amp;1/12\end{pmatrix}\\
-    &amp;=\begin{pmatrix}1/2&amp;-1/8\\0&amp;1/4\end{pmatrix}.
-    \end{aligned}
-    $$
-    <p>For $v=(0,-3)^T$, the denominator becomes $1-3\cdot(1/3)=0$. In this case, $M_2+uv^T=\begin{pmatrix}2&amp;-3\\0&amp;0\end{pmatrix}$ has determinant zero and is singular.</p>
+    <summary>Show answer</summary>
+    <p>The claim is false. A singular $A$ rules out using the Schur complement of $A$. Here $D=(1)$ is invertible, so eliminate the second group first. With $B=(1,0)^T$ and $C=(1\ \ 0)$, the remaining coefficient matrix is the Schur complement of $D$.</p>
+    $$A-BD^{-1}C=\begin{pmatrix}0&amp;1\\1&amp;1\end{pmatrix}$$
+    <p>Its determinant is $-1$, so it is invertible. Thus $(A-BD^{-1}C)x=f-BD^{-1}g$ determines a unique $x$, and $y=D^{-1}(g-Cx)$ determines a unique $y$. Every right-hand side gives a unique solution, so the original $3\times3$ matrix is invertible. Review <a href="#pitfall-singular">how $M$ can be invertible even when $A$ is singular</a>.</p>
   </details>
 </div>
 <!-- BODY:END -->
 
 </article>
 </main>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  /* The first two equations place x1 and x2 at thirds between 10 and y1. */
+  var slider = document.getElementById('response-y'), out = document.getElementById('response-y-value'), readout = document.getElementById('response-readout');
+  var names = ['10°C', 'x₁', 'x₂', 'y₁', 'y₂', '30°C'];
+  function temps(v) { return [10, 10 + (v - 10) / 3, 10 + 2 * (v - 10) / 3, v, 25, 30]; }
+  function num(v) { return (Math.round(v * 100) / 100).toFixed(2).replace('-', '−'); }
+  var now = 20;
+  var plot = Plot.create(document.getElementById('response-plot'), {
+    x: [0, 5.3], y: [0, 36], xTicks: [0, 1, 2, 3, 4, 5], yTicks: [10, 20, 30], maxWidth: 560, aspect: 0.6,
+    xFormat: function (i) { return names[i]; }, yLabel: 'Temperature (°C)', label: 'Temperatures at six points. As y1 changes, x1 and x2 divide the interval from 10 to y1 into thirds.'
+  }, function (fig) {
+    var t = temps(now), old = temps(20), i;
+    for (i = 0; i < 3; i++) fig.line([i, t[i]], [i + 1, t[i + 1]], { cls: 'accent' });
+    for (i = 3; i < 5; i++) fig.line([i, t[i]], [i + 1, t[i + 1]], { cls: 'muted' });
+    if (now !== 20) for (i = 1; i < 4; i++) fig.point([i, old[i]], { cls: 'hollow', r: 4 });
+    for (i = 0; i < 6; i++) fig.point([i, t[i]], { cls: i === 0 || i === 5 ? 'curve' : i < 3 ? 'accent' : 'warm', r: 5.5 });
+  });
+  function update() {
+    now = Number(slider.value);
+    var t = temps(now);
+    out.textContent = String(now);
+    slider.setAttribute('aria-valuetext', now + ' degrees Celsius');
+    readout.innerHTML = '<span>x₁ = <b>' + num(t[1]) + '</b></span><span>x₂ = <b>' + num(t[2]) + '</b></span><span>−x₂ + 2y₁ − y₂ = <b>' + num(-t[2] + 2 * now - 25) + '</b></span>';
+    plot.redraw();
+  }
+  slider.addEventListener('input', update);
+  update();
+
+  function normal(m, v) { return function (s) { return Math.exp(-(s - m) * (s - m) / (2 * v)) / Math.sqrt(2 * Math.PI * v); }; }
+  Plot.create(document.getElementById('conditional-plot'), {
+    x: [-5, 5], y: [0, 0.42], xTicks: [-4, -2, 0, 1, 2, 4], yTicks: [], maxWidth: 560, aspect: 0.52, xLabel: 'Value of Y₁',
+    label: 'The mean and variance of Y1 change from 0 and 2 to 1 and 4/3 given X = (−1, −1).'
+  }, function (fig) {
+    fig.curve(normal(0, 2), { cls: 'muted dashed' });
+    fig.curve(normal(1, 4 / 3), { cls: 'warm' });
+    fig.text([-1.5, 0.17], 'Before', { cls: 'muted', anchor: 'end', dx: -8 });
+    fig.text([2, 0.25], 'After', { cls: 'warm', dx: 14 });
+  });
+});
+</script>
 </body>
 </html>

@@ -9,6 +9,20 @@
 <meta name="book:summary" content="When a matrix with all positive entries is applied again and again, why does every starting point settle into the same proportions?">
 <link rel="stylesheet" href="../../assets/css/book.css">
 <script src="../../assets/js/book.js"></script>
+<script src="../../assets/js/plot.js" defer></script>
+<style>
+.plot .handle { cursor: grab; touch-action: none; }
+.plot .handle .hit { fill: transparent; pointer-events: all; }
+.plot .handle:focus { outline: none; }
+.plot .handle:focus-visible .ring { stroke-width: 3; }
+#triangle-plot svg { display: block; margin-inline: auto; }
+#fig-triangle .button-row { justify-content: center; }
+#fig-triangle .readout { min-height: 1.6em; }
+@media screen and (max-width: 560px) {
+  #fig-triangle .readout { min-height: 3.4em; }
+  #fig-zero .small-multiples { grid-template-columns: 1fr 1fr; }
+}
+</style>
 <meta name="description" content="When a matrix with all positive entries is applied again and again, why does every starting point settle into the same proportions?">
 <link rel="canonical" href="https://math-as-language.github.io/en/chapters/105-perron-frobenius.html">
 <link rel="alternate" hreflang="ko" href="https://math-as-language.github.io/chapters/105-perron-frobenius.html">
@@ -38,7 +52,7 @@
 </header>
 
 <!-- BODY:START -->
-<h2 id="problem">A growing total and a settling proportion</h2>
+<h2 id="problem">Different totals, the same proportions</h2>
 
 <p>In the <a href="095-eigenvalues.html#problem">chapter on eigenvalues, we made a rule for replacing pieces of two types</a>. Multiplying the vector of piece counts by the following matrix took us to the next step.</p>
 
@@ -46,12 +60,13 @@ $$A=\begin{pmatrix}1&amp;2\\3&amp;2\end{pmatrix}.$$
 
 <p>This time, start with one piece of the first type. Our initial vector is $x_0=(1,0)^T$, and repeated multiplication gives $Ax_0=(1,3)^T$, then $A^2x_0=(7,9)^T$. The total number of pieces is multiplied by four at every step.</p>
 
-<p>Let's modify the rule to divide every count by four at each step, using $P=A/4$. The total always equals one. A third rule, $C=A/8$, cuts the total in half at each step. Imagine that the pieces can be divided, so fractional amounts are allowed.</p>
+<p>Let's modify the rule to divide every count by four at each step, using $P=A/4$. For this start the total always equals one. A third rule, $C=A/8$ from the <a href="../../chapters/104-spectral-radius.html#problem" hreflang="ko">chapter on spectral radius</a>, cuts the total in half at each step. Imagine that the pieces can be divided, so fractional amounts are allowed.</p>
 
 <div class="table-wrap" id="table-scale">
   <table>
+    <caption>Starting from $(1,0)^T$, apply each matrix $k$ times. The first share is the first entry of the resulting vector divided by the sum of both entries.</caption>
     <thead>
-      <tr><th rowspan="2">Step $k$</th><th colspan="3">Sum of both entries</th><th rowspan="2">First share</th></tr>
+      <tr><th rowspan="2">$k$</th><th colspan="3">Total</th><th rowspan="2">First<br>share</th></tr>
       <tr><th>$A^kx_0$</th><th>$P^kx_0$</th><th>$C^kx_0$</th></tr>
     </thead>
     <tbody>
@@ -63,130 +78,41 @@ $$A=\begin{pmatrix}1&amp;2\\3&amp;2\end{pmatrix}.$$
   </table>
 </div>
 
-<p>The last column is the same for all three rules. The share of the first type in $A^2x_0=(7,9)^T$ is $7/16$. In $C^2x_0=(7/64,9/64)^T$, both entries have been divided by the same number, leaving that share at $7/16$. In the previous chapter, we saw that the two counts under $A$ approach a ratio of $2:3$. The rules $P$ and $C$ give the same ratios at each step.</p>
+<p>The last column is the same for all three rules. The share of the first type in $A^2x_0=(7,9)^T$ is $7/16$. In $C^2x_0=(7/64,9/64)^T$, both entries have been divided by the same number, leaving that share at $7/16$. In the <a href="095-eigenvalues.html#other-starts">chapter on eigenvalues</a>, we saw that the two counts under $A$ approach a ratio of $2:3$. The rules $P$ and $C$ give the same ratios at each step.</p>
 
-<p class="question">What properties of a matrix can explain both the change in overall size and the proportion the two entries approach?</p>
-
-<h2 id="spectral-radius">One number controls the size of matrix powers</h2>
-
-<p>Recall the <a href="095-eigenvalues.html#powers">calculation of matrix powers</a> from the eigenvalue chapter. For a nonzero eigenvector $v$ satisfying $Mv=\lambda v$, we have $M^kv=\lambda^kv$. A direction with $|\lambda|&lt;1$ shrinks, and one with $|\lambda|&gt;1$ grows in magnitude.</p>
-
-<p>The eigenvalues of $A$ were $4,-1$. Dividing the matrix by four divides each eigenvalue by four as well. Indeed, $Av=\lambda v$ gives $(A/4)v=(\lambda/4)v$. The eigenvalues of $P$ are therefore $1,-1/4$, and those of $C$ are $1/2,-1/8$.</p>
-
-<p>To compare the multipliers that govern these repeated operations, we want to know how far they are from zero, allowing for negative numbers and for complex eigenvalues.</p>
-
-<div class="box definition" id="def-spectral-radius">
-  <p class="box-label">Definition · spectral radius</p>
-  <p>The <b>spectral radius</b> of a square matrix $M$ is the largest absolute value of its eigenvalues. It is denoted $\rho(M)$. If $M$ is $n\times n$ ($n\ge1$) and has eigenvalues $\lambda_1,\ldots,\lambda_n$, then</p>
-  $$\rho(M)=\max_{1\le j\le n}|\lambda_j|.$$
-  <p>We consider all complex eigenvalues, including when $M$ has real entries.</p>
-</div>
-
-<p>For example, consider the matrix $R$ below. It is the <a href="095-eigenvalues.html#complex-eigenvalues">quarter-turn matrix whose complex eigenvalues we found earlier</a>, scaled by $3/4$.</p>
-
-$$R=\begin{pmatrix}0&amp;-3/4\\3/4&amp;0\end{pmatrix}.$$
-
-<p>Its eigenvalues are $\lambda=\pm(3/4)i$, each with modulus $3/4$. Thus $\rho(R)=3/4$. In the <a href="040-complex-plane.html#modulus-argument">complex plane, the modulus is the distance from the origin</a>. The spectral radius is therefore the radius of the smallest closed disk centered at zero that contains every eigenvalue.</p>
-
-<figure id="fig-spectrum">
-  <svg class="plot" viewBox="0 0 340 265" width="340" height="265" role="img" aria-label="The eigenvalues are two points at 3i/4 and −3i/4 on the imaginary axis. Both lie on a dashed teal circle of radius 3/4, inside the gray unit circle.">
-    <path class="axis" d="M46 135 H296 M170 17 V250" fill="none"/>
-    <circle cx="170" cy="135" r="100" fill="none" stroke="var(--muted)" stroke-width="1.2"/>
-    <circle cx="170" cy="135" r="75" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 4"/>
-    <path class="line accent" d="M170 135 H245"/>
-    <circle class="dot accent" cx="170" cy="60" r="4.5"/>
-    <circle class="dot accent" cx="170" cy="210" r="4.5"/>
-    <text class="label" x="184" y="57">3i/4</text>
-    <text class="label" x="183" y="219">−3i/4</text>
-    <text class="label accent" x="208" y="123" text-anchor="middle">ρ = 3/4</text>
-    <text class="tick" x="160" y="153" text-anchor="end">0</text>
-    <text class="tick" x="278" y="153">1</text>
-    <text class="axis-label" x="301" y="128">Re</text>
-    <text class="axis-label" x="181" y="19">Im</text>
-  </svg>
-  <figcaption><b>The greatest distance from an eigenvalue to the origin.</b> The radius of the dashed teal circle through the two points gives the spectral radius. Here $\rho(R)=3/4$ while the eigenvalues themselves are imaginary. The gray circle marks modulus one.</figcaption>
+<figure id="fig-rays">
+  <svg class="plot" viewBox="0 0 340 250" width="340" height="250" role="img" aria-label="At each of the first three steps the results for P and C lie on the same ray. The third ray nearly coincides with the dashed line at a ratio of 2 to 3."><path class="axis" fill="none" d="M38 216 H334 M44 222 V8"/><path class="axis" fill="none" d="M160 212 V220"/><text class="tick" x="160" y="234" text-anchor="middle">0.5</text><path class="axis" fill="none" d="M276 212 V220"/><text class="tick" x="276" y="234" text-anchor="middle">1</text><path class="axis" fill="none" d="M40 100 H48"/><text class="tick" x="36" y="104" text-anchor="end">0.5</text><text class="tick" x="36" y="232" text-anchor="end">0</text><path class="line accent dashed" fill="none" d="M44 216 L173.9 21.1"/><circle class="dot curve" cx="276" cy="216" r="4.5"/><text class="label" x="276" y="204" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">Start</text><path class="line muted" fill="none" style="stroke-width:1.4" d="M44 216 L110.1 17.6"/><path fill="var(--muted)" d="M110.1 17.6 L112 27.8 L102.5 24.6 Z"/><circle class="dot curve" cx="102" cy="42" r="4"/><circle class="dot hollow" cx="73" cy="129" r="4"/><text class="label" x="90" y="46" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">1</text><path class="line muted" fill="none" style="stroke-width:1.4" d="M44 216 L159.7 67.2"/><path fill="var(--muted)" d="M159.7 67.2 L158.1 77.4 L150.2 71.3 Z"/><circle class="dot curve" cx="145.5" cy="85.5" r="4"/><circle class="dot hollow" cx="69.4" cy="183.4" r="4"/><text class="label" x="157.5" y="91.5" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">2</text><path class="line muted" fill="none" style="stroke-width:1.4" d="M44 216 L147.3 54.8"/><path fill="var(--muted)" d="M147.3 54.8 L146.7 65.1 L138.2 59.7 Z"/><circle class="dot curve" cx="134.6" cy="74.6" r="4"/><circle class="dot hollow" cx="55.3" cy="198.3" r="4"/><text class="label" x="121.6" y="75.6" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">3</text><text class="label accent" x="181.9" y="27.1" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">2 : 3</text><text class="axis-label" x="330" y="246" text-anchor="end">Entry 1</text><text class="axis-label" x="51" y="16" text-anchor="start">Entry 2</text></svg>
+  <figcaption><b>Each step gives one ray.</b> Filled dots show the results for $P$ and hollow dots those for $C$. The results for $A$ lie farther out on the same rays, beyond the frame. The dashed line marks the ratio $2:3$.</figcaption>
 </figure>
 
-<p>For our original three matrices, $\rho(A)=4$, $\rho(P)=1$, and $\rho(C)=1/2$. These numbers fall above, at, and below one, respectively.</p>
+<p>What happens with three types of pieces? Each column of $B$ tells us how many pieces of each type we get from one piece of the corresponding type. The column sums are $8$, $14$ and $9$, so the growth factor now depends on the mix.</p>
 
-<div class="box key" id="key-idea">
-  <p class="box-label">Key idea</p>
-  <p>When we study repeated matrix multiplication, we can first ask whether the eigenvalue farthest from the origin lies inside the unit circle. To understand the resulting direction, we look at the eigenvectors associated with eigenvalues of that largest magnitude.</p>
+$$B=\begin{pmatrix}4&amp;2&amp;2\\2&amp;6&amp;1\\2&amp;6&amp;6\end{pmatrix}$$
+
+<p class="question">If every entry is positive, do the proportions converge to the same values from every start? Why?</p>
+
+<div class="box attempt" id="attempt-conditions">
+  <p class="box-label">Attempt 1 · Check the conditions for power iteration</p>
+  <p>The <a href="095-eigenvalues.html#thm-power-convergence">power iteration theorem</a> assumes a basis of real eigenvectors, a dominant eigenvalue and a nonzero coefficient along its eigenvector in the starting vector. The characteristic polynomial of $B$ is</p>
+  $$\begin{aligned}
+  &amp;t^3-16t^2+70t-100\\
+  &amp;\quad=(t-10)(t^2-6t+10).
+  \end{aligned}$$
+  <p>The eigenvalues are $10$ and $3\pm i$. For a real vector $z\ne0$, $Bz$ is real, so it cannot equal $(3\pm i)z$. Thus $10$ is the only eigenvalue with real eigenvectors. It occurs just once as a root of the characteristic polynomial. By the <a href="../../chapters/096-diagonalizability.html#thm-multiplicity" hreflang="ko">multiplicity theorem</a>, the dimension of its eigenspace is at most one. All the real eigenvectors lie on a single line.</p>
+  <p class="verdict"><b>Where we get stuck.</b> We need three independent real eigenvectors to use this theorem. And for a large matrix, checking all the eigenvalues would defeat the purpose of power iteration.</p>
 </div>
 
-<h2 id="power-decay">When do matrix powers approach zero?</h2>
-
-<p>We write $M^k\to0$ when every entry of $M^k$ approaches zero. This means that for any fixed vector $x$, all entries of $M^kx$ approach zero. Conversely, if this happens for every starting vector, start with each standard basis vector in turn. The resulting vectors are the columns of $M^k$, so $M^k\to0$.</p>
-
-<div class="box theorem" id="thm-power-decay">
-  <p class="box-label">Theorem · convergence of matrix powers</p>
-  <p>For a finite square matrix $M$ over the real or complex numbers,</p>
-  $$M^k\longrightarrow0
-  \quad\Longleftrightarrow\quad \rho(M)&lt;1.$$
+<div class="box attempt" id="attempt-starts">
+  <p class="box-label">Attempt 2 · Try several starting points</p>
+  <p>Start with $(1,0,0)^T$, $(0,1,0)^T$ and $(0,0,1)^T$. After six multiplications by $B$, the first shares are about $0.2494$, $0.2496$ and $0.2507$.</p>
+  <figure id="fig-tries">
+    <div class="plot-host" id="tries-plot"></div>
+    <figcaption>Each curve tracks the first entry divided by the total. The dashed line marks $0.25$.</figcaption>
+  </figure>
+  <p class="verdict"><b>Where we get stuck.</b> All three shares seem to approach $0.25$. What about the infinitely many other starting points?</p>
 </div>
 
-<p>We can see the necessary condition by looking at an eigenvector. For $M^kv=\lambda^kv$ to approach zero, we must have $|\lambda|&lt;1$. Any eigenvalue that violates this condition gives a direction where the powers fail to shrink to zero.</p>
-
-<p>The reverse implication is easy to see for a <a href="095-eigenvalues.html#diagonalization">diagonalizable matrix</a>. If $M=QDQ^{-1}$ with the eigenvalues on the diagonal of $D$, then $M^k=QD^kQ^{-1}$. When every $|\lambda_j|&lt;1$, we have $D^k\to0$ and hence $M^k\to0$.</p>
-
-<p>The theorem also holds if there are too few eigenvectors to form a basis. The matrix $H$ below has eigenvalue $1/2$ twice and just one linearly independent eigenvector.</p>
-
-$$H=\begin{pmatrix}1/2&amp;2\\0&amp;1/2\end{pmatrix}.$$
-
-<p>For instance, multiplying the starting vector $(0,1)^T$ by $H$ gives $(2,1/2)^T$. It grows at first, yet $\rho(H)=1/2$ tells us that eventually every entry approaches zero. We can see why by changing the basis. Scale the second standard basis vector by $1/8$, leaving the first one as it is. In the new basis the matrix of $H$ is the following.</p>
-
-$$\begin{aligned}
-D&amp;=\begin{pmatrix}1&amp;0\\0&amp;1/8\end{pmatrix},\\
-D^{-1}HD&amp;=\begin{pmatrix}1/2&amp;1/4\\0&amp;1/2\end{pmatrix}.
-\end{aligned}$$
-
-<p>Multiplying in the new coordinates takes $(a,b)^T$ to a vector with entries $a/2+b/4$ and $b/2$. The triangle inequality lets us bound the absolute value of each new entry.</p>
-
-$$\begin{aligned}
-|a/2+b/4|&amp;\le |a|/2+|b|/4\\
-&amp;\le \frac34\max(|a|,|b|),\\
-|b|/2&amp;\le\frac34\max(|a|,|b|).
-\end{aligned}$$
-
-<p>Thus the largest absolute value of an entry decreases by a factor of at most $3/4$ at each step, so eventually every entry approaches zero. The general proof also creates such a rule by changing the basis.</p>
-
-<div class="box proof" id="proof-power-decay">
-  <p class="box-label">Proof · choose a basis in which every step shrinks</p>
-  <details>
-    <summary>Show proof</summary>
-    <ol>
-      <li>
-        <p><b>Necessity.</b> Choose an eigenvalue $\lambda$ with $\rho(M)=|\lambda|$ and a corresponding eigenvector $v$. If $M^k\to0$, then $M^kv=\lambda^kv\to0$. By considering any nonzero entry of $v$, we see that $|\lambda|^k\to0$, so $\rho(M)&lt;1$.</p>
-      </li>
-      <li>
-        <p><b>Make all entries below the diagonal zero.</b> Over the complex numbers, there is always at least one eigenvalue. Take a corresponding eigenvector as the first basis vector and <a href="082-vector-spaces.html#dimension-tests">extend it to a basis for the whole space</a>. In this basis the first column is $(\lambda,0,\ldots,0)^T$. The matrix therefore has the following block form.</p>
-        $$\begin{pmatrix}\lambda&amp;*\\0&amp;T_1\end{pmatrix}.$$
-        <p>The star represents the rest of the first row. The square matrix $T_1$ has one dimension less, so we can perform the same operation on it over the complex numbers. Keeping the first basis vector fixed and repeating this procedure on the remaining basis vectors gives an upper triangular matrix $T=V^{-1}MV$. All entries below its diagonal are zero. If $n=1$, it already has this form. Similar matrices have the same characteristic polynomial, and a triangular determinant is the product of its diagonal entries, so the diagonal of $T$ contains the eigenvalues of $M$.</p>
-      </li>
-      <li>
-        <p><b>Shrink the entries above the diagonal.</b> Choose a number $q$ with $\rho(M)&lt;q&lt;1$. Scale the basis vectors that give us $T$ by $1,\varepsilon,\varepsilon^2,\ldots,\varepsilon^{n-1}$, in that order. Here $0&lt;\varepsilon&lt;1$. The change of basis gives</p>
-        $$\begin{aligned}
-        D&amp;=\operatorname{diag}(1,\varepsilon,\ldots,\varepsilon^{n-1}),\\
-        B&amp;=D^{-1}TD
-        \end{aligned}$$
-        <p>with entries $b_{ij}=\varepsilon^{j-i}t_{ij}$. The diagonal stays the same, and the entries below it stay zero. For $j&gt;i$, the factor $\varepsilon^{j-i}$ approaches zero as we make $\varepsilon$ smaller. Every diagonal entry has absolute value at most $\rho(M)$, and $\rho(M)&lt;q$. There are only finitely many other entries. Thus we can choose $\varepsilon$ small enough that in every row the sum of the absolute values of the entries is less than $q$.</p>
-      </li>
-      <li>
-        <p><b>Apply the bound repeatedly.</b> Denote by $\|y\|_\infty$ the largest absolute value among the entries of a vector $y$. (See the <a href="089-orthogonality.html#def-norm">definition of a norm</a>.) Each entry of $By$ satisfies</p>
-        $$\left|\sum_j b_{ij}y_j\right|
-        \le\sum_j|b_{ij}|\|y\|_\infty
-        \le q\|y\|_\infty$$
-        <p>so $\|By\|_\infty\le q\|y\|_\infty$. Applying this $k$ times gives</p>
-        $$\|B^ky\|_\infty\le q^k\|y\|_\infty\longrightarrow0.$$
-        <p>Taking $y$ to be each standard basis vector in turn shows that all columns of $B^k$ approach zero. Returning to the original basis gives $M^k=(VD)B^k(VD)^{-1}$, with fixed matrices on either side. Every entry is a finite sum of terms approaching zero. Hence $M^k\to0$.</p>
-      </li>
-    </ol>
-  </details>
-</div>
-
-<p>We can now conclude that $C^kx\to0$ for every starting vector $x$, because $\rho(C)=1/2$. Yet in our example, the two entries of $C^kx_0$ were getting smaller while their proportion was approaching a definite value. Let's look at that direction.</p>
-
-<h2 id="positive">All starting proportions approach one value</h2>
+<h2 id="positive">Track all starting proportions at once</h2>
 
 <p>Represent the two proportions by a vector $(p,1-p)^T$ whose entries sum to one. Here $0\le p\le1$, and our matrix $P=A/4$ is</p>
 
@@ -209,8 +135,6 @@ f(p)&amp;=\frac14p+\frac12(1-p)\\
   </details>
 </div>
 
-<p>The value unchanged by $f$ is the solution of $p=1/2-p/4$, namely $p=2/5$. The initial interval contains this value, and $f(2/5)=2/5$, so every subsequent interval contains it as well. Since the lengths of the intervals shrink by a factor of $1/4$ each time, all starting proportions approach $2/5$.</p>
-
 <figure id="fig-shares">
   <svg class="plot" viewBox="0 0 340 244" width="340" height="244" role="img" aria-label="The intervals of possible first shares at successive steps are 0 to 1, 1/4 to 1/2, 3/8 to 7/16, and 25/64 to 13/32. Each interval contains the dashed line at 2/5 and is one quarter the length of the preceding interval.">
     <path class="axis" d="M50 34 H320 M50 28 V40 M320 28 V40" fill="none"/>
@@ -231,27 +155,92 @@ f(p)&amp;=\frac14p+\frac12(1-p)\\
   <figcaption><b>The range of proportions arising from every possible start.</b> Each orange bar shows all possible first shares at that step. The value $2/5$, marked by the dashed teal line, remains in every interval as its length shrinks.</figcaption>
 </figure>
 
-<p>There is another striking property of $P$. Even if all the pieces start out in one group, after one step both groups have positive amounts. This follows because both entries in either column are positive. We can describe the same property for matrices with many entries.</p>
+<p>The value unchanged by $f$ is the solution of $p=1/2-p/4$, namely $p=2/5$. The initial interval contains this value, and $f(2/5)=2/5$, so every subsequent interval contains it as well. Since the lengths of the intervals shrink by a factor of $1/4$ each time, all starting proportions approach $2/5$.</p>
+
+<p>Starting from $(1,0)^T$ or $(0,1)^T$ gives the two columns of $P$. Their first entries give the endpoints of the new interval. Both endpoints lie strictly between zero and one because both entries in each column are positive.</p>
 
 <div class="box definition" id="def-positive-matrix">
   <p class="box-label">Definition · positive matrix, nonnegative matrix</p>
   <p>A real matrix $M=(m_{ij})$ with strictly positive entries is called a <b>positive matrix</b>, written $M&gt;0$. If all entries are greater than or equal to zero, it is called a <b>nonnegative matrix</b>, written $M\ge0$.</p>
-  <p>We also use $x&gt;0$ and $x\ge0$ for vectors, comparing their components one by one.</p>
+  <p>Read $M&gt;0$ as “$M$ is a positive matrix.” The zero stands for the zero matrix. Each inequality compares entries in the same position. We also use $x&gt;0$ and $x\ge0$ for vectors, where $x&gt;0$ means every component is positive and $x\ge0$ means every component is nonnegative.</p>
 </div>
 
-<p>The word positive here refers to every matrix entry. Our positive matrix $A$ has a negative eigenvalue, $-1$. The term positive definite, introduced in the <a href="097-symmetric-matrices.html">chapter on the spectral theorem</a>, describes another condition.</p>
+<p>The word positive here refers to every matrix entry. Our positive matrix $A$ has a negative eigenvalue, $-1$. The term positive definite, introduced in the <a href="098-positive-definite-matrices.html">chapter on positive definite matrices</a>, describes another condition.</p>
 
 <p>If we multiply a positive matrix by a nonzero nonnegative vector $x$, every entry of the result is positive. The sum calculated in each row contains at least one positive term, and every other term is nonnegative. Thus $Mx&gt;0$.</p>
 
-<h2 id="perron-frobenius">A theorem that guarantees the dominant direction</h2>
+<div class="box theorem" id="formula-positive">
+  <p class="box-label">Formula · Positive matrices and the interval of shares</p>
+  <p>Let $M$ be square and $x$ a vector of matching size. Compare entries one by one.</p>
+  <ul>
+    <li>$M&gt;0$, $x\ge0$, $x\ne0$ imply $Mx&gt;0$.<br>Every entry becomes positive in one step.</li>
+    <li>$f(p)=\dfrac12-\dfrac14p$ for $0\le p\le1$.<br>This is the first share after applying $P$ to $(p,1-p)^T$. The fixed point is $2/5$.</li>
+    <li>After $k$ steps the first entries of the columns of $P^k$ give the endpoints of the interval of possible first shares.<br>Its length is $(1/4)^k$ and it contains $2/5$.</li>
+  </ul>
+</div>
 
-<p>When we established the <a href="095-eigenvalues.html#power-convergence">convergence conditions for power iteration</a> in the previous chapter, we assumed that the matrix was diagonalizable over the real numbers, that one eigenvalue had strictly largest absolute value, and that the starting vector had a component in its direction. A positive square matrix has a unique dominant eigenvector direction. When the starting vector is nonzero and nonnegative, the normalized iteration approaches that direction even without a complete basis of eigenvectors.</p>
+<h3 id="three-kinds">Three types give us a triangle</h3>
+
+<p>Let each corner of a triangle represent a start with just one type. Use the three shares as weights in a <a href="021-data-summary.html#center">weighted average</a> of the corners. Equal shares give the center. Multiplying the three starting vectors at the corners by $B$ gives its columns. Divide each column by its sum to get the new proportions.</p>
+
+$$\begin{aligned}
+(4,2,2)&amp;\to(1/2,1/4,1/4)\\
+(2,6,6)&amp;\to(1/7,3/7,3/7)\\
+(2,1,6)&amp;\to(2/9,1/9,2/3)
+\end{aligned}$$
+
+<p>Where does the center go? Start with one piece of each type. Adding the columns gives $B(1,1,1)^T=(8,9,14)^T$. Divide by $31$ and you get a weighted average of the three new corners with weights $8,14,9$.</p>
+
+<p>For a general start $x$, the weights are $8x_1,14x_2,9x_3$. Every result lies in the smaller triangle. We can reach any point in it by dividing its three weights by $8,14,9$ respectively to get the starting amounts. A second step maps that smaller triangle inside itself. Its new corners come from the columns of $B^2$.</p>
+
+<p>Pick a starting point. How far apart do you expect the results from different starts to be after four steps?</p>
+
+<figure class="interactive" id="fig-triangle">
+  <div class="plot-host" id="triangle-plot"></div>
+  <p class="readout" id="triangle-readout" aria-live="polite"></p>
+  <div class="controls">
+    <div class="control">
+      <label for="triangle-k">Steps with $B$ <b id="triangle-k-value">0</b></label>
+      <input type="range" id="triangle-k" min="0" max="4" step="1" value="0">
+    </div>
+    <div class="button-row">
+      <button type="button" class="tap" data-start="1,0,0">Type 1</button>
+      <button type="button" class="tap" data-start="0,1,0">Type 2</button>
+      <button type="button" class="tap" data-start="0,0,1">Type 3</button>
+      <button type="button" class="tap" data-start="1,1,1">Equal</button>
+    </div>
+  </div>
+
+  <figcaption><b>The orange triangle shows all possible proportions after the chosen number of steps.</b> Drag the hollow dot or use the arrow keys to change the start. The filled dot shows the result. The cross marks the ratio $1:1:2$. By step four the triangle is barely visible beneath the cross.</figcaption>
+</figure>
+
+<p>The cross stays put because $B(1,1,2)^T=10(1,1,2)^T$. The three starts in our second attempt were the corners. Every possible result after six steps lies in the triangle they form after those steps. So the first share for every start lies between about $0.2494$ and $0.2507$.</p>
+
+<div class="box theorem" id="formula-three-kinds">
+  <p class="box-label">Formula · Proportions as a weighted average</p>
+  <p>Let $M$ be an $n\times n$ positive matrix, $x\ge0$ and $x\ne0$. Write $e_j$ for the $j$th <a href="../../chapters/081-basis-and-dimension.html#standard-basis" hreflang="ko">standard basis vector</a>. Then $Me_j$ is column $j$ and $s_j$ is its sum.</p>
+  <ul>
+    <li>$Mx=\displaystyle\sum_{j=1}^n x_jMe_j=\sum_{j=1}^n(s_jx_j)\frac{Me_j}{s_j}$<br>Divide by the total to get a weighted average of the column proportions $Me_j/s_j$ with weights $s_jx_j$. For $B$ the column sums are $8,14,9$.</li>
+    <li>After $k$ steps the possible proportions are all weighted averages of the normalized columns of $M^k$ with nonnegative weights summing to one.<br>The next set lies inside this one.</li>
+  </ul>
+</div>
+
+<div class="box key" id="key-all-starts">
+  <p class="box-label">Key idea</p>
+  <p>Follow the whole set of possible proportions. A positive matrix moves every point into the interior, where every share is positive.</p>
+</div>
+
+<p>Nested sets can still leave room for many limits. For example, the intervals $[0,1/2+1/(k+2)]$ shrink but all contain $[0,1/2]$. If the sets shrink to a single point $v$, applying $M$ to $v$ must preserve its proportions. The result would still belong to every set. So $Mv$ must be a positive multiple of $v$. Can we always find such an eigenvector? What happens to the other directions?</p>
+
+<h2 id="perron-frobenius">What positive entries guarantee</h2>
+
+<p>Recall that the <a href="../../chapters/104-spectral-radius.html#def-spectral-radius" hreflang="ko">spectral radius</a> $\rho(M)$ is the largest absolute value of an eigenvalue of $M$. For a positive matrix, the spectral radius itself is the dominant eigenvalue.</p>
 
 <div class="box theorem" id="thm-perron">
   <p class="box-label">Theorem · Perron–Frobenius theorem for positive matrices</p>
   <p>Let $M$ be an $n\times n$ ($n\ge1$) positive matrix.</p>
   <ul>
-    <li>$\rho(M)&gt;0$, and this number is itself an eigenvalue of $M$. It is a simple root of the characteristic polynomial, which means its <a href="095-eigenvalues.html#multiplicities">algebraic multiplicity</a> is one.</li>
+    <li>$\rho(M)&gt;0$, and this number is itself an eigenvalue of $M$. It is a simple root of the characteristic polynomial, which means its <a href="../../chapters/096-diagonalizability.html#def-algebraic-multiplicity" hreflang="ko">algebraic multiplicity</a> is one.</li>
     <li>There is a positive eigenvector $v$ for this eigenvalue. When its entries sum to one, it is unique.</li>
     <li>Every eigenvalue $\lambda$ other than $\rho(M)$ satisfies $|\lambda|&lt;\rho(M)$.</li>
   </ul>
@@ -260,11 +249,20 @@ f(p)&amp;=\frac14p+\frac12(1-p)\\
 
 <p>For our matrix $A$, the eigenvalue $4$ and the eigenvector $(2,3)^T$ are the Perron root and a Perron vector. There is also a negative eigenvalue, $-1$, of smaller magnitude. Entrywise positivity guarantees a positive dominant direction.</p>
 
-<p class="margin-note">Perron studied the result for positive matrices in 1907. In a 1912 paper, Frobenius investigated the broader class of nonnegative matrices, where in certain cases other eigenvalues can have the same magnitude. <a href="https://link.springer.com/article/10.1007/BF01449896">Perron's 1907 paper record</a> · <a href="https://www.e-rara.ch/zut/download/pdf/5929358#page=2">Frobenius's 1912 paper</a></p>
+<p>For $B$, the Perron root is $10$ and the Perron vector with entries summing to one is $(1/4,1/4,1/2)^T$. Both $3+i$ and $3-i$ have absolute value $\sqrt{10}$.</p>
 
-<h3 id="normalized-limit">The proportion that remains after rescaling</h3>
+<figure id="fig-disk">
+  <svg class="plot" viewBox="0 0 340 264" width="340" height="264" role="img" aria-label="The eigenvalue 10 lies on the circle of radius 10. The other two eigenvalues lie inside."><path class="axis" fill="none" d="M20 132 H322 M160 8 V256"/><circle class="line muted" fill="none" cx="160" cy="132" r="110"/><circle class="dot curve" cx="193" cy="121" r="4"/><circle class="dot curve" cx="193" cy="143" r="4"/><circle class="dot accent" cx="270" cy="132" r="5"/><text class="label" x="203" y="119" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">3 + i</text><text class="label" x="203" y="155" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">3 − i</text><text class="label accent" x="279" y="122" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">10</text><text class="tick" x="154" y="150" text-anchor="end">0</text><text class="axis-label" x="334" y="152" text-anchor="end">Re</text><text class="axis-label" x="166" y="14" text-anchor="start">Im</text></svg>
+  <figcaption><b>Only one eigenvalue lies on the circle.</b> Its radius is $\rho(B)=10$. The Perron root lies on the positive real axis.</figcaption>
+</figure>
 
-<p>Let's perform power iteration while keeping the sum of the entries fixed. Write $\mathbf{1}$ for the column vector of ones, so $\mathbf{1}^Tx$ is the sum of the entries of $x$. As before, $M$ is a positive $n\times n$ matrix. Start with a nonzero nonnegative vector $x_0\in\mathbb{R}^n$. The sum of its entries is positive. After one or more multiplications by $M$, every entry is positive, so their sum is positive as well. We can divide by the sum of the entries at the start and at each successive step to obtain</p>
+<aside class="margin-note">
+  <p>Perron studied the result for positive matrices in 1907. In a 1912 paper, Frobenius investigated the broader class of nonnegative matrices, where in certain cases other eigenvalues can have the same magnitude. <a href="https://link.springer.com/article/10.1007/BF01449896">Perron's 1907 paper record</a> · <a href="https://www.e-rara.ch/zut/download/pdf/5929358#page=2">Frobenius's 1912 paper</a></p>
+</aside>
+
+<h3 id="normalized-limit">Every start leads to the same proportions</h3>
+
+<p>Let's perform <a href="095-eigenvalues.html#power-iteration">power iteration</a> while keeping the sum of the entries fixed. Write $\mathbf{1}$ for the column vector of ones. Its <a href="085-fundamental-subspaces.html#def-transpose">transpose</a> $\mathbf{1}^T$ is a row of ones. Multiplying that row by the column $x$ gives $\mathbf{1}^Tx=x_1+\cdots+x_n$, the sum of the entries of $x$. As before, $M$ is a positive $n\times n$ matrix. Start with a nonzero nonnegative vector $x_0\in\mathbb{R}^n$. The sum of its entries is positive. After one or more multiplications by $M$, every entry is positive, so their sum is positive as well. We can divide by the sum of the entries at the start and at each successive step to obtain</p>
 
 $$q_k=\frac{M^kx_0}{\mathbf{1}^TM^kx_0},\qquad k=0,1,\ldots.$$
 
@@ -279,7 +277,24 @@ $$q_k=\frac{M^kx_0}{\mathbf{1}^TM^kx_0},\qquad k=0,1,\ldots.$$
 
 <p>All such starting points ultimately give the same proportions. There is a single direction associated with $\rho(M)$, and the contributions from the other eigenvalues decay relative to $\rho(M)^k$. To understand how much of the Perron direction the starting vector contains, we can apply the theorem to the transpose of $M$ as well.</p>
 
-<p>Let $u$ be a positive eigenvector of $M^T$. It satisfies $u^TM=\rho(M)u^T$. The row vector $u^T$ is known as a <b>left eigenvector</b>, and the eigenvector $v$ we considered earlier is a <b>right eigenvector</b>. We can divide $u$ by a positive number so that $u^Tv=1$. With this choice, $u^Tx_0$ is the coefficient of the Perron direction in $x_0$. Since $u&gt;0$, $x_0\ge0$, and $x_0\ne0$, that coefficient is positive. Let's calculate this relationship for our original matrix $A$.</p>
+<p>Let $u$ be a Perron vector of $M^T$. Since $M^T$ and $M$ have the same eigenvalues, $M^Tu=\rho(M)u$. Transposing both sides gives $u^TM=\rho(M)u^T$. Thus $u$ is a <a href="095-eigenvalues.html#left-eigenvector">left eigenvector</a> of $M$, and $v$ is a <b>right eigenvector</b> of $M$. We can divide $u$ by the positive number $u^Tv$ so that $u^Tv=1$. With this choice, $u^Tx_0$ is the coefficient of the Perron direction in $x_0$. Since $u&gt;0$, $x_0\ge0$, and $x_0\ne0$, that coefficient is positive.</p>
+
+<p>Each corner of the <a href="#fig-triangle">triangle</a> converges to $v$. Every other point is a weighted average of those corners, so the whole triangle shrinks to $v$. The same argument works for any number of columns. A nonnegative eigenvector keeps its proportions at every step, so it must be a positive multiple of $v$.</p>
+
+<p>How fast does the total change? For a nonzero nonnegative starting vector,</p>
+
+$$\rho(M)^{-k}\mathbf{1}^TM^kx_0\longrightarrow u^Tx_0&gt;0.$$
+
+<p>The total thus grows without bound when $\rho(M)&gt;1$, converges to a positive value when $\rho(M)=1$, and approaches zero when $\rho(M)&lt;1$. In all three cases, the proportions approach those of the corresponding positive eigenvector.</p>
+
+<p>Our three matrices $A,P,C$ are positive scalar multiples of each other, so they have the same normalized Perron vector. Thus even for $C$, whose total shrinks to zero, the proportions approach $(2/5,3/5)^T$.</p>
+
+<p>For $B$, $(1,2,1)B=10(1,2,1)$. Scaling to make $u^Tv=1$ gives $u=(4/5,8/5,4/5)^T$. Starting with one piece of the second type gives twice the limiting scaled total of starting with one piece of the first type.</p>
+
+<figure id="fig-totals">
+  <svg class="plot" viewBox="0 0 340 240" width="340" height="240" role="img" aria-label="The scaled total approaches 1.6 for type 2 and 0.8 for types 1 and 3."><path class="axis" fill="none" style="stroke-width:1.4" d="M44 204 H320"/><text class="tick" x="38" y="208" text-anchor="end">0</text><path class="line accent dashed" fill="none" style="stroke-width:1.4" d="M44 117.6 H320"/><text class="tick" x="38" y="121.6" text-anchor="end">0.8</text><path class="line accent dashed" fill="none" style="stroke-width:1.4" d="M44 31.2 H320"/><text class="tick" x="38" y="35.2" text-anchor="end">1.6</text><path class="line curve" fill="none" style="stroke-width:1.8" d="M44 96 L88 117.6 L132 119.8 L176 118.9 L220 118.2 L264 117.8 L308 117.7"/><circle class="dot curve" cx="44" cy="96" r="3.4"/><circle class="dot curve" cx="88" cy="117.6" r="3.4"/><circle class="dot curve" cx="132" cy="119.8" r="3.4"/><circle class="dot curve" cx="176" cy="118.9" r="3.4"/><circle class="dot curve" cx="220" cy="118.2" r="3.4"/><circle class="dot curve" cx="264" cy="117.8" r="3.4"/><circle class="dot curve" cx="308" cy="117.7" r="3.4"/><path class="line curve" fill="none" style="stroke-width:1.8" d="M44 96 L88 52.8 L132 37.7 L176 32.9 L220 31.6 L264 31.3 L308 31.2"/><circle class="dot curve" cx="44" cy="96" r="3.4"/><circle class="dot curve" cx="88" cy="52.8" r="3.4"/><circle class="dot curve" cx="132" cy="37.7" r="3.4"/><circle class="dot curve" cx="176" cy="32.9" r="3.4"/><circle class="dot curve" cx="220" cy="31.6" r="3.4"/><circle class="dot curve" cx="264" cy="31.3" r="3.4"/><circle class="dot curve" cx="308" cy="31.2" r="3.4"/><path class="line curve" fill="none" style="stroke-width:1.8" d="M44 96 L88 106.8 L132 113.3 L176 116.1 L220 117.1 L264 117.5 L308 117.6"/><circle class="dot curve" cx="44" cy="96" r="3.4"/><circle class="dot curve" cx="88" cy="106.8" r="3.4"/><circle class="dot curve" cx="132" cy="113.3" r="3.4"/><circle class="dot curve" cx="176" cy="116.1" r="3.4"/><circle class="dot curve" cx="220" cy="117.1" r="3.4"/><circle class="dot curve" cx="264" cy="117.5" r="3.4"/><circle class="dot curve" cx="308" cy="117.6" r="3.4"/><text class="tick" x="44" y="222" text-anchor="middle">0</text><text class="tick" x="88" y="222" text-anchor="middle">1</text><text class="tick" x="132" y="222" text-anchor="middle">2</text><text class="tick" x="176" y="222" text-anchor="middle">3</text><text class="tick" x="220" y="222" text-anchor="middle">4</text><text class="tick" x="264" y="222" text-anchor="middle">5</text><text class="tick" x="308" y="222" text-anchor="middle">6</text><text class="label" x="132" y="65.7" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">Type 2 start</text><text class="label" x="96" y="100.8" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">Type 3</text><text class="label" x="88" y="137.6" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">Type 1</text><text class="axis-label" x="330" y="238" text-anchor="end">Steps k</text><text class="axis-label" x="50" y="16" text-anchor="start">Total / 10ᵏ</text></svg>
+  <figcaption><b>The total depends on the start.</b> Start with one piece, multiply by $B$ $k$ times and divide the total by $10^k$.</figcaption>
+</figure>
 
 <p>Each column of $A$ sums to four, so $u=(1,1)^T$ satisfies $u^TA=4u^T$. The Perron vector with entries summing to one is $v=(2/5,3/5)^T$, and $u^Tv=1$. Express the initial vector as a linear combination of the two eigenvectors.</p>
 
@@ -288,7 +303,53 @@ x_0&amp;=(1,0)^T\\
 &amp;=v+\frac35(1,-1)^T.
 \end{aligned}$$
 
-<p>Multiplying on the left by $u^T$ removes the second direction, since $u^T(1,-1)^T=0$, and reads off the first coefficient $u^Tx_0=1$. The proof below explains why this decomposition exists for a general positive matrix and why the positive direction is unique.</p>
+<p>Multiplying on the left by $u^T$ removes the <a href="095-eigenvalues.html#fig-fade">second direction</a>, since $u^T(1,-1)^T=0$, and reads off the first coefficient $u^Tx_0=1$. The <a href="#proof-perron">proof below</a> explains why this decomposition exists for a general positive matrix and why the positive direction is unique.</p>
+
+<p>The condition on the starting vector matters. For instance, the vector $(1,-1)^T$, with a positive and a negative entry, lies in the eigenvector direction of $A$ for eigenvalue $-1$. Its coefficient in the Perron direction is zero.</p>
+
+$$A^k(1,-1)^T=(-1)^k(1,-1)^T.$$
+
+<p>At every step the sum of its entries is zero. Dividing by the sum of the entries to normalize is undefined for this starting vector.</p>
+
+<div class="box theorem" id="formula-normalized-limit">
+  <p class="box-label">Formula · Limits of proportions and totals</p>
+  <p>Let $M$ be an $n\times n$ positive matrix, $x_0\ge0$, $x_0\ne0$ and $k=0,1,\ldots$. Choose Perron vectors $v$ of $M$ and $u$ of $M^T$ with $\mathbf1^Tv=u^Tv=1$.</p>
+  <ul>
+    <li>$\mathbf1^Tx=x_1+\cdots+x_n$<br>The row of ones adds the entries.</li>
+    <li>$q_k=\dfrac{M^kx_0}{\mathbf1^TM^kx_0}$, $q_{k+1}=\dfrac{Mq_k}{\mathbf1^TMq_k}$<br>Dividing by the total at each step gives the same proportions as dividing once at the end.</li>
+    <li>$q_k\to v$, $Mv=\rho(M)v$, $\mathbf1^Tv=1$<br>Every allowed start gives the same limit.</li>
+    <li>$u^TM=\rho(M)u^T$, $u&gt;0$, $u^Tv=1$<br>The left eigenvector $u$ gives the coefficient $u^Tx_0$ along $v$.</li>
+    <li>$\rho(M)^{-k}\mathbf1^TM^kx_0\to u^Tx_0&gt;0$<br>The total grows without bound if $\rho(M)&gt;1$, approaches $u^Tx_0$ if $\rho(M)=1$ and tends to zero if $\rho(M)&lt;1$.</li>
+  </ul>
+</div>
+
+<h3 id="why">Where does the proof need positivity?</h3>
+
+<p>Choose an eigenvalue $\lambda$ with $|\lambda|=\rho(M)$ and an eigenvector $z$. Write $|z|$ for the vector obtained by taking the absolute value of each entry. For example, $|(1,-1)|=(1,1)$. In row $i$, $|(Mz)_i|=|\lambda z_i|=\rho(M)|z_i|$, so $|Mz|=\rho(M)|z|$.</p>
+
+<p>Taking absolute values first prevents cancellation. For every vector $z$ we get $M|z|\ge|Mz|$ entry by entry. Try it with $A$. Since $A(1,-1)^T=(-1,1)^T$, taking absolute values afterward gives $(1,1)^T$. Taking them first gives $A(1,1)^T=(3,5)^T$. The eigenvalue here is $-1$, whose magnitude is smaller than $4$.</p>
+
+<p>For $|\lambda|=\rho(M)$, even one strict inequality would force growth faster than $\rho(M)^k$ in some positive direction. The theorem <a href="../../chapters/104-spectral-radius.html#thm-power-decay" hreflang="ko">Condition for powers to tend to 0</a> rules this out after we rescale $M$. Step one below gives the calculation. So $M|z|=\rho(M)|z|$. Since $M&gt;0$, every entry of $M|z|$ is positive, and so is every entry of $|z|$.</p>
+
+<p>How can $|Mz|$ equal $M|z|$? Each row adds complex numbers. Think of them as arrows.</p>
+
+<figure id="fig-arrows">
+  <div class="small-multiples two">
+<div><p class="cell-title">Different directions</p>
+<svg class="plot" viewBox="0 0 300 176" width="300" height="176" role="img" aria-label="Three arrows pointing in different directions give a shorter sum."><path class="line curve" fill="none" d="M30 112 L48.1 44.4"/><path fill="var(--ink)" d="M49.7 38.6 L51.7 50.5 L42 47.9 Z"/><path class="line curve" fill="none" d="M49.7 38.6 L115.4 14.6"/><path fill="var(--ink)" d="M121.1 12.6 L112.5 21.1 L109 11.7 Z"/><path class="line curve" fill="none" d="M121.1 12.6 L181.7 47.6"/><path fill="var(--ink)" d="M186.9 50.6 L174.9 49.4 L179.9 40.8 Z"/><path class="line accent" fill="none" style="stroke-width:3" d="M30 112 L181.3 52.8"/><path fill="var(--accent)" d="M186.9 50.6 L177.6 59.6 L173.9 50.3 Z"/><rect x="30" y="142" width="228" height="10" fill="var(--ink)" fill-opacity=".3" stroke="var(--ink)"/><text class="tick" x="30" y="170" text-anchor="start">Sum of lengths</text></svg></div>
+<div><p class="cell-title">One direction</p>
+<svg class="plot" viewBox="0 0 300 176" width="300" height="176" role="img" aria-label="Three arrows pointing the same way give equality."><path class="line curve" fill="none" d="M30 112 L95.8 88.1"/><path fill="var(--ink)" d="M101.4 86 L92.8 94.5 L89.4 85.1 Z"/><path class="line curve" fill="none" d="M101.4 86 L167.2 62.1"/><path fill="var(--ink)" d="M172.8 60 L164.2 68.5 L160.8 59.1 Z"/><path class="line curve" fill="none" d="M172.8 60 L238.6 36.1"/><path fill="var(--ink)" d="M244.2 34 L235.6 42.5 L232.2 33.1 Z"/><path class="line accent" fill="none" style="stroke-width:3" d="M33.8 122.3 L242.4 46.4"/><path fill="var(--accent)" d="M248 44.4 L238.4 53.2 L235 43.8 Z"/><rect x="30" y="142" width="228" height="10" fill="var(--ink)" fill-opacity=".3" stroke="var(--ink)"/><text class="tick" x="30" y="170" text-anchor="start">Sum of lengths</text></svg></div>
+  </div>
+  <figcaption><b>Equality requires a common direction.</b> The teal arrow joins the start to the finish. The bar shows the sum of the three lengths.</figcaption>
+</figure>
+
+<p>Each row uses every entry of $z$ with a positive weight. So every entry points in the same direction. Write $\eta$ (read “eta”) for the complex number of length one in that direction. Then $z=\eta|z|$ and</p>
+
+$$\lambda z=Mz=\eta M|z|=\eta\rho(M)|z|=\rho(M)z.$$
+
+<p>Since $z\ne0$, $\lambda=\rho(M)$. Two independent eigenvectors for that eigenvalue would let us cancel their first entries and produce an eigenvector with a zero entry. That contradicts $|z|&gt;0$.</p>
+
+<p>Applying the same argument to $M^T$ gives $u&gt;0$. This makes the coefficient $u^Tx_0$ positive for every allowed start. After division by $\rho(M)^k$ the remaining component tends to zero by the same condition on matrix powers. It applies even when the matrix lacks a basis of eigenvectors.</p>
 
 <div class="box proof" id="proof-perron">
   <p class="box-label">Proof · find the positive direction and let the other contributions decay</p>
@@ -301,26 +362,26 @@ x_0&amp;=(1,0)^T\\
         <p>If at least one component inequality is strict, then $M(Mw-\rho w)&gt;0$. Multiplying by the positive matrix once more makes the positive difference contribute to every row. Set $y=Mw$ so that $y&gt;0$ and $My&gt;\rho y$. Because $(My)_i/y_i&gt;\rho$ for every $i$, the minimum of these finitely many values is some number $\mu&gt;\rho$. Thus $My\ge\mu y$.</p>
         <p>Since multiplication by $M$ preserves componentwise inequalities, repeating the multiplication gives $M^ky\ge\mu^ky$. Choose a number $r$ with $\rho&lt;r&lt;\mu$. Then</p>
         $$(M/r)^ky\ge(\mu/r)^ky.$$
-        <p>All entries on the right grow without bound. But $\rho(M/r)=\rho/r&lt;1$, so the <a href="#thm-power-decay">convergence theorem for powers</a> says that the left side must approach zero. This is a contradiction. Thus equality holds in our original inequality, $Mw=\rho w$. Since $Mw&gt;0$, we have $\rho&gt;0$ and $w&gt;0$. Dividing $w$ by the sum of its entries gives the positive eigenvector $v$.</p>
+        <p>All entries on the right grow without bound. But $\rho(M/r)=\rho/r&lt;1$, so the theorem <a href="../../chapters/104-spectral-radius.html#thm-power-decay" hreflang="ko">Condition for powers to tend to 0</a> says that the left side must approach zero. This is a contradiction. Thus equality holds in our original inequality, $Mw=\rho w$. Since $Mw&gt;0$, we have $\rho&gt;0$ and $w&gt;0$. Dividing $w$ by the sum of its entries gives the positive eigenvector $v$.</p>
       </li>
       <li>
         <p><b>Uniqueness of that multiplier and eigenvector direction.</b> The first step applies to any eigenpair $\lambda,z$ with $|\lambda|=\rho$, so $|z|&gt;0$ and $M|z|=|Mz|$. Equality therefore holds in the triangle inequality for each row of the matrix product.</p>
         $$\left|\sum_j m_{ij}z_j\right|=\sum_j m_{ij}|z_j|.$$
-        <p>When we join arrows in the complex plane, the length of the resulting arrow equals the sum of their lengths only when all nonzero arrows point the same way. All $m_{ij}$ are positive, so the entries $z_j$ all have the same direction. Consequently $z=\eta|z|$ for a single complex number $\eta$ of modulus one. This gives $Mz=\eta M|z|=\rho z$. Because $z\ne0$, we must have $\lambda=\rho$.</p>
-        <p>If there were two independent eigenvectors $v,z$ for $\rho$, the vector $z-(z_1/v_1)v$ would still be a nonzero eigenvector for the same eigenvalue, with first entry zero. This contradicts the fact we just established that every entry has positive modulus. Hence the eigenspace for $\rho$ is one-dimensional and the positive vector $v$ is unique once its entries sum to one.</p>
+        <p>When we join arrows in the complex plane, the length of the resulting arrow equals the sum of their lengths only when all nonzero arrows point the same way. All $m_{ij}$ are positive, so the entries $z_j$ all have the same direction. Consequently $z=\eta|z|$ for a single complex number $\eta$ of modulus one. Thus $\lambda z=Mz=\eta M|z|=\eta\rho|z|=\rho z$. Because $z\ne0$, we must have $\lambda=\rho$.</p>
+        <p>If there were two independent eigenvectors $v,z$ for $\rho$, the vector $z-(z_1/v_1)v$ would still be a nonzero eigenvector for the same eigenvalue, with first entry zero. This contradicts the fact we just established that every entry has positive modulus. Hence the <a href="095-eigenvalues.html#def-eigenspace">eigenspace</a> for $\rho$ is one-dimensional and the positive vector $v$ is unique once its entries sum to one.</p>
       </li>
       <li>
-        <p><b>Separate the remaining directions.</b> The transpose $M^T$ is also positive. Transposing preserves the characteristic polynomial and hence the spectral radius. We obtain a positive vector $u$ satisfying $u^TM=\rho u^T$ and scale it so that $u^Tv=1$.</p>
-        <p>Allowing complex entries, consider the subspace $W=\{y:u^Ty=0\}$. If $y\in W$, then $u^TMy=\rho u^Ty=0$, so $My$ also lies in $W$. Every vector $x$ has a unique decomposition</p>
+        <p><b>Separate the remaining directions.</b> The transpose $M^T$ is also positive. <a href="../../chapters/093-computing-determinants.html#thm-transpose" hreflang="ko">Transposing preserves the determinant</a> so $M^T$ has the same characteristic polynomial and spectral radius as $M$. We obtain a positive vector $u$ satisfying $u^TM=\rho u^T$ and scale it so that $u^Tv=1$.</p>
+        <p>Write $W=\ker u^T$ for the kernel of the row $u^T$. Allowing complex entries, we have $W=\{y:u^Ty=0\}$. Read this as “the set of all vectors $y$ such that $u^Ty$ equals zero.” If $y\in W$, then $u^TMy=\rho u^Ty=0$, so $My$ also lies in $W$. Every vector $x$ has a unique decomposition</p>
         $$x=(u^Tx)v+y,\qquad y\in W.$$
-        <p>Indeed, $y=x-(u^Tx)v$ satisfies $u^Ty=0$, and $v$ does not belong to $W$. Choose $v$ as the first basis vector, followed by a basis for $W$. The matrix of $M$ in this basis is</p>
-        $$\begin{pmatrix}\rho&amp;0\\0&amp;B\end{pmatrix}.$$
-        <p>Here $B$ represents the action on $W$. If $\rho$ were an eigenvalue of $B$, there would be an eigenvector for $\rho$ in $W$. That contradicts the fact that the eigenspace for $\rho$ is the span of $v$. Thus the factor $(t-\rho)$ in the characteristic polynomial occurs exactly once, from the first entry of the displayed matrix. The eigenvalue $\rho$ is algebraically simple. All eigenvalues of $B$ have magnitude less than $\rho$. If $n=1$, the remaining space $W$ is the zero subspace and this part of the calculation is unnecessary.</p>
+        <p>Indeed, $y=x-(u^Tx)v$ satisfies $u^Ty=0$, and $v$ does not belong to $W$. Choose $v$ as the first basis vector, followed by a basis for $W$. The matrix of $M$ in this basis is <a href="../../chapters/088-change-of-basis.html#def-similar" hreflang="ko">similar</a> to $M$ and has the form</p>
+        $$\begin{pmatrix}\rho&amp;0\\0&amp;M_1\end{pmatrix}.$$
+        <p>Here $M_1$ represents the action on $W$. If $\rho$ were an eigenvalue of $M_1$, there would be an eigenvector for $\rho$ in $W$. That contradicts the fact that the <a href="095-eigenvalues.html#def-eigenspace">eigenspace</a> for $\rho$ is the span of $v$. Thus the factor $(t-\rho)$ in the characteristic polynomial occurs exactly once, from the first entry of the displayed matrix. The eigenvalue $\rho$ is algebraically simple. All eigenvalues of $M_1$ have magnitude less than $\rho$. If $n=1$, the remaining space $W$ is the zero subspace and this part of the calculation is unnecessary.</p>
       </li>
       <li>
         <p><b>Find the direction that remains after iteration.</b> Multiplying the decomposition in step three by $M/\rho$ repeatedly gives</p>
         $$\frac{M^kx}{\rho^k}=(u^Tx)v+(M/\rho)^ky.$$
-        <p>The matrix of $M/\rho$ on $W$ is $B/\rho$, whose spectral radius is less than one. By the <a href="#thm-power-decay">convergence theorem for powers</a>, the second term approaches zero. Therefore, for every fixed vector $x$,</p>
+        <p>For $n=1$, $y=0$ already. For $n&gt;1$ the matrix of $M/\rho$ on $W$ is $M_1/\rho$, whose spectral radius is less than one. By the theorem <a href="../../chapters/104-spectral-radius.html#thm-power-decay" hreflang="ko">Condition for powers to tend to 0</a>, the second term approaches zero. Therefore, for every fixed vector $x$,</p>
         $$\rho^{-k}M^kx\longrightarrow(u^Tx)v.$$
         <p>When $x=x_0$ is a nonzero nonnegative vector, $c=u^Tx_0&gt;0$. Summing the entries gives $\rho^{-k}\mathbf{1}^TM^kx_0\to c$, since $\mathbf{1}^Tv=1$. Dividing both the numerator and denominator of the normalization formula by $\rho^k$ now yields the limit $cv/c=v$.</p>
       </li>
@@ -328,27 +389,125 @@ x_0&amp;=(1,0)^T\\
   </details>
 </div>
 
-<p>The same calculation answers our question about the overall size. For a nonzero nonnegative starting vector,</p>
+<div class="box theorem" id="formula-why">
+  <p class="box-label">Formula · Absolute values and positive matrices</p>
+  <p>Let $M$ be an $n\times n$ matrix with entry $m_{ij}$ in row $i$, column $j$. Let $z\in\mathbb C^n$. Entry $i$ of $|z|$ is $|z_i|$.</p>
+  <ul>
+    <li>If $M\ge0$, then $M|z|\ge|Mz|$ entry by entry.<br>Taking absolute values first prevents cancellation.</li>
+    <li>If every $m_{ij}&gt;0$ in a fixed row $i$ and $\left|\sum_jm_{ij}z_j\right|=\sum_jm_{ij}|z_j|$, all nonzero $z_j$ point in the same direction in the complex plane.</li>
+    <li>If $M&gt;0$, $Mz=\lambda z$, $z\ne0$ and $|\lambda|=\rho(M)$, then $\lambda=\rho(M)$ and $|z|&gt;0$.<br>Only the Perron root has this magnitude. Every entry of its eigenvector is nonzero and $M|z|=\rho(M)|z|$.</li>
+  </ul>
+</div>
 
-$$\rho(M)^{-k}\mathbf{1}^TM^kx_0\longrightarrow u^Tx_0&gt;0.$$
+<h2 id="zero-entries">Which conclusions can fail when some entries are zero?</h2>
 
-<p>The total thus grows without bound when $\rho(M)&gt;1$, converges to a positive value when $\rho(M)=1$, and approaches zero when $\rho(M)&lt;1$. In all three cases, the proportions approach those of the corresponding positive eigenvector.</p>
+<p>Let $I=I_2$ be the identity matrix of size two and $J$ the matrix that swaps two entries.</p>
 
-<p>Our three matrices $A,P,C$ are positive scalar multiples of each other, so they have the same normalized Perron vector. Thus even for $C$, whose total shrinks to zero, the proportions approach $(2/5,3/5)^T$.</p>
+$$I=\begin{pmatrix}1&amp;0\\0&amp;1\end{pmatrix},\qquad
+J=\begin{pmatrix}0&amp;1\\1&amp;0\end{pmatrix}$$
 
-<p>The condition on the starting vector matters. For instance, the vector $(1,-1)^T$, with a positive and a negative entry, lies in the eigenvector direction of $A$ for eigenvalue $-1$. Its coefficient in the Perron direction is zero.</p>
+<div class="table-wrap" id="table-broken">
+<table class="explain">
+  <thead><tr><th>Matrix</th><th>Which conclusion fails?</th><th>What happens to the proportions?</th></tr></thead>
+  <tbody>
+    <tr><td class="nowrap">$\begin{pmatrix}0&amp;1\\0&amp;0\end{pmatrix}$</td><td>The spectral radius is zero. The root $0$ occurs twice and all eigenvectors lie on the first axis.</td><td>After two steps the total is zero for every start. We cannot divide by it.</td></tr>
+    <tr><td>$I$</td><td>The root $1$ occurs twice. Every positive vector is an eigenvector.</td><td>Every start keeps its proportions.</td></tr>
+    <tr><td class="nowrap">$\begin{pmatrix}2&amp;0\\0&amp;1\end{pmatrix}$</td><td>Every eigenvector for $2$ lies on the first axis.</td><td>A positive first entry gives a limit of $(1,0)^T$. Starting at $(0,1)^T$ leaves us there.</td></tr>
+    <tr><td>$J$</td><td>The eigenvalues $1$ and $-1$ have equal magnitude.</td><td>The two shares swap places. Only equal shares stay fixed.</td></tr>
+  </tbody>
+</table>
+</div>
 
-$$A^k(1,-1)^T=(-1)^k(1,-1)^T.$$
+<p>For $J$ the unique fixed proportions are $(1/2,1/2)^T$. Yet $(1,0)^T$ and $(0,1)^T$ alternate forever. Compare these examples with the fourth panel below.</p>
 
-<p>At every step the sum of its entries is zero. Dividing by the sum of the entries to normalize is undefined for this starting vector.</p>
+<figure id="fig-zero">
+  <div class="small-multiples four">
+<div><p class="cell-title">$I$</p>
+<svg class="plot" viewBox="0 0 158 190" width="158" height="190" role="img" aria-label="All four shares stay fixed."><path class="grid" fill="none" d="M16 24 H142"/><path class="grid" fill="none" d="M16 58 H142"/><path class="grid" fill="none" d="M16 92 H142"/><path class="grid" fill="none" d="M16 126 H142"/><path class="grid" fill="none" d="M16 160 H142"/><path class="line curve" fill="none" style="stroke-width:1.6" d="M16 24 L16 58 L16 92 L16 126 L16 160"/><circle class="dot hollow" cx="16" cy="24" r="4"/><circle class="dot curve" cx="16" cy="58" r="3.2"/><circle class="dot curve" cx="16" cy="92" r="3.2"/><circle class="dot curve" cx="16" cy="126" r="3.2"/><circle class="dot curve" cx="16" cy="160" r="3.2"/><path class="line curve" fill="none" style="stroke-width:1.6" d="M47.5 24 L47.5 58 L47.5 92 L47.5 126 L47.5 160"/><circle class="dot hollow" cx="47.5" cy="24" r="4"/><circle class="dot curve" cx="47.5" cy="58" r="3.2"/><circle class="dot curve" cx="47.5" cy="92" r="3.2"/><circle class="dot curve" cx="47.5" cy="126" r="3.2"/><circle class="dot curve" cx="47.5" cy="160" r="3.2"/><path class="line curve" fill="none" style="stroke-width:1.6" d="M94.8 24 L94.8 58 L94.8 92 L94.8 126 L94.8 160"/><circle class="dot hollow" cx="94.8" cy="24" r="4"/><circle class="dot curve" cx="94.8" cy="58" r="3.2"/><circle class="dot curve" cx="94.8" cy="92" r="3.2"/><circle class="dot curve" cx="94.8" cy="126" r="3.2"/><circle class="dot curve" cx="94.8" cy="160" r="3.2"/><path class="line curve" fill="none" style="stroke-width:1.6" d="M142 24 L142 58 L142 92 L142 126 L142 160"/><circle class="dot hollow" cx="142" cy="24" r="4"/><circle class="dot curve" cx="142" cy="58" r="3.2"/><circle class="dot curve" cx="142" cy="92" r="3.2"/><circle class="dot curve" cx="142" cy="126" r="3.2"/><circle class="dot curve" cx="142" cy="160" r="3.2"/><text class="tick" x="16" y="186" text-anchor="middle">0</text><text class="tick" x="142" y="186" text-anchor="middle">1</text></svg></div>
+<div><p class="cell-title">$\left(\begin{smallmatrix}2&amp;0\\0&amp;1\end{smallmatrix}\right)$</p>
+<svg class="plot" viewBox="0 0 158 190" width="158" height="190" role="img" aria-label="Zero stays at zero. The other three shares approach one."><path class="grid" fill="none" d="M16 24 H142"/><path class="grid" fill="none" d="M16 58 H142"/><path class="grid" fill="none" d="M16 92 H142"/><path class="grid" fill="none" d="M16 126 H142"/><path class="grid" fill="none" d="M16 160 H142"/><path class="line curve" fill="none" style="stroke-width:1.6" d="M16 24 L16 58 L16 92 L16 126 L16 160"/><circle class="dot hollow" cx="16" cy="24" r="4"/><circle class="dot curve" cx="16" cy="58" r="3.2"/><circle class="dot curve" cx="16" cy="92" r="3.2"/><circle class="dot curve" cx="16" cy="126" r="3.2"/><circle class="dot curve" cx="16" cy="160" r="3.2"/><path class="line curve" fill="none" style="stroke-width:1.6" d="M47.5 24 L66.4 58 L88 92 L107.6 126 L122.1 160"/><circle class="dot hollow" cx="47.5" cy="24" r="4"/><circle class="dot curve" cx="66.4" cy="58" r="3.2"/><circle class="dot curve" cx="88" cy="92" r="3.2"/><circle class="dot curve" cx="107.6" cy="126" r="3.2"/><circle class="dot curve" cx="122.1" cy="160" r="3.2"/><path class="line curve" fill="none" style="stroke-width:1.6" d="M94.8 24 L112.9 58 L125.6 92 L133.2 126 L137.4 160"/><circle class="dot hollow" cx="94.8" cy="24" r="4"/><circle class="dot curve" cx="112.9" cy="58" r="3.2"/><circle class="dot curve" cx="125.6" cy="92" r="3.2"/><circle class="dot curve" cx="133.2" cy="126" r="3.2"/><circle class="dot curve" cx="137.4" cy="160" r="3.2"/><path class="line curve" fill="none" style="stroke-width:1.6" d="M142 24 L142 58 L142 92 L142 126 L142 160"/><circle class="dot hollow" cx="142" cy="24" r="4"/><circle class="dot curve" cx="142" cy="58" r="3.2"/><circle class="dot curve" cx="142" cy="92" r="3.2"/><circle class="dot curve" cx="142" cy="126" r="3.2"/><circle class="dot curve" cx="142" cy="160" r="3.2"/><text class="tick" x="16" y="186" text-anchor="middle">0</text><text class="tick" x="142" y="186" text-anchor="middle">1</text></svg></div>
+<div><p class="cell-title">$J$</p>
+<svg class="plot" viewBox="0 0 158 190" width="158" height="190" role="img" aria-label="The first share alternates between p and 1 minus p."><path class="grid" fill="none" d="M16 24 H142"/><path class="grid" fill="none" d="M16 58 H142"/><path class="grid" fill="none" d="M16 92 H142"/><path class="grid" fill="none" d="M16 126 H142"/><path class="grid" fill="none" d="M16 160 H142"/><path class="line curve" fill="none" style="stroke-width:1.6" d="M16 24 L142 58 L16 92 L142 126 L16 160"/><circle class="dot hollow" cx="16" cy="24" r="4"/><circle class="dot curve" cx="142" cy="58" r="3.2"/><circle class="dot curve" cx="16" cy="92" r="3.2"/><circle class="dot curve" cx="142" cy="126" r="3.2"/><circle class="dot curve" cx="16" cy="160" r="3.2"/><path class="line curve" fill="none" style="stroke-width:1.6" d="M47.5 24 L110.5 58 L47.5 92 L110.5 126 L47.5 160"/><circle class="dot hollow" cx="47.5" cy="24" r="4"/><circle class="dot curve" cx="110.5" cy="58" r="3.2"/><circle class="dot curve" cx="47.5" cy="92" r="3.2"/><circle class="dot curve" cx="110.5" cy="126" r="3.2"/><circle class="dot curve" cx="47.5" cy="160" r="3.2"/><path class="line curve" fill="none" style="stroke-width:1.6" d="M94.8 24 L63.2 58 L94.8 92 L63.2 126 L94.8 160"/><circle class="dot hollow" cx="94.8" cy="24" r="4"/><circle class="dot curve" cx="63.2" cy="58" r="3.2"/><circle class="dot curve" cx="94.8" cy="92" r="3.2"/><circle class="dot curve" cx="63.2" cy="126" r="3.2"/><circle class="dot curve" cx="94.8" cy="160" r="3.2"/><path class="line curve" fill="none" style="stroke-width:1.6" d="M142 24 L16 58 L142 92 L16 126 L142 160"/><circle class="dot hollow" cx="142" cy="24" r="4"/><circle class="dot curve" cx="16" cy="58" r="3.2"/><circle class="dot curve" cx="142" cy="92" r="3.2"/><circle class="dot curve" cx="16" cy="126" r="3.2"/><circle class="dot curve" cx="142" cy="160" r="3.2"/><text class="tick" x="16" y="186" text-anchor="middle">0</text><text class="tick" x="142" y="186" text-anchor="middle">1</text></svg></div>
+<div><p class="cell-title">$\left(\begin{smallmatrix}1&amp;1\\1&amp;0\end{smallmatrix}\right)$</p>
+<svg class="plot" viewBox="0 0 158 190" width="158" height="190" role="img" aria-label="All four shares tend to about 0.618."><path class="line accent dashed" fill="none" d="M93.9 12 V172"/><path class="grid" fill="none" d="M16 24 H142"/><path class="grid" fill="none" d="M16 58 H142"/><path class="grid" fill="none" d="M16 92 H142"/><path class="grid" fill="none" d="M16 126 H142"/><path class="grid" fill="none" d="M16 160 H142"/><path class="line curve" fill="none" style="stroke-width:1.6" d="M16 24 L142 58 L79 92 L100 126 L91.6 160"/><circle class="dot hollow" cx="16" cy="24" r="4"/><circle class="dot curve" cx="142" cy="58" r="3.2"/><circle class="dot curve" cx="79" cy="92" r="3.2"/><circle class="dot curve" cx="100" cy="126" r="3.2"/><circle class="dot curve" cx="91.6" cy="160" r="3.2"/><path class="line curve" fill="none" style="stroke-width:1.6" d="M47.5 24 L116.8 58 L86 92 L97 126 L92.7 160"/><circle class="dot hollow" cx="47.5" cy="24" r="4"/><circle class="dot curve" cx="116.8" cy="58" r="3.2"/><circle class="dot curve" cx="86" cy="92" r="3.2"/><circle class="dot curve" cx="97" cy="126" r="3.2"/><circle class="dot curve" cx="92.7" cy="160" r="3.2"/><path class="line curve" fill="none" style="stroke-width:1.6" d="M94.8 24 L93.5 58 L94 92 L93.8 126 L93.9 160"/><circle class="dot hollow" cx="94.8" cy="24" r="4"/><circle class="dot curve" cx="93.5" cy="58" r="3.2"/><circle class="dot curve" cx="94" cy="92" r="3.2"/><circle class="dot curve" cx="93.8" cy="126" r="3.2"/><circle class="dot curve" cx="93.9" cy="160" r="3.2"/><path class="line curve" fill="none" style="stroke-width:1.6" d="M142 24 L79 58 L100 92 L91.6 126 L94.8 160"/><circle class="dot hollow" cx="142" cy="24" r="4"/><circle class="dot curve" cx="79" cy="58" r="3.2"/><circle class="dot curve" cx="100" cy="92" r="3.2"/><circle class="dot curve" cx="91.6" cy="126" r="3.2"/><circle class="dot curve" cx="94.8" cy="160" r="3.2"/><text class="tick" x="16" y="186" text-anchor="middle">0</text><text class="tick" x="142" y="186" text-anchor="middle">1</text></svg></div>
+  </div>
+  <figcaption><b>Four starting points for each matrix.</b> Read the first share horizontally and the steps from top to bottom. Start at $0,1/4,5/8,1$. Only in the last panel do all four approach the same value.</figcaption>
+</figure>
 
-<h2 id="markov">When the total equals one at every step</h2>
+<p>The last matrix describes the <a href="095-eigenvalues.html#recurrence">Fibonacci recurrence</a>. Its square has positive entries.</p>
+
+$$\begin{pmatrix}1&amp;1\\1&amp;0\end{pmatrix}^2=\begin{pmatrix}2&amp;1\\1&amp;1\end{pmatrix}$$
+
+<p>A piece of the second type can produce another of that type in two steps by way of the first type. Grouping the steps in pairs gives a positive matrix. The even steps therefore approach a common set of proportions. To cover the odd steps too, we need to show that one more multiplication preserves the limiting proportions.</p>
+
+<div class="box definition" id="def-primitive">
+  <p class="box-label">Definition · primitive matrix</p>
+  <p>A nonnegative square matrix $M$ is a <b>primitive matrix</b> if $M^m&gt;0$ for some positive integer $m$.</p>
+</div>
+
+<p>For the matrix $J$ above, $J^2=I_2$, so its powers alternate between $I_2$ and $J$. There is no step count for which all entries are positive.</p>
+
+<div class="box theorem" id="thm-primitive">
+  <p class="box-label">Theorem · Limiting proportions for a primitive matrix</p>
+  <p>If $M$ is primitive, there is a positive vector $v$ with entries summing to one such that the proportions of $M^kx_0$ converge to $v$ for every $x_0\ge0$, $x_0\ne0$.</p>
+</div>
+
+<div class="box proof" id="proof-primitive">
+  <p class="box-label">Proof · Group the steps in blocks of $m$</p>
+  <details>
+    <summary>Show proof</summary>
+    <ol>
+      <li>
+        <p>Let $v$ be the positive Perron vector of $M^m$ with entries summing to one, and let $\mu=\rho(M^m)$ be its eigenvalue. Because $M^m&gt;0$, each row and each column of $M$ contains at least one positive entry. A zero row or column would stay zero in all powers. Thus $Mv&gt;0$. We also have</p>
+        $$M^m(Mv)=M(M^mv)=\mu Mv.$$
+        <p>So $Mv$ is in the Perron direction of $M^m$, and $Mv=\gamma v$ for a positive $\gamma$. It follows that $\gamma^m=\mu$. For any eigenvalue $\lambda$ of $M$, $\lambda^m$ is an eigenvalue of $M^m$, hence $|\lambda|^m\le\mu$. Therefore $\gamma=\rho(M)$.</p>
+      </li>
+      <li>
+        <p>A nonzero nonnegative starting vector $x_0$ has at least one positive entry. The corresponding column of $M$ also contains a positive entry, so $Mx_0$ is nonzero and nonnegative. Repeating this argument shows that the sum of entries of every $M^kx_0$ is positive. Normalization is therefore well defined at every step.</p>
+      </li>
+      <li>
+        <p>Now apply the <a href="#proof-perron">limit of scaled powers of a positive matrix</a> to $M^m$ to obtain $(M^m/\gamma^m)^qx_0\to cv$ for some positive $c$. Write the step number as $k=qm+r$ ($0\le r&lt;m$). Then</p>
+        $$\begin{aligned}
+        &amp;\frac{M^kx_0}{\gamma^k}\\
+        &amp;=(M/\gamma)^r(M^m/\gamma^m)^qx_0\\
+        &amp;\longrightarrow cv.
+        \end{aligned}$$
+        <p>Since $Mv=\gamma v$, each of the finitely many possible remainders $r$ gives the same limit. Dividing by the sum of the entries shows that the proportions converge to $v$ along the whole sequence.</p>
+      </li>
+    </ol>
+  </details>
+</div>
+
+<p>The general Perron–Frobenius theorem shows that for any nonnegative square matrix, the spectral radius is an eigenvalue with a nonzero nonnegative eigenvector. The existence of a positive eigenvector and convergence to that direction depend on how the transitions are connected.</p>
+
+<div class="box theorem" id="formula-zero-entries">
+  <p class="box-label">Formula · Matrices with zero entries</p>
+  <p>Let $M$ be an $n\times n$ nonnegative matrix, $x_0\ge0$ and $x_0\ne0$.</p>
+  <ul>
+    <li>$M^m&gt;0$ for some positive integer $m$ means $M$ is primitive.<br>The swap matrix $J$ fails this test since $J^2=I$.</li>
+    <li>For primitive $M$, $\dfrac{M^kx_0}{\mathbf1^TM^kx_0}\to v$, $v&gt;0$, $Mv=\rho(M)v$, $\mathbf1^Tv=1$.<br>Every start gives the same positive limiting proportions.</li>
+    <li>For every nonnegative square matrix, $Mv=\rho(M)v$ for some $v\ge0$, $v\ne0$.<br>The positions of the zeros can affect positivity and convergence.</li>
+  </ul>
+</div>
+
+<p id="answer">We can now answer the opening question. A positive matrix has a single dominant eigenvalue and a one-dimensional eigenspace for it. Every nonzero nonnegative start has a positive coefficient along the Perron vector. The other contributions fade relative to it, so the whole set of proportions shrinks to one point. The same convergence holds whenever some power is positive.</p>
+
+<h2 id="say">What we can say now</h2>
+
+<p>What do the limiting proportions tell us about probabilities and web page scores?</p>
+
+<h3 id="markov">When the total equals one at every step</h3>
 
 <p>Consider the probabilities that a person is in either of two locations. Represent them with a <b>probability vector</b>, whose entries are nonnegative and sum to one. Assume that at each step the next location is chosen according to the same rule based on the current location. Our matrix $P$ could represent this rule.</p>
 
-$$\begin{pmatrix}1/4&amp;1/2\\3/4&amp;1/2\end{pmatrix}.$$
+$$P=\begin{pmatrix}1/4&amp;1/2\\3/4&amp;1/2\end{pmatrix}.$$
 
-<p>From the first column, a person in the first location stays there with probability $1/4$ and moves to the second location with probability $3/4$. In general, $p_{ij}$ is the probability of ending up at location $i$ at the next step, starting from location $j$.</p>
+<figure id="fig-places">
+  <svg class="plot" viewBox="0 0 340 176" width="340" height="176" role="img" aria-label="From location 1 the chances of staying and moving are 1/4 and 3/4. From location 2 both are 1/2."><rect x="54" y="68" width="76" height="40" rx="8" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.6"/><text class="label" x="92" y="93" text-anchor="middle">Place 1</text><rect x="210" y="68" width="76" height="40" rx="8" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.6"/><text class="label" x="248" y="93" text-anchor="middle">Place 2</text><path class="line curve" fill="none" style="stroke-width:2.2" d="M110 68 C126 28 214 28 226 58"/><path fill="var(--ink)" d="M230 67 L221 59 L230.1 54.9 Z"/><text class="label" x="170" y="31" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">3/4</text><path class="line curve" fill="none" style="stroke-width:2.2" d="M230 108 C214 148 126 148 114 118"/><path fill="var(--ink)" d="M110 109 L119 117 L109.9 121.1 Z"/><text class="label" x="170" y="156" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">1/2</text><path class="line curve" fill="none" style="stroke-width:2.2" d="M54 78 C12 60 12 116 44 101"/><path fill="var(--ink)" d="M53 97 L45 106 L40.9 96.9 Z"/><text class="label" x="18" y="62" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">1/4</text><path class="line curve" fill="none" style="stroke-width:2.2" d="M286 78 C328 60 328 116 296 101"/><path fill="var(--ink)" d="M287 97 L299.1 96.9 L295 106 Z"/><text class="label" x="322" y="62" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">1/2</text></svg>
+  <figcaption><b>Moving between two locations.</b> The probabilities on the arrows leaving each location sum to one.</figcaption>
+</figure>
+
+<p>From the first column, a person in the first location stays there with probability $1/4$ and moves to the second location with probability $3/4$. In general, $p_{ij}$, the entry in row $i$ and column $j$ of $P$, is the probability of ending up at location $i$ at the next step, starting from location $j$.</p>
 
 <div class="box definition" id="def-stochastic">
   <p class="box-label">Definition · column-stochastic matrix</p>
@@ -371,172 +530,26 @@ $$\begin{pmatrix}1/4&amp;1/2\\3/4&amp;1/2\end{pmatrix}.$$
   </details>
 </div>
 
-<p>A column-stochastic matrix requires no further normalization. The total probability stays at one as we multiply. If every entry is positive, the <a href="#thm-perron">Perron–Frobenius theorem</a> guarantees a unique positive eigenvector $v$ whose entries sum to one, and</p>
+<p>A column-stochastic matrix requires no further normalization. The total probability stays at one as we multiply. If every entry is positive, the <a href="#thm-normalized-limit">normalized limit theorem</a> guarantees a unique positive eigenvector $v$ whose entries sum to one, and</p>
 
 $$Mv=v,\qquad M^kx_0\longrightarrow v$$
 
-<p>for every probability vector $x_0$. The first equation means that starting with these probabilities leaves them unchanged by a step. We call such a probability vector a <b>stationary distribution</b>. The second statement means that regardless of where the person started, the distribution approaches this vector. We will return to this model of states and transitions in the <a href="385-markov-chain.html">chapter on Markov chains</a>.</p>
+<p>for every probability vector $x_0$. The first equation means that starting with these probabilities leaves them unchanged by a step. We call such a probability vector a <b>stationary distribution</b>. The second statement means that regardless of where the person started, the distribution approaches this vector.</p>
 
 <p>With our $P$, even if the person starts at the first location with probability one, the probability of being there approaches $2/5$ and that of being at the second approaches $3/5$. This is the phenomenon we saw in the <a href="#fig-shares">diagram of shrinking intervals</a>.</p>
 
-<h3 id="zero-entries">When some transitions are impossible</h3>
+<p>The same holds for primitive column-stochastic matrices. In the <a href="#proof-primitive">proof for primitive matrices</a>, $\gamma=\rho(M)=1$ and the total stays one, so $c=1$. In contrast, the swap matrix $J$ has a unique stationary distribution but can keep alternating between two states. The <a href="386-stationary-distribution.html">chapter on stationary distributions</a> shows how to find one directly.</p>
 
-<p>Allowing some transition probabilities to be zero gives us more possible behaviors. Both of the following matrices are column-stochastic and contain zeros.</p>
-
-$$I_2=\begin{pmatrix}1&amp;0\\0&amp;1\end{pmatrix},
-\qquad
-J=\begin{pmatrix}0&amp;1\\1&amp;0\end{pmatrix}.$$
-
-<p>Under $I_2$, nobody changes locations. Every probability vector is a stationary distribution. Under $J$, the two locations are exchanged at each step. There is a unique stationary distribution with entries summing to one, $(1/2,1/2)^T$. Starting from $(1,0)^T$, however, gives $(0,1)^T$, then $(1,0)^T$ again, repeatedly alternating. The eigenvalues of $J$ include $1$ and $-1$, which have the same modulus. We need to consider both the conditions for uniqueness of a stationary distribution and those for the iterates to converge to it.</p>
-
-<p>The general Perron–Frobenius theorem shows that for any nonnegative square matrix, the spectral radius is an eigenvalue with a nonzero nonnegative eigenvector. The existence of a positive eigenvector and convergence to that direction depend on how the transitions are connected.</p>
-
-<p>Even with some zero transition probabilities, there may be a single step count $m$ such that every destination can be reached from every starting location in exactly $m$ steps with positive probability. A nonnegative square matrix $M$ for which $M^m&gt;0$ for some positive integer $m$ is called a <b>primitive matrix</b>.</p>
-
-<p>For the matrix $J$ above, $J^2=I_2$, so its powers alternate between $I_2$ and $J$. There is no step count for which all entries are positive.</p>
-
-<p>For a primitive matrix, grouping $m$ successive steps together and applying the theorem to $M^m$ again gives convergence of proportions to a positive vector. In particular, for a primitive column-stochastic matrix, iteration from every probability vector approaches the same stationary distribution.</p>
-
-<details>
-  <summary>Show convergence by grouping several steps together</summary>
-  <p>Let $v$ be the positive Perron vector of $M^m$ with entries summing to one, and let $\mu=\rho(M^m)$ be its eigenvalue. Because $M^m&gt;0$, each row and each column of $M$ contains at least one positive entry. A zero row or column would stay zero in all powers. Thus $Mv&gt;0$. We also have</p>
-  $$M^m(Mv)=M(M^mv)=\mu Mv.$$
-  <p>So $Mv$ is in the Perron direction of $M^m$, and $Mv=\gamma v$ for a positive $\gamma$. It follows that $\gamma^m=\mu$. For any eigenvalue $\lambda$ of $M$, $\lambda^m$ is an eigenvalue of $M^m$, hence $|\lambda|^m\le\mu$. Therefore $\gamma=\rho(M)$.</p>
-  <p>A nonzero nonnegative starting vector $x_0$ has at least one positive entry. The corresponding column of $M$ also contains a positive entry, so $Mx_0$ is nonzero and nonnegative. Repeating this argument shows that the sum of entries of every $M^kx_0$ is positive. Normalization is therefore well defined at every step.</p>
-  <p>Now apply the <a href="#proof-perron">limit of scaled powers of a positive matrix</a> to $M^m$ to obtain $(M^m/\gamma^m)^qx_0\to cv$ for some positive $c$. Write the step number as $k=qm+r$ ($0\le r&lt;m$). Then</p>
-  $$\frac{M^kx_0}{\gamma^k}
-  =(M/\gamma)^r(M^m/\gamma^m)^qx_0
-  \longrightarrow cv.$$
-  <p>Since $Mv=\gamma v$, each of the finitely many possible remainders $r$ gives the same limit. Dividing by the sum of the entries shows that the proportions converge to $v$ along the whole sequence. In the column-stochastic case $\gamma=1$, and with a probability starting vector we have $c=1$.</p>
-</details>
-
-<h2 id="neumann-series">Adding up the results of repeated multiplication</h2>
-
-<p>Consider a different interpretation of $C=A/8$. Imagine two industries, each of which requires goods produced both by itself and by the other industry in order to produce a certain quantity of its own goods. Let $d=(d_1,d_2)^T\ge0$ be the column vector of final demand for the two industries. Meeting this final demand requires intermediate goods $Cd$. Producing those intermediate goods requires still more goods, $C^2d$. Continuing in this way, the total production required by our model of the economy is</p>
-
-$$d+Cd+C^2d+C^3d+\cdots.$$
-
-<p>Since $\rho(C)=1/2$, we already know that the terms approach zero. But as we saw in the <a href="067-infinite-series.html#thm-term-test">chapter on infinite series</a>, terms approaching zero is a necessary condition for convergence, and we need more to establish that the sum exists.</p>
-
-<p>Here, just as in a <a href="049-limits.html#geometric-series">geometric series</a>, each new term is obtained by multiplying by a fixed value, in this case a matrix. Could we find a single matrix that gives the total when we multiply it by $d$?</p>
-
-<div class="box definition" id="def-neumann">
-  <p class="box-label">Definition · Neumann series</p>
-  <p>For a real or complex square matrix $M$, the following infinite series of matrices is called the <b>Neumann series</b>. The matrix $I=M^0$ is the identity matrix.</p>
-  $$I+M+M^2+M^3+\cdots.$$
-  <p>Let $S_N$ be the sum of the first $N+1$ terms. The series converges if each entry of $S_N$ converges to a finite value as $N$ tends to infinity. The matrix of those values is the sum of the series.</p>
+<div class="box theorem" id="formula-markov">
+  <p class="box-label">Formula · Column-stochastic matrices</p>
+  <p>Let $M$ be an $n\times n$ column-stochastic matrix and let $x,x_0$ be probability vectors.</p>
+  <ul>
+    <li>$\mathbf1^TM=\mathbf1^T$<br>Every column sums to one.</li>
+    <li>$Mx\ge0$, $\mathbf1^T(Mx)=\mathbf1^Tx=1$<br>The next vector is also a probability vector.</li>
+    <li>$\rho(M)=1$<br>One is an eigenvalue and every eigenvalue has magnitude at most one.</li>
+    <li>If $M$ is positive or primitive, $Mv=v$ and $M^kx_0\to v$.<br>The limit $v$ is the unique stationary distribution.</li>
+  </ul>
 </div>
-
-<p>Begin with a finite sum. Subtracting the result of multiplying $S_N=I+M+\cdots+M^N$ on the left by $M$ from the original sum cancels every middle term.</p>
-
-$$\begin{aligned}
-(I-M)S_N&amp;=S_N-MS_N\\
-&amp;=I-M^{N+1}.
-\end{aligned}$$
-
-<p>If $M^{N+1}$ approaches zero, the right side approaches $I$. This suggests a connection with the definition of the <a href="039-vectors-and-matrices.html#inverse">matrix inverse</a>.</p>
-
-<div class="box theorem" id="thm-neumann">
-  <p class="box-label">Theorem · sum of a Neumann series</p>
-  <p>For a finite square matrix $M$, the Neumann series converges if and only if $\rho(M)&lt;1$. Under this condition, $I-M$ is invertible and</p>
-  $$(I-M)^{-1}=I+M+M^2+\cdots.$$
-</div>
-
-<div class="box proof" id="proof-neumann">
-  <p class="box-label">Proof · take the limit of the finite sum identity</p>
-  <details>
-    <summary>Show proof</summary>
-    <ol>
-      <li>
-        <p><b>Necessity.</b> If the series converges, both $S_{N+1}$ and $S_N$ approach the same limit, so $M^{N+1}=S_{N+1}-S_N\to0$. The <a href="#thm-power-decay">convergence theorem for powers</a> gives $\rho(M)&lt;1$.</p>
-      </li>
-      <li>
-        <p><b>Sufficiency.</b> If $\rho(M)&lt;1$, then one is not an eigenvalue of $M$. Thus $(I-M)v=0$ has only the solution $v=0$. The square matrix $I-M$ is invertible. Multiply both sides of the finite sum identity on the left by that inverse.</p>
-        $$S_N=(I-M)^{-1}(I-M^{N+1}).$$
-        <p>Since $M^{N+1}\to0$, the right side converges to $(I-M)^{-1}$. This proves the existence and the value of the sum.</p>
-      </li>
-    </ol>
-  </details>
-</div>
-
-<p>The condition $\rho(M)&lt;1$ is essential. For $M=2I$, the inverse of $I-M=-I$ exists and equals $-I$. Yet the series $I+2I+4I+\cdots$ diverges. The spectral radius tells us when we can interpret the inverse as the sum of an infinite sequence of repeated operations.</p>
-
-<h2 id="industry">Adding up demand that ripples through industries</h2>
-
-<p>Leontief studied the direct and indirect dependence of industries by examining how the output of one industry becomes an input of another. In a 1973 lecture, he described how to apply this way of thinking to the world economy. <a href="https://www.nobelprize.org/uploads/2018/06/leontief-lecture.pdf#page=1">Leontief's 1973 lecture</a></p>
-
-<p>Let's make a small model to see how this works. Assume the outputs and inputs of two industries are measured in the same units of value at fixed prices. The columns of the following matrix $C$ specify the inputs required to produce one unit of output in each industry.</p>
-
-$$C=\begin{pmatrix}1/8&amp;1/4\\3/8&amp;1/4\end{pmatrix}.$$
-
-<p>Producing one unit in the first industry requires $1/8$ of its own product and $3/8$ of the second industry's product. Producing one unit in the second industry requires $1/4$ of each product. With these fixed input coefficients, total production $x$ requires intermediate inputs $Cx$. The output remaining for final consumers is $x-Cx$. The total production $x$ required to meet final demand $d$ must therefore satisfy</p>
-
-$$x-Cx=d,\qquad x\ge0.$$
-
-<p>Suppose final demand is $d=(1,0)^T$. We first need one unit from the first industry. We must also produce the inputs $Cd$ used in making that unit and the further inputs $C^2d$ used in making those inputs.</p>
-
-$$\begin{aligned}
-Cd&amp;=(1/8,\,3/8)^T,\\
-C^2d&amp;=(7/64,\,9/64)^T,\\
-C^3d&amp;=(25/512,\,39/512)^T.
-\end{aligned}$$
-
-<figure id="fig-rounds">
-  <svg class="plot" viewBox="0 0 340 245" width="340" height="245" role="img" aria-label="d requires one unit from industry one. Cd requires 1/8 from industry one and 3/8 from industry two. C²d requires 7/64 and 9/64, and C³d requires 25/512 and 39/512. The bars have total lengths 1, 1/2, 1/4, and 1/8.">
-    <rect x="70" y="7" width="15" height="12" fill="var(--accent)" fill-opacity=".65" stroke="var(--accent)"/>
-    <text class="label" x="91" y="18">Industry 1</text>
-    <rect x="180" y="7" width="15" height="12" fill="var(--warm)" fill-opacity=".65" stroke="var(--warm)"/>
-    <text class="label" x="201" y="18">Industry 2</text>
-    <text class="label" x="57" y="57" text-anchor="end">d</text>
-    <text class="label" x="57" y="97" text-anchor="end">Cd</text>
-    <text class="label" x="57" y="137" text-anchor="end">C²d</text>
-    <text class="label" x="57" y="177" text-anchor="end">C³d</text>
-    <rect x="70" y="42" width="230" height="20" fill="var(--accent)" fill-opacity=".65" stroke="var(--accent)"/>
-    <rect x="70" y="82" width="28.75" height="20" fill="var(--accent)" fill-opacity=".65" stroke="var(--accent)"/>
-    <rect x="98.75" y="82" width="86.25" height="20" fill="var(--warm)" fill-opacity=".65" stroke="var(--warm)"/>
-    <rect x="70" y="122" width="25.15625" height="20" fill="var(--accent)" fill-opacity=".65" stroke="var(--accent)"/>
-    <rect x="95.15625" y="122" width="32.34375" height="20" fill="var(--warm)" fill-opacity=".65" stroke="var(--warm)"/>
-    <rect x="70" y="162" width="11.23046875" height="20" fill="var(--accent)" fill-opacity=".65" stroke="var(--accent)"/>
-    <rect x="81.23046875" y="162" width="17.51953125" height="20" fill="var(--warm)" fill-opacity=".65" stroke="var(--warm)"/>
-    <text class="label" x="308" y="57">1</text>
-    <text class="label" x="193" y="97">1/2</text>
-    <text class="label" x="135.5" y="137">1/4</text>
-    <text class="label" x="106.75" y="177">1/8</text>
-    <path class="axis" d="M70 209 H300 M70 205 V214 M185 205 V214 M300 205 V214" fill="none"/>
-    <text class="tick" x="70" y="231" text-anchor="middle">0</text>
-    <text class="tick" x="185" y="231" text-anchor="middle">1/2</text>
-    <text class="tick" x="300" y="231" text-anchor="middle">1</text>
-  </svg>
-  <figcaption><b>The requirements shrink as we trace production back through more layers.</b> The teal portion of each bar shows the further output required from the first industry, and the orange portion shows the requirement from the second. The four bars are drawn to the same scale.</figcaption>
-</figure>
-
-<p>An increase in final demand for the first industry's product also increases output from the second. The need for one input creates requirements for the other inputs used to produce it. In our example, adding up the requirements from both industries gives the geometric series $1+1/2+1/4+\cdots=2$.</p>
-
-<p>Let's calculate the exact amount required from each industry. Our earlier balance equation is $(I-C)x=d$. Since $\rho(C)=1/2&lt;1$, the matrix $I-C$ is invertible, and the equation has a unique solution. Applying the <a href="#thm-neumann">Neumann series theorem</a> gives</p>
-
-$$\begin{aligned}
-x&amp;=(I-C)^{-1}d\\
-&amp;=d+Cd+C^2d+\cdots.
-\end{aligned}$$
-
-<p>Because $C\ge0$ and $d\ge0$, every term of this series is a nonnegative vector. Its sum $x$ is nonnegative as well, so it satisfies the required condition on total production.</p>
-
-<p>Calculating the inverse of the $2\times2$ matrix gives</p>
-
-$$\begin{aligned}
-I-C&amp;=\begin{pmatrix}7/8&amp;-1/4\\-3/8&amp;3/4\end{pmatrix},\\
-(I-C)^{-1}&amp;=\begin{pmatrix}4/3&amp;4/9\\2/3&amp;14/9\end{pmatrix}.
-\end{aligned}$$
-
-<p>The total production $x$ required to meet final demand $(1,0)^T$ is therefore the first column of this inverse.</p>
-
-$$x=\begin{pmatrix}4/3\\2/3\end{pmatrix}.$$
-
-<p>To check, the amount used within production is $Cx=(1/3,2/3)^T$. Subtracting these inputs from total production gives $(I-C)x=(1,0)^T=d$. The final demand called for goods from only the first industry, yet production requires $2/3$ of a unit of the second industry's goods. We also recover the combined total of two units.</p>
-
-<p>This <b>input-output model</b> assumes that both industries have fixed production techniques and uses fixed units of value. To study an actual economy, we would need to collect data on what each industry consumes and in what amounts, then determine $C$ from the data.</p>
-
-<h2 id="say">What we can say now</h2>
 
 <h3 id="pagerank">Calculating the importance of web pages by iteration</h3>
 
@@ -575,7 +588,7 @@ $$x=\begin{pmatrix}4/3\\2/3\end{pmatrix}.$$
 
 $$L=\begin{pmatrix}0&amp;0&amp;1/2\\1&amp;0&amp;1/2\\0&amp;1&amp;0\end{pmatrix}.$$
 
-<p>On another web, two pages might link only to each other, with no way out. A visitor who follows links there will keep alternating between them, like our earlier <a href="#zero-entries">matrix $J$ containing zeros</a>. Depending on the link structure, the effect of the starting page can persist.</p>
+<p>On another web, two pages might link only to each other, with no way out. A visitor who follows links there will keep alternating between them, like our earlier <a href="#zero-entries">swap matrix $J$</a>. Depending on the link structure, the effect of the starting page can persist.</p>
 
 <p>Let's add one more way to move. On a web of $n$ pages, let the visitor follow a uniformly chosen outgoing link with probability $\alpha$ and jump to a uniformly chosen page among all $n$ pages with probability $1-\alpha$, where $0&lt;\alpha&lt;1$. For a page that has no outgoing links, fill its column of $L$ with a uniform distribution. The transition matrix of this model is</p>
 
@@ -586,6 +599,11 @@ $$G=\alpha L+(1-\alpha)\frac{\mathbf{1}\mathbf{1}^T}{n}.$$
 <p>For our three-page example, take $\alpha=1/2$. Since $n=3$, we multiply the probabilities coming from links by one half and add $1/6$ in every entry.</p>
 
 $$G=\frac1{12}\begin{pmatrix}2&amp;2&amp;5\\8&amp;2&amp;5\\2&amp;8&amp;2\end{pmatrix}.$$
+
+<figure id="fig-mix">
+  <svg class="plot" viewBox="0 0 340 132" width="340" height="132" role="img" aria-label="In units of one twelfth, adding 2 to every entry of half the link matrix makes all five zeros positive."><rect x="6" y="8" width="28" height="28" fill="var(--warm)" fill-opacity=".4" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="20" y="27" text-anchor="middle">0</text><rect x="35" y="8" width="28" height="28" fill="var(--warm)" fill-opacity=".4" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="49" y="27" text-anchor="middle">0</text><rect x="64" y="8" width="28" height="28" fill="var(--ink)" fill-opacity="0.14" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="78" y="27" text-anchor="middle">3</text><rect x="6" y="37" width="28" height="28" fill="var(--ink)" fill-opacity="0.27" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="20" y="56" text-anchor="middle">6</text><rect x="35" y="37" width="28" height="28" fill="var(--warm)" fill-opacity=".4" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="49" y="56" text-anchor="middle">0</text><rect x="64" y="37" width="28" height="28" fill="var(--ink)" fill-opacity="0.14" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="78" y="56" text-anchor="middle">3</text><rect x="6" y="66" width="28" height="28" fill="var(--warm)" fill-opacity=".4" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="20" y="85" text-anchor="middle">0</text><rect x="35" y="66" width="28" height="28" fill="var(--ink)" fill-opacity="0.27" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="49" y="85" text-anchor="middle">6</text><rect x="64" y="66" width="28" height="28" fill="var(--warm)" fill-opacity=".4" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="78" y="85" text-anchor="middle">0</text><text class="label" x="49" y="120" text-anchor="middle">αL</text><rect x="126" y="8" width="28" height="28" fill="var(--ink)" fill-opacity="0.09" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="140" y="27" text-anchor="middle">2</text><rect x="155" y="8" width="28" height="28" fill="var(--ink)" fill-opacity="0.09" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="169" y="27" text-anchor="middle">2</text><rect x="184" y="8" width="28" height="28" fill="var(--ink)" fill-opacity="0.09" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="198" y="27" text-anchor="middle">2</text><rect x="126" y="37" width="28" height="28" fill="var(--ink)" fill-opacity="0.09" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="140" y="56" text-anchor="middle">2</text><rect x="155" y="37" width="28" height="28" fill="var(--ink)" fill-opacity="0.09" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="169" y="56" text-anchor="middle">2</text><rect x="184" y="37" width="28" height="28" fill="var(--ink)" fill-opacity="0.09" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="198" y="56" text-anchor="middle">2</text><rect x="126" y="66" width="28" height="28" fill="var(--ink)" fill-opacity="0.09" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="140" y="85" text-anchor="middle">2</text><rect x="155" y="66" width="28" height="28" fill="var(--ink)" fill-opacity="0.09" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="169" y="85" text-anchor="middle">2</text><rect x="184" y="66" width="28" height="28" fill="var(--ink)" fill-opacity="0.09" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="198" y="85" text-anchor="middle">2</text><text class="label" x="169" y="120" text-anchor="middle">Jump</text><rect x="246" y="8" width="28" height="28" fill="var(--ink)" fill-opacity="0.09" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="260" y="27" text-anchor="middle">2</text><rect x="275" y="8" width="28" height="28" fill="var(--ink)" fill-opacity="0.09" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="289" y="27" text-anchor="middle">2</text><rect x="304" y="8" width="28" height="28" fill="var(--ink)" fill-opacity="0.22" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="318" y="27" text-anchor="middle">5</text><rect x="246" y="37" width="28" height="28" fill="var(--ink)" fill-opacity="0.36" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="260" y="56" text-anchor="middle">8</text><rect x="275" y="37" width="28" height="28" fill="var(--ink)" fill-opacity="0.09" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="289" y="56" text-anchor="middle">2</text><rect x="304" y="37" width="28" height="28" fill="var(--ink)" fill-opacity="0.22" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="318" y="56" text-anchor="middle">5</text><rect x="246" y="66" width="28" height="28" fill="var(--ink)" fill-opacity="0.09" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="260" y="85" text-anchor="middle">2</text><rect x="275" y="66" width="28" height="28" fill="var(--ink)" fill-opacity="0.36" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="289" y="85" text-anchor="middle">8</text><rect x="304" y="66" width="28" height="28" fill="var(--ink)" fill-opacity="0.09" stroke="var(--ink)" stroke-opacity=".5"/><text class="label" x="318" y="85" text-anchor="middle">2</text><text class="label" x="289" y="120" text-anchor="middle">G</text><text class="label" x="110" y="56" text-anchor="middle">+</text><text class="label" x="230" y="56" text-anchor="middle">=</text></svg>
+  <figcaption><b>Every entry becomes positive.</b> From left to right, we see half of $L$, the contribution from uniform jumps, and their sum $G$. Each unit is $1/12$. Orange cells mark zeros.</figcaption>
+</figure>
 
 <p>Start with equal weights $p_0=(1/3,1/3,1/3)^T$. One step gives $Gp_0=(1/4,5/12,1/3)^T$. Repeating this multiplication is power iteration on a probability vector.</p>
 
@@ -607,9 +625,19 @@ p_A&amp;=\frac16+\frac14\left(\frac16+\frac34p_A\right)\\
 
 <p>We obtain $p_A=10/39$, $p_B=15/39$, and $p_C=14/39$, whose sum is one. By this PageRank score, B ranks highest, followed by C and then A. The normalized scores for the given transition rule are independent of the starting page. Other link structures can give equal scores to some pages.</p>
 
+<div class="box theorem" id="formula-pagerank">
+  <p class="box-label">Formula · PageRank</p>
+  <p>For $n$ pages let $L$ be the column-stochastic link matrix and $0&lt;\alpha&lt;1$.</p>
+  <ul>
+    <li>$G=\alpha L+(1-\alpha)\dfrac{\mathbf1\mathbf1^T}{n}$<br>Use the link rule with probability $\alpha$ and choose a page uniformly with probability $1-\alpha$.</li>
+    <li>$g_{ij}\ge(1-\alpha)/n$, $\sum_i g_{ij}=1$<br>Every entry of $G$ is positive and every column sums to one.</li>
+    <li>$Gp=p$, $\mathbf1^Tp=1$<br>PageRank $p$ is the unique stationary distribution of $G$.</li>
+  </ul>
+</div>
+
 <h3 id="pagerank-series">Summing paths that follow several links</h3>
 
-<p>We can also describe these scores using the series we have just learned. Since the entries of $p$ sum to one, $Gp=p$ becomes</p>
+<p>We can also describe these scores using the series from the previous chapter. Since the entries of $p$ sum to one, $Gp=p$ becomes</p>
 
 $$p=\alpha Lp+(1-\alpha)\frac{\mathbf{1}}n$$
 
@@ -617,7 +645,7 @@ $$p=\alpha Lp+(1-\alpha)\frac{\mathbf{1}}n$$
 
 $$(I-\alpha L)p=(1-\alpha)\frac{\mathbf{1}}n.$$
 
-<p>Recall the <a href="#proof-markov">spectral radius of a column-stochastic matrix</a>. Here $\rho(L)=1$, so $\rho(\alpha L)=\alpha&lt;1$. The inverse therefore has the <a href="#thm-neumann">Neumann series</a> representation</p>
+<p>Recall the <a href="#proof-markov">spectral radius of a column-stochastic matrix</a>. Here $\rho(L)=1$, so $\rho(\alpha L)=\alpha&lt;1$. The inverse therefore has the <a href="../../chapters/104-spectral-radius.html#thm-neumann" hreflang="ko">Neumann series</a> representation</p>
 
 $$\begin{aligned}
 p&amp;=(1-\alpha)(I-\alpha L)^{-1}\frac{\mathbf{1}}n\\
@@ -627,83 +655,198 @@ p&amp;=(1-\alpha)(I-\alpha L)^{-1}\frac{\mathbf{1}}n\\
 
 <p>The term $L^k\mathbf{1}/n$ is the distribution obtained by starting uniformly and performing $k$ moves according to $L$. An $L$ move follows a uniformly chosen outgoing link when one exists and chooses uniformly from all pages when the current page has no outgoing links.</p>
 
-<p>The additional uniform jump with probability $1-\alpha$ from any page in the full $G$ rule supplies the initial distribution $\mathbf{1}/n$ in each term. The weight $(1-\alpha)\alpha^k$ corresponds to having chosen the $L$ rule for the $k$ steps since the most recent additional uniform jump. These weights sum to one. This has the same structure as the sum of direct and indirect production requirements among industries. The score of a web page reflects both direct links and the influence that travels along paths of several links.</p>
+<p>The additional uniform jump with probability $1-\alpha$ from any page in the full $G$ rule supplies the initial distribution $\mathbf{1}/n$ in each term. The weight $(1-\alpha)\alpha^k$ corresponds to having chosen the $L$ rule for the $k$ steps since the most recent additional uniform jump. These weights sum to one. The score of a web page reflects both direct links and the influence that travels along paths of several links.</p>
+
+<figure id="fig-path-sum">
+  <svg class="plot" viewBox="0 0 340 196" width="340" height="196" role="img" aria-label="PageRank scores of 10/39, 15/39 and 14/39 split by the number of links followed."><text class="label" x="14" y="34" text-anchor="middle">A</text><rect x="34" y="14" width="110" height="28" fill="var(--ink)" fill-opacity="0.15" stroke="var(--bg)" stroke-width="1.5"/><rect x="144" y="14" width="27.5" height="28" fill="var(--ink)" fill-opacity="0.38" stroke="var(--bg)" stroke-width="1.5"/><rect x="171.5" y="14" width="13.8" height="28" fill="var(--ink)" fill-opacity="0.62" stroke="var(--bg)" stroke-width="1.5"/><rect x="185.2" y="14" width="18" height="28" fill="var(--ink)" fill-opacity="0.88" stroke="var(--bg)" stroke-width="1.5"/><text class="label" x="209.2" y="33" text-anchor="start">10/39</text><text class="label" x="14" y="78" text-anchor="middle">B</text><rect x="34" y="58" width="110" height="28" fill="var(--ink)" fill-opacity="0.15" stroke="var(--bg)" stroke-width="1.5"/><rect x="144" y="58" width="82.5" height="28" fill="var(--ink)" fill-opacity="0.38" stroke="var(--bg)" stroke-width="1.5"/><rect x="226.5" y="58" width="27.5" height="28" fill="var(--ink)" fill-opacity="0.62" stroke="var(--bg)" stroke-width="1.5"/><rect x="254" y="58" width="33.8" height="28" fill="var(--ink)" fill-opacity="0.88" stroke="var(--bg)" stroke-width="1.5"/><text class="label" x="293.8" y="77" text-anchor="start">15/39</text><text class="label" x="14" y="122" text-anchor="middle">C</text><rect x="34" y="102" width="110" height="28" fill="var(--ink)" fill-opacity="0.15" stroke="var(--bg)" stroke-width="1.5"/><rect x="144" y="102" width="55" height="28" fill="var(--ink)" fill-opacity="0.38" stroke="var(--bg)" stroke-width="1.5"/><rect x="199" y="102" width="41.2" height="28" fill="var(--ink)" fill-opacity="0.62" stroke="var(--bg)" stroke-width="1.5"/><rect x="240.2" y="102" width="30.7" height="28" fill="var(--ink)" fill-opacity="0.88" stroke="var(--bg)" stroke-width="1.5"/><text class="label" x="276.9" y="121" text-anchor="start">14/39</text><rect x="34" y="162" width="14" height="14" fill="var(--ink)" fill-opacity="0.15" stroke="var(--ink)" stroke-width=".8"/><text class="tick" x="53" y="174" text-anchor="start">0</text><rect x="102" y="162" width="14" height="14" fill="var(--ink)" fill-opacity="0.38" stroke="var(--ink)" stroke-width=".8"/><text class="tick" x="121" y="174" text-anchor="start">1</text><rect x="170" y="162" width="14" height="14" fill="var(--ink)" fill-opacity="0.62" stroke="var(--ink)" stroke-width=".8"/><text class="tick" x="189" y="174" text-anchor="start">2</text><rect x="238" y="162" width="14" height="14" fill="var(--ink)" fill-opacity="0.88" stroke="var(--ink)" stroke-width=".8"/><text class="tick" x="257" y="174" text-anchor="start">3+</text></svg>
+  <figcaption><b>How paths contribute to each score.</b> With $\alpha=1/2$, the contribution from zero links is the same for all three pages. Paths of one or more links determine the ranking.</figcaption>
+</figure>
+
+<p>The <a href="../../chapters/104-spectral-radius.html#industry" hreflang="ko">two-industry model</a> uses the same idea to add production requirements over successive rounds, $x=d+Cd+C^2d+\cdots$.</p>
+
+<div class="box theorem" id="formula-pagerank-series">
+  <p class="box-label">Formula · The PageRank series</p>
+  <p>Use $n$, $L$, $\alpha$ and $p$ from the PageRank formula.</p>
+  <ul>
+    <li>$(I-\alpha L)p=(1-\alpha)\dfrac{\mathbf1}{n}$<br>Use $\mathbf1^Tp=1$ to rearrange $Gp=p$.</li>
+    <li>$p=(1-\alpha)\displaystyle\sum_{k=0}^\infty\alpha^kL^k\frac{\mathbf1}{n}$<br>Since $\rho(\alpha L)=\alpha&lt;1$, the Neumann series converges. The distribution $L^k\mathbf1/n$ after $k$ steps under $L$ has weight $(1-\alpha)\alpha^k$.</li>
+  </ul>
+</div>
 
 <h2 id="uses">Where this language is used</h2>
 
-<div class="box uses">
+<div class="box uses" id="box-uses">
   <p class="box-label">Fields that use this language</p>
   <ul>
-    <li><b>Population models.</b> Leslie represented the evolution of populations with a matrix containing age-specific fertility and survival coefficients. When these coefficients remain fixed, the matrix is primitive, and the initial population is nonzero, the ratio of the total population at one step to the total at the previous step approaches the spectral radius $\rho$. The Perron vector normalized to sum to one describes the limiting proportions in each age group. <a href="https://www.math.utah.edu/~keener/classes/math5110/papers/leslie.pdf#page=13">Leslie's 1945 paper</a></li>
-    <li><b>Industry and the environment.</b> After using an <a href="#industry">input-output model</a> to calculate the direct and indirect production $x$ needed to meet final demand, we can take its dot product with the energy requirements per unit of output in each industry. This models the energy needed to meet that demand.</li>
+    <li><b>Population models.</b> Leslie represented the evolution of populations with a matrix containing age-specific fertility and survival coefficients. When these coefficients remain fixed, the matrix is primitive, and the initial population is nonnegative and nonzero, the ratio of the total population at one step to the total at the previous step approaches the spectral radius $\rho$. The Perron vector normalized to sum to one describes the limiting proportions in each age group. <a href="https://www.math.utah.edu/~keener/classes/math5110/papers/leslie.pdf#page=13">Leslie's 1945 paper</a></li>
     <li><b>Influence in networks.</b> As in <a href="#pagerank">PageRank</a>, we can pass scores through connections and find the scores that stay the same from one step to the next. The <a href="927-network-analysis.html">chapter on network analysis</a> explores further ways to express the importance of vertices in networks.</li>
-    <li><b>Numerical computation.</b> We can approach the solution of a system by repeating an operation of the form $x_{k+1}=Mx_k+b$. If $\rho(M)&lt;1$, the solution $x_*=(I-M)^{-1}b$ exists and the error $e_k=x_k-x_*$ satisfies $e_k=M^ke_0\to0$. This property is used to determine convergence in <a href="239-iterative-methods.html">iterative methods</a>.</li>
   </ul>
 </div>
 
 <h2 id="open">Questions that remain</h2>
 
 <ul>
-  <li>Which basis lets us describe the first few steps in the evolution of a matrix such as $H$ exactly? In the <a href="107-jordan-form.html">chapter on Jordan normal form</a>, we find a structure for matrices that have too few independent eigenvectors.</li>
-  <li>Given transition probabilities with zero entries, which paths allow us to reach all the other locations? In the <a href="385-markov-chain.html">chapter on Markov chains</a>, we investigate how paths and periodic behavior affect uniqueness of the stationary distribution and convergence.</li>
-  <li>When repeatedly solving a very large system of equations, how can we choose an iteration matrix $M$ with a small $\rho(M)$? We take up this question in <a href="239-iterative-methods.html">iterative methods</a>.</li>
+  <li>Given transition probabilities with zero entries, which paths allow us to reach all the other locations? The <a href="385-markov-chain.html">chapter on Markov chains</a> explores how paths and return times affect convergence. The <a href="386-stationary-distribution.html">chapter on stationary distributions</a> examines uniqueness.</li>
 </ul>
 
 <h2 id="recap">Looking back</h2>
 
-<div class="box recap">
+<div class="box recap" id="box-recap">
   <p class="box-label">What to take from this chapter</p>
   <ul>
-    <li>The spectral radius $\rho(M)$ is the maximum of the absolute values of the eigenvalues. The necessary and sufficient condition for $M^k\to0$ is $\rho(M)&lt;1$.</li>
-    <li>For a positive matrix, $\rho$ is itself a positive simple eigenvalue of strictly greater magnitude than all the other eigenvalues. Iteration from a nonzero nonnegative starting vector, normalized by the sum of its entries, approaches the positive Perron vector.</li>
-    <li>The Neumann series converges to $(I-M)^{-1}$ when $\rho(M)&lt;1$. Summing the results of repeated multiplications lets us express indirect industrial inputs or the effects transmitted along paths of web links.</li>
+    <li>For $M&gt;0$, $\rho(M)$ is a simple positive eigenvalue. Every other eigenvalue has smaller magnitude.</li>
+    <li>From every nonzero nonnegative start, the proportions converge to the Perron vector with entries summing to one.</li>
+    <li>For the same starts, the total grows without bound if $\rho(M)&gt;1$, tends to a positive number if $\rho(M)=1$ and tends to zero if $\rho(M)&lt;1$.</li>
+    <li>Some zero entries can prevent convergence. A positive power still guarantees convergence of proportions to a positive vector.</li>
+    <li>PageRank is the stationary distribution for a mixture of link steps and uniform jumps. Its series counts paths of all lengths.</li>
   </ul>
 </div>
 
 <h3 id="questions">Check your understanding</h3>
 
-<div class="box try" id="question-decay">
-  <p class="box-label">1. The size of one step and the long-run limit</p>
-  <p>Find the spectral radius of $T=\begin{pmatrix}3/4&amp;4\\0&amp;-1/2\end{pmatrix}$. Starting from $(0,1)^T$ gives a first entry of 4 after one step. Will repeated multiplication by $T$ send every starting vector to zero?</p>
-  <details>
-    <summary>Show answer</summary>
-    <p>The eigenvalues of a triangular matrix are its diagonal entries, $3/4,-1/2$. Their largest absolute value is $3/4$. Since $\rho(T)&lt;1$, the <a href="#thm-power-decay">theorem</a> implies that every starting vector approaches zero. Individual entries can grow initially even when the long-run behavior is decay to zero.</p>
-  </details>
-</div>
+<ol>
+  <li id="question-positive">
+    <p>Find the eigenvalues of $K=\begin{pmatrix}1&amp;2\\2&amp;1\end{pmatrix}$ by multiplying it by $(1,1)^T$ and $(1,-1)^T$. Starting from $(1,0)^T$ and repeatedly multiplying by $K$ or $K/6$, what happens to the total and to the proportion of the first entry?</p>
+    <details>
+      <summary>Show answer</summary>
+      <p>The two eigenvalues are $3,-1$, respectively. The positive eigenvector points in the direction $(1,1)^T$ and becomes $(1/2,1/2)^T$ when its entries sum to one. The eigenvalues of $K/6$ are $1/2,-1/6$, with the same eigenvector directions.</p>
+      <p>From the column sums, $K$ multiplies the total by three at each step, while $K/6$ halves it each time, so the latter total tends to zero. Both matrices are positive, and the starting vector is nonzero and nonnegative. Thus by the <a href="#thm-normalized-limit">theorem</a>, the first proportion approaches $1/2$ in both cases.</p>
+    </details>
+  </li>
 
-<div class="box try" id="question-positive">
-  <p class="box-label">2. Read the total and the proportion separately</p>
-  <p>Find the eigenvalues of $K=\begin{pmatrix}1&amp;2\\2&amp;1\end{pmatrix}$ by multiplying it by $(1,1)^T$ and $(1,-1)^T$. Starting from $(1,0)^T$ and repeatedly multiplying by $K$ or $K/6$, what happens to the total and to the proportion of the first entry?</p>
-  <details>
-    <summary>Show answer</summary>
-    <p>The two eigenvalues are $3,-1$, respectively. The positive eigenvector points in the direction $(1,1)^T$ and becomes $(1/2,1/2)^T$ when its entries sum to one. The eigenvalues of $K/6$ are $1/2,-1/6$, with the same eigenvector directions.</p>
-    <p>From the column sums, $K$ multiplies the total by three at each step, while $K/6$ halves it each time, so the latter total tends to zero. Both matrices are positive, and the starting vector is nonzero and nonnegative. Thus by the <a href="#thm-normalized-limit">theorem</a>, the first proportion approaches $1/2$ in both cases.</p>
-  </details>
-</div>
+  <li id="question-cancel">
+    <p>An eigenvector $z$ of a positive matrix $M$ has both positive and negative real entries and no imaginary parts. Why must its eigenvalue have magnitude less than $\rho(M)$? First compare $K|z|$ and $|Kz|$ for the preceding matrix and $z=(1,-1)^T$.</p>
+    <details>
+      <summary>Show answer</summary>
+      <p>$K|z|=(3,3)^T$ and $|Kz|=(1,1)^T$. In every row of $M$, both signs occur among the terms of the sum. Cancellation gives $M|z|&gt;|Mz|$. For an eigenvalue of magnitude $\rho(M)$, the <a href="#why">equality argument</a> would give equality in every row. So the magnitude must be smaller.</p>
+    </details>
+  </li>
 
-<div class="box try" id="question-industry">
-  <p class="box-label">3. Final demand in the other industry</p>
-  <p>In the <a href="#industry">two-industry example</a>, suppose one unit of final demand is created for the second industry's product only. Find the total output required from both industries. Check that subtracting the goods used within production really leaves the given final demand.</p>
-  <details>
-    <summary>Show answer</summary>
-    <p>Since $d=(0,1)^T$, the product $(I-C)^{-1}d$ is the second column of the inverse we found.</p>
-    $$x=\begin{pmatrix}4/9\\14/9\end{pmatrix}.$$
-    <p>Direct multiplication gives $Cx=(4/9,5/9)^T$. Thus $x-Cx=(0,1)^T$. The original demand was for the second industry's product, and the first industry must produce intermediate goods as a result.</p>
-  </details>
-</div>
+  <li id="question-ranking">
+    <p>Suppose three pages are joined by a cycle of links A→B→C→A, with one outgoing link per page. If we start at A and always follow the link, will the distribution approach a stationary distribution? Now suppose that we follow the link with probability $0&lt;\alpha&lt;1$ and choose uniformly from the three pages otherwise. What are the normalized PageRank scores?</p>
+    <details>
+      <summary>Show answer</summary>
+      <p>With links alone, the probability vectors that assign probability one to A, B, and C, respectively, repeat in that order. The sequence has no limit.</p>
+      <p>With the uniform jump probability added, every matrix entry is at least $(1-\alpha)/3&gt;0$, and every column sums to one. Thus the stationary distribution is unique and attracts all starting probability vectors. Each row also sums to one in this example, so multiplying $(1/3,1/3,1/3)^T$ leaves it unchanged. This vector supplies the unique PageRank scores, all equal.</p>
+    </details>
+  </li>
 
-<div class="box try" id="question-ranking">
-  <p class="box-label">4. A small web whose links form a cycle</p>
-  <p>Suppose three pages are joined by a cycle of links A→B→C→A, with one outgoing link per page. If we start at A and always follow the link, will the distribution approach a stationary distribution? Now suppose that we follow the link with probability $0&lt;\alpha&lt;1$ and choose uniformly from the three pages otherwise. What are the normalized PageRank scores?</p>
-  <details>
-    <summary>Show answer</summary>
-    <p>With links alone, the probability vectors that assign probability one to A, B, and C, respectively, repeat in that order. The sequence has no limit.</p>
-    <p>With the uniform jump probability added, every matrix entry is at least $(1-\alpha)/3&gt;0$, and every column sums to one. Thus the stationary distribution is unique and attracts all starting probability vectors. Each row also sums to one in this example, so multiplying $(1/3,1/3,1/3)^T$ leaves it unchanged. This vector supplies the unique PageRank scores, all equal.</p>
-  </details>
-</div>
+  <li id="question-one-way">
+    <p>Does convergence to the same proportions from every nonzero nonnegative start imply that the matrix is primitive? Try $N=\begin{pmatrix}1&amp;1\\0&amp;1/2\end{pmatrix}$. Start with $(1-s,s)^T$ for $0\le s\le1$. After $k$ steps the second entry is $s/2^k$.</p>
+    <details>
+      <summary>Show answer</summary>
+      <p>No. Every power has a zero in the lower left, yet the proportions always approach $(1,0)^T$. The first entry never decreases. For $s&lt;1$ it starts positive, and for $s=1$ it reaches one after a single step. The second entry tends to zero.</p>
+      <p>Positivity suffices for convergence to common proportions. Here we get convergence even with a <a href="#zero-entries">zero entry</a>, and the limit itself has a zero.</p>
+    </details>
+  </li>
+
+</ol>
 <!-- BODY:END -->
 
 </article>
 </main>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var B = [[4, 2, 2], [2, 6, 1], [2, 6, 6]];
+  function times(x) { return B.map(function (row) { return row[0] * x[0] + row[1] * x[1] + row[2] * x[2]; }); }
+  function share(x) { var s = x[0] + x[1] + x[2]; return x.map(function (a) { return a / s; }); }
+
+  /* Track the first share from three starts. */
+  Plot.create(document.getElementById('tries-plot'), {
+    x: [0, 6], y: [0, 1], xTicks: [0, 1, 2, 3, 4, 5, 6], yTicks: [0, 0.25, 0.5, 0.75, 1],
+    xLabel: 'Steps', yLabel: 'First share', maxWidth: 460, aspect: 0.72,
+    label: 'The first shares start at 1, 0 and 0. From step three onward all lie between 0.23 and 0.27.'
+  }, function (fig) {
+    fig.line([0, 0.25], [6, 0.25], { cls: 'accent dashed' });
+    [[1, 0, 0], [0, 1, 0], [0, 0, 1]].forEach(function (x) {
+      var prev = null, k, q;
+      for (k = 0; k <= 6; k++) {
+        q = [k, share(x)[0]];
+        if (prev) fig.line(prev, q, { cls: 'curve' });
+        fig.point(q, { cls: 'curve', r: 3.6 });
+        prev = q; x = times(x);
+      }
+    });
+    fig.text([1, 0.5], 'Type 1 start', { dx: 10, dy: -6 });
+    fig.text([1, 0.2222], 'Type 3', { dx: -8, dy: -12, anchor: 'end' });
+    fig.text([1, 0.1429], 'Type 2', { dx: 8, dy: 16 });
+  });
+
+  /* Plot three shares as a point in a triangle. */
+  var NS = 'http://www.w3.org/2000/svg', V = [[34, 292], [306, 292], [170, 56.4]];
+  var HALO = 'paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round';
+  var slider = document.getElementById('triangle-k'), out = document.getElementById('triangle-k-value'), readout = document.getElementById('triangle-readout');
+  var buttons = document.querySelectorAll('#fig-triangle [data-start]');
+  var start = [1, 0, 0], grab = false;
+  function el(tag, attrs, parent, text) {
+    var node = document.createElementNS(NS, tag);
+    Object.keys(attrs).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    if (text !== undefined) node.textContent = text;
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+  function at(q) { return [0, 1].map(function (i) { return q[0] * V[0][i] + q[1] * V[1][i] + q[2] * V[2][i]; }); }
+  function pt(q) { var c = at(q); return c[0].toFixed(1) + ' ' + c[1].toFixed(1); }
+  var svg = el('svg', { 'class': 'plot', viewBox: '0 0 340 322', width: 340, height: 322, role: 'group' }, document.getElementById('triangle-plot'));
+  var layer = el('g', {}, svg);
+  [['Type 1', 34, 314, 'middle'], ['Type 2', 306, 314, 'middle'], ['Type 3', 170, 42, 'middle']].forEach(function (t) {
+    el('text', { x: t[1], y: t[2], 'class': 'label', 'text-anchor': t[3] }, svg, t[0]);
+  });
+  var handle = el('g', { 'class': 'handle', tabindex: 0, role: 'slider', 'aria-label': 'Starting shares. Use the arrow keys to move.', 'aria-valuemin': '0', 'aria-valuemax': '100' }, svg);
+  el('circle', { 'class': 'hit', r: 22 }, handle);
+  el('circle', { 'class': 'ring', r: 8, fill: 'var(--paper)', stroke: 'var(--ink)', 'stroke-width': 1.8 }, handle);
+  var top = el('g', { style: 'pointer-events:none' }, svg);
+
+  function draw() {
+    var n = Number(slider.value), cols = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], x = start, k, c, r, path = [start], shown;
+    layer.textContent = ''; top.textContent = '';
+    for (k = 0; k <= n; k++) {
+      el('path', { d: 'M' + cols.map(function (q) { return pt(share(q)); }).join('L') + 'Z', fill: 'var(--warm)', 'fill-opacity': k === n ? 0.3 : 0.06, stroke: 'var(--warm)', 'stroke-width': k === n ? 2 : 1.1, 'stroke-linejoin': 'round' }, layer);
+      cols = cols.map(times);
+      if (k < n) { x = times(x); path.push(share(x)); }
+    }
+    if (n) el('path', { 'class': 'line curve', fill: 'none', style: 'stroke-width:1.5', d: 'M' + path.map(pt).join('L') }, top);
+    path.slice(1).forEach(function (q, i) { var d = at(q); el('circle', { 'class': 'dot curve', cx: d[0], cy: d[1], r: i === n - 1 ? 4.5 : 2.6 }, top); });
+    c = at([0.25, 0.25, 0.5]);
+    el('path', { fill: 'none', stroke: 'var(--accent)', 'stroke-width': 3, 'stroke-linecap': 'round', d: 'M' + (c[0] - 5) + ' ' + (c[1] - 5) + 'l10 10m0 -10l-10 10' }, top);
+    c = at(start);
+    handle.setAttribute('transform', 'translate(' + c[0].toFixed(1) + ' ' + c[1].toFixed(1) + ')');
+    shown = function (q) { return q.map(function (a) { return a.toFixed(2); }).join(', '); };
+    r = share(x);
+    handle.setAttribute('aria-valuenow', String(Math.round(100 * start[0])));
+    handle.setAttribute('aria-valuetext', 'Start ' + shown(start));
+    readout.innerHTML = '<span>Start ' + shown(start) + '</span><span>' + n + (n === 1 ? ' step' : ' steps') + ' <b>' + shown(r) + '</b></span>';
+    svg.setAttribute('aria-label', 'Triangle of shares. After ' + n + ' steps the orange triangle contains all possible shares. Selected result ' + shown(r));
+    out.textContent = String(n);
+    Array.prototype.forEach.call(buttons, function (t) {
+      var s = share(t.getAttribute('data-start').split(',').map(Number));
+      t.setAttribute('aria-pressed', s.every(function (a, i) { return Math.abs(a - start[i]) < 1e-9; }) ? 'true' : 'false');
+    });
+  }
+  function put(px, py) {
+    var c = (V[0][1] - py) / (V[0][1] - V[2][1]), b = (px - V[0][0] - c * (V[2][0] - V[0][0])) / (V[1][0] - V[0][0]);
+    var q = [1 - b - c, b, c].map(function (a) { return Math.max(0, a); });
+    start = share(q); draw();
+  }
+  function aim(evt) {
+    var box = svg.getBoundingClientRect();
+    put((evt.clientX - box.left) * 340 / box.width, (evt.clientY - box.top) * 322 / box.height);
+  }
+  handle.addEventListener('pointerdown', function (evt) { grab = true; handle.setPointerCapture(evt.pointerId); evt.preventDefault(); handle.focus(); });
+  handle.addEventListener('pointermove', function (evt) { if (grab) aim(evt); });
+  ['pointerup', 'pointercancel'].forEach(function (name) { handle.addEventListener(name, function () { grab = false; }); });
+  handle.addEventListener('touchstart', function (evt) { evt.preventDefault(); }, { passive: false });
+  handle.addEventListener('keydown', function (evt) {
+    var step = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[evt.key], c;
+    if (!step) return;
+    evt.preventDefault(); c = at(start); put(c[0] + step[0], c[1] + step[1]);
+  });
+  slider.addEventListener('input', draw);
+  Array.prototype.forEach.call(buttons, function (t) {
+    t.addEventListener('click', function () { start = share(t.getAttribute('data-start').split(',').map(Number)); draw(); });
+  });
+  draw();
+});
+</script>
 </body>
 </html>

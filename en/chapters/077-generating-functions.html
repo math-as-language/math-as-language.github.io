@@ -9,6 +9,7 @@
 <meta name="book:summary" content="When each new number is built from products of earlier ones, trying powers no longer works. How can we handle the whole sequence at once?">
 <link rel="stylesheet" href="../../assets/css/book.css">
 <script src="../../assets/js/book.js"></script>
+<script src="../../assets/js/plot.js" defer></script>
 <meta name="description" content="When each new number is built from products of earlier ones, trying powers no longer works. How can we handle the whole sequence at once?">
 <link rel="canonical" href="https://math-as-language.github.io/en/chapters/077-generating-functions.html">
 <link rel="alternate" hreflang="ko" href="https://math-as-language.github.io/chapters/077-generating-functions.html">
@@ -39,53 +40,146 @@
 
 <!-- BODY:START -->
 
-<h2 id="problem">Can we jump straight to the term with index 40?</h2>
+<h2 id="problem">How many ways can we divide a polygon into triangles?</h2>
 
-<p>Start with 0 and 1. Add the two most recent numbers to make each new number. This produces the following list.</p>
+<p>Draw diagonals in a convex polygon until every piece is a triangle. The diagonals may meet only at vertices. Keep the vertices fixed, so two drawings that differ by a rotation count separately if they use different diagonals. A triangle already qualifies, so it gives one way. A quadrilateral gives two, and a pentagon gives five.</p>
 
-$$0,\ 1,\ 1,\ 2,\ 3,\ 5,\ 8,\ 13,\ 21,\ \ldots$$
+<figure id="fig-triangulations">
+  <svg class="plot" viewBox="0 0 340 200" width="400" role="img" aria-label="One triangle, two ways to split a quadrilateral, and five ways to split a pentagon.">
+    <polygon points="14.6,55.5 38.0,15.0 61.4,55.5" class="line curve"/>
+    <line x1="130.9" y1="61.1" x2="169.1" y2="22.9" class="line accent"/><polygon points="130.9,61.1 130.9,22.9 169.1,22.9 169.1,61.1" class="line curve"/>
+    <line x1="198.9" y1="22.9" x2="237.1" y2="61.1" class="line accent"/><polygon points="198.9,61.1 198.9,22.9 237.1,22.9 237.1,61.1" class="line curve"/>
+    <line x1="22.1" y1="163.8" x2="38.0" y2="115.0" class="line accent"/><line x1="22.1" y1="163.8" x2="63.7" y2="133.7" class="line accent"/><polygon points="22.1,163.8 12.3,133.7 38.0,115.0 63.7,133.7 53.9,163.8" class="line curve"/>
+    <line x1="78.3" y1="133.7" x2="129.7" y2="133.7" class="line accent"/><line x1="78.3" y1="133.7" x2="119.9" y2="163.8" class="line accent"/><polygon points="88.1,163.8 78.3,133.7 104.0,115.0 129.7,133.7 119.9,163.8" class="line curve"/>
+    <line x1="170.0" y1="115.0" x2="185.9" y2="163.8" class="line accent"/><line x1="170.0" y1="115.0" x2="154.1" y2="163.8" class="line accent"/><polygon points="154.1,163.8 144.3,133.7 170.0,115.0 195.7,133.7 185.9,163.8" class="line curve"/>
+    <line x1="261.7" y1="133.7" x2="220.1" y2="163.8" class="line accent"/><line x1="261.7" y1="133.7" x2="210.3" y2="133.7" class="line accent"/><polygon points="220.1,163.8 210.3,133.7 236.0,115.0 261.7,133.7 251.9,163.8" class="line curve"/>
+    <line x1="317.9" y1="163.8" x2="276.3" y2="133.7" class="line accent"/><line x1="317.9" y1="163.8" x2="302.0" y2="115.0" class="line accent"/><polygon points="286.1,163.8 276.3,133.7 302.0,115.0 327.7,133.7 317.9,163.8" class="line curve"/>
+    <text x="38.0" y="88.0" class="label" text-anchor="middle">1 way</text><text x="184.0" y="88.0" class="label" text-anchor="middle">2 ways</text><text x="170.0" y="192.0" class="label" text-anchor="middle">5 ways</text>
+  </svg>
+  <figcaption><b>Triangulations of three small polygons.</b> In a pentagon the two diagonals share a vertex. Any of the five vertices can play that role.</figcaption>
+</figure>
 
-<p>This is the <b>Fibonacci sequence</b>. Here we start numbering at 0 and write $F_n$ for the term with index $n$. Recall from <a href="041-sequences.html#recursive">recursive definitions of sequences</a> that we can determine every term by giving the first two and a <b>recurrence relation</b> specifying each term with index $n\ge2$ in terms of its two predecessors.</p>
+<p>A hexagon has 14 triangulations and a heptagon has 42. Drawing them all soon becomes impractical. What pattern lies behind 1, 2, 5, 14, 42?</p>
 
-$$F_0=0,\qquad F_1=1$$
-$$F_n=F_{n-1}+F_{n-2}\quad(n\ge2)$$
+<p>Fix one side of the heptagon as the base. Exactly one triangle uses that base, and there are five choices for its third vertex. Once we choose it, we can triangulate the regions on the left and right independently. By the <a href="011-counting.html#idea">product rule</a>, we multiply the two counts for each choice. Then we add the five products.</p>
 
-<p>For instance, $F_6=F_5+F_4=5+3=8$. We could continue calculating term by term up to index 40. But with the <a href="041-sequences.html#geometric">geometric sequence</a> $\{2^n\}_{n\ge0}$ we could write $2^{40}$ as soon as we knew the index.</p>
+<figure id="fig-split">
+  <svg class="plot" viewBox="0 0 340 234" width="420" role="img" aria-label="The five choices for the third vertex give 14, 5, 4, 5 and 14 triangulations.">
+    <polygon points="39.8,85.8 17.1,57.3 76.2,85.8" class="area fill-warm"/><line x1="39.8" y1="85.8" x2="17.1" y2="57.3" class="line accent"/><line x1="76.2" y1="85.8" x2="17.1" y2="57.3" class="line accent"/><polygon points="39.8,85.8 17.1,57.3 25.2,21.8 58.0,6.0 90.8,21.8 98.9,57.3 76.2,85.8" class="line curve"/><line x1="39.8" y1="85.8" x2="76.2" y2="85.8" class="line warm"/><circle cx="17.1" cy="57.3" r="4.5" class="dot accent"/><text x="58.0" y="109.0" class="label" text-anchor="middle">1 × 14</text>
+    <polygon points="151.8,85.8 137.2,21.8 188.2,85.8" class="area fill-warm"/><line x1="151.8" y1="85.8" x2="137.2" y2="21.8" class="line accent"/><line x1="188.2" y1="85.8" x2="137.2" y2="21.8" class="line accent"/><polygon points="151.8,85.8 129.1,57.3 137.2,21.8 170.0,6.0 202.8,21.8 210.9,57.3 188.2,85.8" class="line curve"/><line x1="151.8" y1="85.8" x2="188.2" y2="85.8" class="line warm"/><circle cx="137.2" cy="21.8" r="4.5" class="dot accent"/><text x="170.0" y="109.0" class="label" text-anchor="middle">1 × 5</text>
+    <polygon points="263.8,85.8 282.0,6.0 300.2,85.8" class="area fill-warm"/><line x1="263.8" y1="85.8" x2="282.0" y2="6.0" class="line accent"/><line x1="300.2" y1="85.8" x2="282.0" y2="6.0" class="line accent"/><polygon points="263.8,85.8 241.1,57.3 249.2,21.8 282.0,6.0 314.8,21.8 322.9,57.3 300.2,85.8" class="line curve"/><line x1="263.8" y1="85.8" x2="300.2" y2="85.8" class="line warm"/><circle cx="282.0" cy="6.0" r="4.5" class="dot accent"/><text x="282.0" y="109.0" class="label" text-anchor="middle">2 × 2</text>
+    <polygon points="95.8,201.8 146.8,137.8 132.2,201.8" class="area fill-warm"/><line x1="95.8" y1="201.8" x2="146.8" y2="137.8" class="line accent"/><line x1="132.2" y1="201.8" x2="146.8" y2="137.8" class="line accent"/><polygon points="95.8,201.8 73.1,173.3 81.2,137.8 114.0,122.0 146.8,137.8 154.9,173.3 132.2,201.8" class="line curve"/><line x1="95.8" y1="201.8" x2="132.2" y2="201.8" class="line warm"/><circle cx="146.8" cy="137.8" r="4.5" class="dot accent"/><text x="114.0" y="225.0" class="label" text-anchor="middle">5 × 1</text>
+    <polygon points="207.8,201.8 266.9,173.3 244.2,201.8" class="area fill-warm"/><line x1="207.8" y1="201.8" x2="266.9" y2="173.3" class="line accent"/><line x1="244.2" y1="201.8" x2="266.9" y2="173.3" class="line accent"/><polygon points="207.8,201.8 185.1,173.3 193.2,137.8 226.0,122.0 258.8,137.8 266.9,173.3 244.2,201.8" class="line curve"/><line x1="207.8" y1="201.8" x2="244.2" y2="201.8" class="line warm"/><circle cx="266.9" cy="173.3" r="4.5" class="dot accent"/><text x="226.0" y="225.0" class="label" text-anchor="middle">14 × 1</text>
+  </svg>
+  <figcaption><b>Start with the orange triangle.</b> Each product counts the ways to triangulate the two sides. If only an edge remains on one side, there is one way to leave it alone. The total is $14+5+4+5+14=42$.</figcaption>
+</figure>
 
-<p class="question">Can we find an explicit formula for the Fibonacci sequence that gives us $F_n$ from the index $n$?</p>
+<p>A convex polygon with $n+2$ sides splits into $n$ triangles. Let $C_n$ count its triangulations. Then $C_1=1$, $C_2=2$, and $C_3=5$. Set $C_0=1$ for the single edge that leaves no triangles to draw.</p>
+
+<p>Remove the triangle on the base. If the left side contributes $k$ triangles, the right side contributes $n-1-k$. Moving the third vertex gives each $k$ from 0 through $n-1$ once. For every $n\ge1$ we get</p>
+
+$$C_n=C_0C_{n-1}+C_1C_{n-2}+\cdots+C_{n-1}C_0.$$
+
+<p>This is the <a href="076-linear-recurrences.html">recurrence left open in the previous chapter</a>. Each term is a sum of products of earlier terms.</p>
+
+<div class="box try" id="try-octagon">
+  <p class="box-label">Try it · an octagon</p>
+  <p>The values from $C_0$ through $C_5$ are 1, 1, 2, 5, 14, 42. How many triangulations does an octagon have?</p>
+  <details><summary>See solution</summary>
+    <p>An octagon splits into six triangles, so we need $C_6$.</p>
+    $$\begin{aligned}C_6&amp;=1\cdot42+1\cdot14+2\cdot5\\&amp;\quad+5\cdot2+14\cdot1+42\cdot1\\&amp;=132\end{aligned}$$
+  </details>
+</div>
+
+<p class="question">How many ways can we triangulate a polygon with 22 sides? Can we find $C_{20}$ without computing all the earlier terms?</p>
+
+<h2 id="attempts">Trying the previous chapter’s method</h2>
+
+<div class="box attempt" id="attempt-power">
+  <p class="box-label">Attempt · try a power</p>
+  <p>In the previous chapter we <a href="076-linear-recurrences.html">substituted $r^n$ into a recurrence</a> and divided to eliminate $n$. Try $C_n=r^n$ with $r\ne0$. The first two products are $r^0r^{n-1}$ and $r^1r^{n-2}$. Each of the $n$ products equals $r^{n-1}$.</p>
+  $$r^n=n\,r^{n-1}$$
+  <p>Dividing by $r^{n-1}$ gives $r=n$. We would need $r=1$ for $n=1$ and $r=2$ for $n=2$. No single value works for every $n$.</p>
+  <figure id="fig-terms">
+    <svg class="plot" viewBox="0 0 340 180" width="420" role="img" aria-label="The Fibonacci recurrence always adds two terms. The new recurrence adds n products at index n.">
+    <text x="75.0" y="16.0" class="label" text-anchor="middle">Fibonacci</text><text x="245.0" y="16.0" class="label" text-anchor="middle">Triangulations</text><line x1="140" y1="6" x2="140" y2="176" class="grid"/>
+    <text x="166.0" y="45.0" class="tick" text-anchor="middle" style="font-size:13.5px">n=1</text><rect x="188" y="28" width="33" height="24" rx="3" class="area fill-warm"/><text x="204.5" y="45.0" class="label" text-anchor="middle">1</text>
+    <text x="24.0" y="83.0" class="tick" text-anchor="middle" style="font-size:13.5px">n=2</text><rect x="48" y="66" width="33" height="24" rx="3" class="area fill-accent"/><text x="64.5" y="83.0" class="label" text-anchor="middle">r¹</text><rect x="86" y="66" width="33" height="24" rx="3" class="area fill-accent"/><text x="102.5" y="83.0" class="label" text-anchor="middle">1</text><text x="166.0" y="83.0" class="tick" text-anchor="middle" style="font-size:13.5px">n=2</text><rect x="188" y="66" width="33" height="24" rx="3" class="area fill-warm"/><text x="204.5" y="83.0" class="label" text-anchor="middle">r¹</text><rect x="225" y="66" width="33" height="24" rx="3" class="area fill-warm"/><text x="241.5" y="83.0" class="label" text-anchor="middle">r¹</text>
+    <text x="24.0" y="121.0" class="tick" text-anchor="middle" style="font-size:13.5px">n=3</text><rect x="48" y="104" width="33" height="24" rx="3" class="area fill-accent"/><text x="64.5" y="121.0" class="label" text-anchor="middle">r²</text><rect x="86" y="104" width="33" height="24" rx="3" class="area fill-accent"/><text x="102.5" y="121.0" class="label" text-anchor="middle">r¹</text><text x="166.0" y="121.0" class="tick" text-anchor="middle" style="font-size:13.5px">n=3</text><rect x="188" y="104" width="33" height="24" rx="3" class="area fill-warm"/><text x="204.5" y="121.0" class="label" text-anchor="middle">r²</text><rect x="225" y="104" width="33" height="24" rx="3" class="area fill-warm"/><text x="241.5" y="121.0" class="label" text-anchor="middle">r²</text><rect x="262" y="104" width="33" height="24" rx="3" class="area fill-warm"/><text x="278.5" y="121.0" class="label" text-anchor="middle">r²</text>
+    <text x="24.0" y="159.0" class="tick" text-anchor="middle" style="font-size:13.5px">n=4</text><rect x="48" y="142" width="33" height="24" rx="3" class="area fill-accent"/><text x="64.5" y="159.0" class="label" text-anchor="middle">r³</text><rect x="86" y="142" width="33" height="24" rx="3" class="area fill-accent"/><text x="102.5" y="159.0" class="label" text-anchor="middle">r²</text><text x="166.0" y="159.0" class="tick" text-anchor="middle" style="font-size:13.5px">n=4</text><rect x="188" y="142" width="33" height="24" rx="3" class="area fill-warm"/><text x="204.5" y="159.0" class="label" text-anchor="middle">r³</text><rect x="225" y="142" width="33" height="24" rx="3" class="area fill-warm"/><text x="241.5" y="159.0" class="label" text-anchor="middle">r³</text><rect x="262" y="142" width="33" height="24" rx="3" class="area fill-warm"/><text x="278.5" y="159.0" class="label" text-anchor="middle">r³</text><rect x="299" y="142" width="33" height="24" rx="3" class="area fill-warm"/><text x="315.5" y="159.0" class="label" text-anchor="middle">r³</text>
+  </svg>
+    <figcaption><b>Count the terms on the right.</b> After the substitution, the Fibonacci recurrence still has two terms. The number of terms in our new recurrence grows with $n$.</figcaption>
+  </figure>
+  <p>We also lose the freedom to <a href="076-linear-recurrences.html">take linear combinations of solutions</a>. Doubling every term of a solution doubles the left side but quadruples each product on the right.</p>
+  <p class="verdict"><b>Where we get stuck.</b> The growing number of terms keeps us from finding a single equation for $r$. But each pair of indices adds up to $n-1$. Where have we seen sums like this before?</p>
+</div>
 
 <h2 id="idea">Use the powers to label the terms</h2>
 
-<p>In <a href="071-power-series.html#power-series">power series</a> we represented a function as a sum of powers of $x$. Let's start from the other end. Take the numbers in a sequence and write them as the coefficients of $1,x,x^2,\ldots$ in order.</p>
+<p>Multiplying polynomials collects terms whose exponents add up to the same number, since $x^kx^\ell=x^{k+\ell}$. In a <a href="073-power-series-product.html">product of power series</a>, the coefficient of $x^3$ was</p>
 
-$$F(x)=0+1x+1x^2+2x^3+3x^4+\cdots$$
+$$a_0b_3+a_1b_2+a_2b_1+a_3b_0.$$
 
-<p>Thus the coefficient in front of $x^4$ is $F_4=3$. We can recover every $F_n$ in the same way. The powers give numbers with different indices different places in the expression. We can also carry out calculations we already know from working with polynomials.</p>
+<p>Write the terms of our sequence as coefficients of $1,x,x^2,\ldots$ in order.</p>
+
+$$C(x)=1+x+2x^2+5x^3+14x^4+\cdots$$
+
+<p>The coefficient of $x^3$ is $C_3=5$. What will the coefficient of $x^3$ be when we square the series? Make a prediction, then check it below.</p>
+
+<figure class="interactive" id="fig-convolution">
+  <svg class="plot" id="convolution-grid" viewBox="0 0 346 242" width="440" role="img" aria-label="The first six terms of C(x) label the rows and columns. Products of the same degree lie on a diagonal.">
+    <text x="77" y="22" class="label" text-anchor="middle">1</text><text x="26" y="55" class="label" text-anchor="middle">1</text>
+    <text x="125" y="22" class="label" text-anchor="middle">x</text><text x="26" y="89" class="label" text-anchor="middle">x</text>
+    <text x="173" y="22" class="label" text-anchor="middle">2x²</text><text x="26" y="123" class="label" text-anchor="middle">2x²</text>
+    <text x="221" y="22" class="label" text-anchor="middle">5x³</text><text x="26" y="157" class="label" text-anchor="middle">5x³</text>
+    <text x="269" y="22" class="label" text-anchor="middle">14x⁴</text><text x="26" y="191" class="label" text-anchor="middle">14x⁴</text>
+    <text x="317" y="22" class="label" text-anchor="middle">42x⁵</text><text x="26" y="225" class="label" text-anchor="middle">42x⁵</text>
+    <rect x="54" y="34" width="46" height="32" rx="3" class="area" data-degree="0" style="stroke:var(--rule);stroke-width:1;fill:var(--paper)"/><text x="77" y="55" class="label" text-anchor="middle">1</text>
+    <rect x="102" y="34" width="46" height="32" rx="3" class="area" data-degree="1" style="stroke:var(--rule);stroke-width:1;fill:var(--paper)"/><text x="125" y="55" class="label" text-anchor="middle">1</text>
+    <rect x="150" y="34" width="46" height="32" rx="3" class="area" data-degree="2" style="stroke:var(--rule);stroke-width:1;fill:var(--paper)"/><text x="173" y="55" class="label" text-anchor="middle">2</text>
+    <rect x="198" y="34" width="46" height="32" rx="3" class="area" data-degree="3" style="stroke:var(--rule);stroke-width:1;fill:var(--paper)"/><text x="221" y="55" class="label" text-anchor="middle">5</text>
+    <rect x="246" y="34" width="46" height="32" rx="3" class="area" data-degree="4" style="stroke:var(--rule);stroke-width:1;fill:var(--paper)"/><text x="269" y="55" class="label" text-anchor="middle">14</text>
+    <rect x="294" y="34" width="46" height="32" rx="3" class="area" data-degree="5" style="stroke:var(--rule);stroke-width:1;fill:var(--paper)"/><text x="317" y="55" class="label" text-anchor="middle">42</text>
+    <rect x="54" y="68" width="46" height="32" rx="3" class="area" data-degree="1" style="stroke:var(--rule);stroke-width:1;fill:var(--paper)"/><text x="77" y="89" class="label" text-anchor="middle">1</text>
+    <rect x="102" y="68" width="46" height="32" rx="3" class="area" data-degree="2" style="stroke:var(--rule);stroke-width:1;fill:var(--paper)"/><text x="125" y="89" class="label" text-anchor="middle">1</text>
+    <rect x="150" y="68" width="46" height="32" rx="3" class="area" data-degree="3" style="stroke:var(--rule);stroke-width:1;fill:var(--paper)"/><text x="173" y="89" class="label" text-anchor="middle">2</text>
+    <rect x="198" y="68" width="46" height="32" rx="3" class="area" data-degree="4" style="stroke:var(--rule);stroke-width:1;fill:var(--paper)"/><text x="221" y="89" class="label" text-anchor="middle">5</text>
+    <rect x="246" y="68" width="46" height="32" rx="3" class="area" data-degree="5" style="stroke:var(--rule);stroke-width:1;fill:var(--paper)"/><text x="269" y="89" class="label" text-anchor="middle">14</text>
+    <rect x="54" y="102" width="46" height="32" rx="3" class="area" data-degree="2" style="stroke:var(--rule);stroke-width:1;fill:var(--paper)"/><text x="77" y="123" class="label" text-anchor="middle">2</text>
+    <rect x="102" y="102" width="46" height="32" rx="3" class="area" data-degree="3" style="stroke:var(--rule);stroke-width:1;fill:var(--paper)"/><text x="125" y="123" class="label" text-anchor="middle">2</text>
+    <rect x="150" y="102" width="46" height="32" rx="3" class="area" data-degree="4" style="stroke:var(--rule);stroke-width:1;fill:var(--paper)"/><text x="173" y="123" class="label" text-anchor="middle">4</text>
+    <rect x="198" y="102" width="46" height="32" rx="3" class="area" data-degree="5" style="stroke:var(--rule);stroke-width:1;fill:var(--paper)"/><text x="221" y="123" class="label" text-anchor="middle">10</text>
+    <rect x="54" y="136" width="46" height="32" rx="3" class="area" data-degree="3" style="stroke:var(--rule);stroke-width:1;fill:var(--paper)"/><text x="77" y="157" class="label" text-anchor="middle">5</text>
+    <rect x="102" y="136" width="46" height="32" rx="3" class="area" data-degree="4" style="stroke:var(--rule);stroke-width:1;fill:var(--paper)"/><text x="125" y="157" class="label" text-anchor="middle">5</text>
+    <rect x="150" y="136" width="46" height="32" rx="3" class="area" data-degree="5" style="stroke:var(--rule);stroke-width:1;fill:var(--paper)"/><text x="173" y="157" class="label" text-anchor="middle">10</text>
+    <rect x="54" y="170" width="46" height="32" rx="3" class="area" data-degree="4" style="stroke:var(--rule);stroke-width:1;fill:var(--paper)"/><text x="77" y="191" class="label" text-anchor="middle">14</text>
+    <rect x="102" y="170" width="46" height="32" rx="3" class="area" data-degree="5" style="stroke:var(--rule);stroke-width:1;fill:var(--paper)"/><text x="125" y="191" class="label" text-anchor="middle">14</text>
+    <rect x="54" y="204" width="46" height="32" rx="3" class="area" data-degree="5" style="stroke:var(--rule);stroke-width:1;fill:var(--paper)"/><text x="77" y="225" class="label" text-anchor="middle">42</text>
+  </svg>
+  <p class="readout" aria-live="polite"><span id="convolution-terms"></span><span>Sum <b id="convolution-sum"></b></span></p>
+  <div class="controls">
+    <div class="control">
+      <label for="convolution-degree">Degree = <b id="convolution-degree-value"></b></label>
+      <input type="range" id="convolution-degree" min="0" max="5" step="1" value="2">
+    </div>
+  </div>
+  <figcaption><b>Follow a diagonal to collect products of the same degree.</b> Each cell shows the product of the two coefficients in its row and column. Cells of degree above 5 are blank. The $n+1$ cells on the diagonal of degree $n$ add up to $C_{n+1}$.</figcaption>
+</figure>
+
+<p>At degree 3 the sum is $5+2+2+5=14$, or $C_4$. One multiplication gives the sums for every index at once.</p>
 
 <div class="box definition" id="def-generating-function">
   <p class="box-label">Definition · generating function</p>
-  <p>Given a sequence of numbers $a_0,a_1,a_2,\ldots$ indexed from 0, its <b>ordinary generating function</b> is the power series with those numbers as coefficients. In this chapter, generating function refers to this form.</p>
+  <p>Given a sequence of numbers $a_0,a_1,a_2,\ldots$ indexed from 0, its <b>ordinary generating function</b> is the <a href="071-power-series.html#power-series">power series</a> with those numbers as coefficients. In this chapter, generating function refers to this form.</p>
   $$A(x)=\sum_{n=0}^{\infty}a_nx^n$$
-  <p>The notation $[x^n]A(x)$ means the coefficient of $x^n$ in the expression. Thus $[x^n]A(x)=a_n$. Index $n=0$ gives the constant term.</p>
+  <p>Read $[x^n]A(x)$ as “the coefficient of $x^n$ in $A(x)$.” The brackets specify the power to look for, and the expression that follows tells us where to look. Thus $[x^n]A(x)=a_n$, and $a_0$ is the constant term.</p>
 </div>
 
-<h3 id="formal-series">Even a divergent series has coefficients</h3>
+<p>With a <a href="069-taylor-series.html#def-taylor-series">Taylor series</a>, we started with a function and found its coefficients. Here we start with a sequence and use its terms as coefficients.</p>
 
-<p>We encountered $H(x)=\sum_{n=0}^{\infty}n!x^n$ as an example with <a href="071-power-series.html#radius">radius of convergence 0</a>. Both this series and $H(x)+x^2$ converge only at the real input 0, where each has sum 1. But the coefficient sequence of the first is $1,1,2,6,24,\ldots$ and that of the second is $1,1,3,6,24,\ldots$. The coefficient of $x^2$ has increased by one.</p>
+<h3 id="operations">Adding and multiplying series</h3>
 
-<p>As numerical functions the two expressions give identical values throughout their common domain $\{0\}$. As coefficient lists they are different. We can give the latter way of reading a series its own precise definition.</p>
-
-<div class="box definition" id="def-formal-series">
-  <p class="box-label">Definition · formal power series</p>
-  <p>A <b>formal power series</b> $\sum_{n=0}^{\infty}a_nx^n$ represents an infinite sequence $a_0,a_1,a_2,\ldots$, with operations defined through its coefficients. Two formal power series are equal when their coefficients agree at every degree.</p>
-  <p>Here $x$ marks the degree. We define operations so that they compute coefficients without having to assign numerical sums to the series.</p>
-</div>
-
-<p>If a series has positive radius of convergence, it also defines an actual function near 0. In that case, the <a href="071-power-series.html#uniqueness">formula for recovering Taylor coefficients</a> gives $a_n=A^{(n)}(0)/n!$. Our formal calculations and function calculations within the convergence interval can agree in this way.</p>
-
-<h3 id="operations">Multiplication shifts and collects coefficients</h3>
-
-<p>We use the usual polynomial rules for calculations with formal power series. Addition adds coefficients of equal degree. Multiplying by $x$ increases the exponent of each term by one.</p>
+<p>We use the usual polynomial rules. Addition adds coefficients of equal degree. Multiplying by $x$ increases the exponent of each term by one.</p>
 
 $$\begin{aligned}
 A(x)&amp;=a_0+a_1x+a_2x^2+\cdots\\
@@ -97,39 +191,234 @@ xA(x)&amp;=a_0x+a_1x^2+a_2x^3+\cdots
 <p>What happens when we multiply two long expressions? If we select $a_kx^k$ from $A(x)$, the term that will make the product have degree $n$ has to be $b_{n-k}x^{n-k}$ from $B(x)$. The only possible indices $k$ are 0 through $n$.</p>
 
 <div class="box theorem" id="thm-product">
-  <p class="box-label">Theorem · product coefficients of formal power series</p>
-  <p>Let $A(x)=\sum_{n\ge0}a_nx^n$ and $B(x)=\sum_{n\ge0}b_nx^n$. Collecting terms of the same degree defines the product of formal power series by</p>
+  <p class="box-label">Theorem · coefficients of a product</p>
+  <p>Let $A(x)=\sum_{n\ge0}a_nx^n$ and $B(x)=\sum_{n\ge0}b_nx^n$. Collecting terms of the same degree defines the product by</p>
   $$[x^n](A(x)B(x))=\sum_{k=0}^n a_kb_{n-k}.$$
   <p>The resulting coefficient sequence is called the <b>convolution</b> of the two sequences. Determining any one coefficient requires just $n+1$ products, so each coefficient involves a finite calculation.</p>
 </div>
 
-<p>If both series $A(t)$ and $B(t)$ converge absolutely at a numerical value $t$, we can also evaluate the formal product at $t$. The sum of the magnitudes of its terms is bounded by the product of the original sums of magnitudes, so the product series converges absolutely. Its sum equals $A(t)B(t)$. As in the <a href="071-power-series.html#proof-exponential-law">proof of the exponential product law</a>, compare the product of the $N$th partial sums with the sum of the terms of total degree through $N$. Their difference consists of products involving a term beyond index $N/2$ in at least one of the two series. Absolute convergence makes this difference tend to zero as $N$ increases.</p>
+<div class="box theorem" id="formula-coefficients">
+  <p class="box-label">Formula · Coefficients of generating functions</p>
+  <p>Let $A(x)=\sum_{n\ge0}a_nx^n$ and $B(x)=\sum_{n\ge0}b_nx^n$, with $m,n$ nonnegative integers.</p>
+  <ul>
+    <li>$[x^n]A(x)=a_n$<br>The coefficient of $x^n$ in $A(x)$ is $a_n$.</li>
+    <li>$[x^n]\bigl(A(x)+B(x)\bigr)=a_n+b_n$<br>Add the coefficients of like powers.</li>
+    <li>$[x^n]\bigl(x^mA(x)\bigr)=a_{n-m}$ for $n\ge m$ and 0 for $n&lt;m$.<br>Multiplying by $x^m$ shifts the coefficients $m$ places and fills the first $m$ places with zeros.</li>
+    <li>$[x^n]\bigl(A(x)B(x)\bigr)=\sum_{k=0}^n a_kb_{n-k}$<br>Multiply each pair of coefficients whose indices add up to $n$ and add the products. The resulting sequence is the convolution.</li>
+  </ul>
+</div>
+
+<h2 id="equation">One equation for the whole recurrence</h2>
+
+<p>For $n\ge1$, the coefficient of $x^{n-1}$ in $C(x)^2$ is the sum of the products $C_kC_{n-1-k}$ for $k=0,\ldots,n-1$. Our recurrence says this sum is $C_n$. To put it at degree $n$, multiply by $x$. The constant term is now zero, so add $C_0=1$.</p>
+
+$$C(x)=1+xC(x)^2$$
+
+<figure id="fig-equation">
+  <svg class="plot" viewBox="0 0 340 164" width="440" role="img" aria-label="Shifting the coefficients 1, 2, 5, 14, 42, … of the square one place and adding 1 gives 1, 1, 2, 5, 14, 42, … ."><text x="112.0" y="16.0" class="tick" text-anchor="middle">x⁰</text><text x="154.0" y="16.0" class="tick" text-anchor="middle">x¹</text><text x="196.0" y="16.0" class="tick" text-anchor="middle">x²</text><text x="238.0" y="16.0" class="tick" text-anchor="middle">x³</text><text x="280.0" y="16.0" class="tick" text-anchor="middle">x⁴</text><text x="322.0" y="16.0" class="tick" text-anchor="middle">x⁵</text>
+    <text x="6" y="44" class="label" text-anchor="start">C²</text><text x="112.0" y="44.0" class="label" text-anchor="middle">1</text><text x="154.0" y="44.0" class="label" text-anchor="middle">2</text><text x="196.0" y="44.0" class="label accent" text-anchor="middle">5</text><text x="238.0" y="44.0" class="label" text-anchor="middle">14</text><text x="280.0" y="44.0" class="label" text-anchor="middle">42</text><text x="322.0" y="44.0" class="label" text-anchor="middle">132</text>
+    <text x="6" y="76" class="label" text-anchor="start">xC²</text><text x="112.0" y="76.0" class="label" text-anchor="middle">0</text><text x="154.0" y="76.0" class="label" text-anchor="middle">1</text><text x="196.0" y="76.0" class="label" text-anchor="middle">2</text><text x="238.0" y="76.0" class="label accent" text-anchor="middle">5</text><text x="280.0" y="76.0" class="label" text-anchor="middle">14</text><text x="322.0" y="76.0" class="label" text-anchor="middle">42</text>
+    <text x="6" y="108" class="label" text-anchor="start">1 + xC²</text><text x="112.0" y="108.0" class="label warm" text-anchor="middle">1</text><text x="154.0" y="108.0" class="label" text-anchor="middle">1</text><text x="196.0" y="108.0" class="label" text-anchor="middle">2</text><text x="238.0" y="108.0" class="label accent" text-anchor="middle">5</text><text x="280.0" y="108.0" class="label" text-anchor="middle">14</text><text x="322.0" y="108.0" class="label" text-anchor="middle">42</text>
+    <text x="6" y="150" class="label" text-anchor="start">C</text><text x="112.0" y="150.0" class="label" text-anchor="middle">1</text><text x="154.0" y="150.0" class="label" text-anchor="middle">1</text><text x="196.0" y="150.0" class="label" text-anchor="middle">2</text><text x="238.0" y="150.0" class="label accent" text-anchor="middle">5</text><text x="280.0" y="150.0" class="label" text-anchor="middle">14</text><text x="322.0" y="150.0" class="label" text-anchor="middle">42</text>
+    <line x1="205" y1="48" x2="229" y2="62" class="line accent" style="stroke-width:1.6"/><line x1="4" y1="122" x2="336" y2="122" class="grid"/>
+  </svg>
+  <figcaption><b>Square the series, shift, and add 1.</b> The coefficient 5 moves from degree 2 in $C(x)^2$ to degree 3 in $xC(x)^2$. Adding the orange 1 restores the constant term. The last two rows agree at every degree.</figcaption>
+</figure>
+
+<div class="box key" id="key-generating">
+  <p class="box-label">The central idea</p>
+  <p>Use exponents as indices. Multiplying by $x$ shifts the coefficients one place. Multiplying two series collects products whose indices have the same sum. Together these operations turn the whole recurrence into one equation.</p>
+</div>
+
+<h2 id="solve">Solve the equation and find the coefficients</h2>
+
+<p>We have a quadratic equation in one unknown, $C(x)$. For now, suppose the series converges near 0 so that we can treat it as a function. We’ll <a href="#formal-series">check this assumption</a> once we have an answer.</p>
+
+<p>For $x\ne0$, the <a href="019-quadratic-equations.html#formula">quadratic formula</a> gives two solutions to $xC(x)^2-C(x)+1=0$.</p>
+
+$$C(x)=\frac{1\pm\sqrt{1-4x}}{2x}$$
+
+<p>Which one fits our sequence? As $x$ approaches 0, $C(x)$ must approach its constant term, 1. With the plus sign, the numerator approaches 2 and the denominator approaches 0, so the magnitude grows without bound. For the minus sign, multiply top and bottom by $1+\sqrt{1-4x}$.</p>
+
+$$\frac{1-\sqrt{1-4x}}{2x}=\frac2{1+\sqrt{1-4x}}$$
+
+<p>The right side approaches 1 as $x$ approaches 0. We need the minus sign.</p>
+
+<figure id="fig-branches">
+  <div class="plot-host" id="branches-plot"></div>
+  <figcaption><b>Only the teal curve passes through $(0,1)$.</b> It uses the minus sign. The orange curve uses the plus sign. The two meet at $x=\frac14$. Farther right, the expression under the square root is negative.</figcaption>
+</figure>
+
+<h3 id="read-coefficients">Finding the coefficients of an expression with a square root</h3>
+
+<p>Multiply by $x$ to clear the $x$ in the denominator.</p>
+
+$$xC(x)=\frac{1-\sqrt{1-4x}}2$$
+
+<p>Differentiating removes the constant $\frac12$ and simplifies the right side.</p>
+
+$$\bigl(xC(x)\bigr)'=\frac1{\sqrt{1-4x}}=(1-4x)^{-1/2}$$
+
+<p>On the left, <a href="071-power-series.html#termwise">differentiate term by term</a>. Each $C_nx^{n+1}$ becomes $(n+1)C_nx^n$, so the coefficient of $x^n$ is $(n+1)C_n$.</p>
+
+<p>On the right, use the <a href="071-power-series.html#binomial-series">binomial series</a> $(1+t)^\alpha=\sum_{n=0}^\infty\binom{\alpha}{n}t^n$ for $|t|\lt1$. For any real $\alpha$, we write $\binom{\alpha}{n}$ for the coefficient called $c_n$ in that series. The constant term is $\binom{\alpha}{0}=1$. For $n\ge1$ we have</p>
+
+$$\binom{\alpha}{n}=\frac{\alpha(\alpha-1)\cdots(\alpha-n+1)}{n!}.$$
+
+<p>For $\alpha=-\frac12$, these coefficients give</p>
+
+$$(1+t)^{-1/2}=1-\frac12t+\frac38t^2-\frac5{16}t^3+\cdots.$$
+
+<p>Substituting $t=-4x$ cancels the denominators and the alternating signs.</p>
+
+$$\begin{aligned}(1-4x)^{-1/2}&amp;=1+2x+6x^2\\&amp;\quad+20x^3+70x^4+\cdots\end{aligned}$$
+
+<p>The numbers 1, 2, 6, 20, 70 count ways to choose $n$ objects from $2n$. In the <a href="028-polynomials.html#binomial">binomial notation</a> we used for integer exponents, we write $\binom{2n}{n}$ and read it as “$2n$ choose $n$.” The proof below checks this pattern for every $n$. Comparing coefficients gives $(n+1)C_n=\binom{2n}{n}$.</p>
+
+<div class="table-wrap" id="table-read">
+  <table>
+    <thead><tr><th>$n$</th><th>$\binom{2n}n$</th><th>$n+1$</th><th>$C_n$</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>1</td><td>1</td><td>1</td></tr>
+      <tr><td>1</td><td>2</td><td>2</td><td>1</td></tr>
+      <tr><td>2</td><td>6</td><td>3</td><td>2</td></tr>
+      <tr><td>3</td><td>20</td><td>4</td><td>5</td></tr>
+      <tr><td>4</td><td>70</td><td>5</td><td>14</td></tr>
+      <tr><td>5</td><td>252</td><td>6</td><td>42</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="box theorem" id="thm-catalan">
+  <p class="box-label">Theorem · Catalan numbers</p>
+  <p>If $C_0=1$ and $C_n=\sum_{k=0}^{n-1}C_kC_{n-1-k}$ for every $n\ge1$, then</p>
+  $$C_n=\frac1{n+1}\binom{2n}{n}\quad(n\ge0).$$
+  <p>These numbers are the <b>Catalan numbers</b>.</p>
+</div>
+
+<div class="box proof" id="proof-catalan">
+  <details>
+    <summary>Deriving the Catalan numbers from the generating function</summary>
+    <ol>
+      <li><b>Solve the equation.</b> We found the following identity, which also holds at $x=0$ since both sides vanish there.
+        $$xC(x)=\frac{1-\sqrt{1-4x}}2$$
+      </li>
+      <li><b>Find a series with simpler coefficients.</b> Differentiating gives $(xC(x))'=(1-4x)^{-1/2}$. In the <a href="071-power-series.html#binomial-series">binomial series</a> with $\alpha=-\frac12$, the constant term is $\binom{-1/2}{0}=1$. For $n\ge1$, the factors in the numerator of $\binom{-1/2}{n}$ are $-\frac12,-\frac32,\ldots,-\frac{2n-1}2$.
+        $$\begin{aligned}&amp;\binom{-1/2}{n}\\&amp;=\frac{(-1)^n(1\cdot3\cdots(2n-1))}{2^n n!}\end{aligned}$$
+        <p>The binomial series $(1+t)^{-1/2}=\sum_{n\ge0}\binom{-1/2}{n}t^n$ converges for $|t|\lt1$. Substitute $t=-4x$ to get, for $|x|\lt\frac14$,</p>
+        $$\begin{aligned}
+        &amp;(1-4x)^{-1/2}\\
+        &amp;=\sum_{n=0}^{\infty}\binom{-1/2}{n}(-4x)^n.
+        \end{aligned}$$
+        <p>For $n\ge1$ the coefficient of $x^n$ is</p>
+        $$\begin{aligned}
+        &amp;(-4)^n\binom{-1/2}{n}\\
+        &amp;=\frac{2^n(1\cdot3\cdots(2n-1))}{n!}\\
+        &amp;=\frac{(2n)!}{(n!)^2}=\binom{2n}n
+        \end{aligned}$$
+        <p>Multiply the numerator and denominator by $n!$. The even factors $2^nn!=2\cdot4\cdots(2n)$ combine with the odd ones to give $(2n)!$. The formula also gives 1 for $n=0$.</p>
+      </li>
+      <li><b>Compare coefficients.</b> The coefficient of $x^n$ in $(xC(x))'$ is $(n+1)C_n$. Equate it to $\binom{2n}n$ and divide by $n+1$.</li>
+      <li><b>Check convergence.</b> We assumed $C(x)$ converges near 0. The <a href="#verify">verification below</a> completes the proof by checking the formula directly without that assumption.</li>
+    </ol>
+  </details>
+</div>
+
+<p id="twenty-two">A polygon with 22 sides splits into 20 triangles. We can now find the answer without calculating any earlier terms.</p>
+
+$$C_{20}=\frac1{21}\binom{40}{20}=6{,}564{,}120{,}420$$
+
+<div class="box theorem" id="formula-catalan">
+  <p class="box-label">Formula · Catalan numbers</p>
+  <p>Let $C(x)=\sum_{n\ge0}C_nx^n$, where $C_0=1$ and $C_n=\sum_{k=0}^{n-1}C_kC_{n-1-k}$ for $n\ge1$.</p>
+  <ul>
+    <li>$C(x)=1+xC(x)^2$<br>One equation encodes the recurrence at every index.</li>
+    <li>$xC(x)=\dfrac{1-\sqrt{1-4x}}{2}$ ($|x|\lt\frac14$)<br>Choose the solution for which $C(x)$ approaches 1 as $x$ approaches 0. We <a href="#formal-series">check convergence next</a>.</li>
+    <li>$\dfrac{1}{\sqrt{1-4x}}=\sum_{n=0}^{\infty}\binom{2n}{n}x^n$ ($|x|\lt\frac14$)<br>Use the binomial series with $\alpha=-\frac12$ and $t=-4x$.</li>
+    <li>$C_n=\dfrac{1}{n+1}\binom{2n}{n}$ ($n\ge0$)<br>Read this as “$C_n$ equals $2n$ choose $n$ divided by $n+1$.”</li>
+  </ul>
+</div>
+
+<h2 id="formal-series">Can we trust the calculation before checking convergence?</h2>
+
+<p>We applied the quadratic formula and differentiated as if $C(x)$ had a value for every $x$ near 0. What if the series diverges everywhere except at 0? Let’s distinguish calculations that use only coefficients from those that require a sum.</p>
+
+<p>We encountered $H(x)=\sum_{n=0}^{\infty}n!x^n$ as an example with <a href="071-power-series.html#radius">radius of convergence 0</a>. Both this series and $H(x)+x^2$ converge only at the real input 0, where each has sum 1. But the coefficient sequence of the first is $1,1,2,6,24,\ldots$ and that of the second is $1,1,3,6,24,\ldots$. The coefficient of $x^2$ has increased by one.</p>
+
+<p>As numerical functions the two expressions give identical values throughout their common domain $\{0\}$. As coefficient lists they are different. We can give the latter way of reading a series its own precise definition.</p>
+
+<div class="box definition" id="def-formal-series">
+  <p class="box-label">Definition · formal power series</p>
+  <p>A <b>formal power series</b> $\sum_{n=0}^{\infty}a_nx^n$ represents an infinite sequence $a_0,a_1,a_2,\ldots$, with operations defined through its coefficients. Two formal power series are equal when their coefficients agree at every degree.</p>
+  <p>Here $x$ marks the degree. To add two series, add the coefficients of each degree. To multiply them, use the <a href="#thm-product">coefficient formula for a product</a>. For the coefficient of $x^n$, multiply each $a_k$ by $b_{n-k}$ and sum from $k=0$ to $n$.</p>
+</div>
+
+<p>If both series $A(t)$ and $B(t)$ converge absolutely at a numerical value $t$, we can also evaluate the formal product at $t$. The sum of the magnitudes of its terms is bounded by the product of the original sums of magnitudes, so the product series converges absolutely. Its sum equals the <a href="073-power-series-product.html">product of the two sums</a> $A(t)B(t)$. As in the <a href="071-power-series.html#proof-exponential-law">proof of the exponential product law</a>, compare the product of the $N$th partial sums with the sum of the terms of total degree through $N$. Their difference consists of products involving a term beyond index $N/2$ in at least one of the two series. Absolute convergence makes this difference tend to zero as $N$ increases.</p>
+
+<p>Each coefficient of a sum or product takes only finitely many operations. So $C(x)=1+xC(x)^2$ holds as a formal identity regardless of convergence. When the series converge on an open interval containing 0, <a href="071-power-series.html#uniqueness">uniqueness of coefficients</a> lets us recover the same coefficients from the function. In fact, $a_n=A^{(n)}(0)/n!$.</p>
+
+<h3 id="verify">Check the answer by substitution</h3>
+
+<p>We still need to justify treating the square root as a function. Start with the proposed coefficients and verify the recurrence directly.</p>
+
+<ol>
+  <li>Set $D_n=\frac1{n+1}\binom{2n}n$ for $n\ge0$ and $D(x)=\sum_{n\ge0}D_nx^n$. The ratio $\frac{D_{n+1}}{D_n}=\frac{2(2n+1)}{n+2}$ tends to 4. Thus the <a href="071-power-series.html#radius">radius of convergence</a> is $\frac14$. We can treat $D(x)$ as a function for $|x|\lt\frac14$.</li>
+  <li>Using the coefficients from the <a href="#proof-catalan">proof above</a>, differentiate term by term to get $(xD(x))'=\sum_{n\ge0}\binom{2n}n x^n=(1-4x)^{-1/2}$. The function $\frac{1-\sqrt{1-4x}}2$ has the same derivative, and both functions vanish at 0. Thus $xD(x)=\frac{1-\sqrt{1-4x}}2$ throughout this interval.</li>
+  <li>Call the right side $y$. Squaring $1-2y=\sqrt{1-4x}$ gives $y=x+y^2$. Substitute $y=xD(x)$ and divide by $x$ for $x\ne0$ to get $D(x)=1+xD(x)^2$. At zero both sides equal 1.</li>
+  <li>The power series on both sides converge on this interval, so their coefficients agree. Thus $D_0=1$ and $D_n=D_0D_{n-1}+\cdots+D_{n-1}D_0$ for $n\ge1$.</li>
+  <li>The recurrence determines each new term uniquely from earlier ones. Since $C_0=D_0=1$, induction gives $C_n=D_n$ for every $n$.</li>
+</ol>
+
+<p>We used the <a href="#solve">quadratic formula</a> to find the answer and checked it independently. Since $C(x)=D(x)$ coefficient by coefficient, $C(x)$ also converges for $|x|\lt\frac14$.</p>
+
+<p id="solved">That settles the polygon question. Next we’ll use the same method for a familiar recurrence, for counting coin selections, and for probabilities.</p>
+
+<h3 id="reciprocal">Dividing series using only coefficients</h3>
+
+<p>Solving a linear recurrence often gives a fraction. Can we divide formal power series? Start with a geometric series.</p>
 
 <p>Let's also examine the coefficients of a <a href="049-limits.html#geometric-series">geometric series</a>, using the method of shifting and subtracting from <a href="041-sequences.html#geometric-sum">sums of geometric sequences</a>. For a number $r$, let $G(x)=1+rx+r^2x^2+\cdots$. Multiplying by $rx$ gives the same coefficients as $G(x)$ at every degree from 1 onward. Subtraction gives $(1-rx)G(x)=1$. Thus as formal power series,</p>
 
 $$\frac{1}{1-rx}=\sum_{n=0}^{\infty}r^nx^n$$
 
-<p>where the coefficient of degree 0 is 1. This equation says that multiplying two series produces the constant series 1. To use it to evaluate an actual function, we apply the condition $|rx|&lt;1$.</p>
+<p>where the coefficient of degree 0 is 1 even for $r=0$. This equation says that multiplying two series produces the constant series 1. To use it to evaluate an actual function, we apply the condition $|rx|&lt;1$.</p>
 
 <p>For a formal power series $B(x)=\sum_{n\ge0}b_nx^n$ with real or complex coefficients, the reciprocal $1/B(x)$ exists and is unique exactly when the constant term $b_0$ is nonzero. When $b_0\ne0$, we can write $A/B$ as the product of $A$ and this reciprocal.</p>
 
 <div class="box proof" id="proof-inverse">
   <details>
     <summary>When can we divide by a formal power series?</summary>
-    <p>Suppose the coefficients are real or complex numbers. We seek a condition for a series $B(x)=\sum_{n=0}^{\infty}b_nx^n$ to have a reciprocal $C(x)=\sum_{n=0}^{\infty}c_nx^n$.</p>
+    <p>Suppose the coefficients are real or complex numbers. The letters $C(x)$ and $c_n$ here refer only to this reciprocal. We seek a condition for a series $B(x)=\sum_{n=0}^{\infty}b_nx^n$ to have a reciprocal $C(x)=\sum_{n=0}^{\infty}c_nx^n$.</p>
     <ol>
       <li><b>Match the degree-zero coefficient.</b> The constant term of $B(x)C(x)$ is $b_0c_0$. It must equal 1, so $b_0\ne0$ and $c_0=1/b_0$.</li>
       <li><b>Find each successive coefficient.</b> At degree $n\ge1$, the coefficient of the product must be 0. The <a href="#thm-product">coefficient formula for a product</a> gives
         $$b_0c_n+\sum_{k=1}^{n}b_kc_{n-k}=0.$$
         When $b_0\ne0$, we can solve for $c_n=-\sum_{k=1}^n b_kc_{n-k}/b_0$. The right side uses only the coefficients $c_0,\ldots,c_{n-1}$ already determined.</li>
     </ol>
-    <p>Every coefficient of $C$ is now uniquely determined, and they satisfy $BC=1$. Thus a nonzero constant term $b_0$ ensures that the reciprocal exists and is unique. The notation $A/B$ means $A$ multiplied by this reciprocal.</p>
+    <p>Every coefficient of $C$ is now uniquely determined, and they satisfy $BC=1$. Thus a nonzero constant term $b_0$ ensures that the reciprocal exists and is unique. The notation $A/B$ means $A$ multiplied by this reciprocal. We used the same calculation to find the <a href="073-power-series-product.html">series for $1/\cos x$</a>. Here the calculation uses only coefficients.</p>
   </details>
 </div>
 
-<h2 id="fibonacci">Infinitely many recurrence equations become one equation</h2>
+<div class="box theorem" id="formula-division">
+  <p class="box-label">Formula · Division of formal power series</p>
+  <p>Let $B(x)=\sum_{n\ge0}b_nx^n$ with real or complex coefficients.</p>
+  <ul>
+    <li>$\dfrac{1}{1-rx}=\sum_{n=0}^{\infty}r^nx^n$<br>This is a formal identity. To evaluate the sum at a number $x$, we need $|rx|\lt1$.</li>
+    <li>A formal series whose product with $B(x)$ is 1 exists if and only if $b_0\ne0$.<br>The reciprocal is unique. We write it as $1/B(x)$ and define $A(x)/B(x)$ by multiplying $A(x)$ by this reciprocal.</li>
+    <li>If $\dfrac1{B(x)}=\sum_{n\ge0}c_nx^n$, then $c_0=\dfrac1{b_0}$ and $c_n=-\dfrac1{b_0}\sum_{k=1}^{n}b_kc_{n-k}$ for $n\ge1$.<br>Each new coefficient depends only on coefficients we already know.</li>
+  </ul>
+</div>
 
-<p>Write the Fibonacci generating function $F(x)$ that we made at the start. Below it, write the results of multiplying by $x$ and by $x^2$. In the column for degree $n$, the numbers beneath $F_n$ are $F_{n-1}$ and $F_{n-2}$.</p>
+<h2 id="fibonacci">One equation for the Fibonacci recurrence</h2>
+
+<p>Can we recover the <a href="076-linear-recurrences.html">Fibonacci sequence</a> by this method? Start with the recurrence</p>
+
+$$F_0=0,\qquad F_1=1$$
+$$F_n=F_{n-1}+F_{n-2}\quad(n\ge2)$$
+
+$$F(x)=0+1x+1x^2+2x^3+3x^4+\cdots$$
+
+<p>Here $F(x)=\sum_{n\ge0}F_nx^n$ is the Fibonacci generating function. Below it, write the results of multiplying by $x$ and by $x^2$. In the column for degree $n$, the numbers beneath $F_n$ are $F_{n-1}$ and $F_{n-2}$.</p>
 
 <figure id="fig-shift">
   <svg class="plot" viewBox="0 0 340 172" width="340" role="img" aria-label="F, xF, and x²F with equal-degree coefficients in the same columns. Subtraction leaves only the degree-one coefficient 1.">
@@ -191,11 +480,6 @@ $$\begin{aligned}
 
 $$F(x)=\frac{x}{1-x-x^2}$$
 
-<div class="box key" id="key-generating">
-  <p class="box-label">The central idea</p>
-  <p>When we associate sequence terms with powers, multiplication by $x$ shifts their indices, and we can treat a relation imposed at every index through a single algebraic equation.</p>
-</div>
-
 <h3 id="binet">Read $F_n$ from two geometric series</h3>
 
 <p>We already know that the coefficient of $x^n$ in $\frac{1}{1-rx}$ is $r^n$. We could use this knowledge if we factored the denominator of $F(x)$ as $(1-r_1x)(1-r_2x)$.</p>
@@ -211,7 +495,7 @@ $$\begin{aligned}
 &amp;=\frac{(r_1-r_2)x}{(1-r_1x)(1-r_2x)}.
 \end{aligned}$$
 
-<p>Since $r_1-r_2=\sqrt5$, the generating function $F(x)$ is $1/\sqrt5$ times this difference. Read the coefficient of $x^n$ on both sides.</p>
+<p>Since $r_1-r_2=\sqrt5$, the generating function $F(x)$ is $1/\sqrt5$ times this difference. Expand both fractions as geometric series and compare the coefficients of $x^n$ on both sides.</p>
 
 <div class="box theorem" id="thm-binet">
   <p class="box-label">Theorem · Binet's formula</p>
@@ -219,58 +503,45 @@ $$\begin{aligned}
   <p>Here $r_1=(1+\sqrt5)/2$ and $r_2=(1-\sqrt5)/2$. This is an explicit formula for the Fibonacci sequence beginning with 0 and 1.</p>
 </div>
 
-<p>Even with irrational numbers on the right, this formula always gives an integer. We have shown that its values are the coefficients of the original sequence. We get $F_{10}=55$, and the answer to our original question is exactly $F_{40}=102334155$.</p>
+<p>Even with irrational numbers on the right, this formula always gives an integer. We have shown that its values are the coefficients of the original sequence. This agrees with the <a href="076-linear-recurrences.html">linear combination of two geometric sequences</a> from the previous chapter. Here the partial fractions determine the constants. We get $F_{10}=55$ and $F_{40}=102334155$.</p>
+<p>Moreover, $|r_2|&lt;1$, so $r_2^n$ tends to 0 as $n$ increases. The difference between $F_n$ and $r_1^n/\sqrt5$ has absolute value $|r_2|^n/\sqrt5&lt;1/2$. Thus $F_n$ is the <a href="076-linear-recurrences.html">closest integer</a> to $r_1^n/\sqrt5$. The formula also reveals how quickly the sequence grows.</p>
 
-<p>Moreover, $|r_2|&lt;1$, so the second power tends to 0 as $n$ increases. The difference between $F_n$ and $r_1^n/\sqrt5$ has absolute value $|r_2|^n/\sqrt5&lt;1/2$. Thus $F_n$ is the closest integer to $r_1^n/\sqrt5$. The formula also reveals how quickly the sequence grows.</p>
+<h3 id="linear-rule"><span id="linear-recurrences">The denominator records the recurrence and the numerator uses the initial values</span></h3>
 
-<h2 id="linear-recurrences">The same method works for other recurrences</h2>
-
-<p>We can generalize our recurrence by multiplying each of the two previous terms by a constant and then adding. We can also use several earlier terms by shifting the coefficients through powers of $x$.</p>
-
-<div class="box definition" id="def-linear-recurrence">
-  <p class="box-label">Definition · linear recurrence relation</p>
-  <p>A <b>linear recurrence relation</b> expresses a term as a sum of multiples of earlier terms, possibly with another term $b_n$ independent of those earlier terms. In this chapter we consider constant coefficients $c_1,\ldots,c_d$ of the following form, with $c_d\ne0$ and $d\ge1$.</p>
-  $$a_n=c_1a_{n-1}+\cdots+c_da_{n-d}+b_n$$
-  <p>The equation holds for $n\ge d$. The integer $d$ is the order, and the first $d$ terms $a_0,\ldots,a_{d-1}$ are the initial conditions. When $b_n$ is always 0 the relation is <b>homogeneous</b>, and otherwise it is <b>nonhomogeneous</b>. The initial conditions together with the recurrence uniquely determine every term.</p>
-</div>
+<p>Consider a <a href="076-linear-recurrences.html">linear recurrence relation</a> $a_n=c_1a_{n-1}+\cdots+c_da_{n-d}+b_n$ for $n\ge d$, where $d\ge1$ and $c_d\ne0$. The coefficients $c_j$ are constant.</p>
 
 <p>Multiply the generating function $A(x)=\sum_{n\ge0}a_nx^n$ by $Q(x)=1-c_1x-\cdots-c_dx^d$. At every degree $n\ge d$, the product has coefficient $b_n$ by the recurrence. Thus</p>
 
 $$Q(x)A(x)=P(x)+\sum_{n=d}^{\infty}b_nx^n,$$
 
-<p>where the only possible terms of $P(x)$ have degrees 0 to $d-1$. We can calculate their coefficients from the initial conditions and the $c_j$. In the homogeneous case, $A=P/Q$.</p>
+<p>where the only possible terms of $P(x)$ have degrees 0 to $d-1$. We can calculate their coefficients from the initial conditions and the $c_j$. In the homogeneous case ($b_n=0$ for every $n\ge d$), $A=P/Q$.</p>
 
 <p>We can see directly why geometric sequences give solutions. In a homogeneous recurrence, try $a_n=r^n$ for $r\ne0$. Dividing both sides of the recurrence by $r^{n-d}$ gives the equation</p>
 
 $$r^d-c_1r^{d-1}-\cdots-c_d=0.$$
 
-<p>We call this the <b>characteristic equation</b> and its roots the characteristic roots. Its left-hand side is $r^dQ(1/r)$, so when $r$ is a characteristic root, $1/r$ is a root of the denominator $Q(x)$. For the Fibonacci recurrence the characteristic equation is $r^2-r-1=0$, with the two roots $r_1$ and $r_2$.</p>
+<p>We call this the <a href="076-linear-recurrences.html">characteristic equation</a> and its roots the characteristic roots. The polynomial on the left is the characteristic polynomial $r^dQ(1/r)$. Since $c_d\ne0$, every characteristic root $r$ is nonzero, and $1/r$ is a root of the denominator $Q(x)$. For the Fibonacci recurrence the characteristic equation is $r^2-r-1=0$, with the two roots $r_1$ and $r_2$.</p>
 
-<h3 id="repeated-roots">A repeated root can introduce the index as a factor</h3>
+<p id="repeated-roots"><b>A repeated root can introduce the index as a factor.</b></p>
 
-<p>Consider the sequence $a_0=1$, $a_1=4$, and $a_n=4a_{n-1}-4a_{n-2}$ ($n\ge2$). Its first few terms are $1,4,12,32,\ldots$. Applying our method yields</p>
+<p>Consider the <a href="076-linear-recurrences.html">repeated-root example</a> with $a_0=1$, $a_1=4$, and $a_n=4a_{n-1}-4a_{n-2}$ ($n\ge2$). Its first few terms are $1,4,12,32,\ldots$. Applying our method yields</p>
 
 $$(1-4x+4x^2)A(x)=1+(4-4\cdot1)x=1$$
 $$A(x)=\frac{1}{(1-2x)^2}.$$
 
 <p>This denominator is the product of two identical factors. In the product of two geometric series, the coefficient of $x^n$ is $\sum_{k=0}^n2^k2^{n-k}=(n+1)2^n$. The explicit formula is therefore $a_n=(n+1)2^n$. The characteristic equation $(r-2)^2=0$ has root 2 twice, and a first-degree polynomial in $n$ appears.</p>
-
-<div class="box theorem" id="thm-linear">
-  <p class="box-label">Theorem · homogeneous linear recurrences with constant coefficients</p>
-  <p>Let $r_1,\ldots,r_s$ be the distinct characteristic roots of an order-$d$ homogeneous linear recurrence with $c_d\ne0$. Include complex roots. Write $m_i$ for the multiplicity of $r_i$, so $m_1+\cdots+m_s=d$.</p>
-  $$a_n=\sum_{i=1}^{s}P_i(n)r_i^n$$
-  <p>This is the general form of the solutions. Each $P_i(n)$ is a polynomial of degree at most $m_i-1$, possibly zero. In particular, when all roots are distinct, each $P_i$ is a constant. The initial conditions determine the required coefficients.</p>
-</div>
-
-<p>Apply the theorem to our repeated-root example. Its general solution has the form $a_n=(U+Vn)2^n$, where $U,V$ are constants. We get $U=1$ from $a_0=1$. Then $a_1=4$ gives $2(U+V)=4$, so $V=1$. This recovers the formula $(n+1)2^n$ that we obtained by reading coefficients.</p>
+<p>The factor $n+1$ counts the <a href="#fig-convolution">cells on a diagonal</a>. We can use partial fractions to prove the <a href="076-linear-recurrences.html">general solution theorem</a> from the previous chapter.</p>
 
 <div class="box proof" id="proof-linear">
   <details>
     <summary>Deriving the general form</summary>
+    <p>Let $r_1,\ldots,r_s$ be the distinct characteristic roots of an order-$d$ homogeneous linear recurrence with $c_d\ne0$. Include complex roots. Write $m_i$ for the multiplicity of $r_i$, so $m_1+\cdots+m_s=d$.</p>
+    $$a_n=\sum_{i=1}^{s}P_i(n)r_i^n$$
+    <p>This is the general form of the solutions. Each $P_i(n)$ is a polynomial of degree at most $m_i-1$, possibly zero. In particular, when all roots are distinct, each $P_i$ is a constant. The initial conditions determine the required coefficients.</p>
     <ol>
       <li><b>Express the denominator through the characteristic roots.</b> The characteristic polynomial $r^dQ(1/r)$ has leading coefficient 1. By the <a href="028-polynomials.html#count">Fundamental Theorem of Algebra</a>, it is a product of linear factors $(r-r_i)$, each repeated $m_i$ times for the multiplicity of its root. All the roots are nonzero because $c_d\ne0$. Substitute $r=1/x$ and multiply by $x^d$ to get
         $$Q(x)=\prod_{i=1}^{s}(1-r_ix)^{m_i}.$$
-        Here $\prod$ indicates multiplication of the factors over the specified range. We derived the equality for $x\ne0$, and both polynomials also have value 1 at $x=0$. In the homogeneous case $A=P/Q$ with $\deg P&lt;d$, allowing $P=0$.</li>
+        Read $\prod$ as “product.” The lower and upper limits in $\prod_{i=1}^s$ tell us to multiply one factor for each $i$ from 1 through $s$. We derived the equality for $x\ne0$, and both polynomials also have value 1 at $x=0$. In the homogeneous case $A=P/Q$ with $P=0$ or the degree of $P$ less than $d$.</li>
       <li><b>Split into partial fractions.</b> We can express $P/Q$ as a sum of terms $K_{ij}/(1-r_ix)^j$ ($1\le j\le m_i$), where the $K_{ij}$ are constants. To see why, let $\alpha_i=1/r_i$ and $Q_i=Q/(x-\alpha_i)^{m_i}$. Since $Q_i(\alpha_i)\ne0$, we can apply the <a href="#proof-inverse">calculation for a reciprocal</a> using powers of $x-\alpha_i$. Expand $P/Q_i$ in powers of $x-\alpha_i$ as a formal series, and let $T_i(x)$ be the polynomial consisting of its first $m_i$ coefficients. The first $m_i$ coefficients of $T_iQ_i$, centered at $\alpha_i$, agree with those of $P$. Thus $P-T_iQ_i$ is divisible by $(x-\alpha_i)^{m_i}$.
         <p>For each $\ell\ne i$, $Q_\ell$ also contains the factor $(x-\alpha_i)^{m_i}$. Consequently $P-\sum_iT_iQ_i$ is divisible by every $(x-\alpha_i)^{m_i}$. Their product has degree $d$, while the difference has degree less than $d$. It follows that the difference is zero. Divide by $Q$ and write each $T_i$ in powers of $x-\alpha_i$ to obtain the partial fractions.</p>
       </li>
@@ -284,7 +555,7 @@ $$A(x)=\frac{1}{(1-2x)^2}.$$
   </details>
 </div>
 
-<p>For a nonhomogeneous recurrence, the same approach collects the initial values and the additional terms $b_n$. For example, suppose $a_0=2$ and $a_n=2a_{n-1}+1$ ($n\ge1$). The places where $b_n=1$ give the series $x+x^2+\cdots=x/(1-x)$.</p>
+<p>For a nonhomogeneous recurrence, the same approach collects the initial values and the additional terms $b_n$. In the <a href="076-linear-recurrences.html">example from the previous chapter</a>, $a_0=2$ and $a_n=2a_{n-1}+1$ ($n\ge1$). The places where $b_n=1$ give the series $x+x^2+\cdots=x/(1-x)$.</p>
 
 $$\begin{aligned}
 (1-2x)A(x)&amp;=2+\frac{x}{1-x}\\
@@ -294,7 +565,18 @@ A(x)&amp;=\frac{2-x}{(1-2x)(1-x)}\\
 
 <p>Therefore $a_n=3\cdot2^n-1$. The first two terms are 2 and 5. We can apply this kind of algebra when the generating function of the given $b_n$ has a manageable expression.</p>
 
-<h2 id="counting">Making change becomes polynomial multiplication</h2>
+<div class="box theorem" id="formula-linear">
+  <p class="box-label">Formula · Generating functions for linear recurrences</p>
+  <p>Let $A(x)=\sum_{n\ge0}a_nx^n$. Here $n\ge0$ is an integer, and $d$ and $j$ are positive integers.</p>
+  <ul>
+    <li>If $a_n=c_1a_{n-1}+\cdots+c_da_{n-d}$ for $n\ge d$ with constant coefficients and $c_d\ne0$, then $A(x)=\dfrac{P(x)}{Q(x)}$ with $Q(x)=1-c_1x-\cdots-c_dx^d$.<br>The recurrence determines the denominator. The first $d$ values and the coefficients $c_1,\ldots,c_d$ determine the numerator, which is zero or has degree less than $d$.</li>
+    <li>$F(x)=\dfrac{x}{1-x-x^2}$<br>This is the generating function for the Fibonacci sequence with $F_0=0$ and $F_1=1$.</li>
+    <li>$F_n=\dfrac{1}{\sqrt5}\left(r_1^n-r_2^n\right)$, $r_1=\frac{1+\sqrt5}2$, $r_2=\frac{1-\sqrt5}2$ ($n\ge0$)<br>This is Binet’s formula.</li>
+    <li>$[x^n]\dfrac{1}{(1-rx)^j}=r^n\binom{n+j-1}{j-1}$ ($j\ge1$)<br>For positive integers $j$, the first two cases give $r^n$ when $j=1$ and $(n+1)r^n$ when $j=2$, for $n\ge0$.</li>
+  </ul>
+</div>
+
+<h2 id="counting">Counting by multiplication without a recurrence</h2>
 
 <p>Suppose you have plenty of 5-cent, 10-cent, and 50-cent coins and need to pay exactly one dollar. Coins of the same denomination are indistinguishable, and their order in the payment is irrelevant. Measuring in units of 5 cents gives coin values 1, 2, and 10 and a target of 20 units.</p>
 
@@ -363,11 +645,26 @@ D(x)&amp;=(1+x+x^2+\cdots)\\
 &amp;=\frac{1}{(1-x)(1-x^2)(1-x^{10})}.
 \end{aligned}$$
 
+<p>What happens to the coefficient of $x^{20}$ as we add coin types? With only nickels, there is one way to make a dollar. Predict what will happen when you add dimes, then try it.</p>
+
+<figure class="interactive" id="fig-coins">
+  <div class="plot-host" id="coins-plot"></div>
+  <p class="readout" aria-live="polite"><span id="coins-factor"></span><span>Ways to make 20 units <b id="coins-count"></b></span></p>
+  <div class="controls">
+    <div class="button-row">
+      <button type="button" class="tap" data-coins="1" aria-pressed="true">Nickels only</button>
+      <button type="button" class="tap" data-coins="2" aria-pressed="false">Add dimes</button>
+      <button type="button" class="tap" data-coins="3" aria-pressed="false">Add 50¢ coins</button>
+    </div>
+  </div>
+  <figcaption><b>Multiply by one factor for each coin type.</b> The horizontal axis shows the amount. The height of each bar shows the ways to pay it. The orange bar marks 20 units, or one dollar. Adding half dollars leaves all bars below 10 units unchanged.</figcaption>
+</figure>
+
 <p class="question">To make 20 units in all, which terms of the third factor can we choose?</p>
 
 <p>We need $[x^{20}]D(x)$. The only possible choices from the third factor are $1$, $x^{10}$, and $x^{20}$. Every exponent is nonnegative, so choosing any higher-degree term, such as $x^{30}$, cannot produce total degree 20. If the amount left is $m$ units, choose the number of 2-unit coins from the nonnegative integers up to $m/2$. The remaining amount determines the number of 1-unit coins.</p>
 
-<div class="table-wrap">
+<div class="table-wrap" id="table-coins">
 <table>
   <thead><tr><th>50-cent coins</th><th>Units left</th><th>Ways</th></tr></thead>
   <tbody><tr><td>0</td><td>20</td><td>11</td></tr><tr><td>1</td><td>10</td><td>6</td></tr><tr><td>2</td><td>0</td><td>1</td></tr><tr><th colspan="2">Total</th><th>18</th></tr></tbody>
@@ -400,72 +697,191 @@ s_0&amp;=1,\quad s_1=1\\
 s_n&amp;=s_{n-1}+s_{n-2}\quad(n\ge2).
 \end{aligned}$$
 
-<p>The value $s_0=1$ represents the one empty sequence of coins. This is the <a href="#fibonacci">Fibonacci recurrence</a> with different initial conditions. Thus $s_n=F_{n+1}$. Directly in generating function language, $S(x)=1+xS(x)+x^2S(x)$, giving</p>
+<p>The value $s_0=1$ represents the one empty sequence of coins. In the <a href="076-linear-recurrences.html">domino tiling problem</a> for a $2\times n$ strip, a vertical domino fills one column and a pair of horizontal dominoes fills two. Reading a tiling from left to right gives a sequence of 1s and 2s, just like our coins. We get the <a href="#fibonacci">Fibonacci recurrence</a> with different initial conditions, so $s_n=F_{n+1}$. In terms of generating functions, $S(x)=1+xS(x)+x^2S(x)$, giving</p>
 
 $$S(x)=\frac1{1-x-x^2}.$$
 
 <p>The denominator is the same as the one we found for $F(x)$. Multiplying per-type selections and using the first element of an ordered sequence to set up a recurrence express two different counting problems.</p>
 
-<h2 id="partitions">Breaking a number into parts of arbitrary sizes</h2>
-
-<p>Imagine coins of every positive integer value. A <b>partition of an integer</b> $n$ expresses it as a sum of positive integers with the order of the summands ignored. For example, here are the partitions of 6.</p>
-
-<div class="table-wrap">
-<table class="explain">
-  <thead><tr><th>Largest part</th><th>Partitions</th></tr></thead>
-  <tbody>
-    <tr><td>6</td><td>$6$</td></tr>
-    <tr><td>5</td><td>$5+1$</td></tr>
-    <tr><td>4</td><td>$4+2$<br>$4+1+1$</td></tr>
-    <tr><td>3</td><td>$3+3$<br>$3+2+1$<br>$3+1+1+1$</td></tr>
-    <tr><td>2</td><td>$2+2+2$<br>$2+2+1+1$<br>$2+1+1+1+1$</td></tr>
-    <tr><td>1</td><td>$1+1+1+1+1+1$</td></tr>
-  </tbody>
-</table>
+<div class="box theorem" id="formula-counting">
+  <p class="box-label">Formula · Counting with generating functions</p>
+  <p>Let $n$ be a nonnegative integer and $k,m$ positive integers.</p>
+  <ul>
+    <li>$[x^n]\frac{1}{(1-x^{a_1})(1-x^{a_2})\cdots(1-x^{a_k})}$<br>This counts unordered ways to make $n$ units with unlimited coins of distinct positive integer values $a_1,\ldots,a_k$. Our example uses 1, 2 and 10.</li>
+    <li>$[x^n]\dfrac1{(1-x)^m}=\binom{n+m-1}{m-1}$ ($m\ge1$)<br>This counts unordered selections of $n$ items from $m$ types with repetition allowed.</li>
+    <li>$\dfrac1{1-x-x^2}=\sum_{n\ge0}F_{n+1}x^n$<br>The number of ordered ways to make $n$ units with 1-unit and 2-unit coins is $F_{n+1}$.</li>
+  </ul>
 </div>
 
-<p>Write $p(n)$ for the count. Thus $p(6)=11$. Set $p(0)=1$ for the one empty partition. A part of size $k$ can appear any number of times, giving the factor $1+x^k+x^{2k}+\cdots$.</p>
+<h2 id="probability-generating">A probability distribution in one expression</h2>
 
-$$\sum_{n=0}^{\infty}p(n)x^n=\prod_{k=1}^{\infty}\frac{1}{1-x^k}$$
+<p>Suppose a <a href="047-random-variables.html#random-variable">random variable</a> $X$ takes values among $0,1,2,\ldots$. Write $p_n=P(X=n)$ for the probability of the value $n$. Put these numbers in the coefficient places.</p>
 
-<p>The symbol $\prod$ denotes a product of factors. Although there are infinitely many factors, to determine the coefficient of $x^n$ we need only the first $n$. For $k&gt;n$, every term except the constant term in the $k$th factor has degree greater than $n$.</p>
+<div class="box definition" id="def-pgf">
+  <p class="box-label">Definition · probability-generating function</p>
+  $$G_X(s)=\sum_{n=0}^{\infty}p_ns^n$$
+  <p>Take $s^0=1$. This expression is the <b>probability-generating function</b> of $X$. The probabilities satisfy $p_n\ge0$ and $\sum p_n=1$, so the series converges absolutely for $|s|\le1$.</p>
+  <p>When $X$ has infinitely many possible values, we extend the definition of <a href="047-random-variables.html#expectation">expected value</a> by summing over all of them. For a function $f$, we define $E(f(X))=\sum_{n=0}^\infty f(n)p_n$ whenever the series converges absolutely. Taking $f(n)=s^n$ gives $E(s^X)=G_X(s)$ for $|s|\le1$. We have $G_X(0)=p_0$ and $G_X(1)=1$.</p>
+</div>
 
-<details id="partition-identity">
-  <summary>Partitions into odd parts and partitions into distinct parts</summary>
-  <p>When only odd parts are allowed, the generating function is $\prod_{k\ {\rm odd}}(1-x^k)^{-1}$ (over positive odd $k$). When all parts must be distinct, we select each size zero or one time, giving $\prod_{k\ge1}(1+x^k)$.</p>
-  <p>For each factor we have $1+x^k=(1-x^{2k})/(1-x^k)$. Thus</p>
-  $$\prod_{k=1}^{\infty}(1+x^k)
-  =\prod_{k=1}^{\infty}\frac{1-x^{2k}}{1-x^k}
-  =\prod_{j\ {\rm odd}}\frac1{1-x^j}.$$
-  <p>The factors corresponding to even exponents cancel, leaving positive odd $j$. For any coefficient we can perform this calculation through the degree we need, so it is an identity of formal power series. The two kinds of partitions have equal counts for every $n$.</p>
-</details>
+<p>For a single trial with $X=1$ on success and $X=0$ on failure, the generating function is $1-p+ps$, where $p$ is the probability of success. We can use this kind of expression to add the numbers of successes in multiple trials.</p>
 
-<h3 id="set-partitions">Partitions of sets keep track of the elements</h3>
+<p><a href="046-conditional-probability.html#independence">Independence</a> enables the calculation. For independent nonnegative integer-valued random variables $X,Y$, every way to have $X+Y=n$ also has $X=k$ and $Y=n-k$ for some $k$. The probability of each case is the product, and cases with different $k$ are disjoint. Hence</p>
 
-<p>Suppose we want to divide four distinct people into two groups. Both groups must be nonempty, each person belongs to exactly one group, and the order of the groups does not matter. A <b>set partition</b> divides a set into disjoint, nonempty subsets whose union is the original set.</p>
+$$\begin{aligned}
+&amp;P(X+Y=n)\\
+&amp;=\sum_{k=0}^nP(X=k)P(Y=n-k).
+\end{aligned}$$
 
-<p>Let $S(n,k)$ be the number of ways to partition $n$ distinct elements into $k$ groups. Consider one particular element. If it forms a group alone, the remaining elements form $k-1$ groups. If it joins a group containing other elements, partition the rest into $k$ groups and choose one of the $k$ groups for it to join.</p>
+<p>This is the <a href="#thm-product">coefficient formula for a product</a>. Thus $G_{X+Y}=G_XG_Y$. For instance, with two independent trials having success probabilities $1/2$ and $1/3$, the generating function is</p>
 
-$$S(n,k)=S(n-1,k-1)+kS(n-1,k).$$
+$$\begin{aligned}
+&amp;\left(\frac12+\frac12s\right)\left(\frac23+\frac13s\right)\\
+&amp;=\frac13+\frac12s+\frac16s^2.
+\end{aligned}$$
 
-<p>The recurrence holds for $n\ge1$ and $1\le k\le n$. The initial value is $S(0,0)=1$. We have $S(n,k)=0$ for $k&gt;n$ and $S(n,0)=0$ for $n\ge1$. Since $S(3,2)=3$ and $S(3,1)=1$, we have $S(4,2)=1+2\cdot3=7$. We will revisit the idea of grouping elements according to their relationships in <a href="443-equivalence-relations.html#partition">equivalence relations</a>.</p>
+<figure id="fig-pgf-product">
+  <svg class="plot" viewBox="0 0 340 214" width="420" role="img" aria-label="A unit square split into four regions. Their areas give probabilities 1/3, 1/2 and 1/6 for totals 0, 1 and 2.">
+    <text x="115.0" y="14.0" class="label" text-anchor="middle">X = 0</text><text x="203.0" y="14.0" class="label" text-anchor="middle">X = 1</text><text x="115.0" y="31.0" class="tick" text-anchor="middle">1/2</text><text x="203.0" y="31.0" class="tick" text-anchor="middle">1/2</text>
+    <text x="38.0" y="94.0" class="label" text-anchor="middle">Y = 0</text><text x="38.0" y="111.0" class="tick" text-anchor="middle">2/3</text><text x="38.0" y="181.0" class="label" text-anchor="middle">Y = 1</text><text x="38.0" y="198.0" class="tick" text-anchor="middle">1/3</text>
+    <rect x="71" y="38" width="88" height="116" class="area " style="fill:none;stroke:var(--muted);stroke-width:1"/><text x="115.0" y="93.0" class="label" text-anchor="middle">1/3</text><text x="115.0" y="111.0" class="tick" text-anchor="middle">Sum 0</text>
+    <rect x="159" y="38" width="88" height="116" class="area fill-accent"/><text x="203.0" y="93.0" class="label" text-anchor="middle">1/3</text><text x="203.0" y="111.0" class="tick" text-anchor="middle">Sum 1</text>
+    <rect x="71" y="154" width="88" height="58" class="area fill-accent"/><text x="115.0" y="180.0" class="label" text-anchor="middle">1/6</text><text x="115.0" y="198.0" class="tick" text-anchor="middle">Sum 1</text>
+    <rect x="159" y="154" width="88" height="58" class="area fill-warm"/><text x="203.0" y="180.0" class="label" text-anchor="middle">1/6</text><text x="203.0" y="198.0" class="tick" text-anchor="middle">Sum 2</text>
+    <text x="296.0" y="72.0" class="label" text-anchor="middle">Sum 0</text><text x="296.0" y="89.0" class="label" text-anchor="middle">1/3</text><text x="296.0" y="118.0" class="label accent" text-anchor="middle">Sum 1</text><text x="296.0" y="135.0" class="label accent" text-anchor="middle">1/2</text><text x="296.0" y="164.0" class="label warm" text-anchor="middle">Sum 2</text><text x="296.0" y="181.0" class="label warm" text-anchor="middle">1/6</text>
+  </svg>
+  <figcaption><b>Add areas for equal totals.</b> The two trials divide a unit square into rectangles. Each area equals the probability of that outcome. The two teal rectangles represent one success. Their areas add up to $\frac13+\frac16=\frac12$, the coefficient of $s$.</figcaption>
+</figure>
 
-<h2 id="combinatorial-proof">Counting the same choices in two ways proves an identity</h2>
+<p>We can read off the probability of two successes as $1/6$. With $n$ independent trials having the same success probability $p$, the generating function for the number of successes is $(1-p+ps)^n$. The coefficient of $s^k$ is the probability of exactly $k$ successes, $\binom nk p^k(1-p)^{n-k}$. We have recovered the <a href="047-random-variables.html#binomial">binomial distribution</a>.</p>
 
-<p>We can also reverse the direction of our method and explain an algebraic identity by counting. Suppose two groups have $m$ and $n$ people, respectively, with everyone distinct. The number of ways to choose a team of $r$ people from their combined membership is $\binom{m+n}{r}$.</p>
+<h3 id="pgf-mean">The slope at 1 gives the mean</h3>
 
-<p>If we choose $k$ people from the first group, we must choose $r-k$ from the second. Multiplying the counts of the two choices for each possible $k$ and then adding also counts the teams exactly once each. Hence</p>
+<p>When $G_X$ is a polynomial, differentiate term by term and set $s=1$. Each $p_ns^n$ contributes $np_n$, so the sum is $E(X)$. In our example, $\frac12+2\cdot\frac16=\frac56$, the sum of the two means $\frac12+\frac13$.</p>
 
-$$\binom{m+n}{r}
-=\sum_{k=0}^{r}\binom{m}{k}\binom{n}{r-k},$$
+<figure id="fig-pgf-slope">
+  <div class="plot-host" id="pgf-plot"></div>
+  <figcaption><b>The tangent at 1.</b> The teal curve is $G(s)=\frac13+\frac12s+\frac16s^2$. Its height $G(0)=\frac13$ gives the probability of no successes. The orange tangent at $s=1$ has slope $\frac56$, the mean number of successes.</figcaption>
+</figure>
 
-<p>where $m,n\ge0$, $0\le r\le m+n$ are integers, and a binomial coefficient is 0 when the specified choice is impossible. This is Vandermonde's identity. For example, choosing three from groups of four and three makes the right-hand side $1+12+18+4=35$.</p>
+<p>For infinitely many possible values, $E(X)=\sum_{n\ge0}np_n$. If this sum is finite, it still equals the derivative from the left at 1.</p>
 
-<p>A <b>combinatorial proof</b> establishes an equation through the interpretation of its two sides as counts of the same objects, or by a one-to-one correspondence between the objects they count.</p>
+<div class="box proof" id="proof-pgf-mean">
+  <details>
+    <summary>Why the derivative from the left at 1 gives the mean</summary>
+    <p>Suppose $E(X)$ is finite. For $n\ge1$, factor $1-s^n=(1-s)(1+s+\cdots+s^{n-1})$. For $0\le s&lt;1$, divide each term $p_n(1-s^n)$ of $G_X(1)-G_X(s)$ by $1-s$ and cancel the common factor.</p>
+    $$\begin{aligned}
+    &amp;\frac{G_X(1)-G_X(s)}{1-s}\\
+    &amp;=\sum_{n=1}^{\infty}p_n(1+s+\cdots+s^{n-1}).
+    \end{aligned}$$
+    <p>Each term on the right is at most $np_n$ and tends to $np_n$ as $s$ approaches 1. Since $E(X)$ is finite, choose $N$ large enough that $\sum_{n&gt;N}np_n$ is as small as we wish. This bounds the entire tail beyond $N$ for every $0\le s&lt;1$. The first $N$ terms form a finite sum, so their sum tends to $\sum_{n=1}^N np_n$. Thus the whole sum tends to $E(X)$. The limit on the left is the derivative from the left at 1.</p>
+  </details>
+</div>
 
-<p>The two counts here also have generating function interpretations. By the <a href="028-polynomials.html#binomial">Binomial Theorem</a>, on one side we read the coefficient from $(1+x)^{m+n}$. On the other side, we calculated the same coefficient in $(1+x)^m(1+x)^n$ by the <a href="#thm-product">coefficient formula for a product</a>.</p>
+<div class="box theorem" id="formula-pgf">
+  <p class="box-label">Formula · Probability-generating functions</p>
+  <p>Let $X$ and $Y$ be nonnegative integer-valued random variables and let $p_n=P(X=n)$.</p>
+  <ul>
+    <li>$G_X(s)=\sum_{n\ge0}p_ns^n=E(s^X)$ ($|s|\le1$)<br>We have $G_X(0)=p_0$ and $G_X(1)=1$.</li>
+    <li>If $X$ and $Y$ are independent, then $G_{X+Y}(s)=G_X(s)G_Y(s)$.<br>The distribution of their sum is the convolution of their distributions.</li>
+    <li>For $n$ independent trials with success probability $p$, the generating function for the number of successes is $(1-p+ps)^n$.<br>The coefficient of $s^k$ is the probability of exactly $k$ successes, $\binom nk p^k(1-p)^{n-k}$ for $0\le k\le n$.</li>
+    <li>$E(X)=G_X'(1)$ when $E(X)$ is finite.<br>For an infinite series, $G_X'(1)$ denotes the derivative from the left at 1.</li>
+  </ul>
+</div>
 
-<h3 id="inclusion-exclusion">Subtracting choices that violate conditions</h3>
+<h2 id="say">What we can say now</h2>
+
+<p>Trying $r^n$ failed because the number of products grew with $n$. But the indices in each product had the same sum. That let us square one series, solve <a href="#equation">one equation</a>, and count the triangulations of a 22-sided polygon.</p>
+
+<ol>
+  <li>Use the terms you want to find as coefficients.</li>
+  <li>Translate the recurrence or counting rule into an equation. Multiply by $x$ to shift one place. Multiply series to collect products with the same sum of indices.</li>
+  <li>Solve and compare coefficients. If you evaluated a series at a number, check convergence or verify the answer in the original recurrence.</li>
+</ol>
+
+<h2 id="uses">Where this language is used</h2>
+
+<div class="box uses">
+  <ul>
+    <li><b>Algorithms.</b> A rule breaking a large problem into smaller ones leads to a recurrence. In <a href="045-network-optimization.html#coins">dynamic programming</a>, we reuse solutions to overlapping smaller problems. Generating functions can help count possibilities or determine how quickly the number of possibilities grows.</li>
+    <li><b>Scheduling and network design.</b> If tasks that cannot occur at the same time form a graph, its <a href="#chromatic">chromatic polynomial</a> counts the possibilities for assigning them to time slots. <a href="#cayley">Cayley’s formula</a> describes the size of the space of candidate connections in optimization problems.</li>
+    <li><b>Biology and probability.</b> From an offspring distribution, a <a href="#branching">branching process</a> gives distributions of population sizes by generation and the probability of eventual extinction. A <a href="385-markov-chain.html">Markov chain</a> describes how the population state changes across generations.</li>
+    <li><b>Signals and sums of random variables.</b> The distribution of the sum of two independent nonnegative integer-valued random variables is obtained by convolution. For a discrete signal $b_n$ starting at index 0, adding copies delayed by $k$ and weighted by $a_k$ gives $y_n=\sum_{k=0}^n a_k b_{n-k}$. <a href="211-fourier-series.html">Fourier series</a> offer another way to express quantities and work with sums and products.</li>
+  </ul>
+</div>
+
+<h2 id="pitfalls">Common pitfalls</h2>
+
+<ul>
+  <li><b>Confusing a coefficient with a value.</b> To count payments of 20 units, find $[x^{20}]D(x)$. Substituting 20 for $x$ gives a different calculation.</li>
+  <li><b>Losing the initial terms.</b> The polygon recurrence starts at $n=1$ and the Fibonacci recurrence at $n=2$. The missing terms account for the 1 in $C(x)=1+xC(x)^2$ and the $x$ in $(1-x-x^2)F(x)=x$.</li>
+  <li><b>Multiplying probabilities without checking independence.</b> Suppose $X$ is equally likely to be 0 or 1 and $Y=X$. Then $G_{X+Y}(s)=\frac12+\frac12s^2$, whereas $G_X(s)G_Y(s)=(\frac12+\frac12s)^2$ assigns positive probability to the impossible sum 1.</li>
+</ul>
+
+<h2 id="open">Open questions</h2>
+
+<p>Why does $n+1$ always divide $\binom{2n}n$? We know $C_n$ is an integer because it counts triangulations. Can we explain the divisibility by counting directly? Why does the same number count <a href="#catalan">balanced strings of parentheses</a>?</p>
+
+<p>Any real sequence can serve as the coefficients of a formal power series. We can always add and multiply these series. A series has a <a href="#proof-inverse">multiplicative inverse</a> exactly when its constant term is nonzero. Can we describe these operations in a broader framework? <a href="552-rings-and-fields.html">Rings and fields</a> will treat objects such as numbers and polynomials together.</p>
+
+<p>Taking $n!$ as a coefficient gave a radius of convergence of zero. Another kind of generating function, the exponential generating function, is defined for a sequence $a_n$ by the series with terms $a_nx^n/n!$. Try $a_n=n!$. Where does the resulting series converge, and what function does it represent?</p>
+
+<p>Geometric sequences appeared as we solved linear recurrences. Can we find solutions in a similar way when time varies continuously? In <a href="233-series-solutions.html">series solutions</a>, we find solutions of differential equations through the coefficients of a power series.</p>
+
+<h2 id="recap">Looking back</h2>
+
+<div class="box recap" id="recap-main">
+  <p class="box-label">What to take from this chapter</p>
+  <ul>
+    <li>A <a href="#def-generating-function">generating function</a> records a sequence as coefficients. We can add and multiply <a href="#def-formal-series">formal power series</a> regardless of convergence and divide when the denominator has a nonzero constant term.</li>
+    <li>Multiplying by $x$ shifts the coefficients one place. Multiplying series gives a <a href="#thm-product">convolution</a>.</li>
+    <li>With $C_0=1$, the recurrence $C_n=\sum_{k=0}^{n-1}C_kC_{n-1-k}$ becomes $C(x)=1+xC(x)^2$. Its solution gives the <a href="#thm-catalan">Catalan numbers</a> $C_n=\frac1{n+1}\binom{2n}n$.</li>
+    <li>A homogeneous linear recurrence with constant coefficients gives a <a href="#linear-rule">quotient of polynomials</a>. The denominator depends on the recurrence. The numerator also depends on the initial values.</li>
+    <li>The coefficients of a <a href="#counting">product</a> count ways to combine choices whose sizes add to a given total. For independent nonnegative integer-valued random variables, multiplying <a href="#probability-generating">probability-generating functions</a> gives the probabilities for the sum.</li>
+  </ul>
+</div>
+
+<h3 id="check-questions">Check your understanding</h3>
+
+<div class="box try" id="check-formal">
+  <p class="box-label">1 · Calculation with a divergent series</p>
+  <p>Let $H(x)=\sum_{n=0}^{\infty}n!x^n$. Can we calculate $[x^3]((1-x)H(x))$?</p>
+  <details><summary>See answer</summary><p>Yes. Since $[x^3]H(x)=6$ and $[x^3](xH(x))=[x^2]H(x)=2$, the coefficient is 4. As in the <a href="#formal-series">definition of a formal power series</a>, only finitely many coefficients are needed for this calculation.</p></details>
+</div>
+
+<div class="box try" id="check-double">
+  <p class="box-label">2 · Double the sum of products</p>
+  <p>Let $a_0=1$ and $a_n=2(a_0a_{n-1}+\cdots+a_{n-1}a_0)$ for $n\ge1$. Find and solve an equation for $A(x)=\sum_{n\ge0}a_nx^n$. How does $a_n$ relate to $C_n$?</p>
+  <details><summary>See answer</summary>
+    <p>We get $A(x)=1+2xA(x)^2$. The solution with constant term 1 is $A(x)=\frac{1-\sqrt{1-8x}}{4x}$ for nonzero $x$ near 0. This is $C(2x)$, so $a_n=2^nC_n$. The first terms are 1, 2, 8, 40. The recurrence confirms $a_2=2(2+2)=8$ and $a_3=2(8+4+8)=40$. Review how to <a href="#equation">set up the equation</a> and <a href="#solve">solve it</a>.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-repeated">
+  <p class="box-label">3 · Two equal roots</p>
+  <p>Return to the <a href="076-linear-recurrences.html">earlier exercise</a>. If $a_0=0$, $a_1=1$, and $a_n=6a_{n-1}-9a_{n-2}$ ($n\ge2$), what are the generating function and explicit formula?</p>
+  <details><summary>See answer</summary><p>We have $(1-6x+9x^2)A(x)=x$ and $A(x)=x/(1-3x)^2$. By the <a href="#repeated-roots">calculation with a repeated root</a>, the coefficient of $x^{n-1}$ in the reciprocal of the denominator is $n3^{n-1}$. Thus $a_n=n3^{n-1}$ for $n\ge1$, with $a_0=0$.</p></details>
+</div>
+
+<div class="box try" id="check-coins">
+  <p class="box-label">4 · Expressing a new constraint</p>
+  <p>In making one dollar from 5-cent, 10-cent, and 50-cent coins, allow at most one 50-cent coin. What generating function should we use, and what is the answer?</p>
+  <details><summary>See answer</summary><p>In units of 5 cents, $D(x)=(1+x^{10})/((1-x)(1-x^2))$. In our <a href="#counting">three kinds of coins</a> example, there were 11 ways with zero 50-cent coins and 6 with one. Thus $[x^{20}]D(x)=17$.</p></details>
+</div>
+
+<div class="box try" id="check-pgf">
+  <p class="box-label">5 · Distribution of a sum</p>
+  <p>Independent random variables $X$ and $Y$ both have generating function $\frac14+\frac34s$. Find $P(X+Y=1)$ and the mean of $X+Y$.</p>
+  <details><summary>See answer</summary><p>We get $\bigl(\frac14+\frac34s\bigr)^2=\frac1{16}+\frac38s+\frac9{16}s^2$. The coefficient of $s$ gives $P(X+Y=1)=\frac38$. Differentiating at 1 gives the mean $\frac38+\frac98=\frac32$. Review <a href="#probability-generating">probabilities as coefficients</a>.</p></details>
+</div>
+
+<h2 id="more">Further reading</h2>
+
+<p>Each topic below stands on its own. You can skip any of them and continue to the next chapter.</p>
+
+<details>
+<summary>Inclusion-exclusion and choices that violate a constraint</summary>
+<p id="inclusion-exclusion">What do the minus signs in the numerator of a generating function count?</p>
 
 <p>We have seven identical parts to put into three distinct boxes. At most two, three, and four parts can go into the respective boxes. In generating function language, we need the following coefficient.</p>
 
@@ -502,13 +918,16 @@ $$\frac{(1-x^3)(1-x^4)(1-x^5)}{(1-x)^3}.$$
   </details>
 </div>
 
-<p>Return to the boxes. Let $A,B,C$ be the sets of distributions violating the three respective limits, and subtract their union from the unrestricted distributions. The unrestricted count is $\binom92=36$. The counts of $A,B,C$ are $\binom62=15$, $\binom52=10$, and $\binom42=6$, respectively. To be in $A\cap B$, we reserve three parts in the first box and four in the second. All seven parts are assigned, giving one choice. Every other intersection requires reserving more than seven parts, so gives zero choices.</p>
+<p id="boxes-again">Return to the boxes. Let $A,B,C$ be the sets of distributions violating the three respective limits, and subtract their union from the unrestricted distributions. The unrestricted count is $\binom92=36$. The counts of $A,B,C$ are $\binom62=15$, $\binom52=10$, and $\binom42=6$, respectively. To be in $A\cap B$, we reserve three parts in the first box and four in the second. All seven parts are assigned, giving one choice. Every other intersection requires reserving more than seven parts, so gives zero choices.</p>
 
 $$36-15-10-6+1=6$$
 
 <p>In the numerator of the generating function, terms of degree 8 or higher cannot affect the coefficient we need at degree 7. The remaining signs and terms match the calculation by inclusion-exclusion.</p>
+</details>
 
-<h2 id="catalan">A recurrence with two independent parts</h2>
+<details>
+<summary>Catalan numbers and matching parentheses</summary>
+<p id="catalan">The Catalan numbers also count ways to match parentheses. Can we explain why by counting the same objects in two ways?</p>
 
 <p>Form a string with $n$ opening and $n$ closing parentheses. Reading from the left through any position, the number of opening parentheses must be at least the number of closing ones. Whenever we encounter a closing parenthesis, pair it with the most recent unmatched opening parenthesis. This matches all the parentheses by the end. With two pairs we have two possibilities, <code>(())</code> and <code>()()</code>. Write $C_n$ for the number of such strings, with $C_0=1$ for the one empty string.</p>
 
@@ -540,84 +959,105 @@ $$C_n=\sum_{k=0}^{n-1}C_kC_{n-1-k}\quad(n\ge1)$$
 
 $$C(x)=1+xC(x)^2.$$
 
-<p>This time the equation involves the square of a generating function. We have again converted a recurrence among many terms into a single equation. The numbers $1,1,2,5,14,\ldots$ are called the <b>Catalan numbers</b>.</p>
+<p>We get the same initial value and recurrence as for <a href="#problem">polygon triangulations</a>. So the number of balanced strings with $n$ pairs is the <a href="#thm-catalan">Catalan number</a> $C_n$. With four pairs we have $C_4=70/5=14$ balanced strings.</p>
 
-<div class="box theorem" id="thm-catalan">
-  <p class="box-label">Theorem · Catalan numbers</p>
-  $$C_n=\frac1{n+1}\binom{2n}{n}\quad(n\ge0)$$
-  <p>For example, with four pairs of parentheses there are $70/5=14$ possibilities.</p>
+<p id="catalan-bound"><b>Parentheses give a direct convergence bound.</b> There are $2^{2n}$ strings of length $2n$ if we allow every arrangement of opening and closing parentheses. Hence $0\le C_n\le4^n$, so $C(x)$ converges absolutely for $|x|\lt\frac14$. This also justifies treating the generating function as a function from the start.</p>
+
+<p id="combinatorial-proof"><b>Proving an identity by counting the same choices in two ways</b></p>
+
+<p>We can also reverse the direction of our method and explain an algebraic identity by counting. Suppose two groups have $m$ and $n$ people, respectively, with everyone distinct. The number of ways to choose a team of $r$ people from their combined membership is $\binom{m+n}{r}$.</p>
+
+<p>If we choose $k$ people from the first group, we must choose $r-k$ from the second. Multiplying the counts of the two choices for each possible $k$ and then adding also counts the teams exactly once each. Hence</p>
+
+$$\binom{m+n}{r}
+=\sum_{k=0}^{r}\binom{m}{k}\binom{n}{r-k},$$
+
+<p>where $m,n\ge0$, $0\le r\le m+n$ are integers, and a binomial coefficient is 0 when the specified choice is impossible. This is Vandermonde's identity. For example, choosing three from groups of four and three makes the right-hand side $1+12+18+4=35$.</p>
+
+<p>A <b>combinatorial proof</b> establishes an equation through the interpretation of its two sides as counts of the same objects, or by a one-to-one correspondence between the objects they count.</p>
+
+<p>The two counts here also have generating function interpretations. By the <a href="028-polynomials.html#binomial">Binomial Theorem</a>, on one side we read the coefficient from $(1+x)^{m+n}$. On the other side, we calculated the same coefficient in $(1+x)^m(1+x)^n$ by the <a href="#thm-product">coefficient formula for a product</a>.</p>
+</details>
+
+<details>
+<summary>Integer partitions and parts of arbitrary size</summary>
+<p id="partitions">What if we have a coin for every positive integer value? The product then has infinitely many factors.</p>
+
+<p>Imagine coins of every positive integer value. A <b>partition of an integer</b> $n$ expresses it as a sum of positive integers with the order of the summands ignored. For example, here are the partitions of 6.</p>
+
+<div class="table-wrap">
+<table class="explain">
+  <thead><tr><th>Largest part</th><th>Partitions</th></tr></thead>
+  <tbody>
+    <tr><td>6</td><td>$6$</td></tr>
+    <tr><td>5</td><td>$5+1$</td></tr>
+    <tr><td>4</td><td>$4+2$<br>$4+1+1$</td></tr>
+    <tr><td>3</td><td>$3+3$<br>$3+2+1$<br>$3+1+1+1$</td></tr>
+    <tr><td>2</td><td>$2+2+2$<br>$2+2+1+1$<br>$2+1+1+1+1$</td></tr>
+    <tr><td>1</td><td>$1+1+1+1+1+1$</td></tr>
+  </tbody>
+</table>
 </div>
 
-<div class="box proof" id="proof-catalan">
-  <details>
-    <summary>Obtaining the Catalan formula from the generating function</summary>
-    <ol>
-      <li><b>Solve the equation.</b> There are at most $2^{2n}$ strings of parentheses of length $2n$, so $0\le C_n\le4^n$. Thus $C(x)$ converges absolutely for $|x|&lt;1/4$, and we can read the equation above as a function identity. When $x\ne0$, the quadratic formula gives two candidates $\frac{1\pm\sqrt{1-4x}}{2x}$.
-        <p>Near 0, $C(x)$ tends to 1. The candidate with the plus sign grows unbounded in absolute value as $x$ approaches 0. Thus near 0 the formula takes the minus sign. At 0 the following multiplied identity holds as well.</p>
-        $$xC(x)=\frac{1-\sqrt{1-4x}}2.$$
-      </li>
-      <li><b>Convert to a series whose coefficients are easy to read.</b> Differentiate to obtain $(xC(x))'=(1-4x)^{-1/2}$. In the <a href="071-power-series.html#binomial-series">binomial series</a>, let $c_n$ be the coefficient for exponent $\alpha=-1/2$. We have $c_0=1$, and for $n\ge1$ the coefficient is $\alpha(\alpha-1)\cdots(\alpha-n+1)$ divided by $n!$. Thus
-        $$c_n=\frac{(-1)^n(1\cdot3\cdots(2n-1))}{2^n n!}.$$
-        <p>Using these coefficients for $(1+t)^{-1/2}$ and substituting $t=-4x$ gives</p>
-        $$(1-4x)^{-1/2}=\sum_{n=0}^{\infty}c_n(-4x)^n.$$
-        <p>For $n\ge1$ the coefficient of $x^n$ is</p>
-        $$\begin{aligned}
-        (-4)^n c_n
-        &amp;=\frac{2^n(1\cdot3\cdots(2n-1))}{n!}\\
-        &amp;=\frac{(2n)!}{(n!)^2}.
-        \end{aligned}$$
-        <p>The last line uses the fact that the product of $2,4,\ldots,2n$ is $2^n n!$. When $n=0$ the coefficient is 1, which also matches the formula.</p>
-      </li>
-      <li><b>Compare coefficients.</b> Differentiating $xC(x)$ term by term gives $(n+1)C_n$ as the coefficient of $x^n$. Therefore $(n+1)C_n=\binom{2n}{n}$. Dividing by $n+1$ gives the formula. The calculations took place in a neighborhood of 0 where both series converge.</li>
-    </ol>
-  </details>
+<p>Write $p(n)$ for the count. Thus $p(6)=11$. Set $p(0)=1$ for the one empty partition. A part of size $k$ can appear any number of times, giving the factor $1+x^k+x^{2k}+\cdots$.</p>
+
+$$\sum_{n=0}^{\infty}p(n)x^n=\prod_{k=1}^{\infty}\frac{1}{1-x^k}$$
+
+<p>Read $\prod$ as “product.” In $\prod_{k=1}^\infty$, the index $k$ runs through $1,2,3,\ldots$, with one factor for each value. Although there are infinitely many factors, to determine the coefficient of $x^n$ we need only the first $n$. For $k&gt;n$, every term except the constant term in the $k$th factor has degree greater than $n$.</p>
+
+<details id="partition-identity">
+  <summary>Partitions into odd parts and partitions into distinct parts</summary>
+  <p>When only odd parts are allowed, the generating function is $\prod_{k\ {\rm odd}}(1-x^k)^{-1}$ (over positive odd $k$). When all parts must be distinct, we select each size zero or one time, giving $\prod_{k\ge1}(1+x^k)$.</p>
+  <p>For each factor we have $1+x^k=(1-x^{2k})/(1-x^k)$. Thus</p>
+  $$\prod_{k=1}^{\infty}(1+x^k)
+  =\prod_{k=1}^{\infty}\frac{1-x^{2k}}{1-x^k}
+  =\prod_{j\ {\rm odd}}\frac1{1-x^j}.$$
+  <p>For each $k\ge1$, the numerator $1-x^{2k}$ cancels the denominator factor $1-x^j$ with $j=2k$. Every positive even index occurs exactly once, leaving only positive odd indices. For any coefficient we can perform this calculation through the degree we need, so it is an identity of formal power series. The two kinds of partitions have equal counts for every $n$.</p>
+</details>
+</details>
+
+<details>
+<summary>Set partitions and unlabeled groups</summary>
+<p id="set-partitions">How many ways can we divide distinct people into groups if the groups have no names?</p>
+
+<p>Suppose we want to divide four distinct people into two groups. Both groups must be nonempty, each person belongs to exactly one group, and the order of the groups does not matter. A <b>set partition</b> divides a set into disjoint, nonempty subsets whose union is the original set.</p>
+
+<p>Let $S(n,k)$ be the number of ways to partition $n$ distinct elements into $k$ groups. Consider one particular element. If it forms a group alone, the remaining elements form $k-1$ groups. If it joins a group containing other elements, partition the rest into $k$ groups and choose one of the $k$ groups for it to join.</p>
+
+$$S(n,k)=S(n-1,k-1)+kS(n-1,k).$$
+
+<p>The recurrence holds for $n\ge1$ and $1\le k\le n$. The initial value is $S(0,0)=1$. We have $S(n,k)=0$ for $k&gt;n$ and $S(n,0)=0$ for $n\ge1$. Since $S(3,2)=3$ and $S(3,1)=1$, we have $S(4,2)=1+2\cdot3=7$. We will revisit the idea of grouping elements according to their relationships in <a href="443-equivalence-relations.html#partition">equivalence relations</a>.</p>
+</details>
+
+<details>
+<summary><span>Stirling’s formula and the growth of $n!$</span></summary>
+<p id="stirling">A short approximation can tell us how large a count is even when the exact answer is hard to picture.</p>
+
+<p>There are $n!$ ways to arrange $n$ distinct objects in a line, by the <a href="027-permutations-and-combinations.html#permutation">formula for permutations</a>. As we saw with the <a href="#formal-series">series of radius zero</a>, factorials grow very quickly. There is a concise formula for approximating a large factorial $n!$.</p>
+
+<div class="box theorem" id="thm-stirling">
+  <p class="box-label">Theorem · Stirling's formula</p>
+  $$n!\sim\sqrt{2\pi n}\left(\frac ne\right)^n$$
+  <p>Read $A_n\sim B_n$ as “$A_n$ is asymptotically equivalent to $B_n$.” This means that the ratio of the two positive sequences tends to 1 as $n\to\infty$. We can also bound the ratio. For integer $n\ge1$, write $L_n=\sqrt{2\pi n}(n/e)^n$. Then</p>
+  $$e^{1/(12n+1)}\le\frac{n!}{L_n}\le e^{1/(12n)}.$$
 </div>
 
-<h2 id="say">What we can say now</h2>
+<p>For example, $12!=479001600$, while the approximation on the right is about $475687486$, roughly 0.69% smaller than the exact value. As $n$ increases, both numbers grow rapidly and their ratio approaches 1.</p>
 
-<p>Generating functions can hold probabilities or other numbers as coefficients as well as the integers obtained by counting. Let's use their products and composition to answer questions from several areas.</p>
-
-<h3 id="probability-generating">A probability distribution in one expression</h3>
-
-<p>Suppose a <a href="047-random-variables.html#random-variable">random variable</a> $X$ takes values among $0,1,2,\ldots$. Write $p_n=P(X=n)$ for the probability of the value $n$. Put these numbers in the coefficient places.</p>
-
-<div class="box definition" id="def-pgf">
-  <p class="box-label">Definition · probability-generating function</p>
-  $$G_X(s)=\sum_{n=0}^{\infty}p_ns^n$$
-  <p>Take $s^0=1$. This expression is the <b>probability-generating function</b> of $X$. The probabilities satisfy $p_n\ge0$ and $\sum p_n=1$, so the series converges absolutely for $|s|\le1$. As a probability-weighted sum, $G_X(s)$ in this range is also the <a href="047-random-variables.html#expectation">expected value</a> $E(s^X)$ of $s^X$. We have $G_X(0)=p_0$ and $G_X(1)=1$.</p>
-</div>
-
-<p>For a single trial with $X=1$ on success and $X=0$ on failure, the generating function is $1-p+ps$, where $p$ is the probability of success. We can use this kind of expression to add the numbers of successes in multiple trials.</p>
-
-<p><a href="046-conditional-probability.html#independence">Independence</a> enables the calculation. For independent nonnegative integer-valued random variables $X,Y$, every way to have $X+Y=n$ also has $X=k$ and $Y=n-k$ for some $k$. The probability of each case is the product, and cases with different $k$ are disjoint. Hence</p>
+<p>We can apply this formula to the <a href="#thm-catalan">Catalan numbers</a>. The central binomial coefficient satisfies</p>
 
 $$\begin{aligned}
-&amp;P(X+Y=n)\\
-&amp;=\sum_{k=0}^nP(X=k)P(Y=n-k).
+\binom{2n}{n}&amp;=\frac{(2n)!}{(n!)^2}\\
+&amp;\sim\frac{\sqrt{4\pi n}(2n/e)^{2n}}{2\pi n(n/e)^{2n}}\\
+&amp;=\frac{4^n}{\sqrt{\pi n}}.
 \end{aligned}$$
 
-<p>This is the <a href="#thm-product">coefficient formula for a product</a>. Thus $G_{X+Y}=G_XG_Y$. For instance, with two independent trials having success probabilities $1/2$ and $1/3$, the generating function is</p>
+<p>Since $n/(n+1)\to1$, we get $C_n\sim4^n/(\sqrt\pi\,n^{3/2})$. A formula containing the exact answer can also help us estimate how many cases an exhaustive search would have to examine.</p>
+</details>
 
-$$\begin{aligned}
-&amp;\left(\frac12+\frac12s\right)\left(\frac23+\frac13s\right)\\
-&amp;=\frac13+\frac12s+\frac16s^2.
-\end{aligned}$$
-
-<p>We can read off the probability of two successes as $1/6$. With $n$ independent trials having the same success probability $p$, the generating function for the number of successes is $(1-p+ps)^n$. The coefficient of $s^k$ is the probability of exactly $k$ successes, $\binom nk p^k(1-p)^{n-k}$. We have recovered the <a href="047-random-variables.html#binomial">binomial distribution</a>.</p>
-
-<p>The expected value of $X$ itself is also contained in this expression. When $G_X$ is a polynomial, differentiate and plug in $s=1$ to get $\sum n p_n$. For infinitely many possible values we define $E(X)=\sum_{n\ge0}np_n$. When this sum is finite, the derivative from the left at 1 still equals $E(X)$.</p>
-
-<div class="box proof" id="proof-pgf-mean">
-  <details>
-    <summary>Why the derivative from the left at 1 gives the mean</summary>
-    <p>Suppose $E(X)$ is finite. For $0\le s&lt;1$ we have $1-s^n=(1-s)(1+s+\cdots+s^{n-1})$ ($n\ge1$). Thus</p>
-    $$\frac{G_X(1)-G_X(s)}{1-s}
-    =\sum_{n=1}^{\infty}p_n(1+s+\cdots+s^{n-1}).$$
-    <p>Each term on the right is at most $np_n$ and tends to $np_n$ as $s$ approaches 1. Since $E(X)=\sum np_n$ is finite, we can make the sum of the tail terms as small as any prescribed bound. Then choose $s$ sufficiently close to 1 so that the finite initial sum is close to its limit. The whole sum tends to $E(X)$. The limit of the left-hand side is the derivative from the left at 1.</p>
-  </details>
-</div>
-
-<h3 id="branching">Will a population survive if the mean number of offspring exceeds one?</h3>
+<details>
+<summary>Branching processes and the chance of survival</summary>
+<p id="branching">What happens when we repeatedly compose a probability-generating function with itself?</p>
 
 <p>Consider a model where an individual produces offspring that form the next generation, and those offspring in turn produce the following generation. We start with one individual in generation 0. Assume each individual produces a number of offspring according to the same distribution in every generation, independently of all other individuals. The size of the next generation is the sum of the numbers of new offspring of all individuals in the current generation. This is a <b>branching process</b>.</p>
 
@@ -671,7 +1111,7 @@ $$q_{n+1}=h(q_n),\qquad q_0=0.$$
 $$q=\frac13+\frac23q^2
 \quad\Longleftrightarrow\quad (q-1)(2q-1)=0$$
 
-<p>There are two solutions, 1 and $1/2$. We start from $q_0=0$. Since $h$ is nondecreasing on $[0,1]$ and $h(1/2)=1/2$, no $q_n$ can exceed $1/2$. Thus the answer is $q=1/2$. Even with a mean offspring number of $4/3$, the population dies out with probability one half.</p>
+<p>There are two solutions, 1 and $1/2$. We start from $q_0=0$. Since $h$ is nondecreasing on $[0,1]$ and $h(1/2)=1/2$, we can bound each successive term. If $q_n\le1/2$ then $q_{n+1}=h(q_n)\le h(1/2)=1/2$. By induction every $q_n$ is at most $1/2$. Thus the answer is $q=1/2$. Even with a mean offspring number of $4/3$, the population dies out with probability one half.</p>
 
 <div class="box theorem" id="thm-extinction">
   <p class="box-label">Theorem · extinction probability of a branching process</p>
@@ -690,10 +1130,12 @@ $$q=\frac13+\frac23q^2
       <li><b>Identify the limit as the extinction probability.</b> Extinction by generation $n$ is the disjoint union of the events that the first generation of extinction is 1, 2, …, $n$. Thus $q_n$ is a partial sum of probabilities, and its limit is the probability of eventual extinction. To see the continuity of $h$, note that its tail beyond degree $N$ on $0\le s\le1$ is at most $\sum_{j>N}p_j$. This tends to 0 as $N$ increases, and each finite initial sum is a continuous polynomial. Hence $h$ is continuous there and $q=h(q)$.</li>
       <li><b>Choose the smallest solution.</b> Let $u$ be any solution in $[0,1]$. Since every $p_j\ge0$, $h$ is nondecreasing on this interval. We have $q_0=0\le u$. Whenever $q_n\le u$, we get $q_{n+1}=h(q_n)\le h(u)=u$. By <a href="042-induction.html#idea">mathematical induction</a> all $q_n$ are at most $u$, so $q\le u$. Thus the solution $q$ is the smallest one. In particular, when $p_0=0$, we have $h(0)=0$, so the smallest solution is 0 and $q=0$.</li>
       <li><b>Examine whether the mean exceeds 1.</b> For $0\le s&lt;1$,
-        $$\frac{1-h(s)}{1-s}
-        =\sum_{j=1}^{\infty}p_j(1+s+\cdots+s^{j-1}).$$
-        <p>By the <a href="#proof-pgf-mean">earlier calculation for the mean</a>, the right-hand side is at most $\mu$, and it tends to $\mu$ as $s\to1^-$. If $\mu&lt;1$, then $1-h(s)&lt;1-s$, or $h(s)&gt;s$. If $\mu=1$ and $p_1\ne1$, some $p_j&gt;0$ with $j\ge2$, so the inequality $1+\cdots+s^{j-1}&lt;j$ for $s&lt;1$ ensures the right-hand side is strictly less than 1. Again $h(s)&gt;s$. Both cases rule out a solution smaller than 1.</p>
-        <p>If $\mu&gt;1$, choose $s$ sufficiently close to 1 that the right-hand side exceeds 1. Then $h(s)&lt;s$. The iterates starting from $q_0=0$ stay at most $s$, so $q\le s&lt;1$. If $p_0&gt;0$, then $q\ge q_1=p_0&gt;0$. In the special case that every individual has exactly one offspring, there is one individual in every generation, yielding $q=0$.</p>
+        $$\begin{aligned}
+        &amp;\frac{1-h(s)}{1-s}\\
+        &amp;=\sum_{j=1}^{\infty}p_j(1+s+\cdots+s^{j-1}).
+        \end{aligned}$$
+        <p>By the <a href="#proof-pgf-mean">earlier calculation for the mean</a>, the right-hand side is at most $\mu$, and it tends to $\mu$ as $s\to1-$. If $\mu&lt;1$, then $1-h(s)&lt;1-s$, or $h(s)&gt;s$. If $\mu=1$ and $p_1\ne1$, some $p_j&gt;0$ with $j\ge2$, so the inequality $1+\cdots+s^{j-1}&lt;j$ for $s&lt;1$ ensures the right-hand side is strictly less than 1. Again $h(s)&gt;s$. Both cases rule out a solution smaller than 1.</p>
+        <p>If $\mu&gt;1$, choose $s$ sufficiently close to 1 that the right-hand side exceeds 1. Then $h(s)&lt;s$. Use the same induction as in step 2. We have $q_0=0\le s$, and if $q_n\le s$, then $q_{n+1}=h(q_n)\le h(s)&lt;s$, so $q\le s&lt;1$. If $p_0&gt;0$, then $q\ge q_1=p_0&gt;0$. In the special case that every individual has exactly one offspring, there is one individual in every generation, yielding $q=0$.</p>
       </li>
     </ol>
   </details>
@@ -703,11 +1145,18 @@ $$q=\frac13+\frac23q^2
 
 <p>These conclusions apply to a model with unchanging reproductive conditions and probabilities, and independence across individuals. To represent limited resources or the patterns of contact in an epidemic, we would need to revisit the assumptions to fit those circumstances.</p>
 
-<h3 id="graphs">Can we count patterns of connections?</h3>
+<div class="box try" id="check-branching">
+  <p class="box-label">The same mean number of offspring</p>
+  <p>In one model, each individual always has exactly one offspring. In a second, each individual has zero or two offspring, each with probability $1/2$. Both models have mean offspring number 1. What are their eventual extinction probabilities?</p>
+  <details><summary>See answer</summary><p>In the first model, every generation has one individual, so the probability is 0. In the second, $h(s)=(1+s^2)/2$, and $h(s)=s$ becomes $(s-1)^2=0$. The only solution in $[0,1]$ is 1. By the <a href="#thm-extinction">extinction theorem for branching processes</a>, the second probability is 1.</p></details>
+</div>
+</details>
 
-<p>A <a href="044-graph-theory.html#tree">tree</a> is a connected graph with no circuit containing at least one edge. If every city has a name, how many ways can roads form a tree connecting them all? We can develop counting rules for graphs and express the rapidly growing counts using formulas.</p>
+<details>
+<summary>Cayley’s formula for connecting labeled cities</summary>
+<p id="cayley">We can also count trees by turning each one into a sequence of length $n-2$.</p>
 
-<h3 id="cayley">Turn a tree into a sequence of length $n-2$</h3>
+<p id="graphs">A <a href="044-graph-theory.html#tree">tree</a> is a connected graph with no circuit containing at least one edge. If every city has a name, how many ways can roads form a tree connecting them all? We can develop counting rules for graphs and express the rapidly growing counts using formulas.</p>
 
 <p>Consider a tree on vertices labeled 1, 2, …, $n$. A vertex of degree 1 is called a leaf. We saw in <a href="044-graph-theory.html#tree">the properties of trees</a> that a tree on at least two vertices has a leaf, and removing a leaf leaves a tree. Choose the remaining leaf with the smallest label and record the label of its neighbor. Delete that leaf and its edge. Repeat until just two vertices remain.</p>
 
@@ -767,7 +1216,7 @@ $$q=\frac13+\frac23q^2
   <p class="box-label">Theorem · Cayley's formula</p>
   <p>The number of trees spanning $n$ distinctly labeled vertices ($n\ge2$) is</p>
   $$n^{n-2}.$$
-  <p>For $n=5$, there are 125. A tree is determined by which labeled vertices are connected.</p>
+  <p>For $n=5$, there are 125. Two trees with the same shape count separately if different pairs of labels share an edge.</p>
 </div>
 
 <div class="box proof" id="proof-cayley">
@@ -782,7 +1231,11 @@ $$q=\frac13+\frac23q^2
   </details>
 </div>
 
-<h3 id="chromatic">A polynomial gives the count for any number of colors</h3>
+</details>
+
+<details>
+<summary>Chromatic polynomials and the number of available colors</summary>
+<p id="chromatic">One polynomial counts the colorings for any number of colors.</p>
 
 <p>In <a href="044-graph-theory.html#coloring">graph coloring</a> we colored vertices so that adjacent vertices receive different colors. Consider a square graph with its vertices fixed and write $P_G(k)$ for the number of proper colorings using a palette of $k$ distinct colors. Some available colors may go unused.</p>
 
@@ -841,89 +1294,131 @@ P_G(k)&amp;=k(k-1)^3-k(k-1)(k-2)\\
 \end{aligned}$$
 
 <p>We have $P_G(2)=2$ and $P_G(3)=18$. Here $k$ is the number of available colors. With an ordinary generating function we read the answer at each index as a coefficient. With a chromatic polynomial we read the answer by evaluating at the index of interest.</p>
+</details>
 
-<h3 id="stirling">How quickly does a count grow?</h3>
-
-<p>There are $n!$ ways to arrange $n$ distinct objects in a line, by the <a href="027-permutations-and-combinations.html#permutation">formula for permutations</a>. As we saw with the <a href="#formal-series">series of radius zero</a>, factorials grow very quickly. There is a concise formula for approximating a large factorial $n!$.</p>
-
-<div class="box theorem" id="thm-stirling">
-  <p class="box-label">Theorem · Stirling's formula</p>
-  $$n!\sim\sqrt{2\pi n}\left(\frac ne\right)^n$$
-  <p>The symbol $\sim$ means that the ratio of the two positive sequences tends to 1 as $n\to\infty$. We can also bound the ratio. For integer $n\ge1$, write $L_n=\sqrt{2\pi n}(n/e)^n$. Then</p>
-  $$e^{1/(12n+1)}\le\frac{n!}{L_n}\le e^{1/(12n)}.$$
-</div>
-
-<p>For example, $12!=479001600$, while the approximation on the right is about $475687486$, roughly 0.69% smaller than the exact value. As $n$ increases, both numbers grow rapidly and their ratio approaches 1.</p>
-
-<p>We can apply this formula to the <a href="#thm-catalan">Catalan numbers</a>. The central binomial coefficient satisfies</p>
-
-$$\begin{aligned}
-\binom{2n}{n}&amp;=\frac{(2n)!}{(n!)^2}\\
-&amp;\sim\frac{\sqrt{4\pi n}(2n/e)^{2n}}{2\pi n(n/e)^{2n}}\\
-&amp;=\frac{4^n}{\sqrt{\pi n}}.
-\end{aligned}$$
-
-<p>Since $n/(n+1)\to1$, we get $C_n\sim4^n/(\sqrt\pi\,n^{3/2})$. A formula containing the exact answer can also help us estimate how many cases an exhaustive search would have to examine.</p>
-
-<h2 id="uses">Where this language is used</h2>
-
-<div class="box uses">
-  <ul>
-    <li><b>Algorithms.</b> A rule breaking a large problem into smaller ones leads to a recurrence. In <a href="045-network-optimization.html#coins">dynamic programming</a>, we reuse solutions to overlapping smaller problems. Generating functions can help count possibilities or determine how quickly the number of possibilities grows.</li>
-    <li><b>Scheduling and network design.</b> If tasks that cannot occur at the same time form a graph, its chromatic polynomial counts the possibilities for assigning them to time slots. Cayley's formula describes the size of the space of candidate connections in optimization problems.</li>
-    <li><b>Biology and probability.</b> From an offspring distribution, a branching process gives distributions of population sizes by generation and the probability of eventual extinction. A <a href="385-markov-chain.html">Markov chain</a> describes how the population state changes across generations.</li>
-    <li><b>Signals and sums of random variables.</b> The distribution of the sum of two independent nonnegative integer-valued random variables is obtained by convolution. For a discrete signal $b_n$ starting at index 0, adding copies delayed by $k$ and weighted by $a_k$ gives $y_n=\sum_{k=0}^n a_k b_{n-k}$. <a href="211-fourier-series.html">Fourier series</a> offer another way to express quantities and work with sums and products.</li>
-  </ul>
-</div>
-
-<h2 id="open">Questions still open</h2>
-
-<p>We were able to take any real sequence as the coefficients of a generating function and define operations on it. Can we express the conditions for addition, multiplication, and division in a broader framework? <a href="552-rings-and-fields.html">Rings and fields</a> will treat objects such as numbers and polynomials together.</p>
-
-<p>Taking $n!$ as a coefficient gave a radius of convergence of zero. Another kind of generating function, the exponential generating function, is defined for a sequence $a_n$ by the series with terms $a_nx^n/n!$. Try $a_n=n!$. Where does the resulting series converge, and what function does it represent?</p>
-
-<p>Geometric sequences appeared as we solved linear recurrences. Can we find solutions in a similar way when time varies continuously? In <a href="233-series-solutions.html">series solutions</a>, we find solutions of differential equations through the coefficients of a power series.</p>
-
-<h2 id="recap">Looking back</h2>
-
-<div class="box recap">
-  <p class="box-label">What to take from this chapter</p>
-  <ul>
-    <li>A generating function represents an entire sequence through coefficients arranged at degrees given by their indices. In formal calculations each coefficient is determined by finitely many operations.</li>
-    <li>Multiplying by $x$ shifts the coefficients one place. A homogeneous linear recurrence with constant coefficients gives a quotient of polynomials, and the characteristic roots yield the general form of its coefficients.</li>
-    <li>Products of generating functions represent ways of combining independent selections and adding their sizes. Collecting terms with equal sums of exponents gives a coefficient that counts the possibilities or gives their probability.</li>
-    <li>In a branching process, iterating the probability-generating function gives the extinction probability by each generation. The eventual extinction probability is the smallest fixed point in $[0,1]$.</li>
-  </ul>
-</div>
-
-<h3 id="check-questions">Check your understanding</h3>
-
-<div class="box try" id="check-formal">
-  <p class="box-label">1 · Calculation with a divergent series</p>
-  <p>Let $H(x)=\sum_{n=0}^{\infty}n!x^n$. Can we calculate $[x^3]((1-x)H(x))$?</p>
-  <details><summary>See answer</summary><p>Yes. Since $[x^3]H(x)=6$ and $[x^3](xH(x))=[x^2]H(x)=2$, the coefficient is 4. As in the <a href="#formal-series">definition of a formal power series</a>, only finitely many coefficients are needed for this calculation.</p></details>
-</div>
-
-<div class="box try" id="check-repeated">
-  <p class="box-label">2 · Two equal roots</p>
-  <p>If $a_0=0$, $a_1=1$, and $a_n=6a_{n-1}-9a_{n-2}$ ($n\ge2$), what are the generating function and explicit formula?</p>
-  <details><summary>See answer</summary><p>We have $(1-6x+9x^2)A(x)=x$ and $A(x)=x/(1-3x)^2$. By the <a href="#repeated-roots">calculation with a repeated root</a>, the coefficient of $x^{n-1}$ in the reciprocal of the denominator is $n3^{n-1}$. Thus $a_n=n3^{n-1}$ for $n\ge1$, with $a_0=0$.</p></details>
-</div>
-
-<div class="box try" id="check-coins">
-  <p class="box-label">3 · Expressing a new constraint</p>
-  <p>In making one dollar from 5-cent, 10-cent, and 50-cent coins, allow at most one 50-cent coin. What generating function should we use, and what is the answer?</p>
-  <details><summary>See answer</summary><p>In units of 5 cents, $D(x)=(1+x^{10})/((1-x)(1-x^2))$. In our <a href="#counting">three kinds of coins</a> example, there were 11 ways with zero 50-cent coins and 6 with one. Thus $[x^{20}]D(x)=17$.</p></details>
-</div>
-
-<div class="box try" id="check-branching">
-  <p class="box-label">4 · The same mean number of offspring</p>
-  <p>In one model, each individual always has exactly one offspring. In a second, each individual has zero or two offspring, each with probability $1/2$. Both models have mean offspring number 1. What are their eventual extinction probabilities?</p>
-  <details><summary>See answer</summary><p>In the first model, every generation has one individual, so the probability is 0. In the second, $h(s)=(1+s^2)/2$, and $h(s)=s$ becomes $(s-1)^2=0$. The only solution in $[0,1]$ is 1. By the <a href="#thm-extinction">extinction theorem for branching processes</a>, the second probability is 1.</p></details>
-</div>
 <!-- BODY:END -->
 
 </article>
 </main>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  function byId(id) { return document.getElementById(id); }
+  function keepHeight(readout, states, show) {
+    function fit() {
+      readout.style.minHeight = '';
+      var most = 0;
+      states.forEach(function (state) { show(state); most = Math.max(most, readout.offsetHeight); });
+      show();
+      readout.style.minHeight = most + 'px';
+    }
+    var width = 0;
+    function check() { if (window.innerWidth !== width) { width = window.innerWidth; fit(); } }
+    check();
+    window.addEventListener('resize', check);
+    if (document.fonts) document.fonts.ready.then(fit);
+  }
+  function minus(x) { return String(x).replace('-', '−'); }
+
+  var catalan = [1];
+  for (var n = 1; n < 8; n++) {
+    var total = 0;
+    for (var k = 0; k < n; k++) total += catalan[k] * catalan[n - 1 - k];
+    catalan.push(total);
+  }
+  var degree = byId('convolution-degree');
+  function writeDegree(d) {
+    var terms = [], sum = 0;
+    for (var i = 0; i <= d; i++) {
+      terms.push(catalan[i] + '×' + catalan[d - i]);
+      sum += catalan[i] * catalan[d - i];
+    }
+    byId('convolution-terms').textContent = terms.join(' + ');
+    byId('convolution-sum').textContent = sum;
+  }
+  function showDegree() {
+    var d = Number(degree.value);
+    writeDegree(d);
+    byId('convolution-grid').querySelectorAll('rect').forEach(function (cell) {
+      var on = Number(cell.dataset.degree) === d;
+      cell.style.fill = on ? 'var(--accent-soft)' : 'var(--paper)';
+      cell.style.stroke = on ? 'var(--accent)' : 'var(--rule)';
+    });
+    byId('convolution-degree-value').textContent = d;
+  }
+  degree.addEventListener('input', showDegree);
+  showDegree();
+  keepHeight(byId('fig-convolution').querySelector('.readout'), [0, 1, 2, 3, 4, 5], function (d) { writeDegree(d === undefined ? Number(degree.value) : d); });
+
+  function lower(x) { return 2 / (1 + Math.sqrt(1 - 4 * x)); }
+  function upper(x) { return (1 + Math.sqrt(1 - 4 * x)) / (2 * x); }
+  Plot.create(byId('branches-plot'), {
+    x: [-1, 0.5], y: [-4, 5], xTicks: [-1, -0.5, 0, 0.25], yTicks: [-4, -2, 2, 4],
+    xLabel: 'x', xFormat: function (x) { return x === 0.25 ? '1/4' : minus(x); }, yFormat: minus,
+    maxWidth: 520, aspect: 0.66, pad: { l: 40, r: 16, t: 14, b: 38 },
+    label: 'The minus branch passes through (0, 1). The plus branch diverges on either side of zero. The branches meet at (1/4, 2).'
+  }, function (fig) {
+    fig.curve(upper, { cls: 'warm', from: -1, to: -0.3125 });
+    fig.curve(upper, { cls: 'warm', from: 0.16, to: 0.25 });
+    fig.curve(lower, { cls: 'accent', from: -1, to: 0.25 });
+    fig.point([0, 1], { cls: 'accent', r: 5 });
+    fig.text([0, 1], '1', { dx: 8, dy: 18, cls: 'accent', anchor: 'start' });
+    fig.point([0.25, 2], { cls: 'curve', r: 4 });
+    fig.text([-0.95, lower(-0.95)], 'Minus', { dx: 0, dy: -10, cls: 'accent', anchor: 'start' });
+    fig.text([-0.95, upper(-0.95)], 'Plus', { dx: 0, dy: 22, cls: 'warm', anchor: 'start' });
+    fig.text([0.25, 4], 'Plus', { dx: 2, dy: 0, cls: 'warm', anchor: 'start' });
+  });
+
+  function times(values, unit) {
+    var next = [];
+    for (var m = 0; m < values.length; m++) next.push(values[m] + (m >= unit ? next[m - unit] : 0));
+    return next;
+  }
+  var start = [1];
+  while (start.length < 21) start.push(0);
+  var one = times(start, 1), two = times(one, 2), three = times(two, 10);
+  var coins = [one, two, three];
+  var factors = ['1', '1 · 2', '1 · 2 · 10'];
+  var kinds = 1;
+  var coinPlot = Plot.create(byId('coins-plot'), {
+    x: [-0.7, 20.7], y: [0, 20], xTicks: [0, 5, 10, 15, 20], yTicks: [0, 5, 10, 15, 20],
+    xLabel: 'Amount in 5-cent units', maxWidth: 560, aspect: 0.56, pad: { l: 36, r: 14, t: 16, b: 40 },
+    label: 'The bars count ways to make 0 through 20 units. At 20 units the count increases from 1 to 11 to 18 as we add coin types.'
+  }, function (fig) {
+    coins[kinds - 1].forEach(function (v, m) {
+      fig.rect([m - 0.36, 0], [m + 0.36, v], { cls: m === 20 ? 'fill-warm' : 'fill-accent' });
+    });
+    fig.text([20, coins[kinds - 1][20]], String(coins[kinds - 1][20]), { dx: 0, dy: -6, cls: 'warm', anchor: 'middle' });
+  });
+  var buttons = byId('fig-coins').querySelectorAll('[data-coins]');
+  function writeCoins(count) {
+    byId('coins-factor').textContent = 'Coin values in units ' + factors[count - 1];
+    byId('coins-count').textContent = coins[count - 1][20];
+  }
+  function showCoins() {
+    buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(Number(b.dataset.coins) === kinds)); });
+    writeCoins(kinds);
+    coinPlot.redraw();
+  }
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () { kinds = Number(b.dataset.coins); showCoins(); });
+  });
+  showCoins();
+  keepHeight(byId('fig-coins').querySelector('.readout'), [1, 2, 3], function (count) { writeCoins(count || kinds); });
+
+  Plot.create(byId('pgf-plot'), {
+    x: [0, 1.15], y: [0, 1.2], xTicks: [0, 0.5, 1], yTicks: [0, 0.5, 1],
+    xLabel: 's', maxWidth: 480, aspect: 0.72, pad: { l: 40, r: 16, t: 14, b: 38 },
+    label: 'The probability-generating function rises from 1/3 at zero to 1 at one. Its tangent at one has slope 5/6.'
+  }, function (fig) {
+    fig.line([1, 0], [1, 1], { cls: 'muted dashed' });
+    fig.line([0, 1 / 6], [1.15, 1 + 0.15 * 5 / 6], { cls: 'warm' });
+    fig.curve(function (s) { return 1 / 3 + s / 2 + s * s / 6; }, { cls: 'accent', from: 0, to: 1 });
+    fig.point([0, 1 / 3], { cls: 'accent', r: 4.5 });
+    fig.point([1, 1], { cls: 'curve', r: 4.5 });
+    fig.text([0, 1 / 3], '1/3', { dx: 4, dy: -18, cls: 'accent', anchor: 'start' });
+    fig.text([0.45, 1 / 6 + 0.45 * 5 / 6], 'Slope 5/6', { dx: 8, dy: 22, cls: 'warm', anchor: 'start' });
+  });
+});
+</script>
 </body>
 </html>

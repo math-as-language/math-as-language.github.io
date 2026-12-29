@@ -8,6 +8,18 @@
 <meta name="book:status" content="review">
 <meta name="book:summary" content="Can any matrix, even one with different numbers of rows and columns, be broken into the simplest pieces?">
 <link rel="stylesheet" href="../../assets/css/book.css">
+
+<style>
+#fig-turn-pair .button-row { justify-content: center; margin-top: 12px; }
+#fig-turn-pair .readout { align-items: center; }
+#table-four-bases th, #table-four-bases td, #table-say th, #table-say td { padding-left: .2em; padding-right: .2em; }
+@media screen and (max-width: 560px) {
+  #fig-turn-pair { padding-top: .6em; }
+  #fig-turn-pair .readout { margin-top: 2px; }
+  #fig-turn-pair .controls { margin-top: 0; }
+}
+</style>
+
 <script src="../../assets/js/book.js"></script>
 <meta name="description" content="Can any matrix, even one with different numbers of rows and columns, be broken into the simplest pieces?">
 <link rel="canonical" href="https://math-as-language.github.io/en/chapters/099-singular-values.html">
@@ -51,7 +63,7 @@ $$Ae_1=\begin{pmatrix}1\\-2\end{pmatrix},\qquad Ae_2=\begin{pmatrix}2\\-1\end{pm
 <p>Both images have <a href="089-orthogonality.html#length">Euclidean norm</a> $\sqrt5$. Their dot product is $1\cdot2+(-2)\cdot(-1)=4$. The two arrows that started at right angles are now slanted toward one another. The circle becomes an <a href="#fig-first-axes">ellipse</a>, with the tips of the two arrows on its boundary.</p>
 
 <figure id="fig-first-axes">
-  <svg class="plot" viewBox="0 0 348 190" width="348" height="190" role="img" aria-label="The perpendicular unit vectors e₁ and e₂ on the input circle have nonperpendicular images Ae₁ and Ae₂ on the output ellipse.">
+  <svg class="plot" viewBox="0 0 348 190" width="348" height="190" role="img" aria-label="The orthogonal unit vectors e₁ and e₂ on the input circle have nonorthogonal images Ae₁ and Ae₂ on the output ellipse.">
     <defs>
       <marker id="svd-first-accent" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--accent)"/></marker>
       <marker id="svd-first-warm" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--warm)"/></marker>
@@ -75,16 +87,37 @@ $$Ae_1=\begin{pmatrix}1\\-2\end{pmatrix},\qquad Ae_2=\begin{pmatrix}2\\-1\end{pm
 
 <div class="box attempt" id="attempt-eigenvectors">
   <p class="box-label">Attempt · Find the axes from the previous chapter</p>
-  <p>For a <a href="097-symmetric-matrices.html#orthogonal-diagonalization">symmetric matrix</a>, we used perpendicular eigenvectors as axes. The equation $Av=\lambda v$ meant that along one of these lines the matrix simply multiplied by $\lambda$. Let's try to find such axes here. Direct multiplication gives $A^2=-3I$, where $I$ is the identity matrix.</p>
+  <p>For a <a href="097-symmetric-matrices.html#orthogonal-diagonalization">symmetric matrix</a>, we used orthogonal eigenvectors as axes. The equation $Av=\lambda v$ meant that along one of these lines the matrix simply multiplied by $\lambda$. Let's try to find such axes here. Direct multiplication gives $A^2=-3I$, where $I$ is the identity matrix.</p>
   <p>If a nonzero real vector $v$ satisfies that equation, then $A^2v=\lambda^2v$. We also have $A^2v=-3v$, so $\lambda^2=-3$.</p>
   <p class="verdict"><b>Where we get stuck.</b> This matrix has no real eigenvalue and eigenvector pair. Yet the ellipse has a clearly visible long axis and short axis.</p>
 </div>
 
-<p class="question">What if we could choose different axes in the input and output spaces? We want perpendicular input directions whose images are also perpendicular, with just a scale factor along each pair of directions.</p>
+<p>Which input arrows land on the axes of the ellipse? Rotate two orthogonal unit vectors $x$ and $y$ together. Before moving the slider, predict when the outputs will be orthogonal and how long each will be.</p>
+
+<figure class="interactive" id="fig-turn-pair">
+  <div class="plot-host" id="pair-plot"></div>
+  <p class="readout" id="pair-readout" aria-live="polite"></p>
+  <div class="controls">
+    <div class="control"><label for="pair-angle">Input rotation <b id="pair-angle-value">0°</b></label><input type="range" id="pair-angle" min="0" max="180" step="1" value="0"></div>
+  </div>
+  <div class="button-row">
+    <button type="button" class="tap" data-angle="0" aria-pressed="true">0°</button>
+    <button type="button" class="tap" data-angle="45" aria-pressed="false">45°</button>
+    <button type="button" class="tap" data-angle="90" aria-pressed="false">90°</button>
+    <button type="button" class="tap" data-angle="135" aria-pressed="false">135°</button>
+  </div>
+  <figcaption><b>Rotate the two inputs together.</b> The thin arrows show $x$ and $y$. The wide, pale arrows show $Ax$ and $Ay$ at the same scale. Drag the slider or use the arrow keys to change the angle in steps of 1°. When the outputs are orthogonal, a right-angle mark and the two axes appear.</figcaption>
+</figure>
+
+<p>At 45° the outputs are orthogonal. Their lengths are 3 and 1, and they lie along the major and minor axes of the ellipse. At 135° we get the same two axes in reverse order. The input along $(1,1)^T$ gives the longest output, along $(1,-1)^T$. We can find the axes once we allow the input and output directions to differ.</p>
+
+<p>For any real matrix with two columns, a 90° counterclockwise rotation takes $(x,y)$ to $(y,-x)$. The dot product $(Ax)^T(Ay)$ changes sign because the new outputs are $Ay$ and $-Ax$. If the dot product starts at zero, we already have orthogonal outputs. Otherwise it varies continuously with the angle, so <a href="050-continuity.html#intermediate">it must pass through zero</a> between 0° and 90°. With three input components we can rotate about many different axes. How can we find all the directions we need by calculation?</p>
+
+<p class="question">What if we could choose different axes in the input and output spaces? We want orthogonal input directions whose images are also orthogonal, with just a scale factor along each pair of directions.</p>
 
 <h2 id="squared-length">There is symmetry hidden in the squared output length</h2>
 
-<p>Let's focus first on the length of $Ax$. Using $T$ for the <a href="085-fundamental-subspaces.html#transpose">transpose</a>, calculate the square of this length.</p>
+<p>Write $\|Ax\|$ for the <a href="089-orthogonality.html#length">Euclidean length</a> of the output $Ax$. We also write $\|Ax\|_2$ to specify the Euclidean norm. It satisfies the <a href="../../chapters/091-inner-product-spaces.html#def-norm" hreflang="ko">three norm axioms</a>. Using $T$ for the <a href="085-fundamental-subspaces.html#transpose">transpose</a>, calculate the square of this length.</p>
 
 $$\begin{aligned}
 \|Ax\|_2^2&amp;=(Ax)^T(Ax)\\
@@ -98,7 +131,7 @@ $$\begin{aligned}
   <li>For every real input $x$, $x^TA^TAx=\|Ax\|_2^2\ge0$, so it is <a href="097-symmetric-matrices.html#gram-test">positive semidefinite</a>.</li>
 </ul>
 
-<p>The <a href="097-symmetric-matrices.html#spectral-theorem">spectral theorem</a> applies to exactly this kind of matrix. We can choose its perpendicular unit eigenvectors as a basis for the input space. Its eigenvalues are all nonnegative.</p>
+<p>The <a href="097-symmetric-matrices.html#spectral-theorem">spectral theorem</a> applies to exactly this kind of matrix. We can choose an orthonormal eigenbasis for the input space. Its eigenvalues are all nonnegative.</p>
 
 <p>The <a href="097-symmetric-matrices.html#rayleigh-quotient">Rayleigh quotient</a> from the previous chapter, applied to $A^TA$, gives the amplification factor for squared length of any nonzero input.</p>
 
@@ -106,11 +139,21 @@ $$\frac{\|Ax\|_2^2}{\|x\|_2^2}=\frac{x^TA^TAx}{x^Tx}.$$
 
 <p>Its maximum is the largest eigenvalue of $A^TA$, attained along a corresponding eigenvector.</p>
 
-<p>Why will these axes produce perpendicular outputs? The dot product of the images of any two inputs $x,y$ is</p>
+<p>Why will these axes produce orthogonal outputs? The dot product of the images of any two inputs $x,y$ is</p>
 
 $$(Ax)^T(Ay)=x^T(A^TA)y.$$
 
-<p>If $y$ is an eigenvector of $A^TA$, the vector $A^TAy$ lies along the line through $y$. The dot product on the right is zero whenever $x$ is perpendicular to $y$. The matrix we formed to study lengths also answers our question about angles.</p>
+<p>If $y$ is an eigenvector of $A^TA$, the vector $A^TAy$ lies along the line through $y$. The dot product on the right is zero whenever $x$ is orthogonal to $y$. The matrix we formed to study lengths also answers our question about angles.</p>
+
+<figure id="fig-stay">
+  <div class="small-multiples two">
+<div><p class="cell-title">Standard axes</p>
+<svg class="plot" viewBox="0 0 240 206" width="240" height="206" role="img" aria-label="For x = (1, 0) and y = (0, 1), AᵀAy = (4, 5) tilts toward x."><path class="axis" fill="none" d="M14 184 L224 184"/><path class="axis" fill="none" d="M44 199 L44 11.5"/><path fill="none" stroke="var(--accent)" stroke-width="9" stroke-opacity="0.36" d="M44 184 L133.4 72.3"/><path fill="var(--accent)" fill-opacity="0.36" d="M144 59 L139.6 77.3 L127.1 67.3 Z"/><path fill="none" stroke="var(--warm)" stroke-width="2.6" stroke-opacity="1" d="M44 184 L57 184"/><path fill="var(--warm)" fill-opacity="1" d="M69 184 L57 188.6 L57 179.4 Z"/><path fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-opacity="1" d="M44 184 L44 171"/><path fill="var(--accent)" fill-opacity="1" d="M44 159 L48.6 171 L39.4 171 Z"/><text class="label warm" x="74" y="199.5" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">x</text><text class="label accent" x="35.3" y="157.8" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">y</text><text class="label accent" x="151.5" y="56.5" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">(4, 5)</text></svg></div>
+<div><p class="cell-title">Eigenvectors of $A^TA$</p>
+<svg class="plot" viewBox="0 0 240 206" width="240" height="206" role="img" aria-label="For orthogonal eigenvectors x and y, AᵀAy = 9y stays orthogonal to x."><path class="axis" fill="none" d="M14 184 L234 184"/><path class="axis" fill="none" d="M64 199 L64 11.5"/><path fill="none" stroke="var(--accent)" stroke-width="9" stroke-opacity="0.36" d="M64 184 L211.1 36.9"/><path fill="var(--accent)" fill-opacity="0.36" d="M223.1 24.9 L216.7 42.6 L205.4 31.3 Z"/><path fill="none" stroke="var(--warm)" stroke-width="2.6" stroke-opacity="1" d="M64 184 L54.8 174.8"/><path fill="var(--warm)" fill-opacity="1" d="M46.3 166.3 L58.1 171.6 L51.6 178.1 Z"/><path fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-opacity="1" d="M64 184 L73.2 174.8"/><path fill="var(--accent)" fill-opacity="1" d="M81.7 166.3 L76.4 178.1 L69.9 171.6 Z"/><path class="line curve" fill="none" style="stroke-width:1.4" d="M57.6 177.6 L64 171.3 L70.4 177.6"/><text class="label warm" x="40.3" y="157.8" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">x</text><text class="label accent" x="92.8" y="171.5" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">y</text><text class="label accent" x="199" y="24" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">9y</text></svg></div>
+  </div>
+  <figcaption><b>When does $A^TAy$ stay orthogonal to $x$?</b> Compare the thin orange arrow $x$ with the broad teal arrow $A^TAy$. On the left, $(4,5)^T$ leans toward $x$. On the right, $y=(1,1)^T/\sqrt2$ is an eigenvector, so $A^TAy$ lies along $y$.</figcaption>
+</figure>
 
 <p>Return to our original example and multiply.</p>
 
@@ -120,7 +163,9 @@ $$A^TA=\begin{pmatrix}5&amp;4\\4&amp;5\end{pmatrix}.$$
 
 $$v_1=\frac1{\sqrt2}\begin{pmatrix}1\\1\end{pmatrix},\qquad v_2=\frac1{\sqrt2}\begin{pmatrix}-1\\1\end{pmatrix}.$$
 
-<p>Then $(A^TA)v_1=9v_1$ and $(A^TA)v_2=v_2$. The two vectors are perpendicular, and any $x$ can be written as $c_1v_1+c_2v_2$.</p>
+<p>Then $(A^TA)v_1=9v_1$ and $(A^TA)v_2=v_2$. The two vectors are orthogonal, and any $x$ can be written as $c_1v_1+c_2v_2$.</p>
+
+<p>These are the two inputs at 45°. The smallest eigenvalue gives the minimum Rayleigh quotient, so the unit inputs $v_1$ and $v_2$ give the longest and shortest outputs.</p>
 
 <p>Now apply the original matrix $A$ to each vector. For the first direction, $\|Av_1\|_2^2=v_1^TA^TAv_1=9v_1^Tv_1=9$. We expect a stretch factor of 3.</p>
 
@@ -129,14 +174,24 @@ Av_1&amp;=3\frac1{\sqrt2}\begin{pmatrix}1\\-1\end{pmatrix}=3u_1,\\
 Av_2&amp;=\frac1{\sqrt2}\begin{pmatrix}1\\1\end{pmatrix}=1u_2.
 \end{aligned}$$
 
-<p>Both $u_1$ and $u_2$ have length 1, and $u_1^Tu_2=0$. Our original matrix $A$ has sent the two perpendicular input directions $v_1,v_2$ to two new perpendicular output directions $u_1,u_2$. The scale factors 3 and 1 answer our question.</p>
+<p>Both $u_1$ and $u_2$ have length 1, and $u_1^Tu_2=0$. Our original matrix $A$ has sent the two orthogonal input directions $v_1,v_2$ to two new orthogonal output directions $u_1,u_2$. The scale factors 3 and 1 answer our question.</p>
 
 <div class="box key" id="key-svd">
   <p class="box-label">Key idea</p>
-  <p>Choose perpendicular unit eigenvectors of $A^TA$ as input axes. All their nonzero images under $A$ are then perpendicular to one another.</p>
+  <p>Choose an orthonormal eigenbasis of $A^TA$ for the input. The images of these vectors under $A$ are mutually orthogonal, and their lengths are the square roots of the corresponding eigenvalues.</p>
 </div>
 
-<p>We write a length scale factor as $\sigma_i$ (lowercase sigma) and call it a <b>singular value</b>. Each $\sigma_i$ is the nonnegative square root of the corresponding eigenvalue of $A^TA$. For a positive singular value, $v_i$ is a <b>right singular vector</b> and $u_i=Av_i/\sigma_i$ is a <b>left singular vector</b>. They are unit directions in the input and output spaces, respectively.</p>
+<p>We call each length scale factor a <b>singular value</b> and write it as $\sigma_i$. Read $\sigma_i$ as “sigma i.” The Greek letter $\sigma$ is lowercase sigma. The subscript $i$ gives the position in the list $\sigma_1\ge\sigma_2\ge\cdots$, which starts with the largest singular value. Each $\sigma_i$ is the nonnegative square root of the corresponding eigenvalue of $A^TA$. For a positive singular value, $v_i$ is a <b>right singular vector</b> and $u_i=Av_i/\sigma_i$ is a <b>left singular vector</b>. They are unit directions in the input and output spaces, respectively.</p>
+
+<div class="box theorem" id="formula-squared-length">
+  <p class="box-label">Formula · Squared length and singular values</p>
+  <p>Let $A$ be a real $m\times n$ matrix. Choose an orthonormal basis $v_1,\ldots,v_n$ of eigenvectors of $A^TA$ in order of decreasing eigenvalue $\lambda_i$, allowing ties.</p>
+  <ul>
+    <li>$\|Ax\|^2=x^T(A^TA)x$, $(Ax)^T(Ay)=x^T(A^TA)y$<br>For $x,y\in\mathbb R^n$, use $A^TA$ to find the squared length of one output or the dot product of two outputs.</li>
+    <li>$(Av_i)^T(Av_j)=0$ for $i\ne j$, and $\|Av_i\|=\sqrt{\lambda_i}=\sigma_i$ for $1\le i\le\min(m,n)$.<br>The images of the input axes are mutually orthogonal. Their lengths give the singular values. If $n&gt;m$, the last $n-m$ axes map to zero.</li>
+    <li>$Av_i=\sigma_i u_i$ where $u_i=\frac{1}{\sigma_i}Av_i$ for $\sigma_i&gt;0$<br>When the singular value is positive, divide $Av_i$ by its length to find the corresponding output axis.</li>
+  </ul>
+</div>
 
 <h2 id="svd">Put the two bases and the singular values into one matrix product</h2>
 
@@ -144,33 +199,51 @@ Av_2&amp;=\frac1{\sqrt2}\begin{pmatrix}1\\1\end{pmatrix}=1u_2.
 
 $$Ax=3c_1u_1+c_2u_2.$$
 
-<p>We can read the two input components $c_1,c_2$, multiply them by 3 and 1, and place the results on the two output axes. Collect the three operations into three matrices.</p>
+<p>On the unit circle, $c_1^2+c_2^2=1$. The output coordinates in the new basis are $d_1=3c_1$ and $d_2=c_2$. Substitution gives the equation of an <a href="031-conic-sections.html#def-ellipse">ellipse</a> with semiaxes of lengths 3 and 1 along $u_1$ and $u_2$.</p>
+
+$$\frac{d_1^2}{3^2}+\frac{d_2^2}{1^2}=1.$$
+
+<p>We can read the two input components $c_1,c_2$, multiply them by 3 and 1, and use the results as coefficients of the two output axes. Collect the three operations into three matrices.</p>
 
 $$\begin{aligned}
 V&amp;=\frac1{\sqrt2}\begin{pmatrix}1&amp;-1\\1&amp;1\end{pmatrix},\\[3pt]
 U&amp;=\frac1{\sqrt2}\begin{pmatrix}1&amp;1\\-1&amp;1\end{pmatrix}.
 \end{aligned}$$
 
-<p>The columns of $V$ are $v_1,v_2$, and the columns of $U$ are $u_1,u_2$. Both are <a href="089-orthogonality.html#orthogonal-matrix">orthogonal matrices</a>. Since $V^{-1}=V^T$, the product $V^Tx$ gives the input coordinates $(c_1,c_2)^T$ in our chosen basis. Put just the singular values on the diagonal of the middle matrix.</p>
+<p>The columns of $V$ are $v_1,v_2$, and the columns of $U$ are $u_1,u_2$. Both are <a href="../../chapters/090-orthonormal-bases.html#orthogonal-matrix" hreflang="ko">orthogonal matrices</a>. Since $V^{-1}=V^T$, the product $V^Tx$ gives the input coordinates $(c_1,c_2)^T$ in our chosen basis. Put just the singular values on the diagonal of the middle matrix.</p>
 
 $$\Sigma=\begin{pmatrix}3&amp;0\\0&amp;1\end{pmatrix}.$$
 
-<p>Here we use capital sigma $\Sigma$. It looks similar to the summation symbol $\sum$. For every $x$ we now have $Ax=U\Sigma V^Tx$, which means</p>
+<p>Read $\Sigma$ as “capital sigma.” Here it denotes the matrix of singular values. The similar symbol $\sum$ means “sum.” We also used $\Sigma$ for a <a href="097-symmetric-matrices.html#uses">covariance matrix</a> in the chapter on symmetric matrices. For every $x$ we now have $Ax=U\Sigma V^Tx$, which means</p>
 
 $$A=U\Sigma V^T.$$
 
-<p>In the basis given by $V$ for the input and $U$ for the output, the matrix of the map is $U^TAV=\Sigma$. We have returned to the <a href="086-linear-maps.html#basis-change">idea of changing bases to read a map</a>, this time choosing a separate basis for each space.</p>
+<p>Take $x=v_1+v_2=(0,\sqrt2)^T$. Its coordinates in the input basis are $(1,1)^T$. Compare the two routes to $Ax$.</p>
+
+<figure id="fig-two-routes">
+<svg class="plot" viewBox="0 0 340 214" width="340" height="214" role="img" aria-label="A sends (0, √2) to (2√2, −√2). In the new bases Vᵀ gives (1, 1), Σ gives (3, 1), and U converts back."><rect x="66" y="16" width="84" height="40" rx="8" fill="var(--paper)" stroke="var(--rule)" stroke-width="1.4"/><text class="label" x="108" y="41" text-anchor="middle">(0, √2)</text><rect x="232" y="16" width="100" height="40" rx="8" fill="var(--paper)" stroke="var(--rule)" stroke-width="1.4"/><text class="label" x="282" y="41" text-anchor="middle">(2√2, −√2)</text><rect x="66" y="152" width="84" height="40" rx="8" fill="var(--paper)" stroke="var(--rule)" stroke-width="1.4"/><text class="label" x="108" y="177" text-anchor="middle">(<tspan style="fill:var(--warm)">1</tspan>, <tspan style="fill:var(--accent)">1</tspan>)</text><rect x="232" y="152" width="100" height="40" rx="8" fill="var(--paper)" stroke="var(--rule)" stroke-width="1.4"/><text class="label" x="282" y="177" text-anchor="middle">(<tspan style="fill:var(--warm)">3</tspan>, <tspan style="fill:var(--accent)">1</tspan>)</text><text class="label muted" x="2" y="41">Standard</text><text class="label muted" x="2" y="177">New</text><path fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-opacity="1" d="M154 36 L216 36"/><path fill="var(--ink)" fill-opacity="1" d="M228 36 L216 40.6 L216 31.4 Z"/><path fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-opacity="1" d="M154 172 L216 172"/><path fill="var(--ink)" fill-opacity="1" d="M228 172 L216 176.6 L216 167.4 Z"/><path fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-opacity="1" d="M108 60 L108 136"/><path fill="var(--ink)" fill-opacity="1" d="M108 148 L103.4 136 L112.6 136 Z"/><path fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-opacity="1" d="M282 148 L282 72"/><path fill="var(--ink)" fill-opacity="1" d="M282 60 L286.6 72 L277.4 72 Z"/><text class="label" x="191" y="26" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">A</text><text class="label" x="191" y="162" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">Σ</text><text class="label" x="97" y="109" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">Vᵀ</text><text class="label" x="293" y="109" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">U</text></svg>
+  <figcaption><b>Two routes to the same output.</b> The top route applies $A$ directly. Below, $V^T$ gives the input coordinates, $\Sigma$ triples the first coordinate, and $U$ forms the output. Orange tracks the first coordinate and teal the second.</figcaption>
+</figure>
+
+<p>In the basis given by $V$ for the input and $U$ for the output, the matrix of the map is $U^TAV=\Sigma$. We have returned to the <a href="086-linear-maps.html#matrix-representation">idea of describing a map by its action on a basis</a>, this time choosing a separate basis for each space.</p>
+
+<p>In a <a href="../../chapters/088-change-of-basis.html#similarity" hreflang="ko">similarity transformation</a> we use the same basis on both sides so we can apply the map repeatedly. Here the output of one step uses the $U$ basis and the next input uses the $V$ basis. For a square matrix,</p>
+
+$$A^2=U\Sigma (V^TU)\Sigma V^T.$$
+
+<p>The middle factor converts between those bases. In our example $V^TU$ is a quarter turn. The singular values 3 and 1 alone cannot tell us that $A^2=-3I$. The diagonal matrix $\Sigma$ has the same singular values and squares to $\operatorname{diag}(9,1)$.</p>
 
 <p>Read the product from right to left. Follow the arrows with matching colors and subscripts in the <a href="#fig-stages">figure</a>.</p>
 
 <ol>
-  <li>Multiplying by $V^T$ takes the input axes $v_1,v_2$ to the standard axes $e_1,e_2$, reading the components along the chosen directions.</li>
+  <li>Here $V^T$ rotates the plane 45° clockwise, taking $v_1,v_2$ to $e_1,e_2$.</li>
   <li>Multiplying by $\Sigma$ stretches the first axis by a factor of 3 and the second by a factor of 1.</li>
-  <li>Multiplying by $U$ turns the axes to the output directions $u_1,u_2$.</li>
+  <li>Here $U$ rotates the plane another 45° clockwise, taking $e_1,e_2$ to $u_1,u_2$.</li>
+
 </ol>
 
 <figure id="fig-stages">
-  <svg class="plot" viewBox="0 0 348 326" width="348" height="326" role="img" aria-label="The input circle with perpendicular arrows is rotated 45 degrees clockwise by V transpose, stretched by factors 3 and 1 along the standard axes, and rotated another 45 degrees clockwise by U.">
+  <svg class="plot" viewBox="0 0 348 326" width="348" height="326" role="img" aria-label="The input circle with orthogonal arrows is rotated 45 degrees clockwise by V transpose, stretched by factors 3 and 1 along the standard axes, and rotated another 45 degrees clockwise by U.">
     <defs>
       <marker id="svd-stages-accent" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--accent)"/></marker>
       <marker id="svd-stages-warm" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="var(--warm)"/></marker>
@@ -207,12 +280,94 @@ $$A=U\Sigma V^T.$$
 
 <div class="box try" id="try-directions">
   <p class="box-label">Try it · Move along both directions</p>
-  <p>Choose the input $x=(v_1+v_2)/\sqrt2$. Use the singular values 3 and 1 to predict the length of $Ax$ before multiplying by $A$.</p>
+  <p>Choose the input $x=(v_1+v_2)/\sqrt2$. Use the singular values 3 and 1 to predict $\|Ax\|$ before multiplying by $A$.</p>
   <details>
     <summary>Show hint and answer</summary>
-    <p>The components along $v_1$ and $v_2$ are each $1/\sqrt2$. We get $Ax=(3u_1+u_2)/\sqrt2$. Since both output directions are perpendicular, the length is $\sqrt{(9+1)/2}=\sqrt5$. In fact $x=e_2$, so this agrees with the length of $Ae_2$ in the first section.</p>
+    <p>The components along $v_1$ and $v_2$ are each $1/\sqrt2$. We get $Ax=(3u_1+u_2)/\sqrt2$. Since both output directions are orthogonal, $\|Ax\|=\sqrt{(9+1)/2}=\sqrt5$. In fact $x=e_2$, so this agrees with the <a href="#problem">length of $Ae_2$ in the first section</a>.</p>
   </details>
 </div>
+
+<div class="box theorem" id="formula-two-bases">
+  <p class="box-label">Formula · A matrix in two bases</p>
+  <p>For a real $2\times2$ matrix $A$, let $V$ and $U$ have the orthonormal input and output axes $v_i$ and $u_i$ as columns, paired so that $Av_i=\sigma_i u_i$. Put the singular values $\sigma_i$ on the diagonal of $\Sigma$, with zeros elsewhere.</p>
+  <ul>
+    <li>If $x=c_1v_1+c_2v_2$, then $Ax=\sigma_1c_1u_1+\sigma_2c_2u_2$.<br>Multiply each input coordinate by its singular value to get the corresponding output coordinate.</li>
+    <li>$(c_1,c_2)^T=V^Tx$<br>Multiplying by $V^T$ gives the coordinates of $x$ in the input basis.</li>
+    <li>$A=U\Sigma V^T$, $U^TAV=\Sigma$<br>First find the input coordinates with $V^T$, then scale them with $\Sigma$. Finally, $U$ combines the output axes using the scaled coordinates. We’ll <a href="#thm-svd">prove this works for every real matrix</a>.</li>
+  </ul>
+</div>
+
+<h2 id="rectangular">Axes that map to zero and axes that complete the basis</h2>
+
+<p>What if an input axis has no output direction? Recall the <a href="085-fundamental-subspaces.html#same-place">claw machine</a>. Its three levers move the gripper within a single plane. Each column of $M$ gives the displacement produced by moving one lever a single notch.</p>
+
+$$
+\begin{aligned}
+M&amp;=\begin{pmatrix}1&amp;0&amp;1\\1&amp;1&amp;0\\2&amp;1&amp;1\end{pmatrix}\\
+M^TM&amp;=\begin{pmatrix}6&amp;3&amp;3\\3&amp;2&amp;1\\3&amp;1&amp;2\end{pmatrix}
+\end{aligned}
+$$
+
+<p>Multiplying $(2,1,1)^T$ by $M^TM$ gives $(18,9,9)^T$. The vector $(0,-1,1)^T$ stays fixed, and $(1,-1,-1)^T$ sends the claw nowhere, so $M^TM$ sends it to zero. These three mutually orthogonal eigenvectors have eigenvalues 9, 1 and 0. Normalize them and apply $M$.</p>
+
+$$
+\begin{aligned}
+v_1&amp;=\tfrac1{\sqrt6}(2,1,1),&amp;Mv_1&amp;=\tfrac1{\sqrt6}(3,3,6)\\
+v_2&amp;=\tfrac1{\sqrt2}(0,-1,1),&amp;Mv_2&amp;=\tfrac1{\sqrt2}(1,-1,0)\\
+v_3&amp;=\tfrac1{\sqrt3}(1,-1,-1),&amp;Mv_3&amp;=(0,0,0)
+\end{aligned}
+$$
+
+<p>The lengths of the three images give the singular values 3, 1 and 0. Dividing the two nonzero images by their lengths gives $u_1=(1,1,2)^T/\sqrt6$ and $u_2=(1,-1,0)^T/\sqrt2$. We used this <a href="../../chapters/090-orthonormal-bases.html#orthonormal-basis" hreflang="ko">orthonormal basis</a> for the <a href="089-orthogonality.html#projection">orthogonal projection</a> onto the plane $C(M)$ the claw can reach.</p>
+
+<figure id="fig-ball">
+  <div class="small-multiples two">
+<div><p class="cell-title">Lever settings $x$</p>
+<svg class="plot" viewBox="0 0 260 240" width="260" height="240" role="img" aria-label="A unit sphere in lever coordinates with three orthogonal radii v₁, v₂ and v₃."><path class="axis" fill="none" style="stroke-opacity:.6" d="M105.7 101.4 L160.3 143.2"/><path class="axis" fill="none" style="stroke-opacity:.6" d="M84.4 129.9 L187 107.7"/><path class="axis" fill="none" style="stroke-opacity:.6" d="M130 167.2 L130 61"/><circle cx="130" cy="120" r="34" fill="var(--ink)" fill-opacity=".07" stroke="var(--ink)" stroke-width="1.6"/><path class="line muted" style="stroke-width:1.2" d="M155.3 114.6 L153.7 113.4 L152.1 112.3 L150.3 111.1 L148.5 110.1 L146.5 109 L144.5 108 L142.4 107.1 L140.2 106.2 L138 105.5 L135.7 104.7 L133.4 104.1 L131.1 103.5 L128.8 103 L126.5 102.6 L124.3 102.3 L122 102 L119.8 101.9 L117.6 101.8 L115.5 101.8 L113.5 102 L111.5 102.2 L109.7 102.5 L107.9 102.8 L106.2 103.3 L104.7 103.8 L103.3 104.4 L102 105.1 L100.8 105.9 L99.8 106.7 L99 107.6 L98.3 108.6 L97.7 109.6 L97.3 110.7 L97.1 111.8 L97 112.9 L97.1 114.1 L97.3 115.3 L97.7 116.6 L98.3 117.8 L99 119.1 L99.8 120.4 L100.9 121.6 L102 122.9 L103.3 124.1 L104.7 125.4 L106.3 126.6 L107.9 127.7 L109.7 128.9 L111.5 129.9 L113.5 131 L115.5 132 L117.6 132.9 L119.8 133.8 L122 134.5 L124.3 135.3 L126.6 135.9 L128.9 136.5 L131.2 137 L133.5 137.4 L135.7 137.7 L138 138 L140.2 138.1 L142.4 138.2 L144.5 138.2 L146.5 138 L148.5 137.8 L150.3 137.5 L152.1 137.2 L153.8 136.7 L155.3 136.2 L156.7 135.6 L158 134.9 L159.2 134.1 L160.2 133.3 L161 132.4 L161.7 131.4 L162.3 130.4 L162.7 129.3 L162.9 128.2 L163 127.1 L162.9 125.9 L162.7 124.7 L162.3 123.4 L161.7 122.2 L161 120.9 L160.2 119.6 L159.1 118.4 L158 117.1 L156.7 115.9 Z"/><path fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-opacity="1" d="M130 120 L125.1 137.2"/><path fill="var(--ink)" fill-opacity="1" d="M121.9 148.7 L120.7 135.9 L129.6 138.4 Z"/><path fill="none" stroke="var(--warm)" stroke-width="2.6" stroke-opacity="1" d="M130 120 L143.5 117.1"/><path fill="var(--warm)" fill-opacity="1" d="M155.3 114.6 L144.5 121.6 L142.6 112.6 Z"/><path fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-opacity="1" d="M130 120 L118.1 110.2"/><path fill="var(--accent)" fill-opacity="1" d="M108.8 102.6 L121 106.7 L115.1 113.8 Z"/><text class="label warm" x="162.4" y="118.1" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">v₁</text><text class="label accent" x="102.8" y="102.8" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">v₂</text><text class="label" x="119.3" y="162.9" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">v₃</text></svg></div>
+<div><p class="cell-title">Claw position $Mx$</p>
+<svg class="plot" viewBox="0 0 260 240" width="260" height="240" role="img" aria-label="An elliptical disk in the plane reachable by the claw, with semiaxes 3u₁ and u₂. The third radius maps to zero."><path class="axis" fill="none" style="stroke-opacity:.6" d="M114.5 135 L149.4 101.3"/><path class="axis" fill="none" style="stroke-opacity:.6" d="M187.8 124 L57.7 115"/><path class="axis" fill="none" style="stroke-opacity:.6" d="M130 177.8 L130 47.7"/><path fill="var(--accent)" fill-opacity=".1" stroke="none" d="M142.3 12 L53.9 25.2 L117.7 228 L206.1 214.8 Z"/><path class="line curve" style="stroke-width:1.8;fill:var(--ink);fill-opacity:.07" d="M100.6 26.4 L102.7 26.3 L104.9 26.7 L107.3 27.5 L109.8 28.8 L112.4 30.5 L115.1 32.7 L117.8 35.3 L120.6 38.3 L123.5 41.7 L126.4 45.4 L129.3 49.6 L132.2 54.1 L135.1 58.9 L137.9 64 L140.8 69.4 L143.6 75 L146.3 80.8 L148.9 86.9 L151.4 93.1 L153.9 99.4 L156.2 105.8 L158.4 112.3 L160.5 118.9 L162.4 125.4 L164.1 131.9 L165.7 138.4 L167.1 144.8 L168.3 151 L169.4 157.1 L170.2 163 L170.9 168.7 L171.3 174.2 L171.6 179.4 L171.6 184.3 L171.5 188.9 L171.1 193.2 L170.6 197.1 L169.8 200.6 L168.9 203.8 L167.7 206.5 L166.4 208.8 L164.9 210.7 L163.3 212.1 L161.4 213.1 L159.4 213.6 L157.3 213.7 L155.1 213.3 L152.7 212.5 L150.2 211.2 L147.6 209.5 L144.9 207.3 L142.2 204.7 L139.4 201.7 L136.5 198.3 L133.6 194.6 L130.7 190.4 L127.8 185.9 L124.9 181.1 L122.1 176 L119.2 170.6 L116.4 165 L113.7 159.2 L111.1 153.1 L108.6 146.9 L106.1 140.6 L103.8 134.2 L101.6 127.7 L99.5 121.1 L97.6 114.6 L95.9 108.1 L94.3 101.6 L92.9 95.2 L91.7 89 L90.6 82.9 L89.8 77 L89.1 71.3 L88.7 65.8 L88.4 60.6 L88.4 55.7 L88.5 51.1 L88.9 46.8 L89.4 42.9 L90.2 39.4 L91.1 36.2 L92.3 33.5 L93.6 31.2 L95.1 29.3 L96.7 27.9 L98.6 26.9 Z"/><path fill="none" stroke="var(--warm)" stroke-width="9" stroke-opacity="0.36" d="M130 120 L105.7 42.6"/><path fill="var(--warm)" fill-opacity="0.36" d="M100.6 26.4 L113.3 40.2 L98 45 Z"/><path fill="none" stroke="var(--accent)" stroke-width="9" stroke-opacity="0.36" d="M130 120 L142.6 118.1"/><path fill="var(--accent)" fill-opacity="0.36" d="M159.4 115.6 L143.8 126 L141.4 110.2 Z"/><circle class="dot curve" cx="130" cy="120" r="4.5"/><text class="label warm" x="113.6" y="32.4" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">3u₁</text><text class="label accent" x="171.2" y="118.8" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">u₂</text><text class="label" x="120" y="140" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">Mv₃</text><text class="label accent" x="207" y="193.5" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">C(M)</text></svg></div>
+  </div>
+  <figcaption><b>The sphere flattens into an elliptical disk.</b> The tips of the unit inputs form a sphere. Their images fill the ellipse in $C(M)$, including its interior. Both views use the same scale. The oblique view distorts angles and lengths.</figcaption>
+</figure>
+
+<p>Among settings of length 1, $v_1$ moves the claw as far as possible, 3 units from the origin. The setting $v_3$ leaves it still. To see why the interior fills in, write $x=c_1v_1+c_2v_2+c_3v_3$. Then $c_1^2+c_2^2=1-c_3^2$. Whenever $c_3\ne0$, the sum is less than 1, so $Mx=3c_1u_1+c_2u_2$ lies inside the ellipse.</p>
+
+<p>Since $Mv_3=0$, it supplies no direction for $u_3$. To <a href="../../chapters/090-orthonormal-bases.html#extend-basis" hreflang="ko">complete the output basis</a>, choose $u_3=(1,1,-1)^T/\sqrt3$, a unit vector orthogonal to both $u_1$ and $u_2$. In $M=U\Sigma V^T$, the diagonal of $\Sigma$ is $3,1,0$, so the coefficient of $u_3$ is always zero.</p>
+
+<p>What happens when the input and output spaces have different dimensions? Let’s find an SVD of a rectangular matrix $Z$ with three input components and two output components.</p>
+
+$$Z=\begin{pmatrix}1&amp;1&amp;0\\1&amp;1&amp;0\end{pmatrix},$$
+
+$$Z^TZ=\begin{pmatrix}2&amp;2&amp;0\\2&amp;2&amp;0\\0&amp;0&amp;0\end{pmatrix}.$$
+
+<p>The sum of the first two input components appears in both outputs. The eigenvalues of $Z^TZ$ are 4, 0 and 0, and we can choose these three directions.</p>
+
+$$\begin{aligned}
+v_1&amp;=(1,1,0)^T/\sqrt2,\\
+v_2&amp;=(-1,1,0)^T/\sqrt2,\\
+v_3&amp;=(0,0,1)^T.
+\end{aligned}$$
+
+<p>Indeed, $Zv_1=2u_1$ with $u_1=(1,1)^T/\sqrt2$, while $Zv_2=0$ and $Zv_3=0$. Complete the output basis with $u_2=(-1,1)^T/\sqrt2$. We can now write all three factors.</p>
+
+$$U=\frac1{\sqrt2}\begin{pmatrix}1&amp;-1\\1&amp;1\end{pmatrix},$$
+
+$$\Sigma=\begin{pmatrix}2&amp;0&amp;0\\0&amp;0&amp;0\end{pmatrix}.$$
+
+$$V=\begin{pmatrix}
+1/\sqrt2&amp;-1/\sqrt2&amp;0\\
+1/\sqrt2&amp;1/\sqrt2&amp;0\\
+0&amp;0&amp;1
+\end{pmatrix}.$$
+
+<figure id="fig-shapes">
+<svg class="plot" viewBox="0 0 340 142" width="340" height="142" role="img" aria-label="The product of a 2 by 2 U, a 2 by 3 Σ and a 3 by 3 Vᵀ is the 2 by 3 matrix Z. Only the first column of U and first row of Vᵀ contribute."><rect x="5" y="37" width="19" height="19" rx="3" fill="var(--ink)" fill-opacity=".07"/><text class="label muted" x="14.5" y="51.5" text-anchor="middle">1</text><rect x="26" y="37" width="19" height="19" rx="3" fill="var(--ink)" fill-opacity=".07"/><text class="label muted" x="35.5" y="51.5" text-anchor="middle">1</text><rect x="47" y="37" width="19" height="19" rx="3" fill="var(--ink)" fill-opacity=".07"/><text class="label muted" x="56.5" y="51.5" text-anchor="middle">0</text><rect x="5" y="58" width="19" height="19" rx="3" fill="var(--ink)" fill-opacity=".07"/><text class="label muted" x="14.5" y="72.5" text-anchor="middle">1</text><rect x="26" y="58" width="19" height="19" rx="3" fill="var(--ink)" fill-opacity=".07"/><text class="label muted" x="35.5" y="72.5" text-anchor="middle">1</text><rect x="47" y="58" width="19" height="19" rx="3" fill="var(--ink)" fill-opacity=".07"/><text class="label muted" x="56.5" y="72.5" text-anchor="middle">0</text><text class="label" x="35.5" y="114" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">Z</text><text class="label" x="79" y="62" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">=</text><rect x="93" y="37" width="19" height="19" rx="3" fill="var(--warm)" fill-opacity=".32"/><rect x="114" y="37" width="19" height="19" rx="3" fill="var(--ink)" fill-opacity=".07"/><rect x="93" y="58" width="19" height="19" rx="3" fill="var(--warm)" fill-opacity=".32"/><rect x="114" y="58" width="19" height="19" rx="3" fill="var(--ink)" fill-opacity=".07"/><text class="label" x="113" y="114" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">U</text><rect x="151" y="37" width="19" height="19" rx="3" fill="var(--warm)" fill-opacity=".32"/><text class="label" x="160.5" y="51.5" text-anchor="middle">2</text><rect x="172" y="37" width="19" height="19" rx="3" fill="var(--ink)" fill-opacity=".07"/><text class="label muted" x="181.5" y="51.5" text-anchor="middle">0</text><rect x="193" y="37" width="19" height="19" rx="3" fill="var(--ink)" fill-opacity=".07"/><text class="label muted" x="202.5" y="51.5" text-anchor="middle">0</text><rect x="151" y="58" width="19" height="19" rx="3" fill="var(--ink)" fill-opacity=".07"/><text class="label muted" x="160.5" y="72.5" text-anchor="middle">0</text><rect x="172" y="58" width="19" height="19" rx="3" fill="var(--ink)" fill-opacity=".07"/><text class="label muted" x="181.5" y="72.5" text-anchor="middle">0</text><rect x="193" y="58" width="19" height="19" rx="3" fill="var(--ink)" fill-opacity=".07"/><text class="label muted" x="202.5" y="72.5" text-anchor="middle">0</text><text class="label" x="181.5" y="114" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">Σ</text><rect x="230" y="26" width="19" height="19" rx="3" fill="var(--warm)" fill-opacity=".32"/><rect x="251" y="26" width="19" height="19" rx="3" fill="var(--warm)" fill-opacity=".32"/><rect x="272" y="26" width="19" height="19" rx="3" fill="var(--warm)" fill-opacity=".32"/><rect x="230" y="47" width="19" height="19" rx="3" fill="var(--ink)" fill-opacity=".07"/><rect x="251" y="47" width="19" height="19" rx="3" fill="var(--ink)" fill-opacity=".07"/><rect x="272" y="47" width="19" height="19" rx="3" fill="var(--ink)" fill-opacity=".07"/><rect x="230" y="68" width="19" height="19" rx="3" fill="var(--ink)" fill-opacity=".07"/><rect x="251" y="68" width="19" height="19" rx="3" fill="var(--ink)" fill-opacity=".07"/><rect x="272" y="68" width="19" height="19" rx="3" fill="var(--ink)" fill-opacity=".07"/><text class="label" x="260.5" y="114" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">Vᵀ</text><text class="label warm" x="302" y="40.5" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">v₁</text><text class="label muted" x="302" y="61.5" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">v₂</text><text class="label muted" x="302" y="82.5" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">v₃</text><text class="label warm" x="102.5" y="24" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">u₁</text><text class="label muted" x="125" y="24" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">u₂</text><text class="label muted" x="35.5" y="133" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">2×3</text><text class="label muted" x="113" y="133" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">2×2</text><text class="label muted" x="181.5" y="133" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">2×3</text><text class="label muted" x="260.5" y="133" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">3×3</text></svg>
+  <figcaption><b>Only the orange entries contribute.</b> Each column of $U$ gives an output axis. Each row of $V^T$ gives an input axis. The only surviving term is twice the outer product of the first column of $U$ and the first row of $V^T$. The gray entries multiply by zero.</figcaption>
+</figure>
+
+<p>Read $U\Sigma V^T=Z$ as a sequence of operations. The components along $v_2,v_3$ disappear, and the component along $v_1$ is doubled and placed along $u_1$. The vectors $v_2$ and $v_3$ form an orthonormal basis of the zero eigenspace of $Z^TZ$. Any orthonormal basis of that space works here. The two output axes give a $2\times2$ matrix $U$, and the three input axes give a $3\times3$ matrix $V$. The matrix $\Sigma$ has size $2\times3$, so it has two diagonal positions. The singular values are 2 and 0, and the rank is 1.</p>
+
+<h2 id="existence">Every real matrix has a singular value decomposition</h2>
 
 <p>Do we have to test each new matrix to see whether this works? For every size of real matrix, we can use the symmetry of $A^TA$ and the length properties we just discovered.</p>
 
@@ -228,68 +383,43 @@ $$A=U\Sigma V^T.$$
   <p>Write $r$ for the number of positive singular values. Then $r=\operatorname{rank}A$. Recall that the <a href="085-fundamental-subspaces.html#rank">rank</a> is the dimension of the space of possible outputs. For $1\le i\le r$, we have $Av_i=\sigma_i u_i$. For $r&lt;i\le n$, we have $Av_i=0$.</p>
 </div>
 
-<p>In this general SVD, we read the input coordinates with $V^Tx$, scale them with $\Sigma$, and turn to the output directions with $U$. When the input and output dimensions differ, $\Sigma$ also changes the number of components. The matrix maps each input vector in its null space to zero. The word “rotation” in the title captures the length- and angle-preserving actions of the orthogonal matrices. These include both rotations and reflections.</p>
+<p>In the general SVD, we read the input coordinates with $V^Tx$, scale them with $\Sigma$, and use $U$ to form a linear combination of the output axes. When the input and output dimensions differ, $\Sigma$ also changes the number of components. The matrix maps each input vector in its null space to zero. The orthogonal factors preserve lengths and angles. In the plane each acts as a rotation or a reflection.</p>
 
-<details class="box proof" id="proof-svd">
-  <summary>Proof · Every matrix has an SVD</summary>
-  <p>Find a basis for the input and look at its images. The construction follows from the lengths and angles of those images.</p>
+<div class="box proof" id="proof-svd">
+  <p class="box-label">Proof · Every matrix has an SVD</p>
+  <p>Find a basis for the input and look at its images. We will use the lengths and dot products of those images to build the output basis.</p>
   <ol>
     <li>
-      <b>Find perpendicular input axes.</b>
-      <p>Since $A^TA$ is symmetric and positive semidefinite, the spectral theorem gives us $n$ orthonormal eigenvectors. Denote them $v_1,\ldots,v_n$ in the order of their eigenvalues $\lambda_1\ge\cdots\ge\lambda_n\ge0$. Let $r$ be the number of positive $\lambda_i$.</p>
+      <b>Find orthogonal input axes.</b>
+      <p>Since $A^TA$ is symmetric and positive semidefinite, the <a href="097-symmetric-matrices.html#spectral-theorem">spectral theorem</a> gives us $n$ orthonormal eigenvectors. Denote them $v_1,\ldots,v_n$ in the order of their eigenvalues $\lambda_1\ge\cdots\ge\lambda_n\ge0$. Let $r$ be the number of positive $\lambda_i$.</p>
     </li>
     <li>
-      <b>Obtain perpendicular output axes.</b>
-      <p>For $i\le r$, put $\sigma_i=\sqrt{\lambda_i}$ and $u_i=Av_i/\sigma_i$. For every $i,j$,</p>
+      <b>Obtain orthogonal output axes.</b>
+      <p>For every pair of input axes,</p>
       $$\begin{aligned}
       (Av_i)^T(Av_j)&amp;=v_i^T(A^TAv_j)\\
       &amp;=\lambda_j v_i^Tv_j.
       \end{aligned}$$
-      <p>When $i=j$, the right side is $\lambda_i$, so the length of $Av_i$ is $\sqrt{\lambda_i}$. When $i\ne j$, the right side is 0. Thus $u_1,\ldots,u_r$ are perpendicular unit vectors in the output space $\mathbb R^m$. There can be at most $m$ of them, and of course at most $n$. For $i&gt;r$, the eigenvalue is $\lambda_i=0$, so $\|Av_i\|_2=0$ and $Av_i=0$.</p>
+      <p>When $i=j$, the right side is $\lambda_i$, so the length of $Av_i$ is $\sqrt{\lambda_i}$. When $i\ne j$, the right side is 0. For $i\le r$, divide $Av_i$ by $\sigma_i=\sqrt{\lambda_i}$ to get $u_i=Av_i/\sigma_i$. The resulting vectors $u_1,\ldots,u_r$ are orthonormal in $\mathbb R^m$. For $i&gt;r$, the eigenvalue is $\lambda_i=0$, so $\|Av_i\|_2=0$ and $Av_i=0$.</p>
+
+      <p>The vectors $u_1,\ldots,u_r$ are orthonormal and therefore independent, so $r\le m$. Since $r\le n$ too, $r\le q$. By the <a href="../../chapters/090-orthonormal-bases.html#thm-extend" hreflang="ko">orthonormal basis extension theorem</a>, we can add $m-r$ vectors to complete an orthonormal basis of $\mathbb R^m$. One way to do this is <a href="../../chapters/090-orthonormal-bases.html#gram-schmidt" hreflang="ko">Gram–Schmidt</a>. If $r=0$, choose any orthonormal basis.</p>
     </li>
     <li>
-      <b>Complete the two bases and put them into matrices.</b>
-      <p>Extend $u_1,\ldots,u_r$ to an orthonormal basis for $\mathbb R^m$ using <a href="089-orthogonality.html#gram-schmidt">the Gram–Schmidt process</a>. Put its vectors into the columns of $U$ and put $v_1,\ldots,v_n$ into the columns of $V$. Fill the first $r$ diagonal entries of $\Sigma$ with the $\sigma_i$ and set every other entry to zero. There is room for all the positive values since $r$ is at most $q$.</p>
-      <p>Comparing columns gives $AV=U\Sigma$. Multiply on the right by $V^T$ and use $VV^T=I$ to obtain $A=U\Sigma V^T$. Every output $Ax$ is a linear combination of $u_1,\ldots,u_r$, and each of these vectors is attainable since $A(v_i/\sigma_i)=u_i$. Thus the <a href="085-fundamental-subspaces.html#rank">rank</a> is $r$. For $A=0$, we have $r=0$ and can complete the empty list with any orthonormal basis.</p>
+      <p><b>Assemble the matrices.</b> Put the $u_i$ in the columns of $U$ and the $v_i$ in the columns of $V$. Place $\sigma_1,\ldots,\sigma_r$ on the diagonal of $\Sigma$ and fill all remaining entries with zeros. Column $i$ of $AV$ is $Av_i$. Column $i$ of $U\Sigma$ is $\sigma_i u_i$ for $i\le r$ and zero otherwise. Thus the columns agree.</p>
+      $$AV=U\Sigma.$$
+      <p>Multiply on the right by $V^T$ and use $VV^T=I$ to get $A=U\Sigma V^T$. The squares of the $q$ diagonal entries are $\lambda_1,\ldots,\lambda_q$ since $\lambda_i=0$ for $i&gt;r$.</p>
+    </li>
+    <li>
+      <p><b>Count the positive singular values.</b> Every output lies in the span of $u_1,\ldots,u_r$. Conversely, each $u_i$ in this list is an output because $A(v_i/\sigma_i)=u_i$. These orthonormal vectors therefore form a basis of the column space. Its dimension, the <a href="085-fundamental-subspaces.html#rank">rank</a>, is $r$.</p>
     </li>
   </ol>
-</details>
+</div>
 
-<p>Our theorem counts $q$ singular values, corresponding to the diagonal positions of $\Sigma$. Another convention counts all $n$ square roots of the eigenvalues of $A^TA$. The lists differ only in how many extra zeros they contain. Their positive values and the rank agree.</p>
+<p>Our theorem counts $q$ singular values, corresponding to the diagonal positions of $\Sigma$. Another convention counts all $n$ square roots of the eigenvalues of $A^TA$. For $Z$ the two lists are $(2,0)$ and $(2,0,0)$. The lists differ only in how many extra zeros they contain. Their positive values and the rank agree.</p>
 
-<h3 id="rectangular">Three numbers in, two numbers out</h3>
+<h2 id="rank-one-pieces">A matrix is a sum of rank-one pieces</h2>
 
-<p>Let's calculate the SVD of a rectangular matrix $C$.</p>
-
-$$C=\begin{pmatrix}1&amp;1&amp;0\\1&amp;1&amp;0\end{pmatrix},$$
-
-$$C^TC=\begin{pmatrix}2&amp;2&amp;0\\2&amp;2&amp;0\\0&amp;0&amp;0\end{pmatrix}.$$
-
-<p>The sum of the first two input components appears in both outputs. The eigenvalues of $C^TC$ are 4, 0 and 0, and we can choose these three directions.</p>
-
-$$\begin{aligned}
-v_1&amp;=(1,1,0)^T/\sqrt2,\\
-v_2&amp;=(-1,1,0)^T/\sqrt2,\\
-v_3&amp;=(0,0,1)^T.
-\end{aligned}$$
-
-<p>Indeed, $Cv_1=2u_1$ with $u_1=(1,1)^T/\sqrt2$, while $Cv_2=0$ and $Cv_3=0$. Complete the output basis with $u_2=(-1,1)^T/\sqrt2$. We can now write all three factors.</p>
-
-$$U=\frac1{\sqrt2}\begin{pmatrix}1&amp;-1\\1&amp;1\end{pmatrix},$$
-
-$$\Sigma=\begin{pmatrix}2&amp;0&amp;0\\0&amp;0&amp;0\end{pmatrix}.$$
-
-$$V=\begin{pmatrix}
-1/\sqrt2&amp;-1/\sqrt2&amp;0\\
-1/\sqrt2&amp;1/\sqrt2&amp;0\\
-0&amp;0&amp;1
-\end{pmatrix}.$$
-
-<p>Read $U\Sigma V^T=C$ as a sequence of operations. The components along $v_2,v_3$ disappear, and the component along $v_1$ is doubled and placed along $u_1$. The axes with zero scale make it clear which combinations of the three input components disappear. The matrix $\Sigma$ has size $2\times3$, the singular values are 2 and 0, and the rank is 1.</p>
-
-<h2 id="rank-one-pieces">Split the matrix into pieces that act along one direction each</h2>
-
-<p>We have been looking at a product of three matrices. The same expression can be read as a sum of simpler matrices. Choose a positive singular value ($1\le i\le r$). The $i$th component of $V^Tx$ is $v_i^Tx$. The entire action along that direction is to multiply the component by $\sigma_i$ and place it along $u_i$.</p>
+<p>We have been looking at a product of three matrices. The same expression can be read as a sum of simpler matrices. Choose a positive singular value $\sigma_i$ ($1\le i\le r$). The $i$th component of $V^Tx$ is $v_i^Tx$. The entire action along that direction is to multiply the component by $\sigma_i$ and place it along $u_i$.</p>
 
 $$\sigma_i u_i(v_i^Tx)=(\sigma_i u_iv_i^T)x.$$
 
@@ -299,7 +429,10 @@ $$\sigma_i u_i(v_i^Tx)=(\sigma_i u_iv_i^T)x.$$
 
 $$A=\sum_{i=1}^r\sigma_i u_iv_i^T.$$
 
-<p>This formula uses only the first $r$ vectors $u_i$, $v_i$ and the positive singular values. Collecting these columns in $U_r$ ($m\times r$) and $V_r$ ($n\times r$), and the positive singular values in an $r\times r$ diagonal matrix $\Sigma_r$, gives $A=U_r\Sigma_r V_r^T$. The columns of each of $U_r$ and $V_r$ are orthonormal. This is called the <b>compact SVD</b>. When $r=0$, there are no positive singular values and the empty sum is the zero matrix, 0.</p>
+<div class="box key" id="key-pieces">
+  <p class="box-label">How many pieces do we need?</p>
+  <p>Every nonzero real matrix of rank $r$ is a sum of $r$ rank-one matrices. A sum of $k$ rank-one matrices has rank at most $k$ because its outputs lie in the span of $k$ vectors. So $r$ is the smallest possible number of pieces.</p>
+</div>
 
 <p>Our original two-dimensional example splits into two rank-one matrices.</p>
 
@@ -308,443 +441,122 @@ $$A=\frac32\begin{pmatrix}1&amp;1\\-1&amp;-1\end{pmatrix}
 
 <p>Add them to recover the four entries of $A$. The first piece acts only on the component along $v_1$. The second acts only on the component along $v_2$.</p>
 
-<p>The SVD also provides bases for the <a href="085-fundamental-subspaces.html#four-spaces">four fundamental subspaces</a>. For every positive scale we have $A^Tu_i=(A^TAv_i)/\sigma_i=\sigma_i v_i$. The remaining $u_i$ are perpendicular to every output of $A$. This gives the following bases.</p>
+<p>For $x=(0,1)^T$, the two outputs are $(3/2,-3/2)^T$ and $(1/2,1/2)^T$. Their sum is $(2,-1)^T$.</p>
 
-<div class="table-wrap">
+<figure id="fig-piece-sum">
+  <div class="small-multiples two">
+<div><p class="cell-title">Input $x=(0,1)$</p>
+<svg class="plot" viewBox="0 0 208 186" width="208" height="186" role="img" aria-label="The two orthogonal components of (0, 1) are (½, ½) and (−½, ½)."><path class="axis" fill="none" d="M33.6 112 L174.4 112"/><path class="axis" fill="none" d="M104 173.6 L104 37.2"/><path class="line muted" style="stroke-width:1.4" d="M148 112 L147.9 108.9 L147.6 105.9 L147 102.9 L146.3 99.9 L145.3 97 L144.2 94.1 L142.8 91.3 L141.3 88.7 L139.6 86.1 L137.7 83.7 L135.7 81.4 L133.4 79.3 L131.1 77.3 L128.6 75.5 L126 73.9 L123.3 72.5 L120.5 71.2 L117.6 70.2 L114.6 69.3 L111.6 68.7 L108.6 68.2 L105.5 68 L102.5 68 L99.4 68.2 L96.4 68.7 L93.4 69.3 L90.4 70.2 L87.5 71.2 L84.7 72.5 L82 73.9 L79.4 75.5 L76.9 77.3 L74.6 79.3 L72.3 81.4 L70.3 83.7 L68.4 86.1 L66.7 88.7 L65.2 91.3 L63.8 94.1 L62.7 97 L61.7 99.9 L61 102.9 L60.4 105.9 L60.1 108.9 L60 112 L60.1 115.1 L60.4 118.1 L61 121.1 L61.7 124.1 L62.7 127 L63.8 129.9 L65.2 132.7 L66.7 135.3 L68.4 137.9 L70.3 140.3 L72.3 142.6 L74.6 144.7 L76.9 146.7 L79.4 148.5 L82 150.1 L84.7 151.5 L87.5 152.8 L90.4 153.8 L93.4 154.7 L96.4 155.3 L99.4 155.8 L102.5 156 L105.5 156 L108.6 155.8 L111.6 155.3 L114.6 154.7 L117.6 153.8 L120.5 152.8 L123.3 151.5 L126 150.1 L128.6 148.5 L131.1 146.7 L133.4 144.7 L135.7 142.6 L137.7 140.3 L139.6 137.9 L141.3 135.3 L142.8 132.7 L144.2 129.9 L145.3 127 L146.3 124.1 L147 121.1 L147.6 118.1 L147.9 115.1 Z"/><path class="line muted dashed" fill="none" style="stroke-width:1.4" d="M126 90 L104 68 L82 90"/><path fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-opacity="1" d="M104 112 L104 80"/><path fill="var(--ink)" fill-opacity="1" d="M104 68 L108.6 80 L99.4 80 Z"/><path fill="none" stroke="var(--warm)" stroke-width="2.6" stroke-opacity="1" d="M104 112 L117.5 98.5"/><path fill="var(--warm)" fill-opacity="1" d="M126 90 L120.8 101.7 L114.3 95.2 Z"/><path fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-opacity="1" d="M104 112 L90.5 98.5"/><path fill="var(--accent)" fill-opacity="1" d="M82 90 L93.7 95.2 L87.2 101.7 Z"/><text class="label" x="109.3" y="61.8" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">x</text><text class="label warm" x="130.4" y="93.5" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">v₁ part</text><text class="label accent" x="77.6" y="93.5" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">v₂ part</text></svg></div>
+<div><p class="cell-title">Outputs of the pieces</p>
+<svg class="plot" viewBox="0 0 208 186" width="208" height="186" role="img" aria-label="The orthogonal outputs (3/2, −3/2) and (½, ½) add up to (2, −1)."><path class="axis" fill="none" d="M20.4 62 L196.4 62"/><path class="axis" fill="none" d="M60 158.8 L60 13.6"/><path class="line muted dashed" fill="none" style="stroke-width:1.4" d="M126 128 L148 106 L82 40"/><path fill="none" stroke="var(--ink)" stroke-width="9" stroke-opacity="0.36" d="M60 62 L132.8 98.4"/><path fill="var(--ink)" fill-opacity="0.36" d="M148 106 L129.2 105.6 L136.4 91.2 Z"/><path fill="none" stroke="var(--warm)" stroke-width="9" stroke-opacity="0.36" d="M60 62 L114 116"/><path fill="var(--warm)" fill-opacity="0.36" d="M126 128 L108.3 121.6 L119.6 110.3 Z"/><path fill="none" stroke="var(--accent)" stroke-width="9" stroke-opacity="0.36" d="M60 62 L70 52"/><path fill="var(--accent)" fill-opacity="0.36" d="M82 40 L75.6 57.7 L64.3 46.4 Z"/><text class="label" x="153.3" y="111.3" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">(2, −1)</text><text class="label warm" x="123.8" y="147.8" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">Piece 1</text><text class="label accent" x="87.3" y="35.6" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">Piece 2</text></svg></div>
+  </div>
+  <figcaption><b>Each piece contributes one arrow to $Ax$.</b> The first piece triples the component along $v_1$ and uses it as the coefficient of $u_1$. The second uses the component along $v_2$ as the coefficient of $u_2$. Both panels use the same scale.</figcaption>
+</figure>
+
+<p>We once split the claw matrix $M$ into two <a href="085-fundamental-subspaces.html#outer-product">outer products</a> by pairing pivot columns with rows of the reduced matrix. The two output directions $(1,1,2)^T$ and $(0,1,1)^T$ had dot product 3. The SVD gives orthogonal directions on both sides.</p>
+
+$$M=3u_1v_1^T+u_2v_2^T.$$
+
+<figure id="fig-pieces">
+  <div class="small-multiples">
+<div><p class="cell-title">$3u_1v_1^T$</p>
+<svg class="plot" viewBox="0 0 196 134" width="196" height="134" role="img" aria-label="First piece, with rows (1, ½, ½), (1, ½, ½), (2, 1, 1)."><path class="axis" fill="none" d="M52 34 V126 M28 38 H176"/><text class="label warm" x="76" y="26" text-anchor="middle">2</text><text class="label warm" x="112" y="26" text-anchor="middle">1</text><text class="label warm" x="148" y="26" text-anchor="middle">1</text><text class="label warm" x="38" y="60" text-anchor="middle">1</text><text class="label warm" x="38" y="88" text-anchor="middle">1</text><text class="label warm" x="38" y="116" text-anchor="middle">2</text><rect x="61" y="43" width="30" height="25" rx="4" fill="var(--warm)" fill-opacity="0.18"/><text class="label" x="76" y="60" text-anchor="middle">1</text><rect x="97" y="43" width="30" height="25" rx="4" fill="var(--warm)" fill-opacity="0.18"/><text class="label" x="112" y="60" text-anchor="middle">½</text><rect x="133" y="43" width="30" height="25" rx="4" fill="var(--warm)" fill-opacity="0.18"/><text class="label" x="148" y="60" text-anchor="middle">½</text><rect x="61" y="71" width="30" height="25" rx="4" fill="var(--warm)" fill-opacity="0.18"/><text class="label" x="76" y="88" text-anchor="middle">1</text><rect x="97" y="71" width="30" height="25" rx="4" fill="var(--warm)" fill-opacity="0.18"/><text class="label" x="112" y="88" text-anchor="middle">½</text><rect x="133" y="71" width="30" height="25" rx="4" fill="var(--warm)" fill-opacity="0.18"/><text class="label" x="148" y="88" text-anchor="middle">½</text><rect x="61" y="99" width="30" height="25" rx="4" fill="var(--warm)" fill-opacity="0.18"/><text class="label" x="76" y="116" text-anchor="middle">2</text><rect x="97" y="99" width="30" height="25" rx="4" fill="var(--warm)" fill-opacity="0.18"/><text class="label" x="112" y="116" text-anchor="middle">1</text><rect x="133" y="99" width="30" height="25" rx="4" fill="var(--warm)" fill-opacity="0.18"/><text class="label" x="148" y="116" text-anchor="middle">1</text></svg></div>
+<div><p class="cell-title">$1u_2v_2^T$</p>
+<svg class="plot" viewBox="0 0 196 134" width="196" height="134" role="img" aria-label="Second piece, with rows (0, −½, ½), (0, ½, −½), (0, 0, 0)."><path class="axis" fill="none" d="M52 34 V126 M28 38 H176"/><text class="label accent" x="76" y="26" text-anchor="middle">0</text><text class="label accent" x="112" y="26" text-anchor="middle">−1</text><text class="label accent" x="148" y="26" text-anchor="middle">1</text><text class="label accent" x="38" y="60" text-anchor="middle">1</text><text class="label accent" x="38" y="88" text-anchor="middle">−1</text><text class="label accent" x="38" y="116" text-anchor="middle">0</text><text class="label muted" x="76" y="60" text-anchor="middle">0</text><rect x="97" y="43" width="30" height="25" rx="4" fill="var(--accent)" fill-opacity="0.18"/><text class="label" x="112" y="60" text-anchor="middle">−½</text><rect x="133" y="43" width="30" height="25" rx="4" fill="var(--accent)" fill-opacity="0.18"/><text class="label" x="148" y="60" text-anchor="middle">½</text><text class="label muted" x="76" y="88" text-anchor="middle">0</text><rect x="97" y="71" width="30" height="25" rx="4" fill="var(--accent)" fill-opacity="0.18"/><text class="label" x="112" y="88" text-anchor="middle">½</text><rect x="133" y="71" width="30" height="25" rx="4" fill="var(--accent)" fill-opacity="0.18"/><text class="label" x="148" y="88" text-anchor="middle">−½</text><text class="label muted" x="76" y="116" text-anchor="middle">0</text><text class="label muted" x="112" y="116" text-anchor="middle">0</text><text class="label muted" x="148" y="116" text-anchor="middle">0</text></svg></div>
+<div><p class="cell-title">Sum $M$</p>
+<svg class="plot" viewBox="0 0 196 134" width="196" height="134" role="img" aria-label="Their sum has rows (1, 0, 1), (1, 1, 0), (2, 1, 1)."><g transform="translate(-17 0)"><rect x="61" y="43" width="30" height="25" rx="4" fill="var(--ink)" fill-opacity="0.08"/><text class="label" x="76" y="60" text-anchor="middle">1</text><text class="label muted" x="112" y="60" text-anchor="middle">0</text><rect x="133" y="43" width="30" height="25" rx="4" fill="var(--ink)" fill-opacity="0.08"/><text class="label" x="148" y="60" text-anchor="middle">1</text><rect x="61" y="71" width="30" height="25" rx="4" fill="var(--ink)" fill-opacity="0.08"/><text class="label" x="76" y="88" text-anchor="middle">1</text><rect x="97" y="71" width="30" height="25" rx="4" fill="var(--ink)" fill-opacity="0.08"/><text class="label" x="112" y="88" text-anchor="middle">1</text><text class="label muted" x="148" y="88" text-anchor="middle">0</text><rect x="61" y="99" width="30" height="25" rx="4" fill="var(--ink)" fill-opacity="0.08"/><text class="label" x="76" y="116" text-anchor="middle">2</text><rect x="97" y="99" width="30" height="25" rx="4" fill="var(--ink)" fill-opacity="0.08"/><text class="label" x="112" y="116" text-anchor="middle">1</text><rect x="133" y="99" width="30" height="25" rx="4" fill="var(--ink)" fill-opacity="0.08"/><text class="label" x="148" y="116" text-anchor="middle">1</text></g></svg></div>
+  </div>
+  <figcaption><b>The two pieces of the claw matrix.</b> In the first two panels, multiply the number at the left of a row by the number above a column and divide by 2 to get the entry. The input directions $(2,1,1)^T$ and $(0,-1,1)^T$ are orthogonal. So are the output directions $(1,1,2)^T$ and $(1,-1,0)^T$.</figcaption>
+</figure>
+
+<p>Since the outputs of the pieces are mutually orthogonal, their squared lengths add.</p>
+
+$$\|Ax\|^2=\sum_{i=1}^r\sigma_i^2(v_i^Tx)^2.$$
+
+<p>Push just the second lever one notch, so $x=(0,1,0)^T$. The two pieces give $(1/2,1/2,1)^T$ and $(-1/2,1/2,0)^T$. Their squared lengths are $3/2$ and $1/2$. The sum is 2, the squared length of the displacement $(0,1,1)^T$.</p>
+
+<p>Does the larger singular value always give the larger contribution? For $x=(0,-1,1)^T$, the component along $v_1$ is zero. The entire displacement $(1,-1,0)^T$ comes from the second piece. The length of each contribution depends on the input as well as the singular value. It is $|\sigma_i v_i^Tx|$.</p>
+
+<p>This formula uses only the first $r$ vectors $u_i$, $v_i$ and the positive singular values. For $r\ge1$, collecting these columns in $U_r$ ($m\times r$) and $V_r$ ($n\times r$), and the positive singular values in an $r\times r$ diagonal matrix $\Sigma_r$, gives $A=U_r\Sigma_r V_r^T$. The columns of each of $U_r$ and $V_r$ are orthonormal. This is the <b>compact SVD</b>. The <b>full SVD</b> uses square $U$ and $V$. When $r=0$, there are no positive singular values and the empty sum is the zero matrix, 0.</p>
+
+<div class="box theorem" id="formula-pieces">
+  <p class="box-label">Formula · A sum of rank-one pieces</p>
+  <p>Let $A=U\Sigma V^T$ be an SVD of a real $m\times n$ matrix of rank $r\ge1$.</p>
+  <ul>
+    <li>$A=\sum_{i=1}^r\sigma_i u_iv_i^T$<br>Each rank-one piece takes the component along $v_i$, multiplies it by $\sigma_i$, and uses the result as the coefficient of $u_i$.</li>
+    <li>$\|Ax\|^2=\sum_{i=1}^r\sigma_i^2(v_i^Tx)^2$<br>For $x\in\mathbb R^n$, the pieces give mutually orthogonal outputs, so their squared lengths add up to the squared length of $Ax$.</li>
+    <li>$A=U_r\Sigma_rV_r^T$<br>The compact SVD keeps only the positive singular values and their input and output axes.</li>
+  </ul>
+</div>
+
+<h3 id="four-bases">Orthonormal bases for the four fundamental subspaces</h3>
+
+<p>What about the axes that dropped out of the sum? Split the columns of $U$ and $V$ after column $r$. Each of the four lists gives an orthonormal basis of one of the <a href="085-fundamental-subspaces.html#four-spaces">four fundamental subspaces</a>.</p>
+
+<ul>
+  <li><b>Column space.</b> In the <a href="#proof-svd">last step of the proof</a> we saw that $u_1,\ldots,u_r$ form a basis of $C(A)$.</li>
+  <li><b>Left null space.</b> The remaining $m-r$ columns of $U$ are orthogonal to every output. They belong to the <a href="085-fundamental-subspaces.html#orthogonal-pairs">left null space</a> $N(A^T)$. They form a basis because they are independent and this space has dimension $m-r$.</li>
+  <li><b>Null space.</b> The last $n-r$ columns of $V$ map to zero. They form an orthonormal set of size $n-r$ in $N(A)$, whose dimension is $n-r$.</li>
+  <li><b>Row space.</b> For $i\le r$,
+    $$A^Tu_i=\frac1{\sigma_i}A^TAv_i=\sigma_i v_i.$$
+    Thus each $v_i$ in the first group is an output of $A^T$. The row space has dimension $r$, so these $r$ orthonormal vectors form a basis of $C(A^T)$.</li>
+</ul>
+
+<div class="table-wrap" id="table-four-bases">
   <table class="explain">
-    <thead><tr><th>Subspace</th><th>Orthonormal basis</th></tr></thead>
+    <caption>Orthonormal bases from the full SVD of an $m\times n$ matrix of rank $r$</caption>
+    <thead><tr><th>Subspace</th><th>Basis</th><th>For the claw matrix $M$</th></tr></thead>
     <tbody>
-      <tr><td>column space</td><td class="nowrap">$u_1,\ldots,u_r$</td></tr>
-      <tr><td>left null space</td><td class="nowrap">$u_{r+1},\ldots,u_m$</td></tr>
-      <tr><td>row space</td><td class="nowrap">$v_1,\ldots,v_r$</td></tr>
-      <tr><td>null space</td><td class="nowrap">$v_{r+1},\ldots,v_n$</td></tr>
+      <tr><td>column space</td><td class="nowrap">$u_1,\ldots,u_r$</td><td>$\frac1{\sqrt6}(1,1,2)$, $\frac1{\sqrt2}(1,-1,0)$</td></tr>
+      <tr><td>left null space</td><td class="nowrap">$u_{r+1},\ldots,u_m$</td><td>$\frac1{\sqrt3}(1,1,-1)$</td></tr>
+      <tr><td>row space</td><td class="nowrap">$v_1,\ldots,v_r$</td><td>$\frac1{\sqrt6}(2,1,1)$, $\frac1{\sqrt2}(0,-1,1)$</td></tr>
+      <tr><td>null space</td><td class="nowrap">$v_{r+1},\ldots,v_n$</td><td>$\frac1{\sqrt3}(1,-1,-1)$</td></tr>
     </tbody>
   </table>
 </div>
 
 <p>In the table, a range whose starting index exceeds its final index denotes an empty basis. For example, if $r=0$, the column space has an empty basis and is the space $\{0\}$.</p>
 
-<p>The $v_i$ are eigenvectors of $A^TA$ and the $u_i$ are eigenvectors of $AA^T$. In particular, for $i&gt;r$, the vector $u_i$ is perpendicular to every output, so $A^Tu_i=0$. The positive $\sigma_i^2$ are eigenvalues shared by both matrices. Their square roots and the number of remaining diagonal positions in $\Sigma$ are determined by $A$, so the sorted list of singular values is unique.</p>
-
-<p>When a positive singular value is repeated, we can choose another orthonormal basis for its input eigenspace. The corresponding output basis is then determined by $u_i=Av_i/\sigma_i$. We can also reverse the signs of a pair together. In the full SVD, the zero-scale input directions and remaining output directions are chosen independently as orthonormal bases for the null space and left null space, respectively. Their dimensions are $n-r$ and $m-r$. In particular, when $m&lt;n$, an input direction $v_i$ with $i&gt;m$ is sent to zero and has no output axis of the same index.</p>
-
-<p class="margin-note">For a real symmetric matrix, $A^TA=A^2$. Its singular values are the absolute values of its eigenvalues. When $A$ is positive semidefinite, we can choose the same eigenbasis matrix for $U$ and $V$. The construction also works for <a href="097-symmetric-matrices.html#hermitian">complex matrices</a>. Using $A^*A$ and the spectral theorem for Hermitian matrices gives $A=U\Sigma V^*$ with unitary $U,V$. The star $*$ denotes the conjugate transpose.</p>
-
-<h2 id="matrix-norm">The biggest factor by which a matrix can amplify an error</h2>
-
-<p>Return to real matrices and consider what our two original singular values 3 and 1 tell us about arbitrary inputs. The output length of a unit input depends on the direction we choose. Let $x=c_1v_1+c_2v_2$ with $c_1^2+c_2^2=1$.</p>
-
-$$\|Ax\|_2^2=9c_1^2+c_2^2=1+8c_1^2.$$
-
-<p>The expression on the right lies between 1 and 9. So the minimum of $\|Ax\|_2$ is 1 and its maximum is 3. As the input turns from one axis to the other, the length varies between those two values. Let $\theta$ be the angle measured from $v_1$ toward $v_2$, so that $x=\cos\theta\,v_1+\sin\theta\,v_2$. The length follows the <a href="#fig-growth">curve</a> below.</p>
-
-<figure id="fig-growth">
-  <svg class="plot" viewBox="0 0 348 222" width="348" height="222" role="img" aria-label="Output length decreases from 3 at 0 degrees to 1 at 90 degrees, with square root of 5 at 45 degrees.">
-    <path class="grid" d="M36 40 H315 M36 90 H315 M36 140 H315 M175.5 36 V190 M315 36 V190" fill="none"/>
-    <path class="axis" d="M36 26 V190 H327" fill="none"/>
-    <text class="tick" x="28" y="44" text-anchor="end">3</text>
-    <text class="tick" x="28" y="94" text-anchor="end">2</text>
-    <text class="tick" x="28" y="144" text-anchor="end">1</text>
-    <text class="tick" x="36" y="209" text-anchor="middle">0°</text>
-    <text class="tick" x="175.5" y="209" text-anchor="middle">45°</text>
-    <text class="tick" x="315" y="209" text-anchor="middle">90°</text>
-    <text class="label" x="12" y="18">‖Ax‖₂</text>
-    <text class="label" x="334" y="189">θ</text>
-    <path class="line accent" d="M36.000 40.000 L45.300 40.183 L54.600 40.730 L63.900 41.640 L73.200 42.910 L82.500 44.534 L91.800 46.507 L101.100 48.821 L110.400 51.467 L119.700 54.435 L129.000 57.712 L138.300 61.286 L147.600 65.139 L156.900 69.256 L166.200 73.616 L175.500 78.197 L184.800 82.973 L194.100 87.917 L203.400 92.996 L212.700 98.171 L222.000 103.397 L231.300 108.623 L240.600 113.785 L249.900 118.806 L259.200 123.593 L268.500 128.034 L277.800 131.995 L287.100 135.324 L296.400 137.861 L305.700 139.455 L315.000 140.000" fill="none"/>
-    <circle class="dot accent" cx="36" cy="40" r="4"/>
-    <circle class="dot accent" cx="175.5" cy="78.197" r="4"/>
-    <circle class="dot accent" cx="315" cy="140" r="4"/>
-    <text class="label accent" x="184" y="66.197">√5</text>
-  </svg>
-  <figcaption><b>Different directions give different amounts of stretch.</b> We have $\|Ax\|_2=\sqrt{9\cos^2\theta+\sin^2\theta}$. The maximum 3 occurs at $\theta=0^\circ$, the $v_1$ direction, and the minimum 1 at $90^\circ$, the $v_2$ direction. At $45^\circ$, the output length is $\sqrt5$.</figcaption>
+<figure id="fig-four-bases">
+<svg class="plot" viewBox="0 0 340 262" width="340" height="262" role="img" aria-label="M sends v₁ to 3u₁, v₂ to u₂ and v₃ to zero. No output has a component along u₃."><text class="label" x="66" y="16" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">Input</text><text class="label" x="274" y="16" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">Output</text><rect x="6" y="26" width="120" height="112" rx="10" fill="var(--ink)" fill-opacity=".09" stroke="var(--rule)" stroke-width="1.4"/><text class="label muted" x="66" y="46" text-anchor="middle">row space</text><rect x="214" y="26" width="120" height="112" rx="10" fill="var(--ink)" fill-opacity=".09" stroke="var(--rule)" stroke-width="1.4"/><text class="label muted" x="274" y="46" text-anchor="middle">column space</text><rect x="6" y="170" width="120" height="66" rx="10" fill="var(--ink)" fill-opacity=".09" stroke="var(--rule)" stroke-width="1.4"/><text class="label muted" x="66" y="190" text-anchor="middle">null space</text><rect x="214" y="170" width="120" height="66" rx="10" fill="var(--ink)" fill-opacity=".09" stroke="var(--rule)" stroke-width="1.4"/><text class="label muted" x="274" y="190" text-anchor="middle">left null space</text><text class="label warm" x="66" y="78" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">v₁</text><text class="label accent" x="66" y="118" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">v₂</text><text class="label warm" x="274" y="78" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">u₁</text><text class="label accent" x="274" y="118" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">u₂</text><text class="label" x="66" y="218" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">v₃</text><text class="label" x="274" y="218" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">u₃</text><path fill="none" stroke="var(--warm)" stroke-width="2.6" stroke-opacity="1" d="M82 73 L246 73"/><path fill="var(--warm)" fill-opacity="1" d="M258 73 L246 77.6 L246 68.4 Z"/><path fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-opacity="1" d="M82 113 L246 113"/><path fill="var(--accent)" fill-opacity="1" d="M258 113 L246 117.6 L246 108.4 Z"/><path fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-opacity="1" d="M82 213 L146 213"/><path fill="var(--ink)" fill-opacity="1" d="M158 213 L146 217.6 L146 208.4 Z"/><text class="label warm" x="170" y="65" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">× 3</text><text class="label accent" x="170" y="105" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">× 1</text><text class="label" x="170" y="218" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">0</text></svg>
+  <figcaption><b>Six axes in the four spaces of the claw matrix.</b> Each row space vector $v_i$ shown here maps to $\sigma_i u_i$ in the column space. The null space axis maps to zero, and every output is orthogonal to the left null space axis. The diagram shows the pairings and scale factors schematically.</figcaption>
 </figure>
 
-<p>For a general $A$, write $x$ in terms of the $v_i$. The square of the output length is the sum of the $\sigma_i^2c_i^2$. All the mixed terms vanish because the $u_i$ are perpendicular. Since $\sigma_1$ is the largest singular value,</p>
+<h3 id="freedom">The singular values are unique, but the axes can vary</h3>
 
-$$\begin{aligned}
-\|Ax\|_2^2
-&amp;=\sum_{i=1}^r\sigma_i^2c_i^2\\
-&amp;\le \sigma_1^2\sum_{i=1}^n c_i^2
-=\sigma_1^2\|x\|_2^2.
-\end{aligned}$$
+<p>If two people compute an SVD of the same matrix, which results must agree? Substitute $A=U\Sigma V^T$ into the two Gram matrices.</p>
 
-<p>Equality holds when $x=v_1$. A single number now describes a property of the whole matrix.</p>
+$$
+\begin{aligned}
+A^TA&amp;=V\Sigma^T(U^TU)\Sigma V^T\\
+&amp;=V(\Sigma^T\Sigma)V^T\\
+AA^T&amp;=U\Sigma(V^TV)\Sigma^TU^T\\
+&amp;=U(\Sigma\Sigma^T)U^T
+\end{aligned}
+$$
 
-<div class="box definition" id="def-matrix-norm">
-  <p class="box-label">Definition · Matrix norm</p>
-  <p>Matrices of the same size form a vector space. A measure of their sizes that satisfies the <a href="089-orthogonality.html#def-norm">three norm axioms</a> is a <b>matrix norm</b>. It is nonnegative and is zero only for the zero matrix. Scaling gives $\|\alpha A\|=|\alpha|\|A\|$, and addition obeys $\|A+B\|\le\|A\|+\|B\|$. One way to obtain a matrix norm from a vector norm is to measure the maximum factor by which the matrix increases the size of a vector. This gives an <b>induced norm</b>. The one induced by the Euclidean norm is the <b>spectral norm</b>, also called the matrix 2-norm.</p>
-  $$\begin{aligned}
-  \|A\|_2&amp;=\max_{x\ne0}\frac{\|Ax\|_2}{\|x\|_2}\\
-  &amp;=\max_{\|x\|_2=1}\|Ax\|_2=\sigma_1.
-  \end{aligned}$$
-  <p>Scaling an input preserves this ratio, so we can find its maximum using unit inputs. For $A=0$, both maxima are 0.</p>
-  <p>Some books include the product condition $\|AB\|\le\|A\|\|B\|$ in the definition of a matrix norm. All the norms used in this chapter satisfy that condition.</p>
-</div>
+<p>Since $U^TU=I$ and $V^TV=I$, the middle identity factors drop out. The columns $v_i$ are eigenvectors of $A^TA$, and the columns $u_i$ are eigenvectors of $AA^T$. The diagonal matrices $\Sigma^T\Sigma$ and $\Sigma\Sigma^T$ have the same positive entries $\sigma_1^2,\ldots,\sigma_r^2$. The eigenvalues of $A^TA$ determine the positive singular values with multiplicity. The shape of $A$ fixes how many zeros complete the list.</p>
 
-<p>Now suppose we have chosen the first direction $v_1$ and consider only inputs perpendicular to it. Set $c_1=0$ in the same sum of squares. Among these unit inputs, $v_2$ gives the greatest output length, the second singular value $\sigma_2$ (if $r\ge2$). We can continue finding perpendicular directions in descending order of singular value. Once we have used all the positive singular values, the remaining input directions map to zero.</p>
+<aside class="margin-note">For a real symmetric matrix, $A^TA=A^2$. Its singular values are the absolute values of its eigenvalues. When $A$ is positive semidefinite, we can choose the same eigenbasis matrix for $U$ and $V$. The construction also works for <a href="097-symmetric-matrices.html#hermitian">complex matrices</a>. Using $A^*A$ and the spectral theorem for Hermitian matrices gives $A=U\Sigma V^*$ with <a href="../../chapters/106-hermitian-and-unitary-matrices.html#families" hreflang="ko">unitary</a> $U,V$. Read $A^*$ as “$A$ star.” The star denotes the <a href="085-fundamental-subspaces.html#transpose-rules">conjugate transpose</a> of $A$.</aside>
 
-<p>This number helps us understand the effects of errors in a calculation. Let the true input be $x$ and the slightly inaccurate input be $x+\delta$. The difference in the outputs is $A(x+\delta)-Ax=A\delta$. We have</p>
+<p>How much freedom do we have in choosing the axes?</p>
 
-$$\|A\delta\|_2\le\|A\|_2\|\delta\|_2.$$
-
-<p>Our example $A$ has $\|A\|_2=3$. An input error of length 0.01 produces an output error of length at most 0.03. It attains that length when the error is along $v_1$.</p>
-
-<p>Using the same norm for a product of matrices gives</p>
-
-$$\|AB\|_2\le\|A\|_2\|B\|_2.$$
-
-<p>This multiplies an upper bound on growth from applying $B$ by an upper bound on growth from applying $A$. Thus if a square matrix $M$ has $\|M\|_2&lt;1$, then $\|M^k\|_2\le\|M\|_2^k$ and $M^kx$ converges to 0 for every input $x$. The inequality on the norm is a sufficient condition for convergence under repeated application. Consider $N=\begin{pmatrix}0&amp;5\\0&amp;0\end{pmatrix}$, with $\|N\|_2=5$. Since $N^2=0$, applying it twice already sends all inputs to zero.</p>
-
-<h3 id="other-induced">What happens when we measure length differently?</h3>
-
-<p>The <a href="089-orthogonality.html#length">three norms for vectors</a> were the 1-norm $\|x\|_1=\sum_i|x_i|$, the Euclidean norm $\|x\|_2$, and the maximum norm $\|x\|_\infty=\max_i|x_i|$. Applying the definition with $p=1,2,\infty$ gives three induced matrix norms.</p>
-
-$$\|A\|_p=\max_{x\ne0}\frac{\|Ax\|_p}{\|x\|_p}.$$
-
-<p>The matrix 1-norm is the largest sum of absolute entries in any column. The matrix $\infty$-norm is the largest such sum in any row.</p>
-
-$$\begin{aligned}
-\|A\|_1&amp;=\max_j\sum_i|a_{ij}|,\\
-\|A\|_\infty&amp;=\max_i\sum_j|a_{ij}|.
-\end{aligned}$$
-
-<p>For our original matrix both values equal 3, as does its 2-norm. The input that attains the maximum can depend on which norm we use. For another matrix $M=\begin{pmatrix}2&amp;1\\0&amp;0\end{pmatrix}$, the three norms are 2, $\sqrt5$, and 3, respectively. Find a unit input for each norm.</p>
 <ul>
-  <li>For the 1-norm, $x=e_1$ has size 1 and $Mx=(2,0)^T$ has 1-norm 2.</li>
-  <li>For the 2-norm, $x=(2,1)^T/\sqrt5$ has size 1 and $Mx=(\sqrt5,0)^T$ has 2-norm $\sqrt5$.</li>
-  <li>For the $\infty$-norm, $x=(1,1)^T$ has size 1 and $Mx=(3,0)^T$ has $\infty$-norm 3.</li>
+  <li><b>Signs.</b> Reversing both $u_i$ and $v_i$ leaves $\sigma_i u_iv_i^T$ unchanged.</li>
+  <li><b>Repeated positive singular values.</b> Choose any orthonormal basis in the eigenspace of $A^TA$ for $\sigma_i^2$. The output axes follow from $u_i=Av_i/\sigma_i$. For a 90° rotation both singular values are 1, so any orthonormal pair works as input axes.</li>
+  <li><b>Completing the bases.</b> Choose orthonormal bases of the null space and left null space independently. Their dimensions are $n-r$ and $m-r$. When $n&gt;m$, each $v_i$ with $i&gt;m$ maps to zero and has no corresponding $u_i$.</li>
 </ul>
-<p>In each case the output size equals the maximum growth factor for that norm.</p>
 
-<details class="box proof" id="proof-induced">
-  <summary>Proof · The induced norm properties and two formulas</summary>
-  <ol>
-    <li>
-      <b>From a vector norm to a matrix norm.</b>
-      <p>From the definition of the maximum ratio, $\|Ax\|_p\le\|A\|_p\|x\|_p$. The norm of the matrix is zero exactly when every input has zero output. The scaling property comes directly from the vector norm, and applying</p>
-      $$\|(A+B)x\|_p\le\|Ax\|_p+\|Bx\|_p$$
-      <p>to the definition of the maximum gives the triangle inequality $\|A+B\|_p\le\|A\|_p+\|B\|_p$. For a product of matrices of compatible sizes, we also have</p>
-      $$\begin{aligned}
-      \|ABx\|_p&amp;\le\|A\|_p\|Bx\|_p\\
-      &amp;\le\|A\|_p\|B\|_p\|x\|_p.
-      \end{aligned}$$
-      <p>Maximizing the ratio over $x$ gives $\|AB\|_p\le\|A\|_p\|B\|_p$. This product inequality holds for all three induced norms.</p>
-    </li>
-    <li>
-      <b>Inputs that attain equality for the 1-norm and $\infty$-norm.</b>
-      <p>We have $\|Ax\|_1=\sum_i|\sum_j a_{ij}x_j|$. Apply the triangle inequality inside the sum and change the order of summation.</p>
-      $$\begin{aligned}
-      \|Ax\|_1&amp;\le\sum_j\Big(\sum_i|a_{ij}|\Big)|x_j|\\
-      &amp;\le\Big(\max_j\sum_i|a_{ij}|\Big)\|x\|_1.
-      \end{aligned}$$
-      <p>Let $j_0$ be a column index with the largest sum of absolute entries. Equality is attained by $x=e_{j_0}$, and $\|x\|_1=1$.</p>
-      <p>The absolute value of the output in a particular row satisfies $|\sum_j a_{ij}x_j|\le(\sum_j|a_{ij}|)\|x\|_\infty$. If row $i_0$ has the largest sum of absolute entries, choose $x_j$ to be $1$ or $-1$ to match the sign of the corresponding entry $a_{i_0j}$ (either choice works for a zero entry). Then $\|x\|_\infty=1$ and the output in that row is the sum of absolute entries. This establishes both maximum formulas.</p>
-    </li>
-  </ol>
-</details>
-
-<h3 id="frobenius">Measure the size of all the numbers in a matrix</h3>
-
-<p>When we view a matrix as a table of data, another measure makes sense. Lay out all the entries of the table as one long vector and measure its length.</p>
-
-<div class="box definition" id="def-frobenius">
-  <p class="box-label">Definition · Frobenius norm</p>
-  <p>The <b>Frobenius norm</b> of a matrix $A=(a_{ij})$ is the square root of the sum of the squares of all its entries.</p>
-  $$\|A\|_F=\sqrt{\sum_{i=1}^m\sum_{j=1}^n a_{ij}^2}.$$
+<div class="box theorem" id="formula-eigenvectors">
+  <p class="box-label">Formula · Eigenvectors of $A^TA$ and $AA^T$</p>
+  <p>Let $A=U\Sigma V^T$ be a full SVD of a real $m\times n$ matrix of rank $r$. The <a href="#table-four-bases">table above</a> shows how the columns of $U$ and $V$ give bases for the four fundamental subspaces.</p>
+  <ul>
+    <li>$A^TA=V(\Sigma^T\Sigma)V^T$, $AA^T=U(\Sigma\Sigma^T)U^T$<br>The $v_i$ are eigenvectors of $A^TA$, and the $u_i$ are eigenvectors of $AA^T$. Both matrices have the same positive eigenvalues $\sigma_1^2,\ldots,\sigma_r^2$.</li>
+    <li>$Av_i=\sigma_i u_i$, $A^Tu_i=\sigma_i v_i$ for $1\le i\le r$<br>$A$ sends $v_i$ to $\sigma_i$ times $u_i$. Its transpose sends $u_i$ to $\sigma_i$ times $v_i$.</li>
+  </ul>
 </div>
 
-<p>Since the columns are the vectors $Ae_j$, we can also write $\|A\|_F^2=\sum_{j=1}^n\|Ae_j\|_2^2$. The sum is the same when we replace the standard basis with any orthonormal basis. In particular, using the $v_i$ yields a simple expression.</p>
-
-$$\|A\|_F=\sqrt{\sigma_1^2+\cdots+\sigma_q^2}.$$
-
-<details class="box proof" id="proof-frobenius">
-  <summary>Proof · Why changing bases preserves the sum of squares</summary>
-  <p>Write the $i$th row of $A$ as the transpose $a_i^T$ of a column vector $a_i$. In any orthonormal basis $w_1,\ldots,w_n$, the coordinates of $a_i$ are the numbers $a_i^Tw_j$. By the <a href="089-orthogonality.html#orthonormal-basis">length formula in perpendicular coordinates</a>,</p>
-  $$\sum_{j=1}^n(a_i^Tw_j)^2=\|a_i\|_2^2.$$
-  <p>Sum this equality over the rows. The left side becomes $\sum_j\|Aw_j\|_2^2$, and the right side is the sum of squares of all the entries. Choosing $w_j=v_j$ gives $\|Av_j\|_2$ equal to $\sigma_j$ ($j\le r$) or 0, as required.</p>
-  <p>The Frobenius norm inherits the three Euclidean norm axioms. We have $\|A\|_2\le\|A\|_F$. Applying the bound for the 2-norm to each column $Be_j$ and adding gives</p>
-  $$\begin{aligned}
-  \|AB\|_F^2&amp;=\sum_j\|A(Be_j)\|_2^2\\
-  &amp;\le\|A\|_2^2\|B\|_F^2\\
-  &amp;\le\|A\|_F^2\|B\|_F^2.
-  \end{aligned}$$
-  <p>Thus the product inequality holds for this norm as well.</p>
-</details>
-
-<p>The spectral norm measures the largest singular value. The Frobenius norm measures the combined size given by the squares of all the singular values. Our example has $\|A\|_2=3$ and $\|A\|_F=\sqrt{3^2+1^2}=\sqrt{10}$. For any $n\times n$ identity matrix, an induced norm using the same vector norm in the input and output spaces has $\|I_n\|=1$. The Frobenius norm gives $\|I_n\|_F=\sqrt n$. Different measures of size provide different information. We can use either norm to express a distance between two matrices by applying it to their difference.</p>
-
-<p class="margin-note">These norms also apply to complex matrices. The squared length of a complex vector is $x^*x=\sum_j|x_j|^2$, and the squared Frobenius norm is $\|A\|_F^2=\sum_{i,j}|a_{ij}|^2$. Use $A^*A$ to obtain the singular values. The spectral and Frobenius norms then have the same singular value formulas as before. We return to real entries for the rest of the chapter.</p>
-
-<h2 id="low-rank">How close can we get by keeping the largest pieces?</h2>
-
-<p>Suppose we can tolerate an approximation to our original matrix $A$. What if we keep just the piece associated with $v_1$, the direction that is stretched the most?</p>
-
-$$A_1=\sigma_1u_1v_1^T=\frac32\begin{pmatrix}1&amp;1\\-1&amp;-1\end{pmatrix}.$$
-
-<p>In one direction, $A_1$ acts exactly as $A$ does. It sends the input direction $v_2$ to zero. The difference $A-A_1$ is $\sigma_2u_2v_2^T$, with singular values 1 and 0. Thus $\|A-A_1\|_2=1$ and $\|A-A_1\|_F=1$. For every unit input, the vector difference between the two outputs has length at most 1.</p>
-
-<p>Could a particularly clever choice of a different rank-one matrix give a smaller error? Our original $A$ stretches two independent directions. A rank-one matrix has only one independent output direction, so there must be an input direction it sends to zero. Even in that direction, $A$ stretches unit inputs to a length of at least 1. Every rank-one matrix must incur at least that much spectral error.</p>
-
-<p class="question">Does keeping the largest singular values give the closest matrix among all possible approximations of a given rank, even at higher rank?</p>
-
-<div class="box theorem" id="thm-low-rank">
-  <p class="box-label">Theorem · Eckart–Young–Mirsky theorem</p>
-  <p>Let a real $m\times n$ matrix $A$ have rank $r$. Retain the first $k$ terms of its sorted SVD, for an integer $0\le k\le r$, and define</p>
-  $$A_k=\sum_{i=1}^k\sigma_i u_iv_i^T.$$
-  <p>For every real matrix $M$ of the same size and rank at most $k$,</p>
-  $$\begin{aligned}
-  \|A-A_k\|_2&amp;\le\|A-M\|_2,\\
-  \|A-A_k\|_F&amp;\le\|A-M\|_F.
-  \end{aligned}$$
-  <p>For $k&lt;r$, the two minimum errors are</p>
-  $$\begin{aligned}
-  \|A-A_k\|_2&amp;=\sigma_{k+1},\\
-  \|A-A_k\|_F&amp;=\sqrt{\sum_{i=k+1}^r\sigma_i^2}.
-  \end{aligned}$$
-  <p>For $k=0$, we have $A_0=0$. For $k=r$, we have $A_r=A$, so both errors are zero. Approximating a matrix using matrices of smaller rank is called <b>low-rank approximation</b>.</p>
-</div>
-
-<p>For $k&lt;r$, both error formulas contain only the discarded singular values. To measure the maximum output error for unit inputs, look at $\sigma_{k+1}$. To measure the total squared error in the entries, add the squares of all the discarded singular values.</p>
-
-<p class="margin-note">In 1936, Eckart and Young studied the problem of approximating a matrix by one of lower rank in connection with factor theory in psychometrics. Their original paper minimized the sum of squared entrywise errors. <a href="https://doi.org/10.1007/BF02288367">The Approximation of One Matrix by Another of Lower Rank</a></p>
-
-<details class="box proof" id="proof-low-rank-2">
-  <summary>Proof · The best approximation in the spectral norm</summary>
-  <p>Generalize our observation that a matrix of small rank must miss at least one of the directions in which $A$ stretches the input by a large factor.</p>
-  <ol>
-    <li>
-      <b>Find the rank and error of the truncated matrix.</b>
-      <p>By orthonormality of the singular vectors, $A_kv_i=\sigma_i u_i$ ($i\le k$) and $A_kv_i=0$ ($i&gt;k$). The first $k$ perpendicular vectors $u_i$ form a basis for its outputs, so the rank is exactly $k$. For $k=0$, every input maps to zero, so the same rank conclusion holds. When $k=r$, we have $A_r=A$, giving both minimum errors of zero.</p>
-      <p>Now suppose $0\le k&lt;r$. The difference $A-A_k$ is diagonal in the same pair of bases, with its first $k$ diagonal entries changed to zero. Reorder the first $q$ axes of both bases in the same way to place the positive diagonal entries first. The singular values of the difference are $\sigma_{k+1},\ldots,\sigma_r$, followed by zeros. Its spectral norm is therefore $\sigma_{k+1}$, and its Frobenius norm is the square root of the sum of squares of the remaining scales.</p>
-    </li>
-    <li>
-      <b>Could another matrix have smaller error?</b>
-      <p>Choose any $M$ of rank $\le k$. Applying $M$ to the inputs $v_1,\ldots,v_{k+1}$ gives $k+1$ output vectors that are linearly dependent, because there can be at most $k$ independent output directions. Thus we can choose coefficients $c_i$, some nonzero, such that $\sum_{i=1}^{k+1}c_iMv_i=0$.</p>
-      <p>Let $x=\sum_{i=1}^{k+1}c_iv_i$. The input vectors are independent, so $x\ne0$. Normalize $x$ to length 1, with the corresponding coefficients still giving $Mx=0$. Now $\sum_{i=1}^{k+1}c_i^2=1$, so</p>
-      $$\begin{aligned}
-      \|(A-M)x\|_2^2&amp;=\|Ax\|_2^2\\
-      &amp;=\sum_{i=1}^{k+1}\sigma_i^2c_i^2\\
-      &amp;\ge\sigma_{k+1}^2.
-      \end{aligned}$$
-      <p>The maximum output length under $A-M$ over all unit inputs is at least as large as the output length for this input. Hence $\|A-M\|_2\ge\sigma_{k+1}$, and $A_k$ attains this bound.</p>
-    </li>
-  </ol>
-</details>
-
-<details class="box proof" id="proof-low-rank-f">
-  <summary>Proof · The best approximation in the Frobenius norm</summary>
-  <p>This time we add up what remains in every direction. Let $W$ be the column space of any $M$ of rank $\le k$, and let $P$ be the matrix of orthogonal projection onto $W$.</p>
-  <ol>
-    <li>
-      <b>Consider the closest possible outputs.</b>
-      <p>The vector $Mv_i$ always belongs to $W$. Therefore the distance from $Av_i$ to $Mv_i$ is at least the distance from $Av_i$ to its perpendicular projection $PAv_i$ onto $W$. Using the <a href="#proof-frobenius">formula for the Frobenius norm in terms of images of basis vectors</a> gives</p>
-      $$\begin{aligned}
-      \|A-M\|_F^2&amp;=\sum_{i=1}^n\|(A-M)v_i\|_2^2\\
-      &amp;\ge\sum_{i=1}^r\sigma_i^2\|(I-P)u_i\|_2^2\\
-      &amp;=\sum_{i=1}^r\sigma_i^2(1-w_i).
-      \end{aligned}$$
-      <p>Here we have written $w_i=\|Pu_i\|_2^2$ for every $1\le i\le m$. The vectors $Pu_i$ and $(I-P)u_i$ are perpendicular, and $u_i$ has length 1. Hence $0\le w_i\le1$.</p>
-    </li>
-    <li>
-      <b>Count how much squared length fits inside $W$.</b>
-      <p>Let $z_1,\ldots,z_d$ be an orthonormal basis for $W$, where $d=\operatorname{rank}M\le k$. Then the squared projection length of each $u_i$ is $w_i=\sum_{j=1}^d(z_j^Tu_i)^2$. Since $u_1,\ldots,u_m$ form an orthonormal basis,</p>
-      $$\sum_{i=1}^m w_i
-      =\sum_{j=1}^d\sum_{i=1}^m (z_j^Tu_i)^2=d.$$
-      <p>It follows that $\sum_{i=1}^r w_i\le k$. Even if $W$ contains a portion of every direction, the total of those weights is limited by dimension $k$.</p>
-    </li>
-    <li>
-      <b>Use the available space for the largest singular values first.</b>
-      <p>Let $1\le k&lt;r$. Since the $\sigma_i^2$ are sorted in descending order,</p>
-      $$\begin{aligned}
-      \sum_{i=k+1}^r\sigma_i^2w_i
-      &amp;\le\sigma_k^2\sum_{i=k+1}^r w_i\\
-      &amp;\le\sigma_k^2\sum_{i=1}^k(1-w_i)\\
-      &amp;\le\sum_{i=1}^k\sigma_i^2(1-w_i).
-      \end{aligned}$$
-      <p>The middle inequality uses the bound $k$ on the sum of the weights. Rearranging gives $\sum_{i=1}^r\sigma_i^2w_i\le\sum_{i=1}^k\sigma_i^2$. Thus the squared error from the first step satisfies</p>
-      $$\|A-M\|_F^2\ge\sum_{i=k+1}^r\sigma_i^2.$$
-      <p>The approximation $A_k$ attains this bound. For $k=0$, the only possible matrix is zero. For $k=r$, the matrix $A$ itself is available.</p>
-    </li>
-  </ol>
-</details>
-
-<p>The theorem provides one closest matrix under the rank constraint. If $\sigma_k=\sigma_{k+1}&gt;0$, there is freedom in choosing which directions to include. For instance, both rank-one matrices $\operatorname{diag}(2,0)$ and $\operatorname{diag}(0,2)$ are best approximations to $2I_2$, with error 2 in both norms.</p>
-
-<h3 id="compression">Store fewer numbers while keeping the broad pattern</h3>
-
-<p>Imagine storing a small grayscale image as a table of numbers representing brightness. The model $B$ below has size $6\times6$, with zero for a black pixel. There is a $2\times2$ patch of brightness 4 in the upper left, one of brightness 2 in the middle along the diagonal, and one of brightness 1 in the bottom right.</p>
-
-<figure id="fig-compression">
-  <svg class="plot" viewBox="0 0 348 206" width="348" height="206" role="img" aria-label="The original 6 by 6 brightness matrix B has 2 by 2 diagonal patches of brightness 4, 2 and 1. The rank-one approximation B1 retains only the patch of 4s. Every other entry is zero.">
-    <text class="label" x="82" y="20" text-anchor="middle">B</text>
-    <rect x="16" y="36" width="132" height="132" fill="#181818"/>
-    <rect x="16" y="36" width="44" height="44" fill="#F6F6F6"/>
-    <rect x="60" y="80" width="44" height="44" fill="#969696"/>
-    <rect x="104" y="124" width="44" height="44" fill="#505050"/>
-    <path d="M38 36 V168 M16 58 H148 M60 36 V168 M16 80 H148 M82 36 V168 M16 102 H148 M104 36 V168 M16 124 H148 M126 36 V168 M16 146 H148" fill="none" stroke="#757575" stroke-width=".75"/>
-    <rect x="16" y="36" width="132" height="132" fill="none" stroke="var(--muted)" stroke-width="1.2"/>
-    <text x="27" y="51.5" text-anchor="middle" font-size="13px" font-weight="600" fill="#181818">4</text>
-    <text x="49" y="51.5" text-anchor="middle" font-size="13px" font-weight="600" fill="#181818">4</text>
-    <text x="27" y="73.5" text-anchor="middle" font-size="13px" font-weight="600" fill="#181818">4</text>
-    <text x="49" y="73.5" text-anchor="middle" font-size="13px" font-weight="600" fill="#181818">4</text>
-    <text x="71" y="95.5" text-anchor="middle" font-size="13px" font-weight="600" fill="#181818">2</text>
-    <text x="93" y="95.5" text-anchor="middle" font-size="13px" font-weight="600" fill="#181818">2</text>
-    <text x="71" y="117.5" text-anchor="middle" font-size="13px" font-weight="600" fill="#181818">2</text>
-    <text x="93" y="117.5" text-anchor="middle" font-size="13px" font-weight="600" fill="#181818">2</text>
-    <text x="115" y="139.5" text-anchor="middle" font-size="13px" font-weight="600" fill="#FFFFFF">1</text>
-    <text x="137" y="139.5" text-anchor="middle" font-size="13px" font-weight="600" fill="#FFFFFF">1</text>
-    <text x="115" y="161.5" text-anchor="middle" font-size="13px" font-weight="600" fill="#FFFFFF">1</text>
-    <text x="137" y="161.5" text-anchor="middle" font-size="13px" font-weight="600" fill="#FFFFFF">1</text>
-    <text class="tick" x="82" y="190" text-anchor="middle">rank 3</text>
-    <text class="label" x="257" y="20" text-anchor="middle">B₁</text>
-    <rect x="191" y="36" width="132" height="132" fill="#181818"/>
-    <rect x="191" y="36" width="44" height="44" fill="#F6F6F6"/>
-    <path d="M213 36 V168 M191 58 H323 M235 36 V168 M191 80 H323 M257 36 V168 M191 102 H323 M279 36 V168 M191 124 H323 M301 36 V168 M191 146 H323" fill="none" stroke="#757575" stroke-width=".75"/>
-    <rect x="191" y="36" width="132" height="132" fill="none" stroke="var(--muted)" stroke-width="1.2"/>
-    <text x="202" y="51.5" text-anchor="middle" font-size="13px" font-weight="600" fill="#181818">4</text>
-    <text x="224" y="51.5" text-anchor="middle" font-size="13px" font-weight="600" fill="#181818">4</text>
-    <text x="202" y="73.5" text-anchor="middle" font-size="13px" font-weight="600" fill="#181818">4</text>
-    <text x="224" y="73.5" text-anchor="middle" font-size="13px" font-weight="600" fill="#181818">4</text>
-    <text class="tick" x="257" y="190" text-anchor="middle">rank 1</text>
-  </svg>
-  <figcaption><b>Retain the largest piece first.</b> The original $B$ and its rank-one approximation $B_1$ use the same brightness scale. Empty black cells represent 0. The four 4s in the brightest patch are preserved exactly, and the patches of 2s and 1s become zero.</figcaption>
-</figure>
-
-<p>Take a vector with a 1 in each of its first two positions, and normalize it to give $f_1=(1,1,0,0,0,0)^T/\sqrt2$. Form $f_2$ using positions three and four, and $f_3$ using positions five and six in the same way. The three vectors are perpendicular. The four upper-left entries of $f_1f_1^T$ are each $1/2$, so multiplying by 8 gives the patch of brightness 4.</p>
-
-$$B=8f_1f_1^T+4f_2f_2^T+2f_3f_3^T.$$
-
-<p>The two sets of axes agree and the three singular values are positive, so this is already a compact SVD. Keeping just the largest singular value 8 gives $B_1$, which retains the brightest patch. The two discarded patches contribute an error of 4 in the spectral norm and $\sqrt{4^2+2^2}=\sqrt{20}$ in the Frobenius norm. If a rank-one approximation keeps the second or third patch, it loses the patch of brightness 4 and the spectral error alone is 8.</p>
-
-<p>The number of stored values also changes. The original $6\times6$ table contains 36 numbers. To store $B_1$ with its two direction vectors and one singular value takes $6+6+1=13$ numbers. In general, an $m\times n$ matrix has $mn$ entries, while keeping $k$ singular values and the corresponding pairs of vectors takes $k(m+n+1)$ numbers. This comparison assumes equal storage space and comparable precision for each number, and leaves out overhead such as the dimensions and file format. Under these conditions, a smaller count saves storage space.</p>
-
-<div class="box try" id="try-compression">
-  <p class="box-label">Try it · Keep one more piece</p>
-  <p>Suppose we store the first two pieces of $B$. Which patch disappears from the image? Find the errors in the two norms and the number of values to store. If the Frobenius norm error must be at most 3, what is the minimum number of pieces?</p>
-  <details>
-    <summary>Show hint and answer</summary>
-    <p>Hint. Use the <a href="#thm-low-rank">discarded singular values</a> to read off the errors. Each piece requires storing 13 numbers.</p>
-    <p>Only the patch of brightness 1 disappears. We have $\|B-B_2\|_2=2$ and $\|B-B_2\|_F=2$, and we store 26 numbers. With one piece the Frobenius norm error is $\sqrt{20}&gt;3$. Two pieces give error 2, within the limit of 3, so two pieces are necessary and sufficient.</p>
-  </details>
-</div>
-
-<p>The pixel values of a real image can also be stored in such a table. If many singular values are very small, just a few pieces may reconstruct a table close to the original brightness values. A visually small feature might be important for some purposes, so acceptable error depends on how the image will be used.</p>
-
-<h2 id="pseudoinverse">Undo the transformation along the directions we can recover</h2>
-
-<p>Now we want to recover an input from an output. For our earlier $2\times3$ <a href="#rectangular">matrix $C$</a>, consider a target output $b=(4,2)^T$. Every input $x$ gives $Cx=(x_1+x_2,x_1+x_2)^T$. The two output components must be equal, so an exact output of $b$ is impossible.</p>
-
-<p>We can use <a href="089-orthogonality.html#least-squares">least squares</a> to find the closest possible output $p$. The column space of $C$ is the line in the direction $u_1=(1,1)^T/\sqrt2$. Project $b$ orthogonally onto that line.</p>
-
-$$p=(u_1^Tb)u_1=(3,3)^T.$$
-
-<p>Many inputs produce this result. We need $x_1+x_2=3$, and $x_3$ can have any value. Which input has the shortest length? Setting $x_3=0$ minimizes the contribution of the third component. On the line $x_1+x_2=3$, the closest point to the origin is $(3/2,3/2)$. So the shortest input is $x^+=(3/2,3/2,0)^T$.</p>
-
-<figure id="fig-pseudoinverse">
-  <svg class="plot" viewBox="0 0 348 194" width="348" height="194" role="img" aria-label="The perpendicular projection of the target b=(4,2) onto the attainable output line gives p=(3,3). In the input slice x3=0, the perpendicular from the origin to the line x1+x2=3 meets it at x+=(1.5,1.5).">
-    <text class="label" x="84" y="18" text-anchor="middle">Output</text>
-    <text class="label" x="259" y="18" text-anchor="middle">Input (x₃=0)</text>
-    <path class="axis" d="M14 160 H156 M30 31 V179 M193 160 H333 M205 31 V179" fill="none"/>
-    <text class="tick" x="144" y="177">y₁</text>
-    <text class="tick" x="15" y="34">y₂</text>
-    <text class="tick" x="321" y="177">x₁</text>
-    <text class="tick" x="191" y="34">x₂</text>
-    <text class="tick" x="40" y="177" text-anchor="end">0</text>
-    <text class="tick" x="198" y="177" text-anchor="end">0</text>
-    <path class="line accent" d="M10 180 L145 45" fill="none"/>
-    <path class="line warm dashed" d="M102 88 L126 112" fill="none"/>
-    <path class="line muted" d="M107 83 L112 88 L107 93" fill="none"/>
-    <circle class="dot warm" cx="126" cy="112" r="4.5"/>
-    <circle class="dot accent" cx="102" cy="88" r="4.5"/>
-    <text class="label warm" x="133" y="117">b</text>
-    <text class="label accent" x="90" y="79">p</text>
-    <path class="line accent" d="M193 76 L295 178" fill="none"/>
-    <path class="line warm" d="M205 160 L241 124" fill="none"/>
-    <path class="line muted" d="M236 129 L241 134 L246 129" fill="none"/>
-    <circle class="dot warm" cx="241" cy="124" r="4.5"/>
-    <text class="label warm" x="248" y="116">x⁺</text>
-    <text class="tick" x="277" y="176" text-anchor="middle">3</text>
-    <text class="tick" x="199" y="92" text-anchor="end">3</text>
-  </svg>
-  <figcaption><b>Two nearest-point choices.</b> The closest attainable output to the target $b=(4,2)^T$ on the left is $p=(3,3)^T$. The right panel is the input slice $x_3=0$. Every point on the slanted line produces $p$, with $x^+=(3/2,3/2,0)^T$ closest to the origin. Moving $x_3$ away from zero only increases the input length.</figcaption>
-</figure>
-
-<p>The SVD makes both choices in one calculation. The component of the target along $u_1$ is $u_1^Tb=6/\sqrt2$. The matrix brings input components along $v_1$ to that direction by multiplying by 2. We can go back by dividing by 2. The $u_2$ component of the target lies outside the space of attainable outputs and is dropped. The components along $v_2,v_3$ have no effect on the output, and setting them both to zero gives the shortest input.</p>
-
-$$x^+=\frac{u_1^Tb}{2}v_1
-=\begin{pmatrix}3/2\\3/2\\0\end{pmatrix}.$$
-
-<p>In a general SVD, replace the positive $\sigma_i$ by their reciprocals and leave the zeros at zero. The input and output spaces switch roles, so the new diagonal matrix has the transposed size.</p>
-
-<div class="box definition" id="def-pseudoinverse">
-  <p class="box-label">Definition · Pseudoinverse</p>
-  <p>The <b>Moore–Penrose pseudoinverse</b> $A^+$ of a real $m\times n$ matrix $A$ is the following $n\times m$ matrix.</p>
-  $$A^+=V\Sigma^+U^T=\sum_{i=1}^r\frac1{\sigma_i}v_iu_i^T.$$
-  <p>The matrix $\Sigma^+$ has size $n\times m$. Its first $r$ diagonal entries are $1/\sigma_i$, and every other entry is zero. For every $b\in\mathbb R^m$, there is a unique input of minimum $\|x\|_2$ among all inputs that minimize $\|Ax-b\|_2$. It is given by $x^+=A^+b$.</p>
-</div>
-
-<details class="box proof" id="proof-pseudoinverse">
-  <summary>Proof · The closest output and the shortest input</summary>
-  <p>Read the input and target in their two different bases so that each equation can be solved component by component.</p>
-  <ol>
-    <li>
-      <b>First minimize the output error.</b>
-      <p>Let $c_i=v_i^Tx$ and $d_i=u_i^Tb$. Then</p>
-      $$\begin{aligned}
-      \|Ax-b\|_2^2
-      &amp;=\sum_{i=1}^r(\sigma_i c_i-d_i)^2\\
-      &amp;\phantom{{}={}}+\sum_{i=r+1}^m d_i^2.
-      \end{aligned}$$
-      <p>The second sum represents unavoidable error in the output components. We can make the first sum zero by choosing $c_i=d_i/\sigma_i$ ($1\le i\le r$). All remaining $c_i$ are free, since they have no effect on the output.</p>
-    </li>
-    <li>
-      <b>Choose the shortest input.</b>
-      <p>The squared input length is $\sum_{i=1}^n c_i^2$. The first $r$ components are fixed. Setting every remaining component to zero uniquely minimizes the length. Therefore</p>
-      $$x^+=\sum_{i=1}^r\frac{u_i^Tb}{\sigma_i}v_i=A^+b.$$
-    </li>
-  </ol>
-  <p>For $A=0$, every input gives the same error $\|b\|_2$ and the shortest input is zero. The formula gives the empty sum, hence $A^+=0$, in this case as well.</p>
-</details>
-
-<p>In our example $C$, the formula $C^+=v_1u_1^T/2$ gives the actual matrix</p>
-
-$$C^+=\frac14\begin{pmatrix}1&amp;1\\1&amp;1\\0&amp;0\end{pmatrix}.$$
-
-<p>Multiplying this by $b=(4,2)^T$ returns the shortest input we found earlier.</p>
-
-<h3 id="reverse-on-subspaces">How do the properties of an inverse carry over?</h3>
-
-<p>Apply $A$ and then $A^+$ and we retain the input components along the positive-scale directions. Apply $A^+$ to a target output $b$ and then apply $A$ and we retain the attainable portion of the target.</p>
-
-$$\begin{aligned}
-A^+A&amp;=\sum_{i=1}^r v_iv_i^T,\\
-AA^+&amp;=\sum_{i=1}^r u_iu_i^T.
-\end{aligned}$$
-
-<p>These are the orthogonal projection matrices onto the row space and column space, respectively. Thus if $A$ is square and invertible, $A^+=A^{-1}$. If all columns are independent, $A^+A=I_n$ and $A^+=(A^TA)^{-1}A^T$. If all rows are independent, $AA^+=I_m$ and $A^+=A^T(AA^T)^{-1}$. These formulas can also be checked using $A^TA=V\Sigma^T\Sigma V^T$ and $AA^T=U\Sigma\Sigma^T U^T$ to invert the corresponding diagonal matrices.</p>
-
-<details class="box proof" id="penrose-equations">
-  <summary>Going deeper · The four equations defining the pseudoinverse</summary>
-  <p>Since $AA^+$ is the orthogonal projection onto the column space, applying it to each column of $A$ gives the same column. The output of $A^+$ lies in the row space of $A$, so applying $A^+A$ to that output preserves it. Both projections are symmetric. Hence</p>
-  $$\begin{aligned}
-  AA^+A&amp;=A,\\
-  A^+AA^+&amp;=A^+,\\
-  (AA^+)^T&amp;=AA^+,\\
-  (A^+A)^T&amp;=A^+A
-  \end{aligned}$$
-  <p>hold. Let's also establish that $A^+$ is the unique real $n\times m$ solution of the four equations. Suppose that $X$ satisfies the equations in place of $A^+$. From $AXA=A$,</p>
-  $$\begin{aligned}
-  (AX)^2&amp;=(AXA)X=AX,\\
-  (XA)^2&amp;=X(AXA)=XA.
-  \end{aligned}$$
-  <p>The symmetry equations tell us that these are both symmetric matrices. Each is an orthogonal projection onto its own image. Every output of $AX$ lies in the column space of $A$, and $AXA=A$ means that $AX$ fixes every vector in that space. Hence $AX$ is the orthogonal projection onto the column space.</p>
-  <p>If $Ax=0$, then $XAx=0$. If $XAx=0$, applying $A$ gives $AXAx=Ax=0$. Thus $XA$ and $A$ have the same null space. The image of a symmetric projection is the orthogonal complement of its null space, so $XA$ is the orthogonal projection onto the row space of $A$.</p>
-  <p>Since $XAX=X$, the vector $Xb$ lies in the row space, while $AXb$ is the orthogonal projection of $b$ onto the column space. Our shortest input is unique, so $Xb=A^+b$ for every $b$. Therefore $X=A^+$.</p>
-</details>
-
-<p>When a positive singular value is very small, $1/\sigma_i$ is large. A small measurement error along one output direction can become a large error in the recovered input. This lets us read sensitivity in an inverse problem directly from the singular values.</p>
-
-<h2 id="polar">Separate the stretching from the overall turning</h2>
+<h2 id="polar">Writing a matrix as a stretch followed by a rotation or reflection</h2>
 
 <p>Return to the original $2\times2$ matrix $A$. The SVD lets us read its stretching in two different sets of perpendicular coordinates. Now imagine first stretching along the chosen principal axes in the original input space and then turning the result as a whole. We would like a two-factor expression separating stretch and rotation.</p>
 
@@ -752,124 +564,283 @@ AA^+&amp;=\sum_{i=1}^r u_iu_i^T.
 
 $$A=(UV^T)(V\Sigma V^T).$$
 
+<p>For our original example, call the stretch matrix $S$. The factors are</p>
+
+$$\begin{aligned}
+Q&amp;=\begin{pmatrix}0&amp;1\\-1&amp;0\end{pmatrix},\\[3pt]
+S&amp;=\begin{pmatrix}2&amp;1\\1&amp;2\end{pmatrix}.
+\end{aligned}$$
+
+<p>The matrix $S$ stretches along $v_1$ by a factor of 3 and along $v_2$ by a factor of 1. The matrix $Q$ rotates every vector 90° clockwise. In the <a href="#fig-stages">SVD figure</a>, we saw two rotations with a stretch along the coordinate axes between them. Here $S$ gives the stretch in the original coordinates, followed by a single rotation $Q$.</p>
+
+<p>Why did we find no real eigenvectors for $A$? The stretch matrix $S$ is <a href="097-symmetric-matrices.html#def-positive-definite">positive definite</a>, so $x^TSx&gt;0$ for every nonzero $x$. The angle between $Sx$ and $x$ is therefore less than 90°. After the 90° clockwise rotation, the angle between $Ax$ and $x$ lies strictly between 0° and 180°. So $Ax$ and $x$ can never lie on the same line.</p>
+
+<figure id="fig-two-steps">
+  <div class="small-multiples">
+<div><p class="cell-title">$x$</p>
+<svg class="plot" viewBox="0 0 196 200" width="196" height="200" role="img" aria-label="Two orthogonal radii v₁ and v₂ in the unit circle."><path class="axis" fill="none" d="M8 100 L188 100"/><path class="axis" fill="none" d="M98 190 L98 10"/><path class="line curve" style="stroke-width:1.8" d="M128 100 L127.9 97.9 L127.7 95.8 L127.3 93.8 L126.8 91.7 L126.2 89.7 L125.4 87.8 L124.5 85.9 L123.4 84.1 L122.3 82.4 L121 80.7 L119.6 79.2 L118.1 77.7 L116.5 76.4 L114.8 75.1 L113 74 L111.2 73 L109.2 72.2 L107.3 71.5 L105.3 70.9 L103.2 70.5 L101.1 70.2 L99 70 L97 70 L94.9 70.2 L92.8 70.5 L90.7 70.9 L88.7 71.5 L86.8 72.2 L84.8 73 L83 74 L81.2 75.1 L79.5 76.4 L77.9 77.7 L76.4 79.2 L75 80.7 L73.7 82.4 L72.6 84.1 L71.5 85.9 L70.6 87.8 L69.8 89.7 L69.2 91.7 L68.7 93.8 L68.3 95.8 L68.1 97.9 L68 100 L68.1 102.1 L68.3 104.2 L68.7 106.2 L69.2 108.3 L69.8 110.3 L70.6 112.2 L71.5 114.1 L72.6 115.9 L73.7 117.6 L75 119.3 L76.4 120.8 L77.9 122.3 L79.5 123.6 L81.2 124.9 L83 126 L84.8 127 L86.8 127.8 L88.7 128.5 L90.7 129.1 L92.8 129.5 L94.9 129.8 L97 130 L99 130 L101.1 129.8 L103.2 129.5 L105.3 129.1 L107.3 128.5 L109.2 127.8 L111.2 127 L113 126 L114.8 124.9 L116.5 123.6 L118.1 122.3 L119.6 120.8 L121 119.3 L122.3 117.6 L123.4 115.9 L124.5 114.1 L125.4 112.2 L126.2 110.3 L126.8 108.3 L127.3 106.2 L127.7 104.2 L127.9 102.1 Z"/><path fill="none" stroke="var(--warm)" stroke-width="2.6" stroke-opacity="1" d="M98 100 L110.7 87.3"/><path fill="var(--warm)" fill-opacity="1" d="M119.2 78.8 L114 90.5 L107.5 84 Z"/><path fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-opacity="1" d="M98 100 L85.3 87.3"/><path fill="var(--accent)" fill-opacity="1" d="M76.8 78.8 L88.5 84 L82 90.5 Z"/><text class="label warm" x="123.5" y="76" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">v₁</text><text class="label accent" x="72.5" y="76" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">v₂</text></svg></div>
+<div><p class="cell-title">$Sx$: stretch along two axes</p>
+<svg class="plot" viewBox="0 0 196 200" width="196" height="200" role="img" aria-label="S triples v₁ and fixes v₂, turning the circle into an ellipse."><path class="axis" fill="none" d="M8 100 L188 100"/><path class="axis" fill="none" d="M98 190 L98 10"/><path class="line curve" style="stroke-width:1.8" d="M158 70 L159.9 65.9 L161.6 61.9 L162.9 58.2 L163.9 54.6 L164.6 51.3 L165 48.2 L165.1 45.3 L164.8 42.8 L164.2 40.5 L163.2 38.5 L162 36.7 L160.4 35.3 L158.6 34.2 L156.4 33.5 L154 33 L151.3 32.9 L148.3 33.1 L145.1 33.7 L141.6 34.5 L138 35.7 L134.1 37.2 L130.1 39 L125.9 41.1 L121.6 43.5 L117.1 46.1 L112.6 49 L108 52.2 L103.3 55.6 L98.7 59.2 L94 63 L89.3 67 L84.7 71.2 L80.1 75.5 L75.7 79.9 L71.3 84.4 L67.1 89 L63 93.6 L59.1 98.3 L55.4 103 L51.9 107.7 L48.6 112.3 L45.5 116.9 L42.8 121.4 L40.2 125.7 L38 130 L36.1 134.1 L34.4 138.1 L33.1 141.8 L32.1 145.4 L31.4 148.7 L31 151.8 L30.9 154.7 L31.2 157.2 L31.8 159.5 L32.8 161.5 L34 163.3 L35.6 164.7 L37.4 165.8 L39.6 166.5 L42 167 L44.7 167.1 L47.7 166.9 L50.9 166.3 L54.4 165.5 L58 164.3 L61.9 162.8 L65.9 161 L70.1 158.9 L74.4 156.5 L78.9 153.9 L83.4 151 L88 147.8 L92.7 144.4 L97.3 140.8 L102 137 L106.7 133 L111.3 128.8 L115.9 124.5 L120.3 120.1 L124.7 115.6 L128.9 111 L133 106.4 L136.9 101.7 L140.6 97 L144.1 92.3 L147.4 87.7 L150.5 83.1 L153.2 78.6 L155.8 74.3 Z"/><path fill="none" stroke="var(--warm)" stroke-width="9" stroke-opacity="0.36" d="M98 100 L149.6 48.4"/><path fill="var(--warm)" fill-opacity="0.36" d="M161.6 36.4 L155.3 54 L144 42.7 Z"/><path fill="none" stroke="var(--accent)" stroke-width="9" stroke-opacity="0.36" d="M98 100 L88.8 90.8"/><path fill="var(--accent)" fill-opacity="0.36" d="M76.8 78.8 L94.5 85.2 L83.2 96.5 Z"/><text class="label warm" x="167" y="28" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">3v₁</text><text class="label accent" x="72.5" y="76" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">v₂</text></svg></div>
+<div><p class="cell-title">$Ax$: rotate 90° clockwise</p>
+<svg class="plot" viewBox="0 0 196 200" width="196" height="200" role="img" aria-label="A quarter turn clockwise takes the stretched ellipse to the image under A."><path class="axis" fill="none" d="M8 100 L188 100"/><path class="axis" fill="none" d="M98 190 L98 10"/><path class="line curve" style="stroke-width:1.8" d="M128 160 L132.1 161.9 L136.1 163.6 L139.8 164.9 L143.4 165.9 L146.7 166.6 L149.8 167 L152.7 167.1 L155.2 166.8 L157.5 166.2 L159.5 165.2 L161.3 164 L162.7 162.4 L163.8 160.6 L164.5 158.4 L165 156 L165.1 153.3 L164.9 150.3 L164.3 147.1 L163.5 143.6 L162.3 140 L160.8 136.1 L159 132.1 L156.9 127.9 L154.5 123.6 L151.9 119.1 L149 114.6 L145.8 110 L142.4 105.3 L138.8 100.7 L135 96 L131 91.3 L126.8 86.7 L122.5 82.1 L118.1 77.7 L113.6 73.3 L109 69.1 L104.4 65 L99.7 61.1 L95 57.4 L90.3 53.9 L85.7 50.6 L81.1 47.5 L76.6 44.8 L72.3 42.2 L68 40 L63.9 38.1 L59.9 36.4 L56.2 35.1 L52.6 34.1 L49.3 33.4 L46.2 33 L43.3 32.9 L40.8 33.2 L38.5 33.8 L36.5 34.8 L34.7 36 L33.3 37.6 L32.2 39.4 L31.5 41.6 L31 44 L30.9 46.7 L31.1 49.7 L31.7 52.9 L32.5 56.4 L33.7 60 L35.2 63.9 L37 67.9 L39.1 72.1 L41.5 76.4 L44.1 80.9 L47 85.4 L50.2 90 L53.6 94.7 L57.2 99.3 L61 104 L65 108.7 L69.2 113.3 L73.5 117.9 L77.9 122.3 L82.4 126.7 L87 130.9 L91.6 135 L96.3 138.9 L101 142.6 L105.7 146.1 L110.3 149.4 L114.9 152.5 L119.4 155.2 L123.7 157.8 Z"/><path fill="none" stroke="var(--warm)" stroke-width="9" stroke-opacity="0.36" d="M98 100 L149.6 151.6"/><path fill="var(--warm)" fill-opacity="0.36" d="M161.6 163.6 L144 157.3 L155.3 146 Z"/><path fill="none" stroke="var(--accent)" stroke-width="9" stroke-opacity="0.36" d="M98 100 L107.2 90.8"/><path fill="var(--accent)" fill-opacity="0.36" d="M119.2 78.8 L112.8 96.5 L101.5 85.2 Z"/><text class="label warm" x="167" y="179.5" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">3u₁</text><text class="label accent" x="123.5" y="76" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">u₂</text></svg></div>
+  </div>
+  <figcaption><b>Stretch, then rotate.</b> The three panels use the same scale. $S$ triples $v_1$ and leaves $v_2$ fixed. Rotating the result 90° clockwise gives the same output as applying $A$.</figcaption>
+</figure>
+
 <div class="box definition" id="def-polar">
   <p class="box-label">Definition · Polar decomposition</p>
   <p>The <b>polar decomposition</b> of a real square matrix $A$ expresses it as the product of an orthogonal matrix $Q$ and a symmetric positive semidefinite matrix $H$.</p>
   $$A=QH,\qquad Q=UV^T,$$
   $$H=V\Sigma V^T.$$
-  <p>The matrix $H$ stretches the input directions $v_i$ by the corresponding factors $\sigma_i$. The matrix $Q$ then moves the result while preserving lengths and angles. We have</p>
+  <p>The matrix $H$ scales the input directions $v_i$ by the corresponding factors $\sigma_i$. The orthogonal matrix $Q$ then preserves lengths and angles. In the plane, it acts as a rotation or a reflection. We have</p>
   $$H^2=A^TA,\qquad H=(A^TA)^{1/2}.$$
-  <p>The exponent $1/2$ denotes the symmetric positive semidefinite square root of the matrix, the symmetric positive semidefinite matrix whose square is $A^TA$.</p>
-  <p>The factor $H$ is always uniquely determined by $A$. If $A$ is invertible, $Q$ is also unique. If the rank is deficient, the orthogonal action of $Q$ along directions sent to zero by $H$ can be chosen freely, subject to orthogonality.</p>
+  <p>Read $(A^TA)^{1/2}$ as “the square root of $A^TA$.” Here the exponent $1/2$ specifies the unique symmetric positive semidefinite matrix whose square is $A^TA$.</p>
+  <p>The factor $H$ is always uniquely determined by $A$. If $A$ is invertible, $Q$ is also unique. If $A$ is singular, several orthogonal matrices $Q$ give the same product $QH=A$.</p>
 </div>
 
-<p>For our original example the factors are</p>
+<p>The <a href="../../chapters/098-positive-definite-matrices.html#thm-square-root" hreflang="ko">positive semidefinite square-root theorem</a> gives exactly one such $H$. In our example $H=S$ and $S^2=\begin{pmatrix}5&amp;4\\4&amp;5\end{pmatrix}=A^TA$.</p>
 
-$$\begin{aligned}
-Q&amp;=\begin{pmatrix}0&amp;1\\-1&amp;0\end{pmatrix},\\[3pt]
-H&amp;=\begin{pmatrix}2&amp;1\\1&amp;2\end{pmatrix}.
-\end{aligned}$$
+<p>Multiplying by a nonzero complex number in <a href="040-complex-plane.html#product">polar form</a> scales lengths by its modulus and rotates vectors by its argument. In $A=QH$, $H$ plays the role of the modulus, with a scale factor for each axis. The orthogonal factor $Q$ plays the role of the angle. In the plane it can also be a reflection.</p>
 
-<p>The matrix $H$ stretches along $v_1$ by a factor of 3 and along $v_2$ by a factor of 1. The matrix $Q$ turns everything 90° clockwise. In the <a href="#fig-stages">SVD figure</a>, we saw two rotations with a stretch along the coordinate axes between them. Here $H$ gives the stretch in the original coordinates, followed by a single rotation $Q$. This resembles the separation of magnitude and angle in the <a href="040-complex-plane.html#product">polar form</a> of a complex number.</p>
+<div class="box proof" id="proof-polar">
+  <p class="box-label">Proof · Properties and uniqueness of the polar factors</p>
+  <details>
+    <summary>Why are the factors unique when $A$ is invertible?</summary>
+    <ol>
+      <li><b>Construct the factors.</b> With $Q=UV^T$ we get $Q^TQ=VU^TUV^T=I$. Since $\Sigma$ is square and diagonal, $H^T=V\Sigma^TV^T=H$. Its eigenvalues $\sigma_i$ are nonnegative, so $H$ is positive semidefinite.</li>
+      <li><b>Determine $H$.</b> Every polar decomposition satisfies
+        $$A^TA=H^TQ^TQH=H^2.$$
+        The unique symmetric positive semidefinite square root of $A^TA$ therefore determines $H$.</li>
+      <li><b>Recover $Q$ when $A$ is invertible.</b> If $Hx=0$, then $Ax=QHx=0$, so $x=0$. Thus $H$ is invertible and $Q=AH^{-1}$.</li>
+      <li><b>Find two choices when $A$ is singular.</b> Since $\sigma_n=0$, reversing just $u_n$ leaves $U\Sigma V^T$ unchanged. But $Qv_n=u_n$ changes sign. The stretch sends $v_n$ to zero, so the product gives us no information about where $Q$ sends that vector.</li>
+    </ol>
+  </details>
+</div>
 
-<details class="box proof" id="proof-polar">
-  <summary>Proof · Properties and uniqueness of the factors</summary>
-  <p>As a product of two orthogonal matrices, $Q$ satisfies $Q^TQ=I$. The matrix $H$ is symmetric and all its eigenvalues $\sigma_i$ are nonnegative, so it is positive semidefinite. Also,</p>
-  $$\begin{aligned}
-  H^2&amp;=V\Sigma^2V^T,\\
-  A^TA&amp;=V\Sigma^TU^TU\Sigma V^T=V\Sigma^2V^T,
-  \end{aligned}$$
-  <p>using the fact that $\Sigma$ is square and diagonal.</p>
-  <p>Suppose some symmetric positive semidefinite matrix $K$ satisfies $K^2=A^TA$. Its orthonormal eigenvectors are also eigenvectors of $K^2$. Since the eigenvalues of $K$ are nonnegative, they are determined by taking the nonnegative square roots of the eigenvalues of $K^2$. Within an eigenspace for a fixed eigenvalue of $K^2$, the matrix $K$ multiplies every direction by the same factor, regardless of the chosen orthonormal basis. Thus $K$ is uniquely determined by $K^2=A^TA$, and $K=H$.</p>
-  <p>When $A$ is invertible, $H$ is invertible and $Q=AH^{-1}$ is unique. If the rank is smaller, there is freedom in the action of $Q$ along the directions that $H$ sends to zero.</p>
+<details id="partial-isometry">
+  <summary>What if the matrix is rectangular?</summary>
+
+  <p>In a <b>full SVD</b> of an $m\times n$ matrix with $m\ne n$, $U$ is $m\times m$ and $V$ is $n\times n$, so the inner dimensions of $UV^T$ differ. In the compact SVD, $U_r$ and $V_r$ both have $r$ columns. Their product $U_rV_r^T$ is defined even when $m\ne n$. Use the axes with positive singular values to write</p>
+
+  $$
+  \begin{aligned}
+  H&amp;=\sum_{i=1}^r\sigma_iv_iv_i^T\\
+  W&amp;=\sum_{i=1}^ru_iv_i^T
+  \end{aligned}
+  $$
+
+  <p>Here $H$ stretches the input space and $W$ sends each $v_i$ with $i\le r$ to $u_i$. Since $v_i^Tv_j$ equals 1 for $i=j$ and 0 otherwise, multiplying the sums gives $A=WH$ and $H^2=A^TA$. For rank zero both sums are zero matrices.</p>
+  <p>The map $W$ preserves lengths and angles in the row space and sends the null space to zero. We call it a <b>partial isometry</b>. If $r=n$, the row space is the whole input space, so $W$ preserves the length of every input vector.</p>
+
 </details>
 
-<p>We can separate the two actions for rectangular matrices as well. Represent the stretch in the input space by $H=\sum_{i=1}^r\sigma_i v_iv_i^T$ ($n\times n$) and move the directions using $W=\sum_{i=1}^r u_iv_i^T$. Multiplying these sums gives $A=WH$, with $H^2=A^TA$. The matrix $W$ takes the $n$-dimensional input to the $m$-dimensional output, preserving lengths and angles in the row space and sending the null space to zero. Such a map is called a <b>partial isometry</b>.</p>
-
-<h2 id="say">What we can say now</h2>
-
-<p>We have broken the entire action of a matrix into simple pieces and can read which directions contribute the greatest stretch from the order of the $\sigma_i$. With the first $k$ pieces assembled into $A_k$, for $0\le k&lt;r$ the maximum output error across all unit inputs is</p>
-
-$$\max_{\|x\|_2=1}\|(A-A_k)x\|_2=\sigma_{k+1}.$$
-
-<p>When $k=r$, we have $A_k=A$, so the output error is always zero. We can also find the shortest input producing the closest possible output by mapping each $u_i$ to $v_i/\sigma_i$ for $\sigma_i>0$. Whether we read a matrix as a table of data or a transformation, the same collection of singular values supplies the answers.</p>
-
-<h2 id="uses">Where this language is used</h2>
-
-<div class="box uses">
-  <p class="box-label">The same expression in different problems</p>
+<div class="box theorem" id="formula-polar">
+  <p class="box-label">Formula · Polar decomposition</p>
+  <p>Let $A$ be a real square matrix with SVD $A=U\Sigma V^T$.</p>
   <ul>
-    <li><b>Image compression.</b> A grayscale photograph records brightness at each position as an entry of a matrix. An experiment that stores and reconstructs a photograph using the largest pieces of its SVD lets us compare storage requirements and brightness error while changing $k$. <a href="https://labs.acme.byu.edu/Volume1/SVD_ImageCompression/SVD_ImageCompression.html">BYU's SVD and Image Compression lab</a></li>
-    <li><b>Finding directions of spread in many observations.</b> Put $N$ observations in the rows of a data matrix $D$ and subtract each column's mean. For $N\ge2$, the sample covariance matrix is $D^TD/(N-1)$. Choosing the right singular vectors of $D$ in descending order of singular value gives the directions of greatest spread first. We study this relationship in <a href="102-principal-components.html">principal component analysis</a>. <a href="https://homepage.stat.uiowa.edu/~luke/classes/STAT7400-2021/_book/numerical-linear-algebra.html#svd-and-principal-components-analysis">STAT 7400 lecture notes, §4.5.4</a></li>
-    <li><b>Estimating inputs from a mathematical model.</b> We can represent multiple sensor observations as $Ax$ and try to recover the input from an observed output. The pseudoinverse produces the minimum-length Euclidean least squares solution when estimating inputs or fitting models to data. <a href="https://ocw.mit.edu/courses/18-065-matrix-methods-in-data-analysis-signal-processing-and-machine-learning-spring-2018/resources/lecture-9-four-ways-to-solve-least-squares-problems/">MIT 18.065 Lecture 9</a></li>
-    <li><b>Deformation of materials.</b> Continuum mechanics uses a matrix called the deformation gradient to describe how small line elements move when a material deforms. For a deformation with positive determinant, its polar decomposition lets us compute the local stretch and rotation separately. <a href="https://www.sandia.gov/files/sierra/SM_Theory_5_20/main/deformation_measures.html#polar-decomposition">Sierra/SM Theory Manual §5.2</a></li>
+    <li>$A=QH$, $Q=UV^T$, $H=V\Sigma V^T$<br>First $H$ scales the input along perpendicular axes. Then the orthogonal matrix $Q$ preserves the lengths and angles of the resulting vectors.</li>
+    <li>$H^2=A^TA$, $H=(A^TA)^{1/2}$<br>$H$ is the unique symmetric positive semidefinite square root of $A^TA$.</li>
+    <li>$Q=AH^{-1}$ when $A$ is invertible.<br>In this case $A$ also determines $Q$ uniquely.</li>
   </ul>
 </div>
 
+<h2 id="say">What we can say now</h2>
+
+<p>Every nonzero real matrix splits into rank-one pieces. Choose an orthonormal eigenbasis of $A^TA$ for the input. For each positive singular value, find the matching output direction from $u_i=Av_i/\sigma_i$. We list the pieces $\sigma_i u_i v_i^T$ in decreasing order of singular value, allowing ties.</p>
+
+<div class="table-wrap" id="table-say">
+  <table class="explain">
+    <caption>Two ways to decompose a matrix</caption>
+    <thead><tr><th>Feature</th><th>Spectral theorem</th><th>Singular value decomposition</th></tr></thead>
+    <tbody>
+      <tr><td>Matrices covered</td><td>Real symmetric matrices</td><td>All real matrices</td></tr>
+      <tr><td>Factorization</td><td>$A=Q\Lambda Q^T$, where the columns of $Q$ are eigenvectors. This $Q$ gives the eigenbasis and may differ from the polar factor.</td><td>$A=U\Sigma V^T$</td></tr>
+      <tr><td>Orthonormal bases</td><td>One shared basis</td><td>One for each space</td></tr>
+      <tr><td>Scale factors</td><td>Eigenvalues can be negative.</td><td>Singular values are nonnegative.</td></tr>
+      <tr><td>Repeated application</td><td>Raise each eigenvalue to the same power.</td><td>For a square matrix, the singular values alone cannot determine $A^k$.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="uses">Where this language is used</h2>
+
+<p>The next two chapters use the rank-one pieces to recover inputs and approximate matrices. Here are two applications of the polar factors.</p>
+
+<div class="box uses" id="box-uses">
+  <p class="box-label">Separating stretch from rotation</p>
+  <ul>
+    <li><b>Deformation of materials.</b> Continuum mechanics uses a matrix called the deformation gradient to describe how small line elements move when a material deforms. For a deformation with positive determinant, its polar decomposition lets us compute the local stretch and rotation separately. <a href="https://www.sandia.gov/files/sierra/SM_Theory_5_20/main/deformation_measures.html#polar-decomposition">Sierra/SM Theory Manual §5.2</a></li>
+    <li><b>Aligning two sets of points.</b> Suppose we measure the same landmarks on an object in two coordinate systems with a common origin. Which rotation or reflection brings the two sets of coordinates as close together as possible? In the <a href="102-principal-components.html#procrustes">orthogonal Procrustes problem</a>, we form a matrix from the two sets of coordinates. Its SVD gives an optimal alignment $UV^T$.</li>
+  </ul>
+</div>
+
+<h2 id="pitfalls">Common pitfalls</h2>
+
+<h3 id="pitfall-eigenvalue">Singular values and eigenvalues measure different things</h3>
+
+<p>For a real symmetric matrix, the singular values are the absolute values of its eigenvalues. Try that rule on our first matrix. Its complex eigenvalues $\sqrt3\,i$ and $-\sqrt3\,i$ both have modulus $\sqrt3$, yet its singular values are 3 and 1. An eigenvalue describes how $A$ scales a vector along its own line. A singular value measures the length of the image of a unit input axis, whose output direction may differ.</p>
+
+<h3 id="pitfall-separate">Choosing the axes separately can give mismatched signs</h3>
+
+<p>Suppose you compute the eigenvectors of $A^TA$ and $AA^T$ independently. In our first example, replace only $u_1$ by $(-1,1)^T/\sqrt2$. It is still a unit eigenvector of $AA^T$, but the pieces now add up to</p>
+
+$$U\Sigma V^T=\begin{pmatrix}-2&amp;-1\\1&amp;2\end{pmatrix}.$$
+
+<p>To pair the axes for $\sigma_i&gt;0$, choose $v_i$ first and set $u_i=Av_i/\sigma_i$.</p>
+
 <h2 id="open">Questions still open</h2>
 
-<p>A real computer can introduce small numerical errors. In $A^TA$, the singular values appear squared. The ratio of a small singular value to a large one is also squared, so rounding errors can obscure very small singular values. This motivates stable algorithms for computing the SVD. Understanding how much computational error a result can tolerate leads to <a href="115-numerical-methods.html">numerical analysis</a>.</p>
-
-<p>Describing spread along different axes in terms of probability leads to the <a href="291-multivariate-normal.html">multivariate normal distribution</a>. Can we also extend the idea of retaining a few pieces of a matrix to data involving more dimensions, and to recovery from fewer observations? The chapter on <a href="247-tensor-decomposition.html">tensor decomposition and compressed sensing</a> continues that inquiry.</p>
+<ul>
+  <li id="pseudoinverse">The claw could never reach $(2,3,2)^T$ and could reach $(1,2,3)^T$ in infinitely many ways. Can one matrix built from the reciprocals of the positive singular values choose lever settings in both cases? See the <a href="../../chapters/100-pseudoinverse.html#pseudoinverse" hreflang="ko">pseudoinverse</a>.</li>
+  <li id="low-rank">If we keep just the pieces with the largest singular values, how close can we get to the original matrix? The chapter on <a href="../../chapters/101-low-rank-approximation.html#low-rank" hreflang="ko">low-rank approximation</a> answers this with the <a id="thm-low-rank" href="../../chapters/101-low-rank-approximation.html#thm-low-rank" hreflang="ko">Eckart–Young–Mirsky theorem</a>.</li>
+  <li id="matrix-norm">How do we measure the largest stretch? For a <a href="../../chapters/091-inner-product-spaces.html#def-norm" hreflang="ko">vector norm</a>, the <a href="../../chapters/101-low-rank-approximation.html#other-induced" hreflang="ko">induced norm</a> is $\|A\|=\max_{\|x\|=1}\|Ax\|$. With Euclidean length it equals the <a href="../../chapters/101-low-rank-approximation.html#matrix-norm" hreflang="ko">largest singular value</a>. What changes with the <a href="../../chapters/091-inner-product-spaces.html#try-three-rules" hreflang="ko">1-norm or infinity norm</a>?</li>
+  <li>Can we compute singular values without forming $A^TA$? Squaring the positive singular values also squares their ratio. For the claw, 3 and 1 become 9 and 1. Rounding can then hide the smallest values. The normal equations in least squares have the same problem. See how <a href="../../chapters/116-householder-qr.html#qr-least-squares" hreflang="ko">Householder QR</a> avoids it, how <a href="115-numerical-methods.html#singular-values">conditioning</a> affects accuracy, and how the <a href="119-qr-algorithm.html">QR algorithm</a> computes eigenvalues.</li>
+</ul>
 
 <h2 id="recap">Looking back</h2>
 
-<div class="box recap">
+<div class="box recap" id="box-recap">
   <p class="box-label">What to take from this chapter</p>
   <ul>
-    <li>A real matrix $A$ has a decomposition $U\Sigma V^T$. For the positive singular values, $i\le r$, we have $Av_i=\sigma_i u_i$, and the $\sigma_i^2$ are eigenvalues of $A^TA$. The remaining input directions satisfy $Av_i=0$. The two bases may have different dimensions.</li>
-    <li>We have $A=\sum_{i=1}^r\sigma_i u_iv_i^T$, where the number $r$ of positive singular values is the rank. The spectral norm is $\sigma_1$ and the Frobenius norm is $\sqrt{\sum_i\sigma_i^2}$.</li>
-    <li>Among matrices of rank at most $k$, the sum $A_k$ of the first $k$ pieces gives a best approximation in both norms. The discarded $\sigma_i$ determine the errors.</li>
-    <li>The pseudoinverse $A^+$ uses the reciprocals of the positive singular values to give the shortest least squares solution. The polar decomposition $A=QH$ of a square matrix expresses an orthogonal transformation and the stretch along input axes in two factors.</li>
+    <li>Every real matrix, including a rectangular one, has an SVD $A=U\Sigma V^T$. The orthogonal matrices $U$ and $V$ may have different sizes.</li>
+    <li>For the $r$ positive singular values, $Av_i=\sigma_i u_i$ and $A^TAv_i=\sigma_i^2v_i$. Every remaining $v_i$ maps to zero.</li>
+    <li>$A=\sum_{i=1}^r\sigma_i u_iv_i^T$ and $r$ is the rank. The pieces use mutually orthogonal input directions and mutually orthogonal output directions.</li>
+    <li>Splitting the columns of $U$ and $V$ after column $r$ gives orthonormal bases for the four fundamental subspaces.</li>
+    <li>The ordered list of singular values is unique. Different choices of axes can give the same matrix.</li>
+    <li>Every real square matrix has a polar decomposition $A=QH$. The symmetric positive semidefinite matrix $H$ scales along orthogonal axes. The orthogonal matrix $Q$ preserves lengths and angles.</li>
   </ul>
 </div>
 
 <h3 id="questions">Check your understanding</h3>
 
-<div class="box try" id="question-svd">
-  <p class="box-label">1. Find axes in the two spaces</p>
+<ol>
+  <li id="question-svd">
   <p>For $L=\begin{pmatrix}3&amp;-1\\3&amp;1\end{pmatrix}$, can we choose $e_1,e_2$ as the right singular vectors? Find the singular values and left singular vectors, then find $H$ in the polar decomposition $L=QH$.</p>
   <details>
     <summary>Show hint and answer</summary>
     <p>Hint. Think about which squared lengths appear as the <a href="#squared-length">eigenvalues of $L^TL$</a>.</p>
     <p>Since $L^TL=\operatorname{diag}(18,2)$, choose $v_1=e_1$ and $v_2=e_2$. The singular values are $3\sqrt2,\sqrt2$, and we get $Le_1/\sigma_1=(1,1)^T/\sqrt2$ and $Le_2/\sigma_2=(-1,1)^T/\sqrt2$. Thus $V=I_2$ and $U$ has the two output directions as its columns. In the <a href="#def-polar">polar decomposition</a>, $H=V\Sigma V^T$ is $\operatorname{diag}(3\sqrt2,\sqrt2)$ and $Q=U$.</p>
   </details>
-</div>
+  </li>
+  <li id="question-dimensions">
+    <p>A real $4\times3$ matrix $A$ has singular values 5, 2 and 0. How many rank-one pieces appear in its SVD? Find the dimensions of the four fundamental subspaces. For $\|x\|=1$, what range of values can $\|Ax\|$ take?</p>
+    <details>
+      <summary>Show answer</summary>
+      <p>Two positive singular values give two pieces and rank 2. The column and row spaces each have dimension 2. The null space has dimension $3-2=1$ and the left null space has dimension $4-2=2$. See the <a href="#four-bases">four bases</a>.</p>
+      <p>The eigenvalues of $A^TA$ are 25, 4 and 0. Thus $0\le\|Ax\|^2\le25$, and $\|Ax\|$ ranges from 0 at $v_3$ to 5 at $v_1$. For any $0\le t\le1$, the unit vector $x=tv_1+\sqrt{1-t^2}v_3$ gives $\|Ax\|=5t$, so every intermediate length occurs.</p>
+    </details>
+  </li>
+  <li id="question-symmetric">
+    <p>The matrix $\begin{pmatrix}1&amp;2\\2&amp;1\end{pmatrix}$ has eigenvalues 3 and $-1$. Find its singular values and both sets of axes. Can you use the same unit vectors for input and output?</p>
+    <details>
+      <summary>Show answer</summary>
+      <p>Choose the unit eigenvectors $v_1=(1,1)^T/\sqrt2$ and $v_2=(-1,1)^T/\sqrt2$. By <a href="#freedom">symmetry</a>, the singular values are the absolute values 3 and 1. We get $u_1=v_1$ and $u_2=-v_2=(1,-1)^T/\sqrt2$. The second eigenvalue is negative, so the output axis carries the minus sign. If $U=V$, the matrix $U\Sigma U^T$ would be positive semidefinite.</p>
+    </details>
+  </li>
+  <li id="question-judge">
+    <p>Someone claims that $A=\begin{pmatrix}0&amp;2\\0&amp;0\end{pmatrix}$ sends every vector to zero because its only eigenvalue is zero. Is the claim correct? Write $A$ as a rank-one piece.</p>
+    <details>
+      <summary>Show answer</summary>
+      <p>No. The vector $(0,1)^T$ maps to $(2,0)^T$. Since $A^TA=\operatorname{diag}(0,4)$, the singular values are 2 and 0. With $v_1=(0,1)^T$ and $u_1=(1,0)^T$, we have $A=2u_1v_1^T$. Every eigenvector maps to zero, but the example shows that other inputs can have nonzero outputs. If all the <a href="#pitfall-eigenvalue">singular values</a> were zero, the SVD would give the zero matrix.</p>
+    </details>
+  </li>
+</ol>
 
-<div class="box try" id="question-growth">
-  <p class="box-label">2. Growth in one step and in repeated steps</p>
-  <p>Find the spectral norm and Frobenius norm of $T=\begin{pmatrix}0&amp;2\\1/4&amp;0\end{pmatrix}$. Which unit input directions grow the most? What happens to $T^kx$ when we repeatedly apply the matrix?</p>
-  <details>
-    <summary>Show hint and answer</summary>
-    <p>Hint. Follow the images of $e_1,e_2$. Calculate $T^2$ to connect the <a href="#matrix-norm">maximum growth in a single step</a> with the repeated application.</p>
-    <p>We have $Te_1=(0,1/4)^T$ and $Te_2=(2,0)^T$. Since the two outputs are perpendicular, $\sigma_1=2,\sigma_2=1/4$, $\|T\|_2=2$ and $\|T\|_F=\sqrt{65}/4$. The maximum scale of 2 is attained along $e_2$ or $-e_2$. Yet $T^2=(1/2)I_2$. Applying the matrix an even number of times gives $(1/2)^j x$ ($k=2j$), and applying it an odd number of times gives $(1/2)^jTx$ ($k=2j+1$). Both converge to 0 for every input.</p>
-  </details>
-</div>
-
-<div class="box try" id="question-rank">
-  <p class="box-label">3. Which error measure determines the compression?</p>
-  <p>Suppose a $40\times30$ matrix has positive singular values 10, 4, 2 and 1. Find the smallest $k$ giving spectral norm error at most 2, then the smallest $k$ giving Frobenius norm error at most 2. Compare the numbers of values we need to store.</p>
-  <details>
-    <summary>Show hint and answer</summary>
-    <p>Hint. The <a href="#thm-low-rank">minimum errors</a> are the largest discarded singular value and the square root of the sum of squares of the discarded values.</p>
-    <p>Keeping only the first piece gives spectral error 4. Keeping two pieces gives error 2, meeting the requirement, and we store $2(40+30+1)=142$ numbers. With two pieces, the Frobenius error is $\sqrt{2^2+1^2}=\sqrt5&gt;2$. With three pieces the Frobenius error is 1, so the minimum $k$ in this case is 3, and we store 213 numbers. The original contains 1200 numbers.</p>
-  </details>
-</div>
-
-<div class="box try" id="question-pseudoinverse">
-  <p class="box-label">4. Recover the shortest of many possible inputs</p>
-  <p>Let $L=\begin{pmatrix}1&amp;0\\1&amp;0\\1&amp;0\end{pmatrix}$ and $b=(2,0,4)^T$. Find $L^+$ and calculate $x^+=L^+b$. Describe the remaining output error and the form of all the other least squares solutions.</p>
-  <details>
-    <summary>Show hint and answer</summary>
-    <p>Hint. Only the direction $e_1$ in the input survives, and all outputs are parallel to $(1,1,1)^T$. Normalize that direction and find the <a href="#def-pseudoinverse">singular value whose reciprocal undoes the stretch</a>.</p>
-    <p>The positive singular value is $\sqrt3$, with $v_1=e_1$ and $u_1=(1,1,1)^T/\sqrt3$. Therefore</p>
-    $$L^+=\frac13\begin{pmatrix}1&amp;1&amp;1\\0&amp;0&amp;0\end{pmatrix}.$$
-    <p>We obtain $x^+=(2,0)^T$ and $Lx^+=(2,2,2)^T$. The output error has length $\|Lx^+-b\|_2=2\sqrt2$. All least squares solutions have the form $(2,t)^T$ for a real $t$, and the one closest to the origin has $t=0$.</p>
-  </details>
-</div>
 <!-- BODY:END -->
 
 </article>
 </main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var NS = 'http://www.w3.org/2000/svg', SNAP = 4, HOLD = 600, STOPS = [45, 135], K = 38;
+  var slider = document.getElementById('pair-angle'), out = document.getElementById('pair-angle-value'), readout = document.getElementById('pair-readout');
+  var buttons = document.querySelectorAll('#fig-turn-pair [data-angle]');
+  var at = 0, wait = 0, pending = null, drag = false;
+
+  function el(tag, attrs, parent, text) {
+    var node = document.createElementNS(NS, tag);
+    Object.keys(attrs).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    if (text !== undefined) node.textContent = text;
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+  var svg = el('svg', { 'class': 'plot', viewBox: '0 0 348 236', width: 348, height: 236, role: 'img' }, document.getElementById('pair-plot'));
+  var g = el('g', {}, svg);
+  function I(p) { return [58 + K * p[0], 125 - K * p[1]]; }
+  function O(p) { return [232 + K * p[0], 125 - K * p[1]]; }
+  function unit(a) { return [Math.cos(a * Math.PI / 180), Math.sin(a * Math.PI / 180)]; }
+  function image(p) { return [p[0] + 2 * p[1], -2 * p[0] - p[1]]; }
+  function size(p) { return Math.sqrt(p[0] * p[0] + p[1] * p[1]); }
+  function join(points) { return 'M' + points.map(function (q) { return q[0].toFixed(1) + ' ' + q[1].toFixed(1); }).join('L'); }
+  function stroke(points, cls, style) { el('path', { d: join(points), 'class': cls, fill: 'none', style: style || '' }, g); }
+  function word(x, y, text, cls) { el('text', { x: x, y: y, 'class': cls, 'text-anchor': 'middle', style: 'paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round' }, g, text); }
+  function arrow(F, p, color, thick) {
+    var o = F([0, 0]), t = F(p), l = Math.hypot(t[0] - o[0], t[1] - o[1]), a = (t[0] - o[0]) / l, b = (t[1] - o[1]) / l;
+    var h = thick ? 17 : 12, w = thick ? 8 : 4.6, e = [t[0] - h * a, t[1] - h * b], faint = thick ? 0.4 : 1;
+    stroke([o, e], '', 'stroke:var(--' + color + ');stroke-width:' + (thick ? 9 : 2.6) + ';stroke-opacity:' + faint);
+    el('path', { d: join([t, [e[0] - w * b, e[1] + w * a], [e[0] + w * b, e[1] - w * a]]) + 'Z', fill: 'var(--' + color + ')', 'fill-opacity': faint }, g);
+  }
+  function name(F, p, text, color, gap) {
+    var t = F(p), o = F([0, 0]), l = Math.hypot(t[0] - o[0], t[1] - o[1]);
+    word(t[0] + gap * (t[0] - o[0]) / l, t[1] + gap * (t[1] - o[1]) / l + 5, text, 'label ' + color);
+  }
+  function corner(F, p, q) {
+    var a = size(p), b = size(q), k = 0.26, u = [k * p[0] / a, k * p[1] / a], v = [k * q[0] / b, k * q[1] / b];
+    stroke([F(u), F([u[0] + v[0], u[1] + v[1]]), F(v)], 'line curve', 'stroke-width:1.4');
+  }
+  function short(x) { var s = x.toFixed(2); return Math.abs(x - Number(s)) < 1e-9 ? s.replace(/\.?0+$/, '') : '≈' + s; }
+  function draw() {
+    var x = unit(at), y = [-x[1], x[0]], p = image(x), q = image(y), i, ring = [], oval = [], right = STOPS.indexOf(at) >= 0;
+    var cos = (p[0] * q[0] + p[1] * q[1]) / size(p) / size(q), between = Math.acos(cos) * 180 / Math.PI;
+    var angle = right ? '90°' : '≈' + Math.round(between) + '°';
+    g.textContent = '';
+    for (i = 0; i < 120; i++) { ring.push(I(unit(3 * i))); oval.push(O(image(unit(3 * i)))); }
+    ring.push(ring[0]); oval.push(oval[0]);
+    word(58, 16, 'Input', 'label'); word(232, 16, 'Output', 'label');
+    stroke([I([-1.35, 0]), I([1.35, 0])], 'axis'); stroke([I([0, -1.35]), I([0, 1.35])], 'axis');
+    stroke([O([-2.45, 0]), O([2.45, 0])], 'axis'); stroke([O([0, -2.4]), O([0, 2.35])], 'axis');
+    if (right) {
+      stroke([O([-2.3, 2.3]), O([2.1, -2.1])], 'line muted dashed', 'stroke-width:1.4');
+      stroke([O([-1.1, -1.1]), O([0.7, 0.7])], 'line muted dashed', 'stroke-width:1.4');
+    }
+    stroke(ring, 'line curve', 'stroke-width:1.8'); stroke(oval, 'line curve', 'stroke-width:1.8');
+    arrow(I, x, 'warm', false); arrow(I, y, 'accent', false); corner(I, x, y);
+    arrow(O, p, 'warm', true); arrow(O, q, 'accent', true); if (right) corner(O, p, q);
+    name(I, x, 'x', 'warm', 11); name(I, y, 'y', 'accent', 11);
+    name(O, p, 'Ax', 'warm', 15); name(O, q, 'Ay', 'accent', 15);
+    out.textContent = at + '°';
+    slider.value = String(at);
+    slider.setAttribute('aria-valuetext', at + '°, output lengths ' + short(size(p)) + ' and ' + short(size(q)) + ', angle between outputs ' + angle);
+    readout.innerHTML = '<span>Length of Ax <b>' + short(size(p)) + '</b></span><span>Length of Ay <b>' + short(size(q)) + '</b></span><span>Angle <b>' + angle + (right ? ', orthogonal' : '') + '</b></span>';
+    svg.setAttribute('aria-label', 'Orthogonal inputs rotated by ' + at + '°. Output lengths are ' + short(size(p)) + ', ' + short(size(q)) + '. The angle between them is ' + angle + '.');
+    Array.prototype.forEach.call(buttons, function (b) { b.setAttribute('aria-pressed', Number(b.getAttribute('data-angle')) === at ? 'true' : 'false'); });
+  }
+  function put(v) { at = v; draw(); }
+  function stop() { if (wait) clearTimeout(wait); wait = 0; pending = null; }
+  function snap(v) { STOPS.forEach(function (s) { if (Math.abs(v - s) < SNAP) v = s; }); return v; }
+  function crossed(from, to) {
+    var found = STOPS.filter(function (s) { return from !== s && (from - s) * (to - s) <= 0; });
+    return to < from ? found[found.length - 1] : found[0];
+  }
+  function go(v) {
+    var s = crossed(at, v);
+    if (s === undefined) { put(v); return; }
+    put(s); pending = v;
+    wait = setTimeout(function () { var w = pending; wait = 0; pending = null; go(w); }, HOLD);
+  }
+  slider.addEventListener('input', function () {
+    var v = Number(slider.value);
+    if (!drag) { stop(); put(v); return; }
+    v = snap(v);
+    if (wait) { pending = v; slider.value = String(at); return; }
+    go(v);
+  });
+  slider.addEventListener('pointerdown', function () { drag = true; });
+  ['pointerup', 'pointercancel'].forEach(function (name) { slider.addEventListener(name, function () { drag = false; }); });
+  Array.prototype.forEach.call(buttons, function (b) { b.addEventListener('click', function () { stop(); put(Number(b.getAttribute('data-angle'))); }); });
+  draw();
+});
+</script>
 </body>
 </html>
