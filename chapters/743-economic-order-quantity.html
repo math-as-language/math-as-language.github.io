@@ -3,20 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>economic order quantity · 수학이라는 언어</title>
+<title>economic order quantity: 비용이 가장 작은 주문량 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="operations-research">
 <meta name="book:order" content="4005">
-<meta name="book:summary" content="주문할 때마다 고정 비용이 들면 한 번에 얼마나 주문해야 하나?">
+<meta name="book:summary" content="주문할 때마다 주문비가 들고 쌓아 두면 보관비가 들 때, 한 번에 얼마나 주문해야 하나?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+/* 조작 그림: 막대를 움직여도 자리가 바뀌지 않게 칸의 폭과 알림 줄의 높이를 고정한다 */
+#try-table { width: 100%; max-width: 440px; margin: 0 auto; table-layout: fixed; }
+#try-table th, #try-table td { padding-inline: 2px; text-align: center; white-space: nowrap; }
+#fig-try .readout > div { flex-basis: 100%; text-align: center; }
+#try-note { min-height: 3.6em; }
+#try-q-value { display: inline-block; min-width: 2.2em; text-align: right; }
+#table-two table { width: 100%; max-width: 480px; }
+#table-two th, #table-two td { padding-inline: 4px; text-align: center; }
+</style>
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="주문할 때마다 고정 비용이 들면 한 번에 얼마나 주문해야 하나?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="주문할 때마다 주문비가 들고 쌓아 두면 보관비가 들 때, 한 번에 얼마나 주문해야 하나?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/743-economic-order-quantity.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="economic order quantity">
-<meta property="og:description" content="주문할 때마다 고정 비용이 들면 한 번에 얼마나 주문해야 하나?">
+<meta property="og:title" content="economic order quantity: 비용이 가장 작은 주문량">
+<meta property="og:description" content="주문할 때마다 주문비가 들고 쌓아 두면 보관비가 들 때, 한 번에 얼마나 주문해야 하나?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/743-economic-order-quantity.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +43,560 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>economic order quantity</h1>
-  <p class="lead">주문할 때마다 고정 비용이 들면 한 번에 얼마나 주문해야 하나?</p>
+  <h1>economic order quantity: 비용이 가장 작은 주문량</h1>
+  <p class="lead">주문할 때마다 주문비가 들고 쌓아 두면 보관비가 들 때, 한 번에 얼마나 주문해야 하나?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">조금씩 자주 주문할까, 한꺼번에 많이 주문할까</h2>
+
+<p>공장 하나가 원료를 매주 20톤씩 일정한 빠르기로 쓴다. 원료를 한 번 주문할 때마다 양과 상관없이 90만 원이 든다. 이 비용을 주문비라고 하자. 창고에 있는 원료의 양은 재고라고 한다. 원료를 창고에 보관하는 데 드는 비용은 보관비라고 하자. 1톤을 한 주 동안 보관하면 보관비가 1만 원 든다. 이 장의 수는 모두 예로 정한 것이다.</p>
+
+<p>12주 동안 쓸 원료를 두 가지 방법으로 받아 보자. 하나는 한 번에 20톤씩, 다른 하나는 한 번에 120톤씩 받는 것이다. 두 방법 모두 재고가 0이 될 때 원료를 받는다. 배송에 걸리는 시간은 늘 같고 미리 안다. 그래서 그 시간만큼 앞서 주문하면 때를 맞출 수 있다.</p>
+
+<figure id="fig-two-ways">
+  <svg class="plot" viewBox="0 0 340 274" width="422" height="340" role="img" aria-labelledby="fig-two-ways-title">
+  <title id="fig-two-ways-title">12주 동안의 재고. 위는 20톤씩 받는 방법으로, 재고가 20톤에서 0으로 줄어드는 일이 한 주마다 되풀이되고 원료를 12번 받는다. 아래는 120톤씩 받는 방법으로, 재고가 120톤에서 0으로 줄어드는 데 6주가 걸리고 원료를 0주와 6주에 2번 받는다.</title>
+  <text x="46" y="18" class="label" text-anchor="start" style="font-size:14.5px">20톤씩 받는 방법</text>
+  <polygon points="46,70 46,52 69.5,70 69.5,70" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <polygon points="69.5,70 69.5,52 93,70 93,70" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <polygon points="93,70 93,52 116.5,70 116.5,70" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <polygon points="116.5,70 116.5,52 140,70 140,70" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <polygon points="140,70 140,52 163.5,70 163.5,70" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <polygon points="163.5,70 163.5,52 187,70 187,70" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <polygon points="187,70 187,52 210.5,70 210.5,70" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <polygon points="210.5,70 210.5,52 234,70 234,70" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <polygon points="234,70 234,52 257.5,70 257.5,70" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <polygon points="257.5,70 257.5,52 281,70 281,70" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <polygon points="281,70 281,52 304.5,70 304.5,70" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <polygon points="304.5,70 304.5,52 328,70 328,70" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <polyline points="46,70 46,52 69.5,70 69.5,52 93,70 93,52 116.5,70 116.5,52 140,70 140,52 163.5,70 163.5,52 187,70 187,52 210.5,70 210.5,52 234,70 234,52 257.5,70 257.5,52 281,70 281,52 304.5,70 304.5,52 328,70" class="line muted" style="stroke-width:1.8"/>
+  <line x1="46" y1="70" x2="332" y2="70" class="line muted"/>
+  <text x="39" y="74" class="label" text-anchor="end" style="font-size:13px">0</text>
+  <text x="39" y="56" class="label" text-anchor="end" style="font-size:13px">20톤</text>
+  <path d="M46 74 L41.5 82 L50.5 82 Z" class="dot accent" style="stroke:none"/>
+  <path d="M69.5 74 L65 82 L74 82 Z" class="dot accent" style="stroke:none"/>
+  <path d="M93 74 L88.5 82 L97.5 82 Z" class="dot accent" style="stroke:none"/>
+  <path d="M116.5 74 L112 82 L121 82 Z" class="dot accent" style="stroke:none"/>
+  <path d="M140 74 L135.5 82 L144.5 82 Z" class="dot accent" style="stroke:none"/>
+  <path d="M163.5 74 L159 82 L168 82 Z" class="dot accent" style="stroke:none"/>
+  <path d="M187 74 L182.5 82 L191.5 82 Z" class="dot accent" style="stroke:none"/>
+  <path d="M210.5 74 L206 82 L215 82 Z" class="dot accent" style="stroke:none"/>
+  <path d="M234 74 L229.5 82 L238.5 82 Z" class="dot accent" style="stroke:none"/>
+  <path d="M257.5 74 L253 82 L262 82 Z" class="dot accent" style="stroke:none"/>
+  <path d="M281 74 L276.5 82 L285.5 82 Z" class="dot accent" style="stroke:none"/>
+  <path d="M304.5 74 L300 82 L309 82 Z" class="dot accent" style="stroke:none"/>
+  <text x="46" y="112" class="label" text-anchor="start" style="font-size:14.5px">120톤씩 받는 방법</text>
+  <polygon points="46,236 46,128 187,236 187,236" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <polygon points="187,236 187,128 328,236 328,236" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <polyline points="46,236 46,128 187,236 187,128 328,236" class="line muted" style="stroke-width:1.8"/>
+  <line x1="46" y1="236" x2="332" y2="236" class="line muted"/>
+  <text x="39" y="240" class="label" text-anchor="end" style="font-size:13px">0</text>
+  <text x="39" y="133" class="label" text-anchor="end" style="font-size:13px">120톤</text>
+  <path d="M46 240 L41.5 248 L50.5 248 Z" class="dot accent" style="stroke:none"/>
+  <path d="M187 240 L182.5 248 L191.5 248 Z" class="dot accent" style="stroke:none"/>
+  <text x="116.5" y="266" class="label" text-anchor="middle" style="font-size:13px">3주</text>
+  <text x="187" y="266" class="label" text-anchor="middle" style="font-size:13px">6주</text>
+  <text x="257.5" y="266" class="label" text-anchor="middle" style="font-size:13px">9주</text>
+  <text x="324" y="266" class="label" text-anchor="middle" style="font-size:13px">12주</text>
+  </svg>
+  <figcaption><b>12주 동안의 재고.</b> 가로는 시간, 세로는 재고다. 초록색 삼각형은 원료를 받는 때다. 두 그림의 축척은 같다.</figcaption>
+</figure>
+
+<p>20톤씩 받으면 재고는 적지만 12주 동안 12번 주문해야 한다. 120톤씩 받으면 2번만 주문하면 되지만 재고가 많다. 주문비를 줄이려고 한 번에 많이 주문하면 보관비가 늘어난다.</p>
+
+<p class="question">주문할 때마다 주문비가 들고 쌓아 두면 보관비가 들 때, 한 번에 얼마나 주문해야 하나?</p>
+
+<h2 id="per-week">한 주에 드는 비용으로 비교한다</h2>
+
+<p>20톤은 1주 동안 쓰고, 120톤은 6주 동안 쓴다. 기간이 다르므로 한 번 받은 원료를 다 쓸 때까지 드는 비용을 그대로 비교할 수는 없다. 이 비용을 그 기간의 주 수로 나누자. 이 장에서 <b>한 주의 비용</b>은 이렇게 구한 평균이다. 원료를 다 쓰면 같은 양을 다시 받아 같은 일이 되풀이되므로, 한 번 받은 양만 계산하면 된다.</p>
+
+<h3 id="order-cost">주문비를 기간으로 나눈다</h3>
+
+<p>앞으로 비용은 만 원 단위로 쓴다. 주문비는 한 번에 90이다. 20톤은 1주 동안 쓰므로 한 주의 주문비가 $90\div1=90$이고, 120톤은 6주 동안 쓰므로 $90\div6=15$다.</p>
+
+<figure id="fig-spread">
+  <svg class="plot" viewBox="0 0 324 180" width="402" height="223" role="img" aria-labelledby="fig-spread-title">
+  <title id="fig-spread-title">주문비 90을 기간에 나눈 두 직사각형. 20톤을 받으면 폭 1주에 높이 90, 120톤을 받으면 폭 6주에 높이 15다.</title>
+  <rect x="40" y="37" width="24" height="99" class="area fill-accent"/>
+  <rect x="150" y="119.5" width="144" height="16.5" class="area fill-accent"/>
+  <line x1="174" y1="136" x2="174" y2="119.5" class="line muted" style="stroke-width:.7"/>
+  <line x1="198" y1="136" x2="198" y2="119.5" class="line muted" style="stroke-width:.7"/>
+  <line x1="222" y1="136" x2="222" y2="119.5" class="line muted" style="stroke-width:.7"/>
+  <line x1="246" y1="136" x2="246" y2="119.5" class="line muted" style="stroke-width:.7"/>
+  <line x1="270" y1="136" x2="270" y2="119.5" class="line muted" style="stroke-width:.7"/>
+  <line x1="24" y1="136" x2="84" y2="136" class="line muted"/>
+  <line x1="140" y1="136" x2="304" y2="136" class="line muted"/>
+  <text x="52" y="29" class="label" text-anchor="middle" style="font-size:15px">90</text>
+  <text x="222" y="111.5" class="label" text-anchor="middle" style="font-size:15px">15</text>
+  <text x="52" y="155" class="label" text-anchor="middle" style="font-size:13.5px">1주</text>
+  <text x="222" y="155" class="label" text-anchor="middle" style="font-size:13.5px">6주</text>
+  <text x="52" y="174" class="label" text-anchor="middle" style="font-size:13px">20톤을 받을 때</text>
+  <text x="222" y="174" class="label" text-anchor="middle" style="font-size:13px">120톤을 받을 때</text>
+  </svg>
+  <figcaption><b>직사각형의 넓이는 둘 다 90이다.</b> 가로는 받은 원료를 쓰는 기간, 세로는 한 주에 드는 주문비다.</figcaption>
+</figure>
+
+<h3 id="average-stock">평균 재고는 받은 양의 절반이다</h3>
+
+<p>보관비는 재고가 줄어드는 동안에도 계속 든다. 1톤을 한 주 동안 보관하는 비용이 1이므로, 재고가 늘 같다면 보관비는 재고에 기간을 곱한 값이다. 재고의 그래프에서는 가로가 기간이고 세로가 재고인 직사각형의 넓이다.</p>
+
+<p>120톤을 받으면 재고는 6주 동안 120톤에서 0까지 일정하게 줄어든다. 기간을 아주 짧게 나누면 그 짧은 동안에는 재고가 거의 일정하므로, 보관비는 폭이 좁은 직사각형의 넓이와 거의 같다. 더 짧게 나눌수록 이 넓이를 모두 더한 값은 그래프 아래의 넓이에 가까워진다. 그래서 이때도 보관비는 그래프 아래의 넓이다. 그 넓이는 삼각형의 넓이인데, 직사각형으로 바꾸면 평균 재고를 바로 알 수 있다.</p>
+
+<figure id="fig-average">
+  <svg class="plot" viewBox="0 0 340 178" width="422" height="221" role="img" aria-labelledby="fig-average-title">
+  <title id="fig-average-title">밑변이 6주이고 높이가 120톤인 직각삼각형에서 60톤보다 위에 있는 작은 삼각형을 떼어 오른쪽 아래의 빈 곳에 붙이면, 밑변이 6주이고 높이가 60톤인 직사각형이 된다.</title>
+  <polygon points="42,150 42,90 102,90 162,150" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <polygon points="42,90 42,30 102,90" class="area" style="fill:var(--warm);fill-opacity:.45;stroke:none"/>
+  <polyline points="42,150 42,30 162,150" class="line muted" style="stroke-width:1.8"/>
+  <line x1="42" y1="90" x2="102" y2="90" class="line muted dashed"/>
+  <line x1="38" y1="150" x2="166" y2="150" class="line muted"/>
+  <polygon points="212,150 212,90 272,90 332,150" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <polygon points="332,150 332,90 272,90" class="area" style="fill:var(--warm);fill-opacity:.45;stroke:none"/>
+  <polyline points="212,150 212,90 332,90 332,150" class="line muted" style="stroke-width:1.8"/>
+  <line x1="208" y1="150" x2="336" y2="150" class="line muted"/>
+  <text x="36" y="34" class="label" text-anchor="end" style="font-size:13px">120톤</text>
+  <text x="36" y="94" class="label" text-anchor="end" style="font-size:13px">60톤</text>
+  <text x="206" y="94" class="label" text-anchor="end" style="font-size:13px">60톤</text>
+  <text x="102" y="169" class="label" text-anchor="middle" style="font-size:13.5px">6주</text>
+  <text x="272" y="169" class="label" text-anchor="middle" style="font-size:13.5px">6주</text>
+  <text x="82" y="62" class="label" text-anchor="start" style="font-size:13.5px">재고</text>
+  <text x="272" y="78" class="label" text-anchor="middle" style="font-size:13.5px">평균 재고</text>
+  </svg>
+  <figcaption><b>삼각형의 넓이는 높이가 절반인 직사각형의 넓이와 같다.</b> 60톤보다 위에 있는 주황색 삼각형을 오른쪽 아래의 빈 곳으로 옮겼다.</figcaption>
+</figure>
+
+<p>직사각형의 높이는 60톤이다. 즉 6주 동안의 평균 재고는 60톤이고, 보관비는 6주에 $60\times6=360$이다. 받은 양이 달라지면 삼각형의 밑변과 높이가 함께 달라진다. 그래도 직사각형으로 바꾸면 높이는 늘 절반이다. 20톤을 받으면 평균 재고는 10톤이다.</p>
+
+<p>이제 두 방법의 비용을 한 주의 비용으로 바꾸어 비교하자.</p>
+
+<div class="table-wrap" id="table-two">
+<table>
+  <thead><tr><th scope="col"></th><th scope="col">20톤씩</th><th scope="col">120톤씩</th></tr></thead>
+  <tbody>
+    <tr><td>쓰는 기간</td><td>1주</td><td>6주</td></tr>
+    <tr><td>주문비</td><td>90</td><td>90</td></tr>
+    <tr><td>보관비</td><td>10</td><td>360</td></tr>
+    <tr><td>그 기간의 비용</td><td>100</td><td>450</td></tr>
+    <tr><td>한 주의 비용</td><td><b>100</b></td><td><b>75</b></td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>한 번 받은 원료를 다 쓸 때까지 드는 비용은 120톤이 더 크지만, 한 주의 비용은 120톤씩 받는 방법이 25만 원 적다.</p>
+
+<p><a href="685-production-planning-models.html#model">multiperiod planning model</a> 장의 모형처럼 주가 끝날 때 남은 양에만 보관비를 매기는 방법도 있다. 이 장에서는 보관하는 동안 내내 보관비가 든다고 보고 계산했다.</p>
+
+<h3 id="zero-stock">재고가 0이 될 때 받아야 비용이 가장 작다</h3>
+
+<p>재고가 0이 될 때까지 기다리지 않고 20톤이 남았을 때마다 120톤을 받으면 어떨까? 이때도 6주마다 받으므로 한 주의 주문비는 15로 같다. 그러나 재고는 언제나 20톤씩 더 많다.</p>
+
+<figure id="fig-leftover">
+  <svg class="plot" viewBox="0 0 344 206" width="427" height="255" role="img" aria-labelledby="fig-leftover-title">
+  <title id="fig-leftover-title">두 방법 모두 6주마다 120톤을 받는다. 재고가 0이 될 때 받으면 재고는 120톤에서 0까지 줄어든다. 20톤이 남았을 때 받으면 재고는 140톤에서 20톤까지 줄어들고, 아래의 20톤은 12주 내내 남아 있다.</title>
+  <polygon points="40,172 40,58 106,172 106,172" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <polygon points="106,172 106,58 172,172 172,172" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <polyline points="40,172 40,58 106,172 106,58 172,172" class="line muted" style="stroke-width:1.8"/>
+  <line x1="36" y1="172" x2="176" y2="172" class="line muted"/>
+  <polygon points="204,172 204,39 270,153 270,172" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <polygon points="270,172 270,39 336,153 336,172" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <polyline points="204,172 204,39 270,153 270,39 336,153" class="line muted" style="stroke-width:1.8"/>
+  <rect x="204" y="153" width="132" height="19" class="area" style="fill:var(--warm);fill-opacity:.45;stroke:none"/>
+  <line x1="200" y1="172" x2="340" y2="172" class="line muted"/>
+  <text x="106" y="18" class="label" text-anchor="middle" style="font-size:13.5px">0이 될 때 받는다</text>
+  <text x="270" y="18" class="label" text-anchor="middle" style="font-size:13.5px">20톤 남았을 때 받는다</text>
+  <text x="34" y="63" class="label" text-anchor="end" style="font-size:13px">120</text>
+  <text x="198" y="44" class="label" text-anchor="end" style="font-size:13px">140</text>
+  <text x="198" y="157" class="label" text-anchor="end" style="font-size:13px">20</text>
+  <text x="34" y="176" class="label" text-anchor="end" style="font-size:13px">0</text>
+  <path d="M40 176 L35.5 184 L44.5 184 Z" class="dot accent" style="stroke:none"/>
+  <path d="M106 176 L101.5 184 L110.5 184 Z" class="dot accent" style="stroke:none"/>
+  <path d="M204 176 L199.5 184 L208.5 184 Z" class="dot accent" style="stroke:none"/>
+  <path d="M270 176 L265.5 184 L274.5 184 Z" class="dot accent" style="stroke:none"/>
+  <text x="106" y="201" class="label" text-anchor="middle" style="font-size:13px">6주</text>
+  <text x="167" y="201" class="label" text-anchor="middle" style="font-size:13px">12주</text>
+  <text x="270" y="201" class="label" text-anchor="middle" style="font-size:13px">6주</text>
+  <text x="331" y="201" class="label" text-anchor="middle" style="font-size:13px">12주</text>
+  </svg>
+  <figcaption><b>20톤이 늘 남아 있다.</b> 세로는 재고(톤)다. 두 방법 모두 6주마다 120톤을 받는다. 주황색 부분이 쓰지 않고 남겨 두는 20톤이다.</figcaption>
+</figure>
+
+<p>한 주의 보관비가 20 늘어나 비용은 75에서 95가 된다. 남겨 두는 양이 많을수록 비용은 더 커진다. 반대로 재고가 0이 된 뒤에 받으면 그동안 쓸 원료가 없다. 원료를 쓰는 빠르기와 배송에 걸리는 시간을 미리 알면 재고가 0이 되는 때에 맞추어 받을 수 있다. 그러므로 남은 문제는 한 번에 받을 양이다.</p>
+
+<h2 id="model">한 주의 비용을 주문량의 식으로 쓴다</h2>
+
+<p>한 번에 주문하는 양을 $q$톤이라고 하자. $q$는 '큐'라고 읽고, 양을 뜻하는 영어 quantity의 첫 글자다. 앞에서 20톤과 120톤으로 한 계산을 $q$로 다시 한다.</p>
+
+<ul>
+  <li>한 주에 20톤씩 쓰므로 $q$톤은 $\frac q{20}$주 동안 쓴다. 이 기간은 2.5주처럼 정수가 아니어도 된다.</li>
+  <li>한 주의 주문비는 90을 이 기간으로 나눈 $90\div\frac q{20}$이다.</li>
+  <li>평균 재고는 받은 양의 절반인 $\frac q2$톤이므로, 한 주의 보관비는 $1\times\frac q2$다.</li>
+</ul>
+
+<p>한 주의 비용을 $c(q)$로 쓰고 '씨 큐'라고 읽는다. $c$는 비용을 뜻하는 영어 cost의 첫 글자다. 두 비용을 더하면 다음과 같다.</p>
+
+$$\begin{aligned}
+c(q)&=90\div\frac q{20}+1\times\frac q2\\[8pt]
+&=\frac{1800}q+\frac q2
+\end{aligned}$$
+
+<p>$q=120$을 대입하면 $15+60=75$로, 앞에서 구한 값과 같다. 이제 문제를 <a href="684-optimization-modeling.html#def-model">mathematical programming model</a>로 적을 수 있다.</p>
+
+$$\begin{aligned}
+\text{minimize}\quad&c(q)=\frac{1800}q+\frac q2\\[8pt]
+\text{subject to}\quad&q\gt0
+\end{aligned}$$
+
+<p>decision variable은 $q$ 하나이고, constraint는 양이 0보다 크다는 것뿐이다.</p>
+
+<p>원료의 값은 식에 넣지 않았다. 한 번에 $q$톤을 사서 $\frac q{20}$주 동안 쓰므로, 산 양을 기간으로 나누면 $q$가 얼마이든 한 주에 20톤이다. 1톤의 값이 늘 같으면 한 주 평균 원료값도 늘 같다. $c(q)$에 같은 수를 더해도 비용이 가장 작은 주문량은 바뀌지 않는다.</p>
+
+<h3 id="assumptions">이 식에 쓴 가정</h3>
+
+<p>식을 세우면서 여섯 가지를 가정했다. 표의 오른쪽에는 그 가정을 쓴 곳을 적었다.</p>
+
+<div class="table-wrap" id="table-assumptions">
+<table class="explain">
+  <thead><tr><th scope="col">가정</th><th scope="col">쓴 곳</th></tr></thead>
+  <tbody>
+    <tr><td>원료를 일정한 빠르기로 계속 쓴다.</td><td>재고의 그래프가 직선이고, 같은 모양이 되풀이된다.</td></tr>
+    <tr><td>원료가 떨어지는 때가 없게 한다.</td><td>원료가 없어서 생기는 손해를 식에 넣지 않았다.</td></tr>
+    <tr><td>배송에 걸리는 시간은 늘 같고, 주문한 양은 한꺼번에 온다.</td><td>재고가 0이 될 때 바로 $q$톤이 된다.</td></tr>
+    <tr><td>주문비와 1톤의 값은 주문량과 상관없이 같다.</td><td>주문비를 $q$와 상관없는 수로 썼고, 원료의 값을 식에서 뺐다.</td></tr>
+    <tr><td>보관비는 재고와 보관하는 시간에 각각 비례한다.</td><td>평균 재고에 1톤을 한 주 동안 보관하는 비용을 곱했다.</td></tr>
+    <tr><td>매번 같은 양을 주문하고, 그 양은 0보다 큰 어떤 실수여도 된다.</td><td>변수가 $q$ 하나이고, 조건이 $q\gt0$뿐이다.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="cheapest">비용이 가장 작은 주문량을 찾는다</h2>
+
+<p>지금까지 구한 값은 $c(20)=100$과 $c(120)=75$다. 20톤일 때보다 120톤일 때 비용이 작다. 그러면 비용이 가장 작은 주문량은 20톤과 120톤 가운데 어느 쪽에 더 가까울까? 짐작한 뒤 <a href="#fig-try">아래 그림</a>에서 주문량을 바꾸어 보자.</p>
+
+<figure class="interactive" id="fig-try">
+  <div class="plot-host" id="try-stock"></div>
+  <div class="plot-host" id="try-cost"></div>
+  <div class="readout" aria-live="polite"><div id="try-note">120톤을 6주 동안 쓴다.<br>표는 이 6주의 비용을 한 주 평균으로 나타낸 것이다.</div></div>
+  <table id="try-table" aria-label="한 주의 비용(만 원)">
+    <thead><tr><th scope="col">주문비</th><th scope="col">보관비</th><th scope="col">합</th></tr></thead>
+    <tbody><tr><td id="try-order">15</td><td id="try-hold">60</td><td><b id="try-sum">75</b></td></tr></tbody>
+  </table>
+  <div class="controls">
+    <div class="control"><label for="try-q">주문량 $q$ = <b id="try-q-value">120</b>톤</label><input type="range" id="try-q" min="20" max="200" step="10" value="120" aria-valuetext="120톤"></div>
+  </div>
+  <figcaption><b>위는 12주 동안의 재고, 아래는 한 주의 비용이다.</b> 위의 주황색 부분은 한 번 받은 원료를 다 쓸 때까지이고, 아래의 점은 그 기간의 비용을 한 주 평균으로 나타낸 것이다. 살펴본 주문량의 점은 흐리게 남는다.</figcaption>
+</figure>
+
+<p>10톤 간격으로 살펴보면 60톤에서 비용이 60으로 가장 작다. 60톤은 120톤보다 20톤에 더 가깝다. 주문량이 적을 때는 조금만 늘려도 주문비가 크게 줄어들기 때문이다. 20톤을 40톤으로 늘리면 한 주의 주문비는 45 줄어들고 보관비는 10 늘어난다. 120톤에서는 반대로 주문량을 줄여야 비용이 작아진다. 100톤으로 줄이면 한 주의 주문비는 3 늘어나고 보관비는 10 줄어든다.</p>
+
+<p>주문량을 100톤으로 하면 그림에서 12주가 지났을 때 60톤이 남는다. $c(100)=18+50=68$은 12주가 아니라 100톤을 다 쓰는 5주의 비용을 평균한 값이다.</p>
+
+<h3 id="derivative">모든 주문량을 살피려면 미분한다</h3>
+
+<p>그림에서 살펴보지 않은 58톤이나 61.5톤의 비용이 60톤의 비용보다 작을 수도 있을까? 이런 양은 끝없이 많으므로 하나씩 계산할 수 없다. 그 대신 $c(q)$가 어디에서 감소하고 어디에서 증가하는지 도함수로 알아보자. <a href="053-derivative-rules.html#quotient-rule">$\frac1q$의 도함수</a>는 $-\frac1{q^2}$이다.</p>
+
+$$c'(q)=-\frac{1800}{q^2}+\frac12$$
+
+<p>$c'(q)=0$이면 $\frac{1800}{q^2}=\frac12$이고 $q^2=3600$이다. $q\gt0$이므로 $q=60$이다. $q$가 60보다 작으면 $\frac{1800}{q^2}$이 $\frac12$보다 커서 $c'(q)\lt0$이다. $q$가 60보다 크면 $\frac{1800}{q^2}$이 $\frac12$보다 작아서 $c'(q)\gt0$이다.</p>
+
+<figure id="fig-sign">
+  <svg class="plot" viewBox="0 0 340 160" width="422" height="198" role="img" aria-labelledby="fig-sign-title">
+  <title id="fig-sign-title">q가 0보다 크고 60보다 작으면 도함수가 음수여서 c(q)는 감소한다. q가 60보다 크면 도함수가 양수여서 c(q)는 증가한다. 60에서 도함수는 0이고 c(60)은 60이다.</title>
+  <line x1="100" y1="40" x2="326" y2="40" class="line muted"/>
+  <circle cx="100" cy="40" r="4.5" class="dot hollow"/>
+  <circle cx="200" cy="40" r="4.5" class="dot warm"/>
+  <text x="16" y="45" class="label" text-anchor="start" style="font-size:14.5px"><tspan style="font-style:italic">q</tspan> (톤)</text>
+  <text x="100" y="25" class="label" text-anchor="middle" style="font-size:13.5px">0</text>
+  <text x="200" y="25" class="label" text-anchor="middle" style="font-size:13.5px">60</text>
+  <text x="16" y="84" class="label" text-anchor="start" style="font-size:14.5px"><tspan style="font-style:italic">c</tspan>′(<tspan style="font-style:italic">q</tspan>)</text>
+  <text x="150" y="85" class="label" text-anchor="middle" style="font-size:18px">−</text>
+  <text x="200" y="84" class="label" text-anchor="middle" style="font-size:15px">0</text>
+  <text x="264" y="85" class="label" text-anchor="middle" style="font-size:18px">+</text>
+  <text x="16" y="132" class="label" text-anchor="start" style="font-size:14.5px"><tspan style="font-style:italic">c</tspan>(<tspan style="font-style:italic">q</tspan>)</text>
+  <line x1="112" y1="112" x2="182" y2="138" class="line muted" style="stroke-width:2"/>
+  <polyline points="175.77,131.51 182,138 173.04,138.85" class="line muted" style="stroke-width:2"/>
+  <line x1="218" y1="138" x2="300" y2="112" class="line muted" style="stroke-width:2"/>
+  <polyline points="291.09,110.72 300,112 293.46,118.18" class="line muted" style="stroke-width:2"/>
+  <text x="200" y="146" class="label warm" text-anchor="middle" style="font-size:15px">60</text>
+  <text x="136" y="150" class="label" text-anchor="middle" style="font-size:13px">감소</text>
+  <text x="278" y="146" class="label" text-anchor="middle" style="font-size:13px">증가</text>
+  <line x1="200" y1="52" x2="200" y2="66" class="line muted dashed" style="stroke-width:1"/>
+  <line x1="200" y1="96" x2="200" y2="128" class="line muted dashed" style="stroke-width:1"/>
+  </svg>
+  <figcaption><b>$c'(q)$의 부호와 $c(q)$의 증감.</b> $q\gt0$이므로 0은 범위에 들어 있지 않다. 그래서 빈 점으로 그렸다.</figcaption>
+</figure>
+
+<p>$c(q)$는 $q\gt0$에서 연속이다. 그러므로 <a href="052-extrema.html#formula-monotone">도함수의 부호와 증가·감소</a>의 공식에 따라 $0\lt q\le60$에서 감소하고 $q\ge60$에서 증가한다. $q$가 60보다 작든 크든 $c(q)$는 $c(60)=30+30=60$보다 크다. 비용이 가장 작은 주문량은 60톤 하나뿐이고, 60톤은 3주 동안 쓴다.</p>
+
+<h3 id="two-costs">60톤에서는 주문비와 보관비가 같다</h3>
+
+<p>60톤일 때 한 주의 주문비와 보관비는 모두 30이다. 우연이 아니다. $c'(q)=0$에서 얻은 $\frac{1800}{q^2}=\frac12$의 양변에 $q$를 곱하면 다음과 같다.</p>
+
+$$\frac{1800}q=\frac q2$$
+
+<p>좌변은 한 주의 주문비, 우변은 한 주의 보관비다.</p>
+
+<figure id="fig-curves">
+  <div class="plot-host" id="curves-plot"></div>
+  <figcaption><b>합이 가장 작은 주문량에서 주문비와 보관비의 그래프가 만난다.</b> 세로는 한 주의 비용(만 원)이다. 주문비는 주문량이 늘수록 줄어들고, 보관비는 주문량에 비례한다.</figcaption>
+</figure>
+
+<p>비용이 가장 작을 때 두 비용이 언제나 같은 것은 아니다. 창고 임대료가 주문량과 상관없이 한 주에 10씩 더 든다고 하자. 그래도 도함수는 그대로이므로 비용이 가장 작은 주문량은 여전히 60톤이다. 이때 주문하는 데는 한 주에 30이 들고, 보관하는 데는 임대료까지 40이 든다.</p>
+
+<p><a href="#table-assumptions">표의 가정</a>을 모두 만족하는 이 모형에서, 비용이 가장 작은 주문량에는 이름이 있다.</p>
+
+<div class="box definition" id="def-eoq">
+  <p class="box-label">정의 · economic order quantity</p>
+  <p>이 모형에서 한 주의 주문비와 보관비의 합 $c(q)$가 가장 작은 주문량을 <b>economic order quantity</b>라고 한다. 줄여서 EOQ라고도 쓴다.</p>
+</div>
+
+<p>이 공장의 economic order quantity는 60톤이다.</p>
+
+<h2 id="letters">수가 달라도 쓸 수 있는 식을 구한다</h2>
+
+<p>쓰는 양이나 비용이 달라질 때마다 처음부터 계산하지 않으려면 20, 90, 1을 문자로 바꾸면 된다.</p>
+
+<ul>
+  <li>한 주에 쓰는 양을 수요라 하고 $d$톤으로 쓴다. 수요를 뜻하는 영어 demand의 첫 글자다. 이 공장에서는 $d=20$이다.</li>
+  <li>한 번의 주문비를 $f$로 쓴다. 주문량과 상관없이 정해진 비용이어서, 정해졌다는 뜻의 영어 fixed의 첫 글자를 쓴다. 이 공장에서는 $f=90$이다.</li>
+  <li>1톤을 한 주 동안 보관하는 비용을 $h$로 쓴다. 보관한다는 뜻의 영어 hold의 첫 글자다. 이 공장에서는 $h=1$이다.</li>
+</ul>
+
+<p>이 장에서 $f$는 함수의 이름이 아니고 $h$는 0에 가까워지는 수가 아니다. $d$, $f$, $h$는 모두 정해진 양수다. $q$톤은 $\frac qd$주 동안 쓰므로 한 주의 비용은 다음과 같다.</p>
+
+$$\begin{aligned}
+c(q)&=f\div\frac qd+h\times\frac q2\\[8pt]
+&=\frac{fd}q+\frac{hq}2
+\end{aligned}$$
+
+<p>앞에서처럼 미분하고, 부호를 알아보기 쉽게 통분한다.</p>
+
+$$c'(q)=-\frac{fd}{q^2}+\frac h2=\frac{hq^2-2fd}{2q^2}$$
+
+<p>분모는 양수이므로 부호는 분자로 정해진다. 분자는 $q^2=\frac{2fd}h$일 때 0이고, $q^2$이 이보다 작으면 음수, 크면 양수다. 그러므로 $c(q)$는 $q=\sqrt{\frac{2fd}h}$까지 감소하고 그 뒤로 증가한다. 이 값이 economic order quantity다. $q^*$로 쓰고 '큐 스타'라고 읽는다. 별표는 여러 $q$ 가운데 비용이 가장 작은 값이라는 표시다.</p>
+
+$$q^*=\sqrt{\frac{2fd}h}$$
+
+<p>이 공장의 수를 대입하면 $\sqrt{2\cdot90\cdot20\div1}=\sqrt{3600}=60$으로, 앞의 답과 같다.</p>
+
+<h3 id="double-demand">수요가 두 배가 되면</h3>
+
+<p>공장이 원료를 매주 40톤씩 쓰게 되었다고 하자. 한 번의 주문비 90과 1톤을 한 주 동안 보관하는 비용 1은 그대로다. 주문량도 60톤에서 120톤으로 두 배로 늘려야 할까? $d=40$이면 $fd=3600$이므로 두 주문량의 비용은 다음과 같다.</p>
+
+$$\begin{aligned}
+c(60)&=\frac{3600}{60}+\frac{60}2=60+30=90\\[8pt]
+c(120)&=\frac{3600}{120}+\frac{120}2=30+60=90
+\end{aligned}$$
+
+<p>60톤씩 주문하면 두 배로 자주 주문하므로 한 주의 주문비만 두 배가 된다. 120톤씩 주문하면 주문하는 횟수는 전과 같고 한 주의 보관비만 두 배가 된다. 전에는 두 비용이 30으로 같았으므로, 어느 쪽이든 비용은 90이다. 비용이 가장 작은 주문량은 그 사이에 있다. $q^*=\sqrt{2\cdot90\cdot40}=60\sqrt2$로 약 84.9톤이고, 이때 비용도 약 84.9다.</p>
+
+<figure id="fig-double">
+  <div class="plot-host" id="double-plot"></div>
+  <figcaption><b>수요가 한 주에 20톤일 때와 40톤일 때의 비용.</b> 세로는 한 주의 비용(만 원)이다. 주황색 점은 비용이 가장 작은 곳이다.</figcaption>
+</figure>
+
+<p>$d$가 근호 안에 있으므로 수요가 2배가 되면 $q^*$는 $\sqrt2$배, 즉 약 1.4배가 된다.</p>
+
+<p>가장 작은 비용은 주문량이 60톤일 때 60이었고, 수요가 두 배가 된 뒤에는 약 84.9톤일 때 약 84.9다. 두 번 모두 주문량과 비용의 수가 같은 것은 $h=1$이기 때문이다. $q^*$에서는 $\frac{fd}{q^2}=\frac h2$이고, 앞에서처럼 양변에 $q$를 곱하면 한 주의 주문비와 보관비가 같다. 그래서 한 주의 비용은 한 주의 보관비 $\frac{hq^*}2$의 두 배인 $hq^*$다.</p>
+
+<div class="box theorem" id="formula-eoq">
+  <p class="box-label">공식 · economic order quantity</p>
+  <p>수요는 한 주에 $d$톤으로 일정하고, 한 번의 주문비는 $f$, 1톤을 한 주 동안 보관하는 비용은 $h$다. $d$, $f$, $h$는 양수이고, <a href="#table-assumptions">가정</a>을 모두 만족한다.</p>
+  <ul>
+    <li>$c(q)=\dfrac{fd}q+\dfrac{hq}2$ $(q\gt0)$<br>한 주의 비용은 한 주의 주문비와 보관비의 합이다.</li>
+    <li>$q^*=\sqrt{\dfrac{2fd}h}$<br>한 주의 비용이 가장 작은 주문량은 $q^*$ 하나뿐이다.</li>
+    <li>$c(q^*)=hq^*$<br>$q^*$톤씩 주문하면 한 주의 주문비와 보관비가 같고, 그 합은 $hq^*$다.</li>
+  </ul>
+</div>
+
+<h2 id="answer">처음 질문에 답한다</h2>
+
+<p>수요가 한 주에 20톤인 처음의 공장으로 돌아가, 처음의 두 방법과 60톤씩 주문하는 방법을 비교하자.</p>
+
+<figure id="fig-answer">
+  <svg class="plot" viewBox="0 0 350 200" width="434" height="248" role="img" aria-labelledby="fig-answer-title">
+  <title id="fig-answer-title">한 주의 비용을 쌓은 막대. 20톤은 주문비 90과 보관비 10으로 100, 60톤은 30과 30으로 60, 120톤은 15와 60으로 75다.</title>
+  <rect x="14" y="50" width="42" height="108" class="area fill-accent"/>
+  <rect x="14" y="38" width="42" height="12" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <text x="35" y="30" class="label" text-anchor="middle" style="font-size:16px">100</text>
+  <text x="62" y="109" class="label accent" text-anchor="start" style="font-size:13px">주문비 90</text>
+  <text x="62" y="45" class="label" text-anchor="start" style="font-size:13px">보관비 10</text>
+  <text x="35" y="177" class="label" text-anchor="middle" style="font-size:14.5px">20톤</text>
+  <text x="35" y="195" class="label" text-anchor="middle" style="font-size:13px">1주마다</text>
+  <rect x="126" y="122" width="42" height="36" class="area fill-accent"/>
+  <rect x="126" y="86" width="42" height="36" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <text x="147" y="78" class="label warm" text-anchor="middle" style="font-size:16px">60</text>
+  <text x="174" y="145" class="label accent" text-anchor="start" style="font-size:13px">주문비 30</text>
+  <text x="174" y="109" class="label" text-anchor="start" style="font-size:13px">보관비 30</text>
+  <text x="147" y="177" class="label" text-anchor="middle" style="font-size:14.5px">60톤</text>
+  <text x="147" y="195" class="label" text-anchor="middle" style="font-size:13px">3주마다</text>
+  <rect x="238" y="140" width="42" height="18" class="area fill-accent"/>
+  <rect x="238" y="68" width="42" height="72" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <text x="259" y="60" class="label" text-anchor="middle" style="font-size:16px">75</text>
+  <text x="286" y="154" class="label accent" text-anchor="start" style="font-size:13px">주문비 15</text>
+  <text x="286" y="109" class="label" text-anchor="start" style="font-size:13px">보관비 60</text>
+  <text x="259" y="177" class="label" text-anchor="middle" style="font-size:14.5px">120톤</text>
+  <text x="259" y="195" class="label" text-anchor="middle" style="font-size:13px">6주마다</text>
+  <line x1="4" y1="158" x2="346" y2="158" class="line muted"/>
+  </svg>
+  <figcaption><b>한 주의 비용을 주문비와 보관비로 나누었다.</b> 막대 위의 수가 두 비용의 합이다.</figcaption>
+</figure>
+
+<p>20톤씩 주문하면 한 주의 비용이 거의 모두 주문비이고, 120톤씩 주문하면 대부분이 보관비다. 60톤씩 주문하면 한 주의 비용이 60만 원으로, 두 방법보다 각각 40만 원과 15만 원 적다.</p>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">질문의 답</p>
+  <p>주문비와 보관비의 합을 한 주 평균으로 나타냈을 때, 그 값이 가장 작은 양을 주문한다. 이 장의 모형에서는 한 주의 주문비와 보관비가 같아지는 양이다. 원료를 한 주에 20톤씩 쓰는 처음의 공장은 60톤씩 3주마다 주문하면 된다.</p>
+</div>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="box-uses">
+  <p class="box-label">한 번에 얼마나 만들까</p>
+  <p>제약 공장에서는 만드는 약을 바꿀 때마다 큰 통을 씻고 설비를 다시 준비한다. 한 번에 많이 만들면 준비하는 횟수는 줄어들지만 재고가 늘어난다. 그래서 한 번에 만들 양을 정할 때도 준비하는 비용과 보관비를 함께 계산한다. 약이 여러 가지이고 설비를 쓸 수 있는 시간에 한도가 있으면, 변수와 constraint가 더 많은 모형이 필요하다.</p>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<ul>
+  <li>수요가 얼마일지 미리 알 수 없으면 재고가 0이 되는 때에 맞추어 받을 수 없다. 많이 준비하면 남고 적게 준비하면 모자란다. 이때는 얼마나 준비해야 할까? 한 번만 주문하는 경우를 <a href="744-newsvendor-problem.html">newsvendor problem</a> 장에서 다룬다.</li>
+  <li>이 장의 답은 표에 적은 가정이 맞을 때의 답이다. 가정이 실제 공장에 맞는지는 어떻게 확인할까? <a href="755-model-validation.html">model validation</a> 장에서 다룬다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li>주문량이 다르면 쓰는 기간도 다르다. 그래서 받은 원료를 다 쓸 때까지의 비용을 그 기간으로 나눈 <a href="#per-week">한 주의 비용</a>으로 비교한다.</li>
+    <li>재고가 일정한 빠르기로 줄어 0이 될 때 다시 받으면 <a href="#average-stock">평균 재고는 주문량의 절반</a>이다.</li>
+    <li>수요가 일정할 때 <a href="#def-eoq">economic order quantity</a>는 $\sqrt{\frac{2fd}h}$다. $d$는 한 주의 수요, $f$는 한 번의 주문비, $h$는 1톤을 한 주 동안 보관하는 비용이다.</li>
+    <li>수요만 두 배가 되면 비용이 가장 작은 주문량은 <a href="#double-demand">$\sqrt2$배</a>가 된다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-warehouse">
+  <p class="box-label">질문 1</p>
+  <p>본문의 공장에서 창고에 원료를 45톤까지만 둘 수 있다고 하자. 한 번에 얼마나 주문해야 비용이 가장 작을까? 그때 한 주의 비용은 얼마인가?</p>
+  <details><summary>답 보기</summary>
+    <p>45톤씩 주문한다. 재고는 원료를 받은 직후에 $q$톤으로 가장 많으므로, constraint $q\le45$를 더해야 한다. 60톤은 이 조건을 만족하지 않는다. $c(q)$는 $0\lt q\le60$에서 감소하므로 $0\lt q\le45$에서는 $q=45$일 때 가장 작다. 한 주의 비용은 $\frac{1800}{45}+\frac{45}2=40+22.5=62.5$다.</p>
+    <p>45톤은 창고의 한도가 더해진 다른 문제의 optimal solution이다. 이 공장의 economic order quantity는 여전히 60톤이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-order-cost">
+  <p class="box-label">질문 2</p>
+  <p>본문의 공장에서 한 번의 주문비가 90에서 40으로 줄었다. 수요는 그대로이고, 1톤을 한 주 동안 보관하는 비용도 그대로다. 이제 한 번에 얼마나 주문해야 할까? 전처럼 60톤씩 주문하면 한 주에 비용이 얼마나 더 들까?</p>
+  <details><summary>답 보기</summary>
+    <p>$q^*=\sqrt{2\cdot40\cdot20\div1}=\sqrt{1600}=40$이므로 40톤씩 주문한다. 한 주의 비용은 $hq^*=40$이다.</p>
+    <p>60톤씩 주문하면 $\frac{40\cdot20}{60}+\frac{60}2=\frac{40}3+30$으로 약 43.3이다. 한 주에 $\frac{10}3$, 약 3만 3천 원이 더 든다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-alternate">
+  <p class="box-label">질문 3</p>
+  <p>본문의 공장에서 40톤과 80톤을 번갈아 주문하면 한 번에 평균 60톤을 주문하게 된다. 한 주의 비용도 60일까? 이번에도 재고가 0이 될 때마다 받는다.</p>
+  <details><summary>답 보기</summary>
+    <p>60보다 크다. 40톤은 2주 동안 쓰고 평균 재고가 20톤이므로 비용은 $90+20\cdot2=130$이다. 80톤은 4주 동안 쓰고 평균 재고가 40톤이므로 비용은 $90+40\cdot4=250$이다. 6주에 380이 들어 한 주의 비용은 $\frac{380}6$, 약 63.3이다.</p>
+    <p>주문량을 어떻게 바꾸어 가며 주문해도, 받은 원료를 모두 쓸 때까지 계산하면 한 주의 비용은 60보다 작을 수 없다. 한 번에 $q$톤을 받아 다 쓰는 $\frac q{20}$주 동안의 비용은 $\frac q{20}c(q)$다. $c(q)\ge60$이므로 이 비용은 주 수에 60을 곱한 값 이상이다. 여러 번의 비용을 모두 더해도 전체 주 수에 60을 곱한 값 이상이고, 이것을 전체 주 수로 나누면 60 이상이다.</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  function cost(q) { return 1800 / q + q / 2; }
+  function week(t) { return t + '주'; }
+  /* 정확히 떨어지지 않는 값은 소수 첫째 자리까지 쓰고 '약'을 붙인다 */
+  function about(v) {
+    var one = Math.round(v * 10) / 10;
+    return (Math.abs(v - one) < 1e-9 ? '' : '약 ') + one;
+  }
+
+  /* 조작 그림 */
+  var input = document.getElementById('try-q');
+  var seen = { 20: true, 120: true };
+  var stock = Plot.create(document.getElementById('try-stock'), {
+    x: [0, 12], y: [0, 250], aspect: 0.46, maxWidth: 440,
+    xTicks: [0, 3, 6, 9, 12], xFormat: week, yTicks: [0, 100, 200],
+    yLabel: '재고 (톤)', label: '12주 동안의 재고. 주문량에 따라 톱니의 높이와 폭이 달라진다.', pad: { l: 40, r: 20, t: 8, b: 26 }
+  }, function (fig) {
+    var q = Number(input.value), n = q / 20;
+    for (var t = 0; t < 12; t += n) {
+      var shape = fig.curve(function () { return 0; }, { from: 0, to: 1 });
+      shape.setAttribute('d', 'M' + fig.sx(t) + ' ' + fig.sy(0) + 'L' + fig.sx(t) + ' ' + fig.sy(q) + 'L' + fig.sx(t + n) + ' ' + fig.sy(0) + 'Z');
+      shape.setAttribute('class', 'area');
+      shape.setAttribute('style', (t === 0 ? 'fill:var(--warm);fill-opacity:.45' : 'fill:var(--muted);fill-opacity:.25') + ';stroke:var(--muted);stroke-width:1.4');
+    }
+  });
+  var trail = Plot.create(document.getElementById('try-cost'), {
+    x: [0, 210], y: [0, 145], aspect: 0.55, maxWidth: 440,
+    xTicks: [0, 40, 80, 120, 160, 200], yTicks: [0, 30, 60, 90, 120],
+    xLabel: '주문량 (톤)', yLabel: '한 주의 비용 (만 원)', label: '살펴본 주문량마다 한 주의 비용을 찍은 점. 값은 그림 아래의 표에 있다.', pad: { l: 40, r: 20, t: 8, b: 42 }
+  }, function (fig) {
+    var q = Number(input.value);
+    Object.keys(seen).forEach(function (k) {
+      if (Number(k) !== q) fig.point([Number(k), cost(k)], { cls: 'warm', r: 4 }).setAttribute('style', 'fill-opacity:.4');
+    });
+    fig.line([q, 0], [q, cost(q)], { cls: 'muted dashed' });
+    fig.point([q, cost(q)], { cls: 'warm', r: 6 });
+  });
+  input.addEventListener('input', function () {
+    var q = Number(input.value), n = q / 20;
+    seen[q] = true;
+    document.getElementById('try-q-value').textContent = q;
+    input.setAttribute('aria-valuetext', q + '톤');
+    document.getElementById('try-note').innerHTML = q + '톤을 ' + n + '주 동안 쓴다.<br>표는 이 ' + n + '주의 비용을 한 주 평균으로 나타낸 것이다.';
+    document.getElementById('try-order').textContent = about(1800 / q);
+    document.getElementById('try-hold').textContent = about(q / 2);
+    document.getElementById('try-sum').textContent = about(cost(q));
+    stock.redraw();
+    trail.redraw();
+  });
+
+  /* 주문비, 보관비, 합 */
+  Plot.create(document.getElementById('curves-plot'), {
+    x: [0, 200], y: [0, 125], aspect: 0.72, maxWidth: 460,
+    xTicks: [0, 60, 120, 180], yTicks: [0, 30, 60, 90, 120],
+    xLabel: '주문량 (톤)', label: '주문비는 1800을 주문량으로 나눈 곡선, 보관비는 주문량의 절반인 직선이다. 두 그래프는 60톤, 30에서 만나고, 합은 60톤에서 60으로 가장 작다.', pad: { l: 40, r: 16, t: 14, b: 42 }
+  }, function (fig) {
+    fig.line([60, 0], [60, 60], { cls: 'muted dashed' });
+    fig.curve(function (q) { return 1800 / q; }, { from: 12, cls: 'accent' });
+    fig.curve(function (q) { return q / 2; }, { from: 0, cls: 'muted' }).setAttribute('style', 'stroke-width:2.2');
+    fig.curve(cost, { from: 12, cls: 'warm' });
+    fig.point([60, 30], { cls: 'curve', r: 4 });
+    fig.point([60, 60], { cls: 'warm', r: 5.5 });
+    fig.text([60, 60], '합이 가장 작다', { anchor: 'middle', dx: 14, dy: -14, cls: 'warm' });
+    fig.text([165, cost(165)], '합', { anchor: 'end', dx: -6, dy: -8, cls: 'warm' });
+    fig.text([165, 82], '보관비', { dx: 4, dy: 24 });
+    fig.text([165, 11], '주문비', { dx: 0, dy: -8, cls: 'accent' });
+  });
+
+  /* 수요가 20톤일 때와 40톤일 때 */
+  Plot.create(document.getElementById('double-plot'), {
+    x: [0, 200], y: [0, 155], aspect: 0.72, maxWidth: 460,
+    xTicks: [0, 60, 120, 180], yTicks: [0, 30, 60, 90, 120, 150],
+    xLabel: '주문량 (톤)', label: '수요가 20톤이면 60톤에서 비용이 60으로 가장 작다. 수요가 40톤이면 60톤과 120톤의 비용이 90으로 같고, 그 사이의 약 84.9톤에서 비용이 약 84.9로 가장 작다.', pad: { l: 40, r: 16, t: 14, b: 42 }
+  }, function (fig) {
+    var best = 60 * Math.SQRT2;
+    function twice(q) { return 3600 / q + q / 2; }
+    fig.curve(cost, { from: 11, cls: 'muted' }).setAttribute('style', 'stroke-width:2.2');
+    fig.curve(twice, { from: 22, cls: 'curve' });
+    fig.line([60, 90], [120, 90], { cls: 'muted dashed' });
+    fig.point([60, 60], { cls: 'warm', r: 5.5 });
+    fig.point([60, 90], { cls: 'curve', r: 4.5 });
+    fig.point([120, 90], { cls: 'curve', r: 4.5 });
+    fig.point([best, twice(best)], { cls: 'warm', r: 5.5 });
+    fig.text([90, 90], '둘 다 90', { anchor: 'middle', dy: -10 });
+    fig.text([170, twice(170)], '수요 40톤', { anchor: 'middle', dy: -14 });
+    fig.text([165, cost(165)], '수요 20톤', { anchor: 'middle', dx: 4, dy: 28 });
+  });
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
