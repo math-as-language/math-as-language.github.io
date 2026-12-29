@@ -3,20 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>piecewise linear objective · 수학이라는 언어</title>
+<title>piecewise linear objective: 가장 큰 값을 일차식으로 적기 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="optimization">
 <meta name="book:order" content="3725">
-<meta name="book:summary" content="가장 큰 값, 절댓값, 양에 따라 꺾이는 비용처럼 일차식이 아닌 목적도 linear programming으로 적을 수 있나?">
+<meta name="book:summary" content="가장 큰 값, 꺾이는 비용, 절댓값이 들어 있는 목적도 linear programming으로 적을 수 있나?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+/* 조작 그림: 막대를 움직여도 자리가 바뀌지 않게 칸의 폭과 알림 줄의 높이를 고정한다 */
+#warehouse-table { width: 100%; max-width: 440px; margin: 0 auto; table-layout: fixed; }
+#warehouse-table th, #warehouse-table td { padding: .3em 2px; text-align: center; white-space: nowrap; }
+#fig-warehouse .readout > div { flex-basis: 100%; text-align: center; min-height: 1.8em; }
+#warehouse-z-value { display: inline-block; min-width: 1.9em; text-align: right; }
+#table-changes table { width: 100%; max-width: 560px; }
+#table-changes th, #table-changes td, #table-three th, #table-three td, #table-answer th, #table-answer td { padding-inline: 5px; }
+@media (max-width: 350px) { #table-answer th, #table-answer td, #table-discount th, #table-discount td { padding-inline: 2px; } }
+#table-moves table { width: 100%; max-width: 480px; }
+#table-moves th, #table-moves td { padding-inline: 4px; text-align: center; }
+#table-discount td:last-child { white-space: nowrap; }
+#table-discount th:first-child, #table-discount td:first-child { padding-right: 14px; }
+#table-symbols th, #table-symbols td { padding-inline: 6px; }
+</style>
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="가장 큰 값, 절댓값, 양에 따라 꺾이는 비용처럼 일차식이 아닌 목적도 linear programming으로 적을 수 있나?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="가장 큰 값, 꺾이는 비용, 절댓값이 들어 있는 목적도 linear programming으로 적을 수 있나?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/687-piecewise-linear-objectives.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="piecewise linear objective">
-<meta property="og:description" content="가장 큰 값, 절댓값, 양에 따라 꺾이는 비용처럼 일차식이 아닌 목적도 linear programming으로 적을 수 있나?">
+<meta property="og:title" content="piecewise linear objective: 가장 큰 값을 일차식으로 적기">
+<meta property="og:description" content="가장 큰 값, 꺾이는 비용, 절댓값이 들어 있는 목적도 linear programming으로 적을 수 있나?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/687-piecewise-linear-objectives.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +48,813 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>piecewise linear objective</h1>
-  <p class="lead">가장 큰 값, 절댓값, 양에 따라 꺾이는 비용처럼 일차식이 아닌 목적도 linear programming으로 적을 수 있나?</p>
+  <h1>piecewise linear objective: 가장 큰 값을 일차식으로 적기</h1>
+  <p class="lead">가장 큰 값, 꺾이는 비용, 절댓값이 들어 있는 목적도 linear programming으로 적을 수 있나?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">재고가 가장 많은 주가 계획마다 다르다</h2>
+
+<p>공장 하나가 네 주의 수요 20, 50, 15, 50톤을 제때 내보내면서 비용을 가장 작게 하려고 한다. 한 주에 30톤을 넘겨 만들 수도 있다. 만들고 남은 물건은 창고에 둔다. 창고는 네 주 내내 같은 크기로 빌리고, 그 크기는 재고가 가장 많은 주에 맞춘다. 네 주에 만드는 양이 다른 두 계획을 비교해 보자.</p>
+
+<figure id="fig-roof">
+  <svg class="plot" viewBox="0 0 342 196" width="424" height="243" role="img" aria-labelledby="fig-roof-title">
+  <title id="fig-roof-title">두 계획의 네 주 재고. 30, 40, 30, 35톤을 만들면 재고가 10, 0, 15, 0톤이라 셋째 주에 맞춘 창고 15톤이 필요하다. 30, 40, 20, 45톤을 만들면 재고가 10, 0, 5, 0톤이라 첫째 주에 맞춘 창고 10톤이 필요하다.</title>
+  <text x="82" y="14" class="label" text-anchor="middle" style="font-size:14px">30, 40, 30, 35톤</text>
+  <text x="82" y="33" class="label accent" text-anchor="middle" style="font-size:15px">창고 15톤</text>
+  <rect x="6" y="90" width="30" height="80" class="area" style="fill:var(--muted);fill-opacity:0.4;stroke:none"/>
+  <text x="21" y="85" class="label" text-anchor="middle" style="font-size:14px">10</text>
+  <text x="21" y="188" class="label" text-anchor="middle" style="font-size:13px">1주</text>
+  <text x="61" y="165" class="label" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="61" y="188" class="label" text-anchor="middle" style="font-size:13px">2주</text>
+  <rect x="86" y="50" width="30" height="120" class="area" style="fill:var(--muted);fill-opacity:0.8;stroke:none"/>
+  <text x="101" y="115" class="label" text-anchor="middle" style="font-size:14px">15</text>
+  <text x="101" y="188" class="label" text-anchor="middle" style="font-size:13px">3주</text>
+  <text x="141" y="165" class="label" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="141" y="188" class="label" text-anchor="middle" style="font-size:13px">4주</text>
+  <line x1="2" y1="50" x2="162" y2="50" class="line curve dashed" style="stroke-width:1.8"/>
+  <line x1="2" y1="170" x2="162" y2="170" class="line muted"/>
+  <text x="258" y="14" class="label" text-anchor="middle" style="font-size:14px">30, 40, 20, 45톤</text>
+  <text x="258" y="33" class="label accent" text-anchor="middle" style="font-size:15px">창고 10톤</text>
+  <rect x="182" y="90" width="30" height="80" class="area" style="fill:var(--muted);fill-opacity:0.8;stroke:none"/>
+  <text x="197" y="135" class="label" text-anchor="middle" style="font-size:14px">10</text>
+  <text x="197" y="188" class="label" text-anchor="middle" style="font-size:13px">1주</text>
+  <text x="237" y="165" class="label" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="237" y="188" class="label" text-anchor="middle" style="font-size:13px">2주</text>
+  <rect x="262" y="130" width="30" height="40" class="area" style="fill:var(--muted);fill-opacity:0.4;stroke:none"/>
+  <text x="277" y="125" class="label" text-anchor="middle" style="font-size:14px">5</text>
+  <text x="277" y="188" class="label" text-anchor="middle" style="font-size:13px">3주</text>
+  <text x="317" y="165" class="label" text-anchor="middle" style="font-size:14px">0</text>
+  <text x="317" y="188" class="label" text-anchor="middle" style="font-size:13px">4주</text>
+  <line x1="178" y1="90" x2="338" y2="90" class="line curve dashed" style="stroke-width:1.8"/>
+  <line x1="178" y1="170" x2="338" y2="170" class="line muted"/>
+  </svg>
+  <figcaption><b>창고의 크기를 정하는 주가 서로 다르다.</b> 막대는 주마다의 재고(톤), 점선은 빌리는 창고의 크기다. 위에 적은 네 수는 첫째 주부터 차례로 만드는 양이다.</figcaption>
+</figure>
+
+<p>30, 40, 30, 35톤을 만들면 셋째 주의 재고가 가장 많다. 30, 40, 20, 45톤을 만들면 첫째 주의 재고가 가장 많다. 그래서 <a href="685-production-planning-models.html#open">multiperiod planning model</a> 장에서처럼 셋째 주의 재고 하나만 작게 해서는 가장 싼 계획을 찾을 수 없다.</p>
+
+<p>공장은 그 장의 공장이고, 재고를 계산하는 방법도 같다. 달라진 것은 수요, 생산량의 한도, 비용이다. 그 장에서는 한 주에 30톤까지만 만들 수 있었지만, 이 공장에서는 비용을 더 내면 30톤을 넘겨 만들 수 있다. 첫째 주가 시작할 때의 재고는 이번에도 0이다. 이 장에서도 양은 톤, 비용은 만 원 단위로 쓰고, 수는 모두 예로 정한 것이다.</p>
+
+<div class="table-wrap" id="table-changes">
+<table class="explain">
+  <thead><tr><th scope="col"></th><th scope="col">그 장의 공장</th><th scope="col">이 장의 공장</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">네 주의 수요</th><td>30, 10, 20, 50</td><td>20, 50, 15, 50</td></tr>
+    <tr><th scope="row">한 주의 생산량</th><td>30까지만</td><td>30을 넘겨도 된다</td></tr>
+    <tr><th scope="row">1톤의 생산비</th><td>10(둘째 주는 7)</td><td>30까지는 10,<br>넘는 양은 14</td></tr>
+    <tr><th scope="row">남은 물건의 비용</th><td>한 주에 1톤마다 1</td><td>창고의 크기<br>1톤마다 6</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>한 주에 30톤을 넘는 양은 초과 근무를 해서 만들기 때문에 더 비싸다. 30, 40, 30, 35톤을 만드는 계획의 비용을 계산해 보자. 둘째 주의 40톤에는 $10\cdot30+14\cdot10=440$, 넷째 주의 35톤에는 $10\cdot30+14\cdot5=370$이 든다. 창고는 15톤이다.</p>
+
+$$\begin{aligned}
+\text{생산비}&amp;=300+440+300+370\\
+&amp;=1410\\
+\text{창고}&amp;=6\cdot15=90\\
+\text{비용}&amp;=1410+90=1500
+\end{aligned}$$
+
+<p>이 비용을 어느 계획에나 맞는 식으로 쓰자. $t$째 주의 재고는 $I_t$다. 네 재고 가운데 가장 큰 수를 $\max(I_1,I_2,I_3,I_4)$로 쓰고, '아이 일부터 아이 사까지의 최댓값'이라고 읽는다. max는 최댓값을 뜻하는 영어 maximum을 줄인 말이다. 재고가 10, 0, 15, 0톤이면 $\max(10,0,15,0)=15$다. 비용은 네 주의 생산비에 $6\max(I_1,I_2,I_3,I_4)$를 더한 값이다.</p>
+
+<p>공장의 목적은 비용을 가장 작게 하는 것이므로 이 비용의 식이 objective function이다. 가장 싼 계획을 linear programming으로 찾으려면 objective function이 일차식이어야 한다. 그런데 $\max$는 계획에 따라 $I_1$이 되기도 하고 $I_3$이 되기도 해서 일차식이 아니다. 생산비도 30톤을 넘는지에 따라 식이 달라진다.</p>
+
+<div class="box attempt" id="attempt-cases">
+  <p class="box-label">시도 · 경우를 나누어 따로 푼다</p>
+  <p>재고가 가장 많은 주를 하나로 정하면 $\max$는 그 주의 재고가 된다. 주마다 30톤을 넘는지도 정하면 생산비도 일차식이다. 그러면 경우마다 linear programming의 문제가 하나씩 생긴다. 모두 풀어 가장 싼 것을 찾으면 된다.</p>
+  <p class="verdict"><b>막힌 곳.</b> 재고가 가장 많은 주가 4가지이고, 네 주마다 30톤을 넘거나 넘지 않으므로 $4\times2^4=64$문제를 풀어야 한다. 열두 주이면 $12\times2^{12}=49152$문제다.</p>
+</div>
+
+<p class="question">가장 큰 값, 꺾이는 비용, 절댓값이 들어 있는 목적도 linear programming으로 적을 수 있나?</p>
+
+<h2 id="largest">창고의 크기를 변수로 둔다</h2>
+
+<p>경우를 나눈 까닭은 창고의 크기를 재고에서 계산하려고 했기 때문이다. 이번에는 창고의 크기도 생산량처럼 정할 양으로 두자. 빌리는 창고의 크기를 $z$톤이라고 하면 창고의 비용은 $6z$다. $6z$는 일차식이다.</p>
+
+<p>창고의 크기를 마음대로 정할 수 있는 것은 아니다. 네 주의 재고가 모두 창고에 들어가야 한다.</p>
+
+$$I_1\le z,\quad I_2\le z,\quad I_3\le z,\quad I_4\le z$$
+
+<p>이 네 부등식에는 $z$가 가장 많은 재고와 같다는 말이 없다. 재고가 10, 0, 15, 0톤인 계획에 크기가 다른 창고를 맞추어 보자.</p>
+
+<figure id="fig-fit">
+  <svg class="plot" viewBox="0 0 342 178" width="424" height="221" role="img" aria-labelledby="fig-fit-title">
+  <title id="fig-fit-title">재고가 10, 0, 15, 0톤인 계획에 창고 셋을 맞추어 본 그림. 10톤 창고에는 셋째 주의 재고가 5톤 넘친다. 15톤 창고에는 꼭 맞는다. 20톤 창고에는 들어가고 5톤이 빈다.</title>
+  <text x="55" y="14" class="label accent" text-anchor="middle" style="font-size:14px">창고 10톤</text>
+  <rect x="11" y="96" width="19" height="54" class="area" style="fill:var(--muted);fill-opacity:0.6;stroke:none"/>
+  <text x="20.5" y="91" class="label" text-anchor="middle" style="font-size:13px">10</text>
+  <text x="43.5" y="145" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="57" y="96" width="19" height="54" class="area" style="fill:var(--muted);fill-opacity:0.6;stroke:none"/>
+  <rect x="57" y="69" width="19" height="27" class="area fill-warm"/>
+  <text x="66.5" y="64" class="label warm" text-anchor="middle" style="font-size:13px">15</text>
+  <text x="89.5" y="145" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="8" y="96" width="94" height="54" class="line curve" style="fill:none;stroke-width:1.8"/>
+  <text x="55" y="170" class="label warm" text-anchor="middle" style="font-size:13px">들어가지 않는다</text>
+  <text x="171" y="14" class="label accent" text-anchor="middle" style="font-size:14px">창고 15톤</text>
+  <rect x="127" y="96" width="19" height="54" class="area" style="fill:var(--muted);fill-opacity:0.6;stroke:none"/>
+  <text x="136.5" y="91" class="label" text-anchor="middle" style="font-size:13px">10</text>
+  <text x="159.5" y="145" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="173" y="69" width="19" height="81" class="area" style="fill:var(--muted);fill-opacity:0.6;stroke:none"/>
+  <text x="182.5" y="64" class="label" text-anchor="middle" style="font-size:13px">15</text>
+  <text x="205.5" y="145" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="124" y="69" width="94" height="81" class="line curve" style="fill:none;stroke-width:1.8"/>
+  <text x="171" y="170" class="label" text-anchor="middle" style="font-size:13px">꼭 맞는다</text>
+  <text x="287" y="14" class="label accent" text-anchor="middle" style="font-size:14px">창고 20톤</text>
+  <rect x="243" y="96" width="19" height="54" class="area" style="fill:var(--muted);fill-opacity:0.6;stroke:none"/>
+  <text x="252.5" y="91" class="label" text-anchor="middle" style="font-size:13px">10</text>
+  <text x="275.5" y="145" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="289" y="69" width="19" height="81" class="area" style="fill:var(--muted);fill-opacity:0.6;stroke:none"/>
+  <text x="298.5" y="64" class="label" text-anchor="middle" style="font-size:13px">15</text>
+  <text x="321.5" y="145" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="240" y="42" width="94" height="108" class="line curve" style="fill:none;stroke-width:1.8"/>
+  <text x="287" y="170" class="label" text-anchor="middle" style="font-size:13px">5톤이 빈다</text>
+  </svg>
+  <figcaption><b>재고가 모두 들어가는 창고 가운데 15톤이 가장 작다.</b> 네 막대가 한 창고에 함께 들어 있는 것이 아니라, 주마다의 재고를 나란히 그린 것이다.</figcaption>
+</figure>
+
+<p>10톤 창고는 셋째 주의 부등식 $I_3\le z$를 만족하지 않는다. 20톤 창고는 네 부등식을 모두 만족하지만, 비어 있는 5톤에도 $6\cdot5=30$을 낸다. 크기를 15톤으로 줄이면 비용이 30 줄어든다. 창고 1톤마다 돈이 들기 때문에, 비용을 가장 작게 하는 계획은 빈 자리를 남기지 않는다. 그래서 $z$가 가장 많은 재고와 같아진다.</p>
+
+<p>따라서 $6\max(I_1,I_2,I_3,I_4)$ 대신 $6z$를 쓰고 네 부등식을 constraint로 더하면 된다. 재고가 가장 많은 주가 어느 주인지 정하지 않아도 되므로 경우를 나눌 필요가 없다.</p>
+
+<p>여러 값 가운데 가장 큰 값을 작게 하려는 objective function을 <b>minimax objective</b>라고 한다. 최댓값을 최소로 한다는 영어 minimize the maximum에서 온 말이다.</p>
+
+<h2 id="kink">꺾이는 생산비도 두 일차식 가운데 큰 값이다</h2>
+
+<p>아직 일차식이 아닌 것은 생산비다. 한 주에 $x$톤을 만든다고 하자. $x\le30$이면 생산비는 $10x$다. $x\ge30$이면 30톤까지는 1톤에 10이고 넘는 양은 1톤에 14다.</p>
+
+$$10\cdot30+14(x-30)=14x-120$$
+
+<p>$14x$라고 쓰면 처음 30톤에도 1톤에 4씩 더 매긴 것이 된다. 그래서 $4\cdot30=120$을 뺀다.</p>
+
+<p>30톤을 넘는지 따지지 않고 두 식을 모든 $x$에서 비교해 보자.</p>
+
+$$(14x-120)-10x=4(x-30)$$
+
+<p>$x$가 30보다 작으면 $10x$가 크고, 30보다 크면 $14x-120$이 크다. 실제 생산비는 언제나 둘 가운데 큰 값이다.</p>
+
+$$\text{생산비}=\max(10x,\;14x-120)$$
+
+<p>이제 창고에서 쓴 방법을 다시 쓸 수 있다. 생산비 대신 변수 $y$를 두고, $y$가 두 일차식보다 작지 않다는 조건을 적는다.</p>
+
+$$10x\le y,\quad 14x-120\le y$$
+
+<figure id="fig-drop">
+  <div class="plot-host" id="drop-plot"></div>
+  <figcaption><b>$y$를 내리면 위쪽 직선에 걸려 멈춘다.</b> 40톤을 만드는 경우다. 굵은 꺾은선이 실제 생산비이고, 두 조건을 만족하는 $y$는 꺾은선의 높이와 같거나 그보다 크다.</figcaption>
+</figure>
+
+<p>$x=40$에서 두 일차식의 값은 400과 440이다. $y$는 두 값보다 작을 수 없으므로 440까지만 내려간다. 비용을 작게 하면 $y$는 저절로 440이 되고, 이것이 40톤의 실제 생산비다. 어느 직선에 걸리는지는 미리 정하지 않았다.</p>
+
+<div class="box definition" id="def-piecewise-linear">
+  <p class="box-label">정의 · 변수가 하나인 piecewise linear function</p>
+  <p>변수의 범위를 유한개의 구간으로 나누었을 때 구간마다 일차식인 함수를 <b>piecewise linear function</b>이라고 한다.</p>
+</div>
+
+<p>piecewise는 '조각마다'라는 뜻이다. 이 장에서는 그래프가 끊어지지 않고 이어진 것만 다룬다. 그런 그래프는 꺾은선이다.</p>
+
+<h2 id="plan">네 주의 가장 싼 계획을 찾는다</h2>
+
+<p>생산비는 주마다 다르므로 변수도 주마다 둔다. $t$째 주의 생산량을 $x_t$, 생산비 대신 두는 변수를 $y_t$로 쓴다. 재고의 등식은 <a href="685-production-planning-models.html#formula-inventory">한 주에 들어온 양과 나간 양을 맞춘 식</a>이다. 창고의 조건까지 모으면 다음과 같다.</p>
+
+$$\begin{aligned}
+\text{minimize}\quad&amp;y_1+y_2+y_3+y_4+6z\\[4pt]
+\text{subject to}\quad&amp;x_1=20+I_1\\
+&amp;I_1+x_2=50+I_2\\
+&amp;I_2+x_3=15+I_3\\
+&amp;I_3+x_4=50+I_4\\
+&amp;10x_t\le y_t\\
+&amp;14x_t-120\le y_t\\
+&amp;I_t\le z\\
+&amp;x_t\ge0,\;I_t\ge0\\
+&amp;(t=1,2,3,4)
+\end{aligned}$$
+
+<p>마지막 줄은 $t$가 들어 있는 조건을 네 주에 모두 적는다는 뜻이다. objective function도 constraint도 모두 일차이므로 이 문제는 linear programming의 문제다. 변수는 생산량 넷, 재고 넷, 생산비 넷에 창고의 크기를 더해 열셋이다. 64문제가 한 문제로 줄었다.</p>
+
+<p>창고의 크기를 하나씩 정해 보면서 가장 싼 계획을 찾아보자. <a href="#fig-warehouse">아래 그림</a>은 창고의 크기를 정할 때마다 그 창고로 할 수 있는 가장 싼 계획을 보인다. 처음 상태는 앞에서 비용을 계산한 15톤의 계획이다. 크기를 바꾸기 전에 짐작해 보자. 비용이 가장 작은 창고는 몇 톤일까?</p>
+
+<figure class="interactive" id="fig-warehouse">
+  <div class="plot-host" id="warehouse-plot"></div>
+  <table id="warehouse-table" aria-label="주마다의 생산량, 초과한 양, 재고(톤)">
+    <thead><tr><th scope="col">톤</th><th scope="col">1주</th><th scope="col">2주</th><th scope="col">3주</th><th scope="col">4주</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">생산</th><td>30</td><td>40</td><td>30</td><td>35</td></tr>
+      <tr><th scope="row">초과</th><td>0</td><td>10</td><td>0</td><td>5</td></tr>
+      <tr><th scope="row">재고</th><td>10</td><td>0</td><td>15</td><td>0</td></tr>
+    </tbody>
+  </table>
+  <div class="readout" aria-live="polite"><div id="warehouse-note">생산비 1410 + 창고 90 = <b>1500</b></div></div>
+  <div class="controls">
+    <div class="control"><label for="warehouse-z">창고의 크기 $z$ = <b id="warehouse-z-value">15</b></label><input type="range" id="warehouse-z" min="0" max="20" step="1" value="15" aria-valuetext="15톤"></div>
+  </div>
+  <div class="plot-host" id="warehouse-cost"></div>
+  <figcaption><b>창고를 15톤까지 키우는 동안 초과 근무는 줄고 창고의 비용은 는다.</b> 위의 그림에서 주마다 왼쪽의 초록색 막대는 생산량이고 진한 부분이 30톤을 넘는 양이다. 오른쪽의 회색 막대는 재고, 점선은 창고의 크기다. 아래의 그림에는 바꾸어 본 크기마다 비용을 점으로 남긴다. 비용이 같은 계획이 여럿이면 그 가운데 하나를 그렸다.</figcaption>
+</figure>
+
+<p>비용은 창고가 10톤일 때 가장 작고 1490이다. 생산량은 30, 40, 25, 40톤이다. 창고를 10톤까지 키우는 동안에는 1톤마다 둘째 주와 넷째 주의 초과가 1톤씩 줄어 8을 아끼고 창고에 6을 더 낸다. 그래서 비용이 2씩 줄어든다. 10톤을 넘으면 넷째 주의 초과만 줄어 4를 아끼고 6을 더 내므로 2씩 는다. 15톤을 넘으면 재고는 그대로이고 빈 자리만 늘어서 1톤마다 6씩 비싸진다.</p>
+
+<figure id="fig-bounds">
+  <div class="plot-host" id="bounds-plot"></div>
+  <figcaption><b>창고의 크기와 가장 싼 비용.</b> 굵은 꺾은선이 가장 싼 비용이고, 가는 직선 셋 가운데 가장 높은 값과 같다. 두 직선 $1510-2z$와 $1470+2z$가 만나는 $z=10$에서 가장 낮다.</figcaption>
+</figure>
+
+<h3 id="lower-bound">1490보다 싼 계획은 없다</h3>
+
+<p>그림에서는 창고의 크기를 1톤씩만 바꾸었다. 정수가 아닌 양까지 포함해 1490보다 싼 계획이 없다는 것을 확인하자. 그림에서 $z=10$의 양쪽에 있는 두 직선을 쓴다. 어느 계획이든 비용이 $1510-2z$ 이상이고 $1470+2z$ 이상이라는 것을 보이면 된다.</p>
+
+<p>먼저 생산비를 초과 근무로 만든 양으로 나타내자. 네 주의 생산량의 합은 $20+50+15+50=135$톤 이상이다. 모두 1톤에 10이 들고, 초과한 양에는 1톤에 4가 더 든다. 그래서 생산비는 1350에 초과한 양의 4배를 더한 값 이상이다. 이제 초과한 양이 적어도 얼마인지 두 가지로 구한다.</p>
+
+<p><b>둘째 주와 넷째 주를 따로 본다.</b> 둘째 주에는 50톤을 내보내는데, 앞 주에서 넘어온 재고는 $z$톤 이하다. 그래서 둘째 주에 $50-z$톤 이상 만들어야 하고, 30톤을 넘는 양은 $20-z$톤 이상이다. 넷째 주의 수요도 50톤이므로 넷째 주에 초과한 양도 $20-z$톤 이상이다.</p>
+
+$$\begin{aligned}
+\text{비용}&amp;\ge1350+4\cdot2(20-z)+6z\\
+&amp;=1510-2z
+\end{aligned}$$
+
+<p><b>첫째 주와 둘째 주를 함께 본다.</b> 두 주의 수요가 70톤이므로 두 주에 70톤 이상을 만들어야 한다. 초과 근무 없이는 60톤까지만 만들 수 있으므로 초과한 양은 두 주를 합해 10톤 이상이다. 넷째 주에 초과한 $20-z$톤을 더하면 $30-z$톤 이상이다.</p>
+
+$$\begin{aligned}
+\text{비용}&amp;\ge1350+4(30-z)+6z\\
+&amp;=1470+2z
+\end{aligned}$$
+
+<p>첫 부등식은 $z$가 클수록 낮아지고 둘째 부등식은 $z$가 클수록 높아진다. $z$의 계수가 $-2$와 $2$이므로 두 부등식을 더하면 $z$가 없어진다.</p>
+
+$$\begin{aligned}
+2\times\text{비용}&amp;\ge(1510-2z)+(1470+2z)\\
+&amp;=2980
+\end{aligned}$$
+
+<p>따라서 어느 계획이든 비용은 1490 이상이다. 30, 40, 25, 40톤을 만드는 계획의 비용이 1490이므로 이것이 가장 작은 비용이다.</p>
+
+<p>비용이 1490인 계획은 이것 하나뿐이다.</p>
+
+<div class="box proof" id="proof-unique">
+  <p class="box-label">증명 · 가장 싼 계획은 하나뿐이다</p>
+  <details>
+    <summary>두 부등식이 모두 등호일 때의 계획 보기</summary>
+    <p>비용이 1490이면 두 부등식이 모두 등호여야 하므로 $z=10$이다. 이때 초과한 양은 둘째 주와 넷째 주에 10톤씩이고 다른 주에는 없다. 그래서 $x_2=x_4=40$이다. 둘째 주의 등식 $I_1+40=50+I_2$에서 $I_1=10+I_2$인데, $I_1\le10$이고 $I_2\ge0$이므로 $I_1=10$, $I_2=0$이다. 첫째 주에는 $20+10=30$톤을 만든다. 생산량의 합도 135톤이어야 하므로 셋째 주에는 $135-30-40-40=25$톤을 만든다.</p>
+  </details>
+</div>
+
+<h2 id="absolute">절댓값도 두 일차식 가운데 큰 값이다</h2>
+
+<p>생산량이 주마다 크게 달라지면 일하는 사람의 수를 바꾸어야 한다. 이웃한 두 주의 생산량이 1톤 달라질 때마다 1의 비용이 더 든다고 하자. 앞에서 구한 1490의 계획과 생산량의 변화가 작은 다른 계획을 비교하면 다음과 같다.</p>
+
+<div class="table-wrap" id="table-moves">
+<table>
+  <thead><tr><th scope="col">생산량</th><th scope="col">달라진 양</th><th scope="col">비용</th></tr></thead>
+  <tbody>
+    <tr><td>30, 40, 25, 40</td><td>10, 15, 15</td><td>$1490+40$<br>$=1530$</td></tr>
+    <tr><td>35, 35, 30, 35</td><td>0, 5, 5</td><td>$1500+10$<br>$=1510$</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>이제는 둘째 계획이 더 싸다. 새 비용까지 더한 문제도 linear programming으로 적을 수 있을까?</p>
+
+<p>둘째 주에 달라진 양은 $x_2-x_1$이 0 이상이면 그대로이고, 음수이면 부호를 바꾼 값이다. 즉 $\lvert x_2-x_1\rvert$다. $u=x_2-x_1$이라고 하면 $\lvert u\rvert$는 $u$와 $-u$ 가운데 큰 값이다.</p>
+
+$$\lvert u\rvert=\max(u,-u)$$
+
+<figure id="fig-absolute">
+  <div class="plot-host" id="absolute-plot"></div>
+  <figcaption><b>$\lvert u\rvert$는 두 직선 가운데 높은 쪽이다.</b> $u=-15$에서 두 직선의 높이는 $-15$와 15이고, $\lvert u\rvert=15$다.</figcaption>
+</figure>
+
+<p>그래서 $\lvert x_2-x_1\rvert$ 대신 변수 $v_2$를 두고 다음 두 조건을 적는다. 셋째 주와 넷째 주에도 $v_3$, $v_4$를 두고 조건을 두 개씩 적는다.</p>
+
+$$x_2-x_1\le v_2,\quad x_1-x_2\le v_2$$
+
+<p>objective function에는 $v_2+v_3+v_4$를 더한다. $v_2$가 1 늘면 비용도 1 늘기 때문에, 비용을 가장 작게 하면 $v_2$는 두 조건을 만족하는 가장 작은 값, 즉 $\lvert x_2-x_1\rvert$가 된다.</p>
+
+<p>이 문제에서 가장 작은 비용은 1510이다. 까닭은 1490을 확인할 때와 비슷하다.</p>
+
+<div class="box proof" id="proof-moves">
+  <p class="box-label">증명 · 1510보다 싼 계획은 없다</p>
+  <details>
+    <summary>두 부등식을 더하는 증명 보기</summary>
+    <ol>
+      <li><b>달라진 양을 뺀 비용.</b> 네 주에 135톤 이상을 만드는데 초과 근무 없이는 $4\cdot30=120$톤까지만 만들 수 있다. 그래서 15톤 이상 초과하고, 달라진 양을 뺀 비용은 $1350+4\cdot15+6z=1410+6z$ 이상이다. <a href="#lower-bound">앞에서 보인 것</a>처럼 $1470+2z$ 이상이기도 하다.</li>
+      <li><b>달라진 양.</b> 재고의 등식에서 $x_2=50+I_2-I_1$, $x_3=15+I_3-I_2$, $x_4=50+I_4-I_3$이다. 재고는 0 이상 $z$ 이하이므로 다음이 성립한다.
+        $$\begin{aligned}
+        x_2-x_3&amp;=35+2I_2-I_1-I_3\\
+        &amp;\ge35-2z\\
+        x_4-x_3&amp;=35+I_4+I_2-2I_3\\
+        &amp;\ge35-2z
+        \end{aligned}$$
+        절댓값은 부호를 떼기 전의 값 이상이므로, 달라진 양의 합은 $70-4z$ 이상이다.</li>
+      <li><b>비용의 두 부등식.</b> $1470+2z$에 $70-4z$를 더하면 비용은 $1540-2z$ 이상이다. $1410+6z$에 $70-4z$를 더하면 비용은 $1480+2z$ 이상이다.</li>
+      <li><b>더한다.</b> 두 부등식을 더하면 $z$가 없어지고 $2\times\text{비용}\ge3020$이다. 비용은 1510 이상이고, 35, 35, 30, 35톤을 만드는 계획의 비용이 1510이다.</li>
+    </ol>
+  </details>
+</div>
+
+<h2 id="theorem">가장 큰 값 대신 변수를 두어도 최솟값은 같다</h2>
+
+<p>지금까지 세 비용에 같은 방법을 썼다. 비용을 일차식 여럿 가운데 가장 큰 값으로 쓰고, 그 값 대신 변수 하나를 두었다.</p>
+
+<div class="table-wrap" id="table-three">
+<table class="explain">
+  <thead><tr><th scope="col">비용</th><th scope="col">일차식</th><th scope="col">변수</th></tr></thead>
+  <tbody>
+    <tr><td>가장 많은 재고</td><td>$I_1,\,I_2,\,I_3,\,I_4$</td><td>$z$</td></tr>
+    <tr><td>꺾이는 생산비</td><td>$10x_t,\;14x_t-120$</td><td>$y_t$</td></tr>
+    <tr><td>달라진 양</td><td>$x_t-x_{t-1},\;x_{t-1}-x_t$</td><td>$v_t$</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>이런 비용을 더한 objective function은 계획의 범위에 따라 식이 바뀌지만, 범위마다 보면 일차식이다. 재고가 가장 많은 주, 30톤을 넘는 주, 앞 주보다 생산량이 늘어난 주가 모두 같은 계획끼리는 비용이 한 일차식으로 계산된다.</p>
+
+<div class="box definition" id="def-objective">
+  <p class="box-label">정의 · piecewise linear objective</p>
+  <p>변수의 범위를 일차부등식으로 유한개의 부분으로 나누었을 때 부분마다 일차식인 objective function을 <b>piecewise linear objective</b>라고 한다.</p>
+</div>
+
+<p>모든 piecewise linear objective를 이 방법으로 적을 수 있는 것은 아니다. 이 장에서 적는 것은 일차식 여럿 가운데 가장 큰 값에 0 이상의 수를 곱해 더한 꼴이다. 이 꼴을 작게 하는 문제에서는 변수를 두기 전의 문제와 둔 뒤의 문제가 같은 답을 낸다.</p>
+
+<p>이 꼴의 비용을 $f(x)$라 하고 기호로 쓰면 다음과 같다. 기호의 뜻은 표에 있다.</p>
+
+$$\begin{aligned}
+f(x)&amp;=L_0(x)\\
+&amp;\quad+a_1M_1(x)+\cdots+a_KM_K(x)
+\end{aligned}$$
+
+<div class="table-wrap" id="table-symbols">
+<table class="explain">
+  <thead><tr><th scope="col">기호</th><th scope="col">뜻</th><th scope="col">공장에서</th></tr></thead>
+  <tbody>
+    <tr><td class="nowrap">$x$</td><td>원래 문제의 변수를 모두 묶은 것</td><td>생산량과 재고</td></tr>
+    <tr><td class="nowrap">$M_k(x)$</td><td>일차식 유한개 가운데 가장 큰 값</td><td>가장 많은 재고, 주마다의 생산비, 달라진 양</td></tr>
+    <tr><td class="nowrap">$a_k$</td><td>$M_k(x)$에 곱하는 수</td><td>가장 많은 재고에는 6, 나머지에는 1</td></tr>
+    <tr><td class="nowrap">$K$</td><td>$M_k(x)$의 개수</td><td>$1+4+3=8$</td></tr>
+    <tr><td class="nowrap">$L_0(x)$</td><td>그 밖의 비용을 나타내는 일차식</td><td>0</td></tr>
+  </tbody>
+</table>
+</div>
+
+<div class="box theorem" id="thm-added-variables">
+  <p class="box-label">정리 · 가장 큰 값 대신 변수를 두어도 최솟값은 같다</p>
+  <p>constraint가 모두 일차이고 $a_1,\ldots,a_K$가 0 이상일 때 $f(x)$를 minimize하는 문제를 생각하자. $M_k(x)$마다 변수 $z_k$를 두어 $M_k(x)$ 자리에 쓰고, $M_k(x)$를 이루는 일차식이 모두 $z_k$ 이하라는 constraint를 더한다. 그러면 linear programming의 문제가 된다.</p>
+  <p>두 문제 가운데 한쪽에 최솟값이 있으면 다른 쪽에도 있고, 두 최솟값은 같다. 새 문제의 optimal solution에서 $x$만 보면 원래 문제의 optimal solution이다.</p>
+</div>
+
+<p>증명에서는 한 문제의 계획을 다른 문제의 계획으로 바꾸며 비용을 비교한다. 새 문제의 비용은 $L_0(x)+a_1z_1+\cdots+a_Kz_K$다.</p>
+
+<div class="box proof" id="proof-added-variables">
+  <p class="box-label">증명 · 두 문제의 계획을 짝짓는다</p>
+  <ol>
+    <li><b>원래 문제에서 새 문제로.</b> 원래 문제의 feasible solution $x$가 있으면 $z_k$를 모두 $M_k(x)$로 정한다. $M_k(x)$를 이루는 일차식은 모두 $M_k(x)$ 이하이므로 더한 constraint를 만족한다. 새 문제에서의 비용은 $f(x)$와 같다.</li>
+    <li><b>새 문제에서 원래 문제로.</b> 새 문제의 feasible solution에서 $x$만 보면 원래 문제의 feasible solution이다. 더한 constraint 때문에 $z_k\ge M_k(x)$이고, $a_k\ge0$이므로 $a_kz_k\ge a_kM_k(x)$다. 그래서 새 문제에서의 비용은 $f(x)$ 이상이다.</li>
+    <li><b>원래 문제에 최솟값이 있으면.</b> 최솟값을 $m$이라고 하자. 2에 따라 새 문제의 비용은 모두 $m$ 이상이다. 1에 따라 비용이 $m$인 것도 있으므로 새 문제의 최솟값도 $m$이다.</li>
+    <li><b>새 문제에 최솟값이 있으면.</b> 최솟값을 $m$이라 하고, 그때의 $x$를 $x^*$라고 하자. 1에 따라 원래 문제의 모든 feasible solution에서 $f(x)\ge m$이다. 2에 따라 $f(x^*)\le m$이므로 $f(x^*)=m$이다. 따라서 원래 문제의 최솟값도 $m$이고 $x^*$는 원래 문제의 optimal solution이다.</li>
+  </ol>
+</div>
+
+<p>optimal solution에서 $z_k$의 값이 꼭 $M_k(x)$인지는 $a_k$에 따라 다르다. $a_k>0$이면 $z_k=M_k(x)$다. $z_k$가 더 크면 $M_k(x)$까지 줄여 비용을 낮출 수 있기 때문이다. $a_k=0$이면 $z_k$를 줄여도 비용이 그대로여서 $z_k$가 $M_k(x)$보다 클 수도 있다. 그래도 $x$는 optimal solution이다.</p>
+
+<h3 id="slopes">여러 번 꺾이는 비용</h3>
+
+<p>1톤의 생산비가 30톤까지는 10, 30톤부터 45톤까지는 14, 45톤을 넘는 양은 18이라고 하자. 45톤의 생산비는 $14\cdot45-120=510$이다. 그래서 45톤을 넘을 때의 생산비는 다음과 같다.</p>
+
+$$510+18(x-45)=18x-300$$
+
+<figure id="fig-slopes">
+  <div class="plot-host" id="slopes-plot"></div>
+  <figcaption><b>세 직선 가운데 가장 높은 부분을 이으면 실제 생산비다.</b> 점선은 구간 밖으로 늘인 직선이다. 꺾인 점은 30톤과 45톤에 있다.</figcaption>
+</figure>
+
+<p>이웃한 두 직선은 꺾인 점에서 만난다. 그 점의 오른쪽에서는 기울기가 큰 직선이 더 높고, 왼쪽에서는 기울기가 작은 직선이 더 높다. 이처럼 구간이 바뀔 때마다 기울기가 커지면, 어느 구간에서나 그 구간의 직선이 가장 높다. 그래서 생산비는 세 일차식 가운데 가장 큰 값이고, 앞에서처럼 변수 하나를 두어 적는다.</p>
+
+<div class="box proof" id="proof-slopes">
+  <p class="box-label">증명 · 기울기가 차례로 커지는 꺾은선은 직선들의 최댓값이다</p>
+  <details>
+    <summary>떨어져 있는 구간의 직선과도 비교하기</summary>
+    <p>구간마다의 일차식을 왼쪽부터 $L_1,\ldots,L_m$이라 하고, $x$가 $j$째 구간에 있다고 하자.</p>
+    <ol>
+      <li><b>오른쪽 구간의 직선.</b> $L_j$와 $L_{j+1}$은 $j$째 구간의 오른쪽 끝에서 만난다. $x$는 그 점보다 오른쪽에 있지 않으므로 기울기가 작은 $L_j$가 $L_{j+1}$ 이상이다. $L_{j+1}$과 $L_{j+2}$가 만나는 점은 더 오른쪽에 있다. $x$는 이 점의 왼쪽에 있으므로 기울기가 작은 $L_{j+1}$이 $L_{j+2}$ 이상이다. 이렇게 차례로 비교하면 $L_j$는 오른쪽의 모든 직선 이상이다.</li>
+      <li><b>왼쪽 구간의 직선.</b> $L_{j-1}$과 $L_j$는 $j$째 구간의 왼쪽 끝에서 만난다. $x$는 그 점보다 왼쪽에 있지 않으므로 기울기가 큰 $L_j$가 $L_{j-1}$ 이상이다. 왼쪽으로 하나씩 가며 비교하면 $L_j$는 왼쪽의 모든 직선 이상이다.</li>
+    </ol>
+  </details>
+</div>
+
+<p>기울기가 차례로 커지는 꺾은선은 convex function이다. convex function의 정의는 <a href="145-convexity.html#def-convexity">convexity</a> 장에 있다.</p>
+
+<h3 id="maximize">값을 크게 하는 문제</h3>
+
+<p>이익처럼 크게 할 값이 있으면 방향이 모두 반대가 된다. 여러 수 가운데 가장 작은 수를 $\min$으로 쓴다. 최솟값을 뜻하는 영어 minimum을 줄인 말이다. 부호를 바꾸면 크기의 순서가 뒤집히므로, 가장 작은 수는 부호를 바꾼 수들 가운데 가장 큰 수가 된다. 그래서 다음이 성립한다.</p>
+
+$$\begin{aligned}
+&amp;\min(L_1,\ldots,L_m)\\
+&amp;\quad=-\max(-L_1,\ldots,-L_m)
+\end{aligned}$$
+
+<p>어떤 값을 크게 하는 것은 부호를 바꾼 값을 작게 하는 것과 같다. 그래서 일차식 여럿 가운데 가장 작은 값을 크게 하는 문제에도 앞의 정리를 쓸 수 있다. 변수 $w$를 모든 일차식 이하로 두고 $w$를 크게 하면 된다. 1톤의 이익이 30톤까지는 10이고 넘는 양은 6이면, 이익은 $\min(10x,\,6x+120)$이다. 그래서 많이 만들수록 1톤의 이익이 줄어드는 꺾은선도 이렇게 적는다.</p>
+
+<div class="box theorem" id="formula-max">
+  <p class="box-label">공식 · 가장 큰 값을 일차식으로 적기</p>
+  <p>$L_1,\ldots,L_m$은 일차식이다. 앞의 세 줄은 minimize하는 objective function에서 그 값에 곱한 수가 0 이상일 때 쓴다.</p>
+  <ul>
+    <li>$\max(L_1,\ldots,L_m)$ 대신 $z$를 두고 $L_1\le z,\ \ldots,\ L_m\le z$를 더한다.<br>가장 큰 값은 모든 일차식 이상인 수 가운데 가장 작은 수다.</li>
+    <li>$\lvert u\rvert$ 대신 $v$를 두고 $u\le v,\ -u\le v$를 더한다. $u$는 일차식이다.<br>절댓값은 $u$와 $-u$ 가운데 큰 값이다.</li>
+    <li>이어진 꺾은선의 기울기가 차례로 커지면, 꺾은선의 값 대신 $y$를 두고 구간마다의 일차식이 모두 $y$ 이하라는 조건을 더한다.<br>꺾은선의 값은 구간마다의 일차식 가운데 가장 큰 값이다.</li>
+    <li>maximize하는 문제에서는 $\min(L_1,\ldots,L_m)$ 대신 $w$를 두고 $w\le L_1,\ \ldots,\ w\le L_m$을 더한다. 곱한 수는 0 이상이다.<br>가장 작은 값은 모든 일차식 이하인 수 가운데 가장 큰 수다.</li>
+  </ul>
+</div>
+
+<h2 id="split">양을 구간마다 나누어 적는 방법도 있다</h2>
+
+<p>꺾이는 생산비를 적는 방법이 하나 더 있다. 생산량 $x$를 30톤까지의 양 $s_1$과 30톤을 넘는 양 $s_2$로 나누는 것이다.</p>
+
+$$\begin{gathered}
+x=s_1+s_2,\\
+0\le s_1\le30,\quad s_2\ge0
+\end{gathered}$$
+
+<p>생산비는 $10s_1+14s_2$로 쓴다. 이 식은 일차식이다. 그런데 위의 조건에는 싼 $s_1$부터 30톤을 채워야 한다는 말이 없다. 40톤을 25톤과 15톤으로 나누어도 조건을 만족한다.</p>
+
+<figure id="fig-fill">
+  <svg class="plot" viewBox="0 0 342 184" width="424" height="228" role="img" aria-labelledby="fig-fill-title">
+  <title id="fig-fill-title">40톤을 두 칸에 나누는 두 방법. 1톤에 10인 칸에 30톤을 채우고 1톤에 14인 칸에 10톤을 두면 440이 든다. 싼 칸에 25톤만 두고 비싼 칸에 15톤을 두면 460이 든다.</title>
+  <text x="8" y="16" class="label" text-anchor="start" style="font-size:15px">30톤 + 10톤</text>
+  <text x="334" y="16" class="label accent" text-anchor="end" style="font-size:15px">300 + 140 = 440</text>
+  <rect x="8" y="44" width="138" height="28" class="area fill-accent"/>
+  <rect x="8" y="44" width="138" height="28" class="line curve" style="fill:none;stroke-width:1.6"/>
+  <rect x="164" y="44" width="46" height="28" class="area fill-accent" style="fill-opacity:.6"/>
+  <path d="M320.4 44H164V72H320.4" class="line curve" style="fill:none;stroke-width:1.6"/>
+  <text x="8" y="38" class="label" text-anchor="start" style="font-size:13px">30톤까지, 1톤에 10</text>
+  <text x="164" y="38" class="label" text-anchor="start" style="font-size:13px">넘는 양, 1톤에 14</text>
+  <text x="77" y="63" class="label" text-anchor="middle" style="font-size:14px">30</text>
+  <text x="187" y="63" class="label" text-anchor="middle" style="font-size:14px">10</text>
+  <text x="8" y="120" class="label" text-anchor="start" style="font-size:15px">25톤 + 15톤</text>
+  <text x="334" y="120" class="label warm" text-anchor="end" style="font-size:15px">250 + 210 = 460</text>
+  <rect x="8" y="148" width="115" height="28" class="area fill-accent"/>
+  <rect x="8" y="148" width="138" height="28" class="line curve" style="fill:none;stroke-width:1.6"/>
+  <rect x="164" y="148" width="69" height="28" class="area fill-accent" style="fill-opacity:.6"/>
+  <path d="M320.4 148H164V176H320.4" class="line curve" style="fill:none;stroke-width:1.6"/>
+  <text x="8" y="142" class="label" text-anchor="start" style="font-size:13px">30톤까지, 1톤에 10</text>
+  <text x="164" y="142" class="label" text-anchor="start" style="font-size:13px">넘는 양, 1톤에 14</text>
+  <text x="65.5" y="167" class="label" text-anchor="middle" style="font-size:14px">25</text>
+  <text x="198.5" y="167" class="label" text-anchor="middle" style="font-size:14px">15</text>
+  </svg>
+  <figcaption><b>싼 구간을 비워 두면 더 비싸다.</b> 두 칸의 합은 모두 40톤이다. 왼쪽 칸에는 30톤까지만 둘 수 있고, 오른쪽 칸에는 한도가 없다.</figcaption>
+</figure>
+
+<p>싼 구간이 비어 있으면 비싼 구간의 1톤을 싼 구간으로 바꾸어 비용을 4 줄일 수 있다. 그래서 비용을 가장 작게 하는 계획은 싼 구간을 다 채운 다음에만 비싼 구간을 쓴다. 이때 $10s_1+14s_2$는 실제 생산비와 같다.</p>
+
+<p>두 방법으로 적은 문제의 최솟값은 같다. 비용만 필요하면 <a href="#kink">변수 $y$ 하나를 두는 방법</a>이 짧다. 양을 나누면 구간마다의 양과 비용을 따로 볼 수 있다.</p>
+
+<p>다만 나눈 양을 다른 constraint에도 쓰면 싼 구간부터 채워지지 않을 수 있다. 40톤을 만들 때 $s_2\ge15$라는 조건을 더하면 25톤과 15톤으로 나누게 된다. 실제로 30톤을 넘는 양은 10톤뿐이다.</p>
+
+<p>구간이 셋 이상이어도 싼 앞 구간부터 채울 때 비용이 가장 작다. 이익을 크게 하는 문제에서는 앞 구간의 1톤이 뒤 구간의 1톤보다 이익이 클 때 앞 구간부터 채워진다.</p>
+
+<div class="box proof" id="proof-split">
+  <p class="box-label">증명 · 구간이 여럿이어도 앞 구간부터 채울 때 가장 싸다</p>
+  <details>
+    <summary>구간이 여럿일 때의 계산 보기</summary>
+    <p>구간이 $K$개이고 1톤의 비용이 차례로 $c_1\le c_2\le\cdots\le c_K$라고 하자. $x=s_1+\cdots+s_K$다. 앞에서부터 $k$개 구간에 둔 양의 합을 $S_k=s_1+\cdots+s_k$로 쓴다.</p>
+    <ol>
+      <li><b>비용을 다시 쓴다.</b> 모든 양의 비용을 1톤에 $c_K$로 계산한 다음, 더 계산한 만큼 뺀다. 첫 구간의 1톤에서는 $c_K-c_1$을 빼야 한다. 이 수는 이웃한 구간의 비용의 차를 모두 더한 값이다. 그래서 $S_k$마다 $k$째와 $k+1$째 구간의 비용의 차를 곱해 뺀다.
+        $$\begin{aligned}
+        &amp;c_1s_1+\cdots+c_Ks_K\\
+        &amp;=c_Kx-(c_2-c_1)S_1\\
+        &amp;\quad-\cdots-(c_K-c_{K-1})S_{K-1}
+        \end{aligned}$$
+        $s_1$은 $S_1,\ldots,S_{K-1}$에 모두 들어 있으므로 $c_K-(c_2-c_1)-\cdots-(c_K-c_{K-1})=c_1$이 곱해진다. $s_j$는 $S_j$부터 들어 있어 $c_j$가 곱해진다.</li>
+      <li><b>$S_k$를 크게 한다.</b> 괄호 안의 차는 모두 0 이상이다. 그래서 $S_k$가 모두 클수록 비용이 작다. $S_k$는 $x$ 이하이고, 앞의 $k$개 구간에 둘 수 있는 양의 합 이하다. 앞 구간부터 채우면 모든 $S_k$가 이 두 한도 가운데 작은 값이 되어 동시에 가장 크다.</li>
+      <li><b>반드시 앞부터 채워지는 경우.</b> $c_1&lt;c_2&lt;\cdots&lt;c_K$이면 괄호 안의 차가 모두 양수다. 어느 $S_k$라도 가장 큰 값보다 작으면 비용이 더 크므로, 가장 싼 것은 앞 구간부터 채운 경우뿐이다.</li>
+    </ol>
+  </details>
+</div>
+
+<h3 id="split-absolute">절댓값은 늘린 양과 줄인 양으로 나눈다</h3>
+
+<p>절댓값도 양을 나누어 적을 수 있다. 이웃한 두 주의 생산량의 차를 $u$라 하고, 늘린 양을 $p$, 줄인 양을 $q$로 두자.</p>
+
+$$u=p-q,\quad p\ge0,\quad q\ge0$$
+
+<p>$\lvert u\rvert$ 대신 $p+q$를 쓴다. $u=-15$이면 $p=0$, $q=15$이고 $p+q=15$다. $p=5$, $q=20$도 $p-q=-15$를 만족하지만 $p+q=25$로 더 크다. 두 양이 모두 양수이면 둘에서 같은 양을 빼도 차는 그대로이고 합은 줄어든다. 그래서 $p+q$에 양수를 곱한 비용을 가장 작게 하면 $p$와 $q$ 가운데 하나는 0이 되고, $p+q=\lvert u\rvert$가 된다.</p>
+
+<div class="box theorem" id="formula-split">
+  <p class="box-label">공식 · 양을 나누어 적기</p>
+  <p>비용이나 이익에 곱한 수는 0 이상이다. 나눈 양 $s_1,\ldots,s_K$와 $p$, $q$는 아래의 조건과 비용에만 나온다. 다른 constraint에는 쓰지 않는다.</p>
+  <ul>
+    <li>$x=s_1+\cdots+s_K$, $0\le s_k\le$ ($k$째 구간의 길이)<br>$x$톤의 비용 대신 $c_1s_1+\cdots+c_Ks_K$를 쓴다. 비용을 작게 하고 $c_1\le\cdots\le c_K$이면 최솟값이 같다. 마지막 구간에는 한도가 없어도 된다.</li>
+    <li>이익을 크게 하는 문제에서는 $c_k$를 1톤의 이익으로 둔다. $c_1\ge\cdots\ge c_K$이면 최댓값이 같다.</li>
+    <li>$u=p-q$, $p\ge0$, $q\ge0$<br>$\lvert u\rvert$ 대신 $p+q$를 쓴다. 비용을 작게 하면 최솟값이 같다.</li>
+    <li>곱한 수가 양수이면 optimal solution에서 다음도 성립한다. 비용에서 $c_1&lt;\cdots&lt;c_K$이거나 이익에서 $c_1&gt;\cdots&gt;c_K$이면 앞 구간부터 채워진다. 비용에서 $\lvert u\rvert$ 대신 $p+q$를 썼으면 $p$와 $q$ 가운데 하나는 0이다.</li>
+  </ul>
+</div>
+
+<h2 id="limits">많이 만들수록 싸지면 틀린 답이 나온다</h2>
+
+<p>앞의 정리와 공식에는 조건이 있었다. 조건이 맞지 않으면 어떻게 될까? 이번에는 한 주에 30톤을 넘는 양이 1톤에 14가 아니라 6으로 싸진다고 하자. <a href="684-optimization-modeling.html#assumptions">10톤을 넘긴 부분의 운임이 싸지는 경우</a>도 이런 비용이다. 40톤의 비용을 세 가지로 계산해 비교하자.</p>
+
+<figure id="fig-discount">
+  <div class="plot-host" id="discount-plot"></div>
+  <figcaption><b>두 방법 모두 실제 비용 360을 내지 못한다.</b> 굵은 꺾은선이 실제 비용이고, 가는 점선은 두 직선을 늘인 것이다.</figcaption>
+</figure>
+
+<div class="table-wrap" id="table-discount">
+<table class="explain">
+  <thead><tr><th scope="col">40톤의 비용</th><th scope="col">계산</th></tr></thead>
+  <tbody>
+    <tr><td>실제 비용</td><td>$10\cdot30+6\cdot10$<br>$=360$</td></tr>
+    <tr><td>양을 나누는 방법</td><td>$10\cdot0+6\cdot40$<br>$=240$</td></tr>
+    <tr><td>변수 $y$를<br>두는 방법</td><td>$10\cdot40=400$</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>양을 나누면 linear programming은 싼 구간부터 채운다. 이번에는 뒤 구간이 싸므로 앞의 30톤을 비워 둔 채 뒤 구간에 40톤을 모두 둔다. 변수 $y$를 두면 $y$는 두 직선 가운데 높은 쪽에 걸린다. 기울기가 작아지는 꺾은선은 두 직선 가운데 낮은 쪽이므로 실제 비용과 다르다.</p>
+
+<p>가장 큰 값을 크게 하려는 문제에서도 이 방법을 쓸 수 없다. $I_1\le z,\ldots,I_4\le z$를 두고 $z$를 크게 하면, 재고와 관계없이 $z$를 얼마든지 크게 할 수 있다. 부등식은 $z$가 너무 작아지는 것만 막기 때문이다.</p>
+
+<p>많이 만들수록 싸지는 비용을 바르게 적으려면 앞 구간이 다 찼는지를 나타내는 변수가 더 필요하다. <a href="691-special-ordered-sets.html">special ordered set</a> 장에서 다룬다.</p>
+
+<h2 id="answer">처음 질문에 답한다</h2>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">질문의 답</p>
+  <p>적을 수 있다. 비용을 작게 하는 문제에서 가장 큰 값, 많을수록 비싸지게 꺾이는 비용, 절댓값은 모두 일차식 여럿 가운데 가장 큰 값이다. 그 값 대신 변수 하나를 두고, 일차식이 모두 그 변수 이하라는 조건을 더한다.</p>
+  <p>그 값에 곱한 수는 0 이상이어야 한다. 많을수록 싸지는 비용에는 이 방법을 쓸 수 없다.</p>
+</div>
+
+<p>이 장의 세 비용을 적는 법을 모으면 다음과 같다. 칸마다 첫 줄은 objective function에 쓰는 식이고, 그 아래는 더하는 조건이다.</p>
+
+<div class="table-wrap" id="table-answer">
+<table class="explain">
+  <thead><tr><th scope="col">비용</th><th scope="col">변수 하나를 둔다</th><th scope="col">양을 나눈다</th></tr></thead>
+  <tbody>
+    <tr><td>가장 많은<br>재고</td><td class="nowrap">$6z$<br>$I_t\le z$</td><td>쓰지<br>않는다</td></tr>
+    <tr><td>꺾이는<br>생산비</td><td class="nowrap">$y$<br>$10x\le y$<br>$14x-120\le y$</td><td class="nowrap">$10s_1+14s_2$<br>$x=s_1+s_2$<br>$0\le s_1\le30$<br>$s_2\ge0$</td></tr>
+    <tr><td>달라진 양<br>$\lvert u\rvert$</td><td class="nowrap">$v$<br>$u\le v$<br>$-u\le v$</td><td class="nowrap">$p+q$<br>$u=p-q$<br>$p\ge0$<br>$q\ge0$</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="separable">굽은 비용은 꺾은선으로 어림한다</h2>
+
+<p>비용의 그래프가 꺾은선이 아니라 곡선일 때도 이 방법을 쓸 수 있을까? 한 주의 생산비가 $5x+\frac{x^2}{10}$이고, 한 주에 60톤까지 만들 수 있다고 하자. 곡선 위의 점을 20톤마다 찍어 선분으로 이으면 꺾은선이 된다.</p>
+
+<figure id="fig-chords">
+  <div class="plot-host" id="chords-plot"></div>
+  <figcaption><b>선분은 곡선보다 조금 높다.</b> 선분의 기울기는 7, 11, 15로 차례로 커진다. 30톤의 실제 비용은 240이고 선분의 높이는 250이다.</figcaption>
+</figure>
+
+<p>기울기가 차례로 커지므로 이 꺾은선은 앞의 방법으로 적을 수 있다. 다만 원래 비용과 같지는 않고 어림한 것이다. 얼마나 다를까? 20톤과 40톤 사이의 선분은 $11x-80$이다. 선분의 높이에서 곡선의 높이를 빼면 다음과 같다.</p>
+
+$$\begin{aligned}
+&amp;(11x-80)-\Bigl(5x+\frac{x^2}{10}\Bigr)\\
+&amp;=\frac{(x-20)(40-x)}{10}
+\end{aligned}$$
+
+<p>이 차는 두 끝에서 0이고 가운데인 30톤에서 10으로 가장 크다. 다른 두 구간에서도 차는 0 이상 10 이하다. 구간의 폭을 10톤으로 줄이면 차는 2.5를 넘지 않는다. 구간을 좁힐수록 정확해지고, 그만큼 구간의 수는 늘어난다.</p>
+
+<p>네 주의 비용을 모두 이렇게 어림하면, 어떤 계획이든 어림한 비용은 실제 비용보다 0 이상 40 이하만큼 크다. 실제로 가장 싼 계획도 어림하면 많아야 40 비싸지므로, 어림한 문제의 최솟값은 원래 최솟값보다 많아야 40 크다. 어림한 비용은 실제 비용보다 작지 않으므로 원래 최솟값보다 작아지지도 않는다. 그래도 가장 싼 계획 자체는 다를 수 있다.</p>
+
+<p>이렇게 할 수 있는 것은 생산비가 $x_1$의 함수, $x_2$의 함수처럼 변수 하나의 함수를 더한 꼴이기 때문이다. 변수마다 따로 그래프를 그려 꺾은선으로 바꿀 수 있다.</p>
+
+<div class="box definition" id="def-separable">
+  <p class="box-label">정의 · separable function과 separable programming</p>
+  <p>변수 하나의 함수들을 더한 꼴로 쓸 수 있는 함수를 <b>separable function</b>이라고 한다. objective function과 constraint의 함수가 모두 separable function인 최적화 문제를 다루는 일을 <b>separable programming</b>이라고 한다.</p>
+</div>
+
+<p>일차식은 언제나 separable function이다. $\max(I_1,I_2,I_3,I_4)$는 네 재고를 함께 비교해야 하므로 separable function이 아니다. 그 대신 변수 $z$를 두면 창고의 비용이 $6z$가 되어, 공장의 문제도 separable programming의 문제가 된다.</p>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="box-uses">
+  <p class="box-label">가장 나쁜 경우나 벗어난 양을 줄이는 결정</p>
+  <ul>
+    <li><b>순찰 배치.</b> 고속도로 순찰대가 여러 구간에 경찰관을 나누어 보낸다. 과속이 줄어드는 양의 합만 크게 하면 효과가 큰 구간에만 몰릴 수 있다. 효과가 가장 작은 구간의 값을 크게 하면 모든 구간을 살피게 된다.</li>
+    <li><b>자료에 맞는 식 찾기.</b> 관측한 값과 식으로 계산한 값의 차를 줄이려고 한다. 차의 절댓값을 더한 값을 작게 할 수도 있고, 가장 큰 절댓값을 작게 할 수도 있다. 예측하는 식이 계수의 일차식이면 두 문제 모두 linear programming으로 적는다.</li>
+  </ul>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<ul>
+  <li>많이 살수록 1톤의 값이 싸지면 이 장의 방법은 틀린 답을 낸다. 앞 구간을 다 채워야 뒤 구간을 쓸 수 있다는 조건은 어떻게 적을까? <a href="691-special-ordered-sets.html">special ordered set</a> 장에서 다룬다.</li>
+  <li>꺾은선의 꺾인 점에서는 미분할 수 없다. linear programming으로 바꾸지 않고 함수의 기울기를 따라 가장 낮은 곳을 찾으려면, 꺾인 점에서는 기울기 대신 무엇을 써야 할까? <a href="777-subgradients.html">subgradient</a> 장에서 다룬다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li>공장의 문제에서는 <a href="#largest">창고의 크기를 변수로 두고</a> 네 주의 재고가 모두 들어간다는 조건을 적었다. 창고에 돈이 들기 때문에 가장 싼 계획에는 빈 자리가 없다.</li>
+    <li>곱한 수가 0 이상이면 <a href="#thm-added-variables">변수를 둔 문제의 최솟값</a>은 원래 문제의 최솟값과 같다. 곱한 수가 양수이면 optimal solution에서 그 변수의 값도 가장 큰 값과 같다.</li>
+    <li>기울기가 차례로 커지는 꺾은선은 <a href="#split">구간마다 양을 나누어</a> 적어도 된다. 비용을 작게 하면 싼 앞 구간부터 채워진다.</li>
+    <li><a href="#limits">많이 만들수록 싸지는 비용</a>에서는 앞 구간을 비운 채 뒤 구간을 쓰는 틀린 답이 나온다.</li>
+    <li>변수 하나의 함수를 더한 비용은 <a href="#separable">변수마다 꺾은선으로 어림할 수 있다</a>. 꺾은선의 기울기가 차례로 커지면 비용을 작게 하는 문제를 이 장의 방법으로 적는다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-largest-route">
+  <p class="box-label">질문 1</p>
+  <p>공장 P에는 50톤, 공장 Q에는 40톤이 있다. 이것을 모두 도시 A, B, C에 30톤씩 보낸다. P와 Q에서 세 도시로 가는 길은 모두 여섯이다. 한 길에 물건이 몰리지 않게, 여섯 길로 보내는 양 가운데 가장 큰 값을 작게 하려고 한다. linear programming으로 어떻게 적을까? 가장 작은 값은 얼마인가?</p>
+  <details><summary>답 보기</summary>
+    <p>P에서 A로 보내는 양을 $x_{PA}$처럼 쓰자. 변수 $z$를 하나 더 두고 $z$를 minimize한다. 공장마다 보내는 양의 합과 도시마다 받는 양의 합을 맞추는 등식, 여섯 양이 0 이상이라는 조건은 그대로 적는다. 여기에 여섯 양이 모두 $z$ 이하라는 조건을 더한다.</p>
+    <p>P의 50톤은 세 길로 나누어 가고 한 길의 양은 $z$ 이하이므로 $3z\ge50$, 즉 $z\ge\frac{50}{3}$이다. P에서 세 도시로 $\frac{50}{3}$톤씩, Q에서 $\frac{40}{3}$톤씩 보내면 도시마다 $\frac{50}{3}+\frac{40}{3}=30$톤을 받는다. 이때 가장 큰 양이 $\frac{50}{3}$톤이므로 가장 작은 값은 $\frac{50}{3}$이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-warehouse-price">
+  <p class="box-label">질문 2</p>
+  <p>본문의 공장에서 창고의 비용이 1톤마다 6이 아니라 10이라고 하자. 네 주의 수요는 20, 50, 15, 50톤이고, 생산비는 한 주에 30톤까지 1톤에 10, 넘는 양은 1톤에 14다. 생산량이 달라지는 비용은 없다. 가장 싼 계획과 비용은 무엇인가?</p>
+  <details><summary>답 보기</summary>
+    <p>창고를 빌리지 않고 수요대로 20, 50, 15, 50톤을 만드는 계획이고, 비용은 1510이다.</p>
+    <p>창고가 $z$톤이면 둘째 주와 넷째 주에 $20-z$톤 이상씩 초과한다는 것은 그대로다. 그래서 비용은 다음 값 이상이다.</p>
+    $$\begin{aligned}
+    &amp;1350+4\cdot2(20-z)+10z\\
+    &amp;=1510+2z
+    \end{aligned}$$
+    <p>$z\ge0$이므로 비용은 1510 이상이고, 1510이 되려면 $z=0$이어야 한다. 창고 1톤으로 초과 근무를 2톤 줄여 8을 아낄 수 있지만, 창고에 10이 든다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-which">
+  <p class="box-label">질문 3</p>
+  <p>본문의 공장에서 네 주의 생산량을 정하려고 한다. 다음 가운데 이 장의 방법으로 linear programming에 적을 수 있는 것은 무엇인가?</p>
+  <ol>
+    <li>생산량이 가장 많은 주와 가장 적은 주의 생산량의 차를 작게 한다.</li>
+    <li>한 주의 비용이 만들지 않으면 0이고, 만들면 50에 1톤마다 10을 더한 값이다. 네 주의 비용의 합을 작게 한다.</li>
+    <li>네 주의 생산량의 합을 135톤으로 정하고, 생산량이 가장 적은 주의 생산량을 크게 한다.</li>
+  </ol>
+  <details><summary>답 보기</summary>
+    <p>첫째와 셋째를 적을 수 있다.</p>
+    <p>첫째는 $x_t\le z$, $w\le x_t$를 네 주에 모두 적고 $z-w$를 minimize한다. 비용을 작게 하면 $z$는 가장 많은 생산량까지 내려가고 $w$는 가장 적은 생산량까지 올라간다. 셋째는 생산량의 합이 135라는 등식을 적고, $w\le x_t$를 네 주에 모두 적은 다음 $w$를 maximize한다.</p>
+    <p>둘째의 비용은 일차식 여럿 가운데 가장 큰 값이 아니다. 0톤, 5톤, 10톤의 비용은 0, 100, 150이다. 일차식의 5톤에서의 값은 0톤과 10톤에서의 값의 평균이다. 0톤에서 0 이하이고 10톤에서 150 이하인 일차식은 5톤에서 75 이하이므로, 그런 일차식을 아무리 모아도 5톤의 비용 100이 나오지 않는다.</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var GRAY = 'fill:var(--muted);fill-opacity:.45;stroke:none';
+  var THICK = 'stroke-width:3.4';
+  function minus(n) { return String(n).replace('-', '−'); }
+  function host(id) { return document.getElementById(id); }
+  function top(fig, points, cls) {
+    for (var i = 1; i < points.length; i++) fig.line(points[i - 1], points[i], { cls: cls || 'accent' }).setAttribute('style', THICK);
+  }
+
+  /* 두 직선 위로 y를 내린다. */
+  Plot.create(host('drop-plot'), {
+    x: [0, 60], y: [0, 720], aspect: 0.78, maxWidth: 460, xTicks: [0, 15, 30, 45, 60], yTicks: [0, 200, 400, 600],
+    xLabel: '생산량 x (톤)', label: '직선 10x와 14x−120 가운데 높은 쪽을 굵게 그렸다. 생산량 40톤에서 y를 내리면 440에서 멈춘다. 다른 직선의 높이는 400이다.', pad: { l: 42, r: 14, t: 14, b: 46 }
+  }, function (fig) {
+    fig.curve(function (x) { return 10 * x; }, { cls: 'muted dashed', from: 30 });
+    fig.curve(function (x) { return 14 * x - 120; }, { cls: 'muted dashed', from: 120 / 14, to: 30 });
+    top(fig, [[0, 0], [30, 300], [60, 720]]);
+    fig.line([40, 640], [40, 456], { cls: 'warm' });
+    fig.line([38.6, 484], [40, 456], { cls: 'warm' });
+    fig.line([41.4, 484], [40, 456], { cls: 'warm' });
+    fig.text([40, 640], 'y를 내린다', { anchor: 'middle', dy: -8, cls: 'warm' });
+    fig.point([40, 440], { cls: 'accent', r: 6 });
+    fig.text([40, 440], '440', { anchor: 'end', dx: -10, dy: 1 });
+    fig.point([40, 400], { cls: 'hollow', r: 5 });
+    fig.text([40, 400], '400', { dx: 9, dy: 15 });
+    fig.text([52, 520], '10x', { dx: 6, dy: 20 });
+    fig.text([15, 90], '14x−120', { dx: 10, dy: 14 });
+  });
+
+  /* 조작 그림. z마다 가장 싼 계획 하나는 본문의 세 직선 가운데 가장 높은 값과 비용이 같다. */
+  var NEED = [20, 50, 15, 50], input = host('warehouse-z'), visited = {};
+  function state() {
+    var z = Number(input.value), a = Math.min(z, 10), b = Math.min(z, 15);
+    var x = [20 + a, 50 - a, 15 + b, 50 - b], stock = [], over = [], left = 0, make = 0;
+    x.forEach(function (q, i) {
+      left += q - NEED[i];
+      stock.push(left);
+      over.push(Math.max(q - 30, 0));
+      make += 10 * q + 4 * over[i];
+    });
+    return { z: z, x: x, stock: stock, over: over, make: make, cost: make + 6 * z };
+  }
+  var bars = Plot.create(host('warehouse-plot'), {
+    x: [0.5, 4.5], y: [0, 56], aspect: 0.5, maxWidth: 440, xTicks: [], yTicks: [0, 10, 20, 30, 40, 50],
+    yLabel: '톤', label: '주마다의 생산량과 재고, 창고의 크기를 나타낸 그림. 수는 아래의 표에 있다.', pad: { l: 34, r: 12, t: 10, b: 10 }
+  }, function (fig) {
+    var s = state();
+    s.x.forEach(function (q, i) {
+      var t = i + 1;
+      fig.rect([t - 0.32, 0], [t - 0.02, Math.min(q, 30)], { cls: 'fill-accent' });
+      if (q > 30) fig.rect([t - 0.32, 30], [t - 0.02, q], { cls: 'fill-accent' }).setAttribute('style', 'fill-opacity:.7');
+      if (s.stock[i]) fig.rect([t + 0.02, 0], [t + 0.32, s.stock[i]], {}).setAttribute('style', GRAY);
+      fig.line([t - 0.01, s.z], [t + 0.38, s.z], { cls: 'curve dashed' });
+    });
+  });
+  var costs = Plot.create(host('warehouse-cost'), {
+    x: [-0.6, 20.6], y: [1480, 1540], aspect: 0.5, maxWidth: 440, xTicks: [0, 5, 10, 15, 20], yTicks: [1480, 1500, 1520, 1540],
+    xLabel: '창고의 크기 (톤)', yLabel: '비용', label: '지금까지 바꾸어 본 창고의 크기마다 비용을 점으로 나타낸 그림.', pad: { l: 48, r: 12, t: 10, b: 42 }
+  }, function (fig) {
+    var s = state();
+    Object.keys(visited).forEach(function (z) { fig.point([Number(z), visited[z]], { cls: 'hollow', r: 4 }); });
+    fig.point([s.z, s.cost], { cls: 'accent', r: 6 });
+  });
+  function show() {
+    var s = state(), rows = host('warehouse-table').tBodies[0].rows;
+    [s.x, s.over, s.stock].forEach(function (v, r) {
+      v.forEach(function (n, i) { rows[r].cells[i + 1].textContent = n; });
+    });
+    visited[s.z] = s.cost;
+    host('warehouse-z-value').textContent = s.z;
+    input.setAttribute('aria-valuetext', s.z + '톤');
+    host('warehouse-note').innerHTML = '생산비 ' + s.make + ' + 창고 ' + 6 * s.z + ' = <b>' + s.cost + '</b>';
+    bars.redraw();
+    costs.redraw();
+  }
+  input.addEventListener('input', show);
+  show();
+
+  Plot.create(host('bounds-plot'), {
+    x: [0, 20], y: [1470, 1540], aspect: 0.7, maxWidth: 460, xTicks: [0, 5, 10, 15, 20], yTicks: [1480, 1500, 1520, 1540],
+    xLabel: '창고의 크기 z (톤)', label: '가장 싼 비용은 창고 0톤에서 1510, 10톤에서 1490, 15톤에서 1500, 20톤에서 1530이다. 세 직선 1510−2z, 1470+2z, 1410+6z 가운데 가장 높은 값이다.', pad: { l: 48, r: 14, t: 14, b: 46 }
+  }, function (fig) {
+    [[1510, -2], [1470, 2], [1410, 6]].forEach(function (l) {
+      fig.line([0, l[0]], [20, l[0] + 20 * l[1]], { cls: 'muted dashed' });
+    });
+    top(fig, [[0, 1510], [10, 1490], [15, 1500], [20, 1530]]);
+    fig.point([10, 1490], { cls: 'accent', r: 6 });
+    fig.text([10, 1490], '1490', { anchor: 'middle', dy: -13 });
+    fig.text([3, 1504], '1510−2z', { dx: 6, dy: -9 });
+    fig.text([0.4, 1482.5], '1470+2z', {});
+    fig.text([17.5, 1515], '1410+6z', { anchor: 'end', dx: -8, dy: -4 });
+  });
+
+  Plot.create(host('absolute-plot'), {
+    x: [-22, 22], y: [-22, 24], aspect: 0.74, maxWidth: 420, xTicks: [-20, -10, 10, 20], yTicks: [-20, -10, 10, 20], xFormat: minus, yFormat: minus,
+    label: 'u와 −u의 두 직선 가운데 높은 쪽이 u의 절댓값이다. u가 −15일 때 두 높이는 −15와 15다.', pad: { l: 14, r: 14, t: 14, b: 14 }
+  }, function (fig) {
+    fig.line([-22, -22], [0, 0], { cls: 'muted dashed' });
+    fig.line([0, 0], [22, -22], { cls: 'muted dashed' });
+    top(fig, [[-22, 22], [0, 0], [22, 22]]);
+    fig.point([-15, 15], { cls: 'accent', r: 6 });
+    fig.point([-15, -15], { cls: 'hollow', r: 5 });
+    fig.text([-15, 15], '15', { dx: 10, dy: 0 });
+    fig.text([-15, -15], '−15', { dx: 9, dy: 12 });
+    fig.text([15, 15], 'u', { anchor: 'end', dx: -9, dy: -2 });
+    fig.text([15, -15], '−u', { anchor: 'end', dx: -9, dy: 10 });
+  });
+
+  Plot.create(host('slopes-plot'), {
+    x: [0, 60], y: [0, 800], aspect: 0.78, maxWidth: 460, xTicks: [0, 15, 30, 45, 60], yTicks: [0, 200, 400, 600, 800],
+    xLabel: '생산량 x (톤)', label: '세 직선 10x, 14x−120, 18x−300 가운데 가장 높은 부분을 굵게 이은 꺾은선. 30톤에서 300, 45톤에서 510이고 60톤에서 780이다.', pad: { l: 42, r: 14, t: 14, b: 46 }
+  }, function (fig) {
+    fig.line([30, 300], [60, 600], { cls: 'muted dashed' });
+    fig.line([120 / 14, 0], [30, 300], { cls: 'muted dashed' });
+    fig.line([45, 510], [60, 720], { cls: 'muted dashed' });
+    fig.line([300 / 18, 0], [45, 510], { cls: 'muted dashed' });
+    top(fig, [[0, 0], [30, 300], [45, 510], [60, 780]]);
+    fig.point([30, 300], { cls: 'accent', r: 5 });
+    fig.point([45, 510], { cls: 'accent', r: 5 });
+    fig.text([15, 150], '10x', { anchor: 'end', dx: -8, dy: -6 });
+    fig.text([37.5, 405], '14x−120', { anchor: 'end', dx: -10, dy: -6 });
+    fig.text([52.5, 645], '18x−300', { anchor: 'end', dx: -10, dy: -6 });
+  });
+
+  Plot.create(host('discount-plot'), {
+    x: [0, 60], y: [0, 620], aspect: 0.78, maxWidth: 460, xTicks: [0, 15, 30, 45, 60], yTicks: [0, 200, 400, 600],
+    xLabel: '생산량 (톤)', label: '30톤을 넘으면 기울기가 10에서 6으로 작아지는 비용. 40톤의 실제 비용은 360이고, 두 방법으로 계산한 값은 240과 400이다.', pad: { l: 42, r: 14, t: 14, b: 46 }
+  }, function (fig) {
+    fig.curve(function (x) { return 10 * x; }, { cls: 'muted dashed', from: 30 });
+    fig.curve(function (x) { return 6 * x + 120; }, { cls: 'muted dashed', to: 30 });
+    top(fig, [[0, 0], [30, 300], [60, 480]]);
+    fig.point([40, 360], { cls: 'accent', r: 6 });
+    fig.point([40, 400], { cls: 'warm', r: 5 });
+    fig.point([40, 240], { cls: 'warm', r: 5 });
+    fig.text([40, 360], '실제 360', { dx: 10, dy: 15 });
+    fig.text([40, 400], '변수 y 400', { anchor: 'end', dx: -9, dy: -4, cls: 'warm' });
+    fig.text([40, 240], '양을 나눔 240', { anchor: 'middle', dy: 21, cls: 'warm' });
+  });
+
+  Plot.create(host('chords-plot'), {
+    x: [0, 60], y: [0, 700], aspect: 0.78, maxWidth: 460, xTicks: [0, 20, 40, 60], yTicks: [0, 200, 400, 600],
+    xLabel: '생산량 (톤)', label: '곡선 5x+x²/10과 0, 20, 40, 60톤의 점을 이은 선분 셋. 네 점의 높이는 0, 140, 360, 660이다. 30톤에서 곡선은 240, 선분은 250이다.', pad: { l: 42, r: 14, t: 14, b: 46 }
+  }, function (fig) {
+    fig.curve(function (x) { return 5 * x + x * x / 10; }, { cls: 'curve' });
+    var p = [[0, 0], [20, 140], [40, 360], [60, 660]];
+    for (var i = 1; i < 4; i++) fig.line(p[i - 1], p[i], { cls: 'accent' });
+    p.forEach(function (q) { fig.point(q, { cls: 'accent', r: 4.5 }); });
+    fig.text([10, 70], '기울기 7', { anchor: 'middle', dx: 4, dy: -28 });
+    fig.text([30, 250], '기울기 11', { anchor: 'end', dx: -10, dy: -12 });
+    fig.text([50, 510], '기울기 15', { anchor: 'end', dx: -10, dy: -8 });
+    fig.text([33, 160], '곡선 240', { dx: 0, dy: 13 });
+    fig.text([33, 160], '선분 250', { dx: 0, dy: 29 });
+    fig.line([30, 240], [32.5, 160], { cls: 'muted' });
+  });
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
