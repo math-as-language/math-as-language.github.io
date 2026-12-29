@@ -3,20 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Loss functions for classification · 수학이라는 언어</title>
+<title>Surrogate loss function: 틀린 개수 대신 줄이는 함수 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="machine-learning">
 <meta name="book:order" content="4830">
-<meta name="book:summary" content="틀린 개수를 바로 줄이는 계산은 할 수 없다. 그 대신 무엇을 줄여야 같은 판단에 이르는가?">
+<meta name="book:summary" content="문턱을 조금 옮겨도 틀린 개수는 대개 그대로여서 어느 쪽으로 옮길지 알 수 없다. 틀린 개수 대신 무엇을 줄여야 하는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="틀린 개수를 바로 줄이는 계산은 할 수 없다. 그 대신 무엇을 줄여야 같은 판단에 이르는가?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<style>
+#fig-threshold .numbers { display:flex; justify-content:space-around; font:15px/1.6 var(--sans); font-variant-numeric:tabular-nums; }
+#fig-threshold .numbers span { text-align:center; }
+#fig-threshold output { display:block; font-weight:bold; }
+#fig-threshold label { display:block; text-align:center; font-variant-numeric:tabular-nums; }
+#fig-threshold input { display:block; }
+.chapter .table-wrap :is(td,th) { padding-inline:5px; text-align:center; }
+.loss-key { text-align:center; font:14px/1.6 var(--sans); }
+#fig-curves .loss-key { display:flex; flex-wrap:wrap; justify-content:center; gap:4px 16px; }
+#fig-curves .loss-key > span::before { content:""; display:inline-block; width:26px; border-top:3px var(--sample); vertical-align:middle; margin-right:5px; }
+</style>
+<meta name="description" content="문턱을 조금 옮겨도 틀린 개수는 대개 그대로여서 어느 쪽으로 옮길지 알 수 없다. 틀린 개수 대신 무엇을 줄여야 하는가?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/908-surrogate-loss-functions.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="Loss functions for classification">
-<meta property="og:description" content="틀린 개수를 바로 줄이는 계산은 할 수 없다. 그 대신 무엇을 줄여야 같은 판단에 이르는가?">
+<meta property="og:title" content="Surrogate loss function: 틀린 개수 대신 줄이는 함수">
+<meta property="og:description" content="문턱을 조금 옮겨도 틀린 개수는 대개 그대로여서 어느 쪽으로 옮길지 알 수 없다. 틀린 개수 대신 무엇을 줄여야 하는가?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/908-surrogate-loss-functions.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +44,592 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>Loss functions for classification</h1>
-  <p class="lead">틀린 개수를 바로 줄이는 계산은 할 수 없다. 그 대신 무엇을 줄여야 같은 판단에 이르는가?</p>
+  <h1>Surrogate loss function: 틀린 개수 대신 줄이는 함수</h1>
+  <p class="lead">문턱을 조금 옮겨도 틀린 개수는 대개 그대로여서 어느 쪽으로 옮길지 알 수 없다. 틀린 개수 대신 무엇을 줄여야 하는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="step">문턱을 옮겨도 두 판에서 틀린다</h2>
+<p><a href="907-perceptron.html#trays">모종판 여섯 개</a>에서 싹이 튼 판은 가운데 두 개다. 온도와 기록은 설명을 위해 지어낸 것이다. 문턱보다 온도가 높으면 싹이 튼다고 예측하자. 문턱을 17.5&nbsp;°C에서 18&nbsp;°C로 높이면 어느 판에서 예측이 바뀔까?</p>
+<figure id="fig-step">
+<svg class="plot" width="320" height="256" viewBox="0 0 320 256" role="img" aria-label="17.5도와 18도에서 모두 30도와 35도의 예측이 틀린다. 문턱이 15도 이상 20도 미만일 때 틀린 개수는 둘이다.">
+<g text-anchor="middle" class="label">
+<text x="160" y="17">온도 (°C)와 실제 답</text>
+<text x="72" y="39">10</text><text x="115" y="39">15</text><text x="158" y="39">20</text><text x="201" y="39">25</text><text x="244" y="39">30</text><text x="287" y="39">35</text>
+<text x="31" y="64">17.5</text><text x="31" y="93">18</text>
+<text x="72" y="64">0</text><text x="115" y="64">0</text><text x="158" y="64">1</text><text x="201" y="64">1</text><text x="244" y="64">0</text><text x="287" y="64">0</text>
+<text x="72" y="93">0</text><text x="115" y="93">0</text><text x="158" y="93">1</text><text x="201" y="93">1</text><text x="244" y="93">0</text><text x="287" y="93">0</text>
+</g>
+<path class="line accent" d="M136.5 47V70 M140.8 76V99"/>
+<path class="line warm" d="M253 51l10 10m0 -10l-10 10M296 51l10 10m0 -10l-10 10M253 80l10 10m0 -10l-10 10M296 80l10 10m0 -10l-10 10"/>
+<text class="label" x="10" y="124">틀린 개수</text>
+<path class="line muted" d="M26 135V215H306"/>
+<g class="tick" text-anchor="end"><text x="19" y="149">4</text><text x="19" y="176">3</text><text x="19" y="203">2</text></g>
+<path class="line accent dashed" d="M126 139V198 M130 139V198"/>
+<path class="line warm" d="M28 145H66 M66 172H106 M106 199H146 M146 172H186 M186 145H226 M226 172H266 M266 199H306"/>
+<g class="dot hollow"><circle cx="66" cy="145" r="4"/><circle cx="106" cy="172" r="4"/><circle cx="146" cy="199" r="4"/><circle cx="186" cy="172" r="4"/><circle cx="226" cy="145" r="4"/><circle cx="266" cy="172" r="4"/></g>
+<g class="dot warm"><circle cx="66" cy="172" r="4"/><circle cx="106" cy="199" r="4"/><circle cx="146" cy="172" r="4"/><circle cx="186" cy="145" r="4"/><circle cx="226" cy="172" r="4"/><circle cx="266" cy="199" r="4"/></g>
+<g text-anchor="middle" class="tick"><text x="66" y="231">10</text><text x="106" y="231">15</text><text x="146" y="231">20</text><text x="186" y="231">25</text><text x="226" y="231">30</text><text x="266" y="231">35</text><text x="166" y="251">문턱 (°C)</text></g>
+</svg>
+<figcaption><b>두 문턱에서 틀린 판.</b> 두 줄에 실제 답을 적었다. 세로선 오른쪽에서는 1로 예측한다. ×는 틀린 판이다. 아래 계단의 세로 점선은 왼쪽부터 17.5&nbsp;°C와 18&nbsp;°C에 그었다. 찬 점은 포함하고 빈 점은 뺀다.</figcaption>
+</figure>
+
+<p>어느 판에서도 예측이 바뀌지 않는다. 두 문턱에서 모두 30&nbsp;°C와 35&nbsp;°C의 판을 틀린다. 문턱이 15&nbsp;°C 이상 20&nbsp;°C 미만이면 어디에 있든 두 판을 틀린다. 그래서 틀린 개수만 보아서는 문턱을 높여야 할지 낮춰야 할지 알 수 없다.</p>
+<p>온도가 문턱과 같으면 <a href="907-perceptron.html#def-linear">Perceptron</a> 장처럼 0으로 예측한다. <a href="889-generalization.html#erm">Generalization</a> 장에서는 이때도 1로 예측했다.</p>
+<p>문턱이 10&nbsp;°C보다 낮으면 모두 1로 예측한다. 문턱을 올리면 여섯 온도에 이를 때마다 예측이 한 판씩 0으로 바뀐다. 그래서 예측은 모두 일곱 가지다. 실제 답은 낮은 온도부터 001100이다. 모두 1로 예측하면 네 판을 틀리고, 10&nbsp;°C의 판만 0으로 바뀌면 세 판을 틀린다. 이렇게 세면 4, 3, 2, 3, 4, 3, 2판이다.</p>
+<p>온도만 보면 일곱 경우를 다 비교할 만하다. 온도와 물의 양을 함께 보고 직선으로 두 무리를 나누면 기울기도 바꿔야 한다. 직선을 조금씩 돌려도 어느 점도 지나지 않는 동안에는 틀린 개수가 그대로다. 어느 점이 경계에 가까워졌는지 어떻게 알 수 있을까?</p>
+
+<h2 id="sign">점수에 답의 부호를 곱하면</h2>
+<p>문턱이 17.5&nbsp;°C일 때 15&nbsp;°C는 문턱보다 2.5&nbsp;°C 낮고 20&nbsp;°C는 2.5&nbsp;°C 높다. 이웃한 온도 사이의 한 칸이 5&nbsp;°C이므로 이 차이를 점수 1로 정한다. 그러면 15&nbsp;°C의 점수는 $-0.5$이고 20&nbsp;°C의 점수는 $+0.5$다.</p>
+<p>섭씨로 나타낸 온도를 $x$, 문턱을 $c$라고 하자. 점수 $f(x)$는 온도에서 문턱을 빼고 5로 나눈 값이다.</p>
+$$f(x)=\frac{x-c}{5}$$
+<p>점수가 양수면 싹이 튼다고 예측한다. 음수이거나 0이면 싹이 트지 않는다고 예측한다. 15&nbsp;°C에서는 싹이 트지 않았고 20&nbsp;°C에서는 싹이 텄으니 둘 다 맞혔다.</p>
+<p>맞힌 두 판에서 점수의 부호가 서로 다르다. 두 판을 같은 기준으로 비교하려고 <a href="907-perceptron.html#formula-update">perceptron을 고칠 때처럼</a> 답 0을 $-1$로, 답 1을 $+1$로 나타낸다. 점수에 이 부호를 곱하면 어떻게 될까?</p>
+<figure id="fig-sign">
+<svg class="plot" width="320" height="173" viewBox="0 0 320 173" role="img" aria-label="15도에서 음수인 점수에 마이너스 1을 곱하고 20도에서 양수인 점수에 플러스 1을 곱하면 둘 다 0.5다.">
+<g text-anchor="middle" class="label">
+<text x="81" y="18">15 °C · 싹 안 틈</text><text x="239" y="18">20 °C · 싹 틈</text>
+<text x="81" y="46">−0.5</text><text x="239" y="46">+0.5</text>
+<text x="68" y="82">× (−1)</text><text x="253" y="82">× (+1)</text>
+<text class="accent" x="160" y="131">+0.5</text>
+<text x="160" y="160">점수에 답의 부호를 곱한 값</text>
+</g>
+<path class="line accent" d="M81 55L145 108m-12 -1l12 1l-3 -12 M239 55L175 108m12 -1l-12 1l3 -12"/>
+</svg>
+<figcaption><b>맞힌 두 판.</b> 싹이 트지 않은 판에서는 점수에 $-1$을 곱한다. 그래서 음수였던 점수도 곱한 뒤에는 양수가 된다.</figcaption>
+</figure>
+
+<p>답의 부호를 $y$, 점수에 답의 부호를 곱한 값을 $z$라고 한다. 15&nbsp;°C에서는 $y=-1$이므로 $z=(-1)\times(-0.5)=0.5$다.</p>
+$$z=yf(x)$$
+<p>20&nbsp;°C에서도 $z=(+1)\times0.5=0.5$다. $z$가 양수면 맞히고 음수면 틀린다. $z=0$이면 점수가 0이므로 0으로 예측한다. 실제로 싹이 트지 않았으면 맞고 싹이 텄으면 틀린다.</p>
+<p>모든 점수를 두 배로 하면 문턱은 그대로인데 $z$는 두 배가 된다. 따라서 $z$만으로는 <a href="907-perceptron.html#def-margin">경계까지의 거리</a>를 알 수 없다.</p>
+
+<h2 id="hinge">맞힌 판의 loss는 언제 0으로 할까</h2>
+<p>문턱을 17.5&nbsp;°C에서 높이면 20&nbsp;°C와 25&nbsp;°C 중 어느 판부터 틀릴까? 20&nbsp;°C의 판이다. 문턱을 2.5&nbsp;°C만 높여도 이 판의 점수는 0이 되고 25&nbsp;°C의 판은 아직 맞힌다. 두 판을 구별하려면 맞힌 판에서도 점수에 따라 loss를 달리 정해야 한다.</p>
+<div class="box attempt" id="square">
+<p class="box-label">시도 · 답과 점수의 차이를 제곱하기</p>
+<p><a href="339-regression.html#slope-formula">직선을 맞출 때</a>처럼 답의 부호와 점수의 차이를 제곱하면 어떨까? 두 판 모두 답의 부호가 $+1$이다.</p>
+$$\begin{aligned}
+(1-0.5)^2&amp;=0.25,\\
+(1-1.5)^2&amp;=0.25.
+\end{aligned}$$
+<p class="verdict">두 판의 제곱 오차는 모두 0.25다. 25&nbsp;°C에서 점수를 2로 높이면 예측은 여전히 맞는데 제곱 오차는 1로 커진다.</p>
+</div>
+
+<p>맞힌 판에서는 온도가 문턱에서 더 멀어져도 loss가 커지지 않아야 한다. 여기서는 맞힌 판이 문턱에서 한 칸 이상 떨어져 있으면 loss를 0으로 정하자. 한 칸이 5&nbsp;°C이므로 이때 $z$는 1 이상이다. 1은 우리가 정한 기준이다. $z$가 1에 모자라면 그만큼을 loss로 삼는다. 20&nbsp;°C에서는 $z=0.5$이므로 loss가 0.5이고 25&nbsp;°C에서는 $z=1.5$이므로 loss가 0이다.</p>
+<p>틀린 판에도 같은 기준을 적용한다. 30&nbsp;°C에서는 점수가 2.5인데 싹이 트지 않았으므로 $z=-2.5$다. 1까지 3.5가 모자란다.</p>
+<figure id="fig-hinge">
+<div class="plot-host" id="hinge-chart"></div>
+<p class="loss-key">점수 0에서 실제 답 1이면 틀림 · 실제 답 0이면 맞음</p>
+<figcaption><b>1까지 모자란 만큼.</b> 가로축은 $z$이고 실선은 hinge loss다. 문턱이 17.5&nbsp;°C일 때 30&nbsp;°C의 판은 실선에서 $z=-2.5$인 점이고 20&nbsp;°C의 판은 $z=0.5$인 점이다. $z=1$부터는 loss가 0이다. 점선의 높이는 $z\le0$이면 1, $z>0$이면 0이다. 실선은 어디서나 점선보다 높거나 같다.</figcaption>
+</figure>
+<div class="box definition" id="def-hinge">
+<p class="box-label">정의 · hinge loss와 surrogate loss function</p>
+<p>점수에 답의 부호를 곱한 값이 $z$일 때, 1에서 $z$를 뺀 뒤 음수면 0으로 바꾼 값을 <b>hinge loss</b>라고 한다. 한 판의 loss를 $\phi(z)$로 적는다.</p>
+$$\phi(z)=\max(0,1-z)$$
+<p>$\phi$는 ‘파이’라고 읽는다. 틀린 개수는 판마다 <a href="889-generalization.html#def-loss">0–1 loss</a>를 구해 더한 값이다. 원래 loss를 대신해 줄일 함수를 <b>surrogate loss function</b>이라고 한다. Hinge loss가 한 예다.</p>
+</div>
+
+<p>틀린 판에서는 $z\le0$이므로 hinge loss가 1 이상이다. 맞힌 판에서도 hinge loss는 0 이상이다. 따라서 훈련 자료의 hinge loss의 합은 틀린 개수 이상이다. 가령 점수가 0이고 실제 답도 0이면 맞혔는데도 hinge loss가 1이다.</p>
+
+<h3 id="threshold">여섯 판의 hinge loss를 더하면 얼마일까</h3>
+<p>문턱 17.5&nbsp;°C에서 여섯 판의 hinge loss를 한 판씩 구해 모두 더해 보자.</p>
+<div class="table-wrap">
+<table>
+<caption>문턱 17.5&nbsp;°C에서 한 판씩 구한 hinge loss</caption>
+<thead><tr><th>온도(°C)</th><th>점수</th><th>$z$</th><th>hinge loss</th></tr></thead>
+<tbody>
+<tr><th>10</th><td>−1.5</td><td>1.5</td><td>0</td></tr>
+<tr><th>15</th><td>−0.5</td><td>0.5</td><td>0.5</td></tr>
+<tr><th>20</th><td>0.5</td><td>0.5</td><td>0.5</td></tr>
+<tr><th>25</th><td>1.5</td><td>1.5</td><td>0</td></tr>
+<tr><th>30</th><td>2.5</td><td>−2.5</td><td>3.5</td></tr>
+<tr><th>35</th><td>3.5</td><td>−3.5</td><td>4.5</td></tr>
+</tbody>
+</table>
+</div>
+<p>여섯 판의 합은 $0.5+0.5+3.5+4.5=9$다. 틀린 판은 둘이다.</p>
+<p class="question">문턱을 17.5&nbsp;°C에서 18&nbsp;°C로 높이면 틀린 개수는 그대로다. Hinge loss의 합은 커질까, 작아질까? 문턱을 높이면 모든 점수가 작아진다. $z$는 어느 판에서 커질까?</p>
+<figure id="fig-threshold" class="interactive">
+<div class="numbers" aria-live="polite">
+<span>문턱 (°C)<output id="shown-c" for="cutoff">17.5</output></span>
+<span>틀린 개수<output id="mistakes" for="cutoff">2</output></span>
+<span>hinge loss의 합<output id="hinge-total" for="cutoff">9.0</output></span>
+</div>
+<div id="slider-chart" class="plot-host"></div>
+<label for="cutoff">문턱을 옮겨 보세요.</label>
+<input id="cutoff" type="range" min="5" max="40" step="0.5" value="17.5" aria-label="문턱 온도, 섭씨">
+<figcaption><b>같은 문턱에서 비교한 두 그래프.</b> 가로축은 모두 문턱(°C)이다. 위 계단은 틀린 개수, 아래의 꺾은선은 hinge loss의 합이다. 세로 점선은 지금 정한 문턱에 그렸다. 찬 점은 포함하고 빈 점은 뺀다.</figcaption>
+</figure>
+<p>합은 9에서 8.8로 줄어든다. 문턱을 0.5&nbsp;°C 높이면 점수가 모두 0.1씩 작아진다. 답의 부호가 $-1$인 10, 15, 30, 35&nbsp;°C에서는 $z$가 0.1씩 커지고 $+1$인 20, 25&nbsp;°C에서는 0.1씩 작아진다.</p>
+<div class="table-wrap"><table>
+<caption>문턱을 높였을 때 달라진 네 판의 hinge loss</caption>
+<thead><tr><th>문턱 (°C)</th><th>15도</th><th>20도</th><th>30도</th><th>35도</th></tr></thead>
+<tbody><tr><th>17.5</th><td>0.5</td><td>0.5</td><td>3.5</td><td>4.5</td></tr>
+<tr><th>18</th><td>0.4</td><td>0.6</td><td>3.4</td><td>4.4</td></tr></tbody>
+</table></div>
+<p>10&nbsp;°C와 25&nbsp;°C에서는 $z$가 여전히 1 이상이어서 loss가 0이다. 표의 네 판 가운데 세 판에서 0.1씩 줄고 한 판에서 0.1 늘어 합이 0.2 작아졌다.</p>
+
+<h3 id="convex">문턱을 어디까지 옮길까</h3>
+<p>20&nbsp;°C에서 맞히려면 점수가 양수여야 하고 30&nbsp;°C에서 맞히려면 점수가 0 이하여야 한다. 그런데 30&nbsp;°C의 점수가 언제나 20&nbsp;°C의 점수보다 2만큼 크다. 이 두 판의 hinge loss의 합은 적어도 얼마일까?</p>
+<p>20&nbsp;°C에서 hinge loss는 $\max(0,1-f(20))$이므로 $1-f(20)$ 이상이다. 30&nbsp;°C에서는 답의 부호가 $-1$이므로 hinge loss가 $1+f(30)$ 이상이다. 따라서 두 판의 hinge loss의 합은 다음 값 이상이다.</p>
+$$1-f(20)+1+f(30)=2+2=4$$
+<p>25&nbsp;°C와 35&nbsp;°C에서도 점수 차가 2이므로 두 판의 hinge loss의 합은 4 이상이다. 나머지 두 판의 hinge loss도 0 이상이므로 여섯 판의 합은 적어도 8이다.</p>
+<p>문턱이 22.5&nbsp;°C일 때 낮은 온도부터 hinge loss를 더하면 실제로 8이다.</p>
+$$0+0+1.5+0.5+2.5+3.5=8$$
+<p><a href="#fig-threshold">문턱을 옮겨 보면</a> 20&nbsp;°C부터 35&nbsp;°C까지 꺾은선이 수평이다. 이 구간에서 왜 합이 늘 8일까? 10&nbsp;°C와 15&nbsp;°C의 점수는 $-1$ 이하이므로 hinge loss가 0이다. 20&nbsp;°C와 25&nbsp;°C의 점수는 1 이하이고 30&nbsp;°C와 35&nbsp;°C의 점수는 $-1$ 이상이다. 따라서 두 판씩 짝지어 계산한 식에서 음수를 0으로 바꿀 일이 없다.</p>
+
+<p>다른 자료에서도 문턱을 조금 옮겨 합이 더 줄지 않으면 거기서 멈춰도 될까?</p>
+<p><a href="145-convexity.html#thm-local-global">볼록함수의 극솟값은 언제나 최솟값이다</a>. 문턱에 따라 hinge loss의 합이 어떻게 변하는지 보면 이 성질을 적용할 수 있다.</p>
+<p>$z=y(x-c)/5$이므로 $1-z$는 문턱 $c$의 일차식이다. 일차함수와 상수 함수 0은 모두 볼록하다.</p>
+<p>두 볼록함수의 <a href="145-convexity.html#thm-build">최댓값도 볼록하고 합도 볼록하다</a>. 그러므로 한 판의 hinge loss가 볼록하고 여섯 판의 합도 볼록하다.</p>
+<details>
+<summary>기울기와 절편을 함께 바꿔도 볼록한 이유</summary>
+<p>입력에서 미리 계산한 <a href="907-perceptron.html#trays">feature</a>를 벡터 $v$에 적고 가중치 $w$만 바꾼다. 점수는 $w^\top v$다. 두 가중치의 가중평균으로 점수를 구한다. 둘째 가중치에 곱할 비율 $s$는 0 이상 1 이하다.</p>
+$$\begin{aligned}
+((1-s)w_1+sw_2)^\top v
+&amp;=(1-s)w_1^\top v\\
+&amp;\quad +s w_2^\top v .
+\end{aligned}$$
+<p>결과는 두 점수의 가중평균이다. 답의 부호를 곱해도 $z$의 가중평균을 얻는다. 따라서 $\phi$가 볼록하면 <a href="145-convexity.html#def-convexity">볼록성의 정의</a>에 두 $z$를 대입해 각 판의 loss가 가중치의 함수로도 볼록함을 알 수 있다.</p>
+</details>
+<p>결국 조금 옮겨서 합을 더 줄일 수 없으면 멈춰도 된다. Hinge loss의 합을 문턱으로 미분한 값이 음수면 문턱을 조금 높일 때, 양수면 조금 낮출 때 합이 줄어든다.</p>
+<p>직선 조각을 이은 그래프라 미분계수가 0인 곳에서는 그 근처가 수평이다. 이때 <a href="145-convexity.html#thm-local-global">극솟값을 얻으므로 최솟값</a>도 얻는다. 20&nbsp;°C처럼 꺾이는 곳에서는 양옆의 기울기를 따로 확인한다.</p>
+
+<div class="box theorem" id="formula-bound">
+<p class="box-label">공식 · 틀린 개수와 hinge loss의 합</p>
+<p>훈련 자료에 판이 $n$개 있고 $n>0$이다. $i$번째 판에서 점수에 답의 부호를 곱한 값은 $z_i=y_i f(x_i)$다.</p>
+$$\text{틀린 개수}\le\sum_{i=1}^n\max(0,1-z_i)$$
+<ul>
+<li>양변을 판의 수 $n$으로 나누면 <a href="889-generalization.html#minimum">training error</a>는 훈련 자료의 평균 hinge loss 이하다.</li>
+<li>점수가 문턱이나 가중치의 일차식이면 그 변수를 바꿀 때 hinge loss의 합은 볼록하다.</li>
+<li>규칙을 정한 뒤 훈련 자료와 독립으로 같은 분포에서 새 판을 뽑는다. 이 판에서도 0–1 loss는 hinge loss 이하다. 양변의 기댓값을 구하면 새 판에서 틀릴 확률은 새 판의 평균 hinge loss 이하다.</li>
+</ul>
+</div>
+
+<div class="box key" id="answer">
+<p class="box-label">처음 질문의 답</p>
+<p>판마다 0–1 loss를 <b>볼록한 loss</b>로 바꾸어 그 합을 줄인다. 이 장의 첫 예는 hinge loss다. 그 합은 틀린 개수 이상이다. 맞힌 판과 틀린 판 모두에서 $z$가 1에 모자란 만큼을 더한다.</p>
+<p>틀린 개수가 같아도 훈련 자료에서 hinge loss의 합은 달라질 수 있다. 기울기가 0과 다르면 문턱을 어느 방향으로 조금 옮겨야 합이 작아질지도 알 수 있다.</p>
+<p>그런데 문턱을 17.5&nbsp;°C에서 22.5&nbsp;°C로 옮기면 hinge loss의 합은 9에서 최솟값 8로 줄고 틀린 개수는 2에서 3으로 늘어난다. 20&nbsp;°C의 판까지 틀리기 때문이다. 합이 가장 작은 문턱이라고 해서 틀린 개수도 가장 적은 것은 아니다.</p>
+<p>그래도 hinge loss를 줄이는 까닭은 <a href="#bayes">새 판에서 틀릴 확률</a>을 따질 때 알아본다.</p>
+</div>
+
+<h2 id="curves">틀린 판에서 점수의 절댓값이 커지면</h2>
+<p>30&nbsp;°C의 판에서 점수를 2.5에서 3.5로 높이면 $z$는 $-2.5$에서 $-3.5$로 작아진다. 이때 hinge loss는 3.5에서 4.5로 커진다. 다른 loss도 똑같이 1만큼 커질까?</p>
+<p>먼저 <a href="354-logistic-regression.html#score">logistic regression의 log loss</a>를 살펴보자. 점수가 0이면 두 답의 확률을 각각 $1/2$로 어림하므로 자연로그로 구한 loss는 $-\ln(1/2)=\ln2$다. 약 0.693이므로 틀려도 1보다 작다. 여기서는 $\ln2$로 나눠 점수 0에서 loss가 1이 되도록 한다. 로그의 밑을 2로 바꾼 셈이다.</p>
+<p>점수를 $t$라고 하면 싹틀 확률은 $e^t/(1+e^t)$이고 싹트지 않을 확률은 $1/(1+e^t)$다. 관찰한 답에 매긴 확률을 $p$라고 하자. $-\log_2 p=\log_2(1/p)$이므로 먼저 확률의 역수를 구한다.</p>
+<ul>
+<li>싹이 텄으면 역수는 $(1+e^t)/e^t=1+e^{-t}$이고 loss는 $\log_2(1+e^{-t})$다.</li>
+<li>싹이 트지 않았으면 역수는 $1+e^t$이고 loss는 $\log_2(1+e^t)$다.</li>
+</ul>
+<p>싹이 텄으면 $z=t$이고 트지 않았으면 $z=-t$다. 두 경우 모두 loss는 $\log_2(1+e^{-z})$다. 이 함수를 <b>logistic loss</b>라고 한다.</p>
+<p>틀린 판에서 $z$가 1 작아질 때마다 loss를 $e$배로 늘려 보자. $z=0$에서 1로 시작하면 $-1$에서 $e$, $-2$에서 $e^2$까지 커진다. 이처럼 $e^{-z}$로 정한 함수를 <b>exponential loss</b>라고 한다.</p>
+
+<figure id="fig-curves">
+<div class="plot-host" id="curve-chart"></div>
+<div class="loss-key" aria-hidden="true">
+<span style="--sample:solid var(--accent)">hinge</span>
+<span style="--sample:dashed var(--ink)">logistic</span>
+<span style="--sample:dotted var(--warm)">exponential</span>
+<span style="--sample:dashed var(--muted)">계단</span>
+</div>
+
+<figcaption><b>같은 $z$에서 비교한 세 loss.</b> 가로축은 $z$, 세로축은 한 판의 loss다. 실선은 hinge, 긴 파선은 logistic, 점선은 exponential loss다. 짧은 파선으로 그린 계단은 $z\le0$에서 1이고 나머지에서는 0이다.</figcaption>
+</figure>
+
+<div class="table-wrap">
+<table>
+<caption>한 판의 loss와 제곱 오차. $y^2=1$이므로 제곱 오차는 $(f(x)-y)^2=(z-1)^2$이다. 소수는 셋째 자리까지 반올림했다.</caption>
+<thead><tr><th>$z$</th><th>hinge</th><th>logistic</th><th>exp.</th><th>제곱</th></tr></thead>
+<tbody>
+<tr><th>−2</th><td>3</td><td>3.069</td><td>7.389</td><td>9</td></tr>
+<tr><th>0</th><td>1</td><td>1</td><td>1</td><td>1</td></tr>
+<tr><th>1</th><td>0</td><td>0.452</td><td>0.368</td><td>0</td></tr>
+<tr><th>3</th><td>0</td><td>0.070</td><td>0.050</td><td>4</td></tr>
+</tbody></table></div>
+<p>30&nbsp;°C의 판에서 $z$가 $-2.5$에서 $-3.5$로 작아지면 hinge loss는 1 커진다. Logistic loss는 약 3.721에서 5.092로, exponential loss는 약 12.182에서 33.115로 커진다. 셋 중 exponential loss가 가장 많이 늘었다.</p>
+<p>맞힌 판에서 $z$가 1을 넘으면 hinge loss는 계속 0이다. Logistic loss와 exponential loss는 $z$가 커질수록 0에 가까워져도 늘 양수다. 제곱 오차는 오히려 커진다. 네 점을 직선으로 모두 가를 수 있어도 제곱 오차의 합이 가장 작은 직선으로는 한 점에서 틀릴 수 있다.</p>
+<details id="fit">
+<summary>네 점을 다 맞히는 직선과 제곱 오차의 합이 가장 작은 직선</summary>
+<p>수직선 위의 네 수 $0,1,2,20$에서 답의 부호가 차례로 $-1,+1,+1,+1$이다. 입력을 $r$로 적으면 직선 $2r-1$의 점수는 $-1,1,3,39$다. 입력 20에서도 맞히지만 이 점의 제곱 오차는 $(39-1)^2=1444$다.</p>
+<figure id="fig-fit">
+<div class="plot-host" id="fit-near"></div>
+<figcaption><b>입력 0에서 달라지는 예측.</b> 네 점 중 처음 세 점만 그렸다. 점의 높이는 답의 부호다. 가파른 직선은 $2r-1$이고 완만한 직선은 네 점의 제곱 오차의 합이 가장 작은 직선이다.</figcaption>
+</figure>
+<p>네 점으로 <a href="089-orthogonality.html#formula-least-squares">least squares의 두 식</a>을 풀면 점수는 $(281+46r)/1091$이다. 입력 0에서 점수가 약 0.26이므로 1로 예측해 틀린다. 한편 $2r-1$에서는 $z$가 차례로 $1,1,3,39$여서 네 점 모두 hinge loss가 0이다.</p>
+
+</details>
+
+<p>Logistic loss와 exponential loss도 볼록할까? Logistic loss를 $z$로 미분하면 $-e^{-z}/((1+e^{-z})\ln2)$다. 분자와 분모에 $e^z$를 곱하면 $-1/((1+e^z)\ln2)$다. 한 번 더 미분하면 다음 값을 얻는다.</p>
+$$\frac{e^z}{(1+e^z)^2\ln2}>0$$
+<p>Exponential loss는 두 번 미분해도 $e^{-z}$다. 두 함수 모두 <a href="145-convexity.html#thm-convex-tests">이계도함수가 양수이므로 볼록하다</a>. 문턱에 따라 $z$가 일정한 기울기로 변하므로 <a href="#convex">hinge loss에서처럼</a> 판마다 구한 loss의 합도 볼록하다.</p>
+<div class="box theorem" id="formula-losses">
+<p class="box-label">공식 · 세 가지 loss와 틀린 개수</p>
+<p>한 판에서 $z$로 세 가지 loss를 구하는 식은 다음과 같다.</p>
+<ul>
+<li>Hinge loss는 $\max(0,1-z)$다.</li>
+<li>Logistic loss는 $\log_2(1+e^{-z})$다. 자연로그로 구한 log loss를 $\ln2$로 나눈다.</li>
+<li>Exponential loss는 $e^{-z}$다.</li>
+</ul>
+<p>세 함수 모두 $z\le0$이면 1 이상이고 $z>0$이면 0 이상이다. 따라서 어느 하나를 택해 훈련 자료에서 더해도 틀린 개수 이상이다.</p>
+</div>
+<details>
+<summary>볼록해도 최솟값을 얻지 못할 때</summary>
+<p>모든 판에서 $z>0$이면 가중치를 두 배로 할 때마다 각 판의 logistic loss가 줄어든다. 이렇게 두 배로 늘리다 보면 합은 0에 가까워져도 유한한 점수에서는 양수다. <a href="354-logistic-regression.html#separated">모든 점을 가를 때의 log loss</a>도 마찬가지다. 로그의 밑을 바꾸어도 양수 $\ln2$로 나눌 뿐이므로 두 점수에서 loss의 대소 관계는 그대로다.</p>
+</details>
+
+<h2 id="bayes">Hinge loss를 줄여도 되는 까닭</h2>
+<p>틀린 개수보다 크거나 같기만 하면 될까? 판마다 loss를 1로 정해도 이 조건을 만족하지만 어느 답이 나을지는 알 수 없다. Hinge loss를 줄이면 새 판에서 더 자주 맞힐까?</p>
+<p><a href="898-classification.html#trays">여섯 온도 중 하나</a>를 같은 확률로 뽑아 새 판에 씨를 뿌린다. 이번에는 온도마다 싹틀 확률을 알고 그 온도의 점수를 따로 정할 수 있다고 하자. 확률도 설명을 위해 지어낸 수다.</p>
+<p>20&nbsp;°C에서 싹틀 확률은 0.8이다. 1로 예측하면 틀릴 확률이 0.2이고 0으로 예측하면 0.8이다. 따라서 <a href="898-classification.html#def-bayes">Bayes classifier</a>는 1로 예측한다.</p>
+<p>이 온도에서 점수를 1로 정하면 싹이 틀 때는 $z=1$이고 싹이 트지 않을 때는 $z=-1$이다. Hinge loss는 각각 0과 2다. 두 경우의 hinge loss에 각각의 확률을 곱해 더하면 이 온도에서 새 판의 평균 hinge loss를 얻는다.</p>
+$$0.8\times0+0.2\times2=0.4$$
+<p>점수가 $-1$이면 두 경우의 hinge loss가 뒤바뀌어 평균은 $0.8\times2+0.2\times0=1.6$이다. 점수가 0이면 두 경우 모두 hinge loss가 1이다. 점수 1에서 얻은 평균 0.4보다 더 줄일 수 있을까?</p>
+<figure id="fig-conditional">
+<div class="plot-host" id="conditional-chart"></div>
+<figcaption><b>20&nbsp;°C에서 새 판의 평균 hinge loss.</b> 가로축은 답을 보기 전에 정할 점수다. 감소하는 파선은 싹이 틀 때의 hinge loss에 0.8을 곱한 것이다. 증가하는 점선은 싹이 트지 않을 때의 hinge loss에 0.2를 곱한 것이다. 실선은 두 항을 더한 그래프다.</figcaption>
+</figure>
+<p>점수가 1보다 커지면 싹이 틀 때의 hinge loss는 계속 0이고 싹이 트지 않을 때의 hinge loss만 커진다. 반대로 $-1$보다 작아지면 싹이 트지 않을 때는 계속 0이고 싹이 틀 때만 커진다.</p>
+<p>$-1$부터 1까지는 점수를 1만큼 높일 때 첫째 항은 0.8 작아지고 둘째 항은 0.2 커진다. 평균은 0.6 작아진다. 결국 점수가 1일 때 평균 hinge loss가 가장 작다. 이 점수로 예측한 답은 1이므로 Bayes classifier의 답과 같다.</p>
+
+<p>이제 한 온도에서 싹틀 확률을 $q$, 점수를 $t$라고 하자. 그 온도에서 새 판의 loss의 기댓값을 $C_q(t)$로 적고 ‘시 큐 티’라고 읽는다. 온도가 주어졌을 때의 평균이므로 조건부 평균이다.</p>
+<p>싹이 트면 loss가 $\phi(t)$이고 트지 않으면 $\phi(-t)$다. 각각의 확률을 곱해 더한다.</p>
+$$C_q(t)=q\phi(t)+(1-q)\phi(-t)$$
+<p>Hinge loss에서 $-1\le t\le1$이면 $1-t$와 $1+t$가 모두 0 이상이므로 0으로 바꿀 항이 없다.</p>
+$$\begin{aligned}
+ C_q(t)&amp;=q(1-t)+(1-q)(1+t)\\
+ &amp;=1+(1-2q)t .
+\end{aligned}$$
+<p>기울기는 $1-2q$다. $q>1/2$이면 기울기가 음수이므로 점수 1에서 평균 hinge loss가 가장 작다. $q&lt;1/2$이면 기울기가 양수이므로 점수 $-1$에서 가장 작다. $q=1/2$이면 $-1$부터 1까지 기울기가 0이다. 이 구간 전체에서 최솟값을 얻고 어느 답이든 절반의 확률로 맞힌다.</p>
+<details>
+<summary>점수가 $-1$보다 작거나 1보다 커도 평균이 더 작아지지 않는 이유</summary>
+<p>$t&lt;-1$이면 평균 hinge loss는 $q(1-t)$이고 기울기는 $-q$다. $t>1$이면 평균은 $(1-q)(1+t)$이고 기울기는 $1-q$다. 따라서 $0&lt;q&lt;1$이면 점수가 이 구간들로 벗어날수록 평균이 커진다. $q=1$이면 1 이상인 모든 점수에서, $q=0$이면 $-1$ 이하인 모든 점수에서 평균이 0이다.</p>
+</details>
+
+<h3 id="log-odds">싹틀 확률을 점수로 바꾸면</h3>
+<p>Hinge loss에서는 싹틀 확률이 0.8이든 0.9든 점수 1에서 평균 hinge loss가 가장 작다. Logistic loss를 줄여도 싹틀 확률이 0.8일 때와 0.9일 때 점수가 같을까?</p>
+<p>20&nbsp;°C에서 점수가 0이면 logistic loss는 언제나 1이다. 점수를 $\ln4$로 정하면 <a href="354-logistic-regression.html#def-logistic-regression">logistic regression의 식</a>에서 싹틀 확률은 $4/(1+4)=0.8$이다. 이 점수에서 평균 logistic loss를 구해 보자.</p>
+$$0.8\log_2\frac54+0.2\log_2 5\simeq0.722$$
+<figure id="fig-log-odds">
+<div class="plot-host" id="odds-chart"></div>
+<figcaption><b>싹틀 확률에 따른 평균 logistic loss.</b> 가로축은 점수다. 세 점은 각 곡선에서 가장 낮은 곳이다. 왼쪽 점부터 싹틀 확률이 0.2, 0.5, 0.8이다.</figcaption>
+</figure>
+
+<p>점수 $\ln4$에서 왜 최소일까? 미분하기 전에 평균 logistic loss에 양수 $\ln2$를 곱해 자연로그로 바꾼다. 싹이 텄을 때는 $\ln(1+e^{-t})$이고 트지 않았을 때는 $\ln(1+e^t)$다. 첫 식에서 로그 안의 수를 $e^t$로 통분하면 $\ln(1+e^t)-t$를 얻는다.</p>
+$$\begin{aligned}
+(\ln 2)C_q(t)
+&amp;=q\{\ln(1+e^t)-t\}\\
+&amp;\quad +(1-q)\ln(1+e^t)\\
+&amp;=\ln(1+e^t)-qt .
+\end{aligned}$$
+<p>$t$로 미분하면 $e^t/(1+e^t)-q$다. 분수는 $1-1/(1+e^t)$와 같으므로 점수가 커질수록 커진다. 분수가 $q$와 같아지는 곳에서 기울기가 음수에서 양수로 바뀐다.</p>
+<p>싹틀 확률이 0.8이면 $e^t=0.8(1+e^t)$에서 $0.2e^t=0.8$이므로 $e^t=4$다. 확률이 0.9이면 $0.1e^t=0.9$이므로 $e^t=9$다. 두 점수는 $\ln4$와 $\ln9$로 서로 다르다.</p>
+<p>일반적으로 $0&lt;q&lt;1$이면 $(1-q)e^t=q$다. 양수 $1-q$로 나누고 자연로그를 취하면 <a href="354-logistic-regression.html#log-odds">log odds</a>를 얻는다.</p>
+$$t=\ln\frac q{1-q}$$
+<p>$q>1/2$이면 분자가 분모보다 커서 점수가 양수다. $q&lt;1/2$이면 점수가 음수다. $q=1/2$이면 최적 점수가 0이어서 0으로 예측한다. 두 답 모두 Bayes classifier의 답이 된다.</p>
+<details>
+<summary>싹틀 확률이 0이나 1이면 어떻게 될까?</summary>
+<p>$q=0$이면 점수를 한없이 낮출 때, $q=1$이면 한없이 높일 때 평균 logistic loss가 0에 가까워진다. 유한한 점수에서는 0에 이르지 못한다. 이런 온도가 나올 확률이 양수이면 그 온도의 평균을 계속 줄일 수 있으므로 전체 평균도 유한한 점수에서 최솟값을 얻지 못한다.</p>
+</details>
+
+<p><a href="898-classification.html#trays">모종판 여섯 곳의 확률</a>은 모두 0보다 크고 1보다 작다.</p>
+<div class="table-wrap"><table>
+<caption>온도마다 새 판의 평균 loss가 가장 작은 점수. 로그는 소수 둘째 자리까지 반올림했다.</caption>
+<thead><tr><th>°C</th><th>$q$</th><th>hinge</th><th>logistic</th><th>예측</th></tr></thead>
+<tbody>
+<tr><th>10</th><td>0.1</td><td>−1</td><td>−2.20</td><td>0</td></tr>
+<tr><th>15</th><td>0.3</td><td>−1</td><td>−0.85</td><td>0</td></tr>
+<tr><th>20</th><td>0.8</td><td>1</td><td>1.39</td><td>1</td></tr>
+<tr><th>25</th><td>0.9</td><td>1</td><td>2.20</td><td>1</td></tr>
+<tr><th>30</th><td>0.4</td><td>−1</td><td>−0.41</td><td>0</td></tr>
+<tr><th>35</th><td>0.1</td><td>−1</td><td>−2.20</td><td>0</td></tr>
+</tbody></table></div>
+<p>여섯 온도의 확률이 각각 $1/6$이므로 온도별 평균 여섯 개를 더해 6으로 나누면 새 판의 평균 loss다. 온도마다 점수를 따로 정하면 여섯 항을 모두 최소로 할 수 있다. 여기서 한 항이 최솟값보다 커지면 나머지 다섯 항은 이미 최소라서 그만큼 줄일 수 없다. 그래서 여섯 항이 모두 최소일 때 새 판의 평균 loss도 가장 작다.</p>
+<p>점수가 양수일 때만 1로 예측하면 두 방법 모두 예측이 001100이다. 새 판에서 틀릴 확률인 <a href="889-generalization.html#formula-risk">risk</a>는 다음과 같다.</p>
+$$\frac{0.1+0.3+0.2+0.1+0.4+0.1}{6}=\frac15$$
+<p><a href="898-classification.html#thm-bayes">Bayes error</a>와 같다. 이 계산에는 온도마다 싹틀 확률을 썼다. 처음 여섯 판에서 싹이 튼 기록만 가지고는 이 확률을 알 수 없다.</p>
+<div class="box theorem" id="formula-bayes">
+<p class="box-label">공식 · 한 온도에서 평균 loss가 가장 작은 점수</p>
+<p>싹틀 확률 $q$가 0보다 크고 1보다 작다고 하자. $q>1/2$이면 점수 1에서, $q&lt;1/2$이면 점수 $-1$에서 평균 hinge loss가 가장 작다. 평균 logistic loss가 가장 작은 점수는 $\ln(q/(1-q))$다.</p>
+<p>$q=1/2$이면 평균 hinge loss는 $[-1,1]$ 전체에서, 평균 logistic loss는 0에서 가장 작다. 이때는 두 답 모두 맞힐 확률이 같다.</p>
+<p>어느 경우에나 점수가 양수일 때만 1로 예측하면 Bayes classifier의 답을 얻는다.</p>
+</div>
+
+<h3 id="calibration">0에서의 기울기와 점수의 부호</h3>
+<p>어느 답으로 더 자주 맞히는지만 알고 싶다면 가장 좋은 점수를 끝까지 구해야 할까? <a href="#fig-conditional">20&nbsp;°C의 그래프</a>를 다시 보자. 점수가 0일 때 그래프가 오른쪽으로 내려간다. 점수를 0 이하로 제한하면 평균 hinge loss가 적어도 1인데 양수까지 허용하면 0.4까지 줄어든다.</p>
+<p>다른 loss에서도 싹틀 확률이 절반보다 크면 0 이하의 점수에서, 절반보다 작으면 0 이상의 점수에서 평균 loss를 구해 보자. 반대 부호의 점수까지 살펴보면 평균 loss를 더 줄일 수 있을까?</p>
+<div class="box theorem" id="thm-calibration">
+<p class="box-label">정리 · 평균 loss를 가장 작게 하는 점수의 부호</p>
+<p>한 온도에서 싹틀 확률은 $q$이고 한 판의 loss는 $\phi(z)$다. 실수 전체에서 정의되고 실숫값을 갖는 볼록함수 $\phi$가 0에서 미분가능하고 $\phi'(0)&lt;0$이라고 하자.</p>
+<p>$q\ne1/2$이고 한 온도에서 평균 loss가 가장 작은 점수 $t$가 있으면 그 점수의 부호는 다음과 같다.</p>
+$$q>\tfrac12\ \Longrightarrow\ t>0$$
+$$q&lt;\tfrac12\ \Longrightarrow\ t&lt;0$$
+<p>점수를 온도마다 따로 정해 평균 loss를 최소로 하면 <a href="898-classification.html#def-bayes">Bayes classifier</a>처럼 더 자주 맞히는 답으로 예측한다.</p>
+</div>
+<p>0에서 기울기는 hinge loss에서 $-1$, logistic loss에서 $-1/(2\ln2)$, exponential loss에서 $-1$이다. 모두 음수다. Hinge loss는 1에서 꺾이지만 0 근처에서는 직선이다.</p>
+<details id="proof-calibration">
+<summary>증명 · 0에서의 기울기로 두 부호를 비교하기</summary>
+<p>평균 loss가 $t=0$에서 어느 방향으로 줄어드는지 확인한다. 그 반대 방향에서는 볼록성으로 평균 loss가 작아지지 않음을 보인다.</p>
+<ol>
+<li><b>한 온도에서 평균 loss를 미분한다.</b>
+<p>$C_q(t)=q\phi(t)+(1-q)\phi(-t)$다. 둘째 항에서 $-t$를 미분하면 $-1$이다. 따라서</p>
+$$\begin{aligned}
+ C'_q(0)&amp;=q\phi'(0)-(1-q)\phi'(0)\\
+ &amp;=(2q-1)\phi'(0).
+\end{aligned}$$
+<p>$q>1/2$이면 기울기가 음수다. 그래서 0보다 조금 큰 점수에서 평균 loss가 $C_q(0)$보다 작다.</p></li>
+<li><b>0 이하의 점수와 비교한다.</b>
+<p>평균을 낼 때 음수가 아닌 수를 곱해 더하므로 $C_q$도 볼록하다. $\phi(-t)$가 볼록한 이유는 두 점수의 부호를 바꿔도 내분하는 비율이 같기 때문이다. $t$가 어떤 실수든 $0&lt;s&lt;1$에서 <a href="145-convexity.html#def-convexity">볼록성의 부등식</a>을 0과 $t$ 사이에 적용하자.</p>
+$$C_q(st)\le (1-s)C_q(0)+sC_q(t)$$
+<p>양변에서 $C_q(0)$을 빼고 양수 $s$로 나눈다.</p>
+$$\frac{C_q(st)-C_q(0)}s\le C_q(t)-C_q(0)$$
+<p>$s$가 양수이면서 0에 가까워지면 좌변은 $tC'_q(0)$에 수렴한다. $t\ne0$이면 분모를 $st$로 바꿔 미분계수를 구한 뒤 $t$를 곱한 식이다. $t=0$이면 좌변이 0이다.</p>
+<p>따라서 $C_q(t)\ge C_q(0)+tC'_q(0)$이다. $q>1/2$이고 $t\le0$이면 $tC'_q(0)\ge0$이므로 $C_q(t)\ge C_q(0)$이다. 그런데 1단계에서 어떤 $t>0$에서는 $C_q(t)&lt;C_q(0)$임을 보였다. 따라서 $q>1/2$일 때 최솟값을 얻는 점수가 있다면 양수다.</p></li>
+<li><b>싹이 트지 않을 확률이 더 큰 경우도 확인한다.</b>
+<p>$q&lt;1/2$이면 $C'_q(0)>0$이다. 그래서 $t\ge0$이면 평균 loss는 $C_q(0)$ 이상이다. 0보다 조금 작은 점수에서는 평균 loss가 $C_q(0)$보다 작다. 따라서 최솟값을 얻는 점수가 있다면 음수다.</p></li>
+</ol>
+</details>
+
+<h3 id="limited">문턱 하나만 정해야 한다면</h3>
+<p>처음처럼 $f(x)=(x-c)/5$로 여섯 온도의 점수를 한꺼번에 정하면 어떻게 될까? 싹틀 확률은 알고 문턱 $c$만 바꾼다. 새 판의 평균 hinge loss는 문턱이 20&nbsp;°C일 때만 가장 작다.</p>
+<p>문턱이 20&nbsp;°C이면 20&nbsp;°C의 판은 점수가 0이므로 0으로 예측한다. 이 온도에서는 확률 0.8로 싹이 트므로 대개 틀린다. 문턱이 17.5&nbsp;°C이면 이 판을 1로 예측한다. 나머지 다섯 온도에서는 두 문턱의 예측이 같다.</p>
+<div class="table-wrap"><table>
+<caption>낮은 온도부터 적은 예측과 새 판에서의 두 평균</caption>
+<thead><tr><th>문턱 (°C)</th><th>예측</th><th>평균 hinge loss</th><th>틀릴 확률</th></tr></thead>
+<tbody>
+<tr><th>17.5</th><td>001111</td><td>$163/120$</td><td>$11/30$</td></tr>
+<tr><th>20</th><td>000111</td><td>$5/4$</td><td>$7/15$</td></tr>
+</tbody></table></div>
+<p>평균 hinge loss는 문턱 20&nbsp;°C에서 더 작다. 그런데 새 판에서 틀릴 확률은 문턱 17.5&nbsp;°C에서 더 작다.</p>
+<details>
+<summary>평균 hinge loss가 20&nbsp;°C에서만 가장 작은 이유와 표의 계산</summary>
+<p>온도 $x$를 고정하면 문턱 $c$에 따른 점수의 기울기는 $-1/5$다. Hinge loss의 기울기를 구하려면 어느 구간에서 loss가 0인지 확인해야 한다.</p>
+<ul>
+<li>싹이 텄으면 $1-f(x)$와 0 중 큰 값을 취한다. $x&lt;c+5$이면 기울기는 $1/5$이고 $x>c+5$이면 0이다.</li>
+<li>싹이 트지 않았으면 $1+f(x)$와 0 중 큰 값을 취한다. $x>c-5$이면 기울기는 $-1/5$이고 $x&lt;c-5$이면 0이다.</li>
+</ul>
+<p>각각 등호가 성립하는 곳에서 그래프가 꺾인다.</p>
+<p>문턱이 15&nbsp;°C와 20&nbsp;°C 사이일 때 싹이 텄다면 10, 15, 20에서 기울기가 양수다. 싹틀 확률의 합은 $0.1+0.3+0.8=1.2$다. 싹이 트지 않았다면 15부터 35까지 기울기가 음수다. 싹이 트지 않을 확률의 합은 $0.7+0.2+0.1+0.6+0.9=2.5$다. 기울기에 확률을 곱해 여섯 온도에서 평균하면 $(1.2-2.5)/30$이다.</p>
+<p>20과 25 사이에서는 첫째 합에 25의 0.9를 더하고 둘째 합에서 15의 0.7을 뺀다. 기울기는 $(2.1-1.8)/30$으로 양수다. 볼록함수의 평균도 볼록하므로 기울기는 감소하지 않는다. 따라서 20보다 낮을 때는 미분되는 곳마다 기울기가 음수이고 20보다 높을 때는 양수다. 꺾이는 곳에서도 그래프가 이어지므로 20에서만 최소다.</p>
+<p><a href="#bayes">온도별 평균</a>을 구해 더하면 문턱 20&nbsp;°C에서 $0.3+0.6+1+0.2+1.8+3.6=7.5$다. 6으로 나누면 $5/4$다. 문턱 17.5&nbsp;°C에서는 기울기에 문턱의 변화를 곱해 $5/4+(-1.3/30)(-2.5)=163/120$을 얻는다.</p>
+<p>새 판에서 틀릴 확률은 온도마다 예측과 다른 답이 나올 확률을 구해 평균한 값이다. 문턱 20&nbsp;°C에서 점수가 0인 판은 0으로 예측하므로 셋째 항이 0.8이다. 문턱 17.5&nbsp;°C에서는 이 항이 0.2로 바뀐다.</p>
+$$\begin{aligned}
+\frac{0.1+0.3+0.8+0.1+0.6+0.9}6&amp;=\frac7{15},\\
+\frac{0.1+0.3+0.2+0.1+0.6+0.9}6&amp;=\frac{11}{30}.
+\end{aligned}$$
+</details>
+
+<h2 id="rank">두 판의 순서를 맞힐 때</h2>
+<p>새 판 두 개 중 싹이 튼 판을 먼저 살펴보려고 점수가 높은 판부터 확인한다. 이렇게 자료로 순서를 배우는 일을 <b>learning to rank</b>라고 한다. 훈련 자료에서 싹이 튼 판과 트지 않은 판을 하나씩 짝지어 순서를 비교한다.</p>
+<p>문턱이 17.5&nbsp;°C일 때 20&nbsp;°C와 15&nbsp;°C의 점수 차는 $0.5-(-0.5)=1$이다. 싹이 튼 판을 먼저 본다. 25&nbsp;°C와 30&nbsp;°C에서는 $1.5-2.5=-1$이므로 싹이 트지 않은 판을 먼저 본다.</p>
+<figure id="fig-pairs">
+<div class="table-wrap">
+<table>
+<caption>행의 점수에서 열의 점수를 뺀 결과 (온도 단위 °C)</caption>
+<thead><tr><th>싹 틈 ＼ 안 틈</th><th>10</th><th>15</th><th>30</th><th>35</th></tr></thead>
+<tbody>
+<tr><th>20</th><td>2</td><td>1</td><td><b>−2</b></td><td><b>−3</b></td></tr>
+<tr><th>25</th><td>3</td><td>2</td><td><b>−1</b></td><td><b>−2</b></td></tr>
+</tbody></table>
+</div>
+<figcaption><b>여덟 쌍 중 네 쌍에서 순서를 틀렸다.</b> 굵게 적은 음수 네 곳에서 싹이 트지 않은 판의 점수가 더 크다.</figcaption>
+</figure>
+<p>싹이 튼 판의 점수에서 싹이 트지 않은 판의 점수를 뺀 차이를 $d$라고 하자. $d$가 0 이하면 이 쌍의 순서를 틀린 것으로 센다. 점수가 조금 달라져도 순서가 같으면 틀린 쌍의 수는 그대로다. 이번에는 $z$ 자리에 $d$를 넣어 hinge loss를 구한다.</p>
+<div class="box theorem" id="formula-rank">
+<p class="box-label">공식 · 쌍마다 구한 hinge loss</p>
+<p>싹이 튼 판과 트지 않은 판을 한 쌍으로 묶는다. $d$는 싹이 튼 판의 점수에서 트지 않은 판의 점수를 뺀 차이다. $d\le0$이면 틀린 것으로 센다.</p>
+$$\text{틀린 쌍의 수}\le\sum_{\text{쌍마다}}\max(0,1-d)$$
+<p>틀린 쌍에서는 $1-d$가 1 이상이고 나머지 쌍에서도 hinge loss는 0 이상이다. 두 점수가 가중치의 일차식이면 그 차도 일차식이므로 이 합은 가중치의 볼록함수다.</p>
+</div>
+<p>문턱을 높여도 두 점수의 차는 그대로다. 순서를 바꾸려면 점수를 구하는 식을 바꿔야 한다. 온도에 곱하는 수의 부호를 바꾸면 순서가 뒤집힌다. <a href="907-perceptron.html#squared-temp">가운데 온도에서 떨어진 정도</a>로 점수를 정할 수도 있다. $u=(x-22.5)/5$일 때 점수를 $-u^2$으로 정하면 20&nbsp;°C와 25&nbsp;°C의 두 판이 공동 1위다.</p>
+<p>점수의 순서로 규칙을 평가하는 방법은 <a href="903-evaluating-classifiers.html">Confusion matrix와 ROC curve</a> 장에서 다룬다.</p>
+
+<h2 id="open">아직 남은 질문</h2>
+<ul>
+<li>모든 점을 가르는 선이 여러 개라면 가장 가까운 점까지의 거리를 어디까지 늘릴 수 있을까? <a href="909-maximal-margin-classifier.html">Maximal margin classifier</a> 장에서 다룬다.</li>
+<li>일부 점에서 틀려도 좋다면 거리와 hinge loss를 어떻게 함께 비교할까? <a href="910-support-vector-machines.html">Support vector machine</a> 장에서 다룬다.</li>
+<li>예측 규칙을 하나씩 더할 때 exponential loss는 어떻게 바뀔까? <a href="917-boosting.html">Boosting과 AdaBoost</a> 장과 <a href="918-gradient-boosting.html">Gradient boosting</a> 장에서 다룬다.</li>
+<li>점수를 직선 하나로 구하지 않아도 logistic loss를 그대로 쓸 수 있을까? <a href="954-neural-networks.html">Neural network</a> 장에서 여러 층을 쌓아 점수를 구한다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+<div class="box recap" id="recap-box">
+<p class="box-label">이 장에서 기억할 것</p>
+<ul>
+<li>틀린 개수가 같아도 <a href="#threshold">hinge loss의 합</a>은 달라질 수 있다. 합의 기울기가 음수면 문턱을 조금 높일 때, 양수면 조금 낮출 때 합이 작아진다.</li>
+<li>훈련 자료에서 <a href="#formula-losses">세 가지 loss</a> 중 하나를 정해 더하면 틀린 개수 이상이다. 이 합을 줄여도 틀린 개수는 늘 수 있다.</li>
+<li>여섯 온도에서 싹틀 확률을 알고 온도마다 점수를 따로 정하면 <a href="#formula-bayes">새 판의 평균 hinge loss나 평균 logistic loss를 최소로 하는 점수</a>로 Bayes classifier와 같은 답을 얻는다. <a href="#limited">문턱만 바꿀 때</a>는 예측이 달라질 수 있다.</li>
+</ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+<div class="box try" id="check-flat">
+<p class="box-label">질문 1 · 최솟값을 얻는 두 문턱</p>
+<p>문턱을 25&nbsp;°C에서 35&nbsp;°C로 옮겼다. 처음 여섯 판에서 hinge loss의 합과 training error는 각각 어떻게 달라질까? 온도가 문턱과 같은 판의 예측을 먼저 써 보자.</p>
+<details><summary>답 보기</summary>
+<p>문턱이 25&nbsp;°C이면 25&nbsp;°C에서도 0으로 예측한다. 예측 000011과 실제 답 001100을 비교하면 네 판을 틀린다. 문턱이 35&nbsp;°C이면 모두 0으로 예측하므로 두 판을 틀린다. Training error는 $4/6$에서 $2/6$로 줄어든다.</p>
+<p>Hinge loss의 합은 25&nbsp;°C에서 $0+0+2+1+2+3=8$이고 35&nbsp;°C에서 $0+0+4+3+0+1=8$이다. 두 문턱에서 모두 최솟값이다.</p>
+</details>
+</div>
+<div class="box try" id="check-bound">
+<p class="box-label">질문 2 · 한 판의 loss가 늘 1이면</p>
+<p>점수와 실제 답이 무엇이든 한 판의 loss를 항상 1로 정한다. 상수 함수라 볼록하고 훈련 자료에서 더하면 틀린 개수 이상이다. 싹틀 확률이 $3/4$인 온도에서 점수를 따로 정해 보자. 점수를 자유롭게 정할 때와 0 이하로 제한할 때 평균 loss의 최솟값은 각각 얼마일까? 평균 loss만 보고 어느 답이 더 자주 맞는지 알 수 있을까?</p>
+<details><summary>답 보기</summary>
+<p>어느 점수에서나 $3/4+1/4=1$이므로 두 경우 모두 1이다. 점수가 양수면 틀릴 확률이 $1/4$이고 0 이하면 $3/4$인데 평균 loss는 똑같다. 그래서 이 loss만 줄여서는 알 수 없다. 0에서 기울기가 0이라서 <a href="#thm-calibration">부호를 확인할 조건</a>도 만족하지 않는다.</p>
+</details>
+</div>
+<div class="box try" id="check-scale">
+<p class="box-label">질문 3 · 점수를 두 배로 하면</p>
+<p><a href="#fig-pairs">여덟 쌍의 표</a>에서 판마다 점수를 두 배로 하면 순서를 틀린 쌍은 몇 쌍일까? 쌍마다 hinge loss를 구해 더하면 두 배로 바꾸기 전과 후에 각각 얼마일까?</p>
+<details><summary>답 보기</summary>
+<p>점수 차를 두 배로 해도 부호는 같아 네 쌍에서 틀린다. 맞힌 쌍은 애초에 차가 1 이상이므로 hinge loss가 계속 0이다.</p>
+<p>틀린 쌍의 차이는 $-2,-3,-1,-2$였다. 처음 합은 $3+4+2+3=12$다. 차이가 $-4,-6,-2,-4$로 바뀌면 $5+7+3+5=20$이다.</p>
+</details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const byId = id => document.getElementById(id);
+  const hinge = z => Math.max(0, 1 - z);
+  const logistic = z => Math.log2(1 + Math.exp(-z));
+  const exponential = z => Math.exp(-z);
+
+  // 가로축의 숫자와 계단이 겹치지 않게 세로 눈금은 그림 왼쪽에 둔다.
+  function chart(id, label, x, y, xTicks, yTicks, draw, aspect = 0.69) {
+    Plot.create(byId(id), {
+      label, x, y, xTicks, yTicks:[], aspect, maxWidth:480,
+      pad:{l:36, r:18, t:14, b:35}
+    }, fig => {
+      for (const n of yTicks) {
+        if (n !== 0) fig.line([x[0],n], [x[1],n], {cls:'muted dashed'}).style.opacity = '0.3';
+        fig.text([x[0],n], String(n), {anchor:'end', dx:-8, dy:4, cls:'muted'});
+      }
+      draw(fig);
+    });
+  }
+  function step(fig, left, right) {
+    fig.line([left,1],[0,1],{cls:'warm dashed'});
+    fig.line([0,0],[right,0],{cls:'warm dashed'});
+    fig.point([0,0],{cls:'hollow',r:3.5});
+    fig.point([0,1],{cls:'warm',r:3.5});
+  }
+  chart('hinge-chart','가로축의 z가 1에 이를 때까지 hinge loss는 직선을 따라 0으로 줄고 그 뒤에는 계속 0이다. 계단은 z가 0 이하면 1, 양수면 0이다.',
+    [-3,2.5],[0,4.4],[-3,-2,-1,0,1,2],[1,2,3,4],fig => {
+      step(fig,-3,2.5);
+      fig.line([-3,4],[1,0],{cls:'accent'});
+      fig.line([1,0],[2.5,0],{cls:'accent'});
+      for (const z of [-2.5,0.5,1]) fig.point([z,hinge(z)],{cls:'accent'});
+      fig.text([-1.8,2.8],'hinge loss',{dx:7,dy:-15,cls:'accent'});
+      fig.text([-2.9,1],'z ≤ 0에서 1',{dy:-10,cls:'warm'});
+    });
+  const temps = [10,15,20,25,30,35];
+  const signs = [-1,-1,1,1,-1,-1];
+  const cuts = [5,...temps,40];
+  const wrong = [4,3,2,3,4,3,2];
+  const slider = byId('cutoff');
+  function record(c) {
+    let mistakes = 0, total = 0;
+    temps.forEach((x,i) => {
+      if ((x > c) !== (signs[i] > 0)) mistakes++;
+      total += hinge(signs[i]*(x-c)/5);
+    });
+    return {mistakes, total};
+  }
+  const host = byId('slider-chart');
+  const ns = 'http://www.w3.org/2000/svg';
+  function add(parent, name, attrs, content) {
+    const node = document.createElementNS(ns,name);
+    for (const [k,v] of Object.entries(attrs)) node.setAttribute(k,v);
+    if (content !== undefined) node.textContent = content;
+    parent.appendChild(node);
+    return node;
+  }
+  const svg = add(host,'svg',{class:'plot',width:340,height:270,viewBox:'0 0 340 270',
+    role:'img','aria-label':'문턱이 20도부터 35도까지일 때 hinge loss의 합은 8이다. 이 구간에서 틀린 개수는 2부터 4까지 바뀐다.'});
+  const sx = c => 31 + (c-5)*8.3;
+  const upper = n => 133-24*n;
+  const lower = h => 240-(h-6)*7;
+  const segment = (x,y,u,v,cls) => add(svg,'line',{x1:x,y1:y,x2:u,y2:v,class:'line '+cls});
+  const dot = (x,y,cls,r) => add(svg,'circle',{cx:x,cy:y,r,class:'dot '+cls});
+  const label = (x,y,str,anchor='middle') => add(svg,'text',{x,y,'text-anchor':anchor,class:'label'},str);
+  label(9,17,'틀린 개수','start');
+  label(9,132,'hinge loss의 합','start');
+  for (const [axis,ticks] of [[upper,[2,3,4]],[lower,[8,12,16,20]]]) {
+    for (const n of ticks) {
+      segment(sx(5),axis(n),sx(40),axis(n),'muted').style.opacity='0.3';
+      label(22,axis(n)+4,n,'end');
+    }
+  }
+  cuts.forEach((c,i) => {
+    label(sx(c),255,c);
+    if (!i) return;
+    const a=cuts[i-1];
+    segment(sx(a),upper(wrong[i-1]),sx(c),upper(wrong[i-1]),'warm');
+    dot(sx(a),upper(wrong[i-1]),'warm',3.5);
+    if (i<cuts.length-1) dot(sx(c),upper(wrong[i-1]),'hollow',3.5);
+    segment(sx(a),lower(record(a).total),sx(c),lower(record(c).total),'accent');
+  });
+  const guides = [segment(0,28,0,105,'muted dashed'),segment(0,140,0,238,'muted dashed')];
+  const marks = [dot(0,0,'curve',5),dot(0,0,'curve',5)];
+  function update() {
+    const c = Number(slider.value);
+    const {mistakes,total} = record(c);
+    byId('shown-c').textContent = c.toFixed(1);
+    byId('mistakes').textContent = mistakes;
+    byId('hinge-total').textContent = total.toFixed(1);
+    guides.forEach(line => {
+      line.setAttribute('x1',sx(c));
+      line.setAttribute('x2',sx(c));
+    });
+    marks.forEach((m,i) => {
+      m.setAttribute('cx',sx(c));
+      m.setAttribute('cy',i===0 ? upper(mistakes) : lower(total));
+    });
+  }
+  slider.addEventListener('input',update);
+  update();
+
+  chart('curve-chart','세 loss는 z가 0이면 모두 1이다. z가 −1이면 위에서부터 exponential, hinge, logistic loss 순이다. 계단 높이는 z가 0 이하면 1, 양수면 0이다.',
+    [-1.5,2.5],[0,4.8],[-1,0,1,2],[1,2,3,4],fig => {
+      fig.line([-1.5,1],[0,1],{cls:'muted'}).style.strokeDasharray='4 4';
+      fig.line([0,0],[2.5,0],{cls:'muted'}).style.strokeDasharray='4 4';
+      fig.line([-1.5,2.5],[1,0],{cls:'accent'});
+      fig.line([1,0],[2.5,0],{cls:'accent'});
+      fig.curve(logistic,{cls:'curve'}).style.strokeDasharray='10 5';
+      fig.curve(exponential,{cls:'warm'}).style.strokeDasharray='1 5';
+      fig.point([0,0],{cls:'hollow',r:3.5});
+      fig.point([0,1],{cls:'curve',r:3.5});
+    },0.82);
+  chart('fit-near','입력 0에서 직선 2r−1의 점수는 −1이고 제곱 오차의 합이 가장 작은 직선의 점수는 약 0.26이다.',
+    [-0.2,2.2],[-1.4,3.3],[1,2],[1,2,3],fig => {
+      fig.curve(r=>2*r-1,{cls:'accent'});
+      fig.curve(r=>(281+46*r)/1091,{cls:'warm'});
+      for (const r of [0,1,2]) fig.point([r,r===0?-1:1],{cls:'curve',r:3});
+    });
+
+  chart('conditional-chart','두 항을 더한 그래프는 점수 1에서 최소 0.4다.',
+    [-2,2],[0,2.6],[-2,-1,0,1,2],[0.4,1,1.6,2.4],fig => {
+      const pos=t=>0.8*hinge(t), neg=t=>0.2*hinge(-t);
+      fig.curve(t=>pos(t)+neg(t),{cls:'curve'});
+      fig.curve(pos,{cls:'accent dashed'});
+      const line=fig.curve(neg,{cls:'warm'});
+      line.style.strokeDasharray='2 5';
+      for (const t of [-1,0,1]) fig.point([t,pos(t)+neg(t)],{cls:'curve'});
+    });
+  chart('odds-chart','싹틀 확률이 0.2, 0.5, 0.8일 때 평균 logistic loss의 최솟점은 각각 약 −1.39, 0, 1.39다.',
+    [-3,3],[0,4],[-3,-2,-1,0,1,2,3],[1,2,3,4],fig => {
+      for (const [q,cls] of [[0.2,'warm'],[0.5,'curve dashed'],[0.8,'accent']]) {
+        const avg=t=>q*logistic(t)+(1-q)*logistic(-t);
+        fig.curve(avg,{cls});
+        const t=Math.log(q/(1-q));
+        fig.point([t,avg(t)],{cls:cls.split(' ')[0]});
+      }
+    });
+});
+</script>
+<!-- BODY:END -->
 
 </article>
 </main>
