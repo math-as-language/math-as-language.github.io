@@ -9,6 +9,7 @@
 <meta name="book:summary" content="Can we say how many times a rare event will happen in a year without knowing how many trials there were?">
 <link rel="stylesheet" href="../../assets/css/book.css">
 <script src="../../assets/js/book.js"></script>
+<script src="../../assets/js/plot.js" defer></script>
 <meta name="description" content="Can we say how many times a rare event will happen in a year without knowing how many trials there were?">
 <link rel="canonical" href="https://math-as-language.github.io/en/chapters/201-discrete-distributions.html">
 <link rel="alternate" hreflang="ko" href="https://math-as-language.github.io/chapters/201-discrete-distributions.html">
@@ -39,417 +40,274 @@
 
 <!-- BODY:START -->
 
-<h2 id="problem">Which number do we fix, and which do we count?</h2>
+<h2 id="problem">What happens if we budget for the average?</h2>
 
-<p>In <a href="047-random-variables.html#binomial">Random variables and expected value</a>, we played a game with two dice. When two fair dice are rolled independently, their 36 ordered pairs of outcomes are equally likely. Six of the pairs give a sum of 7. This time we record whether the sum is 7. Call a sum of 7 a success (S) and every other outcome a failure (F). The probability of success on a single trial is $p=1/6$, and the probability of failure is $q=1-p=5/6$.</p>
+<p>Imagine a mutual aid fund with 1,000 members. It pays a fixed amount to any member who has a serious accident. Suppose each member can file at most one claim a year and has a $\frac1{500}$ chance of doing so. Members file claims independently of one another.</p>
 
-<p>When we repeat the rolling of the two dice, assume that the trials themselves are independent and the probability $p$ stays the same from trial to trial. An individual trial with two possible outcomes, success and failure, is a <b>Bernoulli trial</b>. In a series of independent trials, we can multiply probabilities as in <a href="046-conditional-probability.html#trials">Independent trials</a>.</p>
+<p>The fund expects $1000\times\frac1{500}=2$ claims a year on average. It sets aside enough money for two claims. If three or more come in, it will run short. Guess the chance of a shortfall before you calculate it. Is it closer to one in ten, one in three, or one in two?</p>
 
-<p>If $X_n$ counts successes in the first $n$ trials, it is a random variable following the <a href="047-random-variables.html#def-binomial">binomial distribution</a> $B(n,p)$. This time let us fix the number of successes we want. Let $T_1$ be the total number of trials needed to see the first success, and let $T_2$ be the number needed for the second. Include the trial on which the final success occurs.</p>
+<p>Treat each member’s year as one trial and call filing a claim a “success.” A <b>Bernoulli trial</b> has two possible outcomes, success with probability $p$ and failure with probability $1-p$. Here “success” simply names the outcome we count.</p>
 
-<figure id="fig-record">
-  <svg class="plot" viewBox="0 0 340 155" width="340" height="155" role="img" aria-label="The first eight trials are F F S F F F S F. One success in the first six trials, the first success on trial three, and the second success on trial seven.">
-    <text x="76" y="19" class="tick" text-anchor="middle">1</text>
-    <rect x="64.000" y="26.000" width="24.000" height="25.000" class="fill-accent"/>
-    <text x="76" y="44" class="label" text-anchor="middle">F</text>
-    <text x="108" y="19" class="tick" text-anchor="middle">2</text>
-    <rect x="96.000" y="26.000" width="24.000" height="25.000" class="fill-accent"/>
-    <text x="108" y="44" class="label" text-anchor="middle">F</text>
-    <text x="140" y="19" class="tick" text-anchor="middle">3</text>
-    <rect x="128.000" y="26.000" width="24.000" height="25.000" class="fill-warm"/>
-    <text x="140" y="44" class="label warm" text-anchor="middle">S</text>
-    <text x="172" y="19" class="tick" text-anchor="middle">4</text>
-    <rect x="160.000" y="26.000" width="24.000" height="25.000" class="fill-accent"/>
-    <text x="172" y="44" class="label" text-anchor="middle">F</text>
-    <text x="204" y="19" class="tick" text-anchor="middle">5</text>
-    <rect x="192.000" y="26.000" width="24.000" height="25.000" class="fill-accent"/>
-    <text x="204" y="44" class="label" text-anchor="middle">F</text>
-    <text x="236" y="19" class="tick" text-anchor="middle">6</text>
-    <rect x="224.000" y="26.000" width="24.000" height="25.000" class="fill-accent"/>
-    <text x="236" y="44" class="label" text-anchor="middle">F</text>
-    <text x="268" y="19" class="tick" text-anchor="middle">7</text>
-    <rect x="256.000" y="26.000" width="24.000" height="25.000" class="fill-warm"/>
-    <text x="268" y="44" class="label warm" text-anchor="middle">S</text>
-    <text x="300" y="19" class="tick" text-anchor="middle">8</text>
-    <rect x="288.000" y="26.000" width="24.000" height="25.000" class="fill-accent"/>
-    <text x="300" y="44" class="label" text-anchor="middle">F</text>
-    <text x="326" y="44" class="label muted" text-anchor="middle">…</text>
-    <text x="5" y="80" class="label" text-anchor="start">X₆ = 1</text>
-    <path d="M64 69 V76 H248 V69" class="axis" fill="none"/>
-    <text x="5" y="112" class="label" text-anchor="start">T₁ = 3</text>
-    <path d="M64 101 V108 H152 V101" class="line accent" fill="none"/>
-    <text x="5" y="144" class="label" text-anchor="start">T₂ = 7</text>
-    <path d="M64 133 V140 H280 V133" class="line accent" fill="none"/>
+<p>We have 1,000 <a href="046-conditional-probability.html#trials">independent trials</a>, each with success probability $\frac1{500}$. So the number of claims $X$ follows the <a href="047-random-variables.html#binomial">binomial distribution</a> $B\left(1000,\frac1{500}\right)$. To find the probability of at least three claims, subtract the probability of at most two from 1.</p>
+
+$$\begin{aligned}
+P(X=0)&amp;=\left(\tfrac{499}{500}\right)^{1000}\approx0.1351\\
+P(X=1)&amp;=1000\cdot\tfrac1{500}\left(\tfrac{499}{500}\right)^{999}\approx0.2707\\
+P(X=2)&amp;=\binom{1000}{2}\left(\tfrac1{500}\right)^2\\
+&amp;\quad\cdot\left(\tfrac{499}{500}\right)^{998}\approx0.2709\\
+P(X\ge3)&amp;=1-P(X\le2)\approx0.323
+\end{aligned}$$
+
+<figure id="fig-shortage">
+  <svg class="plot" viewBox="0 0 348 208" width="348" height="208" role="img" aria-label="With 1,000 members and a claim probability of 1/500 each, the probabilities for 0 through 5 claims are 0.135, 0.271, 0.271, 0.181, 0.090 and 0.036. The probability of at least 3 claims is 0.323.">
+    <path d="M40 125 H338" class="grid" fill="none"/>
+    <text x="34" y="129" class="tick" text-anchor="end">0.1</text>
+    <path d="M40 82 H338" class="grid" fill="none"/>
+    <text x="34" y="86" class="tick" text-anchor="end">0.2</text>
+    <path d="M40 39 H338" class="grid" fill="none"/>
+    <text x="34" y="43" class="tick" text-anchor="end">0.3</text>
+    <text x="34" y="172" class="tick" text-anchor="end">0</text>
+    <rect x="44.00" y="109.92" width="24.00" height="58.08" class="area" style="fill:var(--rule)"/>
+    <text x="56" y="186" class="tick" text-anchor="middle">0</text>
+    <rect x="76.00" y="51.61" width="24.00" height="116.39" class="area" style="fill:var(--rule)"/>
+    <text x="88" y="186" class="tick" text-anchor="middle">1</text>
+    <rect x="108.00" y="51.50" width="24.00" height="116.50" class="area" style="fill:var(--rule)"/>
+    <text x="120" y="186" class="tick" text-anchor="middle">2</text>
+    <rect x="140.00" y="90.33" width="24.00" height="77.67" class="fill-accent"/>
+    <text x="152" y="186" class="tick" text-anchor="middle">3</text>
+    <rect x="172.00" y="129.20" width="24.00" height="38.80" class="fill-accent"/>
+    <text x="184" y="186" class="tick" text-anchor="middle">4</text>
+    <rect x="204.00" y="152.51" width="24.00" height="15.49" class="fill-accent"/>
+    <text x="216" y="186" class="tick" text-anchor="middle">5</text>
+    <rect x="236.00" y="162.85" width="24.00" height="5.15" class="fill-accent"/>
+    <text x="248" y="186" class="tick" text-anchor="middle">6</text>
+    <rect x="268.00" y="166.54" width="24.00" height="1.46" class="fill-accent"/>
+    <text x="280" y="186" class="tick" text-anchor="middle">7</text>
+    <rect x="300.00" y="167.64" width="24.00" height="0.36" class="fill-accent"/>
+    <text x="312" y="186" class="tick" text-anchor="middle">8</text>
+    <path d="M40 28 V168 H338" class="axis" fill="none"/>
+    <path d="M136 40 V168" class="line muted dashed" fill="none"/>
+    <text x="130" y="20" class="label muted" text-anchor="end">2 covered</text>
+    <text x="146" y="56" class="label accent" text-anchor="start">Shortfall 0.323</text>
+    <text x="338" y="204" class="axis-label" text-anchor="end">Claims per year, k</text>
   </svg>
-  <figcaption><b>Three numbers from the same record.</b> There is one S in the first six positions. Counting through the first S gives 3, and counting through the second gives 7. F denotes failure and S denotes success.</figcaption>
+  <figcaption><b>Budgeting for the mean leaves the fund short about one year in three.</b> The shaded bars for three or more claims add up to about 0.323. The bars for nine or more claims are too small to show.</figcaption>
 </figure>
 
-<p>In <a href="#fig-record">this record</a>, a sum of 7 occurs once in the first six trials, so $X_6=1$. The first success takes three trials, and the second success takes seven. The three numbers answer different questions about the same record.</p>
+<p>To get that answer, we had to know exactly how many members the fund had.</p>
 
-<p class="question">How many rolls will it take if we keep rolling until we succeed? And if we have a great many opportunities for a very rare event to occur, what patterns emerge in the total number of occurrences?</p>
+<p class="question">Can we say how many times a rare event will happen in a year without knowing how many trials there were?</p>
 
-<div class="box key" id="key-fixed">
-  <p class="box-label">Key idea</p>
-  <p>Even with the same independent trials, deciding which quantity to fix and which to let chance determine gives rise to new probability distributions.</p>
+<h2 id="attempts">Trying the binomial distribution</h2>
+
+<div class="box attempt" id="attempt-recount">
+  <p class="box-label">Attempt 1 · Recalculate whenever membership changes</p>
+  <p>If membership rises to 1,037, we can replace 1000, 999 and 998 in the calculation above and start again. What if the fund knows only that it averages two claims a year?</p>
+  <p class="verdict"><b>Where we get stuck.</b> The number of trials $n$ appears throughout the binomial formula. Could we find the probabilities for the claim count without knowing $n$?</p>
 </div>
 
-<h2 id="geometric">Counting trials to the first success</h2>
-
-<p>For now, write $T$ for $T_1$, the number of trials up to the first success. Success on the first trial gives $T=1$. For $T=2$, we must fail once and then succeed. For $T=3$, we must fail twice and succeed on the third trial.</p>
-
-$$\begin{aligned}
-P(T=1)&amp;=p,\\
-P(T=2)&amp;=qp,\\
-P(T=3)&amp;=q^2p.
-\end{aligned}$$
-
-<p>For instance, the probability that the first sum of 7 occurs on roll three is $q^2p=(5/6)^2(1/6)=25/216$. Listing the probabilities in order gives a geometric sequence with common ratio $q$. This is where the geometric distribution gets its name.</p>
-
-<p>We can list the possible values of $T$, one at a time, as $1,2,3,\ldots$, so $T$ is a discrete random variable. This time the list is infinite. The function that assigns the probability $P(T=k)$ to each value $k$ is called a <b>probability mass function (PMF)</b>.</p>
-
-<div class="box definition" id="def-geometric">
-  <p class="box-label">Definition · geometric distribution</p>
-  <p>Repeat independent trials with constant probability of success $p$ until the first success. The distribution of the total number $T$ of trials, including that success, is called the <b>geometric distribution</b>. For $0&lt;p&lt;1$, its PMF is</p>
-  $$P(T=k)=q^{k-1}p,\qquad k=1,2,\ldots$$
-  <p>Here $q=1-p$. All other real values have probability zero. The number $p$, which specifies the distribution, is called its parameter.</p>
-</div>
-
-<figure id="fig-geometric">
-  <svg class="plot" viewBox="0 0 340 186" width="340" height="186" role="img" aria-label="The geometric distribution with p=1/6 from k=1 to 10. The first bar is 1/6 high, and each subsequent height is five sixths of the preceding height.">
-    <text x="38" y="17" class="label" text-anchor="start">P(T = k)</text>
-    <text x="322" y="17" class="label" text-anchor="end">p = 1/6</text>
-    <path d="M37 124.5 H320" class="grid" fill="none"/>
-    <text x="30" y="128.5" class="tick" text-anchor="end">0.05</text>
-    <path d="M37 92.0 H320" class="grid" fill="none"/>
-    <text x="30" y="96.0" class="tick" text-anchor="end">0.10</text>
-    <path d="M37 59.5 H320" class="grid" fill="none"/>
-    <text x="30" y="63.5" class="tick" text-anchor="end">0.15</text>
-    <text x="30" y="161" class="tick" text-anchor="end">0</text>
-    <path d="M37 27 V157 H320" class="axis" fill="none"/>
-    <rect x="49.000" y="48.667" width="16.000" height="108.333" class="fill-accent"/>
-    <text x="57" y="175" class="tick" text-anchor="middle">1</text>
-    <rect x="75.000" y="66.722" width="16.000" height="90.278" class="fill-accent"/>
-    <text x="83" y="175" class="tick" text-anchor="middle">2</text>
-    <rect x="101.000" y="81.769" width="16.000" height="75.231" class="fill-accent"/>
-    <text x="109" y="175" class="tick" text-anchor="middle">3</text>
-    <rect x="127.000" y="94.307" width="16.000" height="62.693" class="fill-accent"/>
-    <text x="135" y="175" class="tick" text-anchor="middle">4</text>
-    <rect x="153.000" y="104.756" width="16.000" height="52.244" class="fill-accent"/>
-    <text x="161" y="175" class="tick" text-anchor="middle">5</text>
-    <rect x="179.000" y="113.463" width="16.000" height="43.537" class="fill-accent"/>
-    <text x="187" y="175" class="tick" text-anchor="middle">6</text>
-    <rect x="205.000" y="120.719" width="16.000" height="36.281" class="fill-accent"/>
-    <text x="213" y="175" class="tick" text-anchor="middle">7</text>
-    <rect x="231.000" y="126.766" width="16.000" height="30.234" class="fill-accent"/>
-    <text x="239" y="175" class="tick" text-anchor="middle">8</text>
-    <rect x="257.000" y="131.805" width="16.000" height="25.195" class="fill-accent"/>
-    <text x="265" y="175" class="tick" text-anchor="middle">9</text>
-    <rect x="283.000" y="136.004" width="16.000" height="20.996" class="fill-accent"/>
-    <text x="291" y="175" class="tick" text-anchor="middle">10</text>
-    <text x="319" y="175" class="axis-label" text-anchor="end">k</text>
+<div class="box attempt" id="attempt-earthquake">
+  <p class="box-label">Attempt 2 · Count earthquakes with a binomial model</p>
+  <p>From 1973 through 2025, observers recorded 729 earthquakes of magnitude 7 or greater worldwide. That gives an annual average of $\frac{729}{53}\approx13.75$ earthquakes.</p>
+  <figure id="fig-earthquake-years">
+    <svg class="plot" viewBox="0 0 304 184" width="304" height="184" role="img" aria-label="Annual counts of earthquakes of magnitude 7 or greater from 1973 to 2025. The minimum was 6 in 1980, the maximum 24 in 2010 and the mean 13.75.">
+    <path d="M30 106 H300" class="grid" fill="none"/>
+    <text x="25" y="110" class="tick" text-anchor="end">10</text>
+    <path d="M30 54 H300" class="grid" fill="none"/>
+    <text x="25" y="58" class="tick" text-anchor="end">20</text>
+    <text x="25" y="162" class="tick" text-anchor="end">0</text>
+    <rect x="32.00" y="111.20" width="3.90" height="46.80" class="fill-accent"/>
+    <text x="30" y="176" class="tick" text-anchor="start">1973</text>
+    <rect x="37.05" y="100.80" width="3.90" height="57.20" class="fill-accent"/>
+    <rect x="42.10" y="90.40" width="3.90" height="67.60" class="fill-accent"/>
+    <rect x="47.15" y="85.20" width="3.90" height="72.80" class="fill-accent"/>
+    <rect x="52.20" y="100.80" width="3.90" height="57.20" class="fill-accent"/>
+    <rect x="57.25" y="95.60" width="3.90" height="62.40" class="fill-accent"/>
+    <rect x="62.30" y="116.40" width="3.90" height="41.60" class="fill-accent"/>
+    <rect x="67.35" y="126.80" width="3.90" height="31.20" class="fill-accent"/>
+    <rect x="72.40" y="106.00" width="3.90" height="52.00" class="fill-accent"/>
+    <rect x="77.45" y="116.40" width="3.90" height="41.60" class="fill-accent"/>
+    <rect x="82.50" y="85.20" width="3.90" height="72.80" class="fill-accent"/>
+    <rect x="87.55" y="85.20" width="3.90" height="72.80" class="fill-accent"/>
+    <rect x="92.60" y="80.00" width="3.90" height="78.00" class="fill-accent"/>
+    <rect x="97.65" y="100.80" width="3.90" height="57.20" class="fill-accent"/>
+    <rect x="102.70" y="90.40" width="3.90" height="67.60" class="fill-accent"/>
+    <rect x="107.75" y="100.80" width="3.90" height="57.20" class="fill-accent"/>
+    <rect x="112.80" y="116.40" width="3.90" height="41.60" class="fill-accent"/>
+    <rect x="117.85" y="64.40" width="3.90" height="93.60" class="fill-accent"/>
+    <text x="119.85" y="176" class="tick" text-anchor="middle">1990</text>
+    <rect x="122.90" y="69.60" width="3.90" height="88.40" class="fill-accent"/>
+    <rect x="127.95" y="90.40" width="3.90" height="67.60" class="fill-accent"/>
+    <rect x="133.00" y="95.60" width="3.90" height="62.40" class="fill-accent"/>
+    <rect x="138.05" y="90.40" width="3.90" height="67.60" class="fill-accent"/>
+    <rect x="143.10" y="54.00" width="3.90" height="104.00" class="fill-accent"/>
+    <rect x="148.15" y="80.00" width="3.90" height="78.00" class="fill-accent"/>
+    <rect x="153.20" y="74.80" width="3.90" height="83.20" class="fill-accent"/>
+    <rect x="158.25" y="95.60" width="3.90" height="62.40" class="fill-accent"/>
+    <rect x="163.30" y="64.40" width="3.90" height="93.60" class="fill-accent"/>
+    <rect x="168.35" y="80.00" width="3.90" height="78.00" class="fill-accent"/>
+    <rect x="173.40" y="80.00" width="3.90" height="78.00" class="fill-accent"/>
+    <rect x="178.45" y="90.40" width="3.90" height="67.60" class="fill-accent"/>
+    <rect x="183.50" y="80.00" width="3.90" height="78.00" class="fill-accent"/>
+    <rect x="188.55" y="74.80" width="3.90" height="83.20" class="fill-accent"/>
+    <rect x="193.60" y="100.80" width="3.90" height="57.20" class="fill-accent"/>
+    <rect x="198.65" y="100.80" width="3.90" height="57.20" class="fill-accent"/>
+    <rect x="203.70" y="64.40" width="3.90" height="93.60" class="fill-accent"/>
+    <rect x="208.75" y="95.60" width="3.90" height="62.40" class="fill-accent"/>
+    <rect x="213.80" y="69.60" width="3.90" height="88.40" class="fill-accent"/>
+    <rect x="218.85" y="33.20" width="3.90" height="124.80" class="fill-accent"/>
+    <text x="220.85" y="176" class="tick" text-anchor="middle">2010</text>
+    <rect x="223.90" y="54.00" width="3.90" height="104.00" class="fill-accent"/>
+    <rect x="228.95" y="74.80" width="3.90" height="83.20" class="fill-accent"/>
+    <rect x="234.00" y="59.20" width="3.90" height="98.80" class="fill-accent"/>
+    <rect x="239.05" y="95.60" width="3.90" height="62.40" class="fill-accent"/>
+    <rect x="244.10" y="59.20" width="3.90" height="98.80" class="fill-accent"/>
+    <rect x="249.15" y="74.80" width="3.90" height="83.20" class="fill-accent"/>
+    <rect x="254.20" y="121.60" width="3.90" height="36.40" class="fill-accent"/>
+    <rect x="259.25" y="69.60" width="3.90" height="88.40" class="fill-accent"/>
+    <rect x="264.30" y="106.00" width="3.90" height="52.00" class="fill-accent"/>
+    <rect x="269.35" y="111.20" width="3.90" height="46.80" class="fill-accent"/>
+    <rect x="274.40" y="59.20" width="3.90" height="98.80" class="fill-accent"/>
+    <rect x="279.45" y="100.80" width="3.90" height="57.20" class="fill-accent"/>
+    <rect x="284.50" y="59.20" width="3.90" height="98.80" class="fill-accent"/>
+    <rect x="289.55" y="106.00" width="3.90" height="52.00" class="fill-accent"/>
+    <rect x="294.60" y="74.80" width="3.90" height="83.20" class="fill-accent"/>
+    <text x="300" y="176" class="tick" text-anchor="end">2025</text>
+    <path d="M30 26 V158 H300" class="axis" fill="none"/>
+    <path d="M30 86.48 H300" class="line muted dashed" fill="none"/>
+    <text x="300" y="17" class="label muted" text-anchor="end">Dashed line · mean 13.75</text>
+    <text x="30" y="17" class="axis-label" text-anchor="start">Count</text>
   </svg>
-  <figcaption><b>Waiting for the first sum of 7.</b> The horizontal axis shows the number of trials $k$, and the bar heights give $P(T=k)$. Each bar is $5/6$ as high as its predecessor. Bars continue for all $k$ beyond 10.</figcaption>
+    <figcaption><b>Earthquakes of magnitude 7 or greater per year.</b> The count ranged from 6 in 1980 to 24 in 2010. Data from the U.S. Geological Survey, ANSS Comprehensive Earthquake Catalog.</figcaption>
+  </figure>
+  <p>To find the binomial probability of 20 or more earthquakes next year, we need $n$ and $p$. What counts as one trial? What takes the place of the membership list?</p>
+  <p class="verdict"><b>Where we get stuck.</b> We can count earthquakes, but how many chances were there for an earthquake to happen? We have a mean count and no obvious way to choose $n$.</p>
+</div>
+
+<h2 id="rare-events">Increasing membership while keeping the mean fixed</h2>
+
+<p>Both examples give us a mean. Let’s see how far that takes us. As membership grows, set each member’s claim probability to $\frac{2}{\text{number of members}}$ so the mean stays at two claims a year.</p>
+
+<p>With 10 members, each has probability $\frac15$ of filing a claim. The probability of zero claims is about 0.107. If we double the membership to 20, will that probability halve, double, or change just a little? What if we keep doubling? Make a guess, then move the slider.</p>
+
+<figure class="interactive" id="fig-members">
+  <div class="plot-host" id="members-plot"></div>
+  <p class="readout" id="members-readout" aria-live="polite"><span>Claim probability per member <b id="members-p"></b></span><span>0 claims <b id="members-zero"></b></span><span>3+ claims <b id="members-short"></b></span></p>
+  <div class="controls">
+    <div class="control">
+      <label for="members-n">Members <b id="members-value" style="display:inline-block;min-width:3.9em"></b></label>
+      <input type="range" id="members-n" min="0" max="8" step="1" value="1">
+    </div>
+  </div>
+  <figcaption><b>Vary the number of members while keeping the mean at 2.</b> Each step to the right doubles the membership. The bars show the probabilities of $k$ claims. The open circles show the bar heights for half as many members. At five members, only the bars appear.</figcaption>
 </figure>
 
-<p>Recall that the probabilities in a <a href="047-random-variables.html#random-variable">distribution of a random variable</a> with finitely many possible values add up to 1. We need to check that this rule holds for our infinite list as well.</p>
+<p>The bars change noticeably at first. Each time we double the membership, they change a little less. The table gives the probability of each claim count for $n$ members.</p>
 
-<p>The probabilities form a <a href="049-limits.html#geometric-series">geometric series</a> with common ratio $q$. Because $0&lt;q&lt;1$,</p>
-
-$$\begin{aligned}
-\sum_{k=1}^{\infty}P(T=k)&amp;=p\left(1+q+q^2+\cdots\right)\\
-&amp;=\frac{p}{1-q}=1.
-\end{aligned}$$
-
-<p>The probabilities of all finite waits add to 1. The probability of continuing forever without a success is zero. When $p=1$, success always occurs on the first trial, and the distribution is concentrated at $T=1$. When $p=0$, success never occurs and there is no finite waiting-time distribution.</p>
-
-<h3 id="memoryless">How does the number of past failures affect the remaining wait?</h3>
-
-<p>For $0&lt;p&lt;1$, the event $T&gt;m$ means that the first $m$ trials all failed. Its probability is $q^m$. For any nonnegative integer $m$, the following two expressions let us read the probability of having to wait beyond $m$ trials and the probability of succeeding within $m$ trials.</p>
-
-$$P(T&gt;m)=q^m,\qquad P(T\le m)=1-q^m$$
-
-<p>Suppose we have already rolled the two dice six times without seeing a sum of 7. What is the probability of seeing at least one sum of 7 in the next six rolls?</p>
-
-<div class="box try" id="try-wait-again">
-  <p class="box-label">Try it</p>
-  <p>Compare the six rolls at the beginning with the six rolls that follow six failures. Before calculating, predict whether the probability of six more failures will change.</p>
-  <details>
-    <summary>Show answer</summary>
-    <p>The trials are independent and $q=5/6$ each time, so in either case the probability that all six rolls fail is $(5/6)^6$. The probability of at least one sum of 7 in those six rolls is $1-(5/6)^6\approx0.6651$ in both cases.</p>
-  </details>
+<div class="table-wrap" id="table-members">
+<table style="font-size:.86em">
+  <thead><tr><th>$n$</th><th>0</th><th>1</th><th>2</th><th>3+</th></tr></thead>
+  <tbody>
+    <tr><td>10</td><td>0.107</td><td>0.268</td><td>0.302</td><td>0.322</td></tr>
+    <tr><td>20</td><td>0.122</td><td>0.270</td><td>0.285</td><td>0.323</td></tr>
+    <tr><td>100</td><td>0.133</td><td>0.271</td><td>0.273</td><td>0.323</td></tr>
+    <tr><td>1,000</td><td>0.135</td><td>0.271</td><td>0.271</td><td>0.323</td></tr>
+  </tbody>
+</table>
 </div>
 
-<p>Let us express this observation using <a href="046-conditional-probability.html#definition">conditional probability</a>. We already know that the first $m$ trials failed. We want the probability that the next $n$ trials also fail. The event of $m+n$ failures at the start is contained in the event of $m$ failures at the start. Because $0&lt;p&lt;1$, we have $q^m&gt;0$ and can divide.</p>
+<p>Even a tenfold increase from 100 to 1,000 members changes the probability of zero claims only from 0.133 to 0.135. When there are many members and each rarely files a claim, the exact membership seems to matter very little. Does the probability approach a limit as membership grows? What is it?</p>
 
-$$\begin{aligned}
-P(T&gt;m+n\mid T&gt;m)&amp;=\frac{P(T&gt;m+n)}{P(T&gt;m)}\\
-&amp;=\frac{q^{m+n}}{q^m}=q^n\\
-&amp;=P(T&gt;n).
-\end{aligned}$$
+<h3 id="poisson-limit">The first bar and the ratio between neighboring bars</h3>
 
-<p>This holds for all nonnegative integers $m,n$. Given $T&gt;m$, the remaining number of trials is $T-m$. The probability that this remaining wait exceeds $n$ is the same as for the original wait $T$. This is the <b>memoryless property</b> of the geometric distribution.</p>
-
-<details id="memoryless-characterization">
-  <summary>Going further · Memorylessness determines the distribution</summary>
-  <p>Conversely, suppose a positive-integer-valued waiting time $T$ has the property above whenever $P(T&gt;m)&gt;0$. Define $q=P(T&gt;1)$. The probability of needing to wait beyond one more trial is always $q$. Hence $P(T&gt;k+1)=P(T&gt;k)q$. If $P(T&gt;k)=0$, the equation also holds because of the inclusion of the two events.</p>
-  <p>Starting from $P(T&gt;1)=q$, we obtain $P(T&gt;k)=q^k$ for every positive integer $k$ by repetition. Since the probabilities of all finite positive integer values add to 1, $P(T&gt;k)$ must approach 0 as $k$ grows. Hence $q&lt;1$. When $q=0$, the wait always ends with the first trial. For $0&lt;q&lt;1$, we also have $P(T&gt;0)=1$, so taking the difference of two successive tail probabilities gives $P(T=k)=q^{k-1}-q^k=(1-q)q^{k-1}$. This is a geometric distribution with $p=1-q$.</p>
-</details>
-
-<h3 id="geometric-moments">How long do we wait on average?</h3>
-
-<p>Imagine recording the waiting times for many first successes and averaging them. What value should the average approach? Recall how we calculated <a href="047-random-variables.html#expectation">expected value</a>, multiplying each value by its probability and adding the results. Now we have infinitely many terms in the sum.</p>
-
-<p>We will establish in the <a href="#proof-geometric-moments">proof below</a> that the sum is finite. Let $m=E(T)$ be the mean. Divide the records into two groups according to whether the first trial is a success or a failure. Weighting each group's mean by its probability gives the overall mean.</p>
-
-<ul>
-  <li>With probability $p$, the first trial succeeds. This takes one trial.</li>
-  <li>With probability $q$, the first trial fails. We have already made one trial, and a fresh wait remains. By <a href="#memoryless">memorylessness</a>, the remaining wait also has mean $m$.</li>
-</ul>
-
-<p>Hence $m=p\cdot1+q(1+m)=1+qm$. Rearranging gives $m-qm=pm=1$, so the mean is $1/p$.</p>
-
-<p>We can also measure how widely waiting times are spread around this mean. Recall that the <a href="047-random-variables.html#variance">variance</a> $V(T)$ is the expected squared distance from the mean.</p>
-
-<div class="box theorem" id="thm-geometric-moments">
-  <p class="box-label">Theorem · Mean and variance of the geometric distribution</p>
-  <p>For a geometric waiting time $T$, with $0&lt;p&lt;1$,</p>
-  $$E(T)=\frac1p,\qquad V(T)=\frac{q}{p^2}.$$
-  <p>(For $p=1$, the same formulas give mean 1 and variance 0.)</p>
-</div>
-
-<div class="box proof" id="proof-geometric-moments">
-  <p class="box-label">Proof · Using the geometric series</p>
-  <p>Differentiate the geometric series twice to obtain the infinite sums we need.</p>
-  <details>
-    <summary>Show proof</summary>
-    <ol>
-      <li><b>Differentiate term by term.</b> For $|x|&lt;1$, we have $S(x)=\sum_{k=0}^{\infty}x^k=1/(1-x)$. We can apply <a href="071-power-series.html#termwise">term-by-term differentiation</a> twice. Substituting $x=q$, we get
-        $$\sum_{k=1}^{\infty}kq^{k-1}=\frac1{(1-q)^2}=\frac1{p^2},$$
-        $$\sum_{k=2}^{\infty}k(k-1)q^{k-2}=\frac2{p^3}.$$
-      </li>
-      <li><b>Find two expected values.</b> Multiplying the first equation by $p$ gives $E(T)=p/p^2=1/p$. Use the second to find the expected value of $T(T-1)$.
-        $$\begin{aligned}
-        E(T(T-1))&amp;=p\sum_{k=2}^{\infty}k(k-1)q^{k-1}\\
-        &amp;=pq\frac2{p^3}=\frac{2q}{p^2}.
-        \end{aligned}$$
-      </li>
-      <li><b>Calculate the variance.</b> We have $T^2=T(T-1)+T$. Use <a href="047-random-variables.html#operations">the mean of the square minus the square of the mean</a>.
-        $$\begin{aligned}
-        V(T)&amp;=\frac{2q}{p^2}+\frac1p-\frac1{p^2}\\
-        &amp;=\frac{2q+p-1}{p^2}=\frac{q}{p^2}.
-        \end{aligned}$$
-        <p>The final equality uses $p+q=1$.</p>
-      </li>
-    </ol>
-  </details>
-</div>
-
-<p>When we wait for a sum of 7, $p=1/6$. The mean is six rolls and the variance is 30. The probability of seeing no sum of 7 in the first six rolls is $(5/6)^6\approx0.3349$. About a third of the waits are longer than the mean. In the <a href="#fig-geometric">geometric PMF</a>, the first bar is the tallest, yet the long series of bars stretching off to the right pulls the mean up to six.</p>
-
-<h2 id="negative-binomial">Waiting for the second and third success</h2>
-
-<p>Now keep rolling the dice until we see two sums of 7. What has to happen for the second success to come on the fifth roll? The fifth roll must be a success. There must be exactly one success among the first four rolls.</p>
-
-<figure id="fig-negative-cases">
-  <svg class="plot" viewBox="0 0 340 162" width="340" height="162" role="img" aria-label="The four records with the second success on trial five: S F F F S, F S F F S, F F S F S, and F F F S S. Each has probability p squared q cubed.">
-    <text x="46" y="18" class="tick" text-anchor="middle">1</text>
-    <text x="94" y="18" class="tick" text-anchor="middle">2</text>
-    <text x="142" y="18" class="tick" text-anchor="middle">3</text>
-    <text x="190" y="18" class="tick" text-anchor="middle">4</text>
-    <text x="238" y="18" class="tick" text-anchor="middle">5</text>
-    <text x="300" y="18" class="label" text-anchor="middle">Probability</text>
-    <rect x="28.000" y="27.000" width="36.000" height="24.000" class="fill-warm"/>
-    <text x="46" y="44" class="label warm" text-anchor="middle">S</text>
-    <rect x="76.000" y="27.000" width="36.000" height="24.000" class="fill-accent"/>
-    <text x="94" y="44" class="label" text-anchor="middle">F</text>
-    <rect x="124.000" y="27.000" width="36.000" height="24.000" class="fill-accent"/>
-    <text x="142" y="44" class="label" text-anchor="middle">F</text>
-    <rect x="172.000" y="27.000" width="36.000" height="24.000" class="fill-accent"/>
-    <text x="190" y="44" class="label" text-anchor="middle">F</text>
-    <rect x="220.000" y="27.000" width="36.000" height="24.000" class="fill-warm"/>
-    <text x="238" y="44" class="label warm" text-anchor="middle">S</text>
-    <text x="300" y="44" class="label" text-anchor="middle">p²q³</text>
-    <rect x="28.000" y="60.000" width="36.000" height="24.000" class="fill-accent"/>
-    <text x="46" y="77" class="label" text-anchor="middle">F</text>
-    <rect x="76.000" y="60.000" width="36.000" height="24.000" class="fill-warm"/>
-    <text x="94" y="77" class="label warm" text-anchor="middle">S</text>
-    <rect x="124.000" y="60.000" width="36.000" height="24.000" class="fill-accent"/>
-    <text x="142" y="77" class="label" text-anchor="middle">F</text>
-    <rect x="172.000" y="60.000" width="36.000" height="24.000" class="fill-accent"/>
-    <text x="190" y="77" class="label" text-anchor="middle">F</text>
-    <rect x="220.000" y="60.000" width="36.000" height="24.000" class="fill-warm"/>
-    <text x="238" y="77" class="label warm" text-anchor="middle">S</text>
-    <text x="300" y="77" class="label" text-anchor="middle">p²q³</text>
-    <rect x="28.000" y="93.000" width="36.000" height="24.000" class="fill-accent"/>
-    <text x="46" y="110" class="label" text-anchor="middle">F</text>
-    <rect x="76.000" y="93.000" width="36.000" height="24.000" class="fill-accent"/>
-    <text x="94" y="110" class="label" text-anchor="middle">F</text>
-    <rect x="124.000" y="93.000" width="36.000" height="24.000" class="fill-warm"/>
-    <text x="142" y="110" class="label warm" text-anchor="middle">S</text>
-    <rect x="172.000" y="93.000" width="36.000" height="24.000" class="fill-accent"/>
-    <text x="190" y="110" class="label" text-anchor="middle">F</text>
-    <rect x="220.000" y="93.000" width="36.000" height="24.000" class="fill-warm"/>
-    <text x="238" y="110" class="label warm" text-anchor="middle">S</text>
-    <text x="300" y="110" class="label" text-anchor="middle">p²q³</text>
-    <rect x="28.000" y="126.000" width="36.000" height="24.000" class="fill-accent"/>
-    <text x="46" y="143" class="label" text-anchor="middle">F</text>
-    <rect x="76.000" y="126.000" width="36.000" height="24.000" class="fill-accent"/>
-    <text x="94" y="143" class="label" text-anchor="middle">F</text>
-    <rect x="124.000" y="126.000" width="36.000" height="24.000" class="fill-accent"/>
-    <text x="142" y="143" class="label" text-anchor="middle">F</text>
-    <rect x="172.000" y="126.000" width="36.000" height="24.000" class="fill-warm"/>
-    <text x="190" y="143" class="label warm" text-anchor="middle">S</text>
-    <rect x="220.000" y="126.000" width="36.000" height="24.000" class="fill-warm"/>
-    <text x="238" y="143" class="label warm" text-anchor="middle">S</text>
-    <text x="300" y="143" class="label" text-anchor="middle">p²q³</text>
-    <rect x="217" y="24" width="42" height="129" rx="3" class="line muted dashed" fill="none"/>
-  </svg>
-  <figcaption><b>The fifth position is fixed.</b> Choose one of the first four positions for S, and place S in the fifth position. Each of the four arrangements has the same probability $p^2q^3$.</figcaption>
-</figure>
-
-<p>Each of these four arrangements contains two successes and three failures. By independence, the probability of each arrangement is $p^2q^3$. Thus the probability of the second success occurring on the fifth trial is $4p^2q^3$. Substituting $p=1/6$ gives $125/1944\approx0.06430$.</p>
-
-<p>In the same way, we can wait for the $r$th success. Write $T_r$ for the total number of trials required, where $r$ is a fixed positive integer. If $T_r=k$, the $k$th trial must be a success, and exactly $r-1$ of the first $k-1$ positions must be successes. Every one of these arrangements contains $r$ successes and $k-r$ failures, so it has probability $p^rq^{k-r}$.</p>
-
-<p>The number of arrangements is a matter of <a href="027-permutations-and-combinations.html#combination">combinations</a>. In the usual notation, $\binom{a}{b}$ is the number of ways to choose $b$ of $a$ positions. In this case there are $\binom{k-1}{r-1}$ ways to choose the earlier successes.</p>
-
-<div class="box definition" id="def-negative-binomial">
-  <p class="box-label">Definition · negative binomial distribution</p>
-  <p>When independent trials with constant success probability $p$ continue until the $r$th success, the distribution of the total number of trials $T_r$ is called the <b>negative binomial distribution</b>. For $r=1,2,\ldots$ and $0&lt;p&lt;1$,</p>
-  $$P(T_r=k)=\binom{k-1}{r-1}p^r q^{k-r},$$
-  <p>with possible values $k=r,r+1,\ldots$. All other values have probability zero. Here $q=1-p$. For $p=1$ set $T_r=r$. Setting $r=1$ in the formula gives the geometric distribution above.</p>
-</div>
-
-<h3 id="sum-of-waits">Adding one wait after another</h3>
-
-<p>While waiting for the second success, we make $G_1$ trials up to the first success, followed by a further $G_2$ trials up to the second. Dividing the <a href="#fig-record">earlier record</a> into the two waits F F S and F F F S gives $G_1=3$, $G_2=4$, and $T_2=7$.</p>
-
-<p>Similarly, define $G_j$ to be the number of additional trials from immediately after success $j-1$ through success $j$. For $j=1$, count from the start.</p>
-
-$$T_r=G_1+G_2+\cdots+G_r$$
-
-<p>Each fresh block of trials ending in a success follows the geometric distribution with parameter $p$. We can also establish independence of the lengths of the blocks, even though we split the record at random success times. Specifying all the lengths determines a unique record up to the $r$th success. In the proof below we establish this independence and show that the probabilities of all the finite waits add to 1.</p>
-
-<p>When discussing <a href="047-random-variables.html#theorem-sum">sums of independent random variables</a>, we learned to add expected values and variances for variables with finitely many possible values. These waiting times have infinitely many possible values. By first adding over bounded lengths and then increasing the bound, we can extend the calculation to convergent series. We are adding $r$ geometric waiting times, so the mean and variance both become $r$ times their values for a single wait.</p>
-
-<div class="box theorem" id="thm-negative-moments">
-  <p class="box-label">Theorem · Mean and variance of the negative binomial distribution</p>
-  <p>For the number of trials $T_r$ needed for the $r$th success in the model above,</p>
-  $$E(T_r)=\frac rp,\qquad V(T_r)=\frac{rq}{p^2}.$$
-</div>
-
-<div class="box proof" id="proof-waiting-sum">
-  <p class="box-label">Proof · Independence, mean, and variance of the sum of waits</p>
-  <details>
-    <summary>Show proof</summary>
-    <ol>
-      <li><b>Choose a length for each block.</b> Assume $0&lt;p&lt;1$ and fix positive integers $a_1,\ldots,a_r$. Just one record up to the $r$th success satisfies $G_1=a_1,\ldots,G_r=a_r$. It starts with $a_1-1$ failures then a success, followed by $a_2-1$ failures then a success, and so on. Trials after the $r$th success may have any outcomes. Independence of trials gives this probability as
-        $$\prod_{j=1}^r(pq^{a_j-1}).$$
-        <p>The symbol $\prod$ instructs us to multiply the indicated factors.</p>
-      </li>
-      <li><b>Account for all the possible block lengths.</b> First allow each block length to vary from 1 to $M$. Summing the probabilities gives a partial sum of the <a href="#def-geometric">geometric distribution</a> for each factor. The product of the $r$ factors is
-        $$\left(\sum_{a=1}^M pq^{a-1}\right)^r=(1-q^M)^r,$$
-        <p>As $M$ increases, every combination of finite block lengths is eventually included, and the expression tends to 1. Therefore the time to $r$ successes is finite with probability 1. Fixing a single $a_j$ and summing over all other lengths gives 1 for each other factor, leaving $P(G_j=a_j)=pq^{a_j-1}$. The product in the first step is the product of the individual probabilities. Hence $G_1,\ldots,G_r$ are independent geometric random variables.</p>
-      </li>
-      <li><b>Find the mean of the product of two lengths.</b> From the proof of the <a href="#proof-geometric-moments">mean and variance of a geometric variable</a>, we have finite values $E(G_j)=1/p$ and $E(G_j^2)=(1+q)/p^2$ for each $G_j$. For two blocks with $i&lt;j$, restrict their lengths $a,b$ to the integers from 1 to $M$. Independence gives
-        $$\begin{aligned}
-        &amp;\sum_{a=1}^M\sum_{b=1}^M ab\,P(G_i=a,G_j=b)\\
-        &amp;=\left(\sum_{a=1}^M aP(G_i=a)\right)\\
-        &amp;\quad\cdot\left(\sum_{b=1}^M bP(G_j=b)\right).
-        \end{aligned}$$
-        <p>All the terms are nonnegative, so as $M$ grows, the left-hand side tends to $E(G_iG_j)$ by summing over every pair of lengths. The right-hand side tends to the product of the two finite expected values. Therefore $E(G_iG_j)=E(G_i)E(G_j)$.</p>
-      </li>
-      <li><b>Use finite sums to find expected values of the total.</b> On each record $T_r=\sum_{j=1}^rG_j$. Squaring this equation gives
-        $$T_r^2=\sum_{j=1}^r G_j^2+2\sum_{i&lt;j}G_iG_j.$$
-        <p>The last sum runs over all pairs with $1\le i&lt;j\le r$. Restrict ourselves to records with all lengths at most $M$. On each side multiply the values by the probability of the record and add. As $M$ grows, every combination of finite lengths is eventually included. Since the terms are nonnegative, each partial sum approaches its full sum. Adding the probabilities of all records giving the same value gives the probability of that value. Because $r$ is fixed, we have finitely many sums and can take their limits separately. Thus</p>
-        $$E(T_r)=\sum_{j=1}^r E(G_j)=\frac{r}{p},$$
-        $$\begin{aligned}
-        E(T_r^2)&amp;=\sum_{j=1}^r E(G_j^2)\\
-        &amp;\quad+2\sum_{i&lt;j}E(G_iG_j).
-        \end{aligned}$$
-        <p>By the preceding step, both sums are finite.</p>
-      </li>
-      <li><b>Subtract the square of the mean to find the variance.</b> Expanding $E(T_r)^2$ gives the sum of the $E(G_j)^2$ terms and the sum of the $2E(G_i)E(G_j)$ terms. The identity in the third step makes the cross terms cancel when we subtract this expression from $E(T_r^2)$.
-        $$\begin{aligned}
-        V(T_r)&amp;=\sum_{j=1}^r\big(E(G_j^2)-E(G_j)^2\big)\\
-        &amp;=\sum_{j=1}^rV(G_j)=\frac{rq}{p^2}.
-        \end{aligned}$$
-        <p>When $p=1$, all $G_j=1$ and $T_r=r$, so the theorem holds in this case too.</p>
-      </li>
-    </ol>
-  </details>
-</div>
-
-<p>Waiting for two sums of 7 takes 12 trials on average, with variance 60. Two single-success waits have been added together.</p>
-
-<h3 id="count-and-wait">Turning one question into the other</h3>
-
-<p>Every record in which the second success takes six or fewer trials already contains at least two successes among its first six trials. Conversely, whenever there are at least two successes within the first six trials, the second must have occurred no later than trial six.</p>
-
-<p>In general, the event $T_r\le n$ is the same as the event $X_n\ge r$.</p>
-
-$$P(T_r\le n)=P(X_n\ge r)$$
-
-<p>The probability that six rolls are enough to obtain two sums of 7 is thus the probability that $X_6$ is at least 2. From our earlier work, $X_6$ has a binomial distribution.</p>
-
-$$\begin{aligned}
-P(T_2\le6)&amp;=1-P(X_6=0)-P(X_6=1)\\
-&amp;=1-q^6-6pq^5\\
-&amp;\approx0.2632.
-\end{aligned}$$
-
-<p>We have turned a question about a potentially unbounded waiting time into a question about the count of successes in a fixed number of trials.</p>
-
-<h3 id="failure-count">A convention that counts failures</h3>
-
-<p>Some textbooks and statistical programs define a geometric distribution by counting the failures before the first success. Then we use $U=T-1$, whose possible values start at 0. As before, suppose $0&lt;p&lt;1$. The event $U=j$ is the event $T=j+1$, so</p>
-
-$$P(U=j)=p q^j,\qquad j=0,1,2,\ldots$$
-
-<p>The same convention is common for a negative binomial distribution, with $U_r=T_r-r$ counting failures before the $r$th success.</p>
-
-$$P(U_r=j)=\binom{r+j-1}{r-1}p^r q^j$$
-
-<p>Here $j=0,1,2,\ldots$. Subtracting the constant $r$ from $T_r$ gives $E(U_r)=r/p-r=rq/p$. The variance is still $rq/p^2$. When $p=1$, every trial succeeds, so $U=U_r=0$. When you encounter one of these distributions, check the quantity being counted and whether possible values begin at zero.</p>
-
-<details id="negative-name">
-  <summary>Going further · The name negative binomial</summary>
-  <p>Use exponent $-r$ in the <a href="071-power-series.html#binomial-series">binomial series</a> for $(1-x)^{-r}$. For $|x|&lt;1$, we obtain</p>
-  $$(1-x)^{-r}=\sum_{j=0}^{\infty}\binom{r+j-1}{j}x^j.$$
-  <p>The coefficients in the PMF of $U_r$, namely $\binom{r+j-1}{r-1}$, match the coefficients of this series (choosing the success positions or the remaining failure positions gives the same count). The negative exponent $-r$ gives the distribution its name. Setting $x=q$ and multiplying by $p^r$ gives another way to show that the probabilities sum to 1.</p>
-</details>
-
-<h2 id="rare-events">Counting rare events across many opportunities</h2>
-
-<p>Imagine an experiment counting transmission errors. There are 2,400 independent transmissions, each with probability $1/800$ of producing an error. Errors are the events we count, so an error is called a success in the binomial model. The mean number of errors is $2400\cdot(1/800)=3$. Suppose we want the probability of seeing two or more errors.</p>
-
-<p>The binomial distribution gives the exact answer. Individual transmissions rarely produce errors, and there are a great many transmissions. What happens to the shape of the distribution if we keep the mean number of events equal to 3 while increasing the number of trials and decreasing the probability of an event on each trial?</p>
-
-<h3 id="poisson-limit">Increasing the trial count while fixing the mean</h3>
-
-<p>In the <a href="047-random-variables.html#binomial">binomial distribution</a>, the mean number of successes is $np$ if we make $n$ trials with success probability $p$. Fix this mean at a positive number $\lambda$ (lambda). In a sequence of experiments, choose the success probability for $n$ trials to be $p_n=\lambda/n$. We can take integers $n$ larger than $\lambda$.</p>
-
-<p>Let $X_n$ count successes in this experiment. First calculate the probability of no successes. The formula has the same form for every number of transmissions.</p>
+<p>Replace 2 by any positive mean $\lambda$ (lambda). For $n&gt;\lambda$, take $n$ independent trials with success probability $p_n=\lambda/n$ on each trial. Let $X_n$ count successes. Read $p_n$ as “$p$ sub $n$” and $X_n$ as “$X$ sub $n$.” The subscript tells us which experiment we mean, the one with $n$ trials. Zero successes means every trial fails.</p>
 
 $$P(X_n=0)=\left(1-\frac{\lambda}{n}\right)^n$$
 
-<p>We saw a similar expression in the <a href="053-derivative-rules.html#proof-e-limit">compound-interest limit</a>. As $n$ increases indefinitely, this expression approaches $e^{-\lambda}$. Individual failure probabilities approach 1, but the product of a great many such probabilities approaches a definite value.</p>
+<p>This resembles the <a href="053-derivative-rules.html#proof-e-limit">compound-interest limit</a>. As $n$ increases indefinitely, this expression approaches $e^{-\lambda}$, as the first step of the proof below shows. At $\lambda=2$ we get $e^{-2}\approx0.1353$, the value the table suggests.</p>
 
-<p>Can we find the probabilities of one, two, and three successes in turn, starting with the probability of zero? Divide the probability of $k+1$ successes by the probability of $k$ successes. Cancelling the common factors in the binomial formula gives</p>
+<p>To find each bar’s height from the one before it, divide the two probabilities. Read $\binom nk$ as “$n$ choose $k$.” It counts the ways to choose the $k$ successful trials from all $n$ trials. You may also see it written as ${}_n\mathrm{C}_k$. For $0\le k&lt;n$, cancel the common factors in the <a href="047-random-variables.html#binomial">binomial formula</a> $P(X_n=k)=\binom nk p_n^k(1-p_n)^{n-k}$ to get</p>
 
-$$\frac{P(X_n=k+1)}{P(X_n=k)}=\frac{n-k}{k+1}\frac{p_n}{1-p_n}$$
+$$\frac{P(X_n=k+1)}{P(X_n=k)}=\frac{n-k}{k+1}\cdot\frac{p_n}{1-p_n}$$
 
-<p>for $0\le k&lt;n$. Substitute $p_n=\lambda/n$. Holding $k$ fixed while increasing $n$, the ratio approaches $\lambda/(k+1)$. Moving from one probability to the next now has a simple limiting rule.</p>
+<p>Here are the ratios for a mean of 2 and different membership counts $n$. The column marked 0→1 gives the probability of one claim divided by the probability of zero claims.</p>
 
-<p>The limiting probability of zero successes was $e^{-\lambda}$. For one success we multiply by $\lambda/1$. For two successes we multiply the resulting value by $\lambda/2$. After $k$ such steps we have $k$ factors of $\lambda$ above the product of $1,2,\ldots,k$. We write that product using the factorial notation $k!$.</p>
+<div class="table-wrap" id="table-ratios">
+<table style="font-size:.86em">
+  <thead><tr><th>$n$</th><th>0→1</th><th>1→2</th><th>2→3</th><th>3→4</th></tr></thead>
+  <tbody>
+    <tr><td>10</td><td>2.500</td><td>1.125</td><td>0.667</td><td>0.438</td></tr>
+    <tr><td>100</td><td>2.041</td><td>1.010</td><td>0.667</td><td>0.495</td></tr>
+    <tr><td>1,000</td><td>2.004</td><td>1.001</td><td>0.667</td><td>0.499</td></tr>
+    <tr><td>Limit</td><td>$\frac21$</td><td>$\frac22$</td><td>$\frac23$</td><td>$\frac24$</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>In the last row the numerator stays at 2 while the denominator increases by one each time. To see why, substitute $p_n=\lambda/n$ and hold $k$ fixed as $n$ grows. Then $(n-k)\lambda/n\to\lambda$ and $1-p_n\to1$. The ratio approaches $\lambda/(k+1)$, which depends only on the mean and the count.</p>
+
+<div class="box key" id="key-ratio">
+  <p class="box-label">Key idea</p>
+  <p>We need the height of the first bar as well as the ratios. Start at $e^{-\lambda}$ and multiply successively by $\frac\lambda1,\frac\lambda2,\frac\lambda3,\ldots$ to find the limiting height of every bar.</p>
+</div>
+
+<figure id="fig-ratio-chain">
+  <svg class="plot" viewBox="0 0 348 224" width="348" height="224" role="img" aria-label="For mean 2, start at 0.135 and multiply successively by 2/1 through 2/6 to get 0.271, 0.271, 0.180, 0.090, 0.036 and 0.012.">
+    <rect x="20.00" y="100.45" width="28.00" height="59.55" class="fill-warm"/>
+    <text x="34" y="94.4525" class="label warm" text-anchor="middle">0.135</text>
+    <text x="34" y="177" class="tick" text-anchor="middle">0</text>
+    <path d="M37 185 Q57 205 75 187" class="line muted" fill="none"/>
+    <path d="M68.5 188 L75 187 L74 193.5" class="line muted" fill="none"/>
+    <text x="57" y="214" class="label" text-anchor="middle">×2/1</text>
+    <rect x="66.00" y="40.90" width="28.00" height="119.10" class="fill-warm"/>
+    <text x="80" y="34.905" class="label warm" text-anchor="middle">0.271</text>
+    <text x="80" y="177" class="tick" text-anchor="middle">1</text>
+    <path d="M83 185 Q103 205 121 187" class="line muted" fill="none"/>
+    <path d="M114.5 188 L121 187 L120 193.5" class="line muted" fill="none"/>
+    <text x="103" y="214" class="label" text-anchor="middle">×2/2</text>
+    <rect x="112.00" y="40.90" width="28.00" height="119.10" class="fill-warm"/>
+    <text x="126" y="34.905" class="label warm" text-anchor="middle">0.271</text>
+    <text x="126" y="177" class="tick" text-anchor="middle">2</text>
+    <path d="M129 185 Q149 205 167 187" class="line muted" fill="none"/>
+    <path d="M160.5 188 L167 187 L166 193.5" class="line muted" fill="none"/>
+    <text x="149" y="214" class="label" text-anchor="middle">×2/3</text>
+    <rect x="158.00" y="80.60" width="28.00" height="79.40" class="fill-warm"/>
+    <text x="172" y="74.6033" class="label warm" text-anchor="middle">0.180</text>
+    <text x="172" y="177" class="tick" text-anchor="middle">3</text>
+    <path d="M175 185 Q195 205 213 187" class="line muted" fill="none"/>
+    <path d="M206.5 188 L213 187 L212 193.5" class="line muted" fill="none"/>
+    <text x="195" y="214" class="label" text-anchor="middle">×2/4</text>
+    <rect x="204.00" y="120.30" width="28.00" height="39.70" class="fill-warm"/>
+    <text x="218" y="114.302" class="label warm" text-anchor="middle">0.090</text>
+    <text x="218" y="177" class="tick" text-anchor="middle">4</text>
+    <path d="M221 185 Q241 205 259 187" class="line muted" fill="none"/>
+    <path d="M252.5 188 L259 187 L258 193.5" class="line muted" fill="none"/>
+    <text x="241" y="214" class="label" text-anchor="middle">×2/5</text>
+    <rect x="250.00" y="144.12" width="28.00" height="15.88" class="fill-warm"/>
+    <text x="264" y="138.121" class="label warm" text-anchor="middle">0.036</text>
+    <text x="264" y="177" class="tick" text-anchor="middle">5</text>
+    <path d="M267 185 Q287 205 305 187" class="line muted" fill="none"/>
+    <path d="M298.5 188 L305 187 L304 193.5" class="line muted" fill="none"/>
+    <text x="287" y="214" class="label" text-anchor="middle">×2/6</text>
+    <rect x="296.00" y="154.71" width="28.00" height="5.29" class="fill-warm"/>
+    <text x="310" y="148.707" class="label warm" text-anchor="middle">0.012</text>
+    <text x="310" y="177" class="tick" text-anchor="middle">6</text>
+    <path d="M10 160 H338" class="axis" fill="none"/>
+    <text x="34" y="78.4525" class="label warm" text-anchor="middle">e⁻² ≈</text>
+  </svg>
+  <figcaption><b>Start with the first bar and multiply by each ratio in turn ($\lambda=2$).</b> The bars rise when the ratio exceeds 1, stay level when it equals 1 and fall when it drops below 1. The horizontal axis shows claim counts $k$ through 6.</figcaption>
+</figure>
+
+<p>After $k$ steps we have $k$ factors of $\lambda$ in the numerator and $1\cdot2\cdots k=k!$ in the denominator.</p>
 
 $$P(X_n=k)\ \longrightarrow\ e^{-\lambda}\frac{\lambda^k}{k!}$$
 
+<p>The same limit holds whenever the mean $np_n$ approaches $\lambda$, even if the mean varies with $n$.</p>
+
 <div class="box theorem" id="thm-poisson-limit">
   <p class="box-label">Theorem · Poisson limit</p>
-  <p>Suppose we make $n$ independent trials, each with success probability $p_n$, and $np_n\to\lambda&gt;0$ as $n\to\infty$. Then for each fixed nonnegative integer $k$,</p>
-  $$\lim_{n\to\infty}P(X_n=k)=e^{-\lambda}\frac{\lambda^k}{k!}.$$
-  <p>Here $X_n$ counts successes. The case $p_n=\lambda/n$ is one instance of this theorem.</p>
+  <p>Suppose we make $n$ independent trials, each with success probability $p_n$, and $np_n\to\lambda&gt;0$ as $n\to\infty$. If $X_n$ counts successes, then for each fixed nonnegative integer $k$,</p>
+  $$\lim_{n\to\infty}P(X_n=k)=e^{-\lambda}\frac{\lambda^k}{k!}$$
 </div>
 
 <div class="box proof" id="proof-poisson-limit">
@@ -457,45 +315,64 @@ $$P(X_n=k)\ \longrightarrow\ e^{-\lambda}\frac{\lambda^k}{k!}$$
   <details>
     <summary>Show proof</summary>
     <ol>
-      <li><b>Find the limit for zero successes.</b> Since $np_n\to\lambda&gt;0$ as $n\to\infty$, we have $p_n\to0$, and $0&lt;p_n&lt;1$ for sufficiently large $n$. Taking the natural logarithm gives
+      <li><b>Find the limit for zero successes.</b> Since $np_n\to\lambda&gt;0$ as $n\to\infty$, we have $p_n\to0$, and $0&lt;p_n&lt;1$ for sufficiently large $n$. Taking the natural logarithm of $P(X_n=0)=(1-p_n)^n$ gives
         $$\ln P(X_n=0)=n\ln(1-p_n).$$
-        <p>Rewrite it in the following form. The second factor is a difference quotient for the logarithm at 1.</p>
-        $$-np_n\cdot\frac{\ln(1-p_n)-\ln1}{-p_n}.$$
-        <p>The first factor tends to $-\lambda$, and the second to 1. Applying the continuous exponential function gives $P(X_n=0)\to e^{-\lambda}$.</p>
+        <p>Rewrite the right side as a product. The second factor is a difference quotient for the logarithm at 1.</p>
+        $$-np_n\cdot\frac{\ln(1-p_n)-\ln1}{-p_n}$$
+        <p>The first factor tends to $-\lambda$. The second tends to the derivative of $\ln x$ at 1, which is 1. Thus $\ln P(X_n=0)\to-\lambda$. Applying the continuous exponential function gives $P(X_n=0)\to e^{-\lambda}$.</p>
       </li>
-      <li><b>Find the ratio of successive probabilities.</b> Write $a_{n,k}=P(X_n=k)$. Fix $k$ and calculate for $n&gt;k$.
+      <li><b>Find the ratio of successive probabilities.</b> Write $a_{n,k}=P(X_n=k)$. Fix $k$ and take $n&gt;k$ large enough that $0&lt;p_n&lt;1$.
         $$\begin{aligned}
         \frac{a_{n,k+1}}{a_{n,k}}&amp;=\frac{\binom{n}{k+1}}{\binom{n}{k}}\frac{p_n}{1-p_n}\\
         &amp;=\frac{n-k}{k+1}\frac{p_n}{1-p_n}\\
-        &amp;=\frac{np_n}{k+1}\frac{1-k/n}{1-p_n}.
+        &amp;=\frac{np_n}{k+1}\frac{1-k/n}{1-p_n}
         \end{aligned}$$
-        <p>As $n\to\infty$, this product tends to $\lambda/(k+1)$.</p>
+        <p>As $n\to\infty$, we have $np_n\to\lambda$, $k/n\to0$ and $p_n\to0$, so the ratio tends to $\lambda/(k+1)$.</p>
       </li>
-      <li><b>Repeat up to any fixed $k$.</b> The first step gives $a_0=\lim_{n\to\infty}a_{n,0}=e^{-\lambda}$. Whenever the limit $a_k$ exists, the second step and the product rule for finite limits give $a_{k+1}=a_k\lambda/(k+1)$. Repeating $k$ times gives $a_k=e^{-\lambda}\lambda^k/k!$. The formula also holds at $k=0$, with $0!=1$.</li>
+      <li><b>Repeat up to any fixed $k$.</b> Write $a_k$ for the limit of $a_{n,k}$ as $n$ grows, if it exists. The first step gives $a_0=\lim_{n\to\infty}a_{n,0}=e^{-\lambda}$. Whenever the limit $a_k$ exists, the <a href="049-limits.html#limit-laws">product rule for limits</a> gives $a_{k+1}=a_k\lambda/(k+1)$. Repeating $k$ times gives $a_k=e^{-\lambda}\lambda^k/k!$. The formula also holds at $k=0$, with $0!=1$.</li>
     </ol>
   </details>
 </div>
 
-<h3 id="poisson">The Poisson distribution</h3>
+<div class="box theorem" id="formula-poisson-limit">
+  <p class="box-label">Formula · Poisson limit</p>
+  <p>Suppose $X_n\sim B(n,p_n)$ and $np_n\to\lambda&gt;0$ as $n\to\infty$. Fix a nonnegative integer $k$.</p>
+  <ul>
+    <li>$P(X_n=0)\to e^{-\lambda}$<br>The probability of zero successes approaches $e^{-\lambda}$.</li>
+    <li>$\dfrac{P(X_n=k+1)}{P(X_n=k)}\to\dfrac{\lambda}{k+1}$<br>The ratio of successive probabilities approaches the mean divided by the next count.</li>
+    <li>$P(X_n=k)\to e^{-\lambda}\dfrac{\lambda^k}{k!}$<br>For exactly $k$ successes, multiply the limit for zero by the first $k$ limiting ratios.</li>
+  </ul>
+</div>
 
-<p>We have a limiting probability for each count. To form a new distribution, check that these values are nonnegative and that they add up to 1. Since $\lambda&gt;0$, they are all nonnegative. How can we add them all?</p>
+<h2 id="poisson">A distribution with no trial count</h2>
 
-<p>The <a href="069-taylor-series.html#standard-series">Taylor series of the exponential function</a> contains exactly the infinite sum we need.</p>
+<p>Do the limiting probabilities form a distribution? They are all positive for $\lambda&gt;0$. The <a href="069-taylor-series.html#standard-series">Taylor series of the exponential function</a> lets us check that they add up to 1.</p>
 
 $$e^{\lambda}=\sum_{k=0}^{\infty}\frac{\lambda^k}{k!}$$
 
-<p>Thus the limiting probabilities we found add up to</p>
+$$\sum_{k=0}^{\infty}e^{-\lambda}\frac{\lambda^k}{k!}=e^{-\lambda}e^\lambda=1$$
 
-$$\sum_{k=0}^{\infty}e^{-\lambda}\frac{\lambda^k}{k!}=e^{-\lambda}e^\lambda=1.$$
+<p>The number of trials has dropped out of the formula. For a <a href="047-random-variables.html#random-variable">discrete random variable</a> $X$, the <b>probability mass function</b> (PMF) assigns each possible value $k$ its probability $P(X=k)$. It gives the same information as the tables in <a href="047-random-variables.html#random-variable">Random variables and expected value</a>. A <b>parameter</b> is a number we specify to determine a distribution within a family. The binomial distribution $B(n,p)$ has two parameters, $n$ and $p$. Our new distribution needs just one, $\lambda$.</p>
 
 <div class="box definition" id="def-poisson">
   <p class="box-label">Definition · Poisson distribution</p>
-  <p>When a nonnegative-integer-valued random variable $N$ has the following PMF, we say it follows a <b>Poisson distribution</b> with parameter $\lambda&gt;0$.</p>
-  $$P(N=k)=e^{-\lambda}\frac{\lambda^k}{k!},$$
-  <p>for $k=0,1,2,\ldots$. All other values have probability zero. Write $N\sim\operatorname{Poisson}(\lambda)$. At $\lambda=0$ we define the distribution to be concentrated at $N=0$.</p>
+  <p>When a nonnegative-integer-valued random variable $N$ has the following PMF, we say it follows a <b>Poisson distribution</b> with parameter $\lambda&gt;0$ and write $N\sim\operatorname{Poisson}(\lambda)$.</p>
+  $$P(N=k)=e^{-\lambda}\frac{\lambda^k}{k!}$$
+  <p>Here $k=0,1,2,\ldots$. At $\lambda=0$ we define the distribution to be concentrated at $N=0$.</p>
 </div>
 
-<p>Siméon Denis Poisson introduced this distribution in an 1837 book applying probability theory to legal verdicts. We have arrived at its formula by taking a binomial limit that preserves the mean number of successes.</p>
+<p>Read $N\sim\operatorname{Poisson}(\lambda)$ as “$N$ follows a Poisson distribution with parameter $\lambda$.” The symbol $\sim$ means “has the distribution” just as it does in the <a href="047-random-variables.html#binomial">binomial model</a> $X\sim B(n,p)$.</p>
+
+<aside class="margin-note">Siméon Denis Poisson introduced this distribution in an 1837 book applying probability theory to legal verdicts.</aside>
+
+<p>Suppose we know the fund averages two claims a year and has many members who file independently, each with the same small probability. Even without the membership count, we can estimate the chance of a shortfall by using $\lambda=2$.</p>
+
+$$\begin{aligned}
+P(N\ge3)&amp;=1-e^{-2}\left(1+\frac2{1!}+\frac{2^2}{2!}\right)\\
+&amp;=1-5e^{-2}\approx0.323
+\end{aligned}$$
+
+<p>This agrees with our calculation for 1,000 members to three decimal places. With fewer members the gap can be larger. Compare two binomial distributions with mean 3 in the next figure.</p>
 
 <figure id="fig-poisson-limit">
   <div class="small-multiples two">
@@ -588,29 +465,316 @@ $$\sum_{k=0}^{\infty}e^{-\lambda}\frac{\lambda^k}{k!}=e^{-\lambda}e^\lambda=1.$$
 
 <p>In the <a href="#fig-poisson-limit">comparison of two binomial distributions with mean 3</a>, the bars show probabilities with $n=6$ and $n=60$, respectively. The circles show the probability of the same count $k$ under a Poisson distribution. The bar tops in the second panel lie much closer to the circles. For a finite number $n$ of independent trials with the same success probability $p$, the binomial formula is exact. When $n$ is large and $p$ is small, a Poisson distribution with $\lambda=np$ can approximate it.</p>
 
+<div class="box theorem" id="formula-poisson">
+  <p class="box-label">Formula · Poisson distribution</p>
+  <p>Let $N\sim\operatorname{Poisson}(\lambda)$ with $\lambda&gt;0$, and let $k$ be a nonnegative integer.</p>
+  <ul>
+    <li>$P(N=k)=e^{-\lambda}\dfrac{\lambda^k}{k!}$<br>The PMF gives the probability that $N$ equals $k$.</li>
+    <li>$\displaystyle\sum_{k=0}^{\infty}e^{-\lambda}\frac{\lambda^k}{k!}=1$<br>The probabilities of all possible counts add up to 1.</li>
+    <li>$\dfrac{P(N=k+1)}{P(N=k)}=\dfrac{\lambda}{k+1}$<br>Divide the probability of the next count by that of the current count to get $\lambda/(k+1)$.</li>
+    <li>If $X\sim B(n,p)$, then $P(X=k)\approx e^{-np}\dfrac{(np)^k}{k!}$<br>For large $n$ and small $p$, use a Poisson distribution with mean $np$ to approximate the binomial probabilities.</li>
+  </ul>
+</div>
+
+<h2 id="no-trials">Counting events when there are no obvious trials</h2>
+
+<p>For earthquakes, we can create trials by dividing time. Split a year into $n$ equal intervals and treat each interval as one trial. Count a success if at least one earthquake occurs in that interval.</p>
+
+<figure id="fig-cells">
+  <svg class="plot" viewBox="0 0 348 226" width="348" height="226" role="img" aria-label="In 2025 the 16 earthquakes fell in 9 of 12 intervals, 11 of 52 intervals and 15 of 365 intervals.">
+    <text x="10" y="18" class="label" text-anchor="start">16 earthquakes in 2025</text>
+    <path d="M10 36 H338" class="axis" fill="none"/>
+    <circle cx="15.43" cy="36" r="4" class="dot accent"/>
+    <circle cx="45.02" cy="36" r="4" class="dot accent"/>
+    <circle cx="87.52" cy="36" r="4" class="dot accent"/>
+    <circle cx="89.54" cy="36" r="4" class="dot accent"/>
+    <circle cx="119.22" cy="36" r="4" class="dot accent"/>
+    <circle cx="186.90" cy="36" r="4" class="dot accent"/>
+    <circle cx="189.98" cy="36" r="4" class="dot accent"/>
+    <circle cx="197.75" cy="36" r="4" class="dot accent"/>
+    <circle cx="198.69" cy="36" r="4" class="dot accent"/>
+    <circle cx="219.47" cy="36" r="4" class="dot accent"/>
+    <circle cx="239.25" cy="36" r="4" class="dot accent"/>
+    <circle cx="244.35" cy="36" r="4" class="dot accent"/>
+    <circle cx="263.48" cy="36" r="4" class="dot accent"/>
+    <circle cx="264.18" cy="36" r="4" class="dot accent"/>
+    <circle cx="315.41" cy="36" r="4" class="dot accent"/>
+    <circle cx="316.97" cy="36" r="4" class="dot accent"/>
+    <text x="10" y="56" class="tick" text-anchor="start">Jan 1</text>
+    <text x="338" y="56" class="tick" text-anchor="end">Dec 31</text>
+    <text x="10" y="82" class="label" text-anchor="start">9 of 12 intervals contain earthquakes</text>
+    <rect x="10.00" y="88.00" width="27.33" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="37.33" y="88.00" width="27.33" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="64.67" y="88.00" width="27.33" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="92.00" y="88.00" width="27.33" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="119.33" y="88.00" width="27.33" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="146.67" y="88.00" width="27.33" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="174.00" y="88.00" width="27.33" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="201.33" y="88.00" width="27.33" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="228.67" y="88.00" width="27.33" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="256.00" y="88.00" width="27.33" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="283.33" y="88.00" width="27.33" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="310.67" y="88.00" width="27.33" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="10.00" y="88.00" width="27.33" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="37.33" y="88.00" width="27.33" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="64.67" y="88.00" width="27.33" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="92.00" y="88.00" width="27.33" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="174.00" y="88.00" width="27.33" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="201.33" y="88.00" width="27.33" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="228.67" y="88.00" width="27.33" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="256.00" y="88.00" width="27.33" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="310.67" y="88.00" width="27.33" height="24.00" class="area" style="fill:var(--accent)"/>
+    <text x="10" y="134" class="label" text-anchor="start">11 of 52 intervals contain earthquakes</text>
+    <rect x="10.00" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="16.31" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="22.62" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="28.92" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="35.23" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="41.54" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="47.85" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="54.15" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="60.46" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="66.77" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="73.08" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="79.38" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="85.69" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="92.00" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="98.31" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="104.62" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="110.92" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="117.23" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="123.54" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="129.85" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="136.15" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="142.46" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="148.77" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="155.08" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="161.38" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="167.69" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="174.00" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="180.31" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="186.62" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="192.92" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="199.23" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="205.54" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="211.85" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="218.15" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="224.46" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="230.77" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="237.08" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="243.38" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="249.69" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="256.00" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="262.31" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="268.62" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="274.92" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="281.23" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="287.54" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="293.85" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="300.15" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="306.46" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="312.77" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="319.08" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="325.38" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="331.69" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="10.00" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="41.54" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="85.69" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="117.23" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="186.62" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="192.92" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="218.15" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="237.08" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="243.38" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="262.31" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="312.77" y="140.00" width="6.31" height="24.00" class="area" style="fill:var(--accent)"/>
+    <text x="10" y="186" class="label" text-anchor="start">15 of 365 intervals contain earthquakes</text>
+    <rect x="10.00" y="192.00" width="328.00" height="24.00" class="area" style="fill:var(--paper);stroke:var(--muted);stroke-width:.6"/>
+    <rect x="15.39" y="192.00" width="1.30" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="44.15" y="192.00" width="1.30" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="87.28" y="192.00" width="1.30" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="89.08" y="192.00" width="1.30" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="118.73" y="192.00" width="1.30" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="186.13" y="192.00" width="1.30" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="189.73" y="192.00" width="1.30" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="196.92" y="192.00" width="1.30" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="197.81" y="192.00" width="1.30" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="219.38" y="192.00" width="1.30" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="239.15" y="192.00" width="1.30" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="243.64" y="192.00" width="1.30" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="263.41" y="192.00" width="1.30" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="314.64" y="192.00" width="1.30" height="24.00" class="area" style="fill:var(--accent)"/>
+    <rect x="316.43" y="192.00" width="1.30" height="24.00" class="area" style="fill:var(--accent)"/>
+  </svg>
+  <figcaption><b>Shorter intervals separate events that would otherwise fall together.</b> Each dot marks an earthquake of magnitude 7 or greater in 2025. Each shaded interval contains at least one earthquake. Two occurred on the same day, so 15 days account for all 16 earthquakes.</figcaption>
+</figure>
+
+<p>With 12 intervals, counting the shaded intervals gives us only 9 earthquakes out of 16. As the intervals get shorter, the two counts get closer. Let’s try a model with three assumptions.</p>
+
+<ol id="cell-assumptions">
+  <li><b>Equal probabilities.</b> Each interval has the same probability $p_n$ of containing at least one earthquake.</li>
+  <li><b>Independence.</b> Whether an interval contains an earthquake is independent of what happens in all the other intervals.</li>
+  <li><b>Multiple events become unlikely.</b> As $n$ grows without bound, the probability that even one interval contains two or more earthquakes tends to zero.</li>
+</ol>
+
+<p>Let $N$ be the number of earthquakes in a year. Assume the count is finite and there is a positive chance of at least one earthquake. In four steps we can use the three assumptions to find the distribution of $N$.</p>
+
+<ol id="cell-argument">
+  <li><b>Count the shaded intervals.</b> By the first two assumptions, the $n$ intervals give independent trials with success probability $p_n$. The number of shaded intervals therefore follows $B(n,p_n)$.</li>
+  <li><p><b>Show that $np_n$ has a limit.</b> Dividing the year into intervals leaves the probability $c=P(N=0)$ unchanged. Zero earthquakes means every interval is empty, so $(1-p_n)^n=c$. We have $c&lt;1$ because an earthquake is possible. If $c=0$, we would have $p_n=1$ for every $n$. Then $N$ would be at least $n$ with probability 1 for every $n$, which is impossible for a finite count. Thus $0&lt;c&lt;1$.</p>
+    <p>Take logarithms and divide by $n$ to get $\ln(1-p_n)=(\ln c)/n$. The right side tends to 0, so $1-p_n\to1$ and $p_n\to0$. As in the <a href="#proof-poisson-limit">first step of the Poisson limit proof</a>, $\ln(1-p_n)/(-p_n)$ tends to the derivative of $\ln x$ at 1, which is 1. Thus $np_n=-\ln c\cdot\frac{-p_n}{\ln(1-p_n)}\to-\ln c$. Call this positive limit $\lambda$.</p>
+  </li>
+  <li><b>Apply the Poisson limit.</b> For each fixed nonnegative integer $k$, the <a href="#thm-poisson-limit">Poisson limit theorem</a> tells us that the probability of exactly $k$ shaded intervals approaches $e^{-\lambda}\lambda^k/k!$ as $n\to\infty$.</li>
+  <li><b>Return to the earthquake count.</b> The two counts can differ only if some interval contains at least two earthquakes. By the third assumption, the chance of that tends to zero. The absolute difference between the probability of $k$ shaded intervals and $P(N=k)$ is at most the probability that the counts differ. So this difference tends to zero too. Since $P(N=k)$ is independent of our choice of $n$, it must equal the limit from step 3.</li>
+</ol>
+
+<p>Thus $N\sim\operatorname{Poisson}(\lambda)$. The number of intervals $n$ has disappeared. We’ll <a href="#poisson-moments">show below</a> that $\lambda$ is the mean annual count.</p>
+
+<p>How well does this model fit the data? Use the observed mean $\lambda=729/53\approx13.75$ and round only at the end. To find how many of the 53 years we would expect in each range, add up $53\cdot P(N=k)$ for the counts $k$ in that range.</p>
+
+<figure id="fig-earthquake-bars">
+  <svg class="plot" viewBox="0 0 348 212" width="348" height="212" role="img" aria-label="Observed and expected years by earthquake count. For 0–9 events, 7 versus 6.4 years. For 10–11, 10 versus 8.5. For 12–13, 10 versus 11.1. For 14–15, 8 versus 10.7. For 16–17, 8 versus 8.0. For 18 or more, 10 versus 8.3.">
+    <path d="M24 112 H342" class="grid" fill="none"/>
+    <text x="19" y="116" class="tick" text-anchor="end">5</text>
+    <path d="M24 56 H342" class="grid" fill="none"/>
+    <text x="19" y="60" class="tick" text-anchor="end">10</text>
+    <text x="19" y="172" class="tick" text-anchor="end">0</text>
+    <rect x="28.00" y="89.60" width="23.00" height="78.40" class="fill-accent"/>
+    <rect x="52.00" y="95.86" width="23.00" height="72.14" class="fill-warm"/>
+    <text x="39" y="84.6" class="label accent" text-anchor="middle" style="font-size:11.5px">7</text>
+    <text x="64" y="90.8597" class="label warm" text-anchor="middle" style="font-size:11.5px">6.4</text>
+    <text x="51.5" y="186" class="tick" text-anchor="middle">0–9</text>
+    <rect x="81.00" y="56.00" width="23.00" height="112.00" class="fill-accent"/>
+    <rect x="105.00" y="73.18" width="23.00" height="94.82" class="fill-warm"/>
+    <text x="92" y="51" class="label accent" text-anchor="middle" style="font-size:11.5px">10</text>
+    <text x="117" y="68.1767" class="label warm" text-anchor="middle" style="font-size:11.5px">8.5</text>
+    <text x="104.5" y="186" class="tick" text-anchor="middle">10–11</text>
+    <rect x="134.00" y="56.00" width="23.00" height="112.00" class="fill-accent"/>
+    <rect x="158.00" y="43.71" width="23.00" height="124.29" class="fill-warm"/>
+    <text x="145" y="51" class="label accent" text-anchor="middle" style="font-size:11.5px">10</text>
+    <text x="170" y="38.71" class="label warm" text-anchor="middle" style="font-size:11.5px">11.1</text>
+    <text x="157.5" y="186" class="tick" text-anchor="middle">12–13</text>
+    <rect x="187.00" y="78.40" width="23.00" height="89.60" class="fill-accent"/>
+    <rect x="211.00" y="47.65" width="23.00" height="120.35" class="fill-warm"/>
+    <text x="198" y="73.4" class="label accent" text-anchor="middle" style="font-size:11.5px">8</text>
+    <text x="223" y="42.6548" class="label warm" text-anchor="middle" style="font-size:11.5px">10.7</text>
+    <text x="210.5" y="186" class="tick" text-anchor="middle">14–15</text>
+    <rect x="240.00" y="78.40" width="23.00" height="89.60" class="fill-accent"/>
+    <rect x="264.00" y="78.47" width="23.00" height="89.53" class="fill-warm"/>
+    <text x="251" y="73.4" class="label accent" text-anchor="middle" style="font-size:11.5px">8</text>
+    <text x="276" y="73.4705" class="label warm" text-anchor="middle" style="font-size:11.5px">8.0</text>
+    <text x="263.5" y="186" class="tick" text-anchor="middle">16–17</text>
+    <rect x="293.00" y="56.00" width="23.00" height="112.00" class="fill-accent"/>
+    <rect x="317.00" y="75.53" width="23.00" height="92.47" class="fill-warm"/>
+    <text x="304" y="51" class="label accent" text-anchor="middle" style="font-size:11.5px">10</text>
+    <text x="329" y="70.5283" class="label warm" text-anchor="middle" style="font-size:11.5px">8.3</text>
+    <text x="316.5" y="186" class="tick" text-anchor="middle">18+</text>
+    <path d="M24 32 V168 H342" class="axis" fill="none"/>
+    <text x="24" y="16" class="axis-label" text-anchor="start">Years</text>
+    <text x="236" y="16" class="label accent" text-anchor="end">Observed</text>
+    <text x="342" y="16" class="label warm" text-anchor="end">Expected</text>
+    <text x="342" y="205" class="axis-label" text-anchor="end">Earthquakes per year</text>
+  </svg>
+  <figcaption><b>Using the mean to predict 53 years of counts.</b> The left bar in each pair shows how many years fell in that range. The right bar shows how many we would expect under $\operatorname{Poisson}(729/53)$. Data from the U.S. Geological Survey, ANSS Comprehensive Earthquake Catalog, 1973–2025.</figcaption>
+</figure>
+
+<p>The predicted numbers come fairly close to the observations. We can now tackle our earlier question. The model gives $P(N\ge20)\approx0.067$ for the chance of at least 20 earthquakes in one year. Three of the 53 years had at least 20.</p>
+
+<p>A closer look reveals a problem with independence. Large earthquakes can trigger aftershocks. Under a constant rate, the mean count is proportional to the length of the observation period. The 53 years span 19,358 days, so the daily mean is $\frac{729}{19358}\approx0.0377$. If the same model holds after an earthquake, the probability of at least one more within a day is</p>
+
+$$1-e^{-729/19358}\approx0.037$$
+
+<p>Among the 728 consecutive pairs of earthquakes, we would then expect about $728\times0.037\approx27$ pairs at most a day apart. The record shows 56. A model that fits the annual counts fairly well can still underestimate the chance of another earthquake soon after the first.</p>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">Answer to the opening question</p>
+  <p>Under the <a href="#cell-assumptions">three assumptions</a>, the mean count $\lambda$ alone determines the probability of every count. For $\lambda&gt;0$, the probability of exactly $k$ events is $e^{-\lambda}\frac{\lambda^k}{k!}$.</p>
+</div>
+
+<div class="box theorem" id="formula-cells">
+  <p class="box-label">Formula · Counting events in short intervals</p>
+  <p>Divide a year into $n$ equal intervals. Let $p_n$ be the probability of at least one event per interval. Assume the <a href="#cell-assumptions">three conditions</a> hold and the annual count $N$ is finite with $0&lt;P(N=0)&lt;1$.</p>
+  <ul>
+    <li>$np_n\to\lambda=-\ln P(N=0)$<br>The number of intervals times the probability per interval approaches the negative logarithm of the probability of an empty year.</li>
+    <li>$N\sim\operatorname{Poisson}(\lambda)$<br>The annual count follows a Poisson distribution with mean $\lambda$.</li>
+  </ul>
+</div>
+
+<h2 id="say">What we can now say</h2>
+
+<h3 id="reserve">How many claims should the fund prepare for?</h3>
+
+<p>Our fund runs short about one year in three if it budgets for the mean. How many claims should it cover to bring the risk below 1%? Hold each member’s probability at $\frac1{500}$ and increase membership. For each membership count $n$, the table shows the mean $\lambda$, how many claims the fund can cover, the risk of running short and the extra reserve. The extra reserve is the number of claims covered above the mean.</p>
+
+<div class="table-wrap" id="table-reserve">
+<table style="font-size:.86em">
+  <thead><tr><th>$n$</th><th>$\lambda$</th><th>Covered</th><th>Risk</th><th>Extra</th></tr></thead>
+  <tbody>
+    <tr><td>1,000</td><td>2</td><td>6</td><td>0.45%</td><td>4</td></tr>
+    <tr><td>10,000</td><td>20</td><td>31</td><td>0.80%</td><td>11</td></tr>
+    <tr><td>100,000</td><td>200</td><td>234</td><td>0.85%</td><td>34</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>We used binomial probabilities to calculate the risk of a shortfall. Using a Poisson distribution with the same mean gives the same reserve in all three cases. In each row, covering one fewer claim would push the risk above 1%.</p>
+
+<p>With 100 times as many members, the fund needs to cover 39 times as many claims. The ratio of the reserve to the mean drops from 3 to 1.17.</p>
+
+<figure id="fig-spread">
+  <svg class="plot" viewBox="0 0 348 292" width="348" height="292" role="img" aria-label="Poisson counts divided by their means of 2, 20 and 200 cluster more tightly around 1 as the mean grows. The reserves are 3, 1.55 and 1.17 times the mean.">
+    <path d="M110 26 V256" class="line muted dashed" fill="none"/>
+    <text x="110" y="16" class="label muted" text-anchor="middle">Mean</text>
+    <path d="M2.00 78 V56.00 H44.00 V34.00 H88.00 V34.00 H132.00 V48.67 H176.00 V63.33 H220.00 V72.13 H264.00 V76.04 H308.00 V77.44 H344.00 V78 Z" class="fill-warm"/>
+    <path d="M2 78 H344" class="axis" fill="none"/>
+    <circle cx="286.00" cy="78" r="4.5" class="dot hollow"/>
+    <text x="344" y="32" class="label warm" text-anchor="end">Mean 2</text>
+    <text x="344" y="60" class="label" text-anchor="end">6 claims = 3 × mean</text>
+    <path d="M19.80 164 V164.00 H24.20 V164.00 H28.60 V164.00 H33.00 V164.00 H37.40 V163.99 H41.80 V163.97 H46.20 V163.91 H50.60 V163.74 H55.00 V163.35 H59.40 V162.56 H63.80 V161.12 H68.20 V158.76 H72.60 V155.27 H77.00 V150.57 H81.40 V144.81 H85.80 V138.42 H90.20 V132.02 H94.60 V126.38 H99.00 V122.20 H103.40 V120.00 H107.80 V120.00 H112.20 V122.10 H116.60 V125.90 H121.00 V130.87 H125.40 V136.39 H129.80 V141.92 H134.20 V147.01 H138.60 V151.42 H143.00 V155.01 H147.40 V157.80 H151.80 V159.87 H156.20 V161.33 H160.60 V162.33 H165.00 V162.99 H169.40 V163.41 H173.80 V163.66 H178.20 V163.81 H182.60 V163.90 H187.00 V163.95 H191.40 V163.97 H195.80 V163.99 H200.20 V163.99 H204.60 V164.00 H209.00 V164.00 H213.40 V164.00 H217.80 V164.00 H222.20 V164.00 H226.60 V164.00 H231.00 V164.00 H235.40 V164.00 H239.80 V164.00 H244.20 V164.00 H248.60 V164.00 H253.00 V164.00 H257.40 V164.00 H261.80 V164.00 H266.20 V164.00 H270.60 V164.00 H275.00 V164.00 H279.40 V164.00 H283.80 V164.00 H288.20 V164.00 H292.60 V164.00 H297.00 V164.00 H301.40 V164.00 H305.80 V164.00 H310.20 V164.00 H314.60 V164.00 H319.00 V164.00 H323.40 V164.00 H327.80 V164.00 H332.20 V164.00 H336.60 V164.00 H341.00 V164 Z" class="fill-warm"/>
+    <path d="M2 164 H344" class="axis" fill="none"/>
+    <circle cx="158.40" cy="164" r="4.5" class="dot hollow"/>
+    <text x="344" y="118" class="label warm" text-anchor="end">Mean 20</text>
+    <text x="344" y="146" class="label" text-anchor="end">31 claims = 1.55 × mean</text>
+    <path d="M21.78 250 V250.00 H22.22 V250.00 H22.66 V250.00 H23.10 V250.00 H23.54 V250.00 H23.98 V250.00 H24.42 V250.00 H24.86 V250.00 H25.30 V250.00 H25.74 V250.00 H26.18 V250.00 H26.62 V250.00 H27.06 V250.00 H27.50 V250.00 H27.94 V250.00 H28.38 V250.00 H28.82 V250.00 H29.26 V250.00 H29.70 V250.00 H30.14 V250.00 H30.58 V250.00 H31.02 V250.00 H31.46 V250.00 H31.90 V250.00 H32.34 V250.00 H32.78 V250.00 H33.22 V250.00 H33.66 V250.00 H34.10 V250.00 H34.54 V250.00 H34.98 V250.00 H35.42 V250.00 H35.86 V250.00 H36.30 V250.00 H36.74 V250.00 H37.18 V250.00 H37.62 V250.00 H38.06 V250.00 H38.50 V250.00 H38.94 V250.00 H39.38 V250.00 H39.82 V250.00 H40.26 V250.00 H40.70 V250.00 H41.14 V250.00 H41.58 V250.00 H42.02 V250.00 H42.46 V250.00 H42.90 V250.00 H43.34 V250.00 H43.78 V250.00 H44.22 V250.00 H44.66 V250.00 H45.10 V250.00 H45.54 V250.00 H45.98 V250.00 H46.42 V250.00 H46.86 V250.00 H47.30 V250.00 H47.74 V250.00 H48.18 V250.00 H48.62 V250.00 H49.06 V250.00 H49.50 V250.00 H49.94 V250.00 H50.38 V250.00 H50.82 V250.00 H51.26 V250.00 H51.70 V250.00 H52.14 V250.00 H52.58 V250.00 H53.02 V250.00 H53.46 V250.00 H53.90 V250.00 H54.34 V250.00 H54.78 V250.00 H55.22 V250.00 H55.66 V250.00 H56.10 V250.00 H56.54 V250.00 H56.98 V250.00 H57.42 V250.00 H57.86 V250.00 H58.30 V250.00 H58.74 V250.00 H59.18 V250.00 H59.62 V250.00 H60.06 V250.00 H60.50 V250.00 H60.94 V250.00 H61.38 V250.00 H61.82 V250.00 H62.26 V250.00 H62.70 V250.00 H63.14 V250.00 H63.58 V250.00 H64.02 V250.00 H64.46 V250.00 H64.90 V250.00 H65.34 V250.00 H65.78 V250.00 H66.22 V250.00 H66.66 V250.00 H67.10 V250.00 H67.54 V250.00 H67.98 V250.00 H68.42 V250.00 H68.86 V250.00 H69.30 V250.00 H69.74 V250.00 H70.18 V250.00 H70.62 V250.00 H71.06 V250.00 H71.50 V250.00 H71.94 V250.00 H72.38 V250.00 H72.82 V250.00 H73.26 V250.00 H73.70 V250.00 H74.14 V250.00 H74.58 V250.00 H75.02 V250.00 H75.46 V250.00 H75.90 V250.00 H76.34 V250.00 H76.78 V250.00 H77.22 V250.00 H77.66 V250.00 H78.10 V250.00 H78.54 V250.00 H78.98 V250.00 H79.42 V250.00 H79.86 V250.00 H80.30 V250.00 H80.74 V250.00 H81.18 V250.00 H81.62 V250.00 H82.06 V250.00 H82.50 V250.00 H82.94 V250.00 H83.38 V250.00 H83.82 V250.00 H84.26 V250.00 H84.70 V249.99 H85.14 V249.99 H85.58 V249.99 H86.02 V249.98 H86.46 V249.98 H86.90 V249.97 H87.34 V249.96 H87.78 V249.95 H88.22 V249.93 H88.66 V249.91 H89.10 V249.88 H89.54 V249.84 H89.98 V249.79 H90.42 V249.74 H90.86 V249.66 H91.30 V249.57 H91.74 V249.46 H92.18 V249.33 H92.62 V249.17 H93.06 V248.97 H93.50 V248.74 H93.94 V248.46 H94.38 V248.14 H94.82 V247.76 H95.26 V247.31 H95.70 V246.80 H96.14 V246.21 H96.58 V245.55 H97.02 V244.79 H97.46 V243.94 H97.90 V243.00 H98.34 V241.95 H98.78 V240.80 H99.22 V239.55 H99.66 V238.19 H100.10 V236.73 H100.54 V235.17 H100.98 V233.53 H101.42 V231.80 H101.86 V230.00 H102.30 V228.14 H102.74 V226.24 H103.18 V224.31 H103.62 V222.38 H104.06 V220.46 H104.50 V218.57 H104.94 V216.74 H105.38 V214.99 H105.82 V213.34 H106.26 V211.82 H106.70 V210.43 H107.14 V209.21 H107.58 V208.16 H108.02 V207.31 H108.46 V206.66 H108.90 V206.22 H109.34 V206.00 H109.78 V206.00 H110.22 V206.22 H110.66 V206.65 H111.10 V207.29 H111.54 V208.13 H111.98 V209.15 H112.42 V210.34 H112.86 V211.68 H113.30 V213.16 H113.74 V214.74 H114.18 V216.42 H114.62 V218.17 H115.06 V219.97 H115.50 V221.81 H115.94 V223.65 H116.38 V225.49 H116.82 V227.30 H117.26 V229.08 H117.70 V230.81 H118.14 V232.47 H118.58 V234.07 H119.02 V235.58 H119.46 V237.01 H119.90 V238.35 H120.34 V239.60 H120.78 V240.75 H121.22 V241.82 H121.66 V242.79 H122.10 V243.68 H122.54 V244.48 H122.98 V245.20 H123.42 V245.84 H123.86 V246.42 H124.30 V246.92 H124.74 V247.37 H125.18 V247.76 H125.62 V248.10 H126.06 V248.40 H126.50 V248.66 H126.94 V248.87 H127.38 V249.06 H127.82 V249.22 H128.26 V249.36 H128.70 V249.47 H129.14 V249.57 H129.58 V249.65 H130.02 V249.71 H130.46 V249.77 H130.90 V249.81 H131.34 V249.85 H131.78 V249.88 H132.22 V249.90 H132.66 V249.92 H133.10 V249.94 H133.54 V249.95 H133.98 V249.96 H134.42 V249.97 H134.86 V249.98 H135.30 V249.98 H135.74 V249.99 H136.18 V249.99 H136.62 V249.99 H137.06 V249.99 H137.50 V250.00 H137.94 V250.00 H138.38 V250.00 H138.82 V250.00 H139.26 V250.00 H139.70 V250.00 H140.14 V250.00 H140.58 V250.00 H141.02 V250.00 H141.46 V250.00 H141.90 V250.00 H142.34 V250.00 H142.78 V250.00 H143.22 V250.00 H143.66 V250.00 H144.10 V250.00 H144.54 V250.00 H144.98 V250.00 H145.42 V250.00 H145.86 V250.00 H146.30 V250.00 H146.74 V250.00 H147.18 V250.00 H147.62 V250.00 H148.06 V250.00 H148.50 V250.00 H148.94 V250.00 H149.38 V250.00 H149.82 V250.00 H150.26 V250.00 H150.70 V250.00 H151.14 V250.00 H151.58 V250.00 H152.02 V250.00 H152.46 V250.00 H152.90 V250.00 H153.34 V250.00 H153.78 V250.00 H154.22 V250.00 H154.66 V250.00 H155.10 V250.00 H155.54 V250.00 H155.98 V250.00 H156.42 V250.00 H156.86 V250.00 H157.30 V250.00 H157.74 V250.00 H158.18 V250.00 H158.62 V250.00 H159.06 V250.00 H159.50 V250.00 H159.94 V250.00 H160.38 V250.00 H160.82 V250.00 H161.26 V250.00 H161.70 V250.00 H162.14 V250.00 H162.58 V250.00 H163.02 V250.00 H163.46 V250.00 H163.90 V250.00 H164.34 V250.00 H164.78 V250.00 H165.22 V250.00 H165.66 V250.00 H166.10 V250.00 H166.54 V250.00 H166.98 V250.00 H167.42 V250.00 H167.86 V250.00 H168.30 V250.00 H168.74 V250.00 H169.18 V250.00 H169.62 V250.00 H170.06 V250.00 H170.50 V250.00 H170.94 V250.00 H171.38 V250.00 H171.82 V250.00 H172.26 V250.00 H172.70 V250.00 H173.14 V250.00 H173.58 V250.00 H174.02 V250.00 H174.46 V250.00 H174.90 V250.00 H175.34 V250.00 H175.78 V250.00 H176.22 V250.00 H176.66 V250.00 H177.10 V250.00 H177.54 V250.00 H177.98 V250.00 H178.42 V250.00 H178.86 V250.00 H179.30 V250.00 H179.74 V250.00 H180.18 V250.00 H180.62 V250.00 H181.06 V250.00 H181.50 V250.00 H181.94 V250.00 H182.38 V250.00 H182.82 V250.00 H183.26 V250.00 H183.70 V250.00 H184.14 V250.00 H184.58 V250.00 H185.02 V250.00 H185.46 V250.00 H185.90 V250.00 H186.34 V250.00 H186.78 V250.00 H187.22 V250.00 H187.66 V250.00 H188.10 V250.00 H188.54 V250.00 H188.98 V250.00 H189.42 V250.00 H189.86 V250.00 H190.30 V250.00 H190.74 V250.00 H191.18 V250.00 H191.62 V250.00 H192.06 V250.00 H192.50 V250.00 H192.94 V250.00 H193.38 V250.00 H193.82 V250.00 H194.26 V250.00 H194.70 V250.00 H195.14 V250.00 H195.58 V250.00 H196.02 V250.00 H196.46 V250.00 H196.90 V250.00 H197.34 V250.00 H197.78 V250.00 H198.22 V250.00 H198.66 V250.00 H199.10 V250.00 H199.54 V250.00 H199.98 V250.00 H200.42 V250.00 H200.86 V250.00 H201.30 V250.00 H201.74 V250.00 H202.18 V250.00 H202.62 V250.00 H203.06 V250.00 H203.50 V250.00 H203.94 V250.00 H204.38 V250.00 H204.82 V250.00 H205.26 V250.00 H205.70 V250.00 H206.14 V250.00 H206.58 V250.00 H207.02 V250.00 H207.46 V250.00 H207.90 V250.00 H208.34 V250.00 H208.78 V250.00 H209.22 V250.00 H209.66 V250.00 H210.10 V250.00 H210.54 V250.00 H210.98 V250.00 H211.42 V250.00 H211.86 V250.00 H212.30 V250.00 H212.74 V250.00 H213.18 V250.00 H213.62 V250.00 H214.06 V250.00 H214.50 V250.00 H214.94 V250.00 H215.38 V250.00 H215.82 V250.00 H216.26 V250.00 H216.70 V250.00 H217.14 V250.00 H217.58 V250.00 H218.02 V250.00 H218.46 V250.00 H218.90 V250.00 H219.34 V250.00 H219.78 V250.00 H220.22 V250.00 H220.66 V250.00 H221.10 V250.00 H221.54 V250.00 H221.98 V250.00 H222.42 V250.00 H222.86 V250.00 H223.30 V250.00 H223.74 V250.00 H224.18 V250.00 H224.62 V250.00 H225.06 V250.00 H225.50 V250.00 H225.94 V250.00 H226.38 V250.00 H226.82 V250.00 H227.26 V250.00 H227.70 V250.00 H228.14 V250.00 H228.58 V250.00 H229.02 V250.00 H229.46 V250.00 H229.90 V250.00 H230.34 V250.00 H230.78 V250.00 H231.22 V250.00 H231.66 V250.00 H232.10 V250.00 H232.54 V250.00 H232.98 V250.00 H233.42 V250.00 H233.86 V250.00 H234.30 V250.00 H234.74 V250.00 H235.18 V250.00 H235.62 V250.00 H236.06 V250.00 H236.50 V250.00 H236.94 V250.00 H237.38 V250.00 H237.82 V250.00 H238.26 V250.00 H238.70 V250.00 H239.14 V250.00 H239.58 V250.00 H240.02 V250.00 H240.46 V250.00 H240.90 V250.00 H241.34 V250.00 H241.78 V250.00 H242.22 V250.00 H242.66 V250.00 H243.10 V250.00 H243.54 V250.00 H243.98 V250.00 H244.42 V250.00 H244.86 V250.00 H245.30 V250.00 H245.74 V250.00 H246.18 V250.00 H246.62 V250.00 H247.06 V250.00 H247.50 V250.00 H247.94 V250.00 H248.38 V250.00 H248.82 V250.00 H249.26 V250.00 H249.70 V250.00 H250.14 V250.00 H250.58 V250.00 H251.02 V250.00 H251.46 V250.00 H251.90 V250.00 H252.34 V250.00 H252.78 V250.00 H253.22 V250.00 H253.66 V250.00 H254.10 V250.00 H254.54 V250.00 H254.98 V250.00 H255.42 V250.00 H255.86 V250.00 H256.30 V250.00 H256.74 V250.00 H257.18 V250.00 H257.62 V250.00 H258.06 V250.00 H258.50 V250.00 H258.94 V250.00 H259.38 V250.00 H259.82 V250.00 H260.26 V250.00 H260.70 V250.00 H261.14 V250.00 H261.58 V250.00 H262.02 V250.00 H262.46 V250.00 H262.90 V250.00 H263.34 V250.00 H263.78 V250.00 H264.22 V250.00 H264.66 V250.00 H265.10 V250.00 H265.54 V250.00 H265.98 V250.00 H266.42 V250.00 H266.86 V250.00 H267.30 V250.00 H267.74 V250.00 H268.18 V250.00 H268.62 V250.00 H269.06 V250.00 H269.50 V250.00 H269.94 V250.00 H270.38 V250.00 H270.82 V250.00 H271.26 V250.00 H271.70 V250.00 H272.14 V250.00 H272.58 V250.00 H273.02 V250.00 H273.46 V250.00 H273.90 V250.00 H274.34 V250.00 H274.78 V250.00 H275.22 V250.00 H275.66 V250.00 H276.10 V250.00 H276.54 V250.00 H276.98 V250.00 H277.42 V250.00 H277.86 V250.00 H278.30 V250.00 H278.74 V250.00 H279.18 V250.00 H279.62 V250.00 H280.06 V250.00 H280.50 V250.00 H280.94 V250.00 H281.38 V250.00 H281.82 V250.00 H282.26 V250.00 H282.70 V250.00 H283.14 V250.00 H283.58 V250.00 H284.02 V250.00 H284.46 V250.00 H284.90 V250.00 H285.34 V250.00 H285.78 V250.00 H286.22 V250.00 H286.66 V250.00 H287.10 V250.00 H287.54 V250.00 H287.98 V250.00 H288.42 V250.00 H288.86 V250.00 H289.30 V250.00 H289.74 V250.00 H290.18 V250.00 H290.62 V250.00 H291.06 V250.00 H291.50 V250.00 H291.94 V250.00 H292.38 V250.00 H292.82 V250.00 H293.26 V250.00 H293.70 V250.00 H294.14 V250.00 H294.58 V250.00 H295.02 V250.00 H295.46 V250.00 H295.90 V250.00 H296.34 V250.00 H296.78 V250.00 H297.22 V250.00 H297.66 V250.00 H298.10 V250.00 H298.54 V250.00 H298.98 V250.00 H299.42 V250.00 H299.86 V250.00 H300.30 V250.00 H300.74 V250.00 H301.18 V250.00 H301.62 V250.00 H302.06 V250.00 H302.50 V250.00 H302.94 V250.00 H303.38 V250.00 H303.82 V250.00 H304.26 V250.00 H304.70 V250.00 H305.14 V250.00 H305.58 V250.00 H306.02 V250.00 H306.46 V250.00 H306.90 V250.00 H307.34 V250.00 H307.78 V250.00 H308.22 V250.00 H308.66 V250.00 H309.10 V250.00 H309.54 V250.00 H309.98 V250.00 H310.42 V250.00 H310.86 V250.00 H311.30 V250.00 H311.74 V250.00 H312.18 V250.00 H312.62 V250.00 H313.06 V250.00 H313.50 V250.00 H313.94 V250.00 H314.38 V250.00 H314.82 V250.00 H315.26 V250.00 H315.70 V250.00 H316.14 V250.00 H316.58 V250.00 H317.02 V250.00 H317.46 V250.00 H317.90 V250.00 H318.34 V250.00 H318.78 V250.00 H319.22 V250.00 H319.66 V250.00 H320.10 V250.00 H320.54 V250.00 H320.98 V250.00 H321.42 V250.00 H321.86 V250.00 H322.30 V250.00 H322.74 V250.00 H323.18 V250.00 H323.62 V250.00 H324.06 V250.00 H324.50 V250.00 H324.94 V250.00 H325.38 V250.00 H325.82 V250.00 H326.26 V250.00 H326.70 V250.00 H327.14 V250.00 H327.58 V250.00 H328.02 V250.00 H328.46 V250.00 H328.90 V250.00 H329.34 V250.00 H329.78 V250.00 H330.22 V250.00 H330.66 V250.00 H331.10 V250.00 H331.54 V250.00 H331.98 V250.00 H332.42 V250.00 H332.86 V250.00 H333.30 V250.00 H333.74 V250.00 H334.18 V250.00 H334.62 V250.00 H335.06 V250.00 H335.50 V250.00 H335.94 V250.00 H336.38 V250.00 H336.82 V250.00 H337.26 V250.00 H337.70 V250.00 H338.14 V250.00 H338.58 V250.00 H339.02 V250 Z" class="fill-warm"/>
+    <path d="M2 250 H344" class="axis" fill="none"/>
+    <circle cx="124.96" cy="250" r="4.5" class="dot hollow"/>
+    <text x="344" y="204" class="label warm" text-anchor="end">Mean 200</text>
+    <text x="344" y="232" class="label" text-anchor="end">234 claims = 1.17 × mean</text>
+    <text x="22" y="270" class="tick" text-anchor="middle">0</text>
+    <text x="110" y="270" class="tick" text-anchor="middle">1</text>
+    <text x="198" y="270" class="tick" text-anchor="middle">2</text>
+    <text x="286" y="270" class="tick" text-anchor="middle">3</text>
+    <text x="344" y="288" class="axis-label" text-anchor="end">Claims ÷ mean</text>
+  </svg>
+  <figcaption><b>As the mean grows, counts cluster more tightly around it in relative terms.</b> Each horizontal axis shows the claim count divided by its own mean. We scaled each Poisson plot vertically to give the tallest bars the same height, so compare heights only within a row. An open circle marks the reserve.</figcaption>
+</figure>
+
+<p>As the mean grows from 2 to 200, the extra reserve grows from 4 claims to 34. How much extra we need depends on how far counts tend to stray from the mean. What is the variance?</p>
+
 <h3 id="poisson-moments">The mean also determines the variance</h3>
 
-<p>The mean of $B(n,\lambda/n)$ is $\lambda$. Recall that its variance is $np(1-p)$, which here becomes $\lambda(1-\lambda/n)$. As $n\to\infty$ this number approaches $\lambda$ too. We might expect both values to equal $\lambda$ in the limiting distribution. We can check this directly using the PMF.</p>
+<p>Substitute $p=\lambda/n$ into the <a href="047-random-variables.html#binomial">binomial formulas</a> $E(X)=np$ and $V(X)=np(1-p)$. The mean of $B(n,\lambda/n)$ is $\lambda$ and its variance is $\lambda(1-\lambda/n)$. As $n\to\infty$ the variance approaches $\lambda$ too. We might expect both values to equal $\lambda$ in the limiting distribution. We can check this directly using the PMF.</p>
 
-<p>When we multiply a Poisson probability by $k$, the factor $k$ cancels with the one in $k!=k(k-1)!$. For $k\ge1$,</p>
+<p>To find the <a href="047-random-variables.html#def-expectation">expected value</a>, multiply each value by its probability and add. Here the sum is an infinite series. When we multiply a Poisson probability by $k$, the factor $k$ cancels with the one in $k!=k(k-1)!$. For $k\ge1$,</p>
 
 $$\begin{aligned}
 kP(N=k)&amp;=\lambda e^{-\lambda}\frac{\lambda^{k-1}}{(k-1)!}\\
-&amp;=\lambda P(N=k-1).
+&amp;=\lambda P(N=k-1)
 \end{aligned}$$
 
-<p>On adding these expressions, the right-hand side gives $\lambda$ times the sum of all the probabilities, so the mean is $\lambda$. By using the relation twice, we can also find the variance.</p>
+<p>Add these expressions over $k=1,2,3,\ldots$. On the right, $P(N=0),P(N=1),P(N=2),\ldots$ each appear once and sum to 1. So the mean is $\lambda\cdot1=\lambda$. By using the relation twice, we can also find the variance.</p>
 
 <div class="box theorem" id="thm-poisson-moments">
   <p class="box-label">Theorem · Mean and variance of the Poisson distribution</p>
   <p>If $N\sim\operatorname{Poisson}(\lambda)$, then</p>
-  $$E(N)=\lambda,\qquad V(N)=\lambda.$$
+  $$E(N)=\lambda,\qquad V(N)=\lambda$$
 </div>
 
 <div class="box proof" id="proof-poisson-moments">
   <p class="box-label">Proof · Shifting the index of probabilities</p>
   <details>
     <summary>Show proof</summary>
+    <p>At $\lambda=0$, both values are zero since $N=0$ with probability 1. Suppose $\lambda&gt;0$. We use three facts. We can find the expectation of $N^2$ or $N(N-1)$ by weighting each value by its probability. Expectations add, and <a href="047-random-variables.html#proof-variance-shortcut">$V(N)=E(N^2)-\{E(N)\}^2$</a>. Read $\{E(N)\}^2$ as “the square of the expected value of $N$.” The braces tell us to find the mean first, then square it. We proved these facts for finitely many values in <a href="047-random-variables.html#operations">Random variables and expected value</a>. The chapter on <a href="203-linearity-of-expectation.html">linearity of expectation</a> extends them to infinite sums when the expectations exist.</p>
     <ol>
       <li><b>Find the mean.</b> The $k=0$ term of the sum for $E(N)$ vanishes. Using the relation above gives
         $$\begin{aligned}
@@ -618,23 +782,84 @@ kP(N=k)&amp;=\lambda e^{-\lambda}\frac{\lambda^{k-1}}{(k-1)!}\\
         &amp;=\lambda\sum_{k=1}^{\infty} P(N=k-1)=\lambda.
         \end{aligned}$$
       </li>
-      <li><b>Shift by two indices.</b> For $k\ge2$, we have $k(k-1)P(N=k)=\lambda^2P(N=k-2)$, so
+      <li><b>Shift by two indices.</b> For $k\ge2$, we have $k(k-1)P(N=k)=\lambda^2P(N=k-2)$, and the terms for $k=0,1$ vanish. Thus
         $$\begin{aligned}
-        E(N(N-1))&amp;=\lambda^2\sum_{k=2}^{\infty}P(N=k-2)\\
+        &amp;E(N(N-1))\\
+        &amp;=\lambda^2\sum_{k=2}^{\infty}P(N=k-2)\\
         &amp;=\lambda^2.
         \end{aligned}$$
-        <p>The terms for $k=0,1$ vanish.</p>
       </li>
-      <li><b>Find the variance.</b> Since $E(N^2)=E(N(N-1))+E(N)=\lambda^2+\lambda$, we obtain $V(N)=\lambda^2+\lambda-\lambda^2=\lambda$. At $\lambda=0$, both values are zero since $N=0$.</li>
+      <li><b>Find the variance.</b> Since $k^2=k(k-1)+k$, adding the two convergent series term by term gives $E(N^2)=E(N(N-1))+E(N)=\lambda^2+\lambda$. Subtracting the square of the mean gives $V(N)=E(N^2)-\{E(N)\}^2=\lambda^2+\lambda-\lambda^2=\lambda$.</li>
     </ol>
   </details>
 </div>
 
-<p>Thus $\lambda$ means the expected number of events across the entire range of observation. Once that mean is specified, the probabilities of all the counts and the variance are determined as well. If we count events in one day, $\lambda$ is the mean daily count.</p>
+<p>The standard deviation is $\sigma(N)=\sqrt\lambda$. Read $\sigma(N)$ as “sigma of $N$,” the standard deviation of the count $N$. For means of 2, 20 and 200 claims, the standard deviations are about 1.41, 4.47 and 14.14 claims. The extra reserves of 4, 11 and 34 claims cover about 2.8, 2.5 and 2.4 standard deviations above the mean. Multiplying the mean by 100 multiplies the standard deviation by only 10. The larger fund can set aside a smaller fraction of the mean as a cushion.</p>
 
-<h3 id="poisson-sum">Combining independent counts</h3>
+<p>If annual earthquake counts followed a Poisson distribution, we would expect a variance near the mean of 13.75. The <a href="048-sampling.html#def-sample-variance">sample variance</a> over 53 years was slightly higher at 14.92.</p>
 
-<p>Suppose we record independent Poisson counts $N_1,N_2$ from two observations, with parameters $\lambda_1,\lambda_2$, respectively. Combining the observations gives a count of $N_1+N_2$. The means add to $\lambda_1+\lambda_2$. A surprising relationship emerges when we find the distribution of the sum itself.</p>
+<div class="box theorem" id="formula-poisson-moments">
+  <p class="box-label">Formula · Mean and variance of the Poisson distribution</p>
+  <p>Let $N\sim\operatorname{Poisson}(\lambda)$ for $\lambda\ge0$.</p>
+  <ul>
+    <li>$kP(N=k)=\lambda P(N=k-1)$ ($k\ge1$)<br>For each positive integer $k$, multiplying its probability by $k$ gives $\lambda$ times the probability of the preceding count.</li>
+    <li>$E(N)=\lambda$, $V(N)=\lambda$<br>The mean and variance both equal the parameter $\lambda$.</li>
+    <li>$\sigma(N)=\sqrt\lambda$<br>The standard deviation is the square root of the mean. Multiplying the mean by 100 multiplies the standard deviation by 10.</li>
+  </ul>
+</div>
+
+<h3 id="poisson-sum">What happens when two funds merge?</h3>
+
+<p>Suppose two funds have independent claim counts $N_1$ and $N_2$, each with distribution $\operatorname{Poisson}(2)$. Together they average four claims a year. What distribution does $N_1+N_2$ follow? Start with the probability of exactly two claims in total.</p>
+
+<figure id="fig-sum">
+  <svg class="plot" viewBox="0 0 340 192" width="340" height="192" role="img" aria-label="Rows and columns give claim counts for two funds. The three pairs that sum to 2 are (0, 2), (1, 1) and (2, 0), with probabilities 0.0366, 0.0733 and 0.0366.">
+    <text x="92" y="20" class="label" text-anchor="middle">0</text>
+    <text x="50" y="56" class="label" text-anchor="end">0</text>
+    <rect x="59.00" y="34.00" width="66.00" height="36.00" class="area" style="fill:var(--paper);stroke:var(--rule);stroke-width:1"/>
+    <text x="92" y="57" class="tick" text-anchor="middle">Sum 0</text>
+    <rect x="127.00" y="34.00" width="66.00" height="36.00" class="area" style="fill:var(--paper);stroke:var(--rule);stroke-width:1"/>
+    <text x="160" y="57" class="tick" text-anchor="middle">Sum 1</text>
+    <rect x="195.00" y="34.00" width="66.00" height="36.00" class="fill-warm"/>
+    <text x="228" y="57" class="label" text-anchor="middle">0.0366</text>
+    <rect x="263.00" y="34.00" width="66.00" height="36.00" class="area" style="fill:var(--paper);stroke:var(--rule);stroke-width:1"/>
+    <text x="296" y="57" class="tick" text-anchor="middle">Sum 3</text>
+    <text x="160" y="20" class="label" text-anchor="middle">1</text>
+    <text x="50" y="94" class="label" text-anchor="end">1</text>
+    <rect x="59.00" y="72.00" width="66.00" height="36.00" class="area" style="fill:var(--paper);stroke:var(--rule);stroke-width:1"/>
+    <text x="92" y="95" class="tick" text-anchor="middle">Sum 1</text>
+    <rect x="127.00" y="72.00" width="66.00" height="36.00" class="fill-warm"/>
+    <text x="160" y="95" class="label" text-anchor="middle">0.0733</text>
+    <rect x="195.00" y="72.00" width="66.00" height="36.00" class="area" style="fill:var(--paper);stroke:var(--rule);stroke-width:1"/>
+    <text x="228" y="95" class="tick" text-anchor="middle">Sum 3</text>
+    <rect x="263.00" y="72.00" width="66.00" height="36.00" class="area" style="fill:var(--paper);stroke:var(--rule);stroke-width:1"/>
+    <text x="296" y="95" class="tick" text-anchor="middle">Sum 4</text>
+    <text x="228" y="20" class="label" text-anchor="middle">2</text>
+    <text x="50" y="132" class="label" text-anchor="end">2</text>
+    <rect x="59.00" y="110.00" width="66.00" height="36.00" class="fill-warm"/>
+    <text x="92" y="133" class="label" text-anchor="middle">0.0366</text>
+    <rect x="127.00" y="110.00" width="66.00" height="36.00" class="area" style="fill:var(--paper);stroke:var(--rule);stroke-width:1"/>
+    <text x="160" y="133" class="tick" text-anchor="middle">Sum 3</text>
+    <rect x="195.00" y="110.00" width="66.00" height="36.00" class="area" style="fill:var(--paper);stroke:var(--rule);stroke-width:1"/>
+    <text x="228" y="133" class="tick" text-anchor="middle">Sum 4</text>
+    <rect x="263.00" y="110.00" width="66.00" height="36.00" class="area" style="fill:var(--paper);stroke:var(--rule);stroke-width:1"/>
+    <text x="296" y="133" class="tick" text-anchor="middle">Sum 5</text>
+    <text x="296" y="20" class="label" text-anchor="middle">3</text>
+    <text x="50" y="170" class="label" text-anchor="end">3</text>
+    <rect x="59.00" y="148.00" width="66.00" height="36.00" class="area" style="fill:var(--paper);stroke:var(--rule);stroke-width:1"/>
+    <text x="92" y="171" class="tick" text-anchor="middle">Sum 3</text>
+    <rect x="127.00" y="148.00" width="66.00" height="36.00" class="area" style="fill:var(--paper);stroke:var(--rule);stroke-width:1"/>
+    <text x="160" y="171" class="tick" text-anchor="middle">Sum 4</text>
+    <rect x="195.00" y="148.00" width="66.00" height="36.00" class="area" style="fill:var(--paper);stroke:var(--rule);stroke-width:1"/>
+    <text x="228" y="171" class="tick" text-anchor="middle">Sum 5</text>
+    <rect x="263.00" y="148.00" width="66.00" height="36.00" class="area" style="fill:var(--paper);stroke:var(--rule);stroke-width:1"/>
+    <text x="296" y="171" class="tick" text-anchor="middle">Sum 6</text>
+    <text x="4" y="20" class="axis-label" text-anchor="start">A / B</text>
+  </svg>
+  <figcaption><b>Three cells on a diagonal give a total of two claims.</b> Rows show claims for fund A and columns for fund B. Independence lets us multiply the two probabilities in each cell. Adding the three products gives about 0.1465.</figcaption>
+</figure>
+
+<p>The probability of two claims under a Poisson distribution with mean 4 is $e^{-4}\frac{4^2}{2!}=8e^{-4}\approx0.1465$. Why do the two calculations agree?</p>
 
 <div class="box theorem" id="thm-poisson-sum">
   <p class="box-label">Theorem · Sum of independent Poisson random variables</p>
@@ -643,142 +868,255 @@ kP(N=k)&amp;=\lambda e^{-\lambda}\frac{\lambda^{k-1}}{(k-1)!}\\
 
 <div class="box proof" id="proof-poisson-sum">
   <p class="box-label">Proof · Add over all the ways the total can equal k</p>
-  <p>Split the total $k$ into counts of $j$ and $k-j$. By independence, multiply the two probabilities for each possible pair of counts and sum over all $j$. Applying the binomial theorem yields the new Poisson distribution.</p>
   <details>
     <summary>Show proof</summary>
     <ol>
-      <li><b>Divide the count between the two observations.</b> Their sum equals $k$ precisely when $N_1=j, N_2=k-j$ for some $j=0,1,\ldots,k$. Independence gives
+      <li><b>Divide the count between the two observations.</b> Their sum equals $k$ precisely when $N_1=j, N_2=k-j$ for some $j=0,1,\ldots,k$. Write $q_k=P(N_1+N_2=k)$ for the probability of a total of $k$. Independence gives
         $$\begin{aligned}
-        P(N_1+N_2=k)&amp;=\sum_{j=0}^k P(N_1=j)\\
+        q_k&amp;=\sum_{j=0}^k P(N_1=j)\\
         &amp;\quad\cdot P(N_2=k-j).
         \end{aligned}$$
       </li>
-      <li><b>Substitute the formulas and collect common factors.</b> Let $L=\lambda_1+\lambda_2$. When $\lambda_1,\lambda_2&gt;0$,
+      <li><b>Substitute the PMFs and collect common factors.</b> Let $L=\lambda_1+\lambda_2$. When $\lambda_1,\lambda_2&gt;0$,
         $$\begin{aligned}
-        P(N_1+N_2=k)&amp;=e^{-L}\sum_{j=0}^{k}\frac{\lambda_1^j\lambda_2^{k-j}}{j!(k-j)!}\\
-        &amp;=\frac{e^{-L}}{k!}\sum_{j=0}^k\binom{k}{j}\lambda_1^j\lambda_2^{k-j}.
+        q_k&amp;=e^{-L}\sum_{j=0}^{k}\frac{\lambda_1^j\lambda_2^{k-j}}{j!(k-j)!}\\
+        &amp;=\frac{e^{-L}}{k!}\sum_{j=0}^k\tbinom{k}{j}\lambda_1^j\lambda_2^{k-j}.
         \end{aligned}$$
       </li>
-      <li><b>Apply the binomial theorem.</b> By the <a href="028-polynomials.html#binomial">binomial theorem</a>, the final sum equals $(\lambda_1+\lambda_2)^k=L^k$. The resulting expression is $e^{-L}L^k/k!$. This is the formula for a Poisson distribution. If either parameter is zero, the corresponding count is always zero, and the theorem still holds.</li>
+      <li><b>Apply the binomial theorem.</b> By the <a href="028-polynomials.html#thm-binomial">binomial theorem</a>, the final sum equals $(\lambda_1+\lambda_2)^k=L^k$. The resulting expression is $e^{-L}L^k/k!$. This is the formula for a Poisson distribution. If either parameter is zero, the corresponding count is always zero, and the theorem still holds.</li>
     </ol>
   </details>
 </div>
 
-<p>For instance, suppose the error counts in two independent batches are Poisson distributed, each with a mean of three errors. The combined count again follows a Poisson distribution, now with a mean of six errors.</p>
+<p>The merged fund has a $\operatorname{Poisson}(4)$ claim count. With enough money for nine claims, it has about a 0.8% chance of running short. Separate funds need to cover six claims each, 12 in all, and the chance that at least one runs short is about 0.9%. The merged fund saves three claims’ worth of reserves while slightly reducing the risk. A disaster affecting both funds could make the counts dependent, in which case this calculation would no longer apply.</p>
 
-<h2 id="say">What we can now say</h2>
-
-<h3 id="retry-budget">Making enough attempts for a 90% chance of success</h3>
-
-<p>It takes six rolls on average to see the first sum of 7. Now suppose we want to fix a number of trials $m$ so that the probability of seeing at least one sum of 7 within that many rolls is at least 90%. Using the <a href="#memoryless">tail probability for a waiting time</a>, we want the smallest integer $m$ for which</p>
-
-$$1-\left(\frac56\right)^m\ge0.9.$$
-
-<p>Rearrange to $q^m\le0.1$ and apply <a href="036-exponential-and-log.html#logarithm">logarithms</a>. Dividing both sides by the negative number $\ln(5/6)$ reverses the inequality.</p>
-
-$$m\ge\frac{\ln 0.1}{\ln(5/6)}\approx12.6293$$
-
-<p>The smallest such number is 13. The probability of at least one success within 12 rolls is about 0.8878, and within 13 rolls it is about 0.9065. We started by finding an average and can now work out how many attempts give us a particular probability of success.</p>
+<div class="box theorem" id="formula-poisson-sum">
+  <p class="box-label">Formula · Sum of independent Poisson random variables</p>
+  <p>Suppose $N_1\sim\operatorname{Poisson}(\lambda_1)$ and $N_2\sim\operatorname{Poisson}(\lambda_2)$ are independent. Let $k$ be a nonnegative integer.</p>
+  <ul>
+    <li>$P(N_1+N_2=k)=\sum_{j=0}^{k}P(N_1=j)P(N_2=k-j)$<br>Add the probabilities of all pairs of counts that sum to $k$.</li>
+    <li>$N_1+N_2\sim\operatorname{Poisson}(\lambda_1+\lambda_2)$<br>The sum follows a Poisson distribution whose parameter is the sum of the two parameters.</li>
+  </ul>
+</div>
 
 <h3 id="error-count">What is the chance of at least two errors in 2,400 transmissions?</h3>
 
-<p>Return to the <a href="#rare-events">transmission error model</a>. Each of the 2,400 independent transmissions has an error probability of $1/800$, so we approximate the error count using a Poisson distribution with mean $\lambda=3$. To find the probability of two or more errors, subtract the probabilities of zero and one error.</p>
+<p>A Poisson approximation can shorten a calculation even when we know the trial count. Suppose we make 2,400 independent transmissions, each with probability $\frac1{800}$ of an error. The mean number of errors is $\lambda=2400\cdot\frac1{800}=3$. To estimate the probability of two or more errors using $N\sim\operatorname{Poisson}(3)$, subtract the probabilities of zero and one error from 1.</p>
 
 $$\begin{aligned}
 P(N\ge2)&amp;=1-P(N=0)-P(N=1)\\
 &amp;=1-e^{-3}-3e^{-3}\\
-&amp;\approx0.80085.
+&amp;\approx0.80085
 \end{aligned}$$
 
-<p>For the exact binomial probability of the same event, subtract the following two terms from 1.</p>
+<p>For the exact probability, let $X_{2400}$ count errors and use the binomial distribution $B\left(2400,\frac1{800}\right)$.</p>
 
 $$\begin{aligned}
 P(X_{2400}\ge2)&amp;=1-\left(\frac{799}{800}\right)^{2400}\\
-&amp;\quad-2400\frac1{800}\left(\frac{799}{800}\right)^{2399}\\
-&amp;\approx0.80104.
+&amp;\quad-2400\cdot\frac1{800}\left(\frac{799}{800}\right)^{2399}\\
+&amp;\approx0.80104
 \end{aligned}$$
 
-<p>Combining a very large trial count and a very small event probability into a single mean made the calculation shorter.</p>
+<p>The difference is about 0.0002. Could the gap be larger for another event? We can use the trial probabilities to set an upper bound on the error for any event before we calculate either probability.</p>
+
+<div class="box proof" id="approximation-error">
+  <p class="box-label">Going further · How accurate is the Poisson approximation?</p>
+  <p>Suppose $n$ independent trials have success probabilities $p_1,\ldots,p_n$, which may differ. Let $S$ count successes, set $\lambda=p_1+\cdots+p_n$, and take $N\sim\operatorname{Poisson}(\lambda)$. Choose any set $A$ of nonnegative integers. Read $P(S\in A)$ as “the probability that $S$ belongs to $A$.” Here $\in$ means “is an element of.” For example, if $A=\{3,4,5,\ldots\}$, then $S\in A$ means at least three successes. For every such $A$,</p>
+  $$|P(S\in A)-P(N\in A)|\le\sum_{i=1}^np_i^2$$
+  <p>For the fund with 1,000 members, the bound is $1000\cdot\left(\frac1{500}\right)^2=0.004$. Whether we ask about at least three claims or an even number of claims, the binomial and Poisson probabilities differ by at most 0.004. The largest actual difference over all sets is about 0.00045.</p>
+  <details>
+    <summary>Show proof</summary>
+    <p>We’ll use one random draw per trial to produce two counts that agree as often as possible. We’ll also use the <a href="#thm-poisson-sum">theorem on sums of independent Poisson variables</a>.</p>
+    <ol>
+      <li><b>Pair the counts for a single trial.</b> For a trial with success probability $p$, pick two numbers $X,Y$ together according to this table.
+        <div class="table-wrap"><table>
+          <thead><tr><th>$X$</th><th>$Y$</th><th>Probability</th></tr></thead>
+          <tbody>
+            <tr><td>0</td><td>0</td><td>$1-p$</td></tr>
+            <tr><td>1</td><td>0</td><td>$e^{-p}-(1-p)$</td></tr>
+            <tr><td>1</td><td>$k\ge1$</td><td>$e^{-p}\frac{p^k}{k!}$</td></tr>
+          </tbody>
+        </table></div>
+        <p>Why is the second probability nonnegative? The derivative of $f(x)=e^x-1-x$ is $e^x-1$, which is negative for $x&lt;0$ and positive for $x&gt;0$. So $f$ reaches its minimum at $x=0$, where $f(0)=0$. Thus $e^x\ge1+x$ for every real $x$. Taking $x=-p$ gives $e^{-p}\ge1-p$.</p>
+        <p>The first row gives $P(X=0)=1-p$, and the rest give $P(X=1)=p$. We can use $X=1$ for success and $X=0$ for failure. For $Y$, the first two rows give $P(Y=0)=(1-p)+\{e^{-p}-(1-p)\}=e^{-p}$. For $k\ge1$, $P(Y=k)=e^{-p}p^k/k!$. Thus $Y\sim\operatorname{Poisson}(p)$.</p>
+      </li>
+      <li><b>Find the probability of a mismatch.</b> The two counts agree when both equal 0 or both equal 1.
+        $$\begin{aligned}
+        P(X\ne Y)&amp;=1-(1-p)-pe^{-p}\\
+        &amp;=p(1-e^{-p})\le p^2
+        \end{aligned}$$
+        <p>In the last step we used $1-e^{-p}\le p$, which follows from $e^{-p}\ge1-p$.</p>
+      </li>
+      <li><b>Add over all trials.</b> Draw a pair $(X_i,Y_i)$ using $p_i$ for trial $i$. Make the draws independent across trials. Then $X_1+\cdots+X_n$ has the distribution of $S$. Repeated use of the sum theorem gives $Y_1+\cdots+Y_n\sim\operatorname{Poisson}(\lambda)$. For the totals to differ, at least one pair must have $X_i\ne Y_i$. The probability of at least one mismatch is at most the sum of the individual mismatch probabilities, so the chance of different totals is at most $p_1^2+\cdots+p_n^2$.</li>
+      <li><b>Compare the event probabilities.</b> Whenever the totals agree, either both belong to $A$ or both fall outside it. These cases cancel when we subtract the two probabilities. Only different totals can contribute to the difference, so its absolute value is at most the probability of different totals.</li>
+    </ol>
+    <figure id="fig-coupling">
+      <svg class="plot" viewBox="0 0 348 184" width="348" height="184" role="img" aria-label="Two unit strips. X changes from 0 to 1 at 0.7. Y changes from 0 to 1 at 0.741 and reaches 2 or more at 0.963. The two mismatch regions have lengths 0.041 and 0.037.">
+    <rect x="239.60" y="20.00" width="13.39" height="132.00" class="area" style="fill:var(--ink);fill-opacity:.16"/>
+    <rect x="325.88" y="20.00" width="12.12" height="132.00" class="area" style="fill:var(--ink);fill-opacity:.16"/>
+    <rect x="10.00" y="28.00" width="229.60" height="34.00" class="fill-accent"/>
+    <text x="124.8" y="50" class="label" text-anchor="middle">X = 0</text>
+    <rect x="239.60" y="28.00" width="98.40" height="34.00" class="fill-accent"/>
+    <text x="288.8" y="50" class="label" text-anchor="middle">X = 1</text>
+    <rect x="10.00" y="72.00" width="242.99" height="34.00" class="fill-warm"/>
+    <text x="131.494" y="94" class="label" text-anchor="middle">Y = 0</text>
+    <rect x="252.99" y="72.00" width="72.90" height="34.00" class="fill-warm"/>
+    <text x="289.437" y="94" class="label" text-anchor="middle">Y = 1</text>
+    <rect x="325.88" y="72.00" width="12.12" height="34.00" class="fill-warm"/>
+    <text x="338" y="126" class="label warm" text-anchor="end">Y ≥ 2</text>
+    <text x="246.294" y="170" class="label" text-anchor="middle">0.041</text>
+    <text x="338" y="170" class="label" text-anchor="end">0.037</text>
+    <text x="10" y="170" class="label muted" text-anchor="start">X ≠ Y</text>
+  </svg>
+      <figcaption><b>One draw determines both counts ($p=0.3$).</b> Pick a point uniformly along the unit interval. Read $X$ from the upper strip and $Y$ from the lower strip at that point. The regions where they differ have total length $0.3(1-e^{-0.3})\approx0.078$, below $0.3^2=0.09$.</figcaption>
+    </figure>
+  </details>
+</div>
+
+<p>The proof relies on independence. When trials depend on one another, the Poisson approximation can give a poor answer even if we match the mean exactly.</p>
 
 <div class="box try" id="try-cluster">
   <p class="box-label">Try it · What if errors occur together?</p>
-  <p>Suppose the same 2,400 transmissions are grouped into 1,200 pairs. The pairs are independent of one another, but within a pair both transmissions fail together with probability $1/800$ and otherwise both succeed. Each transmission still has error probability $1/800$, and the mean number of errors is still 3. What is the probability of exactly one error?</p>
+  <p>Group the same 2,400 transmissions into 1,200 independent pairs. Within each pair, both transmissions have errors with probability $\frac1{800}$. Otherwise both go through correctly. Each transmission still has error probability $\frac1{800}$, and the mean number of errors is still 3. What is the probability of exactly one error? What is the variance of the error count?</p>
   <details>
     <summary>Show answer</summary>
-    <p>Errors occur in pairs, so the total number is always even. The probability of exactly one error is zero. For a Poisson distribution with mean 3, $P(N=1)=3e^{-3}\approx0.1494$.</p>
-    <p>The number of failed pairs $Y$ follows $B(1200,1/800)$. The actual error count is $2Y$. Using the <a href="047-random-variables.html#binomial">binomial variance $npq$</a>, we have</p>
+    <p>Errors occur in pairs, so the total is always even. The probability of exactly one error is zero. For a Poisson distribution with mean 3, $P(N=1)=3e^{-3}\approx0.1494$.</p>
+    <p>The number $Y$ of pairs with errors follows $B\left(1200,\frac1{800}\right)$. The error count is $2Y$. Using the <a href="047-random-variables.html#binomial">binomial variance</a> $np(1-p)$, we have</p>
     $$\begin{aligned}
     V(2Y)&amp;=4V(Y)\\
-    &amp;=4\cdot1200\cdot\frac1{800}\cdot\frac{799}{800}=5.9925.
+    &amp;=4\cdot1200\cdot\frac1{800}\cdot\frac{799}{800}\\
+    &amp;=5.9925
     \end{aligned}$$
-    <p>This differs from the Poisson variance of 3 as well. Choosing a distribution requires the mean and an understanding of whether a single cause can produce several errors together.</p>
+    <p>This is twice the variance $2400\cdot\frac1{800}\cdot\frac{799}{800}\approx2.996$ for independent transmissions. The Poisson model gives variance 3. The mean alone cannot tell us whether a single cause produces several errors at once.</p>
   </details>
+</div>
+
+<div class="box theorem" id="formula-approximation-error">
+  <p class="box-label">Formula · Error in the Poisson approximation</p>
+  <p>Let $S$ count successes in $n$ independent trials with success probabilities $p_1,\ldots,p_n$. Let $N\sim\operatorname{Poisson}(p_1+\cdots+p_n)$ and let $A$ be any set of nonnegative integers.</p>
+  <ul>
+    <li>$|P(S\in A)-P(N\in A)|\le p_1^2+\cdots+p_n^2$<br>For every $A$, the probabilities differ by at most the sum of the squared success probabilities. This guarantee requires independence.</li>
+  </ul>
 </div>
 
 <h2 id="uses">Where this language is used</h2>
 
 <div class="box uses" id="uses-box">
-  <p class="box-label">Fields using these distributions</p>
+  <p class="box-label">Applications of the Poisson distribution</p>
   <ul>
-    <li><b>Communications.</b> When retransmissions can be modeled by independent trials with constant success probability, we can calculate waiting times for success or the chance of transmission within a given number of attempts.</li>
-    <li><b>Quality control.</b> Suppose the outcomes of inspections of individual products are independent and each product has the same probability of having a defect. If this probability is small, a Poisson distribution can approximate the number of defective products in a large batch. Under the same independent-trial model, the number of inspections required to collect a target number of defective samples follows a negative binomial distribution.</li>
-    <li><b>Imaging and detection.</b> A Poisson distribution describes the count of photons in a fixed observation time in a model with rare, independent detections. The mean number of detections also specifies the variance.</li>
-    <li><b>Statistics.</b> The mean count $\lambda$ can depend on conditions such as temperature or time of day. In <a href="358-generalized-linear-models.html">Generalized linear models</a> this leads to Poisson regression.</li>
+    <li><b>Quality control.</b> Suppose each product has the same small probability of a defect and defects occur independently. We can approximate the number of defective products in a large batch using a Poisson distribution.</li>
+    <li><b>Photography and detection.</b> If photon detections satisfy the <a href="#cell-assumptions">three assumptions</a>, the number detected in a fixed exposure follows a Poisson distribution. For a mean of $\lambda&gt;0$ photons, the standard deviation is $\sqrt\lambda$. Dividing by the mean gives $1/\sqrt\lambda$. In dim light $\lambda$ is small, so the fluctuations are large relative to the signal. This is one reason low-light photos look grainy.</li>
+    <li><b>Statistics.</b> When the mean count $\lambda$ varies with time of day or temperature, we can model it with Poisson regression in the chapter on <a href="358-generalized-linear-models.html">generalized linear models</a>.</li>
   </ul>
 </div>
 
 <h2 id="open">Questions that remain</h2>
 
-<p>So far we have measured waiting times in numbers of trials. What is the distribution of the time until the next event when time flows continuously? In <a href="208-continuous-distributions.html">Continuous distributions</a> we develop ways to assign probabilities to ranges of values. Then in <a href="398-poisson-process.html">Poisson processes</a>, we will link interval lengths, event counts and waiting times in a model with independent counts in disjoint intervals.</p>
+<p>The binomial claim count ranged from 0 to $n$. A Poisson count with positive mean has no upper limit. Even 7, 70 and 700 claims each have positive probability. We used an infinite series to add the probabilities to 1 and another to calculate the mean. So far we’ve proved the addition rule only for finitely many mutually exclusive events. When can we add infinitely many probabilities? Does a random variable with infinitely many possible values always have a mean? We take up these questions in <a href="202-countable-additivity.html">Countable additivity</a>.</p>
+
+<p>How long will we wait for the next earthquake? Waiting time can take fractional values. We’ll first need <a href="208-continuous-distributions.html">probability density functions</a>, then we’ll find the waiting time distribution in the chapter on the <a href="265-exponential-distribution.html">exponential distribution</a>. The <a href="398-poisson-process.html">Poisson process</a> describes how the count grows over time.</p>
 
 <h2 id="recap">Looking back</h2>
 
 <div class="box recap" id="recap-box">
-  <p class="box-label">What to take away</p>
+  <p class="box-label">What to remember</p>
   <ul>
-    <li>The total number of trials to the first success follows a geometric distribution. The remaining wait after known failures has the same distribution as the original wait, with mean $1/p$.</li>
-    <li>The total number of trials to the $r$th success follows a negative binomial distribution. It is a sum of $r$ independent geometric waiting times. The definitions specify whether the counted trials include the $r$ successes or count only failures.</li>
-    <li>Let the number of independent trials $n$ grow and decrease their common success probability $p_n$ so that the mean $np_n$ tends to a positive number $\lambda$. The limit of the binomial distribution is a Poisson distribution. Its mean and variance both equal $\lambda$. When independent Poisson counts are added, their parameters add.</li>
+    <li>For $n$ independent trials with common success probability $p_n$, suppose $np_n\to\lambda&gt;0$ as $n\to\infty$. For each fixed nonnegative integer $k$, the probability of $k$ successes approaches $e^{-\lambda}\lambda^k/k!$. Start at $e^{-\lambda}$ and multiply by $\lambda/1,\lambda/2,\ldots,\lambda/k$ to find this limit.</li>
+    <li>When there is no natural trial count, divide time into equal intervals. Suppose the intervals have equal probabilities of containing an event, the trials are independent, and the probability that any interval contains multiple events tends to zero as the intervals shrink. Then the finite event count follows a Poisson distribution determined by its mean $\lambda$.</li>
+    <li>A Poisson distribution has mean and variance $\lambda$. The sum of two independent Poisson random variables follows a Poisson distribution with the two parameters added together.</li>
   </ul>
 </div>
 
 <h3 id="check-questions">Check your understanding</h3>
 
-<div class="box try" id="check-tail">
-  <p class="box-label">1 · The length of a wait</p>
-  <p>When waiting for a sum of 7, which records belong to the event $T&gt;4$ and which to the event $T\ge4$? Find both probabilities.</p>
+<div class="box try" id="check-conditions">
+  <p class="box-label">1 · When does the model fit?</p>
+  <p>Which of the following counts would you approximate with a Poisson distribution? Why are the other choices a poor fit?</p>
+  <ol>
+    <li>The number of misprinted characters in a book of 400,000 characters. Each character has probability $\frac1{20000}$ of a misprint, independently of all the others.</li>
+    <li>The number of heads when you toss six fair coins independently.</li>
+    <li>The number of customers entering a restaurant in one hour. Most customers arrive in groups.</li>
+  </ol>
   <details>
     <summary>Show answer</summary>
-    <p>$T&gt;4$ requires failures in the first four trials, with probability $(5/6)^4$. $T\ge4$ requires failures in the first three trials, with probability $(5/6)^3$. A record with a success on trial four belongs to the second event.</p>
+    <p>The first count has many independent trials with a small probability and a mean of $400000\cdot\frac1{20000}=20$ misprints. The second has just six trials and a large success probability of $\frac12$. Use the exact binomial distribution $B(6,\frac12)$. In the third case, if groups arrive together, the <a href="#cell-assumptions">third assumption</a> fails. Even very short intervals can contain several simultaneous arrivals. For example, if people always enter in pairs, the count is always even. A Poisson count with positive mean has a positive probability of being odd. Counting groups might give a better fit.</p>
   </details>
 </div>
 
-<div class="box try" id="check-no-memory">
-  <p class="box-label">2 · Waiting for two successes</p>
-  <p>Does the number of trials $T_2$ up to the second success have the same memoryless property as $T$? After completing one trial, suppose we know only that $T_2&gt;1$. We do not know the outcome of the first trial. Compare the probability of having to wait beyond one more trial with the probability of having to wait beyond one trial at the start ($0&lt;p&lt;1$).</p>
+<div class="box try" id="check-ratio">
+  <p class="box-label">2 · The tallest bar</p>
+  <p>In 1910 Rutherford and Geiger counted the alpha particles they detected in each of 2,608 intervals of 7.5 seconds. They averaged 3.87 particles per interval. Which count has the greatest probability under $\operatorname{Poisson}(3.87)$? Use only the ratio of successive probabilities.</p>
   <details>
     <summary>Show answer</summary>
-    <p>At the start we need at least two trials, so $P(T_2&gt;1)=1$. After completing one trial, if we know only that $T_2&gt;1$ and the first outcome is unobserved, that condition still includes every record. The probability of needing beyond one more trial is $P(T_2&gt;2\mid T_2&gt;1)=1-p^2$, because the wait would end after two trials if both succeeded. The probabilities differ, so the memoryless property does not hold in general.</p>
-  </details>
-</div>
-
-<div class="box try" id="check-shift">
-  <p class="box-label">3 · Which quantity does the distribution count?</p>
-  <p>How many failures do we expect when we roll the dice until three sums of 7 occur? What is the mean total number of trials, including successes?</p>
-  <details>
-    <summary>Show answer</summary>
-    <p>The mean total number of trials is $3/p=18$. Exactly three of these trials are successes, so the mean number of failures is $18-3=15$.</p>
+    <p>If $N\sim\operatorname{Poisson}(3.87)$, then $\frac{P(N=k+1)}{P(N=k)}=\frac{3.87}{k+1}$. The ratio exceeds 1 for $k+1\le3$ and falls below 1 for $k+1\ge4$. The probabilities increase up to 3 particles and decrease afterward, so the answer is 3.</p>
+    <p>Multiplying $P(N=3)$ and $P(N=4)$ by 2,608 gives about 525 intervals with 3 particles and 508 with 4. The observed counts were 525 and 532, respectively. Random variation can account for a difference of this size.</p>
   </details>
 </div>
 
 <div class="box try" id="check-poisson">
-  <p class="box-label">4 · Combining observations</p>
+  <p class="box-label">3 · Combining observations</p>
   <p>Two independent observations give Poisson counts with means 2 and 1.5, respectively. What are the mean and variance of the combined count? Find the probability of a count of zero in both observations in two ways.</p>
   <details>
     <summary>Show answer</summary>
     <p>By the <a href="#thm-poisson-sum">theorem about sums</a>, the combined count has distribution $\operatorname{Poisson}(3.5)$, so its mean and variance both equal 3.5 and its probability of zero is $e^{-3.5}$. Alternatively, use independence to multiply the probabilities of zero in each observation, giving $e^{-2}e^{-1.5}=e^{-3.5}$.</p>
   </details>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var SIZES = [5, 10, 20, 40, 80, 160, 320, 640, 1280];
+  var input = document.getElementById('members-n');
+  var readout = document.getElementById('members-readout');
+  var index = Number(input.value);
+
+  function probabilities(n) {
+    var p = 2 / n, list = [Math.pow(1 - p, n)];
+    for (var k = 0; k < 8; k++) list.push(k < n ? list[k] * (n - k) / (k + 1) * p / (1 - p) : 0);
+    return list;
+  }
+
+  var plot = Plot.create(document.getElementById('members-plot'), {
+    x: [0, 9], y: [0, 0.4], aspect: 0.58, maxWidth: 560,
+    xTicks: [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5], yTicks: [0, 0.1, 0.2, 0.3],
+    xFormat: function (x) { return String(Math.round(x - 0.5)); },
+    yFormat: function (y) { return y ? y.toFixed(1) : '0'; },
+    xLabel: 'Claims k', yLabel: 'Probability',
+    label: 'Probabilities for zero through eight claims when the mean is two'
+  }, function (fig) {
+    probabilities(SIZES[index]).forEach(function (v, k) {
+      if (v > 0) fig.rect([k + 0.14, 0], [k + 0.86, v], { cls: 'fill-accent' });
+    });
+    if (index > 0) probabilities(SIZES[index - 1]).forEach(function (v, k) {
+      fig.point([k + 0.5, v], { cls: 'hollow', r: 3.6 });
+    });
+  });
+
+  function write(i) {
+    var n = SIZES[i], list = probabilities(n);
+    document.getElementById('members-value').textContent = n.toLocaleString('en-US');
+    document.getElementById('members-p').textContent = i === 0 ? '2/5' : '1/' + n / 2;
+    document.getElementById('members-zero').textContent = list[0].toFixed(3);
+    document.getElementById('members-short').textContent = (1 - list[0] - list[1] - list[2]).toFixed(3);
+  }
+
+  /* Keep the slider still when the readout wraps. */
+  function fit() {
+    readout.style.minHeight = '';
+    var most = 0;
+    SIZES.forEach(function (n, i) { write(i); most = Math.max(most, readout.offsetHeight); });
+    write(index);
+    readout.style.minHeight = most + 'px';
+  }
+  var width = 0;
+  function check() {
+    if (window.innerWidth !== width) { width = window.innerWidth; fit(); }
+  }
+  input.addEventListener('input', function () { index = Number(input.value); write(index); plot.redraw(); });
+  check();
+  window.addEventListener('resize', check);
+  if (document.fonts) document.fonts.ready.then(fit);
+});
+</script>
 
 <!-- BODY:END -->
 

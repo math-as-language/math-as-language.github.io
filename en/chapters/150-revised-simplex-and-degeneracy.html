@@ -161,6 +161,8 @@ $$\begin{aligned}
   \text{subject to }&amp;Ax+t=b,\quad x,t\ge0.
 \end{aligned}$$
 
+<p>Read this as “maximize $w$, the negative sum of the artificial variables, subject to $Ax+t=b$ and $x,t\ge0$.” The constraints after “subject to” tell us which points we may use.</p>
+
 <p>The columns of the artificial variables form the identity matrix $I_m$, so $x=0,t=b$ is an immediate starting basic feasible solution. If some equations already provide the corresponding identity columns, as in the booth problem, we can use those variables as basic and add just the artificial variables we need.</p>
 
 <div class="box definition" id="def-two-phase-method">
@@ -181,8 +183,8 @@ $$\begin{aligned}
   <details>
     <summary>Show the three steps</summary>
     <ol>
-      <li>Call the current basis matrix of the auxiliary problem $\widetilde B$. The matrix $\widetilde B^{-1}A$ of transformed original columns still has $m$ independent rows, because we multiplied by an invertible matrix. In particular, none of its rows can consist entirely of zeros.</li>
-      <li>Suppose an artificial basic variable at row $i$ has value 0. The transformed columns of the original basic variables are columns of the identity matrix, so they all have entry 0 in that row. Therefore at least one original nonbasic column has a nonzero coefficient in the row. Bring in that column and remove the artificial column. The nonzero pivot coefficient guarantees that the <a href="146-simplex-method.html#basis-exchange">new basis is invertible</a>.</li>
+      <li>Call the current basis matrix of the auxiliary problem $\widetilde B$ (read “B tilde”). The matrix $\widetilde B^{-1}A$ of transformed original columns still has $m$ independent rows, because we multiplied by an invertible matrix. In particular, none of its rows can consist entirely of zeros.</li>
+      <li>Suppose an artificial basic variable at row $i$ has value 0. Multiplying its column by $\widetilde B^{-1}$ gives column $i$ of the identity matrix. Each original basic column becomes a different column of the identity matrix, so its entry in row $i$ is 0. Therefore at least one original nonbasic column has a nonzero coefficient in the row. Bring in that column and remove the artificial column. The nonzero pivot coefficient guarantees that the <a href="146-simplex-method.html#basis-exchange">new basis is invertible</a>.</li>
       <li>Both variables currently have value 0, and the other components keep their values. The same point is a basic solution for the new basis and remains feasible. Every exchange reduces the number of basic artificial variables by one. After at most $m$ exchanges, the basis consists entirely of original columns.</li>
     </ol>
   </details>
@@ -195,6 +197,17 @@ $$\begin{aligned}
   <p>This is the <b>big-M method</b>, which imposes a large penalty on positive artificial variables. A suitable choice of $M$ gives sufficient priority to driving the artificial variables to 0 while also optimizing the original objective. Indeed, if the optimum of this auxiliary problem gives $t=0$, it is also optimal for the original objective. Every original feasible point can be extended by $t=0$ to a feasible point of the auxiliary problem with the same objective value.</p>
   <p>Will any finite $M$ do? Consider maximizing $-x$ subject to $x=2,\ x\ge0$. Using $x+t=2$ in the auxiliary problem gives $z_M=-x-Mt=-2M+(M-1)x$. When $0&lt;M&lt;1$, the maximum occurs at $x=0,t=2$. When $M&gt;1$, it occurs at $x=2,t=0$. With $M=1$, every $0\le x\le2$ gives the same value. We need to justify our choice of $M$ to infer infeasibility from an optimum with positive artificial variables. Combining very large numbers with ordinary coefficients can also affect the accuracy of finite-precision arithmetic. In the two-phase method, we work on the original objective after the first objective has been achieved.</p>
 </details>
+
+<div class="box theorem" id="formula-two-phase">
+  <p class="box-label">Formula · The Phase I problem and the feasibility test</p>
+  <p>Let $A$ be an $m\times n$ matrix with $m$ independent rows and let $b\ge0$. The column vector $t$ contains the artificial variables $t_1,\ldots,t_m$.</p>
+  <ul>
+    <li>$\max\ w=-\sum_{i=1}^m t_i$ subject to $Ax+t=b$, $x\ge0$, $t\ge0$<br>Start Phase I at the basic feasible solution $x=0$, $t=b$.</li>
+    <li>$w\le0$<br>Each $t_i$ is nonnegative, so the negative of their sum is at most zero.</li>
+    <li>$\max w=0$ if and only if some $x\ge0$ satisfies $Ax=b$<br>A zero maximum means the original problem is feasible. A negative maximum means it is infeasible.</li>
+    <li>Number of exchanges $\le m$<br>When the maximum is zero, at most $m$ exchanges with original variables remove all remaining artificial variables from the basis.</li>
+  </ul>
+</div>
 
 <p>To find the Phase I optimum in practice, the simplex steps must eventually stop. Continuing Phase II of the booth problem reveals where the difficulty arises.</p>
 
@@ -211,7 +224,7 @@ $$\begin{aligned}
 
 $$x_1=55+\theta,\quad x_4=45-\theta,\quad x_3=-2\theta.$$
 
-<p>Nonnegativity of $x_4$ requires $\theta\le45$, and nonnegativity of $x_3$ requires $\theta\le0$. The minimum ratio is $0/2=0$. We can still pivot, removing $x_3$ and bringing in $x_5$. As before, exchanging one independent column for another gives new equations.</p>
+<p>Nonnegativity of $x_4$ requires $\theta\le45$, and nonnegativity of $x_3$ requires $\theta\le0$. The minimum ratio is $0/2=0$, so the maximum step is $\theta_{\max}=0$. We can still pivot, removing $x_3$ and bringing in $x_5$. As in the <a href="#remove-artificial">exchange that removed the artificial variable</a>, both variables have value zero. The new basis gives the following equations.</p>
 
 $$\begin{aligned}
   x_1&amp;=55-\tfrac12x_2-\tfrac12x_3,\\
@@ -310,13 +323,13 @@ $$\begin{aligned}
     <ol>
       <li><b>All the points in a cycle are the same.</b> Suppose we revisit a basis. Setting nonbasic variables to 0 and solving for the basic variables gives a unique solution, so the starting and ending points are the same. The objective change during each pivot is $r_j\theta$, where $r_j&gt;0$ and $\theta\ge0$. For the final and initial objective values to agree, every pivot must have $\theta=0$. The point stays fixed throughout. Let $k$ be the largest index of a variable that moves between basic and nonbasic status. When $x_k$ leaves, let $x_j$ be the variable entering. Then $j&lt;k$, since $x_j$ also switches status during the cycle.</li>
       <li><b>Read the same objective change in two bases.</b> Just before the pivot that removes $x_k$, let $v$ be the direction corresponding to a unit increase in $x_j$. Here $v_j=1$, the other nonbasic components are 0, and the basic components are $-B^{-1}a_j$. Thus $Av=0$ and $c^Tv=r_j&gt;0$. Since $x_k$ was chosen to leave by the ratio test, its component decreases, so $v_k&lt;0$.
-        <p>Now look at the moment just before $x_k$ enters during the cycle. Let $J'$ be the set of nonbasic indices at that moment and write the corresponding reduced costs as $r'_i$. The earlier <a href="146-simplex-method.html#optimality">equation for the objective value</a> holds at every point with $Ax=b$. Because $Av=0$, we can read the rate of change of that equation in direction $v$.</p>
+        <p>Now look at the moment just before $x_k$ enters during the cycle. Let $J'$ be the set of nonbasic indices at that moment and write the corresponding reduced costs as $r'_i$. The earlier <a href="146-simplex-method.html#optimality">equation for the objective value</a> $z=z_0+\sum_{i\in J'}r'_ix_i$ holds at every point with $Ax=b$. Since $Av=0$, we have $A(x+v)=b$ whenever $Ax=b$. Subtract the equation at $x$ from the one at $x+v$ to get</p>
         $$c^Tv=\sum_{i\in J'}r'_iv_i&gt;0.$$
         <p>Since $x_k$ is entering, $r'_k&gt;0$, while $v_k&lt;0$. The term with index $k$ on the right is negative. Any nonbasic variable with $i&gt;k$ remained nonbasic throughout the cycle, and $i\ne j$, so $v_i=0$. The positive sum must therefore contain at least one positive term with $i&lt;k$. Because Bland's rule chose $x_k$ to enter, such an $i$ has $r'_i\le0$. To produce $r'_iv_i&gt;0$ we must have $v_i&lt;0$.</p>
       </li>
       <li><b>Reconsider the candidates to leave.</b> The index $i$ we just found is nonbasic when $x_k$ enters, so $x_i=0$ then. The point stays the same during the cycle, so $x_i=0$ also when $x_k$ leaves. Moreover, $v_i&lt;0$ makes $x_i$ a decreasing basic variable at that moment (the nonbasic direction components were either 1 or 0). Hence $x_i$ is eligible to leave at ratio 0 and $i&lt;k$. Bland's rule required the smaller index to leave, yet $x_k$ was chosen. This is a contradiction.</li>
     </ol>
-    <p>Therefore the same basis (the set of selected columns) cannot appear twice. There are only finitely many ways to choose $m$ columns out of $n$, so only finitely many pivots can occur. The remaining stopping conditions are the simplex method's tests for <a href="146-simplex-method.html#algorithm">optimality or unboundedness</a>.</p>
+    <p>Therefore the same basis (the set of selected columns) cannot appear twice. There are $\binom{n}{m}$ ways to choose $m$ columns from $n$. Read this <a href="027-permutations-and-combinations.html#def-combination">combination</a> as “$n$ choose $m$.” Only choices with independent columns give bases, so the number of pivots is finite. The remaining stopping conditions are the simplex method's tests for <a href="146-simplex-method.html#algorithm">optimality or unboundedness</a>.</p>
   </details>
 </div>
 
@@ -329,7 +342,17 @@ $$\begin{aligned}
   </details>
 </div>
 
-<p>We can now guarantee termination of the entire two-phase method. Phase I is always feasible and bounded above, so it reaches an optimum. If the value is 0, at most $m$ exchanges remove artificial variables. Phase II terminates in finitely many steps with the same rule. If the Phase I optimum is negative, the method finishes with a decision of infeasibility. The finiteness theorem provides a finite upper bound on the number of steps for each standard-form problem, though its count of possible bases, $\binom{n}{m}$ for $n$ columns, can be enormous.</p>
+<p>We can now guarantee termination of the entire two-phase method. Phase I is always feasible and bounded above, so it reaches an optimum. If the value is 0, at most $m$ exchanges remove artificial variables. Phase II terminates in finitely many steps with the same rule. If the Phase I optimum is negative, the method finishes with a decision of infeasibility. The finiteness theorem provides a finite upper bound on the number of steps for each standard-form problem, though the upper bound $\binom{n}{m}$ on the number of bases can be enormous.</p>
+
+<div class="box theorem" id="formula-bland">
+  <p class="box-label">Formula · Bland's rule</p>
+  <p>For standard-form maximization, keep the variable indices fixed. Let $J$ be the set of nonbasic indices.</p>
+  <ul>
+    <li>$j=\min\{i\in J:r_i&gt;0\}$<br>If any nonbasic variables have positive reduced cost, the one with the smallest index enters.</li>
+    <li>$d_i&gt;0$, $\bar b_i/d_i=\theta_{\max}$<br>Among the basic variables in rows that meet both conditions, the one with the smallest variable index leaves.</li>
+    <li>Number of pivots $&lt;\binom{n}{m}$<br>With both rules and exact arithmetic, each pivot leads to a new basis. For $m$ rows and $n$ columns, there are at most $\binom{n}{m}$ bases.</li>
+  </ul>
+</div>
 
 <h2 id="revised-simplex">Calculate just the tableau columns we need</h2>
 
@@ -342,7 +365,7 @@ $$\begin{gathered}
   r_j=c_j-c_B^Td_j.
 \end{gathered}$$
 
-<p>Here the column vector $c_B$ collects the objective coefficients of the basic variables, and its transpose $c_B^T$ writes them in a row. Calculating every $d_j$ gives the transformed columns of the tableau. Yet the ratio test requires just the single $d_j$ of the variable we have chosen.</p>
+<p>Here the column vector $c_B$ collects the objective coefficients of the basic variables, and its <a href="085-fundamental-subspaces.html#def-transpose">transpose</a> $c_B^T$ writes them in a row. Calculating every $d_j$ gives the transformed columns of the tableau. Yet the ratio test requires just the single $d_j$ of the variable we have chosen.</p>
 
 <p>To choose the entering variable, we need the nonbasic reduced costs $r_j$. By <a href="039-vectors-and-matrices.html#product">associativity of matrix multiplication</a>, we can calculate a shared product in the reduced cost equation first.</p>
 
@@ -351,7 +374,7 @@ $$\begin{aligned}
   r_j&amp;=c_j-y^Ta_j.
 \end{aligned}$$
 
-<p>The row vector $y^T$ of length $m$ is called the <b>pricing vector</b>. After calculating it once, we obtain every $r_j$ directly from the original column $a_j$. Then we choose an entering variable $x_j$ and calculate just $d_j=B^{-1}a_j$ and the maximum step.</p>
+<p>The row vector $y^T$ of length $m$ is called the <b>pricing vector</b>. After calculating it once, we obtain every $r_j$ directly from the original column $a_j$. Then we choose an entering variable $x_j$ and calculate $d_j=B^{-1}a_j$ and the maximum step $\theta_{\max}$ only for that variable.</p>
 
 <p>Entries that are zero in the original $A$ can become nonzero when we form $B^{-1}A$. Calculating with the original columns allows us to exploit the structure of a matrix with many zeros.</p>
 
@@ -413,10 +436,10 @@ $$d_2=B^{-1}\begin{pmatrix}1\\2\\1\end{pmatrix}
 
 <div class="box try" id="try-revised-step">
   <p class="box-label">Try it</p>
-  <p>Can we take a positive step $\theta$ in $x_B=\bar b-\theta d_2$? Find the largest possible $\theta$ and the index of the leaving variable.</p>
+  <p>Can we take a positive step $\theta$ in $x_B=\bar b-\theta d_2$? Find the maximum step $\theta_{\max}$ and the index of the leaving variable.</p>
   <details>
     <summary>Show answer</summary>
-    <p>The first component $x_1$ requires $\theta\le55/(1/2)=110$. The second, $x_4$, requires $\theta\le45/(3/2)=30$. The third, $x_5$, increases by $\theta/2$. Thus the maximum is $\theta=30$, $x_4$ leaves, and we obtain $(x_1,x_2,x_3,x_4,x_5)=(40,30,0,0,15)$. The profit is $165+(1/2)\cdot30=180$.</p>
+    <p>The first component $x_1$ requires $\theta\le55/(1/2)=110$. The second, $x_4$, requires $\theta\le45/(3/2)=30$. The third, $x_5$, increases by $\theta/2$. Thus $\theta_{\max}=30$, so $x_4$ leaves and we obtain $(x_1,x_2,x_3,x_4,x_5)=(40,30,0,0,15)$. The profit is $165+(1/2)\cdot30=180$.</p>
   </details>
 </div>
 
@@ -424,7 +447,7 @@ $$d_2=B^{-1}\begin{pmatrix}1\\2\\1\end{pmatrix}
 
 <p>We now have to replace $a_4$, the second column of the basis, with $a_2$. We could calculate the new inverse by eliminating from scratch. The existing $B^{-1}$ and $d_2$ allow us to reflect the change of one column in the calculation.</p>
 
-<p>Form a matrix $E$ by replacing the second column of $I_3$ with $d_2$. Call the new basis $B'$.</p>
+<p>Form a matrix $E$ by replacing the second column of $I_3$ with $d_2$. Call the new basis matrix $B'$ (read “B prime”).</p>
 
 $$E=\begin{pmatrix}1&amp;1/2&amp;0\\0&amp;3/2&amp;0\\0&amp;-1/2&amp;1\end{pmatrix},
   \qquad B'=BE.$$
@@ -453,19 +476,30 @@ $$\begin{aligned}
 
 <p>This difference mattered from the early days of computer-based simplex computation. In a 1954 paper, Dantzig and Orchard-Hays described how to record the inverse in product form and update it after a single-column exchange, and why this saved computational work. <a href="https://doi.org/10.2307/2001993">Dantzig and Orchard-Hays (1954)</a></p>
 
+<div class="box theorem" id="formula-revised">
+  <p class="box-label">Formula · Revised simplex calculations</p>
+  <p>Let $B$ be the current basis matrix, $c_B$ the column of objective coefficients of the basic variables, and $a_j$ column $j$ of $A$. Write $\bar b=B^{-1}b$.</p>
+  <ul>
+    <li>$y^T=c_B^TB^{-1}$<br>Calculate the pricing vector once per basis.</li>
+    <li>$r_j=c_j-y^Ta_j$<br>Use the original column $a_j$ to find the reduced cost of each nonbasic variable $x_j$.</li>
+    <li>$d_j=B^{-1}a_j$, $\displaystyle\theta_{\max}=\min_{i:d_i&gt;0}\frac{\bar b_i}{d_i}$<br>Transform only the entering column. The smallest ratio over positive entries $d_i$ of $d_j$ gives the maximum step. If there are no positive entries and $r_j&gt;0$, the objective is unbounded.</li>
+    <li>$B'=BE$, $(B')^{-1}=E^{-1}B^{-1}$<br>To form $E$, replace the column of the identity matrix in the leaving variable's position with $d_j$. As you reduce $E$ to the identity, apply the same row operations to $B^{-1}$ to get the new inverse.</li>
+  </ul>
+</div>
+
 <h2 id="bounded-variables">Use upper bounds on variables directly</h2>
 
 <p>What if the booth also has a limit on ingredients for wraps, so $x_2\le20$? We could add a slack variable and one equation. This would increase the size of the basis by one. Thousands of variables with individual upper bounds would produce many extra rows.</p>
 
-<p>We can calculate the basic values from a basis $B$ whenever we know the values of the nonbasic variables. Suppose each variable has a finite lower bound $\ell_i$ and may also have an upper bound $u_i$. Let's put each nonbasic variable at one of its bounds. If the two bounds are equal, we can substitute that fixed value and remove the variable.</p>
+<p>We can calculate the basic values from a basis $B$ whenever we know the values of the nonbasic variables. Suppose each variable has a finite lower bound $\ell_i$ and may also have an upper bound $u_i$. When both bounds exist, read $\ell_i\le x_i\le u_i$ as “$x_i$ is at least $\ell_i$ and at most $u_i$.” Let's put each nonbasic variable at one of its bounds. If the two bounds are equal, we can substitute that fixed value and remove the variable.</p>
 
 $$x_B=B^{-1}\left(b-\sum_{j\in J}a_jx_j\right).$$
 
-<p>Here $J$ is the set of nonbasic indices. Subtracting their contributions from the right-hand side lets us find the basic values. If all these basic values also lie within their respective bounds, the current point is feasible. With this condition satisfied, the invertible basis together with the bound assigned to each nonbasic variable determines a starting basic feasible solution. In standard form, we set every nonbasic variable to its lower bound of 0. Now we can also move a variable sitting at its upper bound by decreasing it.</p>
+<p>As in Chapter 146, $J$ is the set of nonbasic indices. Subtracting their contributions from the right-hand side lets us find the basic values. If all these basic values also lie within their respective bounds, the current point is feasible. With this condition satisfied, the invertible basis together with the bound assigned to each nonbasic variable determines a starting basic feasible solution. In standard form, we set every nonbasic variable to its lower bound of 0. Now we can also move a variable sitting at its upper bound by decreasing it.</p>
 
 <p>For $x_j$ at its lower bound with $r_j&gt;0$, consider increasing it. For $x_j$ at its upper bound with $r_j&lt;0$, consider decreasing it. Both are directions of objective improvement. We have reached an optimum for maximization if every nonbasic variable at its lower bound has $r_j\le0$, and every one at its upper bound has $r_j\ge0$. To see why, compare the current point $x$ with any feasible point $x'$.</p>
 
-<p>Since $A(x'-x)=0$, subtracting $y^TA(x'-x)=0$ from the objective difference $c^T(x'-x)$ leaves its value unchanged. For basic columns, $c_i-y^Ta_i=0$ because $y^T=c_B^TB^{-1}$. Only the nonbasic terms remain.</p>
+<p>Since $A(x'-x)=0$, subtracting $y^TA(x'-x)=0$ from the objective difference $c^T(x'-x)$ leaves its value unchanged. For the basic columns, $c_B^T-y^TB=c_B^T-c_B^TB^{-1}B=0$, so each basic variable has $c_i-y^Ta_i=0$. Only the nonbasic terms remain.</p>
 
 $$z'-z=\sum_{j\in J}r_j(x'_j-x_j).$$
 
@@ -481,8 +515,8 @@ $$z'-z=\sum_{j\in J}r_j(x'_j-x_j).$$
 <p>If a basic variable reaches a bound first, that variable can become nonbasic, fixed at the bound, as the moving variable becomes basic. If the moving nonbasic variable reaches its own opposite bound first, we can keep the basis and fix that variable at the new bound. This method is called the <b>bounded-variable simplex method</b>. We record both the basis and the current bound of each nonbasic variable.</p>
 
 <details id="bound-ratio">
-  <summary>Calculating a maximum step with two-sided bounds</summary>
-  <p>Let $\sigma=1$ for increasing nonbasic $x_j$, and $\sigma=-1$ for decreasing it. Moving by $\theta\ge0$ changes $x_j$ by $\sigma\theta$ and the basic vector by $-\sigma\theta d_j$. An improving direction has $\sigma r_j&gt;0$. Write $\ell_{B_i},u_{B_i}$ for the lower and upper bounds of the $i$th basic component, and $d_i$ for the $i$th component of $d_j$.</p>
+  <summary>Calculating the maximum step $\theta_{\max}$ with two-sided bounds</summary>
+  <p>Let $\sigma=1$ for increasing nonbasic $x_j$, and $\sigma=-1$ for decreasing it. Moving by $\theta\ge0$ changes $x_j$ by $\sigma\theta$ and the basic vector by $-\sigma\theta d_j$. An improving direction has $\sigma r_j&gt;0$. Let $B_i$ be the index of the variable in position $i$ of $x_B$. Then $\ell_{B_i}$ (read “ell sub B sub i”) is that variable's lower bound and $u_{B_i}$ is its upper bound. Write $d_i$ for the $i$th component of $d_j$.</p>
   $$\begin{array}{ll}
     \sigma d_i&gt;0:&amp;\displaystyle\theta\le\frac{(x_B)_i-\ell_{B_i}}{\sigma d_i},\\
     \sigma d_i&lt;0:&amp;\displaystyle\theta\le\frac{u_{B_i}-(x_B)_i}{-\sigma d_i}.
@@ -492,7 +526,7 @@ $$z'-z=\sum_{j\in J}r_j(x'_j-x_j).$$
   <p>When the minimum is 0, a degenerate pivot can exchange basic columns without moving. The earlier <a href="#thm-bland">finite termination theorem for Bland's rule</a> applies to standard form, with all nonbasic variables at 0. When we handle individual bounds directly, the bound assigned to each nonbasic variable is also part of the computational state, so a rule for preventing repetition must account for that information.</p>
 </details>
 
-<p>For the booth, start at $U$ with basis $1,4,5$ and increase $x_2$ <a href="#revised-example">as before</a>. Keep the other nonbasic variable $x_3$ at 0. The largest step allowed by the basic variables was 30. But $x_2$ reaches its own upper bound of 20 first.</p>
+<p>For the booth, start at $U$ with basis $1,4,5$ and increase $x_2$ <a href="#revised-example">as before</a>. Keep the other nonbasic variable $x_3$ at 0. The bounds on the basic variables require $\theta\le30$, but $x_2$ reaches its upper bound at $\theta=20$. Thus $\theta_{\max}=\min(30,20)=20$.</p>
 
 $$\begin{gathered}
  (x_1,x_2,x_3,x_4,x_5)=(45,20,0,15,10),\\
@@ -519,7 +553,18 @@ $$\begin{gathered}
   <figcaption><b>The nonbasic variable reaches its own bound first.</b> The shaded triangle is the region with the new upper bound. When we reach $P$ on the path from $U$ to $V$, the basic variables are still positive and $x_2$ has reached 20. We fix $x_2$ at its upper bound as a nonbasic variable and keep the basis.</figcaption>
 </figure>
 
-<p>In the unchanged basis, the profit equation is $z=165+x_2/2-3x_3/2$. Since $x_2$ must be at most 20 and $x_3$ at least 0, every feasible point has $z\le175$. We attained this bound at the new point, so it is optimal. For the same reason, decreasing $x_2$ from its upper bound or increasing $x_3$ from its lower bound will decrease profit.</p>
+<p>In the unchanged basis, the profit equation is $z=165+x_2/2-3x_3/2$. Since $x_2$ must be at most 20 and $x_3$ at least 0, every feasible point has $z\le165+\tfrac12\cdot20=175$. We attained this bound at the new point, so it is optimal. The reduced costs also pass the optimality test. At its upper bound, $x_2$ has $r_2=\tfrac12\ge0$. At its lower bound, $x_3$ has $r_3=-\tfrac32\le0$. Decreasing $x_2$ from its upper bound or increasing $x_3$ from its lower bound will decrease profit.</p>
+
+<div class="box theorem" id="formula-bounds">
+  <p class="box-label">Formula · The bounded-variable simplex method</p>
+  <p>Each variable satisfies $\ell_i\le x_i\le u_i$, with $u_i=+\infty$ if there is no upper bound. Each nonbasic variable is at one of its bounds. Let $J$ be the set of nonbasic indices.</p>
+  <ul>
+    <li>$x_B=B^{-1}\left(b-\sum_{j\in J}a_jx_j\right)$<br>Once we fix the nonbasic values, the basis determines the basic values.</li>
+    <li>$z'-z=\sum_{j\in J}r_j(x'_j-x_j)$<br>To compare two feasible points $x$ and $x'$, multiply each change in a nonbasic variable by its reduced cost and add the products.</li>
+    <li>$r_j\le0$ at a lower bound, $r_j\ge0$ at an upper bound<br>If every nonbasic variable passes this test, the current feasible point maximizes the objective.</li>
+    <li>$\theta_{\max}$ is the smallest of the step limits from the basic variables and $u_j-\ell_j$.<br>If $x_j$ reaches its opposite bound first, switch its bound and keep the basis.</li>
+  </ul>
+</div>
 
 <h2 id="say">What we can now say</h2>
 
@@ -530,6 +575,15 @@ $$3(x_1+x_2)\le210,\quad x_1+x_2\le70.$$
 <p>Every plan therefore falls short of the order of 75. In Phase I, the equation is $x_1+x_2-x_5+t=75$, so $t=75-(x_1+x_2)+x_5\ge5$. At $(40,30)$ the two resource constraints hold, and setting $x_5=0,t=5$ attains this value. The exact Phase I maximum is $-5$. Since the optimum falls short of the known upper bound of 0, we can conclude that the original problem has no feasible solution.</p>
 
 <p>For the minimum order of 55, Phase I found a feasible point and Phase II verified the optimal value 180. In general, after finding a feasible basis, detection of a direction of infinite improvement would let us declare an unbounded objective.</p>
+
+<div class="table-wrap" id="table-outcomes"><table class="explain">
+  <thead><tr><th>Phase I maximum</th><th>Phase II</th><th>Conclusion</th></tr></thead>
+  <tbody>
+    <tr><td>Below zero</td><td>Skip Phase II.</td><td>Infeasible (minimum order of 75)</td></tr>
+    <tr><td>0</td><td>Find a basis with all reduced costs nonpositive.</td><td>An optimum exists (minimum order of 55, maximum profit of 180).</td></tr>
+    <tr><td>0</td><td>Find an improving direction with no upper limit on $\theta$.</td><td>Unbounded objective</td></tr>
+  </tbody>
+</table></div>
 
 <div class="box key" id="key-method">
   <p class="box-label">Key idea</p>
@@ -560,7 +614,7 @@ $$\begin{aligned}
 
 <ul>
   <li><a href="152-constrained-optimization.html">Linear programming duality</a>. Can we express the prices assigned to the right-hand sides of constraints as an independent optimization problem? Why do they provide a certificate of optimality?</li>
-  <li><a href="156-farkas-lemma-and-separation.html">Farkas' lemma</a>. Can we express the impossibility of satisfying all the constraints through a combination of equations too?</li>
+  <li><a href="156-farkas-lemma-and-separation.html">Farkas' lemma</a>. For the order of 75, we added the two resource inequalities to show that we could make at most 70 items. Whenever a system is infeasible, can we prove it by multiplying constraints by suitable numbers and adding them?</li>
   <li><a href="157-integer-programming.html">Integer programming</a> uses plans found with real variables to address whole-number restrictions. The chapter on the <a href="1176-ellipsoid-and-interior-point.html">ellipsoid method and interior-point method</a> studies other ways to solve large problems and how computation time depends on problem size.</li>
 </ul>
 
@@ -589,7 +643,7 @@ $$\begin{aligned}
 
 <div class="box try" id="check-degenerate">
   <p class="box-label">Question 2</p>
-  <p>When we try to bring in a variable $x_4$ of positive reduced cost in a maximization problem, basic $x_2$ becomes $0-2\theta$ and basic $x_5$ becomes $8-\theta$. How far can we move? If we perform a degenerate pivot, which variable leaves and what changes?</p>
+  <p>When we try to bring in a variable $x_4$ of positive reduced cost in a maximization problem, basic $x_2$ becomes $0-2\theta$ and basic $x_5$ becomes $8-\theta$. What is the maximum step $\theta_{\max}$? If we perform a degenerate pivot, which variable leaves and what changes?</p>
   <details>
     <summary>Show answer</summary>
     <p>The two ratios are 0 and 8. Thus $\theta_{\max}=0$, $x_2$ leaves, and $x_4$ enters the basis. All components of the solution and its objective value stay the same, and we calculate a new basis and reduced costs.</p>

@@ -77,7 +77,9 @@
   <figcaption><b>The number recorded on each road.</b> The number beside an arrow (an arc) gives the total number of box crossings in that direction. At A, the incoming amount is $4+2=6$ and the outgoing amount is $3+3=6$. At B, both totals are 5. Let every arc have capacity 6 during the recorded period.</figcaption>
 </figure>
 
-<p>Recall <a href="045-network-optimization.html#flow">network flow</a>. Each point is a node, each directed link is an arc, and the maximum amount an arc can carry is its capacity. With $x_e$ denoting the flow on arc $e$, the balance equations in the <a href="159-min-cost-flow-and-unimodularity.html#incidence">minimum-cost flow problem</a> were $Ax=b$. In the incidence matrix $A$, an arc's column has a $+1$ in the row of its starting node, called the tail, and a $-1$ in the row of its ending node, called the head. The entry $b_v$ gives the outgoing flow minus the incoming flow at node $v$.</p>
+<p>Recall <a href="045-network-optimization.html#flow">“The largest flow” in Network optimization</a>. Each point is a node, each directed link is an arc, and the maximum amount an arc can carry is its capacity. With $x_e$ denoting the flow on arc $e$, the balance equations in the <a href="159-min-cost-flow-and-unimodularity.html#incidence">minimum-cost flow problem</a> were $Ax=b$. In the incidence matrix $A$, an arc's column has a $+1$ in the row of its starting node, called the tail, and a $-1$ in the row of its ending node, called the head. The entry $b_v$ gives the outgoing flow minus the incoming flow at node $v$.</p>
+
+<p>We name an arc by writing its tail first and its head second. For example, SA is the arc from S to A, and $x_{SA}$ is the flow on that arc.</p>
 
 <p>In our picture, S supplies 6, T receives 6, and the other nodes have net supply zero. Describing a flow by giving the amount on each arc is called the <b>arc flow</b> representation.</p>
 
@@ -85,7 +87,9 @@
 
 <h2 id="decomposition">Extract one route at a time</h2>
 
-<p>Start with S → A → T. The log records four crossings of S→A and three of A→T. We can assign at most three units to this entire route, the smaller of its two arc counts. Record 3 as the amount assigned to the route and subtract 3 from the two arc counts.</p>
+<p>A <b>directed path</b> follows the arrows and visits each node at most once. Read $S\to A\to T$ as “from S through A to T.” We abbreviate this path as SAT in the table below.</p>
+
+<p>The log records four crossings of S→A and three of A→T. We can assign at most three units to this entire route, the smaller of its two arc counts. Record 3 as the amount assigned to the route and subtract 3 from the two arc counts.</p>
 
 <p>At the intermediate node A, the incoming and outgoing flows have both decreased by 3, preserving the balance there. The remaining supply at S and the remaining demand at T have each decreased by 3. Assign 2 to S → B → T and then 1 to S → A → B → T, subtracting the amounts from their arc counts in the same way.</p>
 
@@ -103,7 +107,7 @@
   </table>
 </div>
 
-<p>We have assigned all six units to S–T routes, yet some counts between A and B are still unassigned. These are two recorded crossings from A to B and two from B to A. The remaining flow has equal incoming and outgoing amounts at every node. An ordinary flow whose net supply is zero at every node is called a <b>circulation</b>.</p>
+<p>We have assigned all six units to S–T routes, yet some counts between A and B are still unassigned. These are two recorded crossings from A to B and two from B to A. The remaining flow has equal incoming and outgoing amounts at every node. In this chapter, an <b>ordinary flow</b> carries a single commodity, and the amount that leaves each arc equals the amount that entered it. An ordinary flow whose net supply is zero at every node is called a <b>circulation</b>.</p>
 
 <figure id="fig-residual-cycle">
   <svg class="plot" viewBox="0 0 290 126" width="290" height="126" role="img" aria-label="A directed cycle with two units remaining on A to B and two on B to A.">
@@ -116,7 +120,7 @@
   <figcaption><b>After the remaining supply and demand at S and T have both reached zero.</b> Assign two units to A → B → A and subtract them from its arcs. Every remaining arc count becomes zero.</figcaption>
 </figure>
 
-<p>A directed path is a route following the arrows that visits each of its nodes at most once. A directed cycle is a closed route following the arrows that repeats only its starting node at the end. The two distinct arcs in A → B → A form a directed cycle.</p>
+<p>A directed cycle is a closed route following the arrows that repeats only its starting node at the end. The two distinct arcs in A → B → A form a directed cycle.</p>
 
 <p>We can now record a <b>path flow</b> and a cycle flow by specifying an amount that travels along an entire path or cycle. Here are the four pieces that we obtained.</p>
 
@@ -125,6 +129,8 @@ $$\begin{gathered}
 +1(S\to A\to B\to T)+2(A\to B\to A).
 \end{gathered}$$
 
+<p>In $3(S\to A\to T)$, the 3 means that three units follow the whole path. Each of the arcs SA and AT carries those three units.</p>
+
 <p>To read the total on AB, for instance, add the amounts assigned to the pieces that contain AB. We have 1 from S → A → B → T and 2 from A → B → A. The sum is 3, as in the original log. For instance, two of the three boxes assigned to SAT could have made a round trip from A to B and back before continuing to T. Their two round trips account for the cycle piece. In this way four pieces can describe the movement of the six boxes.</p>
 
 <div class="box definition" id="def-decomposition">
@@ -132,6 +138,7 @@ $$\begin{gathered}
   <p>A <b>flow decomposition</b> represents an arc flow as a sum of nonnegative amounts flowing along directed paths and directed cycles.</p>
   <p>Write $f_R$ for the amount on a path or cycle $R$. The flow on any arc $e$ is obtained by summing the contributions from all the pieces containing that arc.</p>
   $$x_e=\sum_{R:e\in R}f_R.$$
+  <p>Read $e\in R$ as “arc $e$ lies on $R$.” The colon in $R:e\in R$ means “such that.” Sum $f_R$ over every path or cycle $R$ that uses $e$.</p>
 </div>
 
 <div class="box try" id="try-other-decomposition">
@@ -166,13 +173,13 @@ $$\begin{gathered}
       <li>
         <b>Choose the amount to extract.</b> If we find a path $P$, compare the remaining supply $r_s$ at its start, the remaining demand $-r_t$ at its end, and the smallest remaining flow on a path arc.
         $$\lambda=\min\{r_s,-r_t,\min_{e\in P}y_e\}.$$
-        <p>This is the largest amount satisfying all three limits. Subtract $\lambda$ from every arc of the path and record a path piece of that amount. The intermediate balances stay the same, $r_s$ decreases by $\lambda$, and $r_t$ increases by $\lambda$. If we find a cycle $C$, subtract $\lambda=\min_{e\in C}y_e$ from every arc in that cycle. Incoming and outgoing amounts at each of its nodes decrease equally, so $r$ stays the same.</p>
+        <p>Read $\min_{e\in P}y_e$ as “the smallest remaining flow $y_e$ among the arcs $e$ on $P$.” Taking more than $\lambda$ would make $r_s$ negative, make $r_t$ positive, or leave some arc with negative flow. Thus $\lambda$ is the largest amount we can extract. Subtract $\lambda$ from every arc of the path and record a path piece of that amount. The intermediate balances stay the same, $r_s$ decreases by $\lambda$, and $r_t$ increases by $\lambda$. If we find a cycle $C$, subtract $\lambda=\min_{e\in C}y_e$ from every arc in that cycle. Incoming and outgoing amounts at each of its nodes decrease equally, so $r$ stays the same.</p>
       </li>
       <li>
         <b>When flow remains after all balances reach zero.</b> If every $r_v=0$ but some arc still has positive flow, start at that arc's tail and continue along positive arcs. Flow conservation ensures that positive incoming flow always has an outgoing continuation. In a finite graph, a directed cycle must appear. Apply the cycle-removal step again and continue.
       </li>
       <li>
-        <b>Show that the process finishes.</b> At every step, at least one positive arc flow becomes zero, or at least one of the nonzero endpoint balances of a path becomes zero. Once an arc flow or a remaining balance reaches zero, it stays zero in later steps. Counting the at most $m$ positive arc flows and at most $n$ nonzero balances at the start, all the arc flows must reach zero within $m+n$ extractions. Adding the pieces back recovers $x$. All extracted paths start and end at nodes originally having positive and negative balances respectively. If all entries of $x$ are integers, the initial $r=Ax$ and all the minima and subtractions are also integers, so the amounts in the decomposition can be integers.
+        <b>Show that the process finishes.</b> At every step, at least one positive arc flow becomes zero, or at least one of the nonzero endpoint balances of a path becomes zero. We follow only arcs with positive remaining flow, so an arc that reaches zero stays at zero. The limits on $\lambda$ keep endpoint balances from changing sign. Once a balance reaches zero, the node can only be an intermediate node on a path or a node on a cycle, so its balance stays zero. Counting the at most $m$ positive arc flows and at most $n$ nonzero balances at the start, all the arc flows must reach zero within $m+n$ extractions. Adding the pieces back recovers $x$. All extracted paths start and end at nodes originally having positive and negative balances respectively. If all entries of $x$ are integers, the initial $r=Ax$ and all the minima and subtractions are also integers, so the amounts in the decomposition can be integers.
       </li>
     </ol>
     <p>In the other direction, assigning nonnegative amounts to paths and cycles and summing their contributions on each arc produces an ordinary nonnegative arc flow. Each path creates equal and opposite net supplies at its two ends, and each cycle has zero balance at every node. To obtain a feasible flow for given $b,u$, choose amounts that match the required supply and demand at the path endpoints and keep the sum on each arc at most $u_e$.</p>
@@ -180,6 +187,16 @@ $$\begin{gathered}
 </div>
 
 <p>This result connects with <a href="159-min-cost-flow-and-unimodularity.html#pivot">changing a flow along a cycle</a>. Here we extracted pieces by following the directions of arcs in an existing nonnegative flow. A network simplex pivot used signed directions, including decreases in arc flows, to move between feasible solutions.</p>
+
+<div class="box theorem" id="formula-decomposition">
+  <p class="box-label">Formula · Flow decomposition</p>
+  <p>Let $x$ be a nonnegative ordinary flow on a finite directed graph with $m$ arcs, $n$ nodes, and no self-loops.</p>
+  <ul>
+    <li>$x_e=\sum_{R:e\in R}f_R$ with $f_R\ge0$<br>Add the flows on all paths and cycles that use arc $e$ to recover its flow.</li>
+    <li>$\lambda=\min\{r_s,-r_t,\min_{e\in P}y_e\}$<br>For a path $P$ from a supply node $s$ to a demand node $t$, take the least of the remaining supply, the remaining demand, and the flows left on the path’s arcs. For a cycle $C$, take $\min_{e\in C}y_e$.</li>
+    <li>At most $m+n$ path and cycle flows suffice. If every $x_e$ is an integer, we can choose integer amounts for all of them.</li>
+  </ul>
+</div>
 
 <h2 id="commodities">Keep track of the intended destination</h2>
 
@@ -239,7 +256,7 @@ $$\begin{gathered}
 
 <h3 id="arc-model">Separate the balance equations and share the capacity</h3>
 
-<p>Suppose there are $K$ commodities. Write $x_e^{(k)}$ for the flow of commodity $k$ on arc $e$. The superscript $(k)$ labels the commodity. Give each commodity its own net supply $b_v^{(k)}$ at each node and unit cost $c_e^{(k)}$ on each arc.</p>
+<p>Suppose there are $K$ commodities. Write $x_e^{(k)}$ for the flow of commodity $k$ on arc $e$. The superscript $(k)$ is a commodity label, not an exponent. Give each commodity its own net supply $b_v^{(k)}$ at each node and unit cost $c_e^{(k)}$ on each arc.</p>
 
 <p>For example, if we need $d_k$ units from $s_k$ to a distinct node $t_k$, we set $b_{s_k}^{(k)}=d_k$ and $b_{t_k}^{(k)}=-d_k$, with zero net supply for that commodity at the other nodes. In the balance equation for a commodity, we count incoming and outgoing flow carrying that same label.</p>
 
@@ -254,7 +271,7 @@ $$\begin{gathered}
     \sum_{k=1}^{K}x_e^{(k)}&amp;\le u_e &amp;&amp; \text{for all }e,\\
     x_e^{(k)}&amp;\ge0 &amp;&amp; \text{for all }e,k.
   \end{aligned}$$
-  <p>$E$ is the set of arcs. The node–arc incidence matrix $A$ is the same as in the previous chapter, and $x^{(k)},b^{(k)}$ are the vectors of arc flows and node supplies for commodity $k$. A joint capacity constraint, as in the second line, is also called a <b>bundle constraint</b>.</p>
+  <p>$E$ is the set of arcs. The node–arc incidence matrix $A$ is the same as in the previous chapter, and $x^{(k)},b^{(k)}$ are the vectors of arc flows and node supplies for commodity $k$. “For all $k$” means that the equation must hold separately for each commodity from $1$ through $K$. A joint capacity constraint, as in the second line, is also called a <b>bundle constraint</b>.</p>
 </div>
 
 <p>For two commodities, we can write the matrix of coefficients on the left side of the constraints at once. The first two blocks of rows contain copies of $A$, and the last block consists of the shared capacity constraints.</p>
@@ -265,7 +282,7 @@ $$\begin{pmatrix}
  I &amp; I
 \end{pmatrix}.$$
 
-<p>$I$ is the identity matrix whose number of rows and columns equals the number of arcs. The first two blocks alone would describe two independent flows. The last block connects them. In the column of a flow variable, there is a $+1$ at the commodity's starting node on that arc, a $-1$ at the ending node, and a $+1$ in the shared capacity row. The <a href="159-min-cost-flow-and-unimodularity.html#tu">proof of total unimodularity of the incidence matrix</a> depended on the two opposite coefficients in each column. These columns have a different structure. Let's calculate what happens.</p>
+<p>Each $0$ stands for a matrix of zeros. It means that the other commodity contributes nothing to these balance equations. $I$ is the identity matrix whose number of rows and columns equals the number of arcs. The first two blocks alone would describe two independent flows. The last block connects them. In the column of a flow variable, there is a $+1$ at the commodity's starting node on that arc, a $-1$ at the ending node, and a $+1$ in the shared capacity row. The <a href="159-min-cost-flow-and-unimodularity.html#thm-incidence-tu">proof of total unimodularity of the incidence matrix</a> depended on the two opposite coefficients in each column. These columns have a different structure. We will <a href="#fractional">calculate what happens</a> when the commodities share capacity.</p>
 
 <h2 id="path-model">Choose the amount on each path</h2>
 
@@ -273,13 +290,13 @@ $$\begin{pmatrix}
 
 <p>Consider commodities that each have one source and one sink. Sending flow along a cycle consumes capacity on all of its arcs. If the sum of the unit costs on each cycle is nonnegative, removing a cycle piece preserves the node balances and leaves capacity usage and total cost no larger than before. Nonnegative unit costs on every arc are sufficient for this. Under that condition, path flows alone suffice for finding the minimum cost.</p>
 
-<p>Let $\mathcal P_k$ denote the set of all directed paths from $s_k$ to $t_k$ for commodity $k$. If we send $f_{kP}$ units on path $P$, the flow of commodity $k$ on arc $e$ and the cost $c_{kP}$ per unit sent on the path are given by</p>
+<p>Let $\mathcal P_k$, read “script P sub $k$,” denote the set of all directed paths from $s_k$ to $t_k$ for commodity $k$. If we send $f_{kP}$ units on path $P$, the flow of commodity $k$ on arc $e$ and the cost $c_{kP}$ per unit sent on the path are given by</p>
 
 $$x_e^{(k)}=\sum_{P\in\mathcal P_k:e\in P}f_{kP}.$$
 
 $$c_{kP}=\sum_{e\in P}c_e^{(k)}.$$
 
-<p>The first equation sums the amounts on paths using the arc. The second adds up the cost of sending one unit along the whole path. We can use these expressions to formulate a linear program with a flow variable for each path.</p>
+<p>In the first sum, $P\in\mathcal P_k:e\in P$ means “all paths $P$ in $\mathcal P_k$ that use arc $e$.” The second adds up the cost of sending one unit along the whole path. The <b>arc model</b> above has a variable for each commodity on each arc. The <b>path model</b> below has a variable for each path of each commodity.</p>
 
 <div class="box definition" id="def-path-model">
   <p class="box-label">Path flow formulation</p>
@@ -295,6 +312,17 @@ $$c_{kP}=\sum_{e\in P}c_e^{(k)}.$$
 <p>Starting with a feasible set of these path flows and forming its arc flows gives the original balances and capacity constraints. In the other direction, take a decomposition of any feasible arc flow for each commodity and omit its cycle pieces. This gives a feasible set of path flows. When all cycle costs are nonnegative, its cost is at most that of the original arc flow, so the two models have the same optimal cost. If negative-cost cycles are possible, representing a minimum-cost solution can require cycle flow variables as well.</p>
 
 <p>With $m$ arcs and $n$ nodes, the arc formulation lists $nK+m$ balance and capacity constraints. The path formulation has $K+m$ constraints apart from the nonnegativity conditions. The number of possible paths, however, can be enormous. A graph with $r$ successive stages that each branch into two alternatives and then rejoin can have $2^r$ paths. In 1958, L. R. Ford Jr. and D. R. Fulkerson proposed a path-variable formulation for maximum multicommodity flow and a method using shortest path computations to identify variables to bring into the simplex basis. <a href="https://pubsonline.informs.org/doi/10.1287/mnsc.5.1.97">Ford and Fulkerson (1958)</a></p>
+
+<div class="box theorem" id="formula-path-model">
+  <p class="box-label">Formula · Arc and path models</p>
+  <ul>
+    <li>$\sum_{k=1}^{K}x_e^{(k)}\le u_e$<br>The bundle constraint limits the total flow of all commodities on arc $e$ to its capacity $u_e$.</li>
+    <li>$x_e^{(k)}=\sum_{P\in\mathcal P_k:e\in P}f_{kP}$<br>To find the flow of commodity $k$ on arc $e$, add its flows on all paths that use $e$.</li>
+    <li>$c_{kP}=\sum_{e\in P}c_e^{(k)}$<br>The cost of sending one unit of commodity $k$ along $P$ is the sum of its unit costs on the arcs of $P$.</li>
+    <li>If each commodity has one source and one sink and every directed cycle has nonnegative cost for that commodity, the two models have the same minimum cost whenever a feasible flow exists.</li>
+    <li>With $n$ nodes, $m$ arcs, and $K$ commodities, the arc model has $nK+m$ constraints and the path model has $K+m$, excluding nonnegativity constraints.</li>
+  </ul>
+</div>
 
 <h2 id="fractional">Sending one unit by splitting it in half</h2>
 
@@ -367,7 +395,7 @@ $$\text{total cost}\ge 5z+2(1-z)+2=4+3z.$$
 
 <p>No real-valued flow can have cost less than 4. The half-unit plan found above fills each of the four heavy arcs with one unit and sends nothing on the direct arc, so its cost is 4. The minimum of the real-valued linear program is four dollars.</p>
 
-<p>To attain cost 4, the bound forces $z=0$ and rules out any positive flow along paths using three heavy arcs. Let $p$ be the amount commodity 1 sends along ab, and $q$ the amount commodity 2 sends along ac. The other path amounts are $1-p$ along cd and $1-q$ along bd. Read off the capacity constraints on the heavy arcs.</p>
+<p>To attain cost 4, the bound forces $z=0$ because every unit sent directly adds three dollars to the lower bound. A path with three heavy arcs costs three dollars per unit, so using it for any positive amount would exceed the two dollars per unit allowed by the bound. Let $p$ be the amount commodity 1 sends along ab, and $q$ the amount commodity 2 sends along ac. The other path amounts are $1-p$ along cd and $1-q$ along bd. Read off the capacity constraints on the heavy arcs.</p>
 
 <div class="table-wrap">
   <table>
@@ -385,13 +413,13 @@ $$\text{total cost}\ge 5z+2(1-z)+2=4+3z.$$
 
 $$p+q=1,\qquad p+1-q=1$$
 
-<p>and adding these equations yields $2p=1$, so $p=q=1/2$. Fractions are unavoidable in the cheapest flow.</p>
+<p>and adding these equations gives $2p=1$, so $p=1/2$. Substituting into the first equation gives $q=1-p=1-1/2=1/2$. Fractions are unavoidable in the cheapest flow.</p>
 
 <p>If we require an integer flow, $z$ must equal 0 or 1. We saw that at $z=0$, any integer path carrying the unit of one commodity conflicts with the unit of the other. Thus $z=1$ is required. Sending commodity 1 directly and one unit of commodity 2 along ac costs $5+2=7$. This attains the bound $4+3z$, so the integer minimum cost is seven dollars.</p>
 
 <h3 id="tu-failure">Where does a denominator of 2 come from with integer data?</h3>
 
-<p>All supplies, demands, capacities, and unit costs in the example are integers, and there is a feasible flow. Yet the real-valued minimum cost is 4 and the integer minimum cost is 7. By the <a href="159-min-cost-flow-and-unimodularity.html#thm-integrality">integrality theorem from the previous chapter</a>, with a totally unimodular (TU) constraint matrix, an integer right-hand side gives at least one integer optimum for a feasible problem of this kind with finite optimal cost. A balance equality can be written as two inequalities with opposite signs. Negating or copying rows preserves TU. The different minimum costs therefore establish that the <a href="#arc-model">arc formulation's constraint matrix</a> violates TU.</p>
+<p>All supplies, demands, capacities, and unit costs in the example are integers, and there is a feasible flow. Yet the real-valued minimum cost is 4 and the integer minimum cost is 7. By the <a href="159-min-cost-flow-and-unimodularity.html#thm-integrality">Hoffman–Kruskal theorem</a>, with a totally unimodular (TU) constraint matrix, an integer right-hand side gives at least one integer optimum for a feasible problem of this kind with finite optimal cost. A balance equality can be written as two inequalities with opposite signs. Negating or copying rows preserves TU. The different minimum costs therefore establish that the <a href="#arc-model">arc formulation's constraint matrix</a> violates TU.</p>
 
 <p>In the path formulation, we can see the change directly in a small determinant. From the original path variables, choose the three columns that correspond to ab for commodity 1 and to ac and bd for commodity 2. Select the row for commodity 2's demand, the row for a's capacity, and the row for b's capacity.</p>
 
@@ -414,7 +442,7 @@ $$\begin{pmatrix}
 
 <p>Consider a different extension, in which an arc changes the quantity of a single flow as it passes through. For example, we could model an energy transmission segment by sending 5 units and receiving 4. Let's modify the ordinary flow balances to represent such a loss.</p>
 
-<p>On arc $e:i\to j$, stipulate that one unit sent produces $\gamma_e$ units at the end. This positive constant $\gamma_e$ is the <b>arc multiplier</b>. When both ends measure in the same unit, $\gamma_e&lt;1$ represents a loss and $\gamma_e&gt;1$ represents an increase. When the units differ, the multiplier gives the conversion rate. Let the variable $x_e$ measure the amount sent from the arc's starting node, its tail.</p>
+<p>Read $e:i\to j$ as “arc $e$ from node $i$ to node $j$.” Suppose one unit sent from $i$ along $e$ delivers $\gamma_e$ units to $j$. We call this positive constant the <b>arc multiplier</b> and read $\gamma_e$ as “gamma sub $e$.” When both ends measure in the same unit, $\gamma_e&lt;1$ represents a loss and $\gamma_e&gt;1$ represents an increase. When the units differ, the multiplier gives the conversion rate. Let the variable $x_e$ measure the amount sent from the arc's starting node, its tail.</p>
 
 <figure id="fig-arc-gain">
   <svg class="plot" viewBox="0 0 340 136" width="340" height="136" role="img" aria-label="Ordinary arc, 5 sent from i and 5 received at j, coefficients +1 and −1. Generalized arc with multiplier 4/5, 5 sent and 4 received, coefficients +1 and −4/5.">
@@ -442,7 +470,7 @@ $$\begin{pmatrix}
 
 <div class="box definition" id="def-generalized">
   <p class="box-label">Definition · generalized flow problem</p>
-  <p>A <b>generalized flow problem</b> describes flow on a network whose arcs multiply the amounts sent by given constants. Let $\delta^+(v)$ be the set of arcs leaving $v$ and $\delta^-(v)$ the set of arcs entering $v$. The minimum-cost version meeting the supplies and demands $b_v$ is as follows.</p>
+  <p>A <b>generalized flow problem</b> describes flow on a network whose arcs multiply the amounts sent by given constants. Recall the <a href="159-min-cost-flow-and-unimodularity.html#minimum-cost-flow">notation for arcs at a node</a>. Let $\delta^+(v)$ be the set of arcs leaving $v$ and $\delta^-(v)$ the set of arcs entering $v$. The minimum-cost version meeting the supplies and demands $b_v$ is as follows.</p>
   $$\text{minimize }\sum_{e\in E}c_e x_e$$
   $$\begin{aligned}
   \sum_{e\in\delta^+(v)}x_e-\sum_{e\in\delta^-(v)}\gamma_e x_e&amp;=b_v,\\
@@ -455,7 +483,17 @@ $$\begin{pmatrix}
 
 $$\sum_{v}b_v=\sum_e(1-\gamma_e)x_e.$$
 
-<p>The right side gives the total amount lost along arcs minus the total amount gained. For an ordinary flow, every multiplier is 1 and every term on the right is zero, so the total supply equals the total demand. With losses, the difference enters the balance equations. In 1962, W. S. Jewell studied flow models with arc gains and methods for solving them, with applications involving processing materials and converting resources. <a href="https://pubsonline.informs.org/doi/10.1287/opre.10.4.476">Jewell (1962)</a></p>
+<p>The right side gives the total amount lost along arcs minus the total amount gained. For an ordinary flow, every multiplier is 1 and every term on the right is zero, so the total supply equals the total demand. If the arcs only lose flow, total supply exceeds total demand by the total amount lost. In 1962, W. S. Jewell studied flow models with arc gains and methods for solving them, with applications involving processing materials and converting resources. <a href="https://pubsonline.informs.org/doi/10.1287/opre.10.4.476">Jewell (1962)</a></p>
+
+<div class="box theorem" id="formula-generalized-balance">
+  <p class="box-label">Formula · Generalized flow balance</p>
+  <p>If $x_e$ units enter arc $e:i\to j$ at its tail, $\gamma_e x_e$ units reach its head, where $\gamma_e&gt;0$.</p>
+  <ul>
+    <li>$$\sum_{e\in\delta^+(v)}x_e-\sum_{e\in\delta^-(v)}\gamma_e x_e=b_v$$At node $v$, subtract the amount received on incoming arcs from the amount sent on outgoing arcs to get the net supply.</li>
+    <li>In the incidence matrix, the column for arc $e$ has $+1$ in row $i$ and $-\gamma_e$ in row $j$.</li>
+    <li>$\sum_v b_v=\sum_e(1-\gamma_e)x_e$ when all nodes use the same units.<br>Total net supply equals the amount lost on all arcs minus the amount gained.</li>
+  </ul>
+</div>
 
 <h3 id="lossy-delivery">Which route costs less when the cheaper route loses more?</h3>
 
@@ -519,18 +557,27 @@ $$
   </details>
 </div>
 
+<div class="box theorem" id="formula-path-multiplier">
+  <p class="box-label">Formula · Path multiplier</p>
+  <p>Follow arcs $e_1,e_2,\ldots,e_\ell$ in order. At each intermediate node, send everything that arrives along this path into the next arc. Let $x$ be the amount sent at the start and $c$ the total cost of sending one unit into the path.</p>
+  <ul>
+    <li>$\text{Amount delivered}=\gamma_{e_1}\gamma_{e_2}\cdots\gamma_{e_\ell}\,x$<br>Multiply the initial amount by each arc multiplier in turn.</li>
+    <li>$\text{Cost per unit delivered}=\dfrac{c}{\gamma_{e_1}\gamma_{e_2}\cdots\gamma_{e_\ell}}$<br>Divide the cost of sending one unit by the amount that reaches the destination. This lets us compare paths for the same delivery.</li>
+  </ul>
+</div>
+
 <h3 id="gain-integrality">Fractions can arise even with integer multipliers</h3>
 
 <p>Fractional multipliers may seem to be the cause of fractional answers. What happens if all the multipliers are integers? Consider the same graph as a model of converting raw material into a product. At S, exactly one unit of material must be used, and T demands exactly two units of product. Along ST, one unit of raw material yields one unit of product. Along the route through H, one unit yields three units of product.</p>
 
-<p>Set the multipliers on SH, HT, and ST to 1, 3, and 1, respectively. The capacities and unit costs of all three arcs are 1. Since H has zero net supply, write $x_{SH}=x_{HT}=q$. The supply at S is 1 and the demand at T is 2. Together these requirements give</p>
+<p>Set the multipliers on SH, HT, and ST to 1, 3, and 1, respectively. The capacities and unit costs of all three arcs are 1. Since H has zero net supply and SH has multiplier 1, write $x_{SH}=x_{HT}=q$. The supply at S is 1 and the demand at T is 2. Together these requirements give</p>
 
 $$\begin{aligned}
 x_{ST}&amp;=1-q,\\
 3q+(1-q)&amp;=2.
 \end{aligned}$$
 
-<p>Thus $2q=1$, and the flow on each of the three arcs must equal $1/2$. These values satisfy all three capacity constraints. The feasible solution is unique and has cost $3/2$. All the problem data are integers, yet the LP requires fractional amounts.</p>
+<p>Combining terms in the second equation gives $2q+1=2$, so $2q=1$ and $q=1/2$. Then $x_{ST}=1-1/2=1/2$, so all three arcs carry $1/2$ each. These values satisfy all three capacity constraints. The feasible solution is unique and has cost $3/2$. All the problem data are integers, yet the LP requires fractional amounts.</p>
 
 <p>Read the balance equations again in matrix form. Put the rows in the order S, H, T and the columns in the order SH, HT, ST.</p>
 
@@ -544,7 +591,7 @@ $$
 =\begin{pmatrix}1\\0\\-2\end{pmatrix}.
 $$
 
-<p>The middle column records the fact that sending 1 from H produces 3 at T. The $1\times1$ submatrix with entry $-3$ already violates the <a href="159-min-cost-flow-and-unimodularity.html#def-tu">TU condition</a>. The determinant of the entire $3\times3$ matrix is $-1+3=2$. The number 2 has appeared as a possible denominator in <a href="159-min-cost-flow-and-unimodularity.html#determinants">Cramer's rule</a>.</p>
+<p>The middle column records the fact that sending 1 from H produces 3 at T. The $1\times1$ submatrix $[-3]$ has determinant $-3$. Since $-3$ lies outside $\{-1,0,1\}$, the balance matrix violates the <a href="159-min-cost-flow-and-unimodularity.html#def-tu">TU condition</a>. Expanding the $3\times3$ determinant along the first row gives $1\cdot(-1)+1\cdot3=2$. By <a href="094-cofactor-expansion.html">Cramer's rule</a>, each flow is a ratio of determinants with this 2 in the denominator. For example, replacing the SH column by the right-hand side gives a determinant of $-1+2=1$, so $x_{SH}=1/2$.</p>
 
 <h3 id="gain-cycles">What do we get back after going around once?</h3>
 
@@ -569,6 +616,15 @@ $$
 $$\frac32\cdot\frac43\cdot\frac35=\frac65.$$
 
 <p>The flow comes back to A with $6/5$ of the amount sent from A. This hypothetical cycle gives A a balance of $10-12=-2$, and gives B and C zero balances. A <a href="#decomposition">cycle piece of an ordinary flow</a> had equal incoming and outgoing amounts at each node, and removing the cycle preserved the balances. Here the multiplier around the cycle differs from 1, so the returned amount changes, and removing this flow also changes the balance at A. This is another reason generalized flows require their own solution methods.</p>
+
+<div class="box theorem" id="formula-cycle-multiplier">
+  <p class="box-label">Formula · Cycle multiplier</p>
+  <p>Send $x$ units from node $v$ around a cycle of arcs $e_1,\ldots,e_\ell$ back to $v$. At each intermediate node, send the full amount received into the next arc.</p>
+  <ul>
+    <li>$\text{Amount returned}=\gamma_{e_1}\gamma_{e_2}\cdots\gamma_{e_\ell}\,x$<br>Multiply the starting amount by all the arc multipliers around the cycle.</li>
+    <li>$\text{Balance at }v=x-\gamma_{e_1}\gamma_{e_2}\cdots\gamma_{e_\ell}\,x$<br>Subtract the amount returned from the amount sent. Every intermediate node has balance zero. For $x&gt;0$, the balance at $v$ is zero if the product is 1, negative if it exceeds 1, and positive if it is less than 1.</li>
+  </ul>
+</div>
 
 <h2 id="say">What we can now say</h2>
 
@@ -605,7 +661,7 @@ $$\frac32\cdot\frac43\cdot\frac35=\frac65.$$
   <li>In a flow decomposition, each arc flow sums the contributions of all paths and cycles that use it. As the <a href="#try-other-decomposition">two decompositions</a> illustrate, several route-by-route plans can produce the same shipping log.</li>
   <li>Check the conditions on cycles if you want the path-only model to preserve the minimum cost. For instance, take a network with two nodes with no supply or demand, and a cycle with arc costs -2 and 1 and capacities 1. Sending one unit around the cycle has cost -1. A cycle can reduce cost even when there is no demand for delivery along a path.</li>
   <li>Check the sum of capacity usage across commodities. Solving each commodity's balance problem independently and adding the plans may exceed a <a href="#fractional">shared capacity</a>.</li>
-  <li>In this chapter's generalized flow convention, cost and capacity apply to the input. The <a href="#lossy-delivery">product of the multipliers</a> relates the sent and received amounts for a particular path when every intermediate node forwards that path's incoming contribution entirely onto its next arc. Even when other flows join, we can use the same calculation by tracing that contribution. When no other flow joins the path and no flow branches away from it in between, multiplying the total sent on the first arc by the path multiplier gives the total received on its last arc.</li>
+  <li>In this chapter's generalized flow convention, cost and capacity apply to the input. The <a href="#formula-path-multiplier">product of the multipliers</a> relates the sent and received amounts for a particular path when every intermediate node forwards that path's incoming contribution entirely onto its next arc. Even when other flows join, we can use the same calculation by tracing that contribution. When no other flow joins the path and no flow branches away from it in between, multiplying the total sent on the first arc by the path multiplier gives the total received on its last arc.</li>
 </ul>
 
 <h2 id="open">Questions that remain</h2>

@@ -70,7 +70,7 @@
   <p class="verdict"><b>The difficulty.</b> A plan that makes heavy use of the cheapest route can still be improved by considering how the routes work together.</p>
 </div>
 
-<p>As we learned in <a href="157-integer-programming.html#relaxation">integer programming</a>, we can temporarily drop the integer restriction on the number of boxes and solve a linear program. In that chapter, rounding the real-valued answer sometimes broke a constraint. What happens in this shipping problem?</p>
+<p>Dropping the requirement that the number of boxes be an integer gives the <a href="157-integer-programming.html#relaxation">LP relaxation</a> of our integer program. Since the relaxation includes every whole-box plan, the minimum cost in the relaxation is a lower bound on the minimum cost of shipping whole boxes. In the integer programming chapter, rounding the real-valued answer sometimes broke a constraint. What happens in this shipping problem?</p>
 
 <p class="question">Why might an optimal vertex of a problem that allows fractional boxes turn out to be a plan for shipping whole boxes?</p>
 
@@ -97,6 +97,7 @@ $$z=x_{AP}+4x_{AQ}+3x_{BP}+8x_{BQ}.$$
   &amp;\sum_ix_{ij}=d_j\quad(\text{each }j),\\
   &amp;x_{ij}\ge0.
   \end{aligned}$$
+  <p>As in the <a href="157-integer-programming.html#integer-model">integer programming model</a>, “minimize” introduces the quantity to make as small as possible and “subject to” lists the constraints. In $\sum_jx_{ij}=s_i$, we fix supplier $i$ and add the shipments to all destinations $j$. In $\sum_ix_{ij}=d_j$, we fix destination $j$ and add the shipments from all suppliers $i$.</p>
   <p>The equations require total supply to equal total demand. To forbid a route, omit its variable or fix it at zero.</p>
 </div>
 
@@ -162,7 +163,7 @@ $$\begin{aligned}
   <figcaption><b>A route through a warehouse.</b> The two numbers beside each arrow give its unit cost and capacity, respectively. It costs 2 dollars per box to send goods along S→H→T, but S→H has a capacity of 2. To send all 3 boxes to T we also need the direct route.</figcaption>
 </figure>
 
-<p>We can build a general model. A finite directed graph consists of points, called nodes (or vertices), and directed edges, called arcs. We exclude arcs from a node to itself and count any parallel arcs as separate arcs. At node $v$, let $b_v$ measure its supply as a positive number or its demand as a negative number. For an intermediate point with neither supply nor demand, $b_v=0$. This number is the node's net supply.</p>
+<p>We can build a general model. The network is a finite <a href="044-graph-theory.html#directed">directed graph</a>. We call its vertices <b>nodes</b> and its directed edges <b>arcs</b> so we can distinguish a node in the network from a vertex of the feasible region. In <a href="044-graph-theory.html#symbols">graph notation</a>, we write $G=(V,E)$, where $V$ is the set of nodes and $E$ is the set of arcs. We exclude arcs from a node to itself and count any parallel arcs as separate arcs. At node $v$, let $b_v$ measure its supply as a positive number or its demand as a negative number. For an intermediate point with neither supply nor demand, $b_v=0$. This number is the node's net supply.</p>
 
 <p>We associate three numbers with each arc $e$.</p>
 <ul>
@@ -171,17 +172,18 @@ $$\begin{aligned}
   <li>$u_e$ is the nonnegative capacity of the arc. The flow must satisfy $0\le x_e\le u_e$. We write $u_e=\infty$ for an arc with no upper bound.</li>
 </ul>
 
-<p>Write $\delta^+(v)$ for the set of arcs leaving $v$ and $\delta^-(v)$ for the set of arcs entering $v$. To account for supply and demand, the total amount leaving a node minus the total amount entering it must equal $b_v$.</p>
+<p>Read $e:i\to j$ as “arc $e$ goes from node $i$ to node $j$.” We write $\delta^+(v)$ (“delta plus of $v$”) for the set of arcs leaving $v$ and $\delta^-(v)$ (“delta minus of $v$”) for the set entering $v$. Thus $\sum_{e\in\delta^+(v)}x_e$ means “add the flows on all arcs leaving $v$.” To account for supply and demand, the total amount leaving a node minus the total amount entering it must equal $b_v$.</p>
 
 <div class="box definition" id="def-min-cost-flow">
   <p class="box-label">Definition · Minimum-cost flow problem</p>
   <p>A <b>minimum-cost flow problem</b> asks for the flow of least total cost that satisfies the supply and demand at every node and the capacity of every arc.</p>
   $$\begin{aligned}
-   \text{minimize }&amp;\sum_{e\in E}c_ex_e\\
-   \text{subject to }&amp;\sum_{e\in\delta^+(v)}x_e-\sum_{e\in\delta^-(v)}x_e=b_v,\\
-   &amp;0\le x_e\le u_e.
+   &amp;\text{minimize }\sum_{e\in E}c_ex_e\\
+   &amp;\text{subject to}\\
+   &amp;\quad\sum_{e\in\delta^+(v)}x_e-\sum_{e\in\delta^-(v)}x_e=b_v,\\
+   &amp;\quad0\le x_e\le u_e.
   \end{aligned}$$
-  <p>Here $E$ is the set of all arcs. The first constraint is the <b>flow balance</b> at every node, and the second applies to every arc.</p>
+  <p>The first constraint gives the <b>flow balance</b> at each node $v\in V$. The second bounds the flow on each arc $e\in E$.</p>
 </div>
 
 <p>When we add the balance equations over all nodes, each arc appears once with each sign and cancels. Hence any feasible flow requires $\sum_v b_v=0$. Even when total supply equals total demand, the available routes must be able to carry enough flow to meet those demands. The transportation problem is a special case with routes going directly from supply nodes to demand nodes.</p>
@@ -195,6 +197,17 @@ $$\begin{aligned}
 </div>
 
 <p>In this warehouse example, the cost is $15-3q$ for $0\le q\le2$. Thus the least-cost choice is $q=2$, giving flows $(2,2,1)$ and minimum cost 9 dollars.</p>
+
+<div class="box theorem" id="formula-min-cost-flow">
+  <p class="box-label">Formula · Minimum-cost flow problem</p>
+  <p>In a directed graph $G=(V,E)$, node $v$ has net supply $b_v$. Arc $e$ has unit cost $c_e$, capacity $u_e$ and flow $x_e$.</p>
+  <ul>
+    <li>$\sum_{e\in\delta^+(v)}x_e-\sum_{e\in\delta^-(v)}x_e=b_v$ for $v\in V$<br>At each node, outflow minus inflow equals net supply.</li>
+    <li>$0\le x_e\le u_e$ for $e\in E$<br>Each flow lies between zero and the capacity of its arc.</li>
+    <li>Every feasible flow satisfies $\sum_{v\in V}b_v=0$.<br>Adding the balance equations cancels every flow. Total supply equals total demand.</li>
+    <li>Transportation problem<br>Every arc runs directly from a supplier to a destination and has $u_e=\infty$.</li>
+  </ul>
+</div>
 
 <h2 id="incidence">Represent one arrow by one column of a matrix</h2>
 
@@ -218,7 +231,7 @@ $$\begin{aligned}
 
 <div class="box definition" id="def-incidence">
   <p class="box-label">Definition · Incidence matrix</p>
-  <p>We record the connections in a directed graph by an <b>incidence matrix</b> $A$ as follows. For an arc $e:i\to j$, put a $1$ in row $i$ of its column, a $-1$ in row $j$, and a $0$ in all other rows. With $n$ nodes and $m$ arcs, $A$ is an $n\times m$ matrix.</p>
+  <p>We record the connections in a directed graph by an <b>incidence matrix</b> $A$ as follows. Write $a_e$ for the column of $A$ that represents arc $e:i\to j$. In $a_e$, put a $1$ in row $i$, a $-1$ in row $j$, and a $0$ in all other rows. With $n$ nodes and $m$ arcs, $A$ is an $n\times m$ matrix.</p>
 </div>
 
 <p>In the <a href="044-graph-theory.html#adjacency">adjacency matrix</a>, both the rows and the columns represented nodes. In this convention the columns represent arcs. We also used an incidence matrix $B$ in constructing the <a href="102-principal-components.html#laplacian">graph Laplacian</a>. In that convention, the arcs were the rows and the starting node received a $-1$. For the same arrow directions, the matrix here is related to that earlier matrix by $A=-B^T$.</p>
@@ -236,9 +249,24 @@ $$b=\begin{pmatrix}6\\4\\-5\\-5\end{pmatrix}.$$
 
 <p>The third row of $Ax=b$, corresponding to P, is $-x_{AP}-x_{BP}=-5$. It says that the amount entering P is 5. We can now express the minimum-cost flow problem compactly.</p>
 
-$$\text{minimize }c^Tx\quad\text{with }Ax=b,\ 0\le x\le u.$$
+$$\begin{aligned}
+ \text{minimize }&amp;c^Tx\\
+ \text{subject to }&amp;Ax=b,\ 0\le x\le u.
+\end{aligned}$$
 
-<p>The vectors $x,c,u$ collect the corresponding quantities for all arcs. Adding all the rows of $A$ gives a row of zeros because the two entries $+1,-1$ in each column cancel. This special matrix holds the explanation for integrality.</p>
+<p>List the flows, unit costs and capacities in column order to form the vectors $x,c,u$. The total cost is $c^Tx=\sum_{e\in E}c_ex_e$. Read $0\le x\le u$ one arc at a time. It means $0\le x_e\le u_e$ for every arc $e$. Adding all the rows of $A$ gives a row of zeros because the two entries $+1,-1$ in each column cancel. This special matrix holds the explanation for integrality.</p>
+
+<div class="box theorem" id="formula-incidence">
+  <p class="box-label">Formula · Incidence matrix</p>
+  <p>Let $A$ be the incidence matrix of a directed graph $G=(V,E)$ and $a_e$ its column for arc $e:i\to j$.</p>
+  <ul>
+    <li>$(a_e)_i=1$, $(a_e)_j=-1$, and $(a_e)_v=0$ elsewhere.<br>The starting node gets $+1$ and the ending node gets $-1$.</li>
+    <li>$(Ax)_v=\sum_{e\in\delta^+(v)}x_e-\sum_{e\in\delta^-(v)}x_e$<br>This is the net outflow at node $v$.</li>
+    <li>Minimize $c^Tx$ subject to $Ax=b$ and $0\le x\le u$.<br>This is the matrix form of the minimum-cost flow problem.</li>
+    <li>The rows of $A$ sum to the zero vector.<br>Each column contains one $+1$ and one $-1$.</li>
+    <li>$A=-B^T$<br>Here $B$ is the incidence matrix from the <a href="102-principal-components.html#laplacian">graph Laplacian</a> discussion, with the same arc directions.</li>
+  </ul>
+</div>
 
 <h2 id="determinants">Find where fractions enter a system of equations</h2>
 
@@ -252,7 +280,7 @@ $$\begin{pmatrix}1&amp;1\\1&amp;-1\end{pmatrix}\begin{pmatrix}x_1\\x_2\end{pmatr
 
 $$x_k=\frac{\det B_k(d)}{\det B}.$$
 
-<p>Here $B_k(d)$ is obtained by replacing column $k$ of $B$ with $d$. If $B$ and $d$ have integer entries, the determinant in the numerator is an integer, being built out of products and sums of integers. If the denominator $\det B$ is $1$ or $-1$, every component of the solution is therefore an integer. In our preceding example, $\det B=-2$.</p>
+<p>Here $B_k(d)$ is obtained by replacing column $k$ of $B$ with $d$. If $B$ and $d$ have integer entries, the determinant in the numerator is an integer, being built out of products and sums of integers. If the denominator $\det B$ is $\pm1$ (read “plus or minus one”), every component of the solution is therefore an integer. In our preceding example, $\det B=-2$.</p>
 
 <div class="box theorem" id="thm-unimodular-basis">
   <p class="box-label">Theorem · Integer solutions for an invertible matrix</p>
@@ -270,22 +298,36 @@ $$x_k=\frac{\det B_k(d)}{\det B}.$$
     <ol>
       <li>Condition 1 gives condition 3. By the calculation with Cramer's rule above, the numerators are integers and the denominator is $\pm1$.</li>
       <li>Condition 3 gives condition 2. Let the right-hand side be the vector $e_j$ with 1 in position $j$ and zeros elsewhere. Its solution $B^{-1}e_j$ is column $j$ of $B^{-1}$. All such right-hand sides are integer vectors, so every entry in every column is an integer.</li>
-      <li>Condition 2 gives condition 1. The determinant of the integer matrix $B^{-1}$ is an integer. Since $\det B\cdot\det(B^{-1})=1$ and both determinants are integers, $\det B=\pm1$.</li>
+      <li>Condition 2 gives condition 1. The determinant of the integer matrix $B^{-1}$ is an integer. Since $BB^{-1}=I$, we have $\det B\cdot\det(B^{-1})=\det I=1$. Since this product is $1$ and both determinants are integers, $\det B=\pm1$.</li>
     </ol>
   </details>
 </div>
 
 <p>This theorem concerns all integer right-hand sides. For a particular right-hand side, integrality does not require $\det B=\pm1$. Returning to the earlier example with determinant $-2$, changing the right-hand side to $(2,0)^T$ gives a solution with both components equal to 1.</p>
 
-<p>Return to the transportation example. Total supply equals total demand, so we can drop the balance equation for Q. Consider the plan in which BP carries no flow. Choose the three columns AP, AQ and BQ and keep the other three rows of the matrix.</p>
+<p>Return to the transportation example. The left sides of the four balance equations add to zero because each flow appears once with each sign. The right sides also add to zero because total supply equals total demand. Thus the equation for Q follows by adding the other three equations and multiplying by $-1$. We can drop it. Consider the plan in which BP carries no flow. Choose the three columns AP, AQ and BQ and keep the other three rows of the matrix.</p>
 
 $$B=\begin{pmatrix}
  1&amp;1&amp;0\\0&amp;0&amp;1\\-1&amp;0&amp;0
  \end{pmatrix},\qquad d=\begin{pmatrix}6\\4\\-5\end{pmatrix}$$
 
-<p>A <a href="092-determinants.html#cofactor-expansion">cofactor expansion</a> along the second row gives $\det B=-1$. Replacing the first column with $d$ gives a determinant of $-5$. The value of the first variable is $(-5)/(-1)=5$. The same denominator works for the other two values.</p>
+<p>The only nonzero entry in the second row is the $1$ in column 3. A <a href="092-determinants.html#cofactor-expansion">cofactor expansion</a> along that row gives</p>
+
+$$\det B=(-1)^{2+3}\cdot1\cdot\det\begin{pmatrix}1&amp;1\\-1&amp;0\end{pmatrix}=-1.$$
+
+<p>Replacing the first column with $d$ gives a determinant of $-5$. The value of the first variable is $(-5)/(-1)=5$. The same denominator works for the other two values.</p>
 
 <p>Each time the simplex method finds another vertex, it chooses a different set of columns. If all possible nonsingular basis matrices have determinant $1$ or $-1$, the solutions they determine are integer-valued for every integer right-hand side. Let us extend this to a stronger condition that applies to a nonsingular square submatrix of any size: its determinant is $1$ or $-1$. Including singular square submatrices gives three permitted determinant values, $0,1,-1$.</p>
+
+<div class="box theorem" id="formula-cramer">
+  <p class="box-label">Formula · Cramer's rule and integer solutions</p>
+  <p>Let $B$ be an invertible square matrix with integer entries and $d$ an integer vector.</p>
+  <ul>
+    <li>$x_k=\dfrac{\det B_k(d)}{\det B}$<br>Replace column $k$ of $B$ with $d$ to get $B_k(d)$. Its determinant is an integer, so only the denominator can introduce a fraction in component $k$ of the solution to $Bx=d$.</li>
+    <li>$\det B=\pm1$ $\Longleftrightarrow$ every entry of $B^{-1}$ is an integer $\Longleftrightarrow$ $Bx=d$ has an integer solution for every integer $d$.<br>Each condition implies the other two.</li>
+    <li>$\det\begin{pmatrix}1&amp;1\\1&amp;-1\end{pmatrix}=-2$, yet $d=(2,0)^T$ gives $x=(1,1)^T$.<br>An integer solution for one right-hand side can occur even when $|\det B|&gt;1$.</li>
+  </ul>
+</div>
 
 <h2 id="tu">Every square submatrix has one of three determinant values</h2>
 
@@ -325,6 +367,15 @@ $$\det\begin{pmatrix}1&amp;0\\-1&amp;-1\end{pmatrix}=-1.$$
   <p>One unit of flow contributes to the balance of two nodes with opposite signs. This structure makes the determinant of each nonsingular basis, the denominator in Cramer's rule for a vertex, equal to $1$ or $-1$.</p>
 </div>
 
+<div class="box theorem" id="formula-tu">
+  <p class="box-label">Formula · Total unimodularity</p>
+  <ul>
+    <li>$\det C\in\{0,1,-1\}$ for every square submatrix $C$ of $M$.<br>This defines total unimodularity (TU). The rows and columns we choose may be far apart.</li>
+    <li>If $M$ is TU, every entry belongs to $\{0,1,-1\}$.<br>Look at the $1\times1$ submatrices. The converse fails.</li>
+    <li>The incidence matrix of a directed graph is TU.<br>Each column has one $+1$ and one $-1$. This lets us prove the determinant condition by induction on the size of the submatrix.</li>
+  </ul>
+</div>
+
 <h2 id="integrality">With TU, a linear program can produce an integer optimum</h2>
 
 <p>In 1956, Hoffman and Kruskal explained integrality properties already observed in transportation problems by means of a general matrix property. The following is their theorem expressed in the setting of linear programming. <a href="https://sites.math.washington.edu/~thomas/teaching/m514_web/50YearsIP.pdf#page=68">Hoffman and Kruskal (1956)</a></p>
@@ -345,17 +396,17 @@ $$\det\begin{pmatrix}1&amp;0\\-1&amp;-1\end{pmatrix}=-1.$$
   <p class="box-label">Proof · TU and integer vertices</p>
   <details><summary>From TU to integer vertices</summary>
     <ol>
-      <li><b>Convert to equations.</b> Put $s=d-Mx$. The constraints $Mx\le d,\ x\ge0$ are equivalent to $Mx+s=d,\ x,s\ge0$. The columns corresponding to $s$ form the identity matrix $I$, so the new coefficient matrix is $[M\ I]$. In a square submatrix containing a new column, expansion along that column gives either zero or a single smaller determinant. Each new column has just one $1$ and zeros elsewhere. Thus $[M\ I]$ is also TU, and the identity columns ensure that its rows are independent.</li>
+      <li><b>Convert to equations.</b> Put $s=d-Mx$. The constraints $Mx\le d,\ x\ge0$ are equivalent to $Mx+s=d,\ x,s\ge0$. The columns corresponding to $s$ form the identity matrix $I$, so the new coefficient matrix is $(M\ I)$. This means we place the columns of $I$ to the right of the columns of $M$. In a square submatrix containing a new column, expansion along that column gives either zero or a single smaller determinant. Each new column has just one $1$ and zeros elsewhere. Thus $(M\ I)$ is also TU, and the identity columns ensure that its rows are independent.</li>
       <li><b>Read the basis denominator.</b> Write $w$ for the vector containing $x$ and $s$ together. A basic feasible solution of this standard form solves $Bw_B=d$ for a square basis matrix $B$, with the other components set to zero. Since $B$ is a nonsingular submatrix of a TU matrix, $\det B=\pm1$. The numerators in Cramer's rule are integers, so every basic component is an integer. The nonbasic variables have value zero, also an integer.</li>
-      <li><b>Return to the original problem.</b> Choosing $x$ fixes $s=d-Mx$ uniquely. Mixing two feasible values of $x$ also mixes their slacks in the same proportions, so the vertices in $x$ correspond precisely to the vertices in $(x,s)$. The vertices of the standard form are its basic feasible solutions. The <a href="146-simplex-method.html#optimal-vertex">fundamental theorem of linear programming</a> guarantees that a finite optimum is attained at one of them. For minimization, apply that result with the sign of the objective reversed.</li>
+      <li><b>Return to the original problem.</b> Choosing $x$ fixes $s=d-Mx$ uniquely. If $x=(1-t)y+tz$ with $0\le t\le1$, then $s=(1-t)(d-My)+t(d-Mz)$, so the vertices in $x$ correspond precisely to the vertices in $(x,s)$. The vertices of the standard form are its basic feasible solutions. The <a href="146-simplex-method.html#optimal-vertex">fundamental theorem of linear programming</a> guarantees that a finite optimum is attained at one of them. For minimization, apply that result with the sign of the objective reversed.</li>
     </ol>
   </details>
   <details><summary>From integrality for every integer right-hand side to TU</summary>
     <p>Conversely, suppose $M$ is not TU. Since its entries are integers, there is a square submatrix $C$ with $|\det C|&gt;1$. We can build an integer right-hand side for which a vertex has a fractional coordinate.</p>
     <ol>
       <li>The determinant $\det(C^{-1})=1/\det C$ is not an integer. Consequently $C^{-1}$ has at least one noninteger entry. Choose a column $v$ with such an entry. The vector $Cv$ is a column of the identity matrix and is therefore integer-valued.</li>
-      <li>Add a sufficiently large integer vector $w$ to make $v+w\ge0$. A fractional component stays fractional. Put these values into the variables corresponding to the selected columns of $C$ in $M$, and set the remaining variables to zero. Call the resulting vector $x$.</li>
-      <li>In the selected rows of $M$, the corresponding components of $Mx$ are $C(v+w)=Cv+Cw$, which are all integers. Use these as the corresponding components of $d$. In every other row, choose an integer at least as large as the corresponding component of $Mx$. The point $x$ is feasible for this $d$.</li>
+      <li>Add a sufficiently large integer vector $p$ to make $v+p\ge0$. A fractional component stays fractional. Put these values into the variables corresponding to the selected columns of $C$ in $M$, and set the remaining variables to zero. Call the resulting vector $x$.</li>
+      <li>In the selected rows of $M$, the corresponding components of $Mx$ are $C(v+p)=Cv+Cp$, which are all integers. Use these as the corresponding components of $d$. In every other row, choose an integer at least as large as the corresponding component of $Mx$. The point $x$ is feasible for this $d$.</li>
       <li>Suppose $x$ is a combination $(1-t)y+tz$ ($0&lt;t&lt;1$) of two feasible points $y,z$. Its zero coordinates must be zero in both points. In the rows where we made an equality, both values from $My,Mz$ are at most the right-hand side, and their weighted average equals it. Hence they must both satisfy those rows with equality. Because $C$ is invertible, $y=z=x$. This means that $x$ is a vertex, yet it has a fractional coordinate. This contradicts integrality of the vertices for every integer right-hand side.</li>
     </ol>
   </details>
@@ -367,51 +418,81 @@ $$\det\begin{pmatrix}1&amp;0\\-1&amp;-1\end{pmatrix}=-1.$$
 
 $$\begin{pmatrix}A\\-A\\I\end{pmatrix}x\le\begin{pmatrix}b\\-b\\u\end{pmatrix},\qquad x\ge0.$$
 
-<p>For an arc with no upper bound, omit its corresponding row of $I$.</p>
+<p>Read the matrix on the left from top to bottom. The rows of $A$ give $Ax\le b$, the rows of $-A$ give $-Ax\le-b$, and the rows of $I$ give $x\le u$. For an arc with no upper bound, omit its corresponding row of $I$.</p>
 
 <p>We already know that $A$ is TU. A square submatrix containing a row and its negative has determinant zero. Including just the negative row changes only the sign of the determinant of the corresponding original submatrix. Expanding along an added identity row also reduces a determinant to a single smaller determinant, up to sign, or to zero. Thus the full coefficient matrix for the inequalities retains total unimodularity.</p>
 
 <div class="box theorem" id="thm-flow-integrality">
   <p class="box-label">Theorem · Integer optimal flows</p>
-  <p>Consider a minimum-cost flow problem with integer net supplies $b_v$ at every node and integer finite capacities $u_e$ wherever a finite capacity is specified. If it is feasible and the cost is bounded below, there exists an optimal solution with integer flows. Every vertex has integer flows. Unit costs $c_e$ may be real numbers.</p>
+  <p>Consider a minimum-cost flow problem with integer net supplies $b_v$ at every node. Suppose every finite capacity $u_e$ is an integer. Every vertex of the feasible region has integer flows. If a feasible flow exists and the cost is bounded below, there is an optimal flow with integer entries. Unit costs $c_e$ may be real numbers.</p>
 </div>
 
 <p>The <a href="#try-transshipment">warehouse example</a> shows why the integrality of the capacities matters. Suppose the capacity along SH falls to $3/2$. The feasible range becomes $0\le q\le3/2$. Because the cost is $15-3q$, its minimum occurs at $q=3/2$, with all three arc flows equal to $3/2$ and cost $15-3\cdot(3/2)=21/2$ dollars. The supply and demand are still integers, and the hypothesis on the capacity has changed. If we require integer flows, we must have $q\le1$ and the minimum possible cost is $15-3\cdot1=12$ dollars.</p>
 
-<p>If every upper bound is finite, the feasible region is bounded. When some arcs have no upper bound, a cycle of negative cost may allow us to add unbounded amounts of flow, making the cost decrease without limit. For an optimum to exist, the cost must have a lower bound.</p>
+<p>If every upper bound is finite, the feasible region is bounded. If a feasible flow exists and every arc on a directed cycle has infinite capacity, we can send any additional amount around that cycle. If the unit costs on the cycle sum to a negative number, the cost decreases without limit. For an optimum to exist, the cost must have a lower bound.</p>
 
 <details id="lower-bounds">
   <summary>Flows with lower bounds</summary>
-  <p>If each flow must satisfy $\ell\le x\le u$, substitute $x=\ell+y$. The constraints become $Ay=b-A\ell$, $0\le y\le u-\ell$. If $\ell$ is also integer-valued, the new right-hand side and finite upper bounds are integers. Since $c^T\ell$ is a fixed cost, minimize $c^Ty$ and then add $\ell$ back to the flow.</p>
+  <p>If each flow must satisfy $\ell\le x\le u$, substitute $x=\ell+y$. The constraints become $Ay=b-A\ell$, $0\le y\le u-\ell$. If $\ell$ is also integer-valued, the new right-hand side and finite upper bounds are integers. Since $c^T\ell$ is a fixed cost, minimize $c^Ty$ and then add $\ell$ back to the flow. Add $c^T\ell$ to the minimum value of $c^Ty$ to recover the minimum cost.</p>
 </details>
+
+<div class="box theorem" id="formula-integrality">
+  <p class="box-label">Formula · TU and integer vertices</p>
+  <p>Let $M$ have integer entries, let $d$ be an integer vector and let $A$ be an incidence matrix.</p>
+  <ul>
+    <li>$M$ is TU $\Longleftrightarrow$ for every integer $d$, every vertex of the region $Mx\le d$, $x\ge0$ has integer coordinates.<br>This is the Hoffman–Kruskal theorem.</li>
+    <li>If $M$ is TU, so is $(M\ I)$.<br>Adding slack variables preserves total unimodularity.</li>
+    <li>If $A$ is TU, so is $\begin{pmatrix}A\\-A\\I\end{pmatrix}$.<br>These rows express $Ax=b$ and $x\le u$ as inequalities. Omit the capacity row for each unbounded arc.</li>
+    <li>If all $b_v$ and all finite $u_e$ are integers, every vertex of the flow problem is an integer flow.<br>If a feasible flow exists and the cost is bounded below, an integer optimum exists. Unit costs $c_e$ can be real.</li>
+    <li>For $\ell\le x\le u$, put $x=\ell+y$. Then $Ay=b-A\ell$ and $0\le y\le u-\ell$.<br>The same integrality result holds if $\ell$ also has integer entries.</li>
+  </ul>
+</div>
 
 <h2 id="tree-basis">The basis we calculate with is a tree in the graph</h2>
 
-<p>We now have a reason for solving the shipping problem with its integer restrictions relaxed. The <a href="#determinants">basis for our initial shipping plan</a> consisted of the three columns corresponding to AP, AQ and BQ. Joining the four nodes by just those arcs gives a <a href="045-network-optimization.html#tree">spanning tree</a> when we ignore the arrow directions. It is a graph that connects every node without a cycle.</p>
+<p>We now have a reason for solving the shipping problem with its integer restrictions relaxed. The <a href="#determinants">basis for our initial shipping plan</a> consisted of the three columns corresponding to AP, AQ and BQ. Joining the four nodes by just those arcs gives a <a href="045-network-optimization.html#tree">spanning tree</a> when we ignore the arrow directions. A spanning tree is a tree that includes every node of the graph. A tree is a connected graph with no <a href="044-graph-theory.html#def-trail">circuit</a> that uses at least one edge.</p>
 
-<p>We can remove arcs of capacity zero before calculations, since they always carry zero flow. This relationship holds for any network that is connected when we ignore the arc directions. When the number of nodes is $n$, the rows of the balance matrix sum to zero and precisely $n-1$ of them are independent. First check that $\sum_v b_v=0$. If this sum is zero, any one node's balance equation is the sum of the others multiplied by $-1$. Removing that row therefore preserves the complete set of balance conditions. Call the chosen node the root.</p>
+<p>We can remove arcs of capacity zero before calculations, since they always carry zero flow. This relationship holds for any network that is connected when we ignore the arc directions. When the number of nodes is $n$, the rows of the incidence matrix sum to zero and precisely $n-1$ of them are independent. First check that $\sum_v b_v=0$. If this sum is zero, any one node's balance equation is the sum of the others multiplied by $-1$. Removing that row therefore preserves the complete set of balance conditions. Call the chosen node the <b>root</b>. A <b>leaf</b> is a node incident with exactly one tree arc. In the language of <a href="044-graph-theory.html#tree">graph theory</a>, it has degree 1 in the tree.</p>
 
 <div class="box theorem" id="thm-tree">
   <p class="box-label">Theorem · Bases and spanning trees</p>
-  <p>Consider a graph that is connected when we ignore the arrow directions. Removing any one row from the incidence matrix of its $n$ nodes gives a matrix of rank $n-1$. Its bases, consisting of $n-1$ independent columns, correspond exactly to the spanning trees of the graph.</p>
+  <p>Consider a graph that is connected when we ignore the arrow directions. Let $\widehat A$ (read “A hat”) be the incidence matrix with the root's row removed.</p>
+  <ol>
+    <li>For a graph with $n$ nodes, $\operatorname{rank}(\widehat A)=n-1$.</li>
+    <li>A set of $n-1$ columns of $\widehat A$ is linearly independent if and only if the corresponding arcs form a spanning tree.</li>
+  </ol>
+  <p>Thus each basis of $\widehat A$ corresponds to exactly one spanning tree, and vice versa.</p>
 </div>
 
 <div class="box proof" id="proof-tree">
   <p class="box-label">Proof · Solve from the ends of a tree and use the dependence along a cycle</p>
   <details><summary>See the proof</summary>
     <ol>
-      <li><b>A tree gives a basis.</b> A connected graph has a spanning tree. Take the columns of this tree and remove the root's row. In the homogeneous system with right-hand side zero, choose a leaf other than the root, a node touched by just one tree arc. The coefficient of that arc in the leaf's row is $+1$ or $-1$, so its variable must be zero. As long as nodes besides the root remain, we can always choose a leaf other than the root. Remove this leaf and arc and continue until every variable is zero. Thus the $n-1$ columns are independent and the reduced matrix has rank $n-1$.</li>
-      <li><b>A cycle gives dependent columns.</b> Traverse a cycle in one direction, allowing travel against the original arrows. Add the columns of its arcs with coefficient $+1$ when following the original arrow and $-1$ when going against it. One unit enters and one unit leaves each node on the cycle, so the sum is zero. The columns on the cycle are therefore dependent.</li>
-      <li><b>A basis gives a tree.</b> A basis consists of $n-1$ independent columns, so the corresponding arcs contain no cycle. A graph without cycles and with $k$ connected components consists of trees, each having one fewer arc than nodes. In total it has $n-k$ arcs. Here there are $n-1$ arcs, so $k=1$ and we have a spanning tree.</li>
+      <li><b>A tree gives a basis.</b> A connected graph has a spanning tree. Take the columns of $\widehat A$ for the $n-1$ arcs of this tree. In the homogeneous system with right-hand side zero, choose a leaf other than the root, a node touched by just one tree arc. The coefficient of that arc in the leaf's row is $+1$ or $-1$, so its variable must be zero. Remove this leaf and its arc. The remaining graph is still a tree. In a tree with at least two nodes, both ends of a <a href="044-graph-theory.html#tree">longest path</a> are leaves, so we can always choose a leaf other than the root. Repeat until every variable is zero. Thus the $n-1$ columns are independent and the reduced matrix has rank $n-1$.</li>
+      <li><b>A cycle gives dependent columns.</b> Traverse a cycle in one direction, allowing travel against the original arrows. Add the columns of its arcs with coefficient $+1$ when following the original arrow and $-1$ when going against it. At each node on the cycle, the signed column for the arriving arc contributes $-1$ and the one for the departing arc contributes $+1$. Thus the sum is zero. The columns on the cycle are therefore dependent.</li>
+      <li><b>A basis gives a tree.</b> A basis consists of $n-1$ independent columns, so the corresponding arcs contain no cycle. A graph with no positive-length circuit and with $k$ connected components consists of trees, each having one fewer arc than nodes. In total it has $n-k$ arcs. Here there are $n-1$ arcs, so $k=1$ and we have a spanning tree.</li>
     </ol>
   </details>
 </div>
 
-<p>We can still choose bases from the columns of the balance matrix when there are capacity constraints. As in the <a href="150-revised-simplex-and-degeneracy.html#bounded-variables">bounded-variable simplex method</a>, fix the flow on each nonbasic arc at zero or its finite upper bound. The flows on the tree arcs needed to meet the remaining balances are then uniquely determined. If they lie within the capacities, we have a feasible tree solution. A basic arc may also be at one of its bounds.</p>
+<p>We can still choose bases from the columns of $\widehat A$ when there are capacity constraints. As in the <a href="150-revised-simplex-and-degeneracy.html#bounded-variables">bounded-variable simplex method</a>, fix the flow on each nonbasic arc at zero or its finite upper bound. The flows on the tree arcs needed to meet the remaining balances are then uniquely determined. If they lie within the capacities, we have a feasible tree solution. A basic arc may also be at one of its bounds.</p>
 
-<p>Every vertex can be represented by such a tree. If the arcs whose flows lie strictly between their bounds formed a cycle, we could slightly increase the flow around it and slightly decrease it, in both cases preserving feasibility. The original point would be the midpoint of these two distinct feasible points, contradicting its being a vertex. Thus those arcs form an acyclic graph. In a connected network, we can add arcs to complete it to a spanning tree, and all the arcs outside this tree are already at bounds. Our tree calculations will use a connected network. For a network with several connected components, check that the net supplies sum to zero in each component and perform the calculation on each component.</p>
+<p>Every vertex can be represented by such a tree. Suppose the arcs whose flows lie strictly between their bounds contain a cycle. Pick a direction around the cycle. Add $\varepsilon$ to the flow on each arc whose arrow points in that direction and subtract $\varepsilon$ on each arc whose arrow points the other way. For a second flow, reverse all these signs. In each case, the changes cancel at every node because the traversal enters and leaves each node on the cycle once. Since every flow on the cycle lies strictly between its bounds, we can choose $\varepsilon>0$ small enough that both flows stay within bounds.</p>
+
+<p>The original flow is the midpoint of these two distinct feasible flows, so it cannot be a vertex. Thus at a vertex the arcs whose flows lie strictly between their bounds form an acyclic graph. In a connected network, we can add arcs to complete it to a spanning tree, and all the arcs outside this tree are already at bounds. Our tree calculations will use a connected network. For a network with several connected components, check that the net supplies sum to zero in each component and perform the calculation on each component.</p>
 
 <p>Return to the initial shipping plan. Fix BP at zero and let the other three arcs form the tree. They form the path P–A–Q–B. The two endpoints P and B are leaves, each touched by just one tree arc. P requires 5, so $x_{AP}=5$, and B supplies 4, so $x_{BQ}=4$. After processing these two leaves, A has $x_{AQ}=6-5=1$ left to ship. These are the flows in the <a href="#fig-tree-pivot">tree diagram</a> below at $\theta=0$. In general, first subtract the contributions of nonbasic arcs from the balances. At a leaf, just one unknown tree flow remains. Solve for it, subtract its contribution from the balance at its neighboring node, and remove the leaf and arc. Repeat at the next leaf. If the net supplies and the fixed nonbasic flows are integers, these additions and subtractions also give integer basic flows.</p>
+
+<div class="box theorem" id="formula-tree-basis">
+  <p class="box-label">Formula · Bases and spanning trees</p>
+  <p>Suppose the graph has $n$ nodes and is connected when we ignore arc directions. Delete the root row of $A$ to get $\widehat A$.</p>
+  <ul>
+    <li>$\operatorname{rank}(\widehat A)=n-1$<br>If $\sum_v b_v=0$, the other balance equations imply the root equation.</li>
+    <li>A set of $n-1$ columns of $\widehat A$ is linearly independent $\Longleftrightarrow$ its arcs form a spanning tree.</li>
+    <li>The signed sum of the columns around a cycle is zero.<br>Use $+1$ when following an arrow and $-1$ when going against it. Hence no basis contains a cycle.</li>
+    <li>Solve for tree flows one leaf at a time using addition and subtraction.<br>If the net supplies $b_v$ and nonbasic flows are integers, so are the tree flows.</li>
+  </ul>
+</div>
 
 <h2 id="pivot">Adding one arc reveals a direction of movement</h2>
 
@@ -447,21 +528,31 @@ $$\begin{pmatrix}A\\-A\\I\end{pmatrix}x\le\begin{pmatrix}b\\-b\\u\end{pmatrix},\
   <figcaption><b>A basis exchange.</b> The three solid arcs form the current tree. Initially BP is dashed. As we adjust the flows around the cycle by $\theta$, BQ is first to reach zero and leaves the tree. At the end, BP is solid and BQ is dashed. The net supplies at the four nodes (the outer numbers) stay the same.</figcaption>
 </figure>
 
-<p>With this movement, the cost changes by $3-1+4-8=-2$ dollars per box. We therefore want the largest possible $\theta$. The flows being reduced on AP and BQ are 5 and 4, respectively, so we can take</p>
+<p>With this movement, the cost changes by $3-1+4-8=-2$ dollars per box. We therefore want the largest possible $\theta$. The flows being reduced on AP and BQ are 5 and 4, respectively, and neither can fall below zero. The notation $\min(5,4)$ means “the smaller of 5 and 4.” The largest feasible step is therefore</p>
 
 $$\theta=\min(5,4)=4.$$
 
 <p>BQ reaches zero and BP joins the tree. The new cost is $41-2\cdot4=33$. We have performed a <a href="146-simplex-method.html#pivot">simplex pivot</a>, exchanging one basis column for another, directly on the graph.</p>
 
+<div class="box theorem" id="formula-pivot">
+  <p class="box-label">Formula · Changing flow around a fundamental cycle</p>
+  <p>Start with a feasible flow and its spanning tree. Add a nonbasic arc $e$ whose flow is zero. Traverse the fundamental cycle in the direction of $e$.</p>
+  <ul>
+    <li>Add $\theta$ to the flow on each arc pointing along the cycle and subtract $\theta$ on each arc pointing against it.<br>Every node stays in balance.</li>
+    <li>$\Delta z=\theta\bigl(\sum_{\text{forward}}c_e-\sum_{\text{backward}}c_e\bigr)$<br>Subtract the backward costs from the forward costs and multiply by the step length.<br>In the shipping example this gives $\theta(3+4-1-8)=-2\theta$.</li>
+    <li>$\theta$ is the smallest step limit on the cycle. Each decreasing flow can fall by its current value, and each increasing flow can rise by its unused capacity. If all limits are infinite, we can take arbitrarily large steps. If the direction lowers the cost, the cost then has no lower bound.<br>For a finite step, choose one arc that reaches its limit. If it is a tree arc, replace it with $e$. If we choose $e$ itself, its flow reaches capacity and the tree stays as it is, even if a tree arc reaches its limit at the same time.</li>
+  </ul>
+</div>
+
 <h2 id="potentials">Values at nodes reveal which arc would lower the cost</h2>
 
-<p>If the network has thousands of nonbasic arcs, do we need to find their cycles one by one and add up all their costs? We can reuse the calculation of <a href="146-simplex-method.html#general-step">reduced cost</a> from the simplex method. Associate a dual variable with each balance equation, assigning a number to each node. Call this number the <b>node potential</b> $\pi_v$.</p>
+<p>If the network has thousands of nonbasic arcs, do we need to find their cycles one by one and add up all their costs? We can reuse the reduced cost calculation from the <a href="146-simplex-method.html#general-step">simplex method</a>. Associate a dual variable with each balance equation, assigning a number to each node. Call this number the <b>node potential</b> $\pi_v$.</p>
 
-<p>In the incidence matrix, the column for an arc $i\to j$ has just two nonzero entries, $+1$ in row $i$ and $-1$ in row $j$. Thus if $a_e$ is that column, $\pi^Ta_e=\pi_i-\pi_j$. Using the <a href="150-revised-simplex-and-degeneracy.html#revised-simplex">pricing vector in revised simplex</a>, we can write the reduced cost as</p>
+<p>Collect the node potentials in node order into a vector $\pi$. In the incidence matrix, the column $a_e$ for an arc $i\to j$ has just two nonzero entries, $+1$ in row $i$ and $-1$ in row $j$. Thus $\pi^Ta_e=\pi_i-\pi_j$. Using the pricing vector from the <a href="150-revised-simplex-and-degeneracy.html#revised-simplex">revised simplex method</a>, we can write the reduced cost as</p>
 
 $$r_e=c_e-\pi_i+\pi_j.$$
 
-<p>In the earlier chapter, the price vector for a basis matrix satisfied $y^TB=c_B^T$. Here we find potentials by solving that equation for the balance matrix with one row removed, then put the potential of the omitted root at zero. It follows that every tree arc $i\to j$ satisfies $\pi_i-\pi_j=c_e$, so $r_e=0$ on all basic arcs. Fixing the root potential at zero determines the others by following the tree. For example, set $\pi_Q=0$ in the original tree.</p>
+<p>In that method, the pricing vector for a basis matrix satisfied $y^TB=c_B^T$. Here we find potentials by solving that equation for the basis matrix of $\widehat A$, then put the potential of the omitted root at zero. It follows that every tree arc $i\to j$ satisfies $\pi_i-\pi_j=c_e$, so $r_e=0$ on all basic arcs. Fixing the root potential at zero determines the others by following the tree. For example, set $\pi_Q=0$ in the original tree.</p>
 
 $$\begin{aligned}
  \pi_A-\pi_Q=4&amp;\quad\Longrightarrow\quad\pi_A=4,\\
@@ -473,7 +564,7 @@ $$\begin{aligned}
 
 $$r_{BP}=3-8+3=-2.$$
 
-<p>This agrees with our calculation along the cycle. When we add the potential differences around a cycle, using the signs of its traversed arcs, they cancel. The tree arcs have reduced cost zero, so the reduced cost of the added arc is the only remaining term. Thus the cost change per unit of increase on that arc along the cycle is $r_e$. For a nonbasic arc at capacity, the direction of decrease reverses the cycle and gives a cost change per unit of $-r_e$.</p>
+<p>This agrees with our calculation along the cycle. Write each unit cost as $c_e=r_e+\pi_i-\pi_j$. Traversing an arc backwards reverses the sign of its potential difference. Around the cycle, each node's potential appears once with a plus sign as we leave and once with a minus sign as we arrive. These terms cancel. The tree arcs have reduced cost zero, so the reduced cost of the added arc is the only remaining term. Thus the cost change per unit of increase on that arc along the cycle is $r_e$. For a nonbasic arc at capacity, the direction of decrease reverses the cycle and gives a cost change per unit of $-r_e$.</p>
 
 <p>In <a href="152-constrained-optimization.html#signs">linear programming duality</a>, the dual variables for equality constraints were unrestricted in sign. Adding the same constant to all the node potentials preserves their differences. The choice of zero at the root uses this freedom.</p>
 
@@ -519,15 +610,28 @@ $$6\cdot4+4\cdot6-5\cdot3-5\cdot0=33.$$
     c^Tx&amp;=b^T\pi+\sum_{e\in E}r_ex_e\\
     &amp;=15-3x_{SH}\ge9.
     \end{aligned}$$
+    <p>To get the first equality, multiply $c_e=\pi^Ta_e+r_e$ by $x_e$ for each arc and sum over all arcs. The terms involving the potentials add up to $\pi^TAx=\pi^Tb=b^T\pi$.</p>
     <p>The last inequality follows from $x_{SH}\le2$. Our flow has $x_{SH}=2$ and attains this lower bound of 9.</p>
   </details>
+</div>
+
+<div class="box theorem" id="formula-potentials">
+  <p class="box-label">Formula · Node potentials and optimality</p>
+  <p>Let $\pi_v$ be the potential at node $v$ and $a_e$ the column for arc $e:i\to j$.</p>
+  <ul>
+    <li>$\pi^Ta_e=\pi_i-\pi_j$, $r_e=c_e-\pi_i+\pi_j$<br>Subtract the potential difference from the unit cost to get the reduced cost $r_e$.</li>
+    <li>$\pi_i-\pi_j=c_e$ on each tree arc $e:i\to j$.<br>Set the root potential to zero and follow the tree to find the other potentials. Each tree arc has reduced cost zero.</li>
+    <li>$r_e$ for an increase, $-r_e$ for a decrease<br>These are the changes in cost per unit of flow on the nonbasic arc $e$ as we adjust flows around its cycle.</li>
+    <li>$r_e\ge0$ at zero flow and $r_e\le0$ at capacity<br>If all nonbasic arcs satisfy these tests, the current feasible flow is optimal. An optimal flow can fail these tests for a particular tree.</li>
+    <li>$c^Tx=b^T\pi+\sum_{e\in E}r_ex_e$ whenever $Ax=b$.<br>If $x\ge0$ and every $r_e\ge0$, then $b^T\pi$ is a lower bound on the cost.</li>
+  </ul>
 </div>
 
 <h2 id="algorithm">Network simplex method</h2>
 
 <div class="box definition" id="def-network-simplex">
   <p class="box-label">Definition · Network simplex method</p>
-  <p>The <b>network simplex method</b> is a simplex method for minimum-cost flow that uses a spanning tree as a basis of the balance matrix. It calculates reduced costs, step lengths and basis exchanges on the graph itself.</p>
+  <p>The <b>network simplex method</b> is a simplex method for minimum-cost flow that uses the columns of a spanning tree as a basis of $\widehat A$. It calculates reduced costs, step lengths and basis exchanges on the graph itself.</p>
 </div>
 
 <p>Let us assemble one iteration. Suppose we know a tree representing the current feasible flow, as well as the bound positions of the nonbasic arcs.</p>
@@ -535,13 +639,13 @@ $$6\cdot4+4\cdot6-5\cdot3-5\cdot0=33.$$
 <ol>
   <li><b>Calculate prices.</b> Choose a root and solve $\pi_i-\pi_j=c_e$ along the tree. Calculate $r_e$ for every nonbasic arc. If the <a href="#thm-optimality">optimality conditions</a> hold, the current flow is optimal.</li>
   <li><b>Choose a direction.</b> An arc at zero with $r_e&lt;0$ is a candidate for increase. An arc at a finite upper bound with $r_e&gt;0$ is a candidate for decrease. Add one such arc to the tree to create a unique cycle. Traverse the cycle following the candidate arc's arrow for an increase or against it for a decrease.</li>
-  <li><b>Choose a step length.</b> Increase the flow on every arc directed along the cycle by $\theta$, and decrease flow on every oppositely directed arc by $\theta$. Write $L_e$ for the limit imposed by arc $e$. It is $u_e-x_e$ for an increasing flow and $x_e$ for a decreasing flow. Compare the limits of all arcs on the cycle, including the candidate, and move by $\theta=\min_e L_e$. If there is no finite limit, the cost can decrease without bound in the improving direction.</li>
+  <li><b>Choose a step length.</b> Increase the flow on every arc directed along the cycle by $\theta$, and decrease flow on every oppositely directed arc by $\theta$. Write $L_e$ for the limit imposed by arc $e$. It is $u_e-x_e$ for an increasing flow and $x_e$ for a decreasing flow. Compare the limits of all arcs on the cycle, including the candidate, and move by $\theta=\min_e L_e$. Read $\min_e L_e$ as “the smallest $L_e$ over all arcs $e$ on the cycle.” If there is no finite limit, the cost can decrease without bound in the improving direction.</li>
   <li><b>Update the basis.</b> Choose an arc on the cycle attaining the minimum directional limit $L_e=\theta$. If it is a tree arc, remove it and add the candidate. Fix the leaving arc at zero if its flow had been decreasing, or at its finite upper bound if its flow had been increasing. The candidate arc's own opposite bound may impose the minimum, including in a tie. If the candidate is selected as the arc imposing the step limit, keep the tree and switch the candidate's bound position. Return to the first step with the updated state.</li>
 </ol>
 
 <p>We can use <a href="150-revised-simplex-and-degeneracy.html#phase-one">Phase I</a> to find an initial feasible flow. Introduce a temporary node and create artificial arcs carrying flow from supply nodes to that node and from it to demand nodes. Join each node of zero net supply to the temporary node by an arc in either direction with zero flow. This makes a star-shaped tree. If the net supplies sum to zero, the temporary node also balances at zero. Give the artificial arcs positive capacities large enough to accommodate this flow. Minimize an objective with temporary cost zero on every original arc and cost one on every artificial arc. If the minimum is zero, all artificial flows are zero and the original arcs carry a feasible flow. A positive minimum means the original problem is infeasible.</p>
 
-<p>Once we reach a minimum of zero, we can apply the idea of <a href="150-revised-simplex-and-degeneracy.html#remove-artificial">removing zero artificial variables</a> on the tree. Delete the temporary node and its artificial arcs. All the original nodes together with the original arcs of the tree form a forest, a graph without cycles. All other original arcs were already at bounds. Since the original graph is connected, we can complete the forest to a spanning tree by adding original arcs that join different components. The newly basic arcs keep their flow at their previous bounds. We have obtained a feasible tree of original arcs with all the original flow values preserved, and can proceed to minimize the original cost.</p>
+<p>Once we reach a minimum of zero, we can apply the idea of <a href="150-revised-simplex-and-degeneracy.html#remove-artificial">removing zero artificial variables</a> on the tree. Delete the temporary node and its artificial arcs. All the original nodes together with the original arcs of the tree form a forest, a graph with no positive-length circuit. All other original arcs were already at bounds. Since the original graph is connected, we can complete the forest to a spanning tree by adding original arcs that join different components. The newly basic arcs keep their flow at their previous bounds. We have obtained a feasible tree of original arcs with all the original flow values preserved, and can proceed to minimize the original cost.</p>
 
 <h3 id="degenerate-pivot">The tree can change even with a step of length zero</h3>
 
@@ -555,7 +659,7 @@ $$6\cdot4+4\cdot6-5\cdot3-5\cdot0=33.$$
 
 <details id="network-bland">
   <summary>How to apply Bland's rule in this setting</summary>
-  <p>To apply the <a href="150-revised-simplex-and-degeneracy.html#thm-bland">finite-termination theorem for Bland's rule</a>, express the problem with capacities in standard form. Let $F$ be the set of arcs with positive finite capacities. For each $e\in F$, add a variable $s_e=u_e-x_e$ for the unused capacity. An arc of infinite capacity has just its flow variable $x_e$. Let $\widehat A,\widehat b$ be the balance matrix and right-hand side with the root row removed.</p>
+  <p>To apply the <a href="150-revised-simplex-and-degeneracy.html#thm-bland">finite-termination theorem for Bland's rule</a>, express the problem with capacities in standard form. Let $F$ be the set of arcs with positive finite capacities. For each $e\in F$, add a variable $s_e=u_e-x_e$ for the unused capacity. An arc of infinite capacity has just its flow variable $x_e$. As before, $\widehat A$ omits the root row of the incidence matrix. Delete the root entry of $b$ to get $\widehat b$.</p>
   $$\begin{aligned}
   \widehat A x&amp;=\widehat b,\\
   x_e+s_e&amp;=u_e\quad(e\in F),\\
@@ -567,7 +671,7 @@ $$6\cdot4+4\cdot6-5\cdot3-5\cdot0=33.$$
     <li>Outside the tree at zero flow, $x_e$ is nonbasic, and $s_e$ is basic if there is a finite upper bound.</li>
     <li>Outside the tree at a finite upper bound, $s_e$ is nonbasic and $x_e$ is basic.</li>
   </ul>
-  <p>There is one basic flow variable $x_e$ for every tree arc, plus one additional basic variable for every finite-capacity arc. The number of basic variables is therefore $n-1+|F|$, the number of equation rows. To check that the selected basic columns form an invertible matrix, set all right-hand sides to zero and the nonbasic variables to zero. Outside the tree, either the capacity equation or the fixed zero value of $x_e$ forces every flow to be zero. In the tree, the selected tree columns of $\widehat A$ form an invertible square matrix, so the remaining flows are zero. The capacity equations then make the remaining $s_e$ zero. Thus these columns form a basis of the standard form.</p>
+  <p>There is one basic flow variable $x_e$ for every tree arc, plus one additional basic variable for every finite-capacity arc. The number of basic variables is therefore $n-1$ plus the number of arcs in $F$. This equals the number of equations. To check that the selected basic columns form an invertible matrix, set all right-hand sides to zero and the nonbasic variables to zero. Outside the tree, either the capacity equation or the fixed zero value of $x_e$ forces every flow to be zero. In the tree, the selected tree columns of $\widehat A$ form an invertible square matrix, so the remaining flows are zero. The capacity equations then make the remaining $s_e$ zero. Thus these columns form a basis of the standard form.</p>
   <p>Increasing one nonbasic variable in this standard form by $\theta$ and holding the other nonbasic variables at zero uniquely determines the changes in the basic variables, since the basis matrix is invertible. The cycle direction we found preserves the balance equations, and changing each $s_e$ by the negative of the change in $x_e$ preserves the capacity equations. Thus this is precisely the standard-form simplex direction.</p>
   <p>Assign permanent indices to all the $x_e$ and $s_e$ and use the following two choices for minimization.</p>
   <ol>
@@ -579,11 +683,25 @@ $$6\cdot4+4\cdot6-5\cdot3-5\cdot0=33.$$
 
 <h3 id="speed">How much computation is saved?</h3>
 
-<p>Let $n$ be the number of nodes and $m$ the number of arcs. Store the arcs incident with each node in lists and count arithmetic operations. A tree has just $n-1$ arcs. Traversing it once from its root calculates the potentials in $O(n)$ operations. Each arc's reduced cost needs only its own cost and two potentials, so scanning them all takes $O(m)$ operations. One traversal of the tree locates the path between the endpoints of the candidate arc, giving a unique cycle of length at most $n$. We can traverse it to update the flow and tree, and rebuild the tree's connection information if needed.</p>
+<p>Let $n$ be the number of nodes and $m$ the number of arcs. Store the arcs incident with each node in lists and count each arithmetic operation or comparison as one step. We use <a href="043-algorithms.html#symbols">big-O notation</a> to describe how the step count grows. For example, $O(n)$, read “big O of $n$,” means that for all sufficiently large $n$, the number of steps is at most a constant times $n$.</p>
 
-<p>Using the tree's adjacency information, we can therefore implement an iteration in $O(n+m)$ operations. The index comparisons in Bland's rule can be made during the scans of reduced costs and step limits. The same bound suffices to recalculate the outstanding net supplies from all nonbasic flows and solve for the basic flows from the leaves. Here the <a href="043-algorithms.html#symbols">big-O notation</a> describes how the number of operations grows with network size.</p>
+<p>A tree has just $n-1$ arcs. Traversing it once from its root calculates the potentials in $O(n)$ operations. Each arc's reduced cost needs only its own cost and two potentials, so scanning them all takes $O(m)$ operations. One traversal of the tree locates the path between the endpoints of the candidate arc, giving a unique cycle of length at most $n$. We can traverse it to update the flow and tree, and rebuild the tree's connection information if needed.</p>
+
+<p>Using the tree's adjacency information, we can therefore implement an iteration in $O(n+m)$ operations. The index comparisons in Bland's rule can be made during the scans of reduced costs and step limits. The same bound suffices to recalculate the outstanding net supplies from all nonbasic flows and solve for the basic flows from the leaves.</p>
 
 <p>Updating a dense tableau in the general simplex method with $n-1$ independent equations and $m$ variables usually takes a number of operations proportional to $nm$ per pivot. <a href="150-revised-simplex-and-degeneracy.html#update-basis">Revised simplex</a> can also exploit sparse structure and reuse information from previous computations. For example, a graph with 1,000 nodes and 5,000 arcs gives $n+m=6{,}000$ and $nm=5{,}000{,}000$, illustrating the scales of these two operation bounds. The actual total running time depends both on the work per pivot and on the number of pivots. Some network simplex pivot rules have no polynomial bound on their worst-case number of iterations.</p>
+
+<div class="box theorem" id="formula-network-simplex">
+  <p class="box-label">Formula · One iteration of the network simplex method</p>
+  <p>Start with a feasible tree in a network with $n$ nodes and $m$ arcs after removing zero-capacity arcs.</p>
+  <ul>
+    <li>$\pi_i-\pi_j=c_e$ on tree arcs and $r_e=c_e-\pi_i+\pi_j$ on nonbasic arcs $e:i\to j$.<br>Computing potentials takes $O(n)$ steps and computing all reduced costs takes $O(m)$ steps.</li>
+    <li>Choose a nonbasic arc with $x_e=0$ and $r_e&lt;0$, or $x_e=u_e$ and $r_e&gt;0$.<br>If there is no such arc, the current flow is optimal.</li>
+    <li>$L_e=u_e-x_e$ for an increase and $L_e=x_e$ for a decrease. Take $\theta=\min_e L_e$.<br>Use the smallest limit on the cycle. If every $L_e=\infty$, the cost can decrease without bound.</li>
+    <li>One iteration takes $O(n+m)$ steps.<br>In a dense simplex tableau, the number of entries updated per pivot is typically proportional to $nm$.</li>
+    <li>When $\theta=0$, cycling is possible.<br>In exact arithmetic, using Bland’s rule for both entering and leaving variables guarantees finite termination.</li>
+  </ul>
+</div>
 
 <h2 id="say">What we can now say</h2>
 
@@ -596,7 +714,7 @@ $$6\cdot4+4\cdot6-5\cdot3-5\cdot0=33.$$
 <h2 id="uses">Where this language is used</h2>
 
 <div class="box uses">
-  <p class="box-label">Fields of application</p>
+  <p class="box-label">Fields that use this language</p>
   <ul>
     <li><b>Logistics and distribution.</b> Given supplies at manufacturing locations, regional demands and shipping capacities, determine the amounts on the routes and the total cost together.</li>
     <li><b>Production and inventory planning.</b> Represent a warehouse with a node for today and another for tomorrow. An arc between the two represents storing goods, with capacity and cost corresponding to the storage limit and holding cost.</li>
@@ -626,7 +744,7 @@ $$6\cdot4+4\cdot6-5\cdot3-5\cdot0=33.$$
   <ul>
     <li>In a minimum-cost flow problem the node balances are $Ax=b$, arc bounds are $0\le x\le u$, and the cost is $c^Tx$.</li>
     <li>Each column of the incidence matrix has one $+1$ and one $-1$. Total unimodularity makes the determinant of a nonsingular basis, the denominator in Cramer's rule, equal to $\pm1$. If the net supplies and all finite capacities are integers, the problem is feasible, and the cost is bounded below, an integer optimal vertex exists.</li>
-    <li>In a connected network, a basis of the balance matrix is a spanning tree. Adding a nonbasic arc creates one cycle, and we can calculate a simplex pivot by additions and subtractions of flow.</li>
+    <li>In a connected network, a basis of $\widehat A$ corresponds to a spanning tree. Adding a nonbasic arc creates one cycle, and we can calculate a simplex pivot by additions and subtractions of flow.</li>
     <li>Node potentials on the tree give the reduced cost $r_e=c_e-\pi_i+\pi_j$. Checking its sign according to the bound of each nonbasic arc can certify minimum cost.</li>
   </ul>
 </div>
