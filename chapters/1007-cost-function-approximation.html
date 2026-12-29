@@ -3,20 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>cost function approximation · 수학이라는 언어</title>
+<title>cost function approximation: 앞날에 대비하게 고친 최적화 문제 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="reinforcement-learning">
 <meta name="book:order" content="5325">
-<meta name="book:summary" content="결정이 벡터여서 규칙으로 적을 수 없을 때, 확정된 자료로 푸는 최적화 문제를 고쳐 불확실성을 견디게 할 수 있나?">
+<meta name="book:summary" content="오늘의 가장 좋은 배정은 구할 수 있다. 앞날에도 좋은 배정을 하려면 이 문제의 어디를 고치나?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+/* 조작 그림에서 배정이 바뀌어도 막대가 움직이지 않게 하고, 좁은 화면에서 표가 넘치지 않게 한다 */
+#lines-readout > div { white-space: nowrap; }
+#lines-profit { display: inline-block; min-width: 1.3em; text-align: right; }
+#lines-theta-value { display: inline-block; min-width: 1.5em; text-align: left; }
+#table-profit th, #table-profit td, #table-lines th, #table-lines td, #table-check th, #table-check td, #table-both th, #table-both td { padding-inline: 6px; }
+#table-profit td, #table-tune td, #table-arrivals td, #table-both td, #table-check td, #table-reserve td:last-child { text-align: right; }
+</style>
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="결정이 벡터여서 규칙으로 적을 수 없을 때, 확정된 자료로 푸는 최적화 문제를 고쳐 불확실성을 견디게 할 수 있나?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="오늘의 가장 좋은 배정은 구할 수 있다. 앞날에도 좋은 배정을 하려면 이 문제의 어디를 고치나?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/1007-cost-function-approximation.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="cost function approximation">
-<meta property="og:description" content="결정이 벡터여서 규칙으로 적을 수 없을 때, 확정된 자료로 푸는 최적화 문제를 고쳐 불확실성을 견디게 할 수 있나?">
+<meta property="og:title" content="cost function approximation: 앞날에 대비하게 고친 최적화 문제">
+<meta property="og:description" content="오늘의 가장 좋은 배정은 구할 수 있다. 앞날에도 좋은 배정을 하려면 이 문제의 어디를 고치나?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/1007-cost-function-approximation.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +41,634 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>cost function approximation</h1>
-  <p class="lead">결정이 벡터여서 규칙으로 적을 수 없을 때, 확정된 자료로 푸는 최적화 문제를 고쳐 불확실성을 견디게 할 수 있나?</p>
+  <h1>cost function approximation: 앞날에 대비하게 고친 최적화 문제</h1>
+  <p class="lead">오늘의 가장 좋은 배정은 구할 수 있다. 앞날에도 좋은 배정을 하려면 이 문제의 어디를 고치나?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">날마다 가장 좋은 배정을 했는데</h2>
+
+<p>화물 회사에 기사가 두 명 있다. 아침마다 기다리는 짐을 보고, 누가 어느 짐을 나를지 정한다. 회사는 날마다 그날의 이익이 가장 큰 배정을 했다. 나흘 뒤에 돌아보니 짐 하나는 놓쳤고, 마지막 날에는 두 기사가 모두 쉬었다.</p>
+
+<figure id="fig-opening">
+  <svg class="plot" viewBox="0 0 340 262" width="422" height="325" role="img" aria-labelledby="fig-opening-title">
+  <title id="fig-opening-title">나흘 동안 짐마다 언제 누가 실었는지 나타낸 그림. 첫날과 둘째 날에 A는 마을 1, B는 마을 3의 짐을 실어 36씩 받는다. 셋째 날에는 A가 마을 2, B가 마을 3으로 가서 34를 받는다. 첫날 온 마을 4의 짐은 이틀을 기다리고 셋째 아침에도 실리지 못해 그날 저녁에 떠난다. 넷째 날에는 실을 짐이 없어 0이다. 합은 106이다.</title>
+  <text x="92" y="16" class="label muted" text-anchor="middle" style="font-size:13px">첫날</text>
+  <text x="162" y="16" class="label muted" text-anchor="middle" style="font-size:13px">둘째 날</text>
+  <text x="232" y="16" class="label muted" text-anchor="middle" style="font-size:13px">셋째 날</text>
+  <text x="302" y="16" class="label muted" text-anchor="middle" style="font-size:13px">넷째 날</text>
+  <text x="4" y="54" class="label " text-anchor="start" style="font-size:13.5px">마을 1</text>
+  <rect x="60" y="30" width="64" height="40" rx="5" class="line curve" style="stroke-width:1.6"/>
+  <text x="92" y="47" class="label " text-anchor="middle" style="font-size:13.5px">A가 18</text>
+  <text x="92" y="63" class="label muted" text-anchor="middle" style="font-size:12px">새 짐</text>
+  <rect x="130" y="30" width="64" height="40" rx="5" class="line curve" style="stroke-width:1.6"/>
+  <text x="162" y="47" class="label " text-anchor="middle" style="font-size:13.5px">A가 18</text>
+  <text x="162" y="63" class="label muted" text-anchor="middle" style="font-size:12px">새 짐</text>
+  <rect x="200" y="30" width="64" height="40" rx="5" class="line muted" style="stroke-opacity:.25;stroke-width:1"/>
+  <rect x="270" y="30" width="64" height="40" rx="5" class="line muted" style="stroke-opacity:.25;stroke-width:1"/>
+  <text x="4" y="100" class="label " text-anchor="start" style="font-size:13.5px">마을 2</text>
+  <rect x="60" y="76" width="64" height="40" rx="5" class="line muted" style="stroke-opacity:.25;stroke-width:1"/>
+  <rect x="130" y="76" width="64" height="40" rx="5" class="line muted" style="stroke-opacity:.25;stroke-width:1"/>
+  <rect x="200" y="76" width="64" height="40" rx="5" class="line curve" style="stroke-width:1.6"/>
+  <text x="232" y="93" class="label " text-anchor="middle" style="font-size:13.5px">A가 16</text>
+  <text x="232" y="109" class="label muted" text-anchor="middle" style="font-size:12px">새 짐</text>
+  <rect x="270" y="76" width="64" height="40" rx="5" class="line muted" style="stroke-opacity:.25;stroke-width:1"/>
+  <text x="4" y="146" class="label " text-anchor="start" style="font-size:13.5px">마을 3</text>
+  <rect x="60" y="122" width="64" height="40" rx="5" class="line curve" style="stroke-width:1.6"/>
+  <text x="92" y="139" class="label " text-anchor="middle" style="font-size:13.5px">B가 18</text>
+  <text x="92" y="155" class="label muted" text-anchor="middle" style="font-size:12px">새 짐</text>
+  <rect x="130" y="122" width="64" height="40" rx="5" class="line curve" style="stroke-width:1.6"/>
+  <text x="162" y="139" class="label " text-anchor="middle" style="font-size:13.5px">B가 18</text>
+  <text x="162" y="155" class="label muted" text-anchor="middle" style="font-size:12px">새 짐</text>
+  <rect x="200" y="122" width="64" height="40" rx="5" class="line curve" style="stroke-width:1.6"/>
+  <text x="232" y="139" class="label " text-anchor="middle" style="font-size:13.5px">B가 18</text>
+  <text x="232" y="155" class="label muted" text-anchor="middle" style="font-size:12px">새 짐</text>
+  <rect x="270" y="122" width="64" height="40" rx="5" class="line muted" style="stroke-opacity:.25;stroke-width:1"/>
+  <text x="4" y="192" class="label " text-anchor="start" style="font-size:13.5px">마을 4</text>
+  <rect x="60" y="168" width="64" height="40" rx="5" class="line muted dashed"/>
+  <text x="92" y="185" class="label muted" text-anchor="middle" style="font-size:13px">남는다</text>
+  <text x="92" y="201" class="label muted" text-anchor="middle" style="font-size:12px">새 짐</text>
+  <rect x="130" y="168" width="64" height="40" rx="5" class="line muted dashed"/>
+  <text x="162" y="185" class="label muted" text-anchor="middle" style="font-size:13px">남는다</text>
+  <text x="162" y="201" class="label muted" text-anchor="middle" style="font-size:12px">하루 기다림</text>
+  <rect x="200" y="168" width="64" height="40" rx="5" class="area fill-warm"/>
+  <text x="232" y="185" class="label warm" text-anchor="middle" style="font-size:13px">떠난다</text>
+  <text x="232" y="201" class="label warm" text-anchor="middle" style="font-size:12px">이틀 기다림</text>
+  <rect x="270" y="168" width="64" height="40" rx="5" class="line muted" style="stroke-opacity:.25;stroke-width:1"/>
+  <line x1="4" y1="213" x2="336" y2="213" class="line muted" style="stroke-width:1"/>
+  <text x="4" y="230" class="label " text-anchor="start" style="font-size:13px">그날 합</text>
+  <text x="92" y="230" class="label " text-anchor="middle" style="font-size:14px">36</text>
+  <text x="162" y="230" class="label " text-anchor="middle" style="font-size:14px">36</text>
+  <text x="232" y="230" class="label " text-anchor="middle" style="font-size:14px">34</text>
+  <text x="302" y="230" class="label " text-anchor="middle" style="font-size:14px">0</text>
+  <text x="336" y="254" class="label " text-anchor="end" style="font-size:15px">나흘의 합 106</text>
+  </svg>
+  <figcaption><b>마을 4의 짐은 셋째 아침에도 싣지 못해 떠났다.</b> 실선으로 두른 칸은 그날 실은 짐이다. ‘A가 18’은 기사 A가 싣고 18을 받았다는 뜻이다. 돈의 단위는 만 원이고 앞으로는 생략한다.</figcaption>
+</figure>
+
+<p>세 아침의 배정은 모두 그날 할 수 있는 것 가운데 이익이 가장 컸다. 그래도 나흘의 합은 더 클 수 있었다. 마을 4의 짐을 셋째 날에 싣고 다른 짐을 넷째 날로 미루었다면 어땠을까?</p>
+
+<p class="question">오늘의 가장 좋은 배정은 구할 수 있다. 앞날에도 좋은 배정을 하려면 이 문제의 어디를 고치나?</p>
+
+<h3 id="rules">짐과 기사</h3>
+
+<p>길 하나에 마을 넷과 차고 둘이 있다. 기사는 자기 차고에서 빈 차로 짐이 있는 마을까지 간다. 저녁에는 차고로 돌아온다.</p>
+
+<figure id="fig-road">
+  <svg class="plot" viewBox="0 0 340 164" width="422" height="203" role="img" aria-labelledby="fig-road-title">
+  <title id="fig-road-title">길 하나에 마을 1, A의 차고, 마을 2, 마을 3, B의 차고, 마을 4가 차례로 있다. A의 차고에서 마을 4까지는 550 km, B의 차고에서 마을 4까지는 250 km다.</title>
+  <line x1="14" y1="70" x2="332.23999999999995" y2="70" class="line muted" style="stroke-width:2"/>
+  <rect x="47.8" y="22" width="26" height="24" rx="4" class="line curve" style="stroke-width:1.8"/>
+  <text x="60.8" y="39" class="label " text-anchor="middle" style="font-size:15px">A</text>
+  <line x1="60.8" y1="46" x2="60.8" y2="70" class="line muted" style="stroke-width:1.2"/>
+  <rect x="188.2" y="22" width="26" height="24" rx="4" class="line curve" style="stroke-width:1.8"/>
+  <text x="201.2" y="39" class="label " text-anchor="middle" style="font-size:15px">B</text>
+  <line x1="201.2" y1="46" x2="201.2" y2="70" class="line muted" style="stroke-width:1.2"/>
+  <circle cx="37.4" cy="70" r="6" class="dot curve"/>
+  <text x="37.4" y="96" class="label " text-anchor="middle" style="font-size:13px">마을 1</text>
+  <circle cx="107.6" cy="70" r="6" class="dot curve"/>
+  <text x="107.6" y="96" class="label " text-anchor="middle" style="font-size:13px">마을 2</text>
+  <circle cx="177.79999999999998" cy="70" r="6" class="dot curve"/>
+  <text x="177.79999999999998" y="96" class="label " text-anchor="middle" style="font-size:13px">마을 3</text>
+  <circle cx="318.2" cy="70" r="6" class="dot curve"/>
+  <text x="318.2" y="96" class="label " text-anchor="middle" style="font-size:13px">마을 4</text>
+  <line x1="60.8" y1="112" x2="318.2" y2="112" class="line muted" style="stroke-width:1.2"/>
+  <line x1="60.8" y1="108" x2="60.8" y2="116" class="line muted" style="stroke-width:1.2"/>
+  <line x1="318.2" y1="108" x2="318.2" y2="116" class="line muted" style="stroke-width:1.2"/>
+  <text x="189.5" y="128" class="label muted" text-anchor="middle" style="font-size:12.5px">A에서 마을 4까지 550 km</text>
+  <line x1="201.2" y1="142" x2="318.2" y2="142" class="line muted" style="stroke-width:1.2"/>
+  <line x1="201.2" y1="138" x2="201.2" y2="146" class="line muted" style="stroke-width:1.2"/>
+  <line x1="318.2" y1="138" x2="318.2" y2="146" class="line muted" style="stroke-width:1.2"/>
+  <text x="259.7" y="158" class="label muted" text-anchor="middle" style="font-size:12.5px">B에서 250 km</text>
+  </svg>
+  <figcaption><b>마을 4는 두 차고에서 모두 멀다.</b> 네모는 기사 A와 B의 차고다.</figcaption>
+</figure>
+
+<p>짐 하나의 요금은 20이고, 빈 차로 50 km를 갈 때마다 2가 든다. B가 마을 4에 가면 ${20-5\cdot2=10}$을 번다. A가 가면 ${20-11\cdot2=-2}$여서 오히려 잃는다.</p>
+
+<div class="table-wrap" id="table-profit">
+<table>
+  <caption>짐 하나를 실을 때의 이익</caption>
+  <thead><tr><th scope="col"></th><th scope="col">마을 1</th><th scope="col">마을 2</th><th scope="col">마을 3</th><th scope="col">마을 4</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">A</th><td>18</td><td>16</td><td>10</td><td>−2</td></tr>
+    <tr><th scope="row">B</th><td>6</td><td>12</td><td>18</td><td>10</td></tr>
+  </tbody>
+</table>
+</div>
+
+<ul>
+  <li>아침마다 마을마다 확률 $\frac12$로 새 짐이 하나 온다. 마을끼리도, 날끼리도 서로 독립이다.</li>
+  <li>기사 한 명은 하루에 짐 하나를 나르거나 쉰다.</li>
+  <li>짐은 아침을 세 번 맞는다. 셋째 아침에도 싣지 않으면 그날 저녁에 다른 회사로 간다.</li>
+</ul>
+
+<p>온 날 아침에는 기다린 날이 0이고, 다음 아침에는 1, 그다음 아침에는 2다. 요금, 거리, 확률은 모두 이 장에서 예로 정한 수다.</p>
+
+<h2 id="today">오늘의 배정을 식으로 적는다</h2>
+
+<p>하루의 배정은 <a href="162-assignment-and-hungarian-method.html#def-assignment">assignment problem</a>과 거의 같다. 기사 $i$가 짐 $j$를 맡으면 ${x_{ij}=1}$, 맡지 않으면 ${x_{ij}=0}$으로 둔다. 거기서는 $c_{ij}$가 비용이어서 합을 가장 작게 했다. 여기서 $c_{ij}$는 <b>이익</b>이므로 합을 가장 크게 한다.</p>
+
+$$\begin{aligned}
+\text{maximize}\quad &amp;\sum_i\sum_j c_{ij}x_{ij}\\
+\text{subject to}\quad &amp;\sum_j x_{ij}\le1\quad(\text{모든 기사 } i),\\
+&amp;\sum_i x_{ij}\le1\quad(\text{모든 짐 } j),\\
+&amp;x_{ij}\in\{0,1\}
+\end{aligned}$$
+
+<p>첫 조건은 기사마다 짐을 하나까지 맡는다는 뜻이고, 둘째 조건은 짐마다 기사가 한 명까지 간다는 뜻이다. 쉬는 기사와 남는 짐이 있어도 되므로 ‘1이다’ 대신 ‘1 이하다’로 적었다. 이렇게 바꾸어도 같은 방법으로 푼다.</p>
+
+<details id="to-assignment"><summary>assignment problem으로 바꾸는 방법</summary>
+  <p>기사가 2명, 짐이 $n$개라고 하자. ‘쉰다’를 나타내는 짐 2개와 ‘싣지 않는다’를 나타내는 기사 $n$명을 더하고, 더한 칸의 이익은 모두 0으로 둔다. 그러면 기사와 짐이 모두 ${n+2}$가 되어 하나씩 짝지을 수 있다. 이익에 $-1$을 곱한 것을 비용으로 보면 합이 가장 작은 배정을 찾는 문제가 된다.</p>
+</details>
+
+<p>이 문제는 <a href="162-assignment-and-hungarian-method.html#integrality">linear program으로 풀어도 0과 1로 된 최적해</a>가 있다. 기사와 짐이 수백, 수천이어도 solver로 풀 수 있다. 하루의 배정을 구하는 일은 어렵지 않다.</p>
+
+<p>그런데 이 식에는 오늘의 이익만 있다. 마을 4의 짐이 오늘 저녁에 떠난다는 것도, 마을 3의 짐은 내일 실어도 된다는 것도 들어 있지 않다.</p>
+
+<div class="box definition" id="def-myopic">
+  <p class="box-label">정의 · myopic policy</p>
+  <p>지금 받는 돈만 비교해 결정하고, 그 결정이 앞날에 주는 영향은 계산하지 않는 policy를 <b>myopic policy</b>라고 한다.</p>
+</div>
+
+<p>myopic은 ‘가까운 것만 보는’이라는 뜻이다. 처음 나흘의 배정은 myopic policy로 정한 것이다. <a href="1005-policy-classes.html#search">battery에서 지금 받는 돈만 비교하면</a> 전기를 한 번도 사지 않았다. 여기서는 짐을 나르기는 하지만, 오늘 저녁에 떠날 짐과 더 기다릴 수 있는 짐을 구별하지 않는다.</p>
+
+<h2 id="bonus">기다린 짐에 덤을 준다</h2>
+
+<p>오래 기다린 짐이 더 좋아 보이게 표의 수를 고치자. 배정을 정할 때만 기다린 날 하루마다 덤 $\theta$를 더한다. $\theta$가 5이면 이틀 기다린 짐에는 10을 더한다. 셋째 날 아침의 표는 이렇게 바뀐다.</p>
+
+<figure id="fig-table-bonus">
+  <svg class="plot" viewBox="0 0 340 162" width="422" height="201" role="img" aria-labelledby="fig-table-bonus-title">
+  <title id="fig-table-bonus-title">셋째 날의 두 표. 오늘의 이익만 적은 표에서는 A가 마을 2, B가 마을 3으로 가는 배정이 34로 가장 크다. 마을 4의 열에 10을 더한 표에서는 A가 마을 2, B가 마을 4로 가는 배정이 36으로 가장 크다.</title>
+  <text x="80" y="16" class="label " text-anchor="middle" style="font-size:13.5px">오늘의 이익</text>
+  <text x="42" y="38" class="label muted" text-anchor="middle" style="font-size:12px">마을 2</text>
+  <text x="84" y="38" class="label muted" text-anchor="middle" style="font-size:12px">마을 3</text>
+  <text x="133" y="38" class="label muted" text-anchor="middle" style="font-size:12px">마을 4</text>
+  <text x="42" y="53" class="label muted" text-anchor="middle" style="font-size:12px">새 짐</text>
+  <text x="84" y="53" class="label muted" text-anchor="middle" style="font-size:12px">새 짐</text>
+  <text x="133" y="53" class="label muted" text-anchor="middle" style="font-size:12px">이틀 기다림</text>
+  <text x="8" y="82" class="label " text-anchor="middle" style="font-size:14.5px">A</text>
+  <rect x="24" y="63" width="36" height="28" rx="5" class="line curve" style="stroke-width:2.2"/>
+  <text x="42" y="82" class="label " text-anchor="middle" style="font-size:14.5px">16</text>
+  <text x="84" y="82" class="label " text-anchor="middle" style="font-size:14.5px">10</text>
+  <text x="133" y="82" class="label " text-anchor="middle" style="font-size:14.5px">−2</text>
+  <text x="8" y="116" class="label " text-anchor="middle" style="font-size:14.5px">B</text>
+  <text x="42" y="116" class="label " text-anchor="middle" style="font-size:14.5px">12</text>
+  <rect x="66" y="97" width="36" height="28" rx="5" class="line curve" style="stroke-width:2.2"/>
+  <text x="84" y="116" class="label " text-anchor="middle" style="font-size:14.5px">18</text>
+  <text x="133" y="116" class="label " text-anchor="middle" style="font-size:14.5px">10</text>
+  <text x="258" y="16" class="label " text-anchor="middle" style="font-size:13.5px">덤 5를 준 표</text>
+  <text x="220" y="38" class="label muted" text-anchor="middle" style="font-size:12px">마을 2</text>
+  <text x="262" y="38" class="label muted" text-anchor="middle" style="font-size:12px">마을 3</text>
+  <text x="311" y="38" class="label muted" text-anchor="middle" style="font-size:12px">마을 4</text>
+  <text x="220" y="53" class="label muted" text-anchor="middle" style="font-size:12px">새 짐</text>
+  <text x="262" y="53" class="label muted" text-anchor="middle" style="font-size:12px">새 짐</text>
+  <text x="311" y="53" class="label muted" text-anchor="middle" style="font-size:12px">이틀 기다림</text>
+  <text x="186" y="82" class="label " text-anchor="middle" style="font-size:14.5px">A</text>
+  <rect x="202" y="63" width="36" height="28" rx="5" class="line curve" style="stroke-width:2.2"/>
+  <text x="220" y="82" class="label " text-anchor="middle" style="font-size:14.5px">16</text>
+  <text x="262" y="82" class="label " text-anchor="middle" style="font-size:14.5px">10</text>
+  <rect x="292" y="62" width="38" height="30" class="area fill-accent" style="stroke:none"/>
+  <text x="311" y="82" class="label accent" text-anchor="middle" style="font-size:14.5px">8</text>
+  <text x="186" y="116" class="label " text-anchor="middle" style="font-size:14.5px">B</text>
+  <text x="220" y="116" class="label " text-anchor="middle" style="font-size:14.5px">12</text>
+  <text x="262" y="116" class="label " text-anchor="middle" style="font-size:14.5px">18</text>
+  <rect x="292" y="96" width="38" height="30" class="area fill-accent" style="stroke:none"/>
+  <rect x="293" y="97" width="36" height="28" rx="5" class="line curve" style="stroke-width:2.2"/>
+  <text x="311" y="116" class="label accent" text-anchor="middle" style="font-size:14.5px">20</text>
+  <text x="84" y="152" class="label " text-anchor="middle" style="font-size:14px">16 + 18 = 34</text>
+  <text x="262" y="152" class="label " text-anchor="middle" style="font-size:14px">16 + 20 = 36</text>
+  </svg>
+  <figcaption><b>마을 4의 열에 10을 더하면 가장 좋은 배정이 바뀐다.</b> 테두리를 두른 칸이 그 표에서 합이 가장 큰 배정이다. 초록색은 덤을 더한 수다.</figcaption>
+</figure>
+
+<p>고친 표에서는 B가 마을 4로 간다. 표의 수만 바뀌었으므로 푸는 방법은 그대로다. 덤은 배정을 정할 때만 쓰는 수다. 실제로 받는 돈은 36이 아니라 ${16+10=26}$이다. 이 배정으로 나흘을 다시 보내면 다음과 같다.</p>
+
+<figure id="fig-with-bonus">
+  <svg class="plot" viewBox="0 0 340 262" width="422" height="325" role="img" aria-labelledby="fig-with-bonus-title">
+  <title id="fig-with-bonus-title">덤 5를 주었을 때의 나흘. 첫날과 둘째 날은 같다. 셋째 날에는 B가 마을 4로 가서 26을 받고 마을 3의 짐은 기다린다. 넷째 날에 B가 마을 3의 짐을 실어 18을 받는다. 합은 116이다.</title>
+  <text x="92" y="16" class="label muted" text-anchor="middle" style="font-size:13px">첫날</text>
+  <text x="162" y="16" class="label muted" text-anchor="middle" style="font-size:13px">둘째 날</text>
+  <text x="232" y="16" class="label muted" text-anchor="middle" style="font-size:13px">셋째 날</text>
+  <text x="302" y="16" class="label muted" text-anchor="middle" style="font-size:13px">넷째 날</text>
+  <text x="4" y="54" class="label " text-anchor="start" style="font-size:13.5px">마을 1</text>
+  <rect x="60" y="30" width="64" height="40" rx="5" class="line curve" style="stroke-width:1.6"/>
+  <text x="92" y="47" class="label " text-anchor="middle" style="font-size:13.5px">A가 18</text>
+  <text x="92" y="63" class="label muted" text-anchor="middle" style="font-size:12px">새 짐</text>
+  <rect x="130" y="30" width="64" height="40" rx="5" class="line curve" style="stroke-width:1.6"/>
+  <text x="162" y="47" class="label " text-anchor="middle" style="font-size:13.5px">A가 18</text>
+  <text x="162" y="63" class="label muted" text-anchor="middle" style="font-size:12px">새 짐</text>
+  <rect x="200" y="30" width="64" height="40" rx="5" class="line muted" style="stroke-opacity:.25;stroke-width:1"/>
+  <rect x="270" y="30" width="64" height="40" rx="5" class="line muted" style="stroke-opacity:.25;stroke-width:1"/>
+  <text x="4" y="100" class="label " text-anchor="start" style="font-size:13.5px">마을 2</text>
+  <rect x="60" y="76" width="64" height="40" rx="5" class="line muted" style="stroke-opacity:.25;stroke-width:1"/>
+  <rect x="130" y="76" width="64" height="40" rx="5" class="line muted" style="stroke-opacity:.25;stroke-width:1"/>
+  <rect x="200" y="76" width="64" height="40" rx="5" class="line curve" style="stroke-width:1.6"/>
+  <text x="232" y="93" class="label " text-anchor="middle" style="font-size:13.5px">A가 16</text>
+  <text x="232" y="109" class="label muted" text-anchor="middle" style="font-size:12px">새 짐</text>
+  <rect x="270" y="76" width="64" height="40" rx="5" class="line muted" style="stroke-opacity:.25;stroke-width:1"/>
+  <text x="4" y="146" class="label " text-anchor="start" style="font-size:13.5px">마을 3</text>
+  <rect x="60" y="122" width="64" height="40" rx="5" class="line curve" style="stroke-width:1.6"/>
+  <text x="92" y="139" class="label " text-anchor="middle" style="font-size:13.5px">B가 18</text>
+  <text x="92" y="155" class="label muted" text-anchor="middle" style="font-size:12px">새 짐</text>
+  <rect x="130" y="122" width="64" height="40" rx="5" class="line curve" style="stroke-width:1.6"/>
+  <text x="162" y="139" class="label " text-anchor="middle" style="font-size:13.5px">B가 18</text>
+  <text x="162" y="155" class="label muted" text-anchor="middle" style="font-size:12px">새 짐</text>
+  <rect x="200" y="122" width="64" height="40" rx="5" class="line muted dashed"/>
+  <text x="232" y="139" class="label muted" text-anchor="middle" style="font-size:13px">남는다</text>
+  <text x="232" y="155" class="label muted" text-anchor="middle" style="font-size:12px">새 짐</text>
+  <rect x="270" y="122" width="64" height="40" rx="5" class="line accent" style="stroke-width:2.4"/>
+  <text x="302" y="139" class="label " text-anchor="middle" style="font-size:13.5px">B가 18</text>
+  <text x="302" y="155" class="label muted" text-anchor="middle" style="font-size:12px">하루 기다림</text>
+  <text x="4" y="192" class="label " text-anchor="start" style="font-size:13.5px">마을 4</text>
+  <rect x="60" y="168" width="64" height="40" rx="5" class="line muted dashed"/>
+  <text x="92" y="185" class="label muted" text-anchor="middle" style="font-size:13px">남는다</text>
+  <text x="92" y="201" class="label muted" text-anchor="middle" style="font-size:12px">새 짐</text>
+  <rect x="130" y="168" width="64" height="40" rx="5" class="line muted dashed"/>
+  <text x="162" y="185" class="label muted" text-anchor="middle" style="font-size:13px">남는다</text>
+  <text x="162" y="201" class="label muted" text-anchor="middle" style="font-size:12px">하루 기다림</text>
+  <rect x="200" y="168" width="64" height="40" rx="5" class="line accent" style="stroke-width:2.4"/>
+  <text x="232" y="185" class="label " text-anchor="middle" style="font-size:13.5px">B가 10</text>
+  <text x="232" y="201" class="label muted" text-anchor="middle" style="font-size:12px">이틀 기다림</text>
+  <rect x="270" y="168" width="64" height="40" rx="5" class="line muted" style="stroke-opacity:.25;stroke-width:1"/>
+  <line x1="4" y1="213" x2="336" y2="213" class="line muted" style="stroke-width:1"/>
+  <text x="4" y="230" class="label " text-anchor="start" style="font-size:13px">그날 합</text>
+  <text x="92" y="230" class="label " text-anchor="middle" style="font-size:14px">36</text>
+  <text x="162" y="230" class="label " text-anchor="middle" style="font-size:14px">36</text>
+  <text x="232" y="230" class="label " text-anchor="middle" style="font-size:14px">26</text>
+  <text x="302" y="230" class="label " text-anchor="middle" style="font-size:14px">18</text>
+  <text x="336" y="254" class="label " text-anchor="end" style="font-size:15px">나흘의 합 116</text>
+  </svg>
+  <figcaption><b>덤 5를 주면 나흘의 합이 106에서 116으로 는다.</b> 초록색으로 두른 두 칸이 앞의 그림과 달라진 배정이다. 합에는 덤을 넣지 않았다.</figcaption>
+</figure>
+
+<p>셋째 날에는 34 대신 26을 받아 8을 덜 받는다. 대신 마을 3의 짐이 남는다. 이 짐은 새로 온 것이어서 하루 미루어도 떠나지 않는다. 넷째 날에 쉬었을 B가 이 짐을 실어 18을 받는다. 그래서 ${-8+18=10}$을 더 받는다.</p>
+
+<p>둘째 날에는 왜 마을 4의 짐을 싣지 않았을까? 하루만 기다렸으므로 덤이 5뿐이다. A가 마을 1, B가 마을 4로 가면 ${18+10+5=33}$이어서 36보다 작다.</p>
+
+<div class="box theorem" id="formula-bonus">
+  <p class="box-label">공식 · 기다린 짐에 덤을 주는 배정</p>
+  <p>기사마다 짐 하나까지, 짐마다 기사 한 명까지라는 조건은 그대로 두고 다음 합을 가장 크게 한다.</p>
+  $$\sum_i\sum_j\bigl(c_{ij}+\theta\times(\text{짐 } j\text{가 기다린 날})\bigr)x_{ij}$$
+  <p>짝마다 오늘의 이익에, 덤과 기다린 날을 곱한 것을 더한다. 맡긴 짝의 것만 모두 더해 비교한다. ${\theta=0}$이면 myopic policy다.</p>
+</div>
+
+<p>이렇게 조정할 수를 넣어 고친 최적화 문제를 푸는 policy를 <a href="1005-policy-classes.html#cfa">cost function approximation(CFA)</a>이라고 했다. 여기서는 objective를 고쳤다. 남은 일은 $\theta$를 정하는 것이다.</p>
+
+<h2 id="size">덤이 커지면 배정은 어떻게 바뀌나</h2>
+
+<p>다른 아침을 보자. 마을 2와 마을 3에 새 짐이 하나씩 있다. 마을 4에는 짐이 둘 있는데, 하나는 이틀, 하나는 하루 기다렸다. 막대를 움직이기 전에 짐작해 보자. 덤을 0부터 조금씩 키우면 받는 돈도 조금씩 바뀔까?</p>
+
+<figure class="interactive" id="fig-lines">
+  <div class="plot-host" id="lines-plot"></div>
+  <div class="readout" id="lines-readout" aria-live="polite"><div>A → <b id="lines-a"></b>, B → <b id="lines-b"></b></div><div>오늘의 이익 <b id="lines-profit"></b></div></div>
+  <div class="controls">
+    <div class="control"><label for="lines-theta">덤 $\theta$ <b id="lines-theta-value"></b></label><input type="range" id="lines-theta" min="0" max="24" step="1" value="0"></div>
+  </div>
+  <figcaption><b>덤을 조금씩 키워도 배정은 두 번만 바뀐다.</b> 직선 하나가 배정 하나다. 높이는 덤까지 더한 합이고, 가장 높은 직선의 배정을 한다. 높이가 같으면 기다린 날의 합이 큰 배정을 한다. 다른 배정의 직선은 가장 높아지는 때가 없어 그리지 않았다.</figcaption>
+</figure>
+
+<p>덤이 4가 될 때와 18이 될 때만 배정이 바뀌고, 그 사이에서는 그대로다. 덤을 1 키우면 직선마다 맡은 짐들이 기다린 날의 합만큼 높아진다. 기다린 날의 합이 큰 직선일수록 빨리 높아진다. 그 직선이 가장 높던 직선을 따라잡으면 배정이 바뀐다.</p>
+
+<div class="table-wrap" id="table-lines">
+<table>
+  <caption>가장 높은 직선이 되는 세 배정. 처음 두 수는 A와 B가 가는 마을이다.</caption>
+  <thead><tr><th scope="col">A, B</th><th scope="col">오늘의<br>이익</th><th scope="col">기다린<br>날의 합</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">2, 3</th><td>34</td><td>0</td></tr>
+    <tr><th scope="row">2, 4</th><td>26</td><td>2</td></tr>
+    <tr><th scope="row">4, 4</th><td>8</td><td>3</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>배정은 두 직선의 높이가 같아지는 덤에서 바뀐다. ${34=26+2\theta}$이면 ${\theta=4}$이고, ${26+2\theta=8+3\theta}$이면 ${\theta=18}$이다.</p>
+
+<p>덤이 18 이상이면 A까지 마을 4로 간다. 2를 잃으면서 550 km를 빈 차로 가는 것이다. 두 짐을 모두 싣기는 하지만 오늘의 이익은 26에서 8로 줄어든다. <b>덤이 너무 작으면 기다리던 짐을 놓치고, 너무 크면 이익이 작은 짐을 실으러 간다.</b></p>
+
+<h2 id="tune">덤을 시험하며 정한다</h2>
+
+<p>처음 나흘에는 덤 5가 더 나았다. 그러나 넷째 날에 마을 1과 3에서 새 짐이 왔다면 결과가 뒤집힌다. 덤이 없으면 나흘의 합이 142이고, 덤 5이면 짐 하나를 남긴 채 134다. 덤 때문에 미룬 짐은 한가한 날이 와야 이득이 된다. 나흘만 보고 덤을 정할 수는 없다.</p>
+
+<p>그래서 <a href="1006-policy-function-approximation.html#key-answer">policy function approximation</a> 장의 방법을 쓴다. $\theta$를 바꾸며 실행하고, 받은 합의 평균 $F(\theta)$를 비교한다. 여기서는 30일을 한 달로 보고 한 달에 받은 합을 평균한다. 달은 기다리는 짐 없이 시작하고, 한 달이 끝날 때 남은 짐에서는 돈을 받지 않는다. 후보 여섯을 모두 같은 1,000달에서 실행했다.</p>
+
+<div class="table-wrap" id="table-tune">
+<table>
+  <caption>한 달에 받는 합의 평균</caption>
+  <thead><tr><th scope="col">덤 $\theta$</th><th scope="col">1,000달에서 구한 평균</th><th scope="col">정확한 평균</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">0</th><td>821.3</td><td>823.7</td></tr>
+    <tr><th scope="row">2</th><td>839.2</td><td>841.4</td></tr>
+    <tr><th scope="row">5</th><td><b>844.6</b></td><td><b>847.2</b></td></tr>
+    <tr><th scope="row">8</th><td>840.0</td><td>842.5</td></tr>
+    <tr><th scope="row">12</th><td>839.7</td><td>842.3</td></tr>
+    <tr><th scope="row">20</th><td>830.5</td><td>833.0</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>1,000달의 1등은 덤 5다. 정하는 데 쓰지 않은 <a href="1006-policy-function-approximation.html#fresh">새 1,000달에서 다시 구하면</a> 덤 5의 평균은 ${845.7\pm3.9}$다. 같은 달에서 비교하면 덤이 없을 때보다 ${24.4\pm1.1}$ 더 받는다. ±로 적은 범위는 95% 신뢰구간이다.</p>
+
+<p>이 회사는 작아서 달을 만들지 않고도 정확한 평균을 확률로 계산할 수 있다. 표의 오른쪽 열이 그 값이다. 여기서도 덤 5가 1등이고, 덤이 없을 때보다 23.5, 비율로는 2.9% 더 받는다.</p>
+
+<figure id="fig-average">
+  <div class="plot-host" id="average-plot"></div>
+  <figcaption><b>덤 5에서 평균이 가장 크다.</b> 점은 후보 여섯의 정확한 평균이다. 점선은 모든 policy 가운데 가장 큰 평균 862.4다. 세로축은 815부터 그렸다.</figcaption>
+</figure>
+
+<p>왜 중간에서 가장 클까? 덤이 커질 때 서로 반대되는 두 일이 일어나기 때문이다.</p>
+
+<figure id="fig-tradeoff">
+  <div class="small-multiples two">
+    <div class="plot-host" id="lost-plot"></div>
+    <div class="plot-host" id="per-plot"></div>
+  </div>
+  <figcaption><b>덤이 크면 짐을 덜 놓치지만, 짐 하나에서 버는 돈이 줄어든다.</b> 후보 여섯의 정확한 평균이다. 짐 하나의 이익은 한 달에 받는 합의 평균을 실은 짐 수의 평균으로 나눈 값이고, 세로축은 14.8부터 그렸다.</figcaption>
+</figure>
+
+<p>덤을 0에서 5로 키우면 한 달에 놓치는 짐이 평균 5.4개에서 2.8개로 줄어든다. 짐 하나의 이익은 15.35에서 15.27로 조금만 줄어든다. 5에서 20으로 더 키우면 놓치는 짐은 1개쯤 더 줄지만, 짐 하나의 이익은 14.89까지 떨어진다.</p>
+
+<h3 id="when">덤이 언제나 도움이 되지는 않는다</h3>
+
+<p>새 짐이 올 확률 $\frac12$은 덤의 효과가 잘 보이게 정한 값이다. 확률을 바꾸면 결과가 다르다.</p>
+
+<div class="table-wrap" id="table-arrivals">
+<table>
+  <caption>새 짐이 올 확률과 정확한 평균</caption>
+  <thead><tr><th scope="col">확률</th><th scope="col">0.3</th><th scope="col">0.5</th><th scope="col">0.8</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">덤 없음</th><td>532.2</td><td>823.7</td><td>1028.0</td></tr>
+    <tr><th scope="row">덤 5</th><td>534.8</td><td>847.2</td><td>1016.1</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>확률이 0.3이면 짐이 적어서 덤이 없어도 한 달에 놓치는 짐이 평균 0.25개뿐이다. 0.8이면 하루에 새 짐이 평균 3.2개 오는데 기사는 둘뿐이다. 어떤 짐을 싣든 다른 짐을 놓치므로 이익이 큰 짐부터 싣는 편이 낫다. 이때는 0이 아닌 다섯 후보가 모두 덤이 없을 때보다 적게 받는다.</p>
+
+<p>덤 5는 기다린 짐이 앞으로 벌어 줄 돈을 계산한 값이 아니다. <b>후보마다 받은 합의 평균을 비교해 정한 수다.</b> 확률이 바뀌자 좋은 덤이 달라졌으므로, 조건이 바뀌면 다시 시험해야 한다.</p>
+
+<h3 id="simple-rule">배정을 꼭 풀어야 하나</h3>
+
+<p>최적화 문제를 풀지 않는 간단한 규칙에도 덤을 줄 수 있다. 덤까지 더한 수가 가장 큰 짝부터 차례로 맡기는 규칙이다. 더한 수가 0보다 작은 짝은 맡기지 않는다. 후보 여섯 가운데 가장 좋은 덤 5에서 이 규칙의 정확한 평균은 846.2다. 배정을 풀 때의 847.2와 거의 같다. 하루만 보면 <a href="162-assignment-and-hungarian-method.html#attempt-greedy">좋은 짝부터 정하는 규칙</a>이 가장 좋은 배정을 놓칠 때가 있다. 하지만 <b>이 작은 예의 평균에서는 덤이 중요했고, 배정을 푸는지는 거의 차이를 만들지 않았다.</b></p>
+
+<p>그래도 CFA로 적으면 편한 점이 있다. 하루의 배정을 이미 solver로 풀고 있었다면, 표의 수만 고치고 나머지는 그대로 쓰면 된다. 조건을 더할 때도 새 규칙을 만들지 않는다. <a href="#reserve">다음 절</a>에서 조건 하나를 더해 보자.</p>
+
+<details id="how-computed"><summary>이 장의 수를 구한 방법</summary>
+  <p>기다리는 짐은 마을마다 새 짐, 하루 기다린 짐, 이틀 기다린 짐이 각각 있거나 없다. 그래서 state는 ${8^4=4096}$가지다. 정확한 평균은 state마다의 확률을 하루씩 옮겨 가며 구했다. 가장 좋은 policy의 평균 862.4는 마지막 날부터 거꾸로 계산했다. 마을이 열이면 state가 ${8^{10}\approx1.07\times10^9}$가지여서 이렇게 계산하기 어렵다.</p>
+  <p>합이 같은 배정이 둘 이상이면 기다린 날의 합이 큰 것으로 정했다. 그것도 같으면 A를 보낸다. 덤이 0일 때도 이렇게 했다.</p>
+  <ul>
+    <li><a href="#table-tune">덤을 정한 1,000달</a>: seed 1007</li>
+    <li>평균을 다시 구한 새 1,000달: seed 9007</li>
+    <li>처음 나흘과 <a href="#fig-lines">덤을 움직인 아침</a>: 난수로 만들지 않고 예로 정했다.</li>
+  </ul>
+</details>
+
+<h2 id="reserve">목록에 없는 짐에 대비한다</h2>
+
+<p>앞날에 놓치는 것이 하나 더 있을 수 있다. 낮에 급한 짐이 들어온다고 하자. 하루에 확률 $\frac12$로 하나가 오고, 요금은 두 배인 40이다. 어느 마을인지는 넷이 같은 확률이다. 아침에 짐을 맡지 않은 기사만 갈 수 있고, 갈 기사가 없으면 다른 회사로 간다.</p>
+
+<p>이번에는 어디에 덤을 주어야 할까? 급한 짐은 아침의 목록에 없다. <b>목록에 없는 짐에는 덤을 줄 수 없다.</b> 대신 기사 한 명을 남겨 둘 수 있다. 마을 2와 4에 새 짐이 하나씩 있는 아침을 보자.</p>
+
+<figure id="fig-noon">
+  <svg class="plot" viewBox="0 0 340 130" width="422" height="161" role="img" aria-labelledby="fig-noon-title">
+  <title id="fig-noon-title">아침에 둘 다 보내면 A의 16과 B의 10을 더해 26을 받는다. A만 보내고 B를 남기면 A의 16에, B가 낮에 받을 돈의 평균 15.75를 더해 31.75다.</title>
+  <text x="4" y="16" class="label " text-anchor="start" style="font-size:14px">아침에 둘 다 보낸다</text>
+  <rect x="8" y="24" width="112" height="28" class="line curve" style="stroke-width:1.6"/>
+  <text x="64" y="43" class="label " text-anchor="middle" style="font-size:13px">A가 16</text>
+  <rect x="120" y="24" width="70" height="28" class="line curve" style="stroke-width:1.6"/>
+  <text x="155" y="43" class="label " text-anchor="middle" style="font-size:13px">B가 10</text>
+  <text x="200" y="44" class="label " text-anchor="start" style="font-size:16px">26</text>
+  <text x="4" y="86" class="label " text-anchor="start" style="font-size:14px">A만 보내고 B는 남긴다</text>
+  <rect x="8" y="94" width="112" height="28" class="line curve" style="stroke-width:1.6"/>
+  <text x="64" y="113" class="label " text-anchor="middle" style="font-size:13px">A가 16</text>
+  <rect x="120" y="94" width="110.25" height="28" class="area fill-warm"/>
+  <text x="175.125" y="113" class="label warm" text-anchor="middle" style="font-size:13px">낮 15.75</text>
+  <text x="240.25" y="114" class="label " text-anchor="start" style="font-size:16px">31.75</text>
+  </svg>
+  <figcaption><b>한 명을 남기면 아침에는 덜 받아도, 낮까지 더한 평균은 더 크다.</b> 주황색은 남은 B가 낮에 받을 돈의 평균이다.</figcaption>
+</figure>
+
+<p>B가 급한 짐을 실을 때의 이익은 마을에 따라 26, 32, 38, 30이다. 급한 짐이 올 확률까지 곱하면 평균은 다음과 같다.</p>
+
+$$\frac12\cdot\frac{26+32+38+30}4=15.75$$
+
+<p>B가 아침에 마을 4로 가서 받는 10보다 크다. 게다가 마을 4의 짐은 새 짐이어서 떠나지 않고 내일도 기다린다.</p>
+
+<p>이것을 배정 문제에 넣으려면 조건 한 줄이면 된다. 이제 조정할 수가 둘이므로 ${\theta=(\theta_1,\theta_2)}$로 쓴다. $\theta_1$은 앞에서 쓴 덤이고, $\theta_2$는 남겨 둘 기사 수다.</p>
+
+<div class="box theorem" id="formula-reserve">
+  <p class="box-label">공식 · 기사를 남겨 두는 배정</p>
+  <p>기사가 두 명이고 $\theta_2$가 0, 1, 2 가운데 하나일 때, <a href="#formula-bonus">덤을 주는 배정</a>에 다음 조건을 더한다.</p>
+  $$\sum_i\sum_j x_{ij}\le 2-\theta_2$$
+  <p>왼쪽은 아침에 맡기는 짐의 수다. 아침에 보내는 기사는 ${2-\theta_2}$명까지다. 누구를 남길지는 최적화 문제가 정한다.</p>
+</div>
+
+<p>이번에는 <b>constraint를 고쳤다.</b> 조건이 늘어도 solver로 풀 수 있고, 0과 1로 된 최적해가 있다. $\theta_1$의 후보 여섯과 $\theta_2$의 후보 셋을 묶은 18가지를 비교하면 다음과 같다.</p>
+
+<div class="table-wrap" id="table-reserve">
+<table>
+  <caption>급한 짐이 있을 때 한 달에 받는 합의 정확한 평균</caption>
+  <thead><tr><th scope="col">남기는 기사</th><th scope="col">가장 좋은 덤</th><th scope="col">평균</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">0명</th><td>2</td><td>912.3</td></tr>
+    <tr><th scope="row">1명</th><td>0</td><td>994.8</td></tr>
+    <tr><th scope="row">2명</th><td>어느 것이나 같다</td><td>532.5</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>한 명을 남기는 쪽이 가장 많이 받는다. 앞에서 정한 덤 5를 그대로 두고 한 명을 남기면 987.8이다. 한 수를 바꾸면 다른 수의 좋은 값도 달라질 수 있으므로 <b>두 수는 함께 시험해야 한다.</b></p>
+
+<p>한 명을 남길 때 기다린 짐의 가장 좋은 덤이 0인 까닭은 아침에 보내는 기사에 비해 새 짐이 너무 많기 때문이다. 하루에 한 명을 보내는데 새 짐은 평균 두 개가 온다. 앞의 <a href="#when">확률 0.8</a>에서처럼 어떤 짐을 싣든 다른 짐을 놓친다.</p>
+
+<p>기사가 둘뿐이면 한 명을 남길 때 짝 하나만 정하게 된다. 그래서 배정을 푼 결과가 가장 좋은 짝 하나를 찾는 간단한 규칙과 같다. 기사가 많으면 몇 명을 남긴 뒤에도 나머지 기사의 배정을 풀어야 하고, 그때도 고칠 것은 조건 한 줄이다.</p>
+
+<p>objective를 고쳐서 대비할 수도 있다. <a href="1005-policy-classes.html#cfa">battery에서 남는 전기에 덤을 주었듯이</a>, 남는 기사에게 덤을 주면 된다. 기다린 짐의 덤과 남는 기사의 덤을 여러 값으로 함께 시험했더니 가장 큰 평균은 990.8이었다. 조건을 넣은 994.8과 큰 차이가 없다.</p>
+
+<p>기사를 남기는 것이 언제나 낫지도 않다. 급한 짐이 올 확률이 0.3이면 한 명을 남길 때 많아야 808.2를 받고, 남기지 않으면 884.3까지 받는다.</p>
+
+<details id="reserve-more"><summary>18가지의 평균과 0과 1로 된 최적해가 있는 까닭</summary>
+  <div class="table-wrap" id="table-both">
+<table>
+  <caption>급한 짐이 올 확률이 1/2일 때의 정확한 평균</caption>
+  <thead><tr><th scope="col">덤 $\theta_1$</th><th scope="col">0명을 남김</th><th scope="col">1명을 남김</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">0</th><td>911.0</td><td>994.8</td></tr>
+    <tr><th scope="row">2</th><td>912.3</td><td>991.1</td></tr>
+    <tr><th scope="row">5</th><td>909.0</td><td>987.8</td></tr>
+    <tr><th scope="row">8</th><td>898.8</td><td>972.5</td></tr>
+    <tr><th scope="row">12</th><td>898.6</td><td>972.5</td></tr>
+    <tr><th scope="row">20</th><td>888.3</td><td>972.5</td></tr>
+  </tbody>
+</table>
+</div>
+  <p>2명을 남기면 아침에 아무 짐도 싣지 않으므로 덤과 관계없이 532.5다. 낮에 두 기사가 모두 남아 있으면 이익이 큰 쪽이 간다.</p>
+  <p>objective를 고쳐 남는 기사에게도 덤을 줄 때는 기다린 짐의 덤을 0부터 20까지, 남는 기사의 덤을 0부터 40까지 0.25 간격으로 시험했다. 배정의 합이 같으면 <a href="#how-computed">앞의 규칙</a>으로 정했다. 그래도 같으면 B도 보낸다. 예를 들어 기다린 짐의 덤이 1.5, 남는 기사의 덤이 15.5이면 가장 큰 평균 990.8이 나오고, 이때는 합이 같은 배정이 없다.</p>
+  <p>조건을 더해도 0과 1로 된 최적해가 있는 까닭은 이렇다. 출발 지점에서 기사마다 1까지, 기사에서 짐으로 1까지, 짐마다 도착 지점으로 1까지 흐름을 보낸다고 하자. 모인 흐름은 도착 지점에서 출발 지점으로 되돌려 보낸다. 되돌아가는 흐름을 ${2-\theta_2}$까지로 제한하면 새 조건이 된다. 들어온 만큼 나가고 한도가 모두 정수이므로, 이런 흐름 문제에는 <a href="159-min-cost-flow-and-unimodularity.html#thm-flow-integrality">정수로 된 최적해</a>가 있다.</p>
+</details>
+
+<h2 id="answer">처음 질문에 답한다</h2>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">질문의 답</p>
+  <p>오늘의 배정 문제와 푸는 방법은 그대로 둔다. 다음 두 곳 가운데 필요한 곳에 조정할 수를 넣는다.</p>
+  <ul>
+    <li><b>objective.</b> 목록에 있는 짐 가운데 먼저 실어야 할 것이 있으면 표의 수를 고친다. 여기서는 기다린 날마다 덤을 주었다.</li>
+    <li><b>constraint.</b> 아직 목록에 없는 일에 대비할 때는 여유를 남기는 조건을 넣을 수 있다. 여기서는 아침에 보내는 기사 수를 줄였다.</li>
+  </ul>
+  <p>넣은 수는 여러 달을 실행해 받는 합의 평균이 가장 큰 것으로 정한다. 급한 짐이 없는 처음 문제에서는 후보 가운데 덤 5가 가장 좋았고, 정확한 평균은 823.7에서 847.2로 늘었다.</p>
+</div>
+
+<p>처음의 나흘에서 마을 4의 짐을 셋째 날에 실었다면 106 대신 116을 받았다. 덤 5를 준 배정이 바로 그렇게 했다. 다만 가장 좋은 policy의 평균은 862.4다. 덤 하나로는 거기까지 가지 못한다.</p>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="box-uses">
+  <p class="box-label">모자랄 것을 남겨 두는 일</p>
+  <ul>
+    <li><b>혈액의 배분.</b> O형 음성 적혈구는 다른 혈액형의 환자에게도 줄 수 있지만 양이 적다. 이번 주의 예측만 보고 배분하면 O형 음성을 다 써 버릴 수 있다. O형 음성의 수요를 예측보다 크게 적고 배분 문제를 풀면 얼마쯤 남는다. 얼마나 크게 적을지가 조정할 수다. 수요는 constraint에 있으므로 constraint를 고치는 CFA다.</li>
+  </ul>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>이 장에서는 새 짐이 올 확률을 알고 있었다. 그래서 달을 1,000번이나 만들어 덤을 시험할 수 있었다. 확률을 모르면 실제로 해 보면서 배워야 한다. 나쁜 후보를 시험하는 동안에는 그만큼 덜 받는다. <b>덜 받는 것을 줄이면서 좋은 후보를 찾으려면 어떻게 해야 할까?</b> <a href="1008-multi-armed-bandits.html">multi-armed bandit</a> 장에서 다룬다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li><a href="#def-myopic">myopic policy</a>는 지금 받는 돈만 비교한다. 날마다 가장 좋은 배정을 해도 여러 날의 합은 가장 크지 않을 수 있다.</li>
+    <li>CFA는 풀 수 있는 최적화 문제를 조금 고쳐 푼다. <a href="#formula-bonus">objective</a>를 고칠 수도 있고 <a href="#formula-reserve">constraint</a>를 고칠 수도 있다.</li>
+    <li>덤을 조금 키워도 <a href="#fig-lines">배정은 그대로일 때</a>가 많고, 어떤 값이 되면 갑자기 바뀐다.</li>
+    <li>덤은 배정을 정할 때만 쓰고, 받은 돈을 셀 때는 넣지 않는다.</li>
+    <li>좋은 덤은 <a href="#when">조건에 따라 다르다</a>. 0이 가장 좋을 때도 있으므로 조건이 바뀌면 다시 시험한다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-assign">
+  <p class="box-label">질문 1</p>
+  <p>마을 1에 새 짐이 있고, 마을 3과 마을 4에는 이틀 기다린 짐이 하나씩 있다. <a href="#table-profit">이익의 표</a>를 써서, 덤이 5일 때와 20일 때의 배정을 각각 구해 보자. 오늘의 이익은 얼마인가?</p>
+  <details><summary>답 보기</summary>
+    <p>두 기사가 모두 짐을 맡는 배정은 여섯 가지다. 마을 3과 4의 짐에는 덤을 두 번씩 더한다.</p>
+    <div class="table-wrap" id="table-check">
+<table>
+  <caption>덤까지 더한 합</caption>
+  <thead><tr><th scope="col">A, B가 가는 마을</th><th scope="col">오늘의 이익</th><th scope="col">덤 5</th><th scope="col">덤 20</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">1, 3</th><td>36</td><td><b>46</b></td><td>76</td></tr>
+    <tr><th scope="row">1, 4</th><td>28</td><td>38</td><td>68</td></tr>
+    <tr><th scope="row">3, 1</th><td>16</td><td>26</td><td>56</td></tr>
+    <tr><th scope="row">3, 4</th><td>20</td><td>40</td><td><b>100</b></td></tr>
+    <tr><th scope="row">4, 1</th><td>4</td><td>14</td><td>44</td></tr>
+    <tr><th scope="row">4, 3</th><td>16</td><td>36</td><td>96</td></tr>
+  </tbody>
+</table>
+</div>
+    <p>한 명을 쉬게 하면 합이 더 작다. 한 명이 짐 하나로 얻는 합은 덤 5에서 많아야 28, 덤 20에서 많아야 58이다.</p>
+    <p>덤이 5이면 A는 마을 1, B는 마을 3으로 가고 오늘의 이익은 36이다. 덤이 20이면 A는 마을 3, B는 마을 4로 가고 오늘의 이익은 20이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-where">
+  <p class="box-label">질문 2</p>
+  <p>다음 셋은 objective와 constraint 가운데 어디를 고친 것인가?</p>
+  <ol>
+    <li>배달 계획에서 늦은 배달 하나마다 비용 3을 더하고 푼다.</li>
+    <li>창고의 용량이 100이지만 90이라고 적고 푼다.</li>
+    <li>비행 시간을 평균보다 길게 적고, 앞 비행이 끝나야 다음 비행이 떠난다는 조건으로 일정을 짠다.</li>
+  </ol>
+  <details><summary>답 보기</summary>
+    <p>첫째는 objective다. 비교할 비용이 바뀌었고, 할 수 있는 계획은 그대로다.</p>
+    <p>둘째와 셋째는 constraint다. 용량 90을 넘는 계획이나 비행 사이가 너무 짧은 일정은 할 수 없게 된다. 3, 90, 길게 적은 시간이 모두 시험하며 조정할 수다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-change">
+  <p class="box-label">질문 3</p>
+  <p>이 회사에 짐이 많아져 마을마다 새 짐이 올 확률이 0.5에서 0.8로 커졌다. 한 사람은 “덤 5는 1,000달이나 시험해서 정한 수이니 그대로 쓰자”라고 말했다. 이 말은 옳은가?</p>
+  <details><summary>답 보기</summary>
+    <p>옳지 않다. 덤 5는 확률이 0.5일 때 시험한 수다. 확률이 0.8이면 덤 5의 평균은 1016.1로, 덤이 없을 때의 1028.0보다 작다.</p>
+    <p>시험한 달이 많아도 다른 조건에서 시험한 결과다. 새 확률로 달을 만들어 다시 시험해야 한다.</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  /* 덤까지 더한 합 = 오늘의 이익 + 덤 × 기다린 날의 합 */
+  var PLANS = [
+    { a: '마을 2', b: '마을 3', profit: 34, days: 0, from: 0 },
+    { a: '마을 2', b: '마을 4', profit: 26, days: 2, from: 4 },
+    { a: '마을 4', b: '마을 4', profit: 8, days: 3, from: 18 }
+  ];
+  var slider = document.getElementById('lines-theta');
+  function best(t) { return t >= 18 ? 2 : t >= 4 ? 1 : 0; }
+  var lines = Plot.create(document.getElementById('lines-plot'), {
+    x: [0, 24], y: [0, 90], aspect: 0.62, maxWidth: 520, xTicks: [0, 4, 8, 12, 18, 24], yTicks: [0, 30, 60, 90],
+    pad: { l: 34, r: 12, t: 30, b: 42 }, xLabel: '덤',
+    label: '덤과 세 배정의 합. 덤이 4가 될 때와 18이 될 때 가장 높은 직선이 바뀐다.'
+  }, function (fig) {
+    var t = Number(slider.value), k = best(t);
+    fig.text([0, 90], '덤까지 더한 합', { dx: -28, dy: -12, cls: 'muted' });
+    PLANS.forEach(function (p, i) {
+      fig.line([0, p.profit], [24, p.profit + 24 * p.days], { cls: i === k ? 'accent' : 'muted' });
+    });
+    fig.text([23.8, 34], 'A 2, B 3', { dy: -8, anchor: 'end', cls: k === 0 ? 'accent' : 'muted' });
+    fig.text([9.5, 45], 'A 2, B 4', { dx: -4, dy: -12, anchor: 'end', cls: k === 1 ? 'accent' : 'muted' });
+    fig.text([3.4, 18], 'A 4, B 4', { dx: 8, dy: 10, cls: k === 2 ? 'accent' : 'muted' });
+    fig.point([t, PLANS[k].profit + t * PLANS[k].days], { cls: 'accent', r: 6 });
+  });
+  function show() {
+    var t = Number(slider.value), p = PLANS[best(t)];
+    document.getElementById('lines-theta-value').textContent = t;
+    document.getElementById('lines-a').textContent = p.a;
+    document.getElementById('lines-b').textContent = p.b;
+    document.getElementById('lines-profit').textContent = p.profit;
+    lines.redraw();
+  }
+  slider.addEventListener('input', show);
+  show();
+
+  var THETA = [0, 2, 5, 8, 12, 20];
+  function dots(fig, values, cls, places) {
+    values.forEach(function (v, i) {
+      fig.point([THETA[i], v], { cls: cls });
+      var o = places[i];
+      if (o) fig.text([THETA[i], v], o[0], { dx: o[1], dy: o[2], anchor: o[3] || 'middle', cls: cls === 'curve' ? '' : cls });
+    });
+  }
+  Plot.create(document.getElementById('average-plot'), {
+    x: [0, 21], y: [815, 870], aspect: 0.6, maxWidth: 520, xTicks: [0, 2, 5, 8, 12, 20], yTicks: [820, 840, 860],
+    pad: { l: 40, r: 14, t: 16, b: 42 }, xLabel: '덤',
+    label: '덤 0, 2, 5, 8, 12, 20의 정확한 평균은 823.7, 841.4, 847.2, 842.5, 842.3, 833.0이다. 가장 좋은 policy는 862.4다.'
+  }, function (fig) {
+    fig.line([0, 862.4], [21, 862.4], { cls: 'muted dashed' });
+    fig.text([20.8, 862.4], '가장 좋은 policy 862.4', { dy: -7, anchor: 'end', cls: 'muted' });
+    dots(fig, [823.7, 841.4, 847.2, 842.5, 842.3, 833.0], 'accent', [['823.7', 10, 5, 'start'], null, ['847.2', 0, -11], null, null, ['833.0', 0, 21]]);
+  });
+  Plot.create(document.getElementById('lost-plot'), {
+    x: [0, 21], y: [0, 6], aspect: 0.8, maxWidth: 330, xTicks: [0, 5, 12, 20], yTicks: [0, 2, 4, 6],
+    pad: { l: 30, r: 12, t: 34, b: 42 }, xLabel: '덤',
+    label: '한 달에 놓치는 짐의 평균. 덤 0에서 5.41, 5에서 2.82, 20에서 1.86이다.'
+  }, function (fig) {
+    fig.text([0, 6], '한 달에 놓치는 짐', { dx: -22, dy: -16 });
+    dots(fig, [5.41, 3.89, 2.82, 2.03, 2.03, 1.86], 'warm', [['5.4', 9, 2, 'start'], null, ['2.8', 7, -9, 'start'], null, null, ['1.9', 0, -11]]);
+  });
+  Plot.create(document.getElementById('per-plot'), {
+    x: [0, 21], y: [14.8, 15.5], aspect: 0.8, maxWidth: 330, xTicks: [0, 5, 12, 20], yTicks: [14.8, 15, 15.2, 15.4],
+    pad: { l: 40, r: 12, t: 34, b: 42 }, xLabel: '덤',
+    label: '실은 짐 하나의 이익. 덤 0에서 15.35, 5에서 15.27, 20에서 14.89다.'
+  }, function (fig) {
+    fig.text([0, 15.5], '실은 짐 하나의 이익', { dx: -32, dy: -16 });
+    dots(fig, [15.35, 15.35, 15.27, 15.08, 15.08, 14.89], 'curve', [['15.35', 6, -10, 'start'], null, ['15.27', 9, 0, 'start'], null, null, ['14.89', -9, 5, 'end']]);
+  });
+});
+</script>
+<!-- BODY:END -->
 
 </article>
 </main>
