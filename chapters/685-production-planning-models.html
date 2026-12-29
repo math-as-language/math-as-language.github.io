@@ -3,20 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>multiperiod planning model · 수학이라는 언어</title>
+<title>multiperiod planning model: 재고로 이어지는 여러 주의 계획 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="operations-research">
 <meta name="book:order" content="3715">
-<meta name="book:summary" content="이번 주에 만든 것이 다음 주의 재고가 될 때, 여러 주의 결정을 어떻게 한 식에 적나?">
+<meta name="book:summary" content="이번 주의 결정이 다음 주의 조건을 바꿀 때, 여러 주의 계획을 어떻게 한 문제로 적나?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+/* 조작 그림: 막대를 움직여도 자리가 바뀌지 않게 칸의 폭과 알림 줄의 높이를 고정한다 */
+#plan-table { width: 100%; max-width: 440px; margin: 0 auto; table-layout: fixed; }
+#plan-table th, #plan-table td { padding-inline: 2px; text-align: center; white-space: nowrap; }
+#plan-table .is-bad { color: var(--warm); font-weight: 700; }
+#fig-plan .readout > div { flex-basis: 100%; text-align: center; }
+#plan-note { min-height: 3.6em; }
+@media (max-width: 350px) { #plan-note { min-height: 5.4em; } }
+#plan-x2-value, #plan-x3-value { display: inline-block; min-width: 1.9em; text-align: right; }
+#table-bounds table, #table-one-ton table { width: 100%; max-width: 480px; }
+#table-bounds th, #table-bounds td, #table-one-ton th, #table-one-ton td { padding-inline: 4px; text-align: center; }
+</style>
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="이번 주에 만든 것이 다음 주의 재고가 될 때, 여러 주의 결정을 어떻게 한 식에 적나?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="이번 주의 결정이 다음 주의 조건을 바꿀 때, 여러 주의 계획을 어떻게 한 문제로 적나?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/685-production-planning-models.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="multiperiod planning model">
-<meta property="og:description" content="이번 주에 만든 것이 다음 주의 재고가 될 때, 여러 주의 결정을 어떻게 한 식에 적나?">
+<meta property="og:title" content="multiperiod planning model: 재고로 이어지는 여러 주의 계획">
+<meta property="og:description" content="이번 주의 결정이 다음 주의 조건을 바꿀 때, 여러 주의 계획을 어떻게 한 문제로 적나?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/685-production-planning-models.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +45,616 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>multiperiod planning model</h1>
-  <p class="lead">이번 주에 만든 것이 다음 주의 재고가 될 때, 여러 주의 결정을 어떻게 한 식에 적나?</p>
+  <h1>multiperiod planning model: 재고로 이어지는 여러 주의 계획</h1>
+  <p class="lead">이번 주의 결정이 다음 주의 조건을 바꿀 때, 여러 주의 계획을 어떻게 한 문제로 적나?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">넷째 주에 20톤이 모자란다</h2>
+
+<p>공장 하나가 네 주 동안 물건을 만들어 내보낸다. 주마다 내보내야 하는 양을 수요라고 하자. 수요는 첫째 주부터 차례로 30톤, 10톤, 20톤, 50톤이다. 한 주에는 30톤까지 만들 수 있고, 그 주에 만든 물건은 그 주에 내보낼 수 있다. 첫째 주가 시작할 때 남아 있는 물건은 없다. 이 장의 수는 모두 예로 정한 것이다.</p>
+
+<figure id="fig-demand">
+  <svg class="plot" viewBox="0 0 340 222" width="422" height="275" role="img" aria-labelledby="fig-demand-title">
+  <title id="fig-demand-title">네 주의 수요를 나타낸 막대. 첫째 주 30톤, 둘째 주 10톤, 셋째 주 20톤, 넷째 주 50톤이다. 한 주에 만들 수 있는 양 30톤은 점선이고, 넷째 주의 수요만 점선을 20톤 넘는다.</title>
+  <rect x="56" y="106" width="46" height="90" class="line muted" style="fill:none;stroke-width:1.4"/>
+  <text x="79" y="99" class="label" text-anchor="middle" style="font-size:15px">30톤</text>
+  <text x="79" y="215" class="label" text-anchor="middle" style="font-size:14px">첫째 주</text>
+  <rect x="128" y="166" width="46" height="30" class="line muted" style="fill:none;stroke-width:1.4"/>
+  <text x="151" y="159" class="label" text-anchor="middle" style="font-size:15px">10톤</text>
+  <text x="151" y="215" class="label" text-anchor="middle" style="font-size:14px">둘째 주</text>
+  <rect x="200" y="136" width="46" height="60" class="line muted" style="fill:none;stroke-width:1.4"/>
+  <text x="223" y="129" class="label" text-anchor="middle" style="font-size:15px">20톤</text>
+  <text x="223" y="215" class="label" text-anchor="middle" style="font-size:14px">셋째 주</text>
+  <rect x="272" y="106" width="46" height="90" class="line muted" style="fill:none;stroke-width:1.4"/>
+  <rect x="272" y="46" width="46" height="60" class="area fill-warm"/>
+  <text x="295" y="80" class="label warm" text-anchor="middle" style="font-size:14px">20톤</text>
+  <text x="295" y="39" class="label" text-anchor="middle" style="font-size:15px">50톤</text>
+  <text x="295" y="215" class="label" text-anchor="middle" style="font-size:14px">넷째 주</text>
+  <line x1="46" y1="196" x2="330" y2="196" class="line muted"/>
+  <line x1="46" y1="106" x2="330" y2="106" class="line curve dashed" style="stroke-width:1.6"/>
+  <text x="42" y="102" class="label" text-anchor="end" style="font-size:14px">한도</text>
+  <text x="42" y="119" class="label" text-anchor="end" style="font-size:13px">30톤</text>
+  </svg>
+  <figcaption><b>넷째 주에 모자란 20톤을 어떻게 마련할까?</b> 막대는 주마다의 수요이고, 점선은 한 주에 만들 수 있는 양이다.</figcaption>
+</figure>
+
+<div class="box attempt" id="attempt-week-by-week">
+  <p class="box-label">시도 · 주마다 그 주의 수요만큼 만든다</p>
+  <p>첫째 주에 30톤, 둘째 주에 10톤, 셋째 주에 20톤을 만든다. 세 주 모두 한도를 넘지 않고 수요도 채운다. 넷째 주의 수요는 50톤인데 30톤까지만 만들 수 있다. 그래서 $50-30=20$톤이 모자란다.</p>
+  <p class="verdict"><b>막힌 곳.</b> 넷째 주가 되면 이 20톤을 만들 방법이 없다. 둘째 주에는 20톤, 셋째 주에는 10톤을 더 만들 수 있었지만, 그 주의 수요만 보고 만들지 않았다.</p>
+</div>
+
+<p>앞 주에 더 만들어 남겨 두면 넷째 주에 내보낼 수 있다. 그러려면 둘째 주에 얼마를 만들지 정할 때 넷째 주의 수요까지 생각해야 한다. 또 둘째 주에 많이 만들수록 그 뒤에 만들어야 하는 양은 줄어든다. 주마다 문제를 따로 세우면 이 관계가 식에 나오지 않는다.</p>
+
+<p class="question">이번 주의 결정이 다음 주의 조건을 바꿀 때, 여러 주의 계획을 어떻게 한 문제로 적나?</p>
+
+<h2 id="balance">남은 재고가 다음 주로 넘어간다</h2>
+
+<p>정할 양부터 적자. 첫째 주에 만드는 양을 $x_1$톤으로 쓰고 '엑스 일'이라고 읽는다. <a href="684-optimization-modeling.html#variables">mathematical programming model</a> 장에서는 $x$ 아래에 작게 쓴 글자가 길을 나타냈다. 여기서는 몇째 주인지를 나타낸다. 네 주에 만드는 양은 $x_1$, $x_2$, $x_3$, $x_4$다.</p>
+
+<p>한 주의 수요를 내보내고 남은 물건의 양을 재고라고 하자. 첫째 주가 끝날 때의 재고를 $I_1$톤으로 쓰고 '아이 일'이라고 읽는다. $I$는 재고를 뜻하는 영어 inventory의 첫 글자다. 이 장에서 재고는 언제나 한 주가 끝날 때의 양이다.</p>
+
+<p>둘째 주를 보자. 첫째 주에서 $I_1$톤이 넘어오고, 둘째 주에 $x_2$톤을 만든다. 여기서 수요 10톤을 내보낸다.</p>
+
+<figure id="fig-one-week">
+  <svg class="plot" viewBox="0 0 340 190" width="422" height="236" role="img" aria-labelledby="fig-one-week-title">
+  <title id="fig-one-week-title">둘째 주에 들어오고 나가는 양. 첫째 주가 끝날 때의 재고 I1과 둘째 주에 만든 양 x2가 들어오고, 수요 10톤과 둘째 주가 끝날 때의 재고 I2가 나간다.</title>
+  <rect x="122" y="72" width="96" height="64" class="line muted" style="fill:var(--paper)"/>
+  <text x="170" y="109" class="label" text-anchor="middle" style="font-size:16px">둘째 주</text>
+  <line x1="24" y1="104" x2="109" y2="104" class="line muted" style="stroke:var(--muted);stroke-width:4"/>
+  <path d="M118 104 L109 109.5 L109 98.5 Z" class="dot" style="fill:var(--muted);stroke:none"/>
+  <text x="66" y="92" class="label" text-anchor="middle" style="font-size:17px"><tspan style="font-style:italic">I</tspan><tspan dx="2" dy="4" style="font-size:13.6px">1</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="62" y="130" class="label" text-anchor="middle" style="font-size:13px">첫째 주가 끝날</text>
+  <text x="62" y="147" class="label" text-anchor="middle" style="font-size:13px">때의 재고</text>
+  <line x1="170" y1="24" x2="170" y2="60" class="line accent" style="stroke-width:2.4"/>
+  <path d="M170 69 L164.5 60 L175.5 60 Z" class="dot accent"/>
+  <text x="184" y="44" class="label accent" text-anchor="start" style="font-size:17px"><tspan style="font-style:italic">x</tspan><tspan dy="4" style="font-size:13.6px">2</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="212" y="44" class="label" text-anchor="start" style="font-size:13px">만든 양</text>
+  <line x1="170" y1="136" x2="170" y2="173" class="line muted" style="stroke-width:1.6"/>
+  <path d="M170 182 L164.5 173 L175.5 173 Z" class="dot" style="fill:var(--muted);stroke:none"/>
+  <text x="184" y="166" class="label" text-anchor="start" style="font-size:16px">10</text>
+  <text x="212" y="166" class="label" text-anchor="start" style="font-size:13px">수요</text>
+  <line x1="218" y1="104" x2="305" y2="104" class="line muted" style="stroke:var(--muted);stroke-width:4"/>
+  <path d="M314 104 L305 109.5 L305 98.5 Z" class="dot" style="fill:var(--muted);stroke:none"/>
+  <text x="264" y="92" class="label" text-anchor="middle" style="font-size:17px"><tspan style="font-style:italic">I</tspan><tspan dx="2" dy="4" style="font-size:13.6px">2</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="280" y="130" class="label" text-anchor="middle" style="font-size:13px">둘째 주가 끝날</text>
+  <text x="280" y="147" class="label" text-anchor="middle" style="font-size:13px">때의 재고</text>
+  </svg>
+  <figcaption><b>둘째 주에 들어오는 양과 나가는 양.</b> 둘째 주가 끝날 때의 재고는 셋째 주로 넘어가므로 나가는 양이다.</figcaption>
+</figure>
+
+<p>둘째 주가 끝날 때 남는 양이 $I_2$이므로, 일어난 차례대로 쓰면 다음과 같다.</p>
+
+$$I_1+x_2-10=I_2$$
+
+<p>10을 우변으로 이항하면 좌변은 둘째 주에 들어온 양, 우변은 나간 양이 된다.</p>
+
+$$I_1+x_2=10+I_2$$
+
+<p>다른 주도 이렇게 쓴다. 첫째 주가 시작할 때는 재고가 없으므로 첫 등식에는 $0$을 쓴다.</p>
+
+$$\begin{aligned}
+0+x_1&=30+I_1\\
+I_1+x_2&=10+I_2\\
+I_2+x_3&=20+I_3\\
+I_3+x_4&=50+I_4
+\end{aligned}$$
+
+<p>$I_2$는 둘째 등식에서는 나가는 양이고, 셋째 등식에서는 들어오는 양이다. 둘째 주에 더 만들어 $I_2$가 커지면, 셋째 주에는 그만큼 덜 만들어도 된다. 한 주의 결정이 다음 주의 조건을 바꾸는 것을 $I_2$가 나타낸다.</p>
+
+<figure id="fig-chain">
+  <svg class="plot" viewBox="0 0 342 178" width="424" height="221" role="img" aria-labelledby="fig-chain-title">
+  <title id="fig-chain-title">네 주를 나란히 놓은 그림. 주마다 위에서 만든 양 x1, x2, x3, x4가 들어오고 아래로 수요 30, 10, 20, 50이 나간다. 첫째 주에 들어오는 재고는 0이고, 재고 I1, I2, I3은 한 주에서 나와 다음 주로 들어간다. I4는 넷째 주가 끝날 때의 재고다.</title>
+  <rect x="29.6" y="70" width="48" height="46" class="line muted" style="fill:var(--paper)"/>
+  <text x="53.6" y="98" class="label" text-anchor="middle" style="font-size:12.5px">첫째 주</text>
+  <line x1="53.6" y1="32" x2="53.6" y2="58" class="line accent" style="stroke-width:2.4"/>
+  <path d="M53.6 67 L48.1 58 L59.1 58 Z" class="dot accent"/>
+  <text x="53.6" y="24" class="label accent" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">x</tspan><tspan dy="4" style="font-size:12.8px">1</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <line x1="53.6" y1="116" x2="53.6" y2="143" class="line muted" style="stroke-width:1.6"/>
+  <path d="M53.6 152 L48.1 143 L59.1 143 Z" class="dot" style="fill:var(--muted);stroke:none"/>
+  <text x="53.6" y="169" class="label" text-anchor="middle" style="font-size:15px">30</text>
+  <rect x="107.2" y="70" width="48" height="46" class="line muted" style="fill:var(--paper)"/>
+  <text x="131.2" y="98" class="label" text-anchor="middle" style="font-size:12.5px">둘째 주</text>
+  <line x1="131.2" y1="32" x2="131.2" y2="58" class="line accent" style="stroke-width:2.4"/>
+  <path d="M131.2 67 L125.7 58 L136.7 58 Z" class="dot accent"/>
+  <text x="131.2" y="24" class="label accent" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">x</tspan><tspan dy="4" style="font-size:12.8px">2</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <line x1="131.2" y1="116" x2="131.2" y2="143" class="line muted" style="stroke-width:1.6"/>
+  <path d="M131.2 152 L125.7 143 L136.7 143 Z" class="dot" style="fill:var(--muted);stroke:none"/>
+  <text x="131.2" y="169" class="label" text-anchor="middle" style="font-size:15px">10</text>
+  <rect x="184.8" y="70" width="48" height="46" class="line muted" style="fill:var(--paper)"/>
+  <text x="208.8" y="98" class="label" text-anchor="middle" style="font-size:12.5px">셋째 주</text>
+  <line x1="208.8" y1="32" x2="208.8" y2="58" class="line accent" style="stroke-width:2.4"/>
+  <path d="M208.8 67 L203.3 58 L214.3 58 Z" class="dot accent"/>
+  <text x="208.8" y="24" class="label accent" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">x</tspan><tspan dy="4" style="font-size:12.8px">3</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <line x1="208.8" y1="116" x2="208.8" y2="143" class="line muted" style="stroke-width:1.6"/>
+  <path d="M208.8 152 L203.3 143 L214.3 143 Z" class="dot" style="fill:var(--muted);stroke:none"/>
+  <text x="208.8" y="169" class="label" text-anchor="middle" style="font-size:15px">20</text>
+  <rect x="262.4" y="70" width="48" height="46" class="line muted" style="fill:var(--paper)"/>
+  <text x="286.4" y="98" class="label" text-anchor="middle" style="font-size:12.5px">넷째 주</text>
+  <line x1="286.4" y1="32" x2="286.4" y2="58" class="line accent" style="stroke-width:2.4"/>
+  <path d="M286.4 67 L280.9 58 L291.9 58 Z" class="dot accent"/>
+  <text x="286.4" y="24" class="label accent" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">x</tspan><tspan dy="4" style="font-size:12.8px">4</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <line x1="286.4" y1="116" x2="286.4" y2="143" class="line muted" style="stroke-width:1.6"/>
+  <path d="M286.4 152 L280.9 143 L291.9 143 Z" class="dot" style="fill:var(--muted);stroke:none"/>
+  <text x="286.4" y="169" class="label" text-anchor="middle" style="font-size:15px">50</text>
+  <line x1="1" y1="93" x2="18.6" y2="93" class="line muted" style="stroke:var(--muted);stroke-width:4"/>
+  <path d="M27.6 93 L18.6 98.5 L18.6 87.5 Z" class="dot" style="fill:var(--muted);stroke:none"/>
+  <text x="13.3" y="80" class="label" text-anchor="middle" style="font-size:15px">0</text>
+  <line x1="78.6" y1="93" x2="96.2" y2="93" class="line muted" style="stroke:var(--muted);stroke-width:4"/>
+  <path d="M105.2 93 L96.2 98.5 L96.2 87.5 Z" class="dot" style="fill:var(--muted);stroke:none"/>
+  <text x="90.9" y="80" class="label" text-anchor="middle" style="font-size:15px"><tspan style="font-style:italic">I</tspan><tspan dx="2" dy="4" style="font-size:12.0px">1</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <line x1="156.2" y1="93" x2="173.8" y2="93" class="line muted" style="stroke:var(--muted);stroke-width:4"/>
+  <path d="M182.8 93 L173.8 98.5 L173.8 87.5 Z" class="dot" style="fill:var(--muted);stroke:none"/>
+  <text x="168.5" y="80" class="label" text-anchor="middle" style="font-size:15px"><tspan style="font-style:italic">I</tspan><tspan dx="2" dy="4" style="font-size:12.0px">2</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <line x1="233.8" y1="93" x2="251.4" y2="93" class="line muted" style="stroke:var(--muted);stroke-width:4"/>
+  <path d="M260.4 93 L251.4 98.5 L251.4 87.5 Z" class="dot" style="fill:var(--muted);stroke:none"/>
+  <text x="246.1" y="80" class="label" text-anchor="middle" style="font-size:15px"><tspan style="font-style:italic">I</tspan><tspan dx="2" dy="4" style="font-size:12.0px">3</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <line x1="311.4" y1="93" x2="329" y2="93" class="line muted" style="stroke:var(--muted);stroke-width:4"/>
+  <path d="M338 93 L329 98.5 L329 87.5 Z" class="dot" style="fill:var(--muted);stroke:none"/>
+  <text x="323.7" y="80" class="label" text-anchor="middle" style="font-size:15px"><tspan style="font-style:italic">I</tspan><tspan dx="2" dy="4" style="font-size:12.0px">4</tspan><tspan dy="-4">&#8203;</tspan></text>
+  </svg>
+  <figcaption><b>재고가 네 주를 잇는다.</b> 굵은 회색 화살표가 재고다. 위의 화살표는 만든 양, 아래의 화살표는 수요(톤)다.</figcaption>
+</figure>
+
+<div class="box definition" id="def-balance">
+  <p class="box-label">정의 · inventory balance constraint</p>
+  <p>지난 기간에서 넘어온 재고와 이번 기간에 만든 양의 합이 이번 기간의 수요와 남는 재고의 합과 같다는 등식을 <b>inventory balance constraint</b>라고 한다.</p>
+</div>
+
+<p>이 장에서 한 기간은 한 주다. 그래서 inventory balance constraint도 주마다 하나씩, 모두 넷이다.</p>
+
+<h2 id="running-total">재고는 만든 양의 합에서 수요의 합을 뺀 값이다</h2>
+
+<p>네 등식에는 생산량 넷과 재고 넷이 나온다. 재고도 생산량처럼 따로 정할 수 있는 양일까? 첫 등식에서 $I_1=x_1-30$이다. 이것을 둘째 등식에 대입해 $I_2$를 구하고, 셋째와 넷째 등식에도 차례로 대입한다.</p>
+
+$$\begin{aligned}
+I_2&=(x_1+x_2)-(30+10)\\
+I_3&=(x_1+x_2+x_3)\\
+&\qquad-(30+10+20)\\
+I_4&=(x_1+x_2+x_3+x_4)\\
+&\qquad-(30+10+20+50)
+\end{aligned}$$
+
+<p>재고는 그때까지 만든 양의 합에서 그때까지의 수요의 합을 뺀 값이다. 따라서 생산량 넷을 정하면 재고 넷은 계산으로 나온다.</p>
+
+<p>모자란 20톤을 되도록 늦게 만드는 계획으로 확인해 보자. 넷째 주에는 이미 한도까지 만든다. 그래서 셋째 주에 10톤을 더 만들어 한도를 채우고, 나머지 10톤은 둘째 주에 더 만든다. 생산량은 차례로 30, 20, 30, 30톤이다.</p>
+
+<figure id="fig-cumulative">
+  <div class="plot-host" id="cumulative-plot"></div>
+  <figcaption><b>두 점의 높이 차이가 재고다.</b> 채운 점은 그 주까지 만든 양의 합, 빈 점은 그 주까지의 수요의 합이다. 회색 선분의 길이가 그 주가 끝날 때의 재고다. 첫째 주와 넷째 주에는 두 점이 겹쳐 재고가 0이다.</figcaption>
+</figure>
+
+<p>재고는 계산으로 나오지만 모형에는 변수로 함께 둔다. 그러면 등식마다 이웃한 두 주의 양만 나오고, 재고에 대한 조건과 비용도 짧게 쓸 수 있다. 재고를 정하는 등식 넷을 함께 적으므로, 변수로 두어도 가능한 계획은 달라지지 않는다.</p>
+
+<h3 id="nonnegative">재고가 음수이면 수요를 다 채우지 못한 것이다</h3>
+
+<p><a href="#attempt-week-by-week">시도</a>의 생산량 30, 10, 20, 30톤을 대입하면 $I_4=90-110=-20$이다. 창고에 $-20$톤이 있을 수는 없다. 넷째 주까지의 수요를 20톤 채우지 못했다는 뜻이다.</p>
+
+<p>그러면 마지막 주의 재고만 0 이상인지 확인하면 될까? 셋째 주까지 30, 0, 30톤을 만드는 경우를 보자. 셋째 주까지 만든 양과 수요는 모두 60톤이므로 $I_3=0$이다. 그런데 둘째 주까지는 만든 양이 30톤, 수요가 40톤이어서 $I_2=-10$이다.</p>
+
+<figure id="fig-late">
+  <div class="plot-host" id="late-plot"></div>
+  <figcaption><b>셋째 주에는 합이 같아지지만 둘째 주에는 모자란다.</b> 채운 점은 만든 양의 합, 빈 점은 수요의 합이다. 둘째 주에는 채운 점이 빈 점보다 10톤 아래에 있다.</figcaption>
+</figure>
+
+<p>둘째 주에 못 보낸 10톤을 셋째 주에 보내면 납기에 늦는다. 이 장에서는 수요를 그 주에 모두 내보내야 한다고 하자. 그러려면 어느 주에나 그 주까지 만든 양의 합이 그 주까지의 수요의 합 이상이어야 한다. 그래서 재고가 0 이상이라는 조건을 네 주에 모두 적는다.</p>
+
+$$I_1\ge0,\quad I_2\ge0,\quad I_3\ge0,\quad I_4\ge0$$
+
+<h3 id="any-week">몇째 주에나 쓰는 식</h3>
+
+<p>주가 더 많아도 쓸 수 있게 문자로 적자. 몇째 주인지를 $t$로 쓰면, $t$째 주의 생산량은 $x_t$, 재고는 $I_t$다. 바로 앞 주의 재고는 $I_{t-1}$이다.</p>
+
+<p>계획을 시작할 때의 재고는 $I_0$으로 쓴다. 첫째 주의 앞이므로 번호가 0이다. 이 장에서는 $I_0=0$이다.</p>
+
+<p>$t$째 주의 수요는 $d_t$로 쓴다. $d$는 수요를 뜻하는 영어 demand의 첫 글자다. 이 장에서는 $d_1=30$, $d_2=10$, $d_3=20$, $d_4=50$이다.</p>
+
+<div class="box theorem" id="formula-inventory">
+  <p class="box-label">공식 · 재고와 생산량</p>
+  <p>$t$는 $1,2,3,\ldots$ 가운데 한 주의 번호이고, 시작할 때의 재고 $I_0$은 0 이상이다.</p>
+  <ul>
+    <li>$I_{t-1}+x_t=d_t+I_t$<br>지난주의 재고와 이번 주의 생산량을 더하면, 이번 주의 수요와 재고를 더한 것과 같다.</li>
+    <li>$I_t=I_0+(x_1+\cdots+x_t)$<br>$\phantom{I_t=I_0}-(d_1+\cdots+d_t)$<br>재고는 시작할 때의 재고에 만든 양의 합을 더하고 수요의 합을 뺀 값이다.</li>
+    <li>$I_1,\ldots,I_t$가 모두 0 이상이면 첫째 주부터 $t$째 주까지의 수요를 모두 그 주에 내보낼 수 있다. $I_t$가 음수이면 $t$째 주까지의 수요를 다 채우지 못한 것이다.</li>
+  </ul>
+</div>
+
+<h2 id="model">네 주를 한 문제로 모은다</h2>
+
+<p>계획을 비교할 기준은 비용으로 하자. 1톤을 만드는 데는 10만 원이 든다. 둘째 주에만 원료가 싸서 7만 원이다. 이 장의 비용은 모두 만 원 단위로 쓴다. 네 주의 생산비는 $10x_1+7x_2+10x_3+10x_4$다.</p>
+
+<p>남은 물건에는 보관비가 든다. 한 주가 끝날 때 남은 물건 1톤마다 1만 원이다. 네 주의 보관비는 $I_1+I_2+I_3+I_4$다.</p>
+
+<p>생산비와 보관비를 더한 것이 objective function이다. 앞에서 적은 constraint와 한곳에 모으면 다음과 같다.</p>
+
+$$\begin{aligned}
+\text{minimize}\quad&10x_1+7x_2+10x_3+10x_4\\
+&\;+I_1+I_2+I_3+I_4\\[4pt]
+\text{subject to}\quad&x_1=30+I_1\\
+&I_1+x_2=10+I_2\\
+&I_2+x_3=20+I_3\\
+&I_3+x_4=50+I_4\\
+&0\le x_1,\,x_2,\,x_3,\,x_4\le30\\
+&I_1,\,I_2,\,I_3,\,I_4\ge0
+\end{aligned}$$
+
+<p>decision variable은 여덟이다. 등식 넷에 어느 변수가 나오는지 표로 나타내면 다음과 같다.</p>
+
+<figure id="fig-links">
+  <svg class="plot" viewBox="0 0 342 184" width="424" height="228" role="img" aria-labelledby="fig-links-title">
+  <title id="fig-links-title">행은 네 주의 등식, 열은 변수 여덟이다. 생산량 x1, x2, x3, x4는 자기 주의 등식에만 나온다. 재고 I1은 첫째와 둘째, I2는 둘째와 셋째, I3은 셋째와 넷째 등식에 나온다. I4는 넷째 등식에만 나온다.</title>
+  <text x="75.5" y="22" class="label accent" text-anchor="middle" style="font-size:14px"><tspan style="font-style:italic">x</tspan><tspan dy="4" style="font-size:11.2px">1</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="110.5" y="22" class="label accent" text-anchor="middle" style="font-size:14px"><tspan style="font-style:italic">x</tspan><tspan dy="4" style="font-size:11.2px">2</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="145.5" y="22" class="label accent" text-anchor="middle" style="font-size:14px"><tspan style="font-style:italic">x</tspan><tspan dy="4" style="font-size:11.2px">3</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="180.5" y="22" class="label accent" text-anchor="middle" style="font-size:14px"><tspan style="font-style:italic">x</tspan><tspan dy="4" style="font-size:11.2px">4</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="215.5" y="22" class="label" text-anchor="middle" style="font-size:14px"><tspan style="font-style:italic">I</tspan><tspan dx="2" dy="4" style="font-size:11.2px">1</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="250.5" y="22" class="label" text-anchor="middle" style="font-size:14px"><tspan style="font-style:italic">I</tspan><tspan dx="2" dy="4" style="font-size:11.2px">2</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="285.5" y="22" class="label" text-anchor="middle" style="font-size:14px"><tspan style="font-style:italic">I</tspan><tspan dx="2" dy="4" style="font-size:11.2px">3</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="320.5" y="22" class="label" text-anchor="middle" style="font-size:14px"><tspan style="font-style:italic">I</tspan><tspan dx="2" dy="4" style="font-size:11.2px">4</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="4" y="57" class="label" text-anchor="start" style="font-size:13px">첫째 주</text>
+  <rect x="58" y="34" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="93" y="34" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="128" y="34" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="163" y="34" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="198" y="34" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="233" y="34" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="268" y="34" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="303" y="34" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <text x="4" y="93" class="label" text-anchor="start" style="font-size:13px">둘째 주</text>
+  <rect x="58" y="70" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="93" y="70" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="128" y="70" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="163" y="70" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="198" y="70" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="233" y="70" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="268" y="70" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="303" y="70" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <text x="4" y="129" class="label" text-anchor="start" style="font-size:13px">셋째 주</text>
+  <rect x="58" y="106" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="93" y="106" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="128" y="106" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="163" y="106" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="198" y="106" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="233" y="106" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="268" y="106" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="303" y="106" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <text x="4" y="165" class="label" text-anchor="start" style="font-size:13px">넷째 주</text>
+  <rect x="58" y="142" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="93" y="142" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="128" y="142" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="163" y="142" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="198" y="142" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="233" y="142" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="268" y="142" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="303" y="142" width="35" height="36" class="line muted" style="fill:none;stroke-width:.7"/>
+  <rect x="204" y="40" width="23" height="60" class="area" style="fill:var(--muted);fill-opacity:.45;stroke:none"/>
+  <rect x="239" y="76" width="23" height="60" class="area" style="fill:var(--muted);fill-opacity:.45;stroke:none"/>
+  <rect x="274" y="112" width="23" height="60" class="area" style="fill:var(--muted);fill-opacity:.45;stroke:none"/>
+  <rect x="309" y="148" width="23" height="24" class="area" style="fill:var(--muted);fill-opacity:.45;stroke:none"/>
+  <rect x="64" y="40" width="23" height="24" class="area fill-accent"/>
+  <rect x="99" y="76" width="23" height="24" class="area fill-accent"/>
+  <rect x="134" y="112" width="23" height="24" class="area fill-accent"/>
+  <rect x="169" y="148" width="23" height="24" class="area fill-accent"/>
+  </svg>
+  <figcaption><b>등식마다 어느 변수가 나오나.</b> 회색으로 칠한 $I_1$, $I_2$, $I_3$은 이웃한 두 등식에 걸쳐 있다. 이 셋을 빼면 등식 사이에 공통인 변수가 없다.</figcaption>
+</figure>
+
+<div class="box definition" id="def-model">
+  <p class="box-label">정의 · multiperiod planning model</p>
+  <p>여러 기간의 결정을 기간마다 decision variable로 두고 한 문제로 적은 mathematical programming model을 <b>multiperiod planning model</b>이라고 한다.</p>
+</div>
+
+<p>이 장의 생산 계획에서는 다음 주로 넘어가는 재고의 등식으로 이웃한 두 주를 이었다. 변수의 값은 정수가 아니어도 되고 식은 모두 일차이므로, 이 모형은 <a href="032-inequality-regions.html#def-lp">linear programming</a>의 문제다.</p>
+
+<p>이 모형은 네 주의 수요와 비용을 첫째 주가 시작하기 전에 모두 안다고 보고 세웠다. 그래서 네 주의 생산량을 처음에 모두 정할 수 있다.</p>
+
+<p>이제 처음 질문에 답할 수 있다. 주마다 변수를 두고, 한 주의 결정이 다음 주의 조건을 바꾸는 관계를 식으로 적으면 여러 주의 계획이 한 문제가 된다. 이 장에서는 재고의 등식이 그 관계를 나타낸다. 이 문제를 풀어 가장 싼 계획을 찾아보자.</p>
+
+<h2 id="cheapest">가장 싼 계획을 찾는다</h2>
+
+<p><a href="#fig-cumulative">되도록 늦게 만드는 계획</a> 30, 20, 30, 30톤은 재고가 0, 10, 20, 0톤이므로 모든 constraint를 만족한다. 이 계획의 비용은 1070이다.</p>
+
+$$\begin{aligned}
+\text{생산비}&=10\cdot30+7\cdot20\\
+&\quad+10\cdot30+10\cdot30=1040\\
+\text{보관비}&=0+10+20+0=30
+\end{aligned}$$
+
+<p>더 싼 계획이 있을까? 첫째 주의 생산량은 바꿀 수 없다. 시작할 때 재고가 없으므로 수요 30톤을 모두 첫째 주에 만들어야 하고, 한도도 30톤이다. 그래서 $x_1=30$, $I_1=0$이다. 넷째 주도 우선 한도인 30톤을 만든다고 하자. 남은 것은 둘째 주와 셋째 주다.</p>
+
+<p><a href="#fig-plan">아래 그림</a>에서 둘째 주의 생산량을 20톤에서 30톤으로 늘린 다음, 셋째 주의 생산량을 30톤에서 20톤으로 줄이려고 한다. 막대를 움직이기 전에 짐작해 보자. 두 막대를 모두 옮기고 나면 비용은 1070보다 클까, 작을까?</p>
+
+<figure class="interactive" id="fig-plan">
+  <div class="plot-host" id="plan-plot"></div>
+  <table id="plan-table" aria-label="주마다의 생산량과 재고(톤)">
+    <thead><tr><th scope="col">톤</th><th scope="col">1주</th><th scope="col">2주</th><th scope="col">3주</th><th scope="col">4주</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">생산</th><td>30</td><td id="plan-x2-cell">20</td><td id="plan-x3-cell">30</td><td>30</td></tr>
+      <tr><th scope="row">재고</th><td>0</td><td id="plan-I2">10</td><td id="plan-I3">20</td><td id="plan-I4">0</td></tr>
+    </tbody>
+  </table>
+  <div class="readout" aria-live="polite"><div id="plan-note">비용 1070</div></div>
+  <div class="controls">
+    <div class="control"><label for="plan-x2">둘째 주의 생산량 $x_2$ = <b id="plan-x2-value">20</b></label><input type="range" id="plan-x2" min="0" max="30" step="5" value="20" aria-valuetext="20톤"></div>
+    <div class="control"><label for="plan-x3">셋째 주의 생산량 $x_3$ = <b id="plan-x3-value">30</b></label><input type="range" id="plan-x3" min="0" max="30" step="5" value="30" aria-valuetext="30톤"></div>
+  </div>
+  <figcaption><b>막대 하나를 움직이면 그 주부터 넷째 주까지의 재고가 같은 양만큼 바뀐다.</b> 주마다 왼쪽의 초록색 막대는 생산량, 오른쪽의 회색 막대는 재고다. 재고가 음수이면 막대가 0 아래로 내려가고 주황색으로 바뀐다.</figcaption>
+</figure>
+
+<p>비용은 1050으로 줄어든다. 둘째 주가 끝날 때의 재고가 10톤 늘어 보관비는 10 늘어난다. 그러나 10톤을 1톤에 10이 아니라 7을 들여 만들므로 생산비는 30 줄어든다.</p>
+
+<h3 id="lower-bound">1050보다 싼 계획은 없다</h3>
+
+<p>막대로는 5톤씩만 바꿔 보았고, 넷째 주는 30톤으로 고정했다. 나머지 계획까지 모두 살피려면 비용을 생산량의 식으로 써야 한다. $x_1=30$을 재고의 식에 대입하자.</p>
+
+$$\begin{aligned}
+I_2&=x_2-10\\
+I_3&=x_2+x_3-30\\
+I_4&=x_2+x_3+x_4-80
+\end{aligned}$$
+
+<p>보관비는 세 재고의 합이다.</p>
+
+$$I_2+I_3+I_4=3x_2+2x_3+x_4-120$$
+
+<p>$x_2$의 계수가 3인 것은 둘째 주에 만든 양이 세 재고의 식에 한 번씩 더해지기 때문이다. 내보낸 양은 반대로 그 주부터 넷째 주까지의 재고에서 한 번씩 빠진다. 둘째 주의 10톤은 세 번, 셋째 주의 20톤은 두 번, 넷째 주의 50톤은 한 번 빠진다. 그래서 빼는 수는 $30+40+50=120$이다.</p>
+
+<p>여기에 생산비 $300+7x_2+10x_3+10x_4$를 더하면 전체 비용이다.</p>
+
+$$180+10x_2+12x_3+11x_4$$
+
+<p>이 값은 얼마까지 작아질 수 있을까? constraint에서 세 생산량의 조건을 찾자.</p>
+
+<div class="table-wrap" id="table-bounds">
+<table>
+  <thead><tr><th scope="col">constraint</th><th scope="col">생산량의 조건</th></tr></thead>
+  <tbody>
+    <tr><td>$I_4\ge0$</td><td>$x_2+x_3+x_4\ge80$</td></tr>
+    <tr><td>둘째 주의 한도</td><td>$x_2\le30$</td></tr>
+    <tr><td>넷째 주의 한도</td><td>$x_4\le30$</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>셋째 주에도 만들어야 하는 양이 있다. 합이 80톤 이상이어야 하는데 둘째 주와 넷째 주에는 30톤씩만 만들 수 있다. 그러므로 $x_3\ge80-30-30=20$이다.</p>
+
+<p>표의 첫 조건은 세 생산량의 합에 대한 것이다. 이 조건을 쓰려면 식 안에 세 생산량의 합이 있어야 한다. $x_4$의 계수 11로 합을 묶으면, 10은 $11-1$이고 12는 $11+1$이므로 $x_3-x_2$가 남는다. $x_3$은 20 이상이고 $x_2$는 30 이하이므로 남은 부분이 얼마 이상인지도 바로 알 수 있다.</p>
+
+$$\begin{aligned}
+&10x_2+12x_3+11x_4\\
+&=11(x_2+x_3+x_4)+x_3-x_2\\
+&\ge11\cdot80+20-30=870
+\end{aligned}$$
+
+<p>따라서 비용은 $180+870=1050$ 이상이다. 1050이 되려면 $x_2=30$, $x_3=20$이고 세 생산량의 합이 80이어야 하므로 $x_4=30$이다. 이때 재고는 0, 20, 20, 0톤이어서 모든 constraint를 만족한다. 그러므로 optimal solution의 생산량은 30, 30, 20, 30톤 하나뿐이다. 생산량이 정수가 아닌 계획까지 살펴도 그렇다.</p>
+
+<h3 id="one-ton">왜 이 계획이 가장 싼가</h3>
+
+<p>넷째 주에 쓸 1톤을 어느 주에 만드는 것이 가장 싼지 비교해 보자. 둘째 주에 만들면 둘째 주와 셋째 주가 끝날 때 두 번 보관비가 든다.</p>
+
+<div class="table-wrap" id="table-one-ton">
+<table>
+  <thead><tr><th scope="col">만드는 주</th><th scope="col">생산비</th><th scope="col">보관비</th><th scope="col">합</th></tr></thead>
+  <tbody>
+    <tr><td>둘째 주</td><td>7</td><td>2</td><td><b>9</b></td></tr>
+    <tr><td>셋째 주</td><td>10</td><td>1</td><td><b>11</b></td></tr>
+    <tr><td>넷째 주</td><td>10</td><td>0</td><td><b>10</b></td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>앞의 비용 식에서 세 계수는 차례로 10, 12, 11이었다. 그 식은 수요를 따로 빼므로, 계수에는 넷째 주가 끝날 때의 보관비까지 들어 있다. 여기서 비교하는 1톤은 넷째 주에 내보내므로 합이 1씩 작다.</p>
+
+<p>둘째 주에 만드는 것이 가장 싸므로 한도인 30톤을 만든다. 그 주의 수요 10톤을 내보내면 20톤이 남는다. 그다음으로 싼 넷째 주에도 한도인 30톤을 만든다. 셋째 주와 넷째 주의 수요는 모두 70톤인데, 남은 20톤과 넷째 주에 만드는 30톤을 더하면 50톤이다. 모자란 20톤은 셋째 주에 만든다.</p>
+
+<p>1070인 계획은 이 계획보다 둘째 주에 10톤 덜 만들고 셋째 주에 10톤 더 만든다. 표에서 셋째 주의 1톤은 둘째 주의 1톤보다 $11-9=2$만큼 비싸므로, 10톤이면 비용이 20 크다.</p>
+
+<p>두 계획은 모두 수요를 제때 내보낸다. 비용을 주마다 나누어 비교해 보자.</p>
+
+<figure id="fig-two-plans">
+  <svg class="plot" viewBox="0 0 340 204" width="422" height="253" role="img" aria-labelledby="fig-two-plans-title">
+  <title id="fig-two-plans-title">두 계획의 주마다 비용. 30, 20, 30, 30톤을 만드는 계획은 300, 150, 320, 300이고 합이 1070이다. 30, 30, 20, 30톤을 만드는 계획은 300, 230, 220, 300이고 합이 1050이다. 보관비는 첫 계획이 둘째 주 10, 셋째 주 20, 둘째 계획이 둘째 주와 셋째 주에 20씩이다.</title>
+  <text x="81" y="14" class="label" text-anchor="middle" style="font-size:14px">30, 20, 30, 30톤</text>
+  <text x="81" y="33" class="label" text-anchor="middle" style="font-size:15px">비용 1070</text>
+  <rect x="6" y="64" width="30" height="114" class="area fill-accent"/>
+  <text x="21" y="59" class="label" text-anchor="middle" style="font-size:13.5px">300</text>
+  <text x="21" y="196" class="label" text-anchor="middle" style="font-size:13px">1주</text>
+  <rect x="46" y="124.8" width="30" height="53.2" class="area fill-accent"/>
+  <rect x="46" y="121" width="30" height="3.8" class="area" style="fill:var(--muted);fill-opacity:.8;stroke:none"/>
+  <text x="61" y="116" class="label" text-anchor="middle" style="font-size:13.5px">150</text>
+  <text x="61" y="196" class="label" text-anchor="middle" style="font-size:13px">2주</text>
+  <rect x="86" y="64" width="30" height="114" class="area fill-accent"/>
+  <rect x="86" y="56.4" width="30" height="7.6" class="area" style="fill:var(--muted);fill-opacity:.8;stroke:none"/>
+  <text x="101" y="51.4" class="label" text-anchor="middle" style="font-size:13.5px">320</text>
+  <text x="101" y="196" class="label" text-anchor="middle" style="font-size:13px">3주</text>
+  <rect x="126" y="64" width="30" height="114" class="area fill-accent"/>
+  <text x="141" y="59" class="label" text-anchor="middle" style="font-size:13.5px">300</text>
+  <text x="141" y="196" class="label" text-anchor="middle" style="font-size:13px">4주</text>
+  <line x1="1" y1="178" x2="162" y2="178" class="line muted"/>
+  <text x="257" y="14" class="label" text-anchor="middle" style="font-size:14px">30, 30, 20, 30톤</text>
+  <text x="257" y="33" class="label" text-anchor="middle" style="font-size:15px">비용 1050</text>
+  <rect x="182" y="64" width="30" height="114" class="area fill-accent"/>
+  <text x="197" y="59" class="label" text-anchor="middle" style="font-size:13.5px">300</text>
+  <text x="197" y="196" class="label" text-anchor="middle" style="font-size:13px">1주</text>
+  <rect x="222" y="98.2" width="30" height="79.8" class="area fill-accent"/>
+  <rect x="222" y="90.6" width="30" height="7.6" class="area" style="fill:var(--muted);fill-opacity:.8;stroke:none"/>
+  <text x="237" y="85.6" class="label" text-anchor="middle" style="font-size:13.5px">230</text>
+  <text x="237" y="196" class="label" text-anchor="middle" style="font-size:13px">2주</text>
+  <rect x="262" y="102" width="30" height="76" class="area fill-accent"/>
+  <rect x="262" y="94.4" width="30" height="7.6" class="area" style="fill:var(--muted);fill-opacity:.8;stroke:none"/>
+  <text x="277" y="89.4" class="label" text-anchor="middle" style="font-size:13.5px">220</text>
+  <text x="277" y="196" class="label" text-anchor="middle" style="font-size:13px">3주</text>
+  <rect x="302" y="64" width="30" height="114" class="area fill-accent"/>
+  <text x="317" y="59" class="label" text-anchor="middle" style="font-size:13.5px">300</text>
+  <text x="317" y="196" class="label" text-anchor="middle" style="font-size:13px">4주</text>
+  <line x1="177" y1="178" x2="338" y2="178" class="line muted"/>
+  </svg>
+  <figcaption><b>둘째 주에 80을 더 쓰고 셋째 주에 100을 덜 쓴다.</b> 막대 하나는 한 주의 비용이다. 초록색은 생산비, 그 위의 회색은 보관비다.</figcaption>
+</figure>
+
+<p>둘째 주의 비용만 보면 150에서 230으로 80 늘어난다. 그 대신 셋째 주의 비용이 320에서 220으로 100 줄어든다. 둘째 주의 비용만 작게 하려고 했다면 이 계획을 찾지 못했을 것이다. 네 주의 비용을 objective function 하나로 더했기 때문에 두 변화를 함께 계산할 수 있었다.</p>
+
+<p><a href="#attempt-week-by-week">시도</a>에서 모자랐던 넷째 주의 수요도 이제 채운다. 셋째 주가 끝날 때의 재고 20톤에 넷째 주에 만든 30톤을 더해 50톤을 내보낸다.</p>
+
+<h2 id="answer">처음 질문에 답한다</h2>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">질문의 답</p>
+  <p>주마다 변수를 두고, 한 주의 결정이 다음 주의 조건을 바꾸는 관계까지 식으로 적어 한 문제로 모은다. 이 장의 생산 계획은 다음과 같이 적는다.</p>
+  <ul>
+    <li><b>변수.</b> 주마다 생산량과 주가 끝날 때의 재고를 decision variable로 둔다.</li>
+    <li><b>주를 잇는 등식.</b> 이웃한 두 주를 inventory balance constraint로 잇는다. 시작할 때의 재고에는 주어진 수를 쓴다.</li>
+    <li><b>주마다의 조건.</b> 생산량의 한도와 재고가 0 이상이라는 조건을 모든 주에 적는다.</li>
+    <li><b>비용.</b> 모든 주의 비용을 더해 objective function 하나로 적는다.</li>
+  </ul>
+</div>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="box-uses">
+  <p class="box-label">한 기간에 남은 것을 다음 기간에 쓰는 계획</p>
+  <ul>
+    <li><b>자금 계획.</b> 회사는 주마다 들어올 돈과 나갈 돈을 보고, 얼마를 빌리고 갚을지 정한다. 이번 주에 남은 현금과 갚지 않은 빚이 다음 주로 넘어간다.</li>
+    <li><b>원료 구매.</b> 식품 공장이 쓰는 기름은 달마다 값이 다르다. 값이 쌀 때 사서 보관해 두었다가 뒤에 쓴다. 지난달의 재고와 산 양을 더하면 쓴 양과 이번 달의 재고를 더한 것과 같다.</li>
+  </ul>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<ul>
+  <li>이 장의 등식은 한 주에 들어온 양과 나간 양을 맞춘 것이다. 주 대신 장소마다 이런 등식을 세우면, 공장에서 창고를 거쳐 도시로 가는 배송도 한 문제로 적을 수 있을까? <a href="686-min-cost-flow-problem.html">minimum-cost flow problem</a> 장에서 다룬다.</li>
+  <li>창고가 작아서 네 주의 재고 가운데 가장 큰 값을 작게 하고 싶다고 하자. 이 장의 수요와 한도에서는 셋째 주의 재고보다 큰 재고가 없으므로 $I_3$만 작게 하면 된다. 수요가 달라지면 재고가 가장 큰 주가 계획마다 다를 수 있다. 그때는 objective function을 어떻게 적을까? <a href="687-piecewise-linear-objectives.html">piecewise linear objective</a> 장에서 다룬다.</li>
+  <li>다음 주의 수요를 다음 주가 되어야 안다면, 네 주의 생산량을 첫째 주에 모두 정해 두는 것이 좋을까? <a href="1003-sequential-decision-problems.html">sequential decision problem</a> 장에서 다룬다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li><a href="#def-balance">inventory balance constraint</a>는 $I_{t-1}+x_t=d_t+I_t$다. $I_t$는 $t$째 주가 끝날 때의 재고다. 다음 주도 계획에 들어 있으면 다음 주의 등식에도 나온다.</li>
+    <li><a href="#running-total">생산량을 모두 정하면</a> 재고는 계산으로 나온다. 그래도 변수로 두면 조건과 비용을 짧게 쓸 수 있다.</li>
+    <li>수요를 모두 제때 내보내려면 <a href="#nonnegative">모든 주의 재고가 0 이상</a>이어야 한다. 마지막 주의 재고만 보아서는 알 수 없다.</li>
+    <li><a href="#def-model">multiperiod planning model</a>은 여러 기간의 결정을 기간마다 변수로 두고 한 문제로 적은 것이다. 이 장에서는 재고의 등식으로 주를 이었다.</li>
+    <li>한 주의 비용이 늘어도 <a href="#fig-two-plans">네 주의 비용은 줄어들 수 있다</a>.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-final-stock">
+  <p class="box-label">질문 1</p>
+  <p>본문에서 구한 가장 싼 계획은 넷째 주가 끝날 때 재고가 0이다. 다섯째 주에 쓸 물건을 10톤 이상 남기려면 어떤 constraint를 더해야 할까? 그때 가장 싼 계획과 비용은 얼마인가?</p>
+  <details><summary>답 보기</summary>
+    <p>$I_4\ge10$을 더한다. 네 주의 수요 110톤에 남길 10톤을 더하면 120톤 이상을 만들어야 한다. 한 주에 30톤까지 만들 수 있으므로 네 주에 모두 30톤씩 만드는 계획 하나만 가능하다.</p>
+    <p>재고는 0, 20, 30, 10톤이다. 생산비는 $300+210+300+300=1110$, 보관비는 60이므로 비용은 1170이다.</p>
+    <p>본문의 모형에는 다섯째 주가 없다. 넷째 주 뒤에 남긴 물건은 비용만 늘리고 쓰이는 곳이 식에 없으므로, 가장 싼 계획은 물건을 남기지 않는다. 남겨야 하는 양이 있으면 조건으로 적어야 한다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-warehouse">
+  <p class="box-label">질문 2</p>
+  <p>본문의 생산 계획에서 창고에 15톤까지만 보관할 수 있다고 하자. 어떤 constraint를 더해야 할까? 이 조건까지 만족하는 계획이 있을까?</p>
+  <details><summary>답 보기</summary>
+    <p>$I_1\le15$, $I_2\le15$, $I_3\le15$, $I_4\le15$를 더한다. 이 조건까지 만족하는 계획은 없다. 넷째 주의 등식에서 $I_3=50+I_4-x_4$이다. $I_4\ge0$이고 $x_4\le30$이므로 $I_3\ge50-30=20$이다. 셋째 주가 끝날 때 적어도 20톤이 있어야 하므로 15톤 이하일 수 없다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-equal-cost">
+  <p class="box-label">질문 3</p>
+  <p>둘째 주의 생산비도 1톤에 10이라고 하자. 다른 조건은 본문과 같다. 가장 싼 계획과 비용은 무엇인가?</p>
+  <details><summary>답 보기</summary>
+    <p>30, 20, 30, 30톤을 만드는 계획이고 비용은 1130이다. 생산비와 보관비를 따로 보면 알 수 있다.</p>
+    <p>네 주의 수요가 110톤이므로 110톤 이상을 만들어야 한다. 1톤의 생산비가 늘 10이므로 생산비는 1100 이상이다.</p>
+    <p>넷째 주의 등식에서 $I_3\ge50-30=20$이다. 셋째 주의 등식에서는 $I_2=20+I_3-x_3\ge20+20-30=10$이다. 그래서 보관비는 30 이상이다.</p>
+    <p>비용이 $1100+30=1130$이 되려면 $I_1=0$, $I_2=10$, $I_3=20$, $I_4=0$이어야 한다. 이 재고를 등식에 대입하면 생산량은 30, 20, 30, 30톤으로 정해진다. 생산비가 같으면 되도록 늦게 만드는 계획이 가장 싸다.</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var GRAY = 'fill:var(--muted);fill-opacity:.45;stroke:none';
+  function minus(n) { return String(n).replace('-', '−'); }
+
+  /* 만든 양의 합과 수요의 합. 두 점의 높이 차이가 재고다. */
+  function totals(id, made, need, top, label) {
+    Plot.create(document.getElementById(id), {
+      x: [0.5, made.length + 0.5], y: [0, top], aspect: 0.68, maxWidth: 440,
+      xTicks: made.map(function (_, i) { return i + 1; }), xFormat: function (t) { return t + '주'; },
+      yTicks: [0, 30, 60, 90, 120].filter(function (v) { return v <= top; }),
+      yLabel: '합 (톤)', label: label, pad: { l: 40, r: 14, t: 14, b: 30 }
+    }, function (fig) {
+      made.forEach(function (m, i) {
+        var t = i + 1, d = need[i];
+        if (m !== d) {
+          fig.line([t, d], [t, m], { cls: m < d ? 'warm' : 'muted' }).setAttribute('style', 'stroke-width:7;stroke-opacity:.55');
+          fig.text([t, (m + d) / 2], (m < d ? '모자란 양 ' : '재고 ') + Math.abs(m - d), { dx: 11, dy: 5, cls: m < d ? 'warm' : '' });
+        }
+        fig.point([t, d], { cls: 'hollow', r: 7 });
+        fig.point([t, m], { cls: 'accent', r: 4.5 });
+      });
+    });
+  }
+  totals('cumulative-plot', [30, 50, 80, 110], [30, 40, 60, 110], 120,
+    '만든 양의 합은 차례로 30, 50, 80, 110톤이고 수요의 합은 30, 40, 60, 110톤이다. 재고는 0, 10, 20, 0톤이다.');
+  totals('late-plot', [30, 30, 60], [30, 40, 60], 75,
+    '만든 양의 합은 차례로 30, 30, 60톤이고 수요의 합은 30, 40, 60톤이다. 둘째 주에는 만든 양이 10톤 모자라고 셋째 주에는 두 합이 같다.');
+
+  /* 조작 그림 */
+  var NAMES = ['첫째 주', '둘째 주', '셋째 주', '넷째 주'];
+  var input2 = document.getElementById('plan-x2'), input3 = document.getElementById('plan-x3');
+  function state() {
+    var x = [30, Number(input2.value), Number(input3.value), 30], need = [30, 10, 20, 50], stock = [], left = 0;
+    x.forEach(function (q, i) { left += q - need[i]; stock.push(left); });
+    return { x: x, stock: stock };
+  }
+  var plan = Plot.create(document.getElementById('plan-plot'), {
+    x: [0.5, 4.5], y: [-55, 45], aspect: 0.74, maxWidth: 440,
+    xTicks: [], yTicks: [-40, -20, 0, 20], yFormat: minus,
+    yLabel: '톤', label: '주마다의 생산량과 재고를 나타낸 막대. 수는 그림 아래의 표에 있다.', pad: { l: 40, r: 14, t: 14, b: 14 }
+  }, function (fig) {
+    var s = state();
+    s.x.forEach(function (q, i) {
+      var t = i + 1;
+      fig.rect([t - 0.32, 0], [t - 0.02, q], { cls: 'fill-accent' });
+      var bar = fig.rect([t + 0.02, 0], [t + 0.32, s.stock[i]], { cls: s.stock[i] < 0 ? 'fill-warm' : '' });
+      if (s.stock[i] >= 0) bar.setAttribute('style', GRAY);
+    });
+  });
+  function show() {
+    var s = state(), bad = -1, cost = 0, unit = [10, 7, 10, 10];
+    s.stock.forEach(function (v, i) {
+      if (v < 0 && bad < 0) bad = i;
+      cost += unit[i] * s.x[i] + v;
+      if (i) {
+        var cell = document.getElementById('plan-I' + (i + 1));
+        cell.textContent = minus(v);
+        cell.className = v < 0 ? 'is-bad' : '';
+      }
+    });
+    [[input2, 'plan-x2', s.x[1]], [input3, 'plan-x3', s.x[2]]].forEach(function (p) {
+      document.getElementById(p[1] + '-value').textContent = p[2];
+      document.getElementById(p[1] + '-cell').textContent = p[2];
+      p[0].setAttribute('aria-valuetext', p[2] + '톤');
+    });
+    var note = document.getElementById('plan-note');
+    note.className = bad < 0 ? '' : 'is-bad';
+    if (bad < 0) {
+      note.innerHTML = '네 주의 수요를 모두 제때 내보낸다.<br>비용 <b>' + cost + '</b>';
+    } else {
+      note.innerHTML = NAMES[bad] + '에 처음으로 ' + (-s.stock[bad]) + '톤이 모자란다.<br>feasible solution이 아니므로 비용을 비교하지 않는다.';
+    }
+    plan.redraw();
+  }
+  input2.addEventListener('input', show);
+  input3.addEventListener('input', show);
+  show();
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
