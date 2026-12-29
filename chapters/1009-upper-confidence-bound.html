@@ -3,19 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>upper confidence bound · 수학이라는 언어</title>
+<title>upper confidence bound: 덜 해 본 선택지에 더하는 덤 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="reinforcement-learning">
 <meta name="book:order" content="5335">
 <meta name="book:summary" content="ε-greedy는 이미 나쁜 줄 아는 선택지도 같은 확률로 계속 시험한다. 덜 해 본 만큼만 더 시험하게 할 수 있나?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+/* 조작 그림의 숫자가 바뀌어도 막대가 움직이지 않게 하고, 좁은 화면에서 표가 넘치지 않게 한다 */
+#follow-readout > div { white-space: nowrap; }
+#follow-best { display: inline-block; min-width: 2.2em; }
+#follow-t { display: inline-block; min-width: 2.7em; text-align: right; }
+#table-follow th, #table-follow td, #table-bound th, #table-bound td, #table-ahead th, #table-ahead td { padding-inline: 5px; }
+#table-follow td, #table-bound td, #table-ahead td, #table-constant td { text-align: right; }
+</style>
 <script src="../assets/js/book.js"></script>
+<script src="../assets/js/plot.js" defer></script>
 <meta name="description" content="ε-greedy는 이미 나쁜 줄 아는 선택지도 같은 확률로 계속 시험한다. 덜 해 본 만큼만 더 시험하게 할 수 있나?">
-<meta name="robots" content="noindex">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/1009-upper-confidence-bound.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="upper confidence bound">
+<meta property="og:title" content="upper confidence bound: 덜 해 본 선택지에 더하는 덤">
 <meta property="og:description" content="ε-greedy는 이미 나쁜 줄 아는 선택지도 같은 확률로 계속 시험한다. 덜 해 본 만큼만 더 시험하게 할 수 있나?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/1009-upper-confidence-bound.html">
 <meta property="og:locale" content="ko_KR">
@@ -32,11 +41,874 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>upper confidence bound</h1>
+  <h1>upper confidence bound: 덜 해 본 선택지에 더하는 덤</h1>
   <p class="lead">ε-greedy는 이미 나쁜 줄 아는 선택지도 같은 확률로 계속 시험한다. 덜 해 본 만큼만 더 시험하게 할 수 있나?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">둘 다 0.2다</h2>
+
+<p>의사가 환자 125명에게 세 치료를 나누어 주었다. 치료 1은 100명 가운데 20명, 치료 2는 5명 가운데 1명이 성공했다. 치료 3은 20명 가운데 14명이 성공했다. 이제 126째 환자가 왔다.</p>
+
+<figure id="fig-opening">
+  <svg class="plot" viewBox="0 0 340 172" width="422" height="213" role="img" aria-labelledby="fig-opening-title">
+  <title id="fig-opening-title">환자 125명의 결과. 치료 1은 100명 가운데 20명, 치료 2는 5명 가운데 1명, 치료 3은 20명 가운데 14명이 성공했다. 성공한 비율은 0.2, 0.2, 0.7이다. ε이 0.1인 ε-greedy로 다음 환자가 받을 확률은 30분의 1, 30분의 1, 30분의 28이다.</title>
+  <text x="118" y="16" class="label muted" text-anchor="middle" style="font-size:12.5px">결과</text>
+  <text x="226" y="16" class="label muted" text-anchor="middle" style="font-size:12.5px">성공한</text>
+  <text x="226" y="31" class="label muted" text-anchor="middle" style="font-size:12.5px">비율</text>
+  <text x="304" y="16" class="label muted" text-anchor="middle" style="font-size:12.5px">ε-greedy로</text>
+  <text x="304" y="31" class="label muted" text-anchor="middle" style="font-size:12.5px">받을 확률</text>
+  <text x="4" y="66" class="label muted" text-anchor="start" style="font-size:13.5px">치료 1</text>
+  <circle cx="58" cy="49.25" r="2.5" style="fill:var(--muted);fill-opacity:1;stroke:none"/>
+  <circle cx="63.4" cy="49.25" r="2.5" style="fill:var(--muted);fill-opacity:1;stroke:none"/>
+  <circle cx="68.8" cy="49.25" r="2.5" style="fill:var(--muted);fill-opacity:1;stroke:none"/>
+  <circle cx="74.2" cy="49.25" r="2.5" style="fill:var(--muted);fill-opacity:1;stroke:none"/>
+  <circle cx="79.6" cy="49.25" r="2.5" style="fill:var(--muted);fill-opacity:1;stroke:none"/>
+  <circle cx="85" cy="49.25" r="2.5" style="fill:var(--muted);fill-opacity:1;stroke:none"/>
+  <circle cx="90.4" cy="49.25" r="2.5" style="fill:var(--muted);fill-opacity:1;stroke:none"/>
+  <circle cx="95.8" cy="49.25" r="2.5" style="fill:var(--muted);fill-opacity:1;stroke:none"/>
+  <circle cx="101.2" cy="49.25" r="2.5" style="fill:var(--muted);fill-opacity:1;stroke:none"/>
+  <circle cx="106.6" cy="49.25" r="2.5" style="fill:var(--muted);fill-opacity:1;stroke:none"/>
+  <circle cx="112" cy="49.25" r="2.5" style="fill:var(--muted);fill-opacity:1;stroke:none"/>
+  <circle cx="117.4" cy="49.25" r="2.5" style="fill:var(--muted);fill-opacity:1;stroke:none"/>
+  <circle cx="122.8" cy="49.25" r="2.5" style="fill:var(--muted);fill-opacity:1;stroke:none"/>
+  <circle cx="128.2" cy="49.25" r="2.5" style="fill:var(--muted);fill-opacity:1;stroke:none"/>
+  <circle cx="133.6" cy="49.25" r="2.5" style="fill:var(--muted);fill-opacity:1;stroke:none"/>
+  <circle cx="139" cy="49.25" r="2.5" style="fill:var(--muted);fill-opacity:1;stroke:none"/>
+  <circle cx="144.4" cy="49.25" r="2.5" style="fill:var(--muted);fill-opacity:1;stroke:none"/>
+  <circle cx="149.8" cy="49.25" r="2.5" style="fill:var(--muted);fill-opacity:1;stroke:none"/>
+  <circle cx="155.2" cy="49.25" r="2.5" style="fill:var(--muted);fill-opacity:1;stroke:none"/>
+  <circle cx="160.6" cy="49.25" r="2.5" style="fill:var(--muted);fill-opacity:1;stroke:none"/>
+  <circle cx="166" cy="49.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="171.4" cy="49.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="176.8" cy="49.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="182.2" cy="49.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="187.6" cy="49.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="58" cy="57.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="63.4" cy="57.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="68.8" cy="57.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="74.2" cy="57.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="79.6" cy="57.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="85" cy="57.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="90.4" cy="57.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="95.8" cy="57.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="101.2" cy="57.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="106.6" cy="57.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="112" cy="57.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="117.4" cy="57.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="122.8" cy="57.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="128.2" cy="57.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="133.6" cy="57.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="139" cy="57.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="144.4" cy="57.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="149.8" cy="57.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="155.2" cy="57.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="160.6" cy="57.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="166" cy="57.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="171.4" cy="57.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="176.8" cy="57.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="182.2" cy="57.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="187.6" cy="57.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="58" cy="66.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="63.4" cy="66.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="68.8" cy="66.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="74.2" cy="66.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="79.6" cy="66.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="85" cy="66.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="90.4" cy="66.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="95.8" cy="66.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="101.2" cy="66.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="106.6" cy="66.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="112" cy="66.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="117.4" cy="66.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="122.8" cy="66.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="128.2" cy="66.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="133.6" cy="66.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="139" cy="66.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="144.4" cy="66.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="149.8" cy="66.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="155.2" cy="66.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="160.6" cy="66.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="166" cy="66.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="171.4" cy="66.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="176.8" cy="66.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="182.2" cy="66.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="187.6" cy="66.25" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="58" cy="74.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="63.4" cy="74.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="68.8" cy="74.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="74.2" cy="74.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="79.6" cy="74.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="85" cy="74.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="90.4" cy="74.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="95.8" cy="74.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="101.2" cy="74.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="106.6" cy="74.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="112" cy="74.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="117.4" cy="74.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="122.8" cy="74.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="128.2" cy="74.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="133.6" cy="74.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="139" cy="74.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="144.4" cy="74.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="149.8" cy="74.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="155.2" cy="74.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="160.6" cy="74.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="166" cy="74.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="171.4" cy="74.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="176.8" cy="74.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="182.2" cy="74.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <circle cx="187.6" cy="74.75" r="2.5" style="fill:var(--muted);fill-opacity:0.25;stroke:none"/>
+  <text x="226" y="66" class="label muted" text-anchor="middle" style="font-size:14px">0.2</text>
+  <text x="304" y="66" class="label " text-anchor="middle" style="font-size:14px">1/30</text>
+  <text x="4" y="120" class="label warm" text-anchor="start" style="font-size:13.5px">치료 2</text>
+  <circle cx="58" cy="116" r="2.5" style="fill:var(--warm);fill-opacity:1;stroke:none"/>
+  <circle cx="63.4" cy="116" r="2.5" style="fill:var(--warm);fill-opacity:0.25;stroke:none"/>
+  <circle cx="68.8" cy="116" r="2.5" style="fill:var(--warm);fill-opacity:0.25;stroke:none"/>
+  <circle cx="74.2" cy="116" r="2.5" style="fill:var(--warm);fill-opacity:0.25;stroke:none"/>
+  <circle cx="79.6" cy="116" r="2.5" style="fill:var(--warm);fill-opacity:0.25;stroke:none"/>
+  <text x="226" y="120" class="label warm" text-anchor="middle" style="font-size:14px">0.2</text>
+  <text x="304" y="120" class="label " text-anchor="middle" style="font-size:14px">1/30</text>
+  <text x="4" y="154" class="label accent" text-anchor="start" style="font-size:13.5px">치료 3</text>
+  <circle cx="58" cy="150" r="2.5" style="fill:var(--accent);fill-opacity:1;stroke:none"/>
+  <circle cx="63.4" cy="150" r="2.5" style="fill:var(--accent);fill-opacity:1;stroke:none"/>
+  <circle cx="68.8" cy="150" r="2.5" style="fill:var(--accent);fill-opacity:1;stroke:none"/>
+  <circle cx="74.2" cy="150" r="2.5" style="fill:var(--accent);fill-opacity:1;stroke:none"/>
+  <circle cx="79.6" cy="150" r="2.5" style="fill:var(--accent);fill-opacity:1;stroke:none"/>
+  <circle cx="85" cy="150" r="2.5" style="fill:var(--accent);fill-opacity:1;stroke:none"/>
+  <circle cx="90.4" cy="150" r="2.5" style="fill:var(--accent);fill-opacity:1;stroke:none"/>
+  <circle cx="95.8" cy="150" r="2.5" style="fill:var(--accent);fill-opacity:1;stroke:none"/>
+  <circle cx="101.2" cy="150" r="2.5" style="fill:var(--accent);fill-opacity:1;stroke:none"/>
+  <circle cx="106.6" cy="150" r="2.5" style="fill:var(--accent);fill-opacity:1;stroke:none"/>
+  <circle cx="112" cy="150" r="2.5" style="fill:var(--accent);fill-opacity:1;stroke:none"/>
+  <circle cx="117.4" cy="150" r="2.5" style="fill:var(--accent);fill-opacity:1;stroke:none"/>
+  <circle cx="122.8" cy="150" r="2.5" style="fill:var(--accent);fill-opacity:1;stroke:none"/>
+  <circle cx="128.2" cy="150" r="2.5" style="fill:var(--accent);fill-opacity:1;stroke:none"/>
+  <circle cx="133.6" cy="150" r="2.5" style="fill:var(--accent);fill-opacity:0.25;stroke:none"/>
+  <circle cx="139" cy="150" r="2.5" style="fill:var(--accent);fill-opacity:0.25;stroke:none"/>
+  <circle cx="144.4" cy="150" r="2.5" style="fill:var(--accent);fill-opacity:0.25;stroke:none"/>
+  <circle cx="149.8" cy="150" r="2.5" style="fill:var(--accent);fill-opacity:0.25;stroke:none"/>
+  <circle cx="155.2" cy="150" r="2.5" style="fill:var(--accent);fill-opacity:0.25;stroke:none"/>
+  <circle cx="160.6" cy="150" r="2.5" style="fill:var(--accent);fill-opacity:0.25;stroke:none"/>
+  <text x="226" y="154" class="label accent" text-anchor="middle" style="font-size:14px">0.7</text>
+  <text x="304" y="154" class="label muted" text-anchor="middle" style="font-size:14px">28/30</text>
+  <rect x="272" y="42" width="64" height="88" rx="6" class="line curve dashed" style="stroke-width:1.2"/>
+  </svg>
+  <figcaption><b>시험한 환자는 100명과 5명인데, 다음에 시험할 확률은 같다.</b> 진한 점은 성공, 옅은 점은 실패다. 오른쪽은 $\varepsilon$이 0.1일 때 다음 환자가 그 치료를 받을 확률이다.</figcaption>
+</figure>
+
+<p>치료 1과 치료 2는 성공한 비율이 똑같이 0.2다. 그러나 두 수가 참값에 똑같이 가깝다고 볼 수는 없다. 성공 확률이 0.5인 치료라도 5명에게 주면 성공한 사람이 1명 이하일 확률이 ${\frac{6}{32}\approx0.19}$다. 같은 치료를 100명에게 주었을 때 성공한 사람이 20명 이하일 확률은 10억분의 1보다 작다. 치료 2의 0.2는 더 좋은 치료에서도 드물지 않게 나오는 결과이고, 치료 1의 0.2는 그렇지 않다.</p>
+
+<p><a href="1008-multi-armed-bandits.html#def-epsilon-greedy">$\varepsilon$-greedy</a>는 이 차이를 쓰지 않는다. $\varepsilon$이 0.1이면 126째 환자가 치료 1을 받을 확률도, 치료 2를 받을 확률도 $\frac1{30}$이다.</p>
+
+<p class="question">ε-greedy는 이미 나쁜 줄 아는 선택지도 같은 확률로 계속 시험한다. 덜 해 본 만큼만 더 시험하게 할 수 있나?</p>
+
+<p>시험할 확률 $\varepsilon$을 환자가 많아질수록 줄이면 될까? 시험하는 횟수는 줄어든다. 그래도 시험할 때 치료 1과 치료 2를 똑같은 확률로 주는 것은 바뀌지 않는다.</p>
+
+<details id="decreasing"><summary>$\varepsilon$을 줄이는 방법은 쓸모가 없나</summary>
+  <p>그렇지는 않다. $\varepsilon$을 알맞게 $\frac1t$에 비례하도록 줄이면, $t$째에 덜 좋은 선택지로 정할 확률도 $\frac1t$에 비례하는 수를 넘지 않는다. Auer, Cesa-Bianchi, Fischer가 2002년에 증명했다. 다만 이 정리의 보장을 받으려면 가장 좋은 선택지와 다른 선택지의 참값이 적어도 얼마나 차이 나는지 알고, 그 수에 맞추어 $\varepsilon$을 정해야 한다. 의사는 그 차이를 모른다.</p>
+</details>
+
+<h3 id="rules">환자와 치료</h3>
+
+<p>문제와 글자는 <a href="1008-multi-armed-bandits.html#def-bandit">multi-armed bandit</a> 장과 같다. 의사가 모르는 성공 확률은 치료 1, 2, 3이 0.2, 0.5, 0.8이다. 성공하면 1, 실패하면 0을 받는다.</p>
+
+<div class="table-wrap" id="table-letters">
+<table class="explain">
+  <thead><tr><th scope="col">글자</th><th scope="col">뜻</th><th scope="col">126째 환자 앞의 치료 2</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">$N_t(a)$</th><td>$t$째 치료를 정하기 전까지 치료 $a$를 받은 환자의 수</td><td>$5$</td></tr>
+    <tr><th scope="row">$Q_t(a)$</th><td>그 환자들의 결과를 평균한 값. 추정값이다</td><td>$0.2$</td></tr>
+    <tr><th scope="row">$q_*(a)$</th><td>치료 $a$의 성공 확률. 참값이다</td><td>$0.5$. 의사는 모른다</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="range">추정값은 얼마나 낮게 나올 수 있나</h2>
+
+<p>좋은 치료인데도 추정값이 낮게 나올 수 있다. 얼마나 낮게 나올 수 있는지는 횟수에 따라 다르다. 참값이 0.5인 치료를 5명에게 시험하는 일을 스무 번, 100명에게 시험하는 일을 스무 번 되풀이해 보았다.</p>
+
+<figure id="fig-range">
+  <svg class="plot" viewBox="0 0 340 316" width="422" height="392" role="img" aria-labelledby="fig-range-title">
+  <title id="fig-range-title">성공 확률이 0.5인 치료를 시험해 얻은 추정값. 5명씩 스무 번 시험한 추정값은 0.2에서 0.8까지 흩어지고, 100명씩 스무 번 시험한 추정값은 0.38에서 0.59까지 모여 있다. 추정값마다 오른쪽으로 0.547과 0.122 길이의 선을 그었더니 모든 선의 오른쪽 끝이 참값 0.5보다 크다.</title>
+  <text x="4" y="16" class="label " text-anchor="start" style="font-size:13.5px">5명씩 스무 번</text>
+  <text x="336" y="16" class="label muted" text-anchor="end" style="font-size:12.5px">선의 길이 0.547</text>
+  <line x1="125" y1="24" x2="125" y2="134" class="line curve" style="stroke-width:1.4"/>
+  <line x1="147.2" y1="30" x2="268.71" y2="30" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="147.2" cy="30" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="58.4" y1="35" x2="179.91" y2="35" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="58.4" cy="35" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="147.2" y1="40" x2="268.71" y2="40" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="147.2" cy="40" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="102.8" y1="45" x2="224.31" y2="45" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="102.8" cy="45" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="102.8" y1="50" x2="224.31" y2="50" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="102.8" cy="50" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="147.2" y1="55" x2="268.71" y2="55" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="147.2" cy="55" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="191.6" y1="60" x2="313.11" y2="60" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="191.6" cy="60" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="147.2" y1="65" x2="268.71" y2="65" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="147.2" cy="65" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="58.4" y1="70" x2="179.91" y2="70" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="58.4" cy="70" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="102.8" y1="75" x2="224.31" y2="75" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="102.8" cy="75" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="147.2" y1="80" x2="268.71" y2="80" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="147.2" cy="80" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="102.8" y1="85" x2="224.31" y2="85" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="102.8" cy="85" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="58.4" y1="90" x2="179.91" y2="90" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="58.4" cy="90" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="147.2" y1="95" x2="268.71" y2="95" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="147.2" cy="95" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="147.2" y1="100" x2="268.71" y2="100" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="147.2" cy="100" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="191.6" y1="105" x2="313.11" y2="105" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="191.6" cy="105" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="147.2" y1="110" x2="268.71" y2="110" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="147.2" cy="110" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="191.6" y1="115" x2="313.11" y2="115" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="191.6" cy="115" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="102.8" y1="120" x2="224.31" y2="120" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="102.8" cy="120" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="102.8" y1="125" x2="224.31" y2="125" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="102.8" cy="125" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="14" y1="134" x2="335.9" y2="134" class="line muted" style="stroke-width:1"/>
+  <line x1="14" y1="131" x2="14" y2="137" class="line muted" style="stroke-width:1"/>
+  <text x="14" y="150" class="label muted" text-anchor="middle" style="font-size:12px">0</text>
+  <line x1="125" y1="131" x2="125" y2="137" class="line muted" style="stroke-width:1"/>
+  <text x="125" y="150" class="label " text-anchor="middle" style="font-size:12px">참값 0.5</text>
+  <line x1="236" y1="131" x2="236" y2="137" class="line muted" style="stroke-width:1"/>
+  <text x="236" y="150" class="label muted" text-anchor="middle" style="font-size:12px">1</text>
+  <text x="4" y="176" class="label " text-anchor="start" style="font-size:13.5px">100명씩 스무 번</text>
+  <text x="336" y="176" class="label muted" text-anchor="end" style="font-size:12.5px">선의 길이 0.122</text>
+  <line x1="125" y1="184" x2="125" y2="294" class="line curve" style="stroke-width:1.4"/>
+  <line x1="142.76" y1="190" x2="169.93" y2="190" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="142.76" cy="190" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="129.44" y1="195" x2="156.61" y2="195" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="129.44" cy="195" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="131.66" y1="200" x2="158.83" y2="200" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="131.66" cy="200" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="120.56" y1="205" x2="147.73" y2="205" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="120.56" cy="205" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="107.24" y1="210" x2="134.41" y2="210" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="107.24" cy="210" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="131.66" y1="215" x2="158.83" y2="215" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="131.66" cy="215" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="98.36" y1="220" x2="125.53" y2="220" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="98.36" cy="220" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="133.88" y1="225" x2="161.05" y2="225" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="133.88" cy="225" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="144.98" y1="230" x2="172.15" y2="230" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="144.98" cy="230" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="122.78" y1="235" x2="149.95" y2="235" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="122.78" cy="235" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="109.46" y1="240" x2="136.63" y2="240" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="109.46" cy="240" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="125" y1="245" x2="152.17" y2="245" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="125" cy="245" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="125" y1="250" x2="152.17" y2="250" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="125" cy="250" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="120.56" y1="255" x2="147.73" y2="255" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="120.56" cy="255" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="127.22" y1="260" x2="154.39" y2="260" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="127.22" cy="260" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="120.56" y1="265" x2="147.73" y2="265" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="120.56" cy="265" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="122.78" y1="270" x2="149.95" y2="270" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="122.78" cy="270" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="125" y1="275" x2="152.17" y2="275" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="125" cy="275" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="138.32" y1="280" x2="165.49" y2="280" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="138.32" cy="280" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="116.12" y1="285" x2="143.29" y2="285" class="line accent" style="stroke-width:1.6;stroke-opacity:.45"/>
+  <circle cx="116.12" cy="285" r="2.6" style="fill:var(--accent);stroke:none"/>
+  <line x1="14" y1="294" x2="335.9" y2="294" class="line muted" style="stroke-width:1"/>
+  <line x1="14" y1="291" x2="14" y2="297" class="line muted" style="stroke-width:1"/>
+  <text x="14" y="310" class="label muted" text-anchor="middle" style="font-size:12px">0</text>
+  <line x1="125" y1="291" x2="125" y2="297" class="line muted" style="stroke-width:1"/>
+  <text x="125" y="310" class="label " text-anchor="middle" style="font-size:12px">참값 0.5</text>
+  <line x1="236" y1="291" x2="236" y2="297" class="line muted" style="stroke-width:1"/>
+  <text x="236" y="310" class="label muted" text-anchor="middle" style="font-size:12px">1</text>
+  </svg>
+  <figcaption><b>5명의 추정값은 넓게 흩어지고, 100명의 추정값은 참값 가까이에 모인다.</b> 점 하나가 시험 한 번의 추정값이다. 점에서 오른쪽으로 뻗은 선은 추정값에 더할 수이고, 길이는 아래에서 구한다. 컴퓨터로 만든 결과다.</figcaption>
+</figure>
+
+<p>5명씩일 때는 추정값이 0.2까지 내려갔다. 100명씩일 때 가장 낮은 추정값은 0.38이다. 수를 더한 값이 참값보다 작은 일을 줄이려면, 5명의 추정값에는 큰 수를, 100명의 추정값에는 작은 수를 더하면 된다.</p>
+
+<p>더할 수를 $b$라고 하자. 시험할 횟수를 $n$번으로 미리 정했다면 <a href="296-concentration-inequalities.html#thm-hoeffding">Hoeffding's inequality</a>를 쓸 수 있다. 받는 수가 0 이상 1 이하이므로 다음이 성립한다.</p>
+
+$$P\bigl((\text{추정값})\le(\text{참값})-b\bigr)\le e^{-2nb^2}$$
+
+<p>괄호 안의 부등식은 추정값에 $b$를 더해도 참값을 넘지 못한다는 뜻이다. 이 일의 확률을 작은 수 $\delta$ 이하로 하고 싶다. $\delta$는 ‘델타’라고 읽는다. 오른쪽이 꼭 $\delta$가 되는 $b$를 구하자.</p>
+
+$$\begin{aligned}
+e^{-2nb^2}&=\delta\\
+2nb^2&=\ln\frac1\delta\\
+b&=\sqrt{\frac{\ln(1/\delta)}{2n}}
+\end{aligned}$$
+
+<div class="box theorem" id="formula-width">
+  <p class="box-label">공식 · 추정값에 더할 수</p>
+  <p>받는 수가 언제나 0 이상 1 이하이고, 분포가 바뀌지 않으며, 결과가 서로 독립이라고 하자. 횟수 $n$을 미리 정하고 시험할 때, 추정값에 다음 수를 더한 값이 참값 이하일 확률은 $\delta$를 넘지 않는다. $\delta$는 0보다 크고 1보다 작은 수다.</p>
+  $$\sqrt{\frac{\ln(1/\delta)}{2n}}$$
+</div>
+
+<p>$\delta$가 0.05이면 더할 수는 5명일 때 0.547, 20명일 때 0.274, 100명일 때 0.122다. 횟수가 4배가 되면 절반이 된다. <a href="#fig-range">앞의 그림</a>에서 점마다 그은 선이 이 길이다.</p>
+
+<p>그림의 마흔 번 가운데 더한 값이 참값 0.5 이하인 일은 한 번도 없었다. 0.05는 넘지 않는 값일 뿐이다. 이항분포로 계산한 실제 확률은 5명일 때 0이고, 100명일 때 약 0.006이다. 참값이 무엇이든 맞게 만든 부등식이어서 이 예에서는 0.05가 실제 확률보다 훨씬 크다.</p>
+
+<h2 id="ucb">덤을 더한 값이 가장 큰 것으로 정한다</h2>
+
+<p>추정값에 더하는 수를 덤이라고 하자. 덤을 더한 값은 추정값이 높아도 크고, 덜 해 보아 덤이 커도 크다. <b>환자가 올 때마다 덤을 더한 값이 가장 큰 치료를 준다.</b> 그러면 지금까지 좋았던 치료나 아직 덜 해 본 치료를 주게 된다.</p>
+
+<p>$\delta$는 얼마로 할까? 하나로 정해 두면, 주지 않는 치료의 덤은 바뀌지 않는다. 가장 좋은 치료가 운이 나빠 덤을 더한 값까지 낮게 나오면, 그 치료를 다시 주지 않게 될 수 있다. 그래서 환자가 많아질수록 $\delta$를 줄인다. 그러면 주지 않는 치료의 덤도 조금씩 커진다.</p>
+
+<p>$t$째 환자에게는 $\delta=\frac1{t^4}$을 쓰자. 왜 네제곱인지는 <a href="#random-count">횟수를 셀 때</a> 나온다. ${\ln t^4=4\ln t}$이므로 덤은 다음과 같다.</p>
+
+$$\sqrt{\frac{4\ln t}{2n}}=\sqrt{\frac{2\ln t}{n}}$$
+
+<div class="box definition" id="def-ucb">
+  <p class="box-label">정의 · upper confidence bound와 UCB1</p>
+  <p>처음에는 모든 선택지를 한 번씩 해 본다. 그 뒤로는 $t$째에 선택지 $a$마다 <b>upper confidence bound</b>를 구한다. $U_t(a)$로 쓰고 ‘유 티 에이’라고 읽는다. 추정값에 덤을 더한 값이다.</p>
+  $$U_t(a)=Q_t(a)+\sqrt{\frac{2\ln t}{N_t(a)}}$$
+  <p>그리고 이 값이 가장 큰 선택지로 정한다. 값이 가장 큰 선택지가 둘 이상이면 그 가운데 하나를 같은 확률로 정한다.</p>
+  $$A_t=\operatorname*{argmax}_aU_t(a)$$
+  <p>이 방법을 <b>UCB1</b>이라고 한다.</p>
+</div>
+
+<p>126째 환자에게 줄 치료를 정해 보자. 치료 2의 upper confidence bound는 다음과 같다.</p>
+
+$$\begin{aligned}
+U_{126}(2)&=0.2+\sqrt{\frac{2\ln126}{5}}\\
+&\approx0.2+1.391=1.591
+\end{aligned}$$
+
+<figure id="fig-choose">
+  <svg class="plot" viewBox="0 0 340 146" width="422" height="181" role="img" aria-labelledby="fig-choose-title">
+  <title id="fig-choose-title">126째 환자 앞의 추정값과 덤. 치료 1은 0.2와 0.311을 더해 0.511, 치료 2는 0.2와 1.391을 더해 1.591, 치료 3은 0.7과 0.695를 더해 1.395다. 치료 2가 가장 크다.</title>
+  <text x="58" y="16" class="label muted" text-anchor="start" style="font-size:12.5px">추정값</text>
+  <text x="122" y="16" class="label muted" text-anchor="start" style="font-size:12.5px">덤</text>
+  <text x="336" y="16" class="label muted" text-anchor="end" style="font-size:12.5px">upper confidence bound</text>
+  <text x="4" y="49" class="label muted" text-anchor="start" style="font-size:13.5px">치료 1</text>
+  <rect x="56" y="30" width="29.2" height="28" class="area" style="fill:var(--muted);fill-opacity:0.6"/>
+  <rect x="85.2" y="30" width="45.41" height="28" class="area" style="fill:var(--muted);fill-opacity:0.18;stroke:var(--muted);stroke-opacity:.6;stroke-width:1"/>
+  <text x="70.6" y="49" class="label " text-anchor="middle" style="font-size:12.5px">0.2</text>
+  <text x="107.9" y="49" class="label " text-anchor="middle" style="font-size:12.5px">0.311</text>
+  <text x="336" y="49" class="label " text-anchor="end" style="font-size:14px">0.511</text>
+  <text x="4" y="89" class="label warm" text-anchor="start" style="font-size:13.5px">치료 2</text>
+  <rect x="56" y="70" width="29.2" height="28" class="area" style="fill:var(--warm);fill-opacity:0.6"/>
+  <rect x="85.2" y="70" width="203.07" height="28" class="area" style="fill:var(--warm);fill-opacity:0.18;stroke:var(--warm);stroke-opacity:.6;stroke-width:1"/>
+  <text x="70.6" y="89" class="label " text-anchor="middle" style="font-size:12.5px">0.2</text>
+  <text x="186.73" y="89" class="label " text-anchor="middle" style="font-size:12.5px">1.391</text>
+  <text x="336" y="89" class="label warm" text-anchor="end" style="font-size:14px">1.591</text>
+  <text x="4" y="129" class="label accent" text-anchor="start" style="font-size:13.5px">치료 3</text>
+  <rect x="56" y="110" width="102.2" height="28" class="area" style="fill:var(--accent);fill-opacity:0.6"/>
+  <rect x="158.2" y="110" width="101.53" height="28" class="area" style="fill:var(--accent);fill-opacity:0.18;stroke:var(--accent);stroke-opacity:.6;stroke-width:1"/>
+  <text x="107.1" y="129" class="label " text-anchor="middle" style="font-size:12.5px">0.7</text>
+  <text x="208.97" y="129" class="label " text-anchor="middle" style="font-size:12.5px">0.695</text>
+  <text x="336" y="129" class="label " text-anchor="end" style="font-size:14px">1.395</text>
+  <rect x="1" y="65" width="338" height="38" rx="6" class="line curve" style="stroke-width:1.8"/>
+  </svg>
+  <figcaption><b>추정값은 치료 3이 가장 높지만, 덤을 더하면 치료 2가 가장 크다.</b> 진한 부분이 추정값, 옅은 부분이 덤이다. 테두리를 두른 치료 2를 126째 환자에게 준다.</figcaption>
+</figure>
+
+<p>추정값이 0.2로 같은 치료 1에서는 $U_{126}(1)$이 0.511로 가장 작다. UCB1은 $\varepsilon$-greedy와 달리 치료 1과 치료 2를 구별한다.</p>
+
+<p>1.591은 확률이 아니라 순서를 정하는 데 쓰는 수다. 성공 확률은 1을 넘을 수 없으니 1로 바꾸면 어떨까? 그러면 치료 2와 치료 3이 비겨서 덤의 차이가 쓸모없어진다. 그래서 그대로 둔다.</p>
+
+<p>잘 모르는 것은 좋을 수도 있다고 보고 정한다. 이 생각을 <b>optimism in the face of uncertainty</b>라고 한다. 덤을 더해 가장 큰 것으로 정하는 꼴은 <a href="1007-cost-function-approximation.html#formula-bonus">기다린 짐에 덤을 준 배정</a>과 같다. 그때는 덤을 <a href="1007-cost-function-approximation.html#tune">시험하며 맞추었고</a>, 여기서는 부등식에서 구했다.</p>
+
+<h2 id="follow">다섯째 환자부터 따라간다</h2>
+
+<p>환자가 아무도 없을 때부터 UCB1을 써 보자. 컴퓨터로 기록 하나를 만들었다. 치료 1, 2, 3을 하나씩 주었더니 성공, 실패, 성공이었다. 넷째 환자 앞에서는 $U_4(1)$과 $U_4(3)$이 같아서, 무작위로 정한 치료 1을 주었고 실패했다.</p>
+
+<p>다섯째 환자 앞에서 치료 1은 두 명 가운데 한 명이 성공했다. $U_5(1)$은 다음과 같다.</p>
+
+$$\begin{aligned}
+U_5(1)&=\frac12+\sqrt{\frac{2\ln5}{2}}\\
+&\approx0.5+1.269=1.769
+\end{aligned}$$
+
+<p>이렇게 네 환자를 따라가면 다음 표가 된다. 줄마다 가장 큰 $U_t(a)$를 굵게 적었다.</p>
+
+<div class="table-wrap" id="table-follow">
+<table>
+  <caption>환자마다 세 치료의 upper confidence bound와 정한 치료</caption>
+  <thead><tr><th scope="col">환자</th><th scope="col">$U_t(1)$</th><th scope="col">$U_t(2)$</th><th scope="col">$U_t(3)$</th><th scope="col">치료</th><th scope="col">결과</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">5째</th><td>1.769</td><td>1.794</td><td><b>2.794</b></td><td>3</td><td>성공</td></tr>
+    <tr><th scope="row">6째</th><td>1.839</td><td>1.893</td><td><b>2.339</b></td><td>3</td><td>실패</td></tr>
+    <tr><th scope="row">7째</th><td>1.895</td><td><b>1.973</b></td><td>1.806</td><td>2</td><td>실패</td></tr>
+    <tr><th scope="row">8째</th><td><b>1.942</b></td><td>1.442</td><td>1.844</td><td>1</td><td>성공</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>치료 2를 보자. 첫 결과가 실패여서 추정값이 0이다. Greedy한 의사라면 <a href="1008-multi-armed-bandits.html#stuck">치료 2를 다시 주지 않는다</a>. 여기서는 치료 2를 주지 않는 동안 $U_t(2)$가 1.794에서 1.893, 1.973으로 커졌다. 횟수는 그대로인데 $\ln t$가 커졌기 때문이다. 그래서 일곱째 환자가 치료 2를 받았다. 받고 나자 횟수가 늘어 $U_t(2)$가 1.442로 내려갔다.</p>
+
+<ul>
+  <li><b>받은 치료</b>는 횟수가 늘어 덤이 줄어든다.</li>
+  <li><b>받지 않은 치료</b>는 $\ln t$가 커져 덤이 조금씩 커진다.</li>
+</ul>
+
+<p>아래 막대를 움직이면 같은 기록을 1,000째 환자까지 볼 수 있다. 움직이기 전에 짐작해 보자. 1,000째 환자 앞에서는 어느 치료의 $U_t(a)$가 가장 클까? 나머지 두 값과는 얼마나 차이 날까?</p>
+
+<figure class="interactive" id="fig-follow">
+  <div class="plot-host" id="follow-plot"></div>
+  <div class="readout" id="follow-readout" aria-live="polite">
+    <div>$U_t(a)$가 가장 큰 치료 <b id="follow-best">2</b></div>
+  </div>
+  <div class="controls">
+    <div class="control">
+      <label for="follow-step"><span id="follow-t">7</span>째 환자 앞</label>
+      <input type="range" id="follow-step" min="0" max="24" step="1" value="3">
+    </div>
+  </div>
+  <figcaption><b>막대의 진한 부분은 추정값, 옅은 부분은 덤이다.</b> 치료 이름 아래의 수는 그때까지 받은 환자의 수다. 20째까지는 한 명씩, 그 뒤로는 여러 명씩 건너뛴다.</figcaption>
+</figure>
+
+<p>1,000째 환자 앞에서 세 치료의 $U_t(a)$는 0.938, 0.936, 0.938로 거의 같다. 추정값이 낮은 치료에서 이 값이 이만큼 크려면 덤이 커야 하고, 덤이 크려면 횟수가 적어야 한다. 그래서 치료 1은 27명, 치료 2는 75명, 치료 3은 897명이 받았다. <b>추정값이 낮은 치료일수록 덜 시험한 것이다.</b></p>
+
+<p>그렇다고 치료 1을 완전히 그만두지는 않는다. $\ln t$는 끝없이 커지므로 주지 않은 치료의 $U_t(a)$도 언젠가 다시 가장 커진다. 다만 $\ln t$는 갈수록 느리게 커진다. 그래서 치료 1을 다시 주기까지 대체로 점점 오래 걸린다. 이 기록에서 치료 1을 마지막으로 받은 세 명은 488째, 618째, 836째 환자다.</p>
+
+<h2 id="count">덜 좋은 치료를 몇 번 주나</h2>
+
+<p>기록 하나의 횟수는 운에 따라 달라진다. 횟수를 평균하면 얼마나 될까? 치료 1을 주는 일이 언제 일어나는지부터 보자.</p>
+
+<h3 id="gap">덤 두 개와 차이</h3>
+
+<p>먼저 운이 나쁘지 않다고 하자. 다음 두 가지가 모두 성립한다는 뜻이다.</p>
+
+<ul>
+  <li>$U_t(3)$은 치료 3의 참값 0.8보다 크다.</li>
+  <li>치료 1의 추정값은 참값 0.2에 덤을 더한 값보다 작다.</li>
+</ul>
+
+<p>$U_t(1)$은 치료 1의 추정값에 덤을 한 번 더한 것이다. 그래서 0.2에 덤을 두 번 더한 값보다 작다. 이 값이 0.8 이하이면 $U_t(1)$은 $U_t(3)$보다 작고, 치료 1을 주지 않는다.</p>
+
+<figure id="fig-gap">
+  <svg class="plot" viewBox="0 0 340 252" width="422" height="313" role="img" aria-labelledby="fig-gap-title">
+  <title id="fig-gap-title">1,000째 환자 앞에서 치료 1의 참값 0.2에 덤을 두 번 더한 그림. 86명에게 주었을 때는 덤이 0.4여서 1.0이 되고 치료 3의 참값 0.8보다 크다. 345명에게 주었을 때는 덤이 0.2여서 0.6이 되고 0.8보다 작다.</title>
+  <text x="4" y="16" class="label " text-anchor="start" style="font-size:13px">치료 1을 86명에게 주었을 때</text>
+  <text x="336" y="16" class="label muted" text-anchor="end" style="font-size:13px">덤 0.4</text>
+  <line x1="20" y1="92" x2="332" y2="92" class="line muted" style="stroke-width:1.4"/>
+  <rect x="68" y="60" width="96" height="18" class="area" style="fill:var(--muted);fill-opacity:0.36;stroke:var(--muted);stroke-width:1"/>
+  <text x="116" y="73.5" class="label " text-anchor="middle" style="font-size:12px">덤</text>
+  <rect x="164" y="60" width="96" height="18" class="area" style="fill:var(--muted);fill-opacity:0.18;stroke:var(--muted);stroke-width:1"/>
+  <text x="188" y="73.5" class="label " text-anchor="middle" style="font-size:12px">덤</text>
+  <line x1="212" y1="34" x2="212" y2="98" class="line accent" style="stroke-width:2"/>
+  <text x="206" y="38" class="label accent" text-anchor="end" style="font-size:12.5px">치료 3의 참값 0.8</text>
+  <line x1="68" y1="78" x2="68" y2="98" class="line muted" style="stroke-width:2"/>
+  <line x1="260" y1="58" x2="260" y2="98" class="line curve" style="stroke-width:1.6"/>
+  <text x="4" y="113" class="label muted" text-anchor="start" style="font-size:12px">치료 1의 참값 0.2</text>
+  <text x="260" y="113" class="label " text-anchor="middle" style="font-size:13px">0.2 + 덤 두 개 = 1.0</text>
+  <text x="4" y="148" class="label " text-anchor="start" style="font-size:13px">치료 1을 345명에게 주었을 때</text>
+  <text x="336" y="148" class="label muted" text-anchor="end" style="font-size:13px">덤 0.2</text>
+  <line x1="20" y1="224" x2="332" y2="224" class="line muted" style="stroke-width:1.4"/>
+  <rect x="68" y="192" width="48" height="18" class="area" style="fill:var(--muted);fill-opacity:0.36;stroke:var(--muted);stroke-width:1"/>
+  <text x="92" y="205.5" class="label " text-anchor="middle" style="font-size:12px">덤</text>
+  <rect x="116" y="192" width="48" height="18" class="area" style="fill:var(--muted);fill-opacity:0.18;stroke:var(--muted);stroke-width:1"/>
+  <text x="140" y="205.5" class="label " text-anchor="middle" style="font-size:12px">덤</text>
+  <line x1="212" y1="166" x2="212" y2="230" class="line accent" style="stroke-width:2"/>
+  <text x="206" y="170" class="label accent" text-anchor="end" style="font-size:12.5px">치료 3의 참값 0.8</text>
+  <line x1="68" y1="210" x2="68" y2="230" class="line muted" style="stroke-width:2"/>
+  <line x1="164" y1="190" x2="164" y2="230" class="line curve" style="stroke-width:1.6"/>
+  <text x="4" y="245" class="label muted" text-anchor="start" style="font-size:12px">치료 1의 참값 0.2</text>
+  <text x="178" y="245" class="label " text-anchor="middle" style="font-size:13px">0.2 + 덤 두 개 = 0.6</text>
+  </svg>
+  <figcaption><b>덤 두 개의 합이 차이 0.6보다 작아지면, 운이 나쁘지 않은 한 $U_t(1)$은 $U_t(3)$보다 작다.</b> 1,000째 환자 앞의 덤으로 그렸다.</figcaption>
+</figure>
+
+<p>치료 $a$에서 덤 두 개의 합이 차이 $\Delta_a$ 이하가 되는 횟수를 구해 보자. $\Delta_a$는 <a href="1008-multi-armed-bandits.html#formula-regret">가장 좋은 치료와의 참값의 차이</a>다.</p>
+
+$$\begin{aligned}
+2\sqrt{\frac{2\ln t}{N_t(a)}}&\le\Delta_a\\
+N_t(a)&\ge\frac{8\ln t}{\Delta_a^2}
+\end{aligned}$$
+
+<p>$t$째 환자 앞에서 횟수가 이만큼이면, 그 환자에게는 운이 나쁠 때만 치료 $a$를 준다. 차이가 클수록 이 횟수는 작다. 차이가 0.6인 치료 1은 0.3인 치료 2의 $\frac14$이면 된다.</p>
+
+<h3 id="random-count">횟수도 운에 따라 정해진다</h3>
+
+<p>운이 나쁘다는 것은 앞의 두 가지 가운데 하나라도 성립하지 않는 것이다. 어느 쪽이든 추정값이 참값에서 덤 이상 벗어난 것이다. 이제 그 확률을 구하면 된다. 그런데 앞의 <a href="#formula-width">공식</a>은 횟수를 미리 정했을 때의 것이다. UCB1에서는 앞의 결과에 따라 횟수가 정해진다.</p>
+
+<p>이 차이는 작지 않다. 일곱째 환자 앞까지 치료 2를 한 명만 받은 기록을 모두 모아 보자. 이런 기록에서는 그 한 명이 <b>언제나 실패했다</b>. 성공했다면 $U_t(2)$가 커서 그 전에 치료 2를 다시 주었을 것이기 때문이다. 횟수를 미리 1번으로 정하고 시험했다면, 참값이 0.5이므로 절반쯤은 성공했을 것이다.</p>
+
+<p>그래서 생각을 바꾼다. 치료마다 결과를 미리 차례대로 뽑아 목록에 적어 두고, 그 치료를 줄 때마다 하나씩 본다고 하자. 결과는 서로 독립이고 성공 확률은 바뀌지 않는다. 그래서 결과를 미리 뽑아 두어도, 치료할 때마다 뽑아도 어떤 기록이 나올 확률은 같다.</p>
+
+<figure id="fig-list">
+  <svg class="plot" viewBox="0 0 340 184" width="422" height="228" role="img" aria-labelledby="fig-list-title">
+  <title id="fig-list-title">치료 2의 결과가 실패, 실패, 성공, 성공, 실패, 실패의 차례로 미리 적힌 목록. 처음 1개, 2개, 3개, 4개, 5개의 평균은 0, 0, 1/3, 1/2, 2/5다.</title>
+  <text x="4" y="18" class="label warm" text-anchor="start" style="font-size:13.5px">치료 2의 결과</text>
+  <text x="336" y="18" class="label muted" text-anchor="end" style="font-size:12.5px">처음 n개의 평균</text>
+  <rect x="60" y="28" width="24" height="24" rx="4" class="line muted" style="stroke-width:1"/>
+  <path d="M67 35L77 45M77 35L67 45" class="line" style="stroke:var(--warm);stroke-width:2.2"/>
+  <rect x="88" y="28" width="24" height="24" rx="4" class="line muted" style="stroke-width:1"/>
+  <path d="M95 35L105 45M105 35L95 45" class="line" style="stroke:var(--warm);stroke-width:2.2"/>
+  <rect x="116" y="28" width="24" height="24" rx="4" class="line muted" style="stroke-width:1"/>
+  <circle cx="128" cy="40" r="6" style="fill:var(--warm);stroke:none"/>
+  <rect x="144" y="28" width="24" height="24" rx="4" class="line muted" style="stroke-width:1"/>
+  <circle cx="156" cy="40" r="6" style="fill:var(--warm);stroke:none"/>
+  <rect x="172" y="28" width="24" height="24" rx="4" class="line muted" style="stroke-width:1"/>
+  <path d="M179 35L189 45M189 35L179 45" class="line" style="stroke:var(--warm);stroke-width:2.2"/>
+  <rect x="200" y="28" width="24" height="24" rx="4" class="line muted" style="stroke-width:1"/>
+  <path d="M207 35L217 45M217 35L207 45" class="line" style="stroke:var(--warm);stroke-width:2.2"/>
+  <text x="236" y="45" class="label muted" text-anchor="start" style="font-size:14px">…</text>
+  <text x="4" y="74.5" class="label " text-anchor="start" style="font-size:13px">n = 1</text>
+  <line x1="60" y1="70" x2="84" y2="70" class="line warm" style="stroke-width:3;stroke-opacity:.6"/>
+  <text x="300" y="74.5" class="label " text-anchor="middle" style="font-size:13.5px">0</text>
+  <text x="4" y="95.5" class="label " text-anchor="start" style="font-size:13px">n = 2</text>
+  <line x1="60" y1="91" x2="112" y2="91" class="line warm" style="stroke-width:3;stroke-opacity:.6"/>
+  <text x="300" y="95.5" class="label " text-anchor="middle" style="font-size:13.5px">0</text>
+  <text x="4" y="116.5" class="label " text-anchor="start" style="font-size:13px">n = 3</text>
+  <line x1="60" y1="112" x2="140" y2="112" class="line warm" style="stroke-width:3;stroke-opacity:.6"/>
+  <text x="300" y="116.5" class="label " text-anchor="middle" style="font-size:13.5px">1/3</text>
+  <text x="4" y="137.5" class="label " text-anchor="start" style="font-size:13px">n = 4</text>
+  <line x1="60" y1="133" x2="168" y2="133" class="line warm" style="stroke-width:3;stroke-opacity:.6"/>
+  <text x="300" y="137.5" class="label " text-anchor="middle" style="font-size:13.5px">1/2</text>
+  <text x="4" y="158.5" class="label " text-anchor="start" style="font-size:13px">n = 5</text>
+  <line x1="60" y1="154" x2="196" y2="154" class="line warm" style="stroke-width:3;stroke-opacity:.6"/>
+  <text x="300" y="158.5" class="label " text-anchor="middle" style="font-size:13.5px">2/5</text>
+  <text x="300" y="176" class="label muted" text-anchor="middle" style="font-size:13px">⋮</text>
+  <text x="16" y="176" class="label muted" text-anchor="middle" style="font-size:13px">⋮</text>
+  </svg>
+  <figcaption><b>횟수가 몇 번이든, 추정값은 미리 적힌 목록의 처음 몇 개를 평균한 값이다.</b> 앞에서 따라간 기록의 치료 2다. 원은 성공, 가위표는 실패다.</figcaption>
+</figure>
+
+<p>$t$째 환자 앞의 횟수는 1번부터 ${t-1}$번까지 가운데 하나다. 횟수가 $n$일 때의 덤은 $\sqrt{\frac{2\ln t}{n}}$이다. 실제 횟수가 몇 번인지 따지지 않고, <b>이 가운데 어느 $n$에서라도 처음 $n$개의 평균이 덤만큼 벗어나는 일</b>의 확률을 구한다. 실제 횟수에서 덤만큼 벗어났다면 이 일도 일어난 것이다.</p>
+
+<p>$n$을 하나 정하면 목록의 처음 $n$개는 미리 정한 횟수의 시험이다. 그러므로 벗어날 확률은 $\delta=\frac1{t^4}$을 넘지 않는다. 이런 $n$이 ${t-1}$개이므로 <a href="297-union-bound.html#thm-union-bound">union bound</a>로 더한다.</p>
+
+$$(t-1)\cdot\frac1{t^4}\lt\frac1{t^3}$$
+
+<p>$\delta$를 네제곱으로 줄인 까닭이 여기 있다. $\frac1{t^3}$은 모든 환자에서 더해도 일정한 수를 넘지 않는다. $\delta$가 $\frac1{t^2}$이었다면 $\frac1t$쯤을 더하게 되고, 그 합은 환자가 많아질수록 끝없이 커진다.</p>
+
+<h3 id="bound">횟수의 상계</h3>
+
+<div class="box theorem" id="thm-ucb">
+  <p class="box-label">정리 · UCB1이 덜 좋은 선택지로 정하는 횟수</p>
+  <p>다음을 모두 가정한다.</p>
+  <ul>
+    <li>선택지는 $K$개이고 ${K\ge2}$다. 받는 수는 언제나 0 이상 1 이하다.</li>
+    <li>받는 수의 분포는 선택지마다 하나로 정해져 있고 바뀌지 않는다. 결과는 서로 독립이다.</li>
+    <li>처음에 선택지를 하나씩 해 보고, 그 뒤로 UCB1로 정한다.</li>
+  </ul>
+  <p>그러면 ${\Delta_a\gt0}$인 모든 선택지 $a$와 $K$ 이상인 모든 $T$에서, $T$째까지 $a$로 정한 횟수의 평균은 다음을 넘지 않는다.</p>
+  $$E\bigl(N_{T+1}(a)\bigr)\le\frac{8\ln T}{\Delta_a^2}+2$$
+</div>
+
+<div class="box proof" id="proof-ucb">
+  <p class="box-label">증명 · 충분히 시험하기 전과 뒤로 나눈다</p>
+  <ol>
+    <li><b>충분히 시험한 뒤에는 운이 나쁠 때만 $a$로 정한다.</b> $a$로 정한 횟수가 $\frac{8\ln T}{\Delta_a^2}$ 이상이면 덤 두 개의 합이 $\Delta_a$ 이하다. 그런데도 $a$로 정했다면, 가장 좋은 선택지의 upper confidence bound가 그 참값 이하이거나 $a$의 추정값이 참값보다 덤 이상 높다.</li>
+    <li><b>운이 나쁠 확률은 아주 작다.</b> 두 가지 일의 확률은 각각 $\frac1{t^3}$보다 작다. 가능한 횟수마다 Hoeffding's inequality를 쓰고 union bound로 더한다.</li>
+    <li><b>횟수를 더한다.</b> 충분히 시험하기까지 드는 횟수는 $\frac{8\ln T}{\Delta_a^2}+1$보다 작다. 환자마다 $a$로 정하면 1, 아니면 0으로 센다. 그래서 횟수의 평균은 환자마다 $a$로 정할 확률을 모두 더한 것이다. 따라서 그 뒤에 $a$로 정하는 횟수의 평균은 $\frac2{t^3}$을 모두 더한 것보다 작고, 이 합은 1보다 작다.</li>
+  </ol>
+  <details>
+    <summary>단계마다 계산 보기</summary>
+    <p>가장 좋은 선택지 하나를 $a^*$, 선택지 $a$의 덤을 $b_t(a)$라고 하자. 이 증명에서만 쓰는 글자다.</p>
+    $$b_t(a)=\sqrt{\frac{2\ln t}{N_t(a)}}$$
+    <p><b>1단계.</b> ${t\gt K}$이고 $t$째에 $a$로 정했다고 하자. 그러면 ${U_t(a)\ge U_t(a^*)}$이다. 다음 두 일이 모두 일어나지 않았다고 하자.</p>
+    <ul>
+      <li>(가) ${Q_t(a^*)+b_t(a^*)\le q_*(a^*)}$</li>
+      <li>(나) ${Q_t(a)\ge q_*(a)+b_t(a)}$</li>
+    </ul>
+    <p>그러면 다음이 성립한다.</p>
+    $$\begin{aligned}
+    q_*(a^*)&\lt Q_t(a^*)+b_t(a^*)\\
+    &\le Q_t(a)+b_t(a)\\
+    &\lt q_*(a)+2b_t(a)
+    \end{aligned}$$
+    <p>즉 ${\Delta_a\lt2b_t(a)}$다. 양변을 제곱해 풀면 다음을 얻는다.</p>
+    $$N_t(a)\lt\frac{8\ln t}{\Delta_a^2}\le\frac{8\ln T}{\Delta_a^2}$$
+    <p>거꾸로, $N_t(a)$가 $\frac{8\ln T}{\Delta_a^2}$ 이상인데 $a$로 정했다면 (가)나 (나)가 일어났다.</p>
+    <p><b>2단계.</b> (나)가 일어났고 ${N_t(a)=n}$이라고 하자. 그러면 $a$의 목록에서 처음 $n$개의 평균이 참값보다 $\sqrt{\frac{2\ln t}n}$ 이상 높다. $n$을 미리 정했을 때 이 일의 확률은 다음을 넘지 않는다.</p>
+    $$e^{-2n\cdot\frac{2\ln t}{n}}=e^{-4\ln t}=\frac1{t^4}$$
+    <p>1부터 ${t-1}$까지의 $n$에서 이 확률을 더하면 (나)의 확률은 $\frac{t-1}{t^4}$ 이하이고, $\frac1{t^3}$보다 작다. (가)는 $a^*$의 목록에서 처음 $n$개의 평균이 그만큼 낮은 일이므로 같은 계산을 한다.</p>
+    <p><b>3단계.</b> $\ell$을 $\frac{8\ln T}{\Delta_a^2}$ 이상인 가장 작은 자연수라고 하자. $T$째까지 $a$로 정한 일을, 그때까지의 횟수 $N_t(a)$가 $\ell$보다 작을 때와 $\ell$ 이상일 때로 나눈다.</p>
+    <ul>
+      <li>$\ell$보다 작을 때 정하는 일은 많아야 $\ell$번이다. 정할 때마다 횟수가 하나씩 늘기 때문이다. 처음에 한 번 해 본 것도 여기에 든다.</li>
+      <li>$\ell$ 이상일 때 정하는 횟수의 평균은 $t$마다 그럴 확률을 더한 것이다. 그 확률은 (가)와 (나)의 확률을 더한 $\frac2{t^3}$보다 작다.</li>
+    </ul>
+    <p>둘째 것을 ${K+1}$째부터 $T$째까지 더한다. $\frac2{x^3}$은 줄어드는 함수이므로 합은 적분보다 작다.</p>
+    $$\sum_{t=K+1}^{T}\frac2{t^3}\lt\int_K^\infty\frac2{x^3}\,dx=\frac1{K^2}\lt1$$
+    <p>${T=K}$이면 더할 것이 없어 0이다. ${\ell\lt\frac{8\ln T}{\Delta_a^2}+1}$이므로 둘을 더하면 정리를 얻는다.</p>
+  </details>
+</div>
+
+<p>이 정리에서 <a href="1008-multi-armed-bandits.html#formula-regret">regret</a>의 상계도 얻는다.</p>
+
+<div class="box theorem" id="formula-ucb-regret">
+  <p class="box-label">공식 · UCB1의 평균 regret의 상계</p>
+  <p>위의 정리와 같은 조건에서 다음이 성립한다. 합은 ${\Delta_a\gt0}$인 선택지에서만 구한다.</p>
+  $$\begin{aligned}
+  &E(\operatorname{Reg}(T))\\
+  &\quad\le\sum_{a:\,\Delta_a\gt0}\left(\frac{8\ln T}{\Delta_a}+2\Delta_a\right)
+  \end{aligned}$$
+  <p>선택지마다 한 번에 잃는 양 $\Delta_a$에 횟수의 상계를 곱해 더한 것이다. 여기서는 $40\ln T+1.8$이다.</p>
+</div>
+
+<p>성공 확률을 몰라도 UCB1을 쓸 수 있고, 성공 확률이 무엇이든 정리는 성립한다. 환자가 10배로 늘 때 $T$에 비례하는 수는 10배가 되지만, $40\ln T$는 ${40\ln10\approx92}$만큼만 커진다.</p>
+
+<p>실제로는 몇 명이 받을까? 모의실험으로 평균을 구해 $\varepsilon$이 0.1인 방법과 비교했다.</p>
+
+<figure id="fig-count">
+  <svg class="plot" viewBox="0 0 340 240" width="422" height="298" role="img" aria-labelledby="fig-count-title">
+  <title id="fig-count-title">덜 좋은 치료를 받은 환자 수의 평균. 환자가 1,000명이면 UCB1은 치료 1을 27명, 치료 2를 77명에게 주고, ε이 0.1인 방법은 35명과 48명에게 준다. 10,000명이면 UCB1은 45명과 156명, ε이 0.1인 방법은 335명과 348명이다.</title>
+  <text x="4" y="16" class="label " text-anchor="start" style="font-size:13.5px">환자 1,000명</text>
+  <text x="4" y="50" class="label " text-anchor="start" style="font-size:13px">UCB1</text>
+  <text x="66" y="39" class="label muted" text-anchor="start" style="font-size:12px">치료 1</text>
+  <rect x="108" y="26" width="14.85" height="16" class="area" style="fill:var(--muted);fill-opacity:0.5"/>
+  <text x="128.85" y="39" class="label muted" text-anchor="start" style="font-size:13px">27</text>
+  <text x="66" y="59" class="label warm" text-anchor="start" style="font-size:12px">치료 2</text>
+  <rect x="108" y="46" width="42.35" height="16" class="area" style="fill:var(--warm);fill-opacity:0.5"/>
+  <text x="156.35" y="59" class="label warm" text-anchor="start" style="font-size:13px">77</text>
+  <text x="4" y="98" class="label " text-anchor="start" style="font-size:13px">ε = 0.1</text>
+  <text x="66" y="87" class="label muted" text-anchor="start" style="font-size:12px">치료 1</text>
+  <rect x="108" y="74" width="19.25" height="16" class="area" style="fill:var(--muted);fill-opacity:0.5"/>
+  <text x="133.25" y="87" class="label muted" text-anchor="start" style="font-size:13px">35</text>
+  <text x="66" y="107" class="label warm" text-anchor="start" style="font-size:12px">치료 2</text>
+  <rect x="108" y="94" width="26.4" height="16" class="area" style="fill:var(--warm);fill-opacity:0.5"/>
+  <text x="140.4" y="107" class="label warm" text-anchor="start" style="font-size:13px">48</text>
+  <text x="4" y="140" class="label " text-anchor="start" style="font-size:13.5px">환자 10,000명</text>
+  <text x="4" y="174" class="label " text-anchor="start" style="font-size:13px">UCB1</text>
+  <text x="66" y="163" class="label muted" text-anchor="start" style="font-size:12px">치료 1</text>
+  <rect x="108" y="150" width="24.75" height="16" class="area" style="fill:var(--muted);fill-opacity:0.5"/>
+  <text x="138.75" y="163" class="label muted" text-anchor="start" style="font-size:13px">45</text>
+  <text x="66" y="183" class="label warm" text-anchor="start" style="font-size:12px">치료 2</text>
+  <rect x="108" y="170" width="85.8" height="16" class="area" style="fill:var(--warm);fill-opacity:0.5"/>
+  <text x="199.8" y="183" class="label warm" text-anchor="start" style="font-size:13px">156</text>
+  <text x="4" y="222" class="label " text-anchor="start" style="font-size:13px">ε = 0.1</text>
+  <text x="66" y="211" class="label muted" text-anchor="start" style="font-size:12px">치료 1</text>
+  <rect x="108" y="198" width="184.25" height="16" class="area" style="fill:var(--muted);fill-opacity:0.5"/>
+  <text x="298.25" y="211" class="label muted" text-anchor="start" style="font-size:13px">335</text>
+  <text x="66" y="231" class="label warm" text-anchor="start" style="font-size:12px">치료 2</text>
+  <rect x="108" y="218" width="191.4" height="16" class="area" style="fill:var(--warm);fill-opacity:0.5"/>
+  <text x="305.4" y="231" class="label warm" text-anchor="start" style="font-size:13px">348</text>
+  </svg>
+  <figcaption><b>UCB1은 차이가 큰 치료 1을 치료 2보다 훨씬 덜 준다.</b> $\varepsilon$-greedy로 10,000명을 치료하면 둘을 받은 환자 수가 거의 같다. 성공 확률이 0.2, 0.5, 0.8일 때의 모의실험이다.</figcaption>
+</figure>
+
+<p>$\varepsilon$-greedy의 횟수는 환자 수에 거의 비례해 는다. 치료 1과 2를 구별하지 않고 계속 시험하기 때문이다. UCB1에서는 환자가 10배가 되어도 치료 1을 받는 사람이 27명에서 45명으로만 는다. 다만 1,000명일 때 치료 2는 UCB1이 더 많이 준다. 참값의 차이가 작은 치료는 오래 시험해야 구별할 수 있다.</p>
+
+<p>평균 regret을 $\ln T$보다도 느리게 늘게 할 수 있을까? 받는 수가 0이나 1이고, 성공 확률이 무엇이든 덜 좋은 치료를 드물게 주는 방법이라면, 이 예에서는 그럴 수 없다. ‘드물게’의 정확한 뜻은 접는 글에 적었다.</p>
+
+<details id="lai-robbins"><summary>정확한 조건과 결과</summary>
+  <p>Lai와 Robbins가 1985년에 증명한 결과다. 받는 수가 0이나 1인 문제에서 다음 조건에 맞는 방법을 생각한다. 성공 확률이 무엇이든, 덜 좋은 선택지로 정하는 횟수의 평균이 $T$의 어떤 양의 거듭제곱보다도 느리게 는다. 늘 치료 3만 주는 방법은 여기에 들지 않는다. 치료 3이 가장 좋지 않은 문제에서는 횟수가 $T$에 비례해 늘기 때문이다.</p>
+  <p>이런 방법에서는 성공 확률이 무엇인지에 따라 양수 하나가 정해진다. 그보다 작은 양수를 어떻게 정해도, $T$가 충분히 크면 평균 regret은 그 수에 $\ln T$를 곱한 것보다 크다. 선택지의 참값이 모두 같거나, 가장 좋은 성공 확률이 1인 경우는 뺀다.</p>
+  <p>$T$가 얼마나 커야 충분한지는 이 결과로 알 수 없다. 그러므로 환자가 1,000명일 때의 하한은 아니다.</p>
+</details>
+
+<h2 id="compare">상계와 실제 평균은 다르다</h2>
+
+<p>정리에서 구한 것은 횟수의 평균이 넘지 않는 수다. UCB1이 다른 방법보다 낫다는 뜻은 아니다. 이 예의 1,000명에서 UCB1은 $\varepsilon$이 0.1인 방법보다 평균 regret이 크다. 먼저 상계를 모의실험의 평균과 비교하자.</p>
+
+<div class="table-wrap" id="table-bound">
+<table>
+  <caption>UCB1의 상계와 실제 평균</caption>
+  <thead>
+    <tr><th scope="col" rowspan="2"></th><th scope="colgroup" colspan="2">1,000명</th><th scope="colgroup" colspan="2">10,000명</th></tr>
+    <tr><th scope="col">상계</th><th scope="col">평균</th><th scope="col">상계</th><th scope="col">평균</th></tr>
+  </thead>
+  <tbody>
+    <tr><th scope="row">치료 1의 횟수</th><td>155.5</td><td>27</td><td>206.7</td><td>45</td></tr>
+    <tr><th scope="row">치료 2의 횟수</th><td>616.0</td><td>77</td><td>820.7</td><td>156</td></tr>
+    <tr><th scope="row">regret</th><td>278.1</td><td>39.3</td><td>370.2</td><td>74</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>상계는 실제 평균의 몇 배다. 1,000명의 상계 278.1은 $\varepsilon$이 0.1인 방법의 평균 regret 35.8보다도 크다. 그러므로 1,000명에서는 이 상계로 어느 방법이 낫다고 할 수 없다. 상계가 보장하는 것은 평균 regret이 $40\ln T+1.8$을 넘지 않는다는 것이다.</p>
+
+<figure id="fig-growth">
+  <div class="plot-host" id="growth-plot"></div>
+  <figcaption><b>UCB1의 평균 regret은 환자가 많아질수록 천천히 는다.</b> 실선은 평균이고 점선은 UCB1의 평균이 넘지 않는 값이다. 20명씩은 이항분포로 계산했고, 다른 두 실선은 모의실험으로 구했다. 성공 확률은 0.2, 0.5, 0.8이다.</figcaption>
+</figure>
+
+<p>환자가 적을 때의 순위는 이 그림에서 잘 보이지 않는다. 성공 확률이 0.4, 0.5, 0.6일 때와 함께 표로 보자.</p>
+
+<div class="table-wrap" id="table-ahead">
+<table>
+  <caption>평균 regret</caption>
+  <thead><tr><th scope="col">성공 확률</th><th scope="col">환자</th><th scope="col">UCB1</th><th scope="col">$\varepsilon=0.1$</th><th scope="col">20명씩</th></tr></thead>
+  <tbody>
+    <tr><th scope="rowgroup" rowspan="2">0.2, 0.5, 0.8</th><td>1,000</td><td>39.3</td><td>35.8</td><td>23.9</td></tr>
+    <tr><td>10,000</td><td>74</td><td>306</td><td>80</td></tr>
+    <tr><th scope="rowgroup" rowspan="2">0.4, 0.5, 0.6</th><td>1,000</td><td>46.5</td><td>27.1</td><td>40.3</td></tr>
+    <tr><td>10,000</td><td>148</td><td>122</td><td>369</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>1,000명에서는 성공 확률이 어느 쪽이든 UCB1의 평균 regret이 가장 크다. 성공 확률이 0.4, 0.5, 0.6이면 10,000명에서도 $\varepsilon$이 0.1인 방법보다 평균 regret이 크다. 참값의 차이가 0.1뿐인 치료 2를 UCB1이 더 오래 시험하기 때문이다. 이때 치료 2를 받은 환자는 UCB1이 평균 866명, $\varepsilon$이 0.1인 방법이 514명이다.</p>
+
+<p>환자를 20,000명까지 늘리며 모의실험을 했더니 UCB1의 평균 regret이 $\varepsilon$이 0.1인 방법보다 작아졌다. 성공 확률이 0.2, 0.5, 0.8이면 약 1,200명부터다. 0.4, 0.5, 0.6이면 약 14,500명부터다. <b>어느 방법이 나은지는 성공 확률과 환자 수에 따라 달라진다.</b></p>
+
+<h3 id="constant">덤을 줄이면</h3>
+
+<p>상계가 실제 평균보다 큰 것처럼, 덤도 이 예에 필요한 것보다 크다. 덤의 제곱근 안에서 $\ln t$에 곱한 2는 성공 확률이 무엇이든 증명이 되게 정한 수다. 이 수를 줄여 10,000명의 평균 regret을 구했다.</p>
+
+<div class="table-wrap" id="table-constant">
+<table>
+  <caption>환자 10,000명의 평균 regret</caption>
+  <thead><tr><th scope="col">$\ln t$에 곱한 수</th><th scope="col">0.2, 0.5, 0.8</th><th scope="col">0.4, 0.5, 0.6</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">2</th><td>74</td><td>148</td></tr>
+    <tr><th scope="row">0.5</th><td>21</td><td>48</td></tr>
+    <tr><th scope="row">0.05</th><td>114</td><td>204</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>0.5로 줄이면 이 장의 증명은 쓸 수 없지만, 이 예에서는 regret이 더 작다. 0.05까지 줄이면 다시 커진다. 덤이 너무 작아서, 처음에 운이 나빴던 가장 좋은 치료를 오래 버려 두는 일이 잦아지기 때문이다. 어디까지 줄여도 되는지는 이 장에서 답하지 않는다.</p>
+
+<details id="constant-c"><summary>다른 책의 식과 증명이 되는 수</summary>
+  <p>Sutton과 Barto의 책은 덤을 다음과 같이 적고, 양수 $c$로 시험하는 정도를 조정한다. 이 장의 덤은 ${c=\sqrt2}$일 때다.</p>
+  $$c\sqrt{\frac{\ln t}{N_t(a)}}$$
+  <p><a href="#proof-ucb">증명</a>의 2단계에 이 덤을 넣으면, 횟수 하나에서 벗어날 확률은 $t^{-2c^2}$ 이하다. 가능한 횟수에서 모두 더하면 $t^{1-2c^2}$보다 작다. 이것을 모든 $t$에서 더한 합이 끝없이 커지지 않으려면 ${2c^2-1\gt1}$, 즉 ${c^2\gt1}$이어야 한다. 표의 0.5와 0.05는 이 조건에 맞지 않는다.</p>
+</details>
+
+<h2 id="answer">처음 질문에 답한다</h2>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">질문의 답</p>
+  <p>할 수 있다. 추정값에 덤을 더하고, 더한 값이 가장 큰 선택지로 정한다. 덤은 해 본 횟수가 적을수록 크다. 그래서 덜 해 본 선택지는 따로 시험할 확률을 정하지 않아도 시험하게 된다.</p>
+  <p>참값의 차이가 큰 선택지일수록 적은 횟수로 구별할 수 있어 덜 시험한다. 이 예처럼 받는 수가 0 이상 1 이하이면, 덜 좋은 선택지로 정하는 횟수의 평균은 $\frac{8\ln T}{\Delta_a^2}+2$를 넘지 않는다.</p>
+  <p>환자가 적거나 참값의 차이가 작으면 $\varepsilon$-greedy보다 regret이 클 수 있다.</p>
+</div>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="box-uses">
+  <p class="box-label">덜 해 본 것에 덤을 준다</p>
+  <ul>
+    <li><b>게임에서 다음 수 찾기.</b> 컴퓨터는 가능한 수마다 게임을 끝까지 여러 번 두어 보고, 이긴 비율로 좋은 수를 찾는다. 어느 수로 더 두어 볼지 정할 때 이긴 비율에 덤을 더하는 방법이 있다. 그러면 많이 이긴 수와 덜 두어 본 수를 더 두어 보게 된다. 다만 게임을 두어 볼수록 뒤에 두는 수가 좋아져 이길 확률도 바뀐다. 그래서 분포가 바뀌지 않는다고 한 이 장의 정리를 그대로 쓸 수는 없다. <a href="1039-monte-carlo-tree-search.html">Monte Carlo tree search</a> 장에서 다룬다.</li>
+  </ul>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>UCB1의 덤은 성공 확률이 무엇이든 맞게 만든 부등식에서 나왔다. 그래서 이 예에서는 필요한 것보다 컸다. 지금까지 몇 명이 성공하고 몇 명이 실패했는지를 알면, 성공 확률이 얼마쯤일지를 분포로 나타낼 수 있다. <b>이 덤 대신 그 분포로 다음 치료를 정하면 어떨까?</b> <a href="1010-thompson-sampling.html">Thompson sampling</a> 장에서 다룬다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li>추정값은 횟수가 적을수록 넓게 흩어진다. <a href="#formula-width">추정값에 더할 수</a>는 Hoeffding's inequality에서 구한다.</li>
+    <li><a href="#def-ucb">UCB1</a>은 추정값에 덤 $\sqrt{\frac{2\ln t}{N_t(a)}}$를 더한 값이 가장 큰 선택지로 정한다.</li>
+    <li><a href="#follow">받은 치료의 덤은 줄어들고, 받지 않은 치료의 덤은 조금씩 커진다.</a></li>
+    <li>덤 두 개의 합이 참값의 차이보다 작아지면 운이 나쁠 때만 그 선택지로 정한다. 그래서 받는 수가 0 이상 1 이하이면 <a href="#thm-ucb">횟수의 평균</a>은 $\ln T$에 비례하는 수에 2를 더한 것을 넘지 않는다.</li>
+    <li><a href="#compare">상계는 실제 평균이 아니다.</a> 방법의 순위는 성공 확률과 환자 수에 따라 바뀐다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-choose">
+  <p class="box-label">질문 1</p>
+  <p>UCB1을 쓰는 의사가 99명을 치료했다. 치료 1은 40명 가운데 8명, 치료 2는 50명 가운데 35명, 치료 3은 9명 가운데 3명이 성공했다. 100째 환자에게는 어느 치료를 주어야 하는가? $\ln100\approx4.605$로 계산하자.</p>
+  <details><summary>답 보기</summary>
+    <p>${2\ln100\approx9.21}$이다. 세 치료의 $U_{100}(a)$는 다음과 같다.</p>
+    $$\begin{aligned}
+    U_{100}(1)&=\frac8{40}+\sqrt{\frac{9.21}{40}}\\
+    &\approx0.200+0.480=0.680\\[4pt]
+    U_{100}(2)&=\frac{35}{50}+\sqrt{\frac{9.21}{50}}\\
+    &\approx0.700+0.429=1.129\\[4pt]
+    U_{100}(3)&=\frac39+\sqrt{\frac{9.21}{9}}\\
+    &\approx0.333+1.012=1.345
+    \end{aligned}$$
+    <p>치료 3을 준다. 추정값은 치료 2가 가장 높지만, 9명에게만 준 치료 3의 덤이 훨씬 크다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-bound">
+  <p class="box-label">질문 2</p>
+  <p>어떤 치료는 가장 좋은 치료보다 성공 확률이 0.2 낮다. 환자 10,000명에게 UCB1을 쓴다. <a href="#thm-ucb">정리</a>로 이 치료를 받는 환자 수의 평균의 상계를 구해 보자. 이것을 보고 한 사람이 “구별하려면 적어도 그만큼은 주어야 한다”고 했다. 왜 틀렸는가?</p>
+  <details><summary>답 보기</summary>
+    <p>${\ln10000\approx9.210}$이므로 상계는 다음과 같다.</p>
+    $$\frac{8\cdot9.210}{0.2^2}+2\approx1842+2=1844$$
+    <p>1,844명은 평균이 넘지 않는 수다. 적어도 그만큼 주어야 한다는 뜻이 아니다. 실제 평균은 이보다 훨씬 작을 수 있다. <a href="#table-bound">표</a>에서도 치료 2의 상계는 820.7이지만 실제 평균은 156이었다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-claim">
+  <p class="box-label">질문 3</p>
+  <p>“UCB1의 평균 regret은 $\ln T$에 비례하는 수에 상수를 더한 것을 넘지 않고, $\varepsilon$이 0.1인 방법은 환자가 한 명 늘 때마다 평균 regret이 적어도 일정한 양씩 는다. 그러니 환자가 몇 명이든 UCB1이 낫다.” 이 말은 옳은가?</p>
+  <details><summary>답 보기</summary>
+    <p>앞 문장은 옳지만 뒤 문장은 옳지 않다. 환자가 아주 많아지면 일정한 양씩 느는 쪽이 $\ln T$에 비례해 느는 쪽보다 커진다. 그러나 몇 명부터 그런지는 성공 확률에 따라 다르다. <a href="#table-ahead">표</a>를 보면 1,000명에서는 성공 확률이 어느 쪽이든 $\varepsilon$이 0.1인 방법의 평균 regret이 더 작다. 성공 확률이 0.4, 0.5, 0.6이면 10,000명에서도 그렇다.</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  /* 기록 하나. 차례로 환자 번호, 그 환자 앞의 세 횟수, 세 성공 수 */
+  var RECORD = [[4,1,1,1,1,0,1], [5,2,1,1,1,0,1], [6,2,1,2,1,0,2], [7,2,1,3,1,0,2], [8,2,2,3,1,0,2], [9,3,2,3,2,0,2], [10,3,2,4,2,0,2], [11,4,2,4,2,0,2], [12,4,2,5,2,0,3], [13,5,2,5,2,0,3], [14,5,2,6,2,0,4], [15,5,3,6,2,1,4], [16,5,4,6,2,2,4], [17,5,5,6,2,2,4], [18,5,5,7,2,2,4], [19,5,5,8,2,2,5], [20,6,5,8,2,2,5], [30,8,8,13,2,3,7], [50,9,14,26,2,6,17], [100,13,21,65,3,9,48], [200,16,33,150,4,17,120], [300,19,47,233,4,24,184], [500,25,60,414,6,30,326], [700,26,66,607,6,33,490], [1000,27,75,897,6,38,730]];
+  var COLOR = ['muted', 'warm', 'accent'];
+  var slider = document.getElementById('follow-step');
+  function state() {
+    var s = RECORD[Number(slider.value)], u = [];
+    for (var i = 0; i < 3; i++) {
+      var n = s[1 + i], q = s[4 + i] / n, bonus = Math.sqrt(2 * Math.log(s[0]) / n);
+      u.push({ n: n, q: q, top: q + bonus });
+    }
+    var top = Math.max(u[0].top, u[1].top, u[2].top), best = [];
+    u.forEach(function (x, i) { if (x.top === top) best.push(i); });
+    return { t: s[0], u: u, best: best };
+  }
+  var plot = Plot.create(document.getElementById('follow-plot'), {
+    x: [0, 3.5], y: [0, 3], aspect: 0.56, maxWidth: 540, xTicks: [0, 1, 2, 3], yTicks: [],
+    pad: { l: 58, r: 10, t: 10, b: 42 }, xLabel: 'upper confidence bound',
+    label: '환자 번호를 옮기면 세 치료의 추정값과 덤이 바뀐다. 처음에는 upper confidence bound가 1.6에서 2.8 사이이고, 1,000째 환자 앞에서는 셋이 모두 약 0.94다.'
+  }, function (fig) {
+    var s = state();
+    s.u.forEach(function (x, i) {
+      var y = 2.5 - i, c = 'var(--' + COLOR[i] + ')', on = s.best.indexOf(i) >= 0;
+      var a = fig.rect([0, y - 0.27], [x.q, y + 0.27], { cls: '' });
+      a.style.fill = c; a.style.fillOpacity = 0.6;
+      var b = fig.rect([x.q, y - 0.27], [x.top, y + 0.27], { cls: '' });
+      b.style.fill = c; b.style.fillOpacity = 0.18; b.style.stroke = c; b.style.strokeWidth = on ? 2.4 : 1;
+      fig.text([0, y], '치료 ' + (i + 1), { dx: -8, dy: -3, anchor: 'end', cls: COLOR[i] });
+      fig.text([0, y], x.n + '명', { dx: -8, dy: 14, anchor: 'end', cls: 'muted' });
+      fig.text([x.top, y], x.top.toFixed(3), { dx: 6, dy: 5, cls: on ? '' : 'muted' });
+    });
+  });
+  function show() {
+    var s = state();
+    document.getElementById('follow-t').textContent = s.t.toLocaleString('en-US');
+    document.getElementById('follow-best').textContent = s.best.map(function (i) { return i + 1; }).join(', ');
+    plot.redraw();
+  }
+  slider.addEventListener('input', show);
+  show();
+
+  var AT = [0, 10, 30, 100, 300, 1000, 2000, 5000, 8000, 10000, 15000, 20000];
+  var UCB = [0, 2.34, 5.45, 12.56, 23.44, 39.26, 49.43, 63.29, 70.40, 73.75, 79.76, 83.89];
+  var MIXED = [0, 1.88, 3.58, 7.35, 14.47, 35.71, 65.71, 155.73, 245.70, 305.70, 455.65, 605.68];
+  Plot.create(document.getElementById('growth-plot'), {
+    x: [0, 20000], y: [0, 640], aspect: 0.72, maxWidth: 560, xTicks: [0, 5000, 10000, 15000, 20000], yTicks: [0, 200, 400, 600],
+    pad: { l: 38, r: 26, t: 32, b: 42 }, xLabel: '환자의 수', xFormat: function (v) { return v.toLocaleString('en-US'); },
+    label: '환자의 수에 따른 평균 regret. 20,000명에서 ε이 0.1인 ε-greedy는 606, 20명씩은 143, UCB1은 84다. UCB1의 상계는 398이다.'
+  }, function (fig) {
+    function path(values, cls) {
+      for (var i = 1; i < AT.length; i++) fig.line([AT[i - 1], values[i - 1]], [AT[i], values[i]], { cls: cls });
+    }
+    fig.text([0, 640], '평균 regret', { dx: -32, dy: -12, cls: 'muted' });
+    fig.curve(function (T) { return 40 * Math.log(T) + 1.8; }, { cls: 'accent dashed', from: 3 });
+    path(MIXED, 'curve');
+    fig.curve(function (T) { return T <= 60 ? 0.3 * T : 18 + (T - 60) * 0.0062494505; }, { cls: 'warm' });
+    path(UCB, 'accent');
+    fig.text([14300, 430], 'ε = 0.1', { dx: -6, dy: -10, anchor: 'end' });
+    fig.text([5000, 342], 'UCB1의 상계', { dy: -12, cls: 'accent', anchor: 'middle' });
+    fig.text([15500, 115], '20명씩', { dy: -10, cls: 'warm', anchor: 'middle' });
+    fig.text([15500, 80], 'UCB1', { dy: 19, cls: 'accent', anchor: 'middle' });
+  });
+});
+</script>
+<!-- BODY:END -->
 
 </article>
 </main>
