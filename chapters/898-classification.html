@@ -3,20 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Classification과 Bayes classifier · 수학이라는 언어</title>
+<title>Classification과 Bayes classifier: 틀릴 확률이 가장 작은 판단 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="machine-learning">
 <meta name="book:order" content="4780">
-<meta name="book:summary" content="잰 값을 보고 새것이 어느 무리에 드는지 정할 때, 가장 좋은 판단은 무엇인가?">
+<meta name="book:summary" content="잰 값을 보고 새 예가 어느 무리에 속하는지 정할 때, 틀릴 확률이 가장 작은 판단은 무엇인가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="잰 값을 보고 새것이 어느 무리에 드는지 정할 때, 가장 좋은 판단은 무엇인가?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<style>
+.chapter .pair-title { text-align:center; margin: .45em 0 0; font: 600 15px var(--sans); }
+.chapter .plot-host { max-width:560px; margin-inline:auto; }
+.chapter .plot .label { paint-order:stroke; stroke:var(--paper); stroke-width:3px; stroke-linejoin:round; }
+.chapter .plot .tail { fill-opacity:.47; stroke:none; }
+#fig-prior .readout { text-align:center; display:block; font-size:14px; }
+#fig-prior .readout div { height:1.85em; white-space:nowrap; }
+#prior-value { display:inline-block; width:3em; text-align:right; }
+#mail table { width:100%; max-width:450px; }
+#mail td, #mail th { padding-inline:3px; text-align:center; }
+#learn table { width:100%; table-layout:fixed; }
+#learn td, #learn th { padding-inline:5px; white-space:normal; overflow-wrap:anywhere; }
+#learn th:first-child { width:41%; }
+#fig-band .plot { margin-bottom:8px; }
+</style>
+<meta name="description" content="잰 값을 보고 새 예가 어느 무리에 속하는지 정할 때, 틀릴 확률이 가장 작은 판단은 무엇인가?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/898-classification.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="Classification과 Bayes classifier">
-<meta property="og:description" content="잰 값을 보고 새것이 어느 무리에 드는지 정할 때, 가장 좋은 판단은 무엇인가?">
+<meta property="og:title" content="Classification과 Bayes classifier: 틀릴 확률이 가장 작은 판단">
+<meta property="og:description" content="잰 값을 보고 새 예가 어느 무리에 속하는지 정할 때, 틀릴 확률이 가장 작은 판단은 무엇인가?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/898-classification.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +48,667 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>Classification과 Bayes classifier</h1>
-  <p class="lead">잰 값을 보고 새것이 어느 무리에 드는지 정할 때, 가장 좋은 판단은 무엇인가?</p>
+  <h1>Classification과 Bayes classifier: 틀릴 확률이 가장 작은 판단</h1>
+  <p class="lead">잰 값을 보고 새 예가 어느 무리에 속하는지 정할 때, 틀릴 확률이 가장 작은 판단은 무엇인가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+
+<!-- BODY:START -->
+
+<h2 id="midpoint">두 평균의 한가운데에서 나누면</h2>
+
+<p>검사 수치가 5.5인 사람이 있다. 검사 수치의 평균은 병이 없는 무리에서 4, 병이 있는 무리에서 6이다. 5.5는 6에 더 가까우니 병이 있다고 답할까? 병과 검사에 관한 수와 분포는 모두 이 장에서 예로 정한 것이다. 실제 검사의 기준이 아니다.</p>
+
+<figure id="fig-midpoint">
+  <div class="plot-host" id="mid-chart"></div>
+  <figcaption><b>두 평균 사이에 있는 검사 수치 5.5.</b> 실선과 파선은 각각 병이 없는 무리와 있는 무리의 확률밀도함수다. 각 곡선 아래의 넓이는 1이다. 세로 점선은 두 평균의 한가운데인 5이고, 점은 새로 잰 5.5다.</figcaption>
+</figure>
+
+<p>검사를 받는 사람 중 80%는 병이 없고 20%는 병이 있다. 두 무리에서 검사 수치는 모두 <a href="208-continuous-distributions.html#def-normal-density">정규분포</a>를 따른다고 하자. 표준편차는 둘 다 1이다. 이 사람들 가운데 한 사람을 무작위로 뽑아 검사 수치만 보고 답한다.</p>
+
+<p>병이 없으면 0, 있으면 1로 적자. 무리(class)를 미리 정해 두고, 잰 값을 보고 그 가운데 하나를 예측하는 문제를 <b>classification</b>이라고 한다. 입력마다 어느 무리라고 답할지 정한 규칙을 <b>classifier</b>라고 한다.</p>
+
+<p><a href="889-generalization.html#zero-one">0–1 loss</a>에서는 맞히면 0, 틀리면 1로 센다. 이번에는 두 무리의 비율과 무리마다 검사 수치가 어떻게 분포하는지를 다 안다고 하자.</p>
+
+<p class="question">잰 값을 보고 새 예가 어느 무리에 속하는지 정할 때, 틀릴 확률이 가장 작은 판단은 무엇인가?</p>
+
+<div class="box attempt" id="attempt-middle">
+  <p class="box-label">시도 · 평균이 더 가까운 무리로 정한다</p>
+  <p>4와 6의 한가운데는 5다. 그래서 검사 수치가 5를 넘으면 1, 나머지는 0으로 답해 보자. 그러면 5.5에서 답은 1이다.</p>
+</div>
+
+<p>검사 수치가 5를 넘고 5.5 이하인 사람만 보자. 모두 1로 답하면 병이 없는 사람에게서 틀리고, 모두 0으로 답하면 병이 있는 사람을 놓친다. 이 구간에는 어느 무리의 사람이 더 많을까?</p>
+
+<p>검사 수치를 확률변수 $X$로 쓰자. 병이 없는 사람 가운데 $5\lt X\le5.5$인 비율을 구하려면 평균 4를 뺀다. 표준편차가 1이므로 <a href="208-continuous-distributions.html#thm-standardize">표준화</a>하면 1을 넘고 1.5 이하인 구간이다. <a href="048-sampling.html#normal-table">표준정규분포표</a>에서 0과 1.5 사이의 넓이에서 0과 1 사이의 넓이를 뺀다.</p>
+
+$$0.4332-0.3413=0.0919$$
+
+<p>병이 있는 무리에서 수치마다 평균 6을 빼면 $-1$을 넘고 $-0.5$ 이하인 구간이다. 표준정규분포는 0을 중심으로 대칭이므로 0.5와 1 사이의 넓이와 같다.</p>
+
+$$0.3413-0.1915=0.1498$$
+
+<p>무리 안에서 구한 확률은 병이 있는 무리에서 더 크다. 그런데 <a href="046-conditional-probability.html#reverse">양성인 사람을 세던 계산</a>에서처럼, 두 무리에 처음부터 몇 명씩 있었는지도 따져야 한다. 각 무리 안에서 구한 확률에 그 무리의 비율을 곱하자.</p>
+
+<figure id="fig-band">
+  <p class="pair-title">무리 안에서 본 넓이</p>
+  <div class="plot-host" id="band-chart"></div>
+  <p class="pair-title">무리의 비율을 곱한 넓이</p>
+  <div class="plot-host" id="weighted-chart"></div>
+  <figcaption><b>같은 구간을 전체에서 보면.</b> 5부터 5.5까지를 색칠했다. 실선은 병이 없는 무리, 파선은 병이 있는 무리의 곡선이다. 곡선 아래의 전체 넓이는 위에서는 각각 1, 아래에서는 0.8과 0.2다. 두 그림에서 겹쳐 칠한 곳은 양쪽 넓이에 모두 넣는다.</figcaption>
+</figure>
+
+<p>검사받는 사람 전체에서 한 사람을 뽑자. 검사 수치가 이 구간에 있고 병이 없을 확률과, 수치가 이 구간에 있고 병이 있을 확률을 구하자.</p>
+$$\begin{aligned}
+\text{병 없음}\quad &amp;0.0919\times0.8\approx0.0735\\
+\text{병 있음}\quad &amp;0.1498\times0.2\approx0.0300
+\end{aligned}$$
+
+<p class="verdict"><b>왜 5에서 나누면 더 틀릴까?</b> 수치가 이 구간에 있고 판단이 틀릴 확률은 1로 답하면 약 0.0735, 0으로 답하면 약 0.0300이다. 이 구간에서만 1을 0으로 바꾸면 전체에서 틀릴 확률이 약 $0.0735-0.0300=0.0435$만큼 줄어든다.</p>
+
+<h2 id="one-value">검사 수치가 5.5일 때</h2>
+
+<p>앞 구간에서 병이 있을 확률은 $0.0300/(0.0735+0.0300)\approx0.290$이다. 그런데 5에 가까운 수치와 5.5에 가까운 수치를 함께 세었다. 5.5에 더 가까운 수치만 보면 어떨까?</p>
+
+<p>연속확률변수 $X$가 <a href="208-continuous-distributions.html#point-zero">정확히 5.5일 확률은 0</a>이다. <a href="276-conditional-distributions.html#mixed">키가 72인치일 때 아버지의 키인지 아들의 키인지</a> 따질 때처럼 구간을 좁혀 보자. 5.5에서 오른쪽으로 폭이 $t$인 구간 $5.5\lt X\le5.5+t$를 잡자. $t$는 양수다.</p>
+
+<p>검사 수치의 확률밀도함수를 병이 없는 무리에서 $f_0$, 있는 무리에서 $f_1$로 쓰자. 새 구간에서 $0.8f_0$ 아래의 넓이는 병이 없고 수치가 이 구간에 있을 확률이다. $0.2f_1$ 아래의 넓이는 병이 있고 수치가 이 구간에 있을 확률이다.</p>
+
+<p>실제 답을 $Y$라고 하자. 병이 있으면 $Y=1$, 없으면 $Y=0$이다. 검사 수치가 새 구간에 있을 때 병이 있을 확률은 병이 있는 무리의 넓이를 두 넓이의 합으로 나눈 값이다.</p>
+$$\begin{aligned}
+&amp;P(Y=1\mid 5.5\lt X\le5.5+t)\\
+&amp;=\frac{P(Y=1,\ 5.5\lt X\le5.5+t)}
+{P(5.5\lt X\le5.5+t)}
+\end{aligned}$$
+<p>구간을 좁히면 두 넓이 모두 0에 가까워진다. 분자와 분모를 폭 $t$로 나누면 비는 같고 분자는 곡선 $0.2f_1$의 평균 높이가 된다.</p>
+
+$$\frac1t\int_{5.5}^{5.5+t}0.2f_1(u)\,du$$
+
+<p>분모는 두 곡선 $0.8f_0$과 $0.2f_1$의 평균 높이를 더한 값이다. 두 곡선이 연속이므로 $t$가 0에 가까워지면 평균 높이는 5.5에서의 높이에 가까워진다. <a href="276-conditional-distributions.html#thm-bayes-mixed">Bayes' theorem</a>에서처럼 이 극한으로 검사 수치가 5.5일 때의 조건부확률을 구한다.</p>
+
+<p>정규분포의 밀도에 5.5를 대입하자. 병이 없는 무리에서는 평균보다 1.5만큼 크고, 병이 있는 무리에서는 평균보다 0.5만큼 작다.</p>
+$$\begin{aligned}
+0.8f_0(5.5)&amp;=0.8\frac{e^{-1.5^2/2}}{\sqrt{2\pi}}\\
+&amp;\approx0.10361\\[4pt]
+0.2f_1(5.5)&amp;=0.2\frac{e^{-0.5^2/2}}{\sqrt{2\pi}}\\
+&amp;\approx0.07041
+\end{aligned}$$
+
+<p>0.10361과 0.07041은 곡선의 높이이므로 그대로 확률로 읽을 수 없다. 두 높이의 합으로 각 높이를 나누어야 확률이 된다. 0.07041을 그 합으로 나누면 절반을 넘을까?</p>
+<figure id="fig-at-score">
+  <div id="score-chart"></div>
+  <figcaption><b>5.5에서의 높이와 확률.</b> 위 막대에는 두 높이를 이어 그렸다. 아래 두 줄에서는 높이를 합으로 나눠 줄마다 합이 1이다. 테두리를 두른 부분에서 틀린다.</figcaption>
+</figure>
+
+<p>검사 수치가 5.5일 때 병이 있을 확률은 다음과 같다.</p>
+$$\begin{aligned}
+&P(Y=1\mid X=5.5)\\
+&amp;=\frac{0.2f_1(5.5)}{0.8f_0(5.5)+0.2f_1(5.5)}\\
+&amp;\approx\frac{0.07041}{0.10361+0.07041}\approx0.405
+\end{aligned}$$
+
+<p>앞 구간에서 병이 있을 확률은 0.290이었고 5.5에서는 약 0.405다. 절반을 넘지 않으므로 <b>5.5에서는 0</b>으로 답한다. 병이 있을 때 틀리니 틀릴 확률은 약 0.405다. 1로 답하면 병이 없을 때 틀리므로 약 0.595다.</p>
+
+<p>입력을 알기 전에 각 무리에 속할 확률을 <b>prior probability</b>라고 한다. 이 장에서는 무리의 비율과 같다. 입력을 알고 난 뒤의 확률은 <b>posterior probability</b>다. 검사 전에는 병이 있을 확률이 0.2였고 5.5를 알고 나서는 약 0.405다.</p>
+
+<p>무리가 셋이면 어떤 답이 가장 좋을까? 가령 셋째 무리라고 답하면 실제로 셋째일 때만 맞힌다. 그래서 틀릴 확률은 1에서 셋째일 확률을 뺀 값이다. 답을 정할 때는 셋 중 어느 무리일 확률이 가장 큰지 보면 된다.</p>
+
+<div class="box definition" id="def-bayes">
+  <p class="box-label">정의 · Bayes classifier</p>
+  <p>입력과 실제 답의 분포를 안다고 하자. 0–1 loss에서 입력마다 posterior probability가 가장 큰 무리로 답하는 규칙을 <b>Bayes classifier</b>라고 한다. 이 규칙을 $h^*$로 쓰고 ‘에이치 스타’라고 읽자.</p>
+</div>
+
+<p>그런데 정확히 5.5일 확률은 0이다. 이 한 점에서만 답을 바꿔도 전체에서 틀릴 확률은 그대로다. 수치마다 더 잘 맞는 답을 정하면 전체에서는 왜 가장 적게 틀릴까?</p>
+
+<h2 id="minimum">입력마다 따로 정해도 될까</h2>
+
+<h3 id="trays">여섯 온도에서 따로 정한 답</h3>
+
+<p><a href="889-generalization.html">Generalization</a> 장의 <a href="889-generalization.html#check-event">마지막 확인 질문</a>에서는 온도만 보고 싹이 틀지 예측할 때 어떻게 답해도 틀릴 확률이 적어도 $1/5$이었다. 온도마다 따로 답을 정해도 되는 이유를 보자.</p>
+
+<p>모종판의 온도와 싹틀 확률은 모두 예로 정한 수다. 새 판을 둘 온도는 10, 15, 20, 25, 30, 35&nbsp;°C 중 하나다. 각 온도가 나올 확률은 $1/6$이다. 싹이 트면 1, 트지 않으면 0이다. 30&nbsp;°C에서는 싹틀 확률이 0.4다. 그래서 0으로 답하면 틀릴 확률이 0.4이고 1로 답하면 0.6이다.</p>
+
+<figure id="fig-minima">
+  <div id="trays-chart"></div>
+  <figcaption><b>온도마다 틀릴 확률이 더 작은 칸을 찾는다.</b> 테두리를 두른 칸의 답을 적으면 001100이다. 첫 줄은 온도(°C), 가운데 두 줄은 답마다 틀릴 확률, 마지막 줄은 예측한 답이다.</figcaption>
+</figure>
+
+<p>온도마다 0과 1 중 하나로 따로 답하므로 규칙은 모두 $2^6=64$개다. 각 열에서 작은 수를 택한 규칙도 그 안에 있다. 어느 규칙이든 온도마다 틀릴 확률은 테두리 안의 수 이상이다. 여섯 수를 더해 6으로 나눠도 부등호의 방향은 그대로다.</p>
+$$\frac{0.1+0.3+0.2+0.1+0.4+0.1}{6}=\frac15$$
+
+<p>처음 여섯 판을 다 맞힌 규칙도 001100이었다. 훈련 자료를 다시 뽑으면 여섯 답은 바뀌기도 한다. 온도마다 싹틀 확률이 그대로라면 각 열의 작은 수는 그대로다.</p>
+
+<h3 id="finite">온도마다 나올 확률이 다르면</h3>
+
+<p>검사에서처럼 새 예의 입력을 $X$, 실제 답을 $Y$로 쓰자. 무리마다 번호를 매기고 그 번호로 답하자. 입력이 $x$일 때 $k$로 답하면 맞힐 확률은 $P(Y=k\mid X=x)$다. 그래서 그 입력에서 틀릴 확률은 다음과 같다.</p>
+$$1-P(Y=k\mid X=x)$$
+
+<p>$k$를 바꾸어 가며 맞힐 확률 중 가장 큰 수를 찾자. 유한 개의 무리에서 구한 이 최댓값을 $\max_k$로 쓴다. ‘맥스 케이’라고 읽는다. 30&nbsp;°C에서는 최댓값이 0.6이고 그때 답은 0이다.</p>
+
+<p>규칙 $h$를 정해 두면 $x$에서 답은 $h(x)$다. 이 답으로 맞힐 확률은 무리마다 구한 확률의 최댓값을 넘지 않는다. 그러므로 1에서 각각 빼면 다음 부등식을 얻는다.</p>
+$$\begin{aligned}
+&1-P(Y=h(x)\mid X=x)\\
+&amp;\quad\ge 1-\max_k P(Y=k\mid X=x).
+\end{aligned}$$
+
+<p>Bayes classifier로 답하면 등호가 성립한다. 입력이 유한 개라고 하자. 입력마다 틀릴 확률을 구한 뒤 그 입력이 나올 확률을 곱해 <a href="277-conditional-expectation.html#thm-total">모두 더하자</a>. 입력이 나올 확률은 0 이상이므로 부등호의 방향은 그대로다.</p>
+
+<p><a href="889-generalization.html#formula-risk">새 예에서 틀릴 확률</a>이 규칙 $h$의 risk다. 이를 $R(h)$로 쓰자. $P(X=x)>0$인 입력만 합에 넣는다.</p>
+$$\begin{aligned}
+R(h)&amp;=\sum_x P(X=x)\\
+&amp;\quad\cdot\{1-P(Y=h(x)\mid X=x)\}\\[4pt]
+&amp;\ge\sum_x P(X=x)\\
+&amp;\quad\cdot\{1-\max_k P(Y=k\mid X=x)\}\\[4pt]
+&amp;=R(h^*).
+\end{aligned}$$
+<p>Bayes classifier로 답하면 입력마다 틀릴 확률이 $1-\max_k P(Y=k\mid X=x)$와 같다. 그래서 마지막 등식이 성립한다. 규칙의 후보를 미리 한정하면 그 안에 Bayes classifier가 없을 수도 있다.</p>
+
+<h3 id="areas">검사에서는 넓이를 더한다</h3>
+
+<p>검사에서 1로 답한 구간을 보자. 수치가 이 구간에 있고 병이 없을 때 틀린다. 그 확률은 곡선 $0.8f_0$ 아래의 넓이다. 0으로 답한 구간에서는 병이 있을 때 틀리므로 $0.2f_1$ 아래의 넓이를 구한다.</p>
+
+<figure id="fig-overlap">
+  <p class="pair-title">5에서 나누면</p>
+  <div class="plot-host" id="middle-chart"></div>
+  <p class="pair-title">수치마다 곡선이 더 높은 무리로 답하면</p>
+  <div class="plot-host" id="best-chart"></div>
+  <figcaption><b>빗금 친 두 부분의 넓이를 더하면 틀릴 확률이다.</b> 실선은 병이 없는 무리, 파선은 병이 있는 무리의 곡선이다. ‘있는데 0’은 병을 놓친 경우이고 ‘없는데 1’은 병이 없는데 있다고 답한 경우다. 두 그림의 세로축 눈금은 같다. 양쪽 꼬리는 그림 밖까지 계산한다.</figcaption>
+</figure>
+
+<p>곡선이 더 높은 무리로 답하면 더 낮은 곡선 아래에서만 틀린다. 위 그림의 세로 점선은 5에, 아래 그림의 세로 점선은 새 기준인 약 5.69에 그렸다. 두 기준 사이에서는 실선이 파선보다 높다. 여기서 답을 1에서 0으로 바꾸면 틀리는 부분이 실선 아래에서 파선 아래로 줄어든다.</p>
+
+<p>무리가 더 많아도 넓이로 증명해 보자. 각 무리의 비율이 양수라고 하자. 무리 번호가 $k$일 확률을 $p_k$로 쓴다. 그 무리에서 검사 수치의 확률밀도함수는 $f_k$다. 검사에서 $p_1=0.2$였고 $p_1f_1(5.5)$는 약 0.07041이었다.</p>
+<p>각 밀도는 연속이라고 하자. Bayes classifier를 포함해 규칙마다 수직선을 유한 개의 구간으로 나눠 구간마다 한 답을 낸다고 하자. 양 끝 구간은 한없이 뻗어도 된다. 비교할 규칙과 Bayes classifier의 경계를 모두 수직선에 표시하면, 그 사이 구간마다 두 규칙의 답이 각각 일정하다.</p>
+
+<p>그중 한 구간을 $I$라고 하자. 이 구간에서 $j$라고 답하면 실제 무리가 $j$와 다를 때 틀린다. 실제 무리가 $k$이고 검사 수치가 이 구간에 있을 확률은 <a href="046-conditional-probability.html#rule-multiplication">곱셈정리</a>에 따라 다음과 같다.</p>
+$$p_k\int_I f_k(x)\,dx$$
+
+<p>검사 수치가 이 구간에 있고 답이 틀릴 확률을 구하려면 $j$를 뺀 나머지 무리에서 넓이를 구해 더한다. 높이부터 더한 뒤 적분해도 된다.</p>
+
+<p>무리마다 밀도에 그 무리의 비율을 곱한 높이를 모두 더하면 $\sum_k p_k f_k(x)$다. 이 합은 무리를 가리지 않고 한 사람을 뽑았을 때 검사 수치의 확률밀도함수다. 이 값을 <b>전체 밀도</b>라고 하자. 전체 밀도에서 답한 무리의 높이를 빼면 틀리는 부분의 높이가 남는다.</p>
+$$\begin{aligned}
+\sum_{k\ne j} p_k f_k(x)
+&amp;=\sum_k p_k f_k(x)\\
+&amp;\quad-p_j f_j(x)
+\end{aligned}$$
+<p>전체 밀도는 답과 무관하다. 가장 큰 항을 빼면 틀리는 부분의 높이가 가장 작다. 전체 밀도가 양수이면 <a href="#one-value">5.5에서처럼</a> 각 항을 전체 밀도로 나누어 posterior probability를 구한다. 같은 양수로 나누므로 크기의 순서는 그대로다. 따라서 높이가 가장 큰 무리의 posterior probability도 가장 크다.</p>
+
+<p>수치마다 Bayes classifier로 틀리는 부분의 높이는 다른 규칙으로 틀리는 부분의 높이보다 작거나 같다. 전체 밀도가 0이면 두 높이 모두 0이다. 구간마다 적분한 뒤 모두 더해도 이 부등식은 성립한다. 따라서 연속인 경우에도 Bayes classifier로 답할 때 가장 적게 틀린다.</p>
+
+<p id="tie-rule">posterior probability가 가장 큰 무리가 여럿이면 동점이다. 그중 어느 무리로 답해도 틀릴 확률은 같다. 입력이 유한 개일 때는 동점인 무리 중 번호가 앞선 무리로 정하자.</p>
+
+<p>전체 밀도가 양수이면 틀리는 부분의 높이를 전체 밀도로 나눠 그 수치에서 틀릴 확률을 구한다. 거꾸로 이 확률에 전체 밀도를 곱하면 앞에서 적분한 높이가 된다. 그래서 연속인 경우에도 수치마다 틀릴 확률을 입력의 분포에 따라 평균한 값이 risk다.</p>
+
+<p>이렇게 얻은 최솟값을 <b>Bayes error</b>라고 하고 $R^*$로 쓴다. ‘알 스타’라고 읽는다. 모종판에서 온도만 알 때 Bayes error는 $1/5$이다. 싹이 틀지 예측할 때 온도 외에 다른 정보까지 알면 최솟값이 달라질 수도 있다.</p>
+
+<div class="box theorem" id="thm-bayes">
+  <p class="box-label">정리 · Bayes classifier와 Bayes error</p>
+  <p>무리는 유한 개이고 0–1 loss로 비교한다. 규칙을 정한 뒤 같은 분포에서 새 예를 독립으로 뽑아 입력만 보고 판단한다. 입력과 실제 답의 분포를 안다고 하자.</p>
+  <p>입력이 유한 개이거나 연속확률변수 하나라고 하자. 연속인 경우에는 각 무리의 비율이 양수이고 밀도가 연속이라고 하자. 이때 비교할 규칙은 수직선을 유한 개의 구간으로 나눠 구간마다 한 답을 낸다. Bayes classifier도 동점인 곳의 답을 알맞게 정하면 이렇게 나타낼 수 있다고 가정한다.</p>
+  $$R(h)\ge R(h^*)=R^*$$
+  <p>이 범위에서는 모든 규칙 $h$의 risk가 Bayes classifier의 risk 이상이다. 입력마다 맞힐 확률의 최댓값을 1에서 빼고 평균하면 Bayes error다.</p>
+  $$R^*=E\left(1-\max_k P(Y=k\mid X)\right)$$
+</div>
+
+<details id="ties">
+  <summary>동점인 곳과 확률이나 전체 밀도가 0인 곳의 답</summary>
+  <p>입력이 유한 개이면 확률이 0인 입력은 합에서 뺀다. 전체 밀도가 0이면 모든 높이가 0이므로 적분할 값도 0이다. 구간의 끝 한 점에서 답을 바꿔도 넓이는 같다.</p>
+  <p>연속인 경우에는 동점마다 앞 번호로 정하면 답이 무한히 자주 바뀔 수도 있다. 그래서 답이 유한 개의 구간으로 나뉘도록 동점인 곳과 전체 밀도가 0인 곳의 답을 정한다고 가정했다.</p>
+</details>
+
+<h2 id="cut">어디에서 답을 바꿀까</h2>
+
+<p>5.5에서는 두 곱 가운데 $0.8f_0(5.5)$가 더 커서 0으로 답했다. 그러면 어디부터 1로 답해야 할까? 알맞은 기준을 구하려면 어떤 수치 $x$에서 병이 있을 확률이 병이 없을 확률보다 큰지 알아야 한다.</p>
+$$P(Y=1\mid X=x)>P(Y=0\mid X=x)$$
+
+<p>두 확률을 구할 때 나누는 수는 두 높이의 합으로 같다. 이 합이 양수이면 분자만 비교해도 된다.</p>
+$$0.2f_1(x)>0.8f_0(x)$$
+<p>검사 전에는 병이 없을 확률이 병이 있을 확률의 네 배다. 그래서 병이 있는 무리의 밀도가 병이 없는 무리의 밀도의 네 배를 넘어야 한다. 두 정규분포의 밀도는 어디서나 양수이므로 양변을 $0.2f_0(x)$로 나누자.</p>
+
+$$\frac{f_1(x)}{f_0(x)}>\frac{0.8}{0.2}=4$$
+
+<p><a href="#fig-at-score">5.5에서 구한 높이</a>를 각각 0.8과 0.2로 나누면 무리 안의 밀도가 나온다. 밀도의 비는 $0.35207/0.12952\approx2.72$다. 병이 있는 무리의 밀도가 병이 없는 무리의 밀도보다 크지만 네 배에는 못 미친다.</p>
+
+<p>이제 $x$가 얼마일 때 네 배가 되는지 구하자. 정규분포의 밀도에서 표준편차가 둘 다 1이므로 분자와 분모의 $1/\sqrt{2\pi}$가 약분된다. 지수함수끼리 나눌 때는 지수끼리 뺀다.</p>
+
+$$\begin{aligned}
+\frac{f_1(x)}{f_0(x)}
+&amp;=\frac{e^{-(x-6)^2/2}}{e^{-(x-4)^2/2}}\\[6pt]
+&amp;=e^{((x-4)^2-(x-6)^2)/2}
+\end{aligned}$$
+<p>지수의 분자를 제곱의 차로 보자. $x-4$에서 $x-6$을 뺀 차는 2이고 두 식의 합은 $2x-10$이다. 그래서 지수는 $2(2x-10)/2=2(x-5)$다. 자연로그는 증가함수이므로 양변에 자연로그를 취해도 부등호의 방향은 같다.</p>
+$$\begin{aligned}
+e^{2(x-5)}&>4\\
+2(x-5)&>\ln4\\
+x&>5+\ln2
+\end{aligned}$$
+
+<p>마지막 줄에서는 양변을 2로 나누고 $\ln4=2\ln2$를 대입한 뒤 5를 더했다. 병이 있는 무리의 비율이 더 작아서 기준은 5에서 약 5.693으로 커졌다. 그래서 병이 있는 무리의 평균 6에 더 가까워졌다.</p>
+
+<h3 id="tails">기준의 양쪽에서 얼마나 틀릴까</h3>
+
+<p><a href="#fig-overlap">그림에서 빗금 친 두 부분</a>의 넓이를 계산해 보자. 기준을 $c$라고 하자. $c$보다 크면 1, 나머지에서는 0으로 답한다. 그러면 병이 없는데 $c$를 넘거나, 병이 있는데 $c$ 이하이면 틀린다. 두 사건은 서로 배반이므로 확률을 더한다.</p>
+$$\begin{aligned}
+R(h)&amp;=0.8P(X>c\mid Y=0)\\
+&amp;\quad+0.2P(X\le c\mid Y=1).
+\end{aligned}$$
+
+<p>각 무리에서 표준편차가 1이므로 수치에서 그 무리의 평균만 빼면 된다. 표준정규분포를 따르는 확률변수를 $Z$로 쓰자. 기준이 5이면 $P(Z>1)$과 $P(Z\le-1)$이 같다. $0.8+0.2=1$이므로 틀릴 확률도 $P(Z>1)$과 같은 약 0.15866이다.</p>
+
+<p>기준을 $5+\ln2$로 바꾸면 병이 없는 무리에서는 평균보다 $1+\ln2$만큼 큰 곳부터 오른쪽 넓이를 구한다. 병이 있는 무리에서는 평균보다 $1-\ln2$만큼 작은 곳까지 왼쪽 넓이를 구한다. <a href="208-continuous-distributions.html#normal-density">정규분포의 넓이</a>를 계산기로 구해 비교하자.</p>
+$$\begin{aligned}
+R(h^*)&amp;=0.8P(Z>1+\ln2)\\
+&amp;\quad+0.2P(Z\le -1+\ln2)\\
+&amp;\approx0.03617+0.07590\\
+&amp;\approx0.11207
+\end{aligned}$$
+
+
+<div class="box theorem" id="formula-cut">
+  <p class="box-label">공식 · 두 무리의 확률을 비교하는 법</p>
+  <p>무리가 0과 1 둘이고 비율 $p_0,p_1$이 모두 양수다. 무리 안에서 입력의 밀도 $f_0,f_1$은 연속이고 $x$에서 전체 밀도가 양수다. 0–1 loss를 쓰고 동점일 때 0으로 정하면 다음 부등식이 성립할 때, 또 그때에만 Bayes classifier의 답이 1이다.</p>
+  $$p_1 f_1(x)>p_0 f_0(x)$$
+  <p>무리의 비율과 밀도를 곱해 비교한다. $f_0(x)>0$이면 다음처럼 비교해도 된다.</p>
+  $$\frac{f_1(x)}{f_0(x)}>\frac{p_0}{p_1}$$
+  <p>무리 1의 밀도가 무리 0의 밀도의 몇 배인지 구해 검사 전에 무리 0의 비율이 무리 1의 몇 배였는지와 비교한다. $f_0(x)=0$이면 곱으로 비교한다.</p>
+</div>
+
+<h2 id="answer">처음 검사에서 내릴 판단</h2>
+
+<div class="box key" id="box-answer">
+  <p class="box-label">처음 질문에 대한 답</p>
+  <p><b>잰 값을 보고 posterior probability가 가장 큰 무리로 답하면 새 예에서 틀릴 확률이 가장 작다.</b> 이 규칙이 Bayes classifier다. 입력과 실제 답의 분포를 알고 0–1 loss를 쓸 때의 답이다. <a href="#thm-bayes">앞 정리에서 다룬 입력과 규칙의 범위</a>에서, 같은 입력만 보고 답하는 규칙끼리 비교했다.</p>
+  <p>처음 검사에서는 $5+\ln2$를 넘으면 1, 나머지는 0으로 정한다. 5.5에서는 0이다. 기준이 5일 때 틀릴 확률은 약 0.15866이고, 이 모형의 Bayes error는 약 0.11207이다.</p>
+</div>
+
+<h3 id="proportion">검사받는 사람 중 병이 있는 비율이 달라지면</h3>
+
+<p>병이 있는 사람 가운데 검사 수치의 분포도, 없는 사람 가운데 검사 수치의 분포도 그대로라고 하자. 검사받는 사람 중 병이 있는 비율만 바꿔 보자. 1로 판단할 조건은 이제 $e^{2(x-5)}>p_0/p_1$이다. <a href="#cut">4일 때의 계산</a>에서 4 대신 이 비를 대입하면 된다.</p>
+
+$$x>5+\frac12\ln\frac{p_0}{p_1}$$
+
+<p>병이 있는 비율을 20%에서 한 눈금씩 올려 보자. 5.5에서 처음으로 1이라고 답할 눈금은 몇 퍼센트일까? 먼저 예상하고 손잡이를 움직여 보자.</p>
+
+<figure class="interactive" id="fig-prior">
+  <div class="plot-host" id="prior-chart"></div>
+  <div class="controls">
+    <div class="control">
+      <label for="prior">병 있음 <b id="prior-value">20%</b></label>
+      <input type="range" id="prior" min="10" max="50" step="5" value="20">
+    </div>
+  </div>
+  <div class="readout" aria-live="polite">
+    <div>기준 <b id="cut-value">5.6931</b> · 5.5에서 답 <b id="choice">0</b></div>
+    <div>병이 있을 확률 <b id="post">0.4046</b></div>
+    <div>전체에서 틀릴 확률 <b id="error">0.11207</b></div>
+  </div>
+  <figcaption><b>무리의 비율을 바꾸어 보기.</b> 실선과 파선은 각 무리의 밀도에 그 무리의 비율을 곱한 곡선이다. 원은 두 곡선의 교점이다. 세로 점선은 5.5다. 병이 있을 확률은 5.5를 알고 난 뒤의 확률이다. 전체에서 틀릴 확률은 눈금마다 새 기준으로 계산했다.</figcaption>
+</figure>
+
+<p>처음 1이 되는 눈금은 30%다. 25%이면 5.5에서 밀도의 비가 약 2.72로 $p_0/p_1=3$보다 작다. 그래서 아직 0으로 답한다. 30%이면 $p_0/p_1=7/3$이 2.72보다 작아지므로 1로 답한다.</p>
+
+<p>병이 있는 비율이 커지면 검사 수치가 얼마나 커야 1이라고 답할까? $p_0/p_1$과 그 자연로그가 작아져 기준이 낮아진다. 두 무리의 비율이 같아지면 비는 1이고 기준은 처음에 짐작한 5다.</p>
+
+<h3 id="spread">검사 수치가 더 넓게 퍼지면</h3>
+
+<p>두 무리에서 표준편차가 같아서 밀도의 비를 구할 때 지수에서 이차항이 없어졌다. 그래서 답이 한 곳에서만 바뀌었다. 무리의 비율을 80%와 20%로 되돌리고 병이 있는 무리의 표준편차만 2로 바꾸면 어디에서 답이 바뀔까?</p>
+<p>답은 약 0.627과 6.039, 두 곳에서 바뀐다. 두 값과 그 사이에서는 0이고 바깥에서는 1이다. 병이 있는 무리의 수치가 더 넓게 퍼져서, 아주 낮은 수치에서는 무리의 비율을 곱한 뒤에도 병이 있는 무리의 곡선이 더 높다.</p>
+<details>
+  <summary>두 곳에서 답이 바뀌는 그림과 계산</summary>
+  <figure id="fig-two-cuts">
+    <div class="plot-host" id="spread-chart"></div>
+    <p class="pair-title">첫 교점 근처 · 두 축 확대</p>
+    <div class="plot-host" id="tiny-chart"></div>
+    <figcaption><b>두 교점 바깥에서는 모두 1이다.</b> 무리의 비율을 곱한 뒤 병이 있는 무리의 파선이 두 교점 사이에서는 실선보다 낮고 바깥에서는 높다. 아래에서는 수치 0부터 1.2까지를 확대했다. 세로축은 위에서 0.36까지, 아래에서 0.008까지 그렸다.</figcaption>
+  </figure>
+  <p>병이 있는 무리의 밀도에서 표준편차가 분모에 들어가므로 앞에 $1/2$이 곱해진다. 지수에서는 분산이 4라서 분모가 8이다. <a href="#formula-cut">밀도의 비</a>를 구하면 다음과 같다.</p>
+  $$\frac{f_1(x)}{f_0(x)}
+  =\frac12 e^{(x-4)^2/2-(x-6)^2/8}$$
+  <p>이 비가 4보다 크려면 지수함수의 값이 8보다 커야 한다. 양변에 자연로그를 취하고 8을 곱하자.</p>
+  $$4(x-4)^2-(x-6)^2>8\ln8$$
+  <p>전개하면 $3x^2-20x+28-8\ln8>0$이다. 좌변이 0인 이차방정식의 두 근은 근의 공식에 따라 다음과 같다.</p>
+  $$\frac{10\pm\sqrt{16+24\ln8}}3$$
+  <p>이차항의 계수가 양수이므로 작은 근보다 작거나 큰 근보다 크면 1이고 나머지는 0이다. 두 근은 약 0.627과 6.039다.</p>
+</details>
+<h3 id="loss">틀리는 방향에 따라 loss가 다르면</h3>
+
+<p>처음 모형에서 검사 수치가 5.5인 사람을 다시 보자. 병을 놓치면 loss가 4이고 병이 없는데 있다고 답하면 1이라고 하자. 맞히면 0이다. 0으로 답하면 병이 있을 때만 틀리므로 평균 loss는 약 $4\times0.405=1.62$다. 1로 답하면 약 0.595다. 그래서 이번에는 1이 낫다. 병을 놓친 횟수와 병이 없는데 있다고 답한 횟수를 따로 세는 방법은 <a href="903-evaluating-classifiers.html">confusion matrix와 ROC curve</a> 장에서 다룬다.</p>
+
+<h2 id="ratio">검사 뒤의 확률로 두 밀도의 비를 구한다</h2>
+
+<p>검사 기준을 구할 때는 두 밀도를 따로 몰라도 그 비만 알면 됐다. 검사 뒤의 확률을 어림하면 이 비도 알 수 있을까?</p>
+
+<p>검사 전에 병이 있는 무리와 없는 무리의 비율은 $1:4$였다. 검사 수치가 5.5일 때 병이 있을 <a href="354-logistic-regression.html#def-log-odds">odds</a>가 약 $0.405/0.595$다. 검사 뒤 odds는 검사 전 odds인 $1/4$의 몇 배일까?</p>
+
+<figure id="fig-odds">
+  <div id="odds-chart"></div>
+  <figcaption><b>검사 전 odds에 5.5에서의 밀도의 비를 곱한다.</b> 병이 있을 확률을 병이 없을 확률로 나눠 odds를 구했다. 아래에서 위로 읽으면 검사 뒤 odds를 검사 전 odds로 나눠서 밀도의 비를 구한다.</figcaption>
+</figure>
+
+<p>반올림하기 전의 두 높이로 계산하면 약 2.718배다. <a href="#cut">검사 기준을 구한 식</a>에 5.5를 대입해도 밀도의 비가 $e$다. 두 계산이 같은 까닭은 무엇일까?</p>
+
+<p>검사 수치가 $x$일 때 병이 있을 확률을 $q(x)$라고 하자. 그러면 병이 없을 확률은 $1-q(x)$다. 두 확률을 <a href="#one-value">높이로 나타내면</a> 분모가 같다. 두 확률이 모두 양수이면 나눌 때 그 분모가 약분된다.</p>
+
+$$\frac{q(x)}{1-q(x)}
+=\frac{p_1f_1(x)}{p_0f_0(x)}
+=\frac{p_1}{p_0}\frac{f_1(x)}{f_0(x)}$$
+
+<p>훈련 자료로 5.5에서 병이 있을 확률을 0.4로 어림했다고 하자. 그러면 검사 뒤 odds의 어림값은 $0.4/0.6$이다. 검사 전 odds로 나누면 다음과 같다.</p>
+$$\frac{0.4}{0.6}\div\frac14=\frac83$$
+
+<div class="box definition" id="def-ratio">
+  <p class="box-label">정의 · density ratio estimation</p>
+  <p>같은 입력에서 두 확률밀도함수의 비를 어림하는 일을 <b>density ratio estimation</b>이라고 한다. 위에서는 무리마다 따로 밀도를 어림하는 대신, 어느 무리일 확률을 먼저 어림했다.</p>
+</div>
+
+<p>확률의 어림값을 $\hat q(x)$로 쓰고 ‘큐 햇 엑스’라고 읽자. $\hat q(5.5)=0.4$로 어림하면 밀도의 비의 어림값은 $8/3$이다. 이 모형에서 비의 참값은 $e$다. 답이 0인지 1인지만 알아서는 이 계산에 필요한 확률을 알 수 없다.</p>
+
+<div class="box theorem" id="formula-ratio">
+  <p class="box-label">공식 · 검사 뒤의 odds와 밀도의 비</p>
+  <p>두 무리의 비율이 모두 양수이고 두 밀도가 연속이라고 하자. 두 밀도가 모두 양수인 $x$에서 $q(x)$는 입력을 안 뒤 1일 확률이다.</p>
+  $$\frac{f_1(x)}{f_0(x)}
+  =\frac{q(x)}{1-q(x)}\cdot\frac{p_0}{p_1}$$
+  <p>검사 뒤 odds를 검사 전 odds로 나누면 밀도의 비가 나온다. 어림할 때는 $0<\hat q(x)<1$이어야 한다.</p>
+  <p>두 무리의 비율을 바꾸어 훈련 자료를 만들 때는 각 무리 안에서 무작위로 뽑는다. 검사 뒤 odds와 검사 전 odds는 같은 훈련 자료에서 구한 값끼리 짝짓는다.</p>
+</div>
+
+<p>두 무리의 비율이 같으면 검사 전 odds가 1이어서 검사 뒤 odds가 밀도의 비와 같다. 두 무리의 비율이 달라졌을 때 예측을 어떻게 바꿀지는 <a href="906-distribution-shift.html">distribution shift</a> 장에서 다룬다.</p>
+
+<h2 id="many">절반을 넘는 무리가 하나도 없으면</h2>
+
+<p><a href="046-conditional-probability.html#uses">스팸 메일</a>을 따질 때 ‘무료’와 ‘오늘’이 함께 들어 있으면 어떻게 판단할까? 메일 한 통은 스팸, 개인 메일, 신청한 소식지 중 하나에만 속한다고 하자. 이렇게 셋 이상의 무리 가운데 하나를 맞히는 문제를 <b>multiclass classification</b>이라고 한다.</p>
+
+<p>메일에 ‘무료’가 있으면 첫째 자리에 1, 없으면 0을 적자. ‘오늘’도 같은 방법으로 둘째 자리에 적자. <a href="276-conditional-distributions.html#uses">키 하나를 보고 판단할 때</a>는 입력이 수 하나였다. 이번에는 입력이 두 수의 쌍이다. 두 낱말이 다 있으면 입력은 $(1,1)$이다.</p>
+
+<p>예로 정한 확률을 표에 적었다. 무리를 알고 나면 두 낱말이 나오는 사건이 <a href="046-conditional-probability.html#conditional-independence">조건부 독립</a>이라고 가정한다. 그래서 스팸 가운데 두 낱말이 모두 나올 확률은 $1/2\times3/5=3/10$이다. 스팸의 비율까지 곱하면 스팸이면서 두 낱말이 나올 확률은 $(1/5)(3/10)=6/100$이다.</p>
+
+<div class="table-wrap" id="mail">
+<table>
+  <caption>두 낱말이 든 메일은 어느 무리에서 왔을까? 무료와 오늘 열은 각 무리 안의 확률이다. 마지막 열은 전체에서 그 무리에 속하면서 두 낱말이 모두 나올 확률이다.</caption>
+  <thead><tr><th>무리</th><th>무리의 비율</th><th>무료</th><th>오늘</th><th>둘 다 있음</th></tr></thead>
+  <tbody>
+    <tr><th>스팸</th><td>1/5</td><td>1/2</td><td>3/5</td><td>6/100</td></tr>
+    <tr><th>개인</th><td>1/2</td><td>1/5</td><td>1/2</td><td>5/100</td></tr>
+    <tr><th>소식지</th><td>3/10</td><td>1/3</td><td>2/5</td><td>4/100</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>개인 메일이면서 두 낱말이 모두 나올 확률은 $(1/2)(1/5)(1/2)=5/100$이다. 소식지에서는 $(3/10)(1/3)(2/5)=4/100$이다. 이제 두 낱말이 함께 있는 메일만 모으자. 전체에서 이 메일이 나올 확률은 세 줄의 합인 $15/100$이다. 그래서 스팸일 확률은 $6/15$이다.</p>
+
+<figure id="fig-mail">
+  <div id="mail-chart"></div>
+  <figcaption><b>두 낱말이 함께 있는 메일 가운데 스팸이 가장 많다.</b> 한 칸은 조건부확률 $1/15$이다.</figcaption>
+</figure>
+
+<p>답을 스팸, 개인 메일, 소식지로 정할 때 틀릴 확률은 각각 $9/15$, $10/15$, $11/15$다. 스팸이 가장 좋은 답인데도 절반 넘게 틀린다.</p>
+
+<p id="pairs"><b>One-versus-rest</b>에서는 한 무리와 나머지를 구별하는 점수를 무리마다 구해 점수가 가장 큰 무리로 정한다. <b>One-versus-one</b>에서는 두 무리씩 짝지어 비교한 뒤 이긴 횟수가 가장 많은 무리로 정한다. 이 예에서는 같은 posterior probability를 비교하므로 두 방법 모두 스팸으로 정한다. 스팸의 $6/15$가 가장 크고 두 무리씩 비교해도 $6:5$, $6:4$로 이긴다.</p>
+
+<p>실제 스팸 메일에서는 ‘무료’가 있을 때 ‘오늘’도 더 자주 나올지 모른다. 각 무리 안에서 두 사건이 독립이라고 가정해 계산을 줄이는 방법은 <a href="902-naive-bayes.html">naive Bayes classifier</a> 장에서 더 살펴본다.</p>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>처음 검사에서는 두 무리의 비율과 분포를 이미 알았다. 그런데 훈련 자료에 검사 수치와 실제 답만 있다면 어느 확률을 어떻게 어림할까?</p>
+
+<div class="table-wrap" id="learn">
+<table>
+  <thead><tr><th>무엇을 배우나</th><th>어디서 배우나</th></tr></thead>
+  <tbody>
+    <tr><td>비슷한 입력에서 각 답이 나온 비율</td><td><a href="899-nearest-neighbors.html">k-nearest neighbors</a></td></tr>
+    <tr><td>무리마다 잰 값의 분포</td><td><a href="901-linear-discriminant-analysis.html">linear discriminant analysis</a></td></tr>
+    <tr><td>답이 바뀌는 곳</td><td><a href="907-perceptron.html">perceptron</a></td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>입력을 알고 나서 1일 확률을 직접 어림한 예는 <a href="354-logistic-regression.html#model">logistic regression</a> 장에도 있다. 자료에서 어림한 확률이 실제 확률과 다르면 판단도 달라질 수 있다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li>입력과 실제 답의 분포를 알고 0–1 loss를 쓴다고 하자. <a href="#thm-bayes">앞 정리에서 다룬 입력과 규칙의 범위</a>에서 입력마다 posterior probability가 가장 큰 무리로 정하는 Bayes classifier가 새 예에서 틀릴 확률이 가장 작다. 그 최솟값이 Bayes error다.</li>
+    <li>같은 수치에서 <a href="#one-value">밀도에 무리의 비율을 곱한 값</a>을 비교한다. 병이 있는 무리 안의 밀도가 더 커도 검사 뒤에 병이 없을 확률이 더 클 때가 있다.</li>
+    <li>검사 뒤의 odds를 검사 전의 odds로 나누면 <a href="#formula-ratio">두 밀도의 비</a>를 얻는다. 두 odds는 같은 자료에서 구한다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-height">
+  <p class="box-label">질문 1 · 키 한 개를 뽑았더니</p>
+  <p><a href="276-conditional-distributions.html#mixed">키 모형</a>에서 아버지의 키와 아들의 키를 같은 확률로 뽑는다. 72인치에서 두 밀도에 각각 $1/2$을 곱한 높이는 아버지의 키에서 약 0.0210, 아들의 키에서 약 0.0347이다. 0–1 loss에서 누구의 키라고 답할까? 그렇게 답할 때 틀릴 확률은 얼마일까?</p>
+  <details><summary>답 보기</summary>
+    <p>아들이라고 답한다. 비율을 곱한 높이가 아들의 키에서 더 크므로 아들의 키일 확률이 더 크다. 72인치일 때 틀릴 확률은 $0.0210/(0.0210+0.0347)\approx0.38$이다. 두 무리의 비율이 같아서 밀도만 비교해도 같은 답을 얻는다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-limit">
+  <p class="box-label">질문 2 · 온도마다 나올 확률이 다르면</p>
+  <p>10, 15, 20, 25, 30, 35&nbsp;°C가 나올 확률의 비를 차례로 $1:2:3:4:5:6$으로 정하자. 각 온도에서 싹틀 확률은 차례로 0.1, 0.3, 0.8, 0.9, 0.4, 0.1이다. 0–1 loss에서 001100을 001110으로 바꿔도 risk의 최솟값을 얻을까? 두 규칙의 risk를 각각 구해 보자.</p>
+  <p><b>힌트.</b> <a href="#finite">각 온도에서 틀릴 확률</a>에 그 온도가 나올 확률을 곱해 보자.</p>
+  <details><summary>답 보기</summary>
+    <p>얻지 못한다. 여섯 온도가 나올 확률이 모두 양수이므로 <a href="#fig-minima">온도마다 틀릴 확률이 더 작은 답</a>을 차례로 적은 001100이 여전히 가장 좋다. 온도마다 틀릴 확률에 그 온도가 나올 확률을 곱해 더하자. 예를 들어 10&nbsp;°C에서는 $(1/21)(1/10)=1/210$이다.</p>
+    $$R^*=\frac{1+6+6+4+20+6}{210}=\frac{43}{210}$$
+    <p>30&nbsp;°C에서만 0을 1로 바꾸면 그 온도에서 틀릴 확률이 0.4에서 0.6으로 커진다. 따라서 risk는 $(5/21)(0.6-0.4)=1/21$만큼 커져 $53/210$이 된다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-tie">
+  <p class="box-label">질문 3 · 최댓값이 같을 때</p>
+  <p>두 낱말이 다 든 메일에서 스팸, 개인 메일, 소식지일 확률을 차례로 $2/5,2/5,1/5$로 바꾸자. 0–1 loss에서 틀릴 확률이 가장 작은 답은 몇 개인가? 그 확률은 얼마인가?</p>
+  <details><summary>답 보기</summary>
+    <p>스팸과 개인 메일 두 가지다. 두 답 모두 틀릴 확률이 $1-2/5=3/5$이다. 소식지라고 하면 $4/5$로 틀린다. 입력이 유한 개일 때 동점이면 번호가 앞선 무리로 정하는 것은 <a href="#tie-rule">Bayes classifier</a> 하나를 정할 때의 약속이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-ratio">
+  <p class="box-label">질문 4 · 도전 · 답 하나로 알 수 있는 범위</p>
+  <p>다른 모형에서 무리 0과 무리 1의 비율은 각각 0.8과 0.2다. 두 밀도는 모두 연속이고 양수다. 어떤 입력에서 0–1 loss를 쓰는 <a href="#formula-cut">Bayes classifier</a>가 1로 답했다. 동점이면 0으로 정한다. 밀도의 비는 얼마보다 큰가? 그 비가 얼마인지도 하나로 정해질까?</p>
+  <p><b>힌트.</b> 검사 뒤 1일 확률이 0.6일 때와 0.75일 때를 비교해 보자.</p>
+  <details><summary>답 보기</summary>
+    <p>무리 1의 밀도를 무리 0의 밀도로 나눈 값이 4보다 크다. <a href="#formula-ratio">무리의 비율로 계산한 식</a>에 따라 $4(0.6/0.4)=6$이고 $4(0.75/0.25)=12$다. 두 경우 모두 답은 1이므로 답만으로는 비가 하나로 정해지지 않는다.</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  'use strict';
+  const byId = id => document.getElementById(id);
+  const root = Math.sqrt(16 + 24 * Math.log(8));
+  const cuts = [(10-root)/3, (10+root)/3];
+  const best = 5 + Math.log(2);
+  const slider = byId('prior');
+  const density = (x,m,s=1) => Math.exp(-0.5*((x-m)/s)**2)/(s*Math.sqrt(2*Math.PI));
+
+  // 같은 축에 두 분포를 그린다. 구간의 넓이는 양 끝과 그 사이의 점으로 그린다.
+  function chart(id,label,mode) {
+    const zoom = mode === 'tiny';
+    const spread = mode === 'spread' || zoom;
+    const band = mode === 'band';
+    const raw = mode === 'mid' || mode === 'plain';
+    const overlap = mode === 'best' || mode === 'middle';
+    const prior = mode === 'prior';
+    const x = zoom ? [0,1.2] : spread ? [-2,14] : (band || mode==='plain') ? [4.7,5.8] : [0,10];
+    const top = zoom ? .008 : raw ? .45 : .36;
+    const opt = {
+      x, y:[0,top], aspect:zoom ? .50 : .66, maxWidth:560, label,
+      pad:{l:zoom?54:38,r:16,t:30,b:34},
+      xTicks: zoom ? [0,.3,.6,.9,1.2] : spread ? [-2,2,6,10,14] :
+              (band || mode==='plain') ? [4.8,5,5.5,5.7] : mode==='mid' ? [0,2,4,5.5,8,10] : [0,2,4,6,8,10],
+      yFormat: zoom ? String : undefined,
+      yTicks: zoom ? [0,.004,.008] : raw ? [0,.2,.4] : [0,.1,.2,.3]
+    };
+    return Plot.create(byId(id),opt,function(g){
+      const p = prior ? Number(slider.value)/100 : .2;
+      const a = t => (raw?1:1-p)*density(t,4);
+      const b = t => (raw?1:p)*density(t,6,spread?2:1);
+      const c = prior ? 5+Math.log((1-p)/p)/2 : mode==='middle' ? 5 : best;
+      const mark = (v,h) => {
+        g.line([v,0],[v,h],{cls:'muted dashed'});
+      };
+      function shade(f,start,end,color) {
+        const area = g.curve(f,{from:start,to:end,cls:'area'});
+        area.setAttribute('d',area.getAttribute('d')+'L'+g.sx(end)+' '+g.sy(0)+'L'+g.sx(start)+' '+g.sy(0)+'Z');
+        area.setAttribute('class','area tail fill-'+color);
+        if (overlap) {
+          const stripes = area.cloneNode();
+          const pat = document.createElementNS('http://www.w3.org/2000/svg','pattern');
+          pat.id = id+'-'+color;
+          pat.setAttribute('width',6);
+          pat.setAttribute('height',6);
+          pat.setAttribute('patternUnits','userSpaceOnUse');
+          const hatch = document.createElementNS(pat.namespaceURI,'path');
+          hatch.setAttribute('d',color==='warm'?'M0 0L6 6':'M0 6L6 0');
+          hatch.setAttribute('class','line '+color);
+          hatch.style.strokeWidth='1.3';
+          pat.append(hatch);
+          stripes.removeAttribute('class');
+          stripes.setAttribute('fill','url(#'+pat.id+')');
+          area.parentNode.append(pat,stripes);
+        }
+      }
+      if (band || mode==='plain') {
+        shade(a,5,5.5,'accent');
+        shade(b,5,5.5,'warm');
+      }
+      if (overlap) {
+        shade(b,0,c,'warm');
+        shade(a,c,10,'accent');
+        mark(c,top);
+        g.text([c,top],c.toFixed(mode==='best' ? 2 : 0),{anchor:'middle',dy:-8});
+        g.text([c,top],'답 0',{anchor:'end',dx:-26,dy:-8});
+        g.text([c,top],'답 1',{dx:26,dy:-8});
+        g.text([0,.24],'있는데 0',{dx:6,cls:'warm'});
+        g.text([10,.24],'없는데 1',{anchor:'end',dx:-6,cls:'accent'});
+      }
+      g.curve(a,{cls:'accent'});
+      g.curve(b,{cls:'warm dashed'});
+      if (mode==='mid') {
+        mark(5,.45);
+        g.text([4,.45],'병 없음',{anchor:'end',dy:-9,cls:'accent'});
+        g.text([6,.45],'병 있음',{dy:-9,cls:'warm'});
+        g.point([5.5,0],{cls:'curve'});
+        g.text([5,.45],'5',{dy:-9,anchor:'middle'});
+        g.text([1.55,.24],'넓이 1',{anchor:'middle',cls:'accent'});
+        g.text([8.45,.24],'넓이 1',{anchor:'middle',cls:'warm'});
+      }
+      if (prior) {
+        mark(5.5,top);
+        g.text([5.5,top],'5.5',{anchor:'middle',dy:-8});
+        g.point([c,a(c)],{cls:'hollow',r:5});
+      }
+      if (spread) {
+        for(const cut of cuts) {
+          if(cut>x[1]) continue;
+          g.point([cut,a(cut)],{cls:'hollow',r:4});
+          if(!zoom) mark(cut,top);
+        }
+        if (!zoom) {
+          for(const [t,v] of [[-.8,1],[3.33,0],[10,1]])
+            g.text([t,top],'답 '+v,{anchor:'middle',dy:-8});
+        }
+      }
+    });
+  }
+  chart('mid-chart','평균 4와 6, 표준편차 1인 두 정규분포와 5.5','mid');
+  chart('band-chart','5와 5.5 사이에서 병이 있는 무리의 밀도가 병이 없는 무리의 밀도보다 크다.','plain');
+  chart('weighted-chart','같은 구간에서 비율을 곱하면 병이 없는 무리의 넓이가 병이 있는 무리보다 크다.','band');
+  chart('middle-chart','기준 5의 두 오류 영역. 5를 조금 넘어서도 병이 없는 사람이 더 많다.','middle');
+  chart('best-chart','기준 약 5.693. 수치마다 더 낮은 곡선 아래를 칠했다.','best');
+  chart('spread-chart','교점 약 0.627, 6.039를 기준으로 답이 1, 0, 1이다.','spread');
+  chart('tiny-chart','첫 교점 왼쪽에서는 파선이 실선보다 높다. 세로축 눈금은 0, 0.004, 0.008이다.','tiny');
+
+  const priorPlot = chart('prior-chart','무리의 비율에 따라 두 곡선이 만나는 곳이 달라진다.','prior');
+  // 눈금마다 표준정규분포로 계산한 최솟값을 소수 다섯째 자리까지 반올림했다.
+  const risks = ['0.07006','0.09337','0.11207','0.12702','0.13875','0.14760','0.15378','0.15744','0.15866'];
+  function update() {
+    const pct = Number(slider.value);
+    const p = pct/100;
+    const c = 5+Math.log((1-p)/p)/2;
+    byId('prior-value').textContent = pct+'%';
+    byId('cut-value').textContent = c.toFixed(4);
+    byId('choice').textContent = 5.5>c?'1':'0';
+    byId('post').textContent = (1/(1+Math.exp(2*(c-5.5)))).toFixed(4);
+    byId('error').textContent = risks[(pct-10)/5];
+    priorPlot.redraw();
+  }
+  slider.addEventListener('input',update);
+  update();
+
+  // 폭 340에 맞춘 막대와 표. 긴 설명은 그림 바로 아래에 둔다.
+  function panel(id,height,name) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    function node(type,attrs) {
+      const n = document.createElementNS(svg.namespaceURI,type);
+      for(const [key,v] of Object.entries(attrs)) n.setAttribute(key,v);
+      svg.append(n);
+      return n;
+    }
+    svg.setAttribute('class','plot');
+    svg.setAttribute('viewBox','0 0 340 '+height);
+    svg.setAttribute('width',425);
+    svg.setAttribute('height',height*1.25);
+    svg.setAttribute('role','img');
+    svg.setAttribute('aria-label',name);
+    byId(id).append(svg);
+    return {
+      label(x,y,t,cls='') { node('text',{x,y,class:'label '+cls,'text-anchor':'middle'}).textContent=t; },
+      rect(x,y,w,h,cls) { node('rect',{x,y,width:w,height:h,rx:2,class:cls}); }
+    };
+  }
+  const score = panel('score-chart',192,'두 높이를 합으로 나누면 0은 약 0.595, 1은 약 0.405다. 0으로 답할 때 틀릴 부분이 작다.');
+  const q = Math.E/(4+Math.E);
+  const split = 78+252*(1-q);
+  ['높이','답 0','답 1'].forEach((label,i)=>{
+    const y = 28+61*i;
+    score.label(37,y+5,label);
+    score.rect(78,y-16,split-78,32,'fill-accent');
+    score.rect(split,y-16,330-split,32,'fill-warm');
+    score.label((78+split)/2,y+5,i?'0.595':'0.10361');
+    score.label((330+split)/2,y+5,i?'0.405':'0.07041');
+    if (i===1) score.rect(split,y-16,330-split,32,'line curve');
+    if (i===2) score.rect(78,y-16,split-78,32,'line curve');
+  });
+  score.label((78+split)/2,188,'병 없음','accent');
+  score.label((330+split)/2,188,'병 있음','warm');
+
+  const trays = panel('trays-chart',148,'답 0과 1에서 틀릴 확률을 비교해 확률이 더 작은 답으로 정하면 001100이다.');
+  ['온도','답 0','답 1','예측'].forEach((s,i)=>trays.label(25,19+37*i,s));
+  [1,3,8,9,4,1].forEach((n,i)=>{
+    const x = 70+48*i;
+    trays.label(x,19,10+5*i);
+    [n,10-n].forEach((r,j)=>{
+      const y=51+j*37;
+      trays.rect(x-20,y-14,40,29,j?'fill-warm':'fill-accent');
+      if(r<5) trays.rect(x-20,y-14,40,29,'line curve');
+      trays.label(x,y+5,(r/10).toFixed(1));
+    });
+    trays.label(x,130,n>5?1:0);
+  });
+
+  const odds = panel('odds-chart',132,'검사 전 odds 1/4에 밀도의 비 2.718을 곱하면 검사 뒤 odds는 약 0.680이다.');
+  [ ['검사 전','1 ÷ 4'], ['밀도의 비','× 2.718…'], ['검사 뒤','≈ 0.680'] ].forEach(([s,v],i)=>{
+    odds.rect(27,5+i*44,286,34,i===1?'fill-warm':'fill-accent');
+    odds.label(100,27+i*44,s);
+    odds.label(240,27+i*44,v);
+  });
+
+  const mail = panel('mail-chart',140,'스팸 6칸, 개인 메일 5칸, 소식지 4칸.');
+  mail.label(47,19,'무리');
+  mail.label(194,19,'두 낱말이 있을 때');
+
+  ['스팸','개인','소식지'].forEach((s,i)=>{
+    const y=44+i*37;
+    mail.label(47,y+5,s);
+    for(let j=0;j<6-i;j++) mail.rect(107+29*j,y-12,24,24,i===0?'fill-accent':i===1?'fill-warm':'band');
+
+  });
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
