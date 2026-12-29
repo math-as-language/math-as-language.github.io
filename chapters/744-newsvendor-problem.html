@@ -3,20 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>newsvendor problem · 수학이라는 언어</title>
+<title>newsvendor problem: 수요를 알기 전에 정하는 주문량 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="operations-research">
 <meta name="book:order" content="4010">
-<meta name="book:summary" content="수요를 모른 채 한 번만 정해야 하면 얼마나 준비해야 하나?">
+<meta name="book:summary" content="수요를 확률로만 알고 주문을 한 번만 할 수 있을 때, 얼마나 주문해야 하나?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+/* 조작 그림: 막대를 움직여도 자리가 바뀌지 않게 칸의 폭과 알림 줄의 높이를 고정한다 */
+#try-table { width: 100%; max-width: 440px; margin: 0 auto; table-layout: fixed; }
+#try-table th, #try-table td { padding-inline: 2px; text-align: center; }
+#fig-try .readout > div { flex-basis: 100%; text-align: center; }
+#try-note { min-height: 3.6em; }
+#try-q-value { display: inline-block; min-width: 1em; text-align: right; }
+#table-four-five table { width: 100%; max-width: 460px; }
+#table-four-five th, #table-four-five td { padding-inline: 4px; text-align: center; }
+</style>
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="수요를 모른 채 한 번만 정해야 하면 얼마나 준비해야 하나?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="수요를 확률로만 알고 주문을 한 번만 할 수 있을 때, 얼마나 주문해야 하나?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/744-newsvendor-problem.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="newsvendor problem">
-<meta property="og:description" content="수요를 모른 채 한 번만 정해야 하면 얼마나 준비해야 하나?">
+<meta property="og:title" content="newsvendor problem: 수요를 알기 전에 정하는 주문량">
+<meta property="og:description" content="수요를 확률로만 알고 주문을 한 번만 할 수 있을 때, 얼마나 주문해야 하나?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/744-newsvendor-problem.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +43,604 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>newsvendor problem</h1>
-  <p class="lead">수요를 모른 채 한 번만 정해야 하면 얼마나 준비해야 하나?</p>
+  <h1>newsvendor problem: 수요를 알기 전에 정하는 주문량</h1>
+  <p class="lead">수요를 확률로만 알고 주문을 한 번만 할 수 있을 때, 얼마나 주문해야 하나?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">장미를 몇 송이 주문할까</h2>
+
+<p>내일 하루만 장미를 판다. 장미는 오늘 한 번만 주문할 수 있다. 1송이를 1000원에 사서 5000원에 팔고, 팔지 못한 장미는 버린다. 이 장의 수는 모두 예로 정한 것이고, 돈은 앞 장과 달리 원 단위로 쓴다.</p>
+
+<p>내일 손님들이 사려는 장미의 수를 수요라고 하자. 수요가 얼마일지는 내일이 되어야 안다. 4송이를 주문했는데 수요가 2송이인 날과 6송이인 날을 비교해 보자.</p>
+
+<figure id="fig-scene">
+  <svg class="plot" viewBox="0 0 340 240" width="422" height="298" role="img" aria-labelledby="fig-scene-title">
+  <title id="fig-scene-title">4송이를 주문한 날. 수요가 2송이이면 2송이가 팔리고 2송이가 남아 이익은 6000원이다. 수요가 6송이이면 4송이가 모두 팔리고 2송이가 모자라며 이익은 16000원이다.</title>
+  <text x="14" y="20" class="label" text-anchor="start" style="font-size:14.5px">수요가 2송이인 날</text>
+  <text x="326" y="20" class="label" text-anchor="end" style="font-size:14.5px">이익 6000원</text>
+  <path d="M40 61 V81 M40 74 q7 -2 9 -8" class="line muted" style="fill:none;stroke-width:1.6"/>
+  <circle cx="40" cy="50" r="11" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <path d="M90 61 V81 M90 74 q7 -2 9 -8" class="line muted" style="fill:none;stroke-width:1.6"/>
+  <circle cx="90" cy="50" r="11" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <path d="M140 61 V81 M140 74 q7 -2 9 -8" class="line muted" style="fill:none;stroke-width:1.6"/>
+  <circle cx="140" cy="50" r="11" style="fill:var(--muted);fill-opacity:.35;stroke:none"/>
+  <path d="M190 61 V81 M190 74 q7 -2 9 -8" class="line muted" style="fill:none;stroke-width:1.6"/>
+  <circle cx="190" cy="50" r="11" style="fill:var(--muted);fill-opacity:.35;stroke:none"/>
+  <text x="65" y="102" class="label accent" text-anchor="middle" style="font-size:13px">팔린 2송이</text>
+  <text x="165" y="102" class="label" text-anchor="middle" style="font-size:13px">남은 2송이</text>
+  <line x1="8" y1="120" x2="332" y2="120" class="line muted" style="stroke-width:.7"/>
+  <text x="14" y="148" class="label" text-anchor="start" style="font-size:14.5px">수요가 6송이인 날</text>
+  <text x="326" y="148" class="label" text-anchor="end" style="font-size:14.5px">이익 16000원</text>
+  <path d="M40 189 V209 M40 202 q7 -2 9 -8" class="line muted" style="fill:none;stroke-width:1.6"/>
+  <circle cx="40" cy="178" r="11" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <path d="M90 189 V209 M90 202 q7 -2 9 -8" class="line muted" style="fill:none;stroke-width:1.6"/>
+  <circle cx="90" cy="178" r="11" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <path d="M140 189 V209 M140 202 q7 -2 9 -8" class="line muted" style="fill:none;stroke-width:1.6"/>
+  <circle cx="140" cy="178" r="11" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <path d="M190 189 V209 M190 202 q7 -2 9 -8" class="line muted" style="fill:none;stroke-width:1.6"/>
+  <circle cx="190" cy="178" r="11" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <path d="M240 189 V209 M240 202 q7 -2 9 -8" class="line muted" style="fill:none;stroke-width:1.6;stroke-dasharray:3 3"/>
+  <circle cx="240" cy="178" r="11" style="fill:none;stroke:var(--warm);stroke-width:1.8;stroke-dasharray:3.5 3"/>
+  <path d="M290 189 V209 M290 202 q7 -2 9 -8" class="line muted" style="fill:none;stroke-width:1.6;stroke-dasharray:3 3"/>
+  <circle cx="290" cy="178" r="11" style="fill:none;stroke:var(--warm);stroke-width:1.8;stroke-dasharray:3.5 3"/>
+  <text x="115" y="230" class="label accent" text-anchor="middle" style="font-size:13px">팔린 4송이</text>
+  <text x="265" y="230" class="label warm" text-anchor="middle" style="font-size:13px">모자란 2송이</text>
+  </svg>
+  <figcaption><b>4송이를 주문했을 때 생기는 두 경우.</b> 회색 장미는 팔지 못하고 버린다. 점선으로 그린 장미는 주문하지 않아서 팔지 못한다.</figcaption>
+</figure>
+
+<p>이익은 장미를 판 돈에서 장미를 사는 데 든 돈을 뺀 금액이다. 4송이를 사는 데 4000원이 든다. 수요가 2송이이면 이익은 $10000-4000=6000$원이고, 2송이를 버려야 한다. 수요가 6송이이면 4송이를 모두 팔아 이익은 $20000-4000=16000$원이다. 그러나 2송이를 더 주문했다면 그것도 팔 수 있었다.</p>
+
+<p>내일의 수요는 모르지만 수요마다의 확률은 안다고 하자. 이 확률은 장미를 몇 송이 주문하든 같다.</p>
+
+<figure id="fig-demand">
+  <svg class="plot" viewBox="0 0 346 198" width="429" height="246" role="img" aria-labelledby="fig-demand-title">
+  <title id="fig-demand-title">내일 수요의 확률. 1송이 0.1, 2송이 0.15, 3송이 0.15, 4송이 0.2, 5송이 0.15, 6송이 0.15, 7송이 0.1. 평균 수요는 4송이다.</title>
+  <rect x="30" y="80" width="32" height="60" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <text x="46" y="74" class="label" text-anchor="middle" style="font-size:13px">0.1</text>
+  <text x="46" y="158" class="label" text-anchor="middle" style="font-size:14px">1</text>
+  <rect x="74" y="50" width="32" height="90" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <text x="90" y="44" class="label" text-anchor="middle" style="font-size:13px">0.15</text>
+  <text x="90" y="158" class="label" text-anchor="middle" style="font-size:14px">2</text>
+  <rect x="118" y="50" width="32" height="90" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <text x="134" y="44" class="label" text-anchor="middle" style="font-size:13px">0.15</text>
+  <text x="134" y="158" class="label" text-anchor="middle" style="font-size:14px">3</text>
+  <rect x="162" y="20" width="32" height="120" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <text x="178" y="14" class="label" text-anchor="middle" style="font-size:13px">0.2</text>
+  <text x="178" y="158" class="label" text-anchor="middle" style="font-size:14px">4</text>
+  <rect x="206" y="50" width="32" height="90" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <text x="222" y="44" class="label" text-anchor="middle" style="font-size:13px">0.15</text>
+  <text x="222" y="158" class="label" text-anchor="middle" style="font-size:14px">5</text>
+  <rect x="250" y="50" width="32" height="90" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <text x="266" y="44" class="label" text-anchor="middle" style="font-size:13px">0.15</text>
+  <text x="266" y="158" class="label" text-anchor="middle" style="font-size:14px">6</text>
+  <rect x="294" y="80" width="32" height="60" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <text x="310" y="74" class="label" text-anchor="middle" style="font-size:13px">0.1</text>
+  <text x="310" y="158" class="label" text-anchor="middle" style="font-size:14px">7</text>
+  <line x1="20" y1="140" x2="336" y2="140" class="line muted"/>
+  <path d="M178 164 L172 174 L184 174 Z" class="dot warm" style="stroke:none"/>
+  <text x="178" y="191" class="label warm" text-anchor="middle" style="font-size:13.5px">평균 수요 4송이</text>
+  <text x="336" y="176" class="label" text-anchor="end" style="font-size:13px">수요 (송이)</text>
+  </svg>
+  <figcaption><b>내일 수요의 확률분포.</b> 막대 위의 수가 그 수요의 확률이다.</figcaption>
+</figure>
+
+<p>확률이 가장 큰 수요는 4송이다. 그래도 수요가 4송이일 확률은 0.2뿐이다.</p>
+
+<p class="question">수요를 확률로만 알고 주문을 한 번만 할 수 있을 때, 얼마나 주문해야 하나?</p>
+
+<h2 id="average-profit">평균 이익으로 주문량을 비교한다</h2>
+
+<h3 id="compare-by-mean">이익의 기댓값을 구한다</h3>
+
+<p>같은 양을 주문해도 이익은 수요에 따라 다르다. 그래서 수요마다의 이익에 그 수요의 확률을 곱해 모두 더한 값으로 주문량을 비교하자. 이 값은 이익의 <a href="047-random-variables.html#def-expectation">기댓값</a>이다. 이 장에서는 <b>평균 이익</b>이라고 한다.</p>
+
+<aside class="margin-note">이익이 같은 수요가 여럿이면 그 확률을 먼저 더한 뒤 곱해도 결과는 같다.</aside>
+
+<p>장미를 파는 날은 내일 하루뿐인데 왜 평균을 구할까? 어느 수요가 나올지 모르는 채 주문량을 정해야 하기 때문이다. 평균 이익을 구하면 일어날 수 있는 결과를 모두 확률만큼 반영해 수 하나로 비교할 수 있다. 다른 기준을 쓸 수도 있다. 돈을 잃을 확률부터 줄이려는 사람은 다른 양을 주문할 것이다. 이 장에서는 평균 이익이 가장 큰 양을 찾는다.</p>
+
+<div class="box attempt" id="attempt-mean">
+  <p class="box-label">시도 · 평균 수요만큼 주문한다</p>
+  <p>수요의 확률은 4송이를 중심으로 양쪽이 대칭이므로 평균 수요는 4송이다. 4송이를 주문하면 남는 날도 있고 모자라는 날도 있지만, 평균으로는 꼭 맞을 것 같다. 이것이 가장 좋은 양인지 5송이와 비교해 보자. 예를 들어 5송이를 주문했는데 수요가 3송이이면 이익은 $5000\times3-1000\times5=10000$원이다.</p>
+  <div class="table-wrap" id="table-four-five">
+  <table>
+    <thead><tr><th scope="col">수요</th><th scope="col">확률</th><th scope="col">4송이를 주문한<br>이익(원)</th><th scope="col">5송이를 주문한<br>이익(원)</th></tr></thead>
+    <tbody>
+    <tr><td>1</td><td>0.1</td><td>1000</td><td>0</td></tr>
+    <tr><td>2</td><td>0.15</td><td>6000</td><td>5000</td></tr>
+    <tr><td>3</td><td>0.15</td><td>11000</td><td>10000</td></tr>
+    <tr><td>4</td><td>0.2</td><td>16000</td><td>15000</td></tr>
+    <tr><td>5</td><td>0.15</td><td>16000</td><td>20000</td></tr>
+    <tr><td>6</td><td>0.15</td><td>16000</td><td>20000</td></tr>
+    <tr><td>7</td><td>0.1</td><td>16000</td><td>20000</td></tr>
+    <tr><td colspan="2"><b>평균 이익</b></td><td><b>12250</b></td><td><b>13250</b></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="verdict"><b>막힌 곳.</b> 5송이를 주문할 때의 평균 이익이 1000원 더 크다. 평균 수요만큼 주문하는 것은 가장 좋은 방법이 아니다. 그러면 몇 송이까지 늘려야 할까?</p>
+</div>
+
+<h2 id="one-more">1송이를 더 주문할 때의 변화를 구한다</h2>
+
+<h3 id="fifth">다섯째 장미가 팔릴 때와 남을 때</h3>
+
+<p><a href="#table-four-five">표</a>에서 5송이를 주문한 이익과 4송이를 주문한 이익을 수요마다 비교해 보자. 수요가 5송이 이상이면 5송이를 주문한 이익이 언제나 4000원 더 크다. 수요가 4송이 이하이면 언제나 1000원 더 작다. 앞의 4송이는 두 경우에 똑같고 다섯째 장미만 다르기 때문이다. 다섯째 장미가 팔리면 $5000-1000=4000$원을 더 번다. 남으면 산 돈 1000원을 잃는다. 수요가 정확히 4송이이면 앞의 4송이만 팔리므로 다섯째 장미는 남는다.</p>
+
+<p>수요를 $D$로 쓰자. 앞 장에서는 수요가 정해진 수여서 소문자 $d$로 썼다. 여기서는 수요가 우연히 정해지는 <a href="047-random-variables.html#def-random-variable">확률변수</a>이므로 대문자로 쓴다. 다섯째 장미가 팔릴 확률은 $P(D\ge5)=0.15+0.15+0.1=0.4$이고, 남을 확률은 $P(D\le4)=0.1+0.15+0.15+0.2=0.6$이다.</p>
+
+<figure id="fig-fifth">
+  <svg class="plot" viewBox="0 0 346 206" width="429" height="255" role="img" aria-labelledby="fig-fifth-title">
+  <title id="fig-fifth-title">수요의 확률 막대를 4송이와 5송이 사이에서 나누었다. 수요가 4송이 이하이면 다섯째 장미가 남고 확률의 합은 0.6이다. 5송이 이상이면 팔리고 확률의 합은 0.4다.</title>
+  <rect x="30" y="80" width="32" height="60" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <text x="46" y="74" class="label" text-anchor="middle" style="font-size:13px">0.1</text>
+  <text x="46" y="158" class="label" text-anchor="middle" style="font-size:14px">1</text>
+  <rect x="74" y="50" width="32" height="90" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <text x="90" y="44" class="label" text-anchor="middle" style="font-size:13px">0.15</text>
+  <text x="90" y="158" class="label" text-anchor="middle" style="font-size:14px">2</text>
+  <rect x="118" y="50" width="32" height="90" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <text x="134" y="44" class="label" text-anchor="middle" style="font-size:13px">0.15</text>
+  <text x="134" y="158" class="label" text-anchor="middle" style="font-size:14px">3</text>
+  <rect x="162" y="20" width="32" height="120" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <text x="178" y="14" class="label" text-anchor="middle" style="font-size:13px">0.2</text>
+  <text x="178" y="158" class="label" text-anchor="middle" style="font-size:14px">4</text>
+  <rect x="206" y="50" width="32" height="90" class="area fill-accent"/>
+  <text x="222" y="44" class="label" text-anchor="middle" style="font-size:13px">0.15</text>
+  <text x="222" y="158" class="label" text-anchor="middle" style="font-size:14px">5</text>
+  <rect x="250" y="50" width="32" height="90" class="area fill-accent"/>
+  <text x="266" y="44" class="label" text-anchor="middle" style="font-size:13px">0.15</text>
+  <text x="266" y="158" class="label" text-anchor="middle" style="font-size:14px">6</text>
+  <rect x="294" y="80" width="32" height="60" class="area fill-accent"/>
+  <text x="310" y="74" class="label" text-anchor="middle" style="font-size:13px">0.1</text>
+  <text x="310" y="158" class="label" text-anchor="middle" style="font-size:14px">7</text>
+  <line x1="20" y1="140" x2="336" y2="140" class="line muted"/>
+  <line x1="200" y1="4" x2="200" y2="164" class="line muted dashed" style="stroke-width:1.4"/>
+  <text x="115" y="180" class="label" text-anchor="middle" style="font-size:13.5px">다섯째 장미가 남는다</text>
+  <text x="115" y="199" class="label" text-anchor="middle" style="font-size:13.5px">확률의 합 0.6</text>
+  <text x="263" y="180" class="label accent" text-anchor="middle" style="font-size:13.5px">팔린다</text>
+  <text x="263" y="199" class="label accent" text-anchor="middle" style="font-size:13.5px">확률의 합 0.4</text>
+  </svg>
+  <figcaption><b>수요 4송이와 5송이 사이에서 나뉜다.</b> 수요가 정확히 4송이일 때의 막대는 다섯째 장미가 남는 쪽에 있다.</figcaption>
+</figure>
+
+<p>두 평균 이익은 같은 수요에 같은 확률을 곱해 더한 값이다. 그래서 두 평균 이익의 차는 수요마다의 차에 확률을 곱해 더해도 구할 수 있다.</p>
+
+$$\begin{aligned}
+4000\times0.4-1000\times0.6&=1600-600\\
+&=1000
+\end{aligned}$$
+
+<p>표에서 구한 차 $13250-12250=1000$과 같다. 다섯째 장미는 남을 확률이 더 크다. 그런데도 평균 이익은 커진다. 팔릴 때 버는 돈이 남을 때 잃는 돈의 네 배이기 때문이다.</p>
+
+<h3 id="try">1송이씩 더 늘려 본다</h3>
+
+<p>주문량을 앞 장처럼 $q$로 쓰자. 주문량이 $q$송이일 때 1송이를 더 주문하면, 수요가 $q+1$송이 이상일 때 그 장미가 팔리고 $q$송이 이하일 때 남는다. 수요가 정확히 $q$송이일 때도 남는다. 주문량을 5송이보다 더 늘리면 평균 이익은 몇 송이까지 커질까? 짐작한 뒤 아래 그림에서 주문량을 바꾸어 보자.</p>
+
+<figure class="interactive" id="fig-try">
+  <div class="plot-host" id="try-demand"></div>
+  <div class="plot-host" id="try-profit"></div>
+  <div class="readout" aria-live="polite"><div id="try-note">4송이를 주문하면<br>평균 이익은 <b>12250</b>원이다.</div></div>
+  <table id="try-table">
+    <thead><tr><th scope="colgroup" colspan="3">1송이를 더 주문할 때 (원)</th></tr><tr><th scope="col">4000 ×<br>팔릴 확률</th><th scope="col">1000 ×<br>남을 확률</th><th scope="col">평균 이익의<br>변화</th></tr></thead>
+    <tbody><tr><td id="try-gain">1600</td><td id="try-loss">600</td><td><b id="try-change">+1000</b></td></tr></tbody>
+  </table>
+  <div class="controls">
+    <div class="control"><label for="try-q">주문량 $q$ = <b id="try-q-value">4</b>송이</label><input type="range" id="try-q" min="0" max="7" step="1" value="4" aria-valuetext="4송이"></div>
+  </div>
+  <figcaption><b>위는 수요의 확률, 아래는 주문량마다의 평균 이익이다.</b> 위에서 초록색 막대는 1송이를 더 주문했을 때 그 장미가 팔리는 수요이고, 회색 막대는 남는 수요다. 아래의 흐린 점은 이미 살펴본 주문량이다. 5송이의 점은 앞의 표에서 구한 값이다.</figcaption>
+</figure>
+
+<p>여섯째 장미가 팔릴 확률은 $0.15+0.1=0.25$이고, 일곱째 장미가 팔릴 확률은 0.1이다. 남을 확률은 각각 $1-0.25=0.75$와 $1-0.1=0.9$다. 그래서 5송이에서 6송이로 늘릴 때와 6송이에서 7송이로 늘릴 때 평균 이익의 변화는 다음과 같다.</p>
+
+$$\begin{aligned}
+4000\times0.25-1000\times0.75&=250\\
+4000\times0.1-1000\times0.9&=-500
+\end{aligned}$$
+
+<p>6송이로 늘리면 평균 이익이 250원 커지고, 7송이로 늘리면 500원 작아진다. 그림에서 살펴볼 수 있는 0송이부터 7송이까지 가운데에서는 6송이를 주문할 때의 평균 이익이 13500원으로 가장 크다.</p>
+
+<h2 id="why-stop">더 늘려도 다시 커지지 않는다</h2>
+
+<p>7송이에서 평균 이익이 작아졌다. 8송이나 9송이로 더 늘리면 다시 커지지 않을까? 1송이를 더 주문할 때 평균 이익이 달라지는 양을 이 장에서는 <b>변화</b>라고 하자. 변화가 다시 양수가 되는지 보면 된다.</p>
+
+<p>다섯째 장미는 수요가 5송이 이상이면 팔리지만, 여섯째 장미는 6송이 이상이어야 팔린다. 이처럼 주문량을 늘릴 때 더 주문한 장미가 팔릴 확률은 커지지 않고, 남을 확률은 작아지지 않는다. 변화는 4000에 팔릴 확률을 곱한 값에서 1000에 남을 확률을 곱한 값을 뺀 것이므로, 주문량을 늘릴 때 커지지 않는다. 한 번 음수가 되면 그 뒤로는 계속 음수다.</p>
+
+<figure id="fig-changes">
+  <svg class="plot" viewBox="0 0 340 316" width="422" height="392" role="img" aria-labelledby="fig-changes-title">
+  <title id="fig-changes-title">위는 주문량을 1송이 늘릴 때 평균 이익의 변화다. 0송이에서부터 차례로 4000, 3500, 2750, 2000, 1000, 250, −500, −1000이다. 아래는 평균 이익이고 6송이에서 13500원으로 가장 크다.</title>
+  <text x="8" y="14" class="label" text-anchor="start" style="font-size:13.5px">1송이를 더 주문할 때의 변화 (원)</text>
+  <rect x="32" y="42" width="28" height="68" class="area fill-accent"/>
+  <text x="46" y="38" class="label accent" text-anchor="middle" style="font-size:12px">4000</text>
+  <rect x="68" y="50.5" width="28" height="59.5" class="area fill-accent"/>
+  <text x="82" y="45.5" class="label accent" text-anchor="middle" style="font-size:12px">3500</text>
+  <rect x="104" y="63.25" width="28" height="46.75" class="area fill-accent"/>
+  <text x="118" y="58.25" class="label accent" text-anchor="middle" style="font-size:12px">2750</text>
+  <rect x="140" y="76" width="28" height="34" class="area fill-accent"/>
+  <text x="154" y="71" class="label accent" text-anchor="middle" style="font-size:12px">2000</text>
+  <rect x="176" y="93" width="28" height="17" class="area fill-accent"/>
+  <text x="190" y="88" class="label accent" text-anchor="middle" style="font-size:12px">1000</text>
+  <rect x="212" y="105.75" width="28" height="4.25" class="area fill-accent"/>
+  <text x="226" y="100.75" class="label accent" text-anchor="middle" style="font-size:12px">250</text>
+  <rect x="248" y="110" width="28" height="8.5" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <text x="262" y="131.5" class="label" text-anchor="middle" style="font-size:12px">−500</text>
+  <rect x="284" y="110" width="28" height="17" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <text x="298" y="140" class="label" text-anchor="middle" style="font-size:12px">−1000</text>
+  <line x1="22" y1="110" x2="326" y2="110" class="line muted"/>
+  <text x="8" y="156" class="label" text-anchor="start" style="font-size:13.5px">평균 이익 (원)</text>
+  <polyline points="28,272 64,239.2 100,210.5 136,187.95 172,171.55 208,163.35 244,161.3 280,165.4 316,173.6" class="line muted" style="stroke-width:1.4"/>
+  <circle cx="28" cy="272" r="4" class="dot muted" style="fill:var(--muted)"/>
+  <text x="28" y="291" class="label" text-anchor="middle" style="font-size:13.5px">0</text>
+  <circle cx="64" cy="239.2" r="4" class="dot muted" style="fill:var(--muted)"/>
+  <text x="64" y="291" class="label" text-anchor="middle" style="font-size:13.5px">1</text>
+  <circle cx="100" cy="210.5" r="4" class="dot muted" style="fill:var(--muted)"/>
+  <text x="100" y="291" class="label" text-anchor="middle" style="font-size:13.5px">2</text>
+  <circle cx="136" cy="187.95" r="4" class="dot muted" style="fill:var(--muted)"/>
+  <text x="136" y="291" class="label" text-anchor="middle" style="font-size:13.5px">3</text>
+  <circle cx="172" cy="171.55" r="4" class="dot muted" style="fill:var(--muted)"/>
+  <text x="172" y="291" class="label" text-anchor="middle" style="font-size:13.5px">4</text>
+  <circle cx="208" cy="163.35" r="4" class="dot muted" style="fill:var(--muted)"/>
+  <text x="208" y="291" class="label" text-anchor="middle" style="font-size:13.5px">5</text>
+  <circle cx="244" cy="161.3" r="5.5" class="dot warm"/>
+  <text x="244" y="291" class="label warm" text-anchor="middle" style="font-size:13.5px">6</text>
+  <circle cx="280" cy="165.4" r="4" class="dot muted" style="fill:var(--muted)"/>
+  <text x="280" y="291" class="label" text-anchor="middle" style="font-size:13.5px">7</text>
+  <circle cx="316" cy="173.6" r="4" class="dot muted" style="fill:var(--muted)"/>
+  <text x="316" y="291" class="label" text-anchor="middle" style="font-size:13.5px">8</text>
+  <text x="244" y="152.3" class="label warm" text-anchor="middle" style="font-size:13px">13500</text>
+  <line x1="22" y1="272" x2="326" y2="272" class="line muted"/>
+  <text x="330" y="310" class="label" text-anchor="end" style="font-size:13px">주문량 (송이)</text>
+  </svg>
+  <figcaption><b>변화가 양수이면 평균 이익이 커지고, 음수이면 작아진다.</b> 위의 막대는 이웃한 두 주문량 사이에 그렸다. 두 그림의 가로축은 같다.</figcaption>
+</figure>
+
+<p>평균 이익은 6송이까지는 1송이 늘릴 때마다 커지고, 그 뒤로는 1송이 늘릴 때마다 작아진다. 수요는 가장 커도 7송이다. 그래서 주문량이 7송이 이상이면 더 주문한 장미는 언제나 남고, 변화는 −1000원이다. 그러므로 평균 이익이 가장 큰 주문량은 6송이 하나뿐이다. 앞 장에서는 <a href="743-economic-order-quantity.html#derivative">도함수의 부호</a>로 비용이 감소하는 곳과 증가하는 곳을 찾았다. 여기서는 주문량이 정수이므로 도함수 대신 변화의 부호를 보았다.</p>
+
+<h2 id="letters">수가 달라도 쓸 수 있는 규칙을 구한다</h2>
+
+<p>값이나 확률이 바뀔 때마다 처음부터 계산하지 않으려면 규칙을 문자로 쓰면 된다. 먼저 이런 문제를 부르는 이름을 정하자.</p>
+
+<div class="box definition" id="def-newsvendor">
+  <p class="box-label">정의 · newsvendor problem</p>
+  <p>수요를 알기 전에 준비할 양을 한 번만 정한다. 준비한 양이 남아도 손해를 보고 모자라도 손해를 본다. 이때 평균 이익이 가장 큰 양을 구하는 문제를 <b>newsvendor problem</b>이라고 한다.</p>
+</div>
+
+<p>newsvendor는 신문을 파는 사람이다. 그날 팔 신문을 몇 부 준비할지 정하는 문제에서 나온 이름이다. 이 장에서는 수요의 확률분포를 안다고 가정한다.</p>
+
+<h3 id="two-losses">모자랄 때와 남을 때의 손해</h3>
+
+<p>수요보다 1송이 적게 주문하면 팔 수 있었던 1송이의 이익을 놓친다. 1송이가 모자랄 때의 이 손해를 $c_u$로 쓰고 '씨 유'라고 읽는다. $u$는 이 손해를 뜻하는 영어 underage cost의 첫 글자다. 실제로 낸 돈이 아니라 놓친 이익이다. 장미에서는 $c_u=5000-1000=4000$이다.</p>
+
+<p>수요보다 1송이 많이 주문하면 1송이를 버린다. 1송이가 남을 때의 이 손해를 $c_o$로 쓰고 '씨 오'라고 읽는다. $o$는 영어 overage cost의 첫 글자다. 장미에서는 $c_o=1000$이다.</p>
+
+<p>두 수는 모두 양수이고, 언제나 1송이의 손해다. 앞 장의 $c(q)$는 주문량에 따라 달라지는 비용이었지만 $c_u$와 $c_o$는 정해진 수다.</p>
+
+<h3 id="stop-rule">어디에서 멈추나</h3>
+
+<p>주문량이 $q$송이일 때 1송이를 더 주문한다고 하자. 그 장미가 팔리면 놓칠 뻔한 이익 $c_u$를 벌고, 남으면 $c_o$를 잃는다. 수요가 $q+1$송이 이상이면 팔리고 $q$송이 이하이면 남으므로, 변화는 $c_uP(D\ge q+1)-c_oP(D\le q)$다.</p>
+
+<p>수요 $D$의 <a href="267-cumulative-distribution-function.html#def-cdf">cumulative distribution function</a>을 $F$로 쓰면 남을 확률 $P(D\le q)$는 $F(q)$다. 수요는 정수여서 $q$ 이하이거나 $q+1$ 이상이므로, 팔릴 확률은 $1-F(q)$다. 두 확률을 $F(q)$로 바꾸면 변화의 식은 다음과 같이 정리된다.</p>
+
+$$\begin{aligned}
+&c_uP(D\ge q+1)-c_oP(D\le q)\\[4pt]
+&=c_u\{1-F(q)\}-c_oF(q)\\[4pt]
+&=c_u-(c_u+c_o)F(q)
+\end{aligned}$$
+
+<p>변화는 $(c_u+c_o)F(q)$가 $c_u$보다 작으면 양수이고, 그렇지 않으면 0 이하다. 양수 $c_u+c_o$로 나누면, 변화가 양수인 조건은 다음과 같다.</p>
+
+$$F(q)\lt\frac{c_u}{c_u+c_o}$$
+
+<p>장미에서 우변의 값은 $\frac{4000}{4000+1000}=0.8$이다. $F(5)=0.75$는 0.8보다 작으므로 5송이에서 6송이로 늘린다. $F(6)=0.9$는 0.8 이상이므로 7송이로 늘리지 않고 6송이에서 멈춘다. 0.8처럼 우변에 나오는 이 값의 이름을 다음과 같이 정한다.</p>
+
+<div class="box definition" id="def-critical-ratio">
+  <p class="box-label">정의 · critical ratio</p>
+  <p>1개가 모자랄 때의 손해를 $c_u$, 1개가 남을 때의 손해를 $c_o$라고 하자. 둘 다 양수일 때</p>
+  $$\frac{c_u}{c_u+c_o}$$
+  <p>를 <b>critical ratio</b>라고 한다.</p>
+</div>
+
+<p>주문량을 늘릴 때 $F(q)$는 작아지지 않는다. 그러므로 $F(q)$가 처음으로 critical ratio 이상이 되는 $q$를 찾으면, 그 $q$보다 앞에서는 변화가 모두 양수이고 그 $q$부터는 모두 0 이하다. 거기에서 멈추면 평균 이익이 가장 크다.</p>
+
+<figure id="fig-critical">
+  <div class="plot-host" id="critical-plot"></div>
+  <figcaption><b>수요가 주문량 이하일 확률이 처음으로 0.8 이상이 되는 곳은 6송이다.</b> 계단 모양의 그래프가 $F$이고, 가로 점선이 critical ratio다.</figcaption>
+</figure>
+
+<p>이 주문량을 $q^*$로 쓰고 앞 장처럼 '큐 스타'라고 읽는다. $F(x)\ge p$인 실수 $x$ 가운데 가장 작은 것이 <a href="267-cumulative-distribution-function.html#def-quantile">$p$ quantile</a>이었다. 수요가 정수이므로 $F$는 정수에서만 커진다. 그래서 실수 가운데에서 찾아도 가장 작은 것은 정수다. 그러므로 장미의 $q^*$는 수요의 0.8 quantile이다.</p>
+
+<p>critical ratio는 $1-\frac{c_o}{c_u+c_o}$와 같다. 그래서 1송이가 모자랄 때의 손해만 커지면 critical ratio가 커지고, $q^*$는 그대로이거나 커진다.</p>
+
+<p>critical ratio 0.8은 1송이를 더 주문할 때 그 장미가 남을 확률 $F(q)$와 비교하는 수다. 주문한 장미 가운데 1송이라도 남을 확률은 아니다. 6송이를 주문할 때 1송이라도 남을 확률은 $P(D\le5)=0.75$다. $F(6)=0.9$는 일곱째 장미를 더 주문할 때 그 장미가 남을 확률이다. 여기에는 수요가 정확히 6송이여서 앞의 6송이가 모두 팔리는 경우도 들어 있다.</p>
+
+<h3 id="tie">가장 좋은 양이 둘 이상일 수도 있다</h3>
+
+<p>장미를 5000원이 아니라 4000원에 판다고 하자. 그러면 $c_u=3000$이고 critical ratio는 $\frac{3000}{4000}=0.75$로 $F(5)$와 정확히 같다. 이때 5송이에서 6송이로 늘릴 때의 변화는 $3000-4000\times0.75=0$이다. 5송이와 6송이의 평균 이익이 같다는 뜻이다.</p>
+
+<figure id="fig-tie">
+  <svg class="plot" viewBox="0 0 344 202" width="427" height="250" role="img" aria-labelledby="fig-tie-title">
+  <title id="fig-tie-title">왼쪽은 1송이를 5000원에 팔 때의 평균 이익이다. 4송이 12250원, 5송이 13250원, 6송이 13500원, 7송이 13000원이다. 오른쪽은 4000원에 팔 때이고 4송이 9000원, 5송이와 6송이 9600원, 7송이 9000원이다.</title>
+  <text x="86" y="18" class="label" text-anchor="middle" style="font-size:14px">5000원에 팔 때</text>
+  <polyline points="26,127.5 66,77.5 106,65 146,90" class="line muted" style="stroke-width:1.4"/>
+  <circle cx="26" cy="127.5" r="4" class="dot muted" style="fill:var(--muted)"/>
+  <text x="22" y="146.5" class="label" text-anchor="middle" style="font-size:12.5px">12250</text>
+  <text x="26" y="176" class="label" text-anchor="middle" style="font-size:13.5px">4</text>
+  <circle cx="66" cy="77.5" r="4" class="dot muted" style="fill:var(--muted)"/>
+  <text x="66" y="66.5" class="label" text-anchor="middle" style="font-size:12.5px">13250</text>
+  <text x="66" y="176" class="label" text-anchor="middle" style="font-size:13.5px">5</text>
+  <circle cx="106" cy="65" r="5.5" class="dot warm"/>
+  <text x="106" y="54" class="label warm" text-anchor="middle" style="font-size:12.5px">13500</text>
+  <text x="106" y="176" class="label warm" text-anchor="middle" style="font-size:13.5px">6</text>
+  <circle cx="146" cy="90" r="4" class="dot muted" style="fill:var(--muted)"/>
+  <text x="152" y="109" class="label" text-anchor="middle" style="font-size:12.5px">13000</text>
+  <text x="146" y="176" class="label" text-anchor="middle" style="font-size:13.5px">7</text>
+  <line x1="10" y1="158" x2="162" y2="158" class="line muted"/>
+  <text x="258" y="18" class="label" text-anchor="middle" style="font-size:14px">4000원에 팔 때</text>
+  <polyline points="198,127.5 238,97.5 278,97.5 318,127.5" class="line muted" style="stroke-width:1.4"/>
+  <circle cx="198" cy="127.5" r="4" class="dot muted" style="fill:var(--muted)"/>
+  <text x="194" y="146.5" class="label" text-anchor="middle" style="font-size:12.5px">9000</text>
+  <text x="198" y="176" class="label" text-anchor="middle" style="font-size:13.5px">4</text>
+  <circle cx="238" cy="97.5" r="5.5" class="dot warm"/>
+  <text x="238" y="86.5" class="label warm" text-anchor="middle" style="font-size:12.5px">9600</text>
+  <text x="238" y="176" class="label warm" text-anchor="middle" style="font-size:13.5px">5</text>
+  <circle cx="278" cy="97.5" r="5.5" class="dot warm"/>
+  <text x="278" y="86.5" class="label warm" text-anchor="middle" style="font-size:12.5px">9600</text>
+  <text x="278" y="176" class="label warm" text-anchor="middle" style="font-size:13.5px">6</text>
+  <circle cx="318" cy="127.5" r="4" class="dot muted" style="fill:var(--muted)"/>
+  <text x="324" y="146.5" class="label" text-anchor="middle" style="font-size:12.5px">9000</text>
+  <text x="318" y="176" class="label" text-anchor="middle" style="font-size:13.5px">7</text>
+  <line x1="182" y1="158" x2="334" y2="158" class="line muted"/>
+  <text x="338" y="196" class="label" text-anchor="end" style="font-size:13px">주문량 (송이)</text>
+  </svg>
+  <figcaption><b>오른쪽에서는 5송이와 6송이의 평균 이익이 같다.</b> 점 곁의 수가 평균 이익(원)이다. 두 그림에서 높이의 차는 같은 축척으로 그렸지만, 가로축의 높이는 0원이 아니다.</figcaption>
+</figure>
+
+<p>어느 쪽을 주문해도 평균 이익은 9600원이다. $F(q)$가 처음으로 critical ratio 이상이 되는 $q^*$는 둘 가운데 적은 5송이다.</p>
+
+<p>가장 좋은 양이 셋 이상일 때도 있다. $F(q^*)$가 critical ratio와 같고 수요가 $q^*+1$일 확률이 0이면, $F(q^*+1)$도 critical ratio와 같다. 그러면 $q^*+1$에서 1송이를 더 늘릴 때의 변화도 0이다. $q^*$송이, $q^*+1$송이, $q^*+2$송이를 주문할 때의 평균 이익이 모두 같다.</p>
+
+<div class="box theorem" id="formula-newsvendor">
+  <p class="box-label">공식 · newsvendor problem</p>
+  <p>수요 $D$와 주문량 $q$는 0 이상의 정수다. $D$의 평균은 유한하고, 확률분포는 주문량에 따라 바뀌지 않는다. $F$는 $D$의 cumulative distribution function이다. 1개가 모자랄 때의 손해 $c_u$와 1개가 남을 때의 손해 $c_o$는 양수이고, 몇 개가 모자라거나 남든 1개마다 같다.</p>
+  <ul>
+    <li>$c_u-(c_u+c_o)F(q)$<br>주문량을 $q$개에서 $q+1$개로 늘릴 때 평균 이익의 변화다.</li>
+    <li>$q^*=\min\left\{q\mid F(q)\ge\dfrac{c_u}{c_u+c_o}\right\}$<br>$q^*$는 $F(q)$가 critical ratio 이상인 가장 작은 $q$다. $q^*$개를 주문하면 평균 이익이 가장 크다.</li>
+    <li>$F(q^*)=\dfrac{c_u}{c_u+c_o}$일 때<br>$q^*$개와 $q^*+1$개의 평균 이익이 같다. 평균 이익이 가장 큰 주문량이 둘 이상이고, $q^*$는 그 가운데 가장 작다. 등식이 성립하지 않으면 평균 이익이 가장 큰 주문량은 $q^*$ 하나뿐이다.</li>
+  </ul>
+</div>
+
+<h2 id="answer">처음 질문에 답한다</h2>
+
+<p>평균 수요만큼인 4송이와 평균 이익이 가장 큰 6송이를 수요마다 비교하자.</p>
+
+<figure id="fig-answer">
+  <svg class="plot" viewBox="0 0 346 206" width="429" height="255" role="img" aria-labelledby="fig-answer-title">
+  <title id="fig-answer-title">수요마다 4송이를 주문했을 때와 6송이를 주문했을 때의 이익. 수요 1송이는 1000원과 −1000원, 2송이는 6000원과 4000원, 3송이는 11000원과 9000원, 4송이는 16000원과 14000원, 5송이는 16000원과 19000원, 6송이와 7송이는 16000원과 24000원이다.</title>
+  <rect x="52" y="4" width="12" height="12" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <text x="70" y="15" class="label" text-anchor="start" style="font-size:13px">4송이 주문</text>
+  <rect x="162" y="4" width="12" height="12" class="area" style="fill:var(--warm);fill-opacity:.45;stroke:none"/>
+  <text x="180" y="15" class="label" text-anchor="start" style="font-size:13px">6송이 주문</text>
+  <line x1="46" y1="132" x2="342" y2="132" class="line muted"/>
+  <text x="42" y="136" class="label" text-anchor="end" style="font-size:12px">0</text>
+  <line x1="46" y1="88" x2="342" y2="88" class="line muted" style="stroke-width:.5;stroke-opacity:.6"/>
+  <text x="42" y="92" class="label" text-anchor="end" style="font-size:12px">10000</text>
+  <line x1="46" y1="44" x2="342" y2="44" class="line muted" style="stroke-width:.5;stroke-opacity:.6"/>
+  <text x="42" y="48" class="label" text-anchor="end" style="font-size:12px">20000</text>
+  <rect x="55" y="127.6" width="15" height="4.4" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <rect x="71" y="132" width="15" height="4.4" class="area" style="fill:var(--warm);fill-opacity:.45;stroke:none"/>
+  <text x="71" y="158" class="label" text-anchor="middle" style="font-size:13.5px">1</text>
+  <text x="71" y="178" class="label" text-anchor="middle" style="font-size:12.5px">0.1</text>
+  <text x="71" y="198" class="label" text-anchor="middle" style="font-size:11px">−2000</text>
+  <rect x="96.5" y="105.6" width="15" height="26.4" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <rect x="112.5" y="114.4" width="15" height="17.6" class="area" style="fill:var(--warm);fill-opacity:.45;stroke:none"/>
+  <text x="112.5" y="158" class="label" text-anchor="middle" style="font-size:13.5px">2</text>
+  <text x="112.5" y="178" class="label" text-anchor="middle" style="font-size:12.5px">0.15</text>
+  <text x="112.5" y="198" class="label" text-anchor="middle" style="font-size:11px">−2000</text>
+  <rect x="138" y="83.6" width="15" height="48.4" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <rect x="154" y="92.4" width="15" height="39.6" class="area" style="fill:var(--warm);fill-opacity:.45;stroke:none"/>
+  <text x="154" y="158" class="label" text-anchor="middle" style="font-size:13.5px">3</text>
+  <text x="154" y="178" class="label" text-anchor="middle" style="font-size:12.5px">0.15</text>
+  <text x="154" y="198" class="label" text-anchor="middle" style="font-size:11px">−2000</text>
+  <rect x="179.5" y="61.6" width="15" height="70.4" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <rect x="195.5" y="70.4" width="15" height="61.6" class="area" style="fill:var(--warm);fill-opacity:.45;stroke:none"/>
+  <text x="195.5" y="158" class="label" text-anchor="middle" style="font-size:13.5px">4</text>
+  <text x="195.5" y="178" class="label" text-anchor="middle" style="font-size:12.5px">0.2</text>
+  <text x="195.5" y="198" class="label" text-anchor="middle" style="font-size:11px">−2000</text>
+  <rect x="221" y="61.6" width="15" height="70.4" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <rect x="237" y="48.4" width="15" height="83.6" class="area" style="fill:var(--warm);fill-opacity:.45;stroke:none"/>
+  <text x="237" y="158" class="label" text-anchor="middle" style="font-size:13.5px">5</text>
+  <text x="237" y="178" class="label" text-anchor="middle" style="font-size:12.5px">0.15</text>
+  <text x="237" y="198" class="label warm" text-anchor="middle" style="font-size:11px">+3000</text>
+  <rect x="262.5" y="61.6" width="15" height="70.4" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <rect x="278.5" y="26.4" width="15" height="105.6" class="area" style="fill:var(--warm);fill-opacity:.45;stroke:none"/>
+  <text x="278.5" y="158" class="label" text-anchor="middle" style="font-size:13.5px">6</text>
+  <text x="278.5" y="178" class="label" text-anchor="middle" style="font-size:12.5px">0.15</text>
+  <text x="278.5" y="198" class="label warm" text-anchor="middle" style="font-size:11px">+8000</text>
+  <rect x="304" y="61.6" width="15" height="70.4" class="area" style="fill:var(--muted);fill-opacity:.3;stroke:none"/>
+  <rect x="320" y="26.4" width="15" height="105.6" class="area" style="fill:var(--warm);fill-opacity:.45;stroke:none"/>
+  <text x="320" y="158" class="label" text-anchor="middle" style="font-size:13.5px">7</text>
+  <text x="320" y="178" class="label" text-anchor="middle" style="font-size:12.5px">0.1</text>
+  <text x="320" y="198" class="label warm" text-anchor="middle" style="font-size:11px">+8000</text>
+  <text x="6" y="158" class="label" text-anchor="start" style="font-size:13px">수요</text>
+  <text x="6" y="178" class="label" text-anchor="start" style="font-size:13px">확률</text>
+  <text x="6" y="198" class="label" text-anchor="start" style="font-size:13px">차</text>
+  </svg>
+  <figcaption><b>수요마다의 이익(원).</b> 맨 아래의 차는 6송이를 주문했을 때의 이익에서 4송이를 주문했을 때의 이익을 뺀 값이다.</figcaption>
+</figure>
+
+<p>6송이를 주문한 이익이 더 큰 것은 수요가 5송이 이상일 때뿐이고, 그 확률은 0.4다. 수요가 1송이이면 6송이를 주문한 사람은 1000원을 잃는다. 평균 이익이 가장 큰 양을 주문해도 내일의 이익이 꼭 더 큰 것은 아니다. 그래도 평균 이익은 6송이가 $13500-12250=1250$원 더 크다. 더 버는 돈에 확률을 곱해 더하면 $3000\times0.15+8000\times0.25=2450$원이고, 덜 버는 돈에 확률을 곱하면 $2000\times0.6=1200$원이다. 두 값의 차가 1250원이다.</p>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">질문의 답</p>
+  <p>1개를 더 주문할 때 평균 이익이 커지는 동안은 주문량을 늘리고, 더 커지지 않으면 멈춘다. 수요의 확률분포를 알고, 1개가 모자랄 때의 손해와 남을 때의 손해를 알면 멈출 곳을 바로 구할 수 있다. 멈출 곳은 수요가 주문량 이하일 확률이 처음으로 critical ratio 이상이 되는 양이다. 장미는 6송이를 주문하면 된다.</p>
+</div>
+
+<h3 id="other-forms">같은 규칙을 쓸 수 있는 다른 경우</h3>
+
+<p>평균 이익 대신 손해의 평균으로 문제를 쓸 때도 있고, 휘발유처럼 양이 정수가 아닐 때도 있다. 두 경우에도 같은 규칙을 쓸 수 있다.</p>
+
+<div class="box proof" id="same-answer">
+  <p class="box-label">이유 · 손해의 평균이 가장 작은 양도 같다</p>
+  <p>모자란 1개마다 $c_u$, 남은 1개마다 $c_o$의 손해를 본다. 이 손해를 모두 더한 값의 평균이 가장 작은 주문량을 구해도 답은 같다.</p>
+  <details>
+    <summary>계산 보기</summary>
+    <p>수요를 미리 안다면 꼭 $D$개를 주문해 $c_uD$를 번다. 실제로 $q$개를 주문했을 때의 이익은 여기에서 모자란 만큼의 손해와 남은 만큼의 손해를 뺀 값이다. 모자란 개수는 $\max(D-q,0)$, 남은 개수는 $\max(q-D,0)$으로 쓴다. $\max$는 괄호 안의 두 수 가운데 작지 않은 수를 뜻한다.</p>
+    <p>손해를 모두 더한 값을 $L$이라고 하면</p>
+    $$\begin{aligned}L={}&c_u\max(D-q,0)\\&+c_o\max(q-D,0)\end{aligned}$$
+    <p>이고, 이익은 $c_uD-L$이다. $D\le q$이면 $D$개가 팔리고 $q-D$개가 남으므로 이익은 $c_uD-c_o(q-D)$다. $D\gt q$이면 $q$개가 모두 팔리므로 이익은 $c_uq=c_uD-c_u(D-q)$다. 두 경우 모두 $c_uD-L$과 같다.</p>
+    <p>따라서 평균 이익은 $c_uD$의 평균에서 $L$의 평균을 뺀 값이다. $c_uD$의 평균은 주문량에 따라 바뀌지 않는다. 그래서 평균 이익이 가장 큰 양과 $L$의 평균이 가장 작은 양은 같다. 장미에서 $c_uD$의 평균은 $4000\times4=16000$원이다. $L$의 평균은 4송이일 때 $16000-12250=3750$원, 6송이일 때 $16000-13500=2500$원이다.</p>
+  </details>
+</div>
+
+<div class="box proof" id="continuous-demand">
+  <p class="box-label">증명 · 양이 실수일 때도 같은 quantile이 답이다</p>
+  <p>수요 $D$는 0 이상의 실수이고 평균이 유한하다고 하자. 주문량도 0 이상의 실수다. critical ratio를 $p$라고 하자. 이때도 수요의 $p$ quantile $q^*$를 주문하면 평균 이익이 가장 크다. 수요에 확률밀도함수가 있으면 다음이 성립한다.</p>
+  $$F(q^*)=\frac{c_u}{c_u+c_o}$$
+  <details>
+    <summary>증명 보기</summary>
+    <p>양이 실수이면 1개씩 늘리는 계산을 쓸 수 없다. 그 대신 주문량을 $q$에서 더 큰 $r$로 늘릴 때 평균 이익의 변화가 어떤 두 값 사이에 있는지 구한다.</p>
+    <ol>
+      <li><b>수요마다 이익의 변화를 구한다.</b> $D\ge r$이면 더 주문한 양이 모두 팔려 이익이 $c_u(r-q)$만큼 커진다. $D\le q$이면 모두 남아 $c_o(r-q)$만큼 작아진다. $q\lt D\lt r$이면 일부만 팔리므로 변화는 $-c_o(r-q)$와 $c_u(r-q)$ 사이에 있다.</li>
+      <li><b>평균 이익의 변화보다 작지 않은 값과 크지 않은 값을 구한다.</b> $q\lt D\lt r$일 때도 모두 팔렸다고 계산하자. 평균 이익의 변화는 다음 값에 $r-q$를 곱한 것을 넘지 않는다.
+        $$\begin{aligned}&c_uP(D\gt q)-c_oP(D\le q)\\&=c_u-(c_u+c_o)F(q)\end{aligned}$$
+        $q\lt D\lt r$일 때 모두 남았다고 계산하자. 평균 이익의 변화는 다음 값에 $r-q$를 곱한 것보다 작지 않다.
+        $$\begin{aligned}&c_uP(D\ge r)-c_oP(D\lt r)\\&=c_u-(c_u+c_o)P(D\lt r)\end{aligned}$$</li>
+      <li><b>$q^*$보다 늘려도 커지지 않는다.</b> 첫째 값에 $q=q^*$를 대입한다. $F(q^*)$는 critical ratio 이상이므로 이 값은 0 이하다. $r-q$는 양수이므로 평균 이익의 변화도 0 이하다.</li>
+      <li><b>$q^*$까지 늘리면 작아지지 않는다.</b> 둘째 값에 $r=q^*$를 대입한다. $x\lt q^*$이면 $F(x)$는 critical ratio보다 작다. $P(D\lt q^*)$는 <a href="267-cumulative-distribution-function.html#thm-cdf">$q^*$에서의 $F$의 좌극한</a>이므로 critical ratio 이하다. 그래서 둘째 값은 0 이상이고, 평균 이익의 변화도 0 이상이다.</li>
+      <li><b>확률밀도함수가 있을 때.</b> 이때는 $F$가 연속이어서 $F(q^*)=P(D\lt q^*)$다. 앞의 두 단계에서 이 값은 critical ratio 이상이면서 이하이므로 critical ratio와 같다.</li>
+    </ol>
+  </details>
+</div>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="box-uses">
+  <p class="box-label">미리 주문하는 장비</p>
+  <p>철도 회사나 항공사는 장비를 1년 이상 앞서 주문하기도 한다. 그때의 수요는 아직 모른다. 너무 많이 주문하면 쓰지 않는 장비가 생기고, 너무 적게 주문하면 맡을 수 있었던 운송을 놓친다. 그래서 두 손해와 수요의 확률을 함께 보고 주문량을 정한다.</p>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<ul>
+  <li>이 장에서는 주문한 뒤에 할 수 있는 일이 없었다. 수요를 본 뒤에 모자란 만큼을 비싼 값에라도 채울 수 있으면 처음의 주문량은 어떻게 정해야 할까? <a href="745-optimization-under-uncertainty.html">two-stage stochastic programming</a> 장에서 다룬다.</li>
+  <li>수요의 값이 너무 많아 평균을 직접 계산하기 어려우면 어떻게 할까? <a href="752-sample-average-approximation.html">sample average approximation</a> 장에서 다룬다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li><a href="#attempt-mean">평균 수요만큼 주문하는 것</a>이 언제나 가장 좋은 것은 아니다. 평균 이익이 가장 큰 양은 1개가 모자랄 때와 남을 때의 손해, 그리고 수요의 확률분포에 따라 정해진다.</li>
+    <li>$q$개에서 1개를 더 주문하면 그 1개는 수요가 $q+1$ 이상일 때 팔리고 $q$ 이하일 때 남는다. <a href="#fifth">두 경우의 돈에 각각의 확률을 곱해</a> 평균 이익의 변화를 구한다.</li>
+    <li>주문량을 늘릴 때 <a href="#why-stop">변화는 커지지 않는다</a>. 그래서 변화가 처음으로 0 이하가 되는 곳에서 멈추면 된다.</li>
+    <li>그곳은 $F(q)$가 처음으로 <a href="#def-critical-ratio">critical ratio</a> $\frac{c_u}{c_u+c_o}$ 이상이 되는 $q$다. $c_u$와 $c_o$는 1개가 모자랄 때와 남을 때의 손해다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-resale">
+  <p class="box-label">질문 1</p>
+  <p>본문의 장미가 남으면 1송이를 800원에 되팔 수 있게 되었다. 사는 값 1000원, 파는 값 5000원과 <a href="#fig-demand">수요의 확률</a>은 그대로다. $c_u$, $c_o$, critical ratio를 구하자. 평균 이익이 가장 큰 주문량은 몇 송이인가?</p>
+  <details><summary>답 보기</summary>
+    <p>$c_u=5000-1000=4000$은 그대로다. 남은 1송이는 1000원에 사서 800원에 되팔므로 $c_o=1000-800=200$이다. critical ratio는 $\frac{4000}{4200}=\frac{20}{21}$으로 약 0.952다. $F(6)=0.9$이고 $F(7)=1$이므로 7송이를 주문한다.</p>
+    <p>6송이에서 7송이로 늘릴 때의 변화는 $4000\times0.1-200\times0.9=220$으로 양수다. 남을 때의 손해가 줄어들어 더 많이 주문하게 되었다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-price">
+  <p class="box-label">질문 2</p>
+  <p>본문의 장미를 사는 값이 1송이에 3000원으로 올랐다. 파는 값은 5000원이고 남은 장미는 버린다. 수요의 확률은 그대로다. 평균 이익이 가장 큰 주문량을 모두 구하자.</p>
+  <details><summary>답 보기</summary>
+    <p>3송이와 4송이다. $c_u=5000-3000=2000$, $c_o=3000$이므로 critical ratio는 $\frac{2000}{5000}=0.4$다. $F(2)=0.25$이고 $F(3)=0.4$이므로 $q^*=3$이다.</p>
+    <p>$F(3)$이 critical ratio와 정확히 같으므로 3송이에서 4송이로 늘릴 때의 변화는 $2000-5000\times0.4=0$이다. 4송이에서 5송이로 늘릴 때의 변화는 $2000-5000\times0.6=-1000$이므로 5송이부터는 평균 이익이 작아진다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-equal">
+  <p class="box-label">질문 3</p>
+  <p>어떤 물건을 1개에 2000원에 사서 4000원에 팔고, 남으면 버린다. 수요가 1개일 확률은 0.4, 2개는 0.3, 5개는 0.2, 10개는 0.1이다. 모자랄 때와 남을 때의 손해가 같으니 평균 수요만큼 주문하면 될까?</p>
+  <details><summary>답 보기</summary>
+    <p>아니다. 평균 수요는 $1\times0.4+2\times0.3+5\times0.2+10\times0.1=3$개다. 그런데 $c_u=c_o=2000$이므로 critical ratio는 $\frac12$이다. $F(1)=0.4$이고 $F(2)=0.7$이므로 평균 이익이 가장 큰 주문량은 2개다.</p>
+    <p>2개에서 3개로 늘릴 때의 변화는 $2000-4000\times0.7=-800$으로 음수다. 드물게 나오는 큰 수요 10개 때문에 평균 수요는 커졌지만, 셋째 물건이 팔릴 확률은 0.3뿐이다. 두 손해가 같을 때의 답은 평균이 아니라 $\frac12$ quantile이다.</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  /* 확률은 100배한 정수로 더해 소수의 오차를 피한다 */
+  var share = [10, 15, 15, 20, 15, 15, 10];
+  function below(q) { return share.reduce(function (s, p, i) { return s + (i + 1 <= q ? p : 0); }, 0); }
+  function gain(q) { return 40 * (100 - below(q)); }
+  function loss(q) { return 10 * below(q); }
+  function average(q) { return share.reduce(function (s, p, i) { return s + p * (50 * Math.min(q, i + 1) - 10 * q); }, 0); }
+  function signed(v) { return (v < 0 ? '−' : '+') + Math.abs(v); }
+
+  /* 조작 그림 */
+  var input = document.getElementById('try-q');
+  var seen = { 4: true, 5: true };
+  var demand = Plot.create(document.getElementById('try-demand'), {
+    x: [0.3, 7.7], y: [0, 0.25], aspect: 0.42, maxWidth: 440,
+    xTicks: [1, 2, 3, 4, 5, 6, 7], yTicks: [0, 0.1, 0.2],
+    xLabel: '수요 (송이)', yLabel: '확률', label: '수요의 확률 막대. 더 주문한 장미가 팔리는 수요와 남는 수요를 다른 색으로 칠했다.', pad: { l: 40, r: 12, t: 8, b: 42 }
+  }, function (fig) {
+    var q = Number(input.value);
+    share.forEach(function (p, i) {
+      var bar = fig.rect([i + 0.65, 0], [i + 1.35, p / 100], { cls: i + 1 > q ? 'fill-accent' : '' });
+      if (i + 1 <= q) bar.setAttribute('style', 'fill:var(--muted);fill-opacity:.3;stroke:none');
+    });
+    fig.line([q + 0.5, 0], [q + 0.5, 0.22], { cls: 'muted dashed' });
+  });
+  var trail = Plot.create(document.getElementById('try-profit'), {
+    x: [-0.4, 7.4], y: [0, 18500], aspect: 0.5, maxWidth: 440,
+    xTicks: [0, 1, 2, 3, 4, 5, 6, 7], yTicks: [5000, 10000, 15000],
+    xLabel: '주문량 (송이)', yLabel: '평균 이익 (원)', label: '살펴본 주문량마다 평균 이익을 찍은 점. 값은 그림 아래의 글에 있다.', pad: { l: 52, r: 12, t: 8, b: 42 }
+  }, function (fig) {
+    var q = Number(input.value);
+    Object.keys(seen).forEach(function (k) {
+      if (Number(k) !== q) fig.point([Number(k), average(Number(k))], { cls: 'warm', r: 4 }).setAttribute('style', 'fill-opacity:.4');
+    });
+    fig.line([q, 0], [q, average(q)], { cls: 'muted dashed' });
+    fig.point([q, average(q)], { cls: 'warm', r: 6 });
+  });
+  input.addEventListener('input', function () {
+    var q = Number(input.value);
+    seen[q] = true;
+    document.getElementById('try-q-value').textContent = q;
+    input.setAttribute('aria-valuetext', q + '송이');
+    document.getElementById('try-note').innerHTML = q + '송이를 주문하면<br>평균 이익은 <b>' + average(q) + '</b>원이다.';
+    document.getElementById('try-gain').textContent = gain(q);
+    document.getElementById('try-loss').textContent = loss(q);
+    document.getElementById('try-change').textContent = signed(gain(q) - loss(q));
+    demand.redraw();
+    trail.redraw();
+  });
+
+  /* 수요가 주문량 이하일 확률과 critical ratio */
+  Plot.create(document.getElementById('critical-plot'), {
+    x: [0, 8], y: [0, 1.12], aspect: 0.68, maxWidth: 460,
+    xTicks: [0, 1, 2, 3, 4, 5, 6, 7], yTicks: [0, 0.2, 0.4, 0.6, 0.8, 1],
+    xLabel: '주문량 (송이)', label: '수요가 주문량 이하일 확률. 5송이에서 0.75, 6송이에서 0.9여서 6송이에서 처음으로 0.8 이상이 된다.', pad: { l: 40, r: 16, t: 14, b: 42 }
+  }, function (fig) {
+    fig.line([0, 0.8], [8, 0.8], { cls: 'warm dashed' });
+    fig.line([6, 0], [6, 0.9], { cls: 'muted dashed' });
+    for (var k = 0; k <= 7; k++) {
+      var h = below(k) / 100;
+      fig.line([k, h], [k + 1, h], { cls: 'curve' });
+      if (k > 0) {
+        fig.point([k, below(k - 1) / 100], { cls: 'hollow', r: 3.5 });
+        fig.point([k, h], { cls: k === 6 ? 'warm' : 'curve', r: k === 6 ? 5.5 : 4 });
+      }
+    }
+    fig.text([0.2, 0.8], 'critical ratio 0.8', { dy: -8, cls: 'warm' });
+    fig.text([5.5, 0.75], '0.75', { anchor: 'middle', dy: 18 });
+    fig.text([6.5, 0.9], '0.9', { anchor: 'middle', dy: -8, cls: 'warm' });
+  });
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
