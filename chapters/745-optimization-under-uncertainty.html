@@ -3,20 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>two-stage stochastic programming · 수학이라는 언어</title>
+<title>two-stage stochastic programming: 먼저 정하고 수요를 본 뒤에 조정하는 계획 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="optimization">
 <meta name="book:order" content="4015">
-<meta name="book:summary" content="나중에 고칠 수 있는 결정이 있을 때, 평균 수요를 넣어 푼 계획은 왜 가장 좋은 계획이 아닌가?">
+<meta name="book:summary" content="수요를 모른 채 먼저 정하고, 수요를 본 뒤에 조정할 수 있다. 평균 비용이 가장 작은 계획을 어떻게 찾을까?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+/* 조작 그림: 막대를 움직여도 자리가 바뀌지 않게 칸의 폭과 알림 줄의 높이를 고정한다 */
+#try-table { width: 100%; max-width: 440px; margin: 0 auto; table-layout: fixed; }
+#try-table th, #try-table td { padding-inline: 2px; text-align: center; }
+#fig-try .readout > div { flex-basis: 100%; text-align: center; }
+#try-note { min-height: 3.6em; }
+#try-b-value { display: inline-block; min-width: 1.3em; text-align: right; }
+#formula-two-stage li + li { margin-top: 1em; }
+.fit-table table { width: 100%; max-width: 480px; }
+.fit-table th, .fit-table td { padding-inline: 4px; text-align: center; }
+</style>
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="나중에 고칠 수 있는 결정이 있을 때, 평균 수요를 넣어 푼 계획은 왜 가장 좋은 계획이 아닌가?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="수요를 모른 채 먼저 정하고, 수요를 본 뒤에 조정할 수 있다. 평균 비용이 가장 작은 계획을 어떻게 찾을까?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/745-optimization-under-uncertainty.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="two-stage stochastic programming">
-<meta property="og:description" content="나중에 고칠 수 있는 결정이 있을 때, 평균 수요를 넣어 푼 계획은 왜 가장 좋은 계획이 아닌가?">
+<meta property="og:title" content="two-stage stochastic programming: 먼저 정하고 수요를 본 뒤에 조정하는 계획">
+<meta property="og:description" content="수요를 모른 채 먼저 정하고, 수요를 본 뒤에 조정할 수 있다. 평균 비용이 가장 작은 계획을 어떻게 찾을까?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/745-optimization-under-uncertainty.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +44,717 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>two-stage stochastic programming</h1>
-  <p class="lead">나중에 고칠 수 있는 결정이 있을 때, 평균 수요를 넣어 푼 계획은 왜 가장 좋은 계획이 아닌가?</p>
+  <h1>two-stage stochastic programming: 먼저 정하고 수요를 본 뒤에 조정하는 계획</h1>
+  <p class="lead">수요를 모른 채 먼저 정하고, 수요를 본 뒤에 조정할 수 있다. 평균 비용이 가장 작은 계획을 어떻게 찾을까?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">행사가 열릴 도시를 모르고 트럭을 보낸다</h2>
+
+<p>공장 P와 Q에서 세 도시로 물건을 보낸다. 트럭은 오늘 떠난다. 내일은 A나 B 가운데 한 곳에서 행사가 열리고, 행사가 열린 도시에는 물건이 많이 필요하다. 어느 도시에서 열리는지는 내일 알게 된다. 오늘 A와 B에 몇 톤씩 보내야 할까?</p>
+
+<figure id="fig-scene">
+  <svg class="plot" viewBox="0 0 340 368" width="422" height="457" role="img" aria-labelledby="fig-scene-title">
+  <title id="fig-scene-title">위는 오늘이다. 공장 P에는 50톤, Q에는 70톤이 있다. 이 가운데 A와 B로 얼마를 보낼지 정해야 하고, C로는 30톤을 보낸다. 아래는 내일의 두 경우다. 경우 1에서 A의 수요는 50톤, B는 20톤이고, 경우 2에서 A는 10톤, B는 40톤이다.</title>
+  <text x="8" y="16" class="label" text-anchor="start" style="font-size:14px">오늘 · 트럭이 떠난다</text>
+  <line x1="78" y1="62" x2="182" y2="44" class="line muted"/>
+  <line x1="78" y1="62" x2="182" y2="90" class="line muted"/>
+  <line x1="78" y1="62" x2="182" y2="136" class="line muted"/>
+  <rect x="46" y="46" width="32" height="32" rx="3" style="fill:var(--muted);fill-opacity:.14;stroke:var(--muted);stroke-width:1"/>
+  <text x="62" y="67" class="label" text-anchor="middle" style="font-size:16px">P</text>
+  <text x="40" y="67" class="label muted" text-anchor="end" style="font-size:13.5px">50톤</text>
+  <line x1="78" y1="118" x2="182" y2="44" class="line muted"/>
+  <line x1="78" y1="118" x2="182" y2="90" class="line muted"/>
+  <line x1="78" y1="118" x2="182" y2="136" class="line muted"/>
+  <rect x="46" y="102" width="32" height="32" rx="3" style="fill:var(--muted);fill-opacity:.14;stroke:var(--muted);stroke-width:1"/>
+  <text x="62" y="123" class="label" text-anchor="middle" style="font-size:16px">Q</text>
+  <text x="40" y="123" class="label muted" text-anchor="end" style="font-size:13.5px">70톤</text>
+  <circle cx="196" cy="44" r="14" class="line muted" style="fill:var(--paper)"/>
+  <text x="196" y="49" class="label" text-anchor="middle" style="font-size:15px">A</text>
+  <text x="220" y="49" class="label" text-anchor="start" style="font-size:15px">몇 톤?</text>
+  <circle cx="196" cy="90" r="14" class="line muted" style="fill:var(--paper)"/>
+  <text x="196" y="95" class="label" text-anchor="middle" style="font-size:15px">B</text>
+  <text x="220" y="95" class="label" text-anchor="start" style="font-size:15px">몇 톤?</text>
+  <circle cx="196" cy="136" r="14" class="line muted" style="fill:var(--paper)"/>
+  <text x="196" y="141" class="label" text-anchor="middle" style="font-size:15px">C</text>
+  <text x="220" y="141" class="label muted" text-anchor="start" style="font-size:15px">30톤</text>
+  <line x1="8" y1="164" x2="332" y2="164" class="line muted"/>
+  <text x="8" y="187" class="label" text-anchor="start" style="font-size:14px">내일 · 두 경우 가운데 하나가 일어난다</text>
+  <text x="85" y="210" class="label" text-anchor="middle" style="font-size:13.5px">경우 1: 행사는 A</text>
+  <rect x="30" y="245.5" width="46" height="72.5" style="fill:var(--muted);fill-opacity:.38;stroke:none"/>
+  <text x="53" y="239.5" class="label" text-anchor="middle" style="font-size:14px">50톤</text>
+  <text x="53" y="336" class="label" text-anchor="middle" style="font-size:15px">A</text>
+  <rect x="94" y="289.0" width="46" height="29.0" style="fill:var(--muted);fill-opacity:.38;stroke:none"/>
+  <text x="117" y="283.0" class="label" text-anchor="middle" style="font-size:14px">20톤</text>
+  <text x="117" y="336" class="label" text-anchor="middle" style="font-size:15px">B</text>
+  <line x1="16" y1="318" x2="154" y2="318" class="line muted"/>
+  <text x="255" y="210" class="label" text-anchor="middle" style="font-size:13.5px">경우 2: 행사는 B</text>
+  <rect x="200" y="303.5" width="46" height="14.5" style="fill:var(--muted);fill-opacity:.38;stroke:none"/>
+  <text x="223" y="297.5" class="label" text-anchor="middle" style="font-size:14px">10톤</text>
+  <text x="223" y="336" class="label" text-anchor="middle" style="font-size:15px">A</text>
+  <rect x="264" y="260.0" width="46" height="58.0" style="fill:var(--muted);fill-opacity:.38;stroke:none"/>
+  <text x="287" y="254.0" class="label" text-anchor="middle" style="font-size:14px">40톤</text>
+  <text x="287" y="336" class="label" text-anchor="middle" style="font-size:15px">B</text>
+  <line x1="186" y1="318" x2="324" y2="318" class="line muted"/>
+  <text x="170" y="360" class="label muted" text-anchor="middle" style="font-size:13.5px">C는 어느 경우에나 30톤을 받는다</text>
+  </svg>
+  <figcaption><b>오늘 보내는 양은 하나인데 내일의 수요는 둘 가운데 하나다.</b> 막대는 내일 A와 B에 필요한 양이다.</figcaption>
+</figure>
+
+<p>공장과 도시, 1톤의 운임은 <a href="684-optimization-modeling.html#problem">수송 계획을 식으로 옮긴 장</a>과 같다. Q에 있는 물건만 40톤에서 70톤으로 늘었다. C는 어느 경우에나 30톤을 받는다. 비용은 모두 만 원 단위로 적는다.</p>
+
+<div class="table-wrap fit-table" id="table-freight">
+<table>
+  <thead><tr><th scope="col">1톤의 운임</th><th scope="col">A로</th><th scope="col">B로</th><th scope="col">C로</th><th scope="col">있는 양</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">P에서</th><td>5</td><td>4</td><td>2</td><td>50톤</td></tr>
+    <tr><th scope="row">Q에서</th><td>7</td><td>9</td><td>3</td><td>70톤</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>행사가 A에서 열릴 확률과 B에서 열릴 확률은 $\frac12$씩이다. 행사가 A에서 열리는 경우처럼, 앞으로 일어날 수 있는 경우 하나를 <b>scenario</b>라고 한다. scenario의 확률은 오늘 보내는 양에 따라 달라지지 않는다. 이 장에서는 두 scenario를 경우 1, 경우 2로 부르겠다.</p>
+
+<div class="table-wrap fit-table" id="table-scenarios">
+<table>
+  <thead><tr><th scope="col">scenario</th><th scope="col">확률</th><th scope="col">A의 수요</th><th scope="col">B의 수요</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">경우 1</th><td>1/2</td><td>50톤</td><td>20톤</td></tr>
+    <tr><th scope="row">경우 2</th><td>1/2</td><td>10톤</td><td>40톤</td></tr>
+    <tr><th scope="row">평균</th><td></td><td>30톤</td><td>30톤</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>내일은 수요를 보고 두 가지 일을 할 수 있다. A와 B 사이에서 물건을 옮기면 1톤에 3이 든다. 물건이 모자란 도시에서 바로 사면 1톤에 20이 든다. 수요는 반드시 채워야 하고, 쓰고 남은 물건은 쓸 데가 없다.</p>
+
+<p>내일 드는 비용은 경우에 따라 다를 수 있다. 그래서 오늘의 운임에 내일 비용의 <a href="047-random-variables.html#def-expectation">평균</a>을 더한 값을 <b>평균 비용</b>이라고 하고, 이 값으로 계획을 비교하자. 앞 장에서 평균 이익으로 주문량을 비교한 것과 같은 기준이다.</p>
+
+<p class="question">평균 비용이 가장 작은 계획을 어떻게 찾을까?</p>
+
+<h2 id="average-plan">평균 수요에 맞춰 본다</h2>
+
+<p>수요를 하나의 수로 바꾸면 이미 풀 줄 아는 문제가 된다. 수요가 두 경우의 평균인 30톤이라고 해 보자.</p>
+
+<div class="box attempt" id="attempt-average">
+  <p class="box-label">시도 · A와 B의 수요를 30톤으로 본다</p>
+  <p>세 도시의 수요가 모두 30톤이다. 어느 도시로 보내든 P에서 보내는 운임이 더 싸므로 P의 50톤은 모두 보낸다. 나머지 40톤만 Q에서 보내므로 Q에 물건이 더 있어도 답은 전과 같다. <a href="684-optimization-modeling.html#cheapest">비용이 가장 작은 계획</a>의 운임은 380이다. A와 B에 30톤씩 도착한다.</p>
+  <p>내일이 되면 수요를 보고 모자란 물건을 채운다. 옮기는 값이 사는 값보다 싸므로 먼저 옮기고, 그래도 모자란 만큼 산다.</p>
+  <figure id="fig-tomorrow">
+  <svg class="plot" viewBox="0 0 340 240" width="422" height="298" role="img" aria-labelledby="fig-tomorrow-title">
+  <title id="fig-tomorrow-title">A와 B에 30톤씩 보낸 뒤의 두 경우. 경우 1에서는 B의 10톤을 A로 옮기고 A에서 10톤을 더 사서 230이 든다. 경우 2에서는 A의 10톤을 B로 옮겨 30이 들고 A에 10톤이 남는다.</title>
+  <text x="8" y="16" class="label" text-anchor="start" style="font-size:14px">경우 1 · 내일의 비용 230</text>
+  <text x="14" y="47" class="label" text-anchor="middle" style="font-size:15px">A</text>
+  <text x="14" y="97" class="label" text-anchor="middle" style="font-size:15px">B</text>
+  <rect x="30.0" y="28" width="132.0" height="28" style="fill:var(--muted);fill-opacity:.14;stroke:var(--muted);stroke-width:1"/>
+  <text x="96.0" y="47" class="label" text-anchor="middle" style="font-size:14px">보낸 30</text>
+  <rect x="162.0" y="28" width="44.0" height="28" class="area fill-accent"/>
+  <text x="184.0" y="47" class="label accent" text-anchor="middle" style="font-size:14px">10</text>
+  <rect x="206.0" y="28" width="44.0" height="28" class="area fill-warm"/>
+  <text x="228.0" y="47" class="label warm" text-anchor="middle" style="font-size:14px">10</text>
+  <rect x="30.0" y="78" width="88.0" height="28" style="fill:var(--muted);fill-opacity:.14;stroke:var(--muted);stroke-width:1"/>
+  <text x="74.0" y="97" class="label" text-anchor="middle" style="font-size:14px">20</text>
+  <rect x="118.0" y="78" width="44.0" height="28" class="line accent dashed" style="stroke-width:1.6"/>
+  <text x="140.0" y="97" class="label accent" text-anchor="middle" style="font-size:14px">10</text>
+  <line x1="140.0" y1="78" x2="175.9" y2="60.9" class="line accent"/>
+  <path d="M177.8 64.9 L184.0 57 L173.9 56.8 Z" style="fill:var(--accent);stroke:none"/>
+  <text x="262" y="47" class="label" text-anchor="start" style="font-size:13.5px">수요 50</text>
+  <text x="262" y="97" class="label" text-anchor="start" style="font-size:13.5px">수요 20</text>
+  <text x="8" y="144" class="label" text-anchor="start" style="font-size:14px">경우 2 · 내일의 비용 30</text>
+  <text x="14" y="175" class="label" text-anchor="middle" style="font-size:15px">A</text>
+  <text x="14" y="225" class="label" text-anchor="middle" style="font-size:15px">B</text>
+  <rect x="30.0" y="156" width="44.0" height="28" style="fill:var(--muted);fill-opacity:.14;stroke:var(--muted);stroke-width:1"/>
+  <text x="52.0" y="175" class="label" text-anchor="middle" style="font-size:14px">10</text>
+  <rect x="74.0" y="156" width="44.0" height="28" class="line accent dashed" style="stroke-width:1.6"/>
+  <text x="96.0" y="175" class="label accent" text-anchor="middle" style="font-size:14px">10</text>
+  <rect x="118.0" y="156" width="44.0" height="28" style="fill:var(--muted);fill-opacity:.38;stroke:none"/>
+  <text x="140.0" y="175" class="label" text-anchor="middle" style="font-size:14px">10</text>
+  <rect x="30.0" y="206" width="132.0" height="28" style="fill:var(--muted);fill-opacity:.14;stroke:var(--muted);stroke-width:1"/>
+  <text x="96.0" y="225" class="label" text-anchor="middle" style="font-size:14px">보낸 30</text>
+  <rect x="162.0" y="206" width="44.0" height="28" class="area fill-accent"/>
+  <text x="184.0" y="225" class="label accent" text-anchor="middle" style="font-size:14px">10</text>
+  <line x1="96.0" y1="184" x2="175.2" y2="202.9" class="line accent"/>
+  <path d="M174.2 207.3 L184.0 205 L176.3 198.5 Z" style="fill:var(--accent);stroke:none"/>
+  <text x="262" y="175" class="label" text-anchor="start" style="font-size:13.5px">수요 10</text>
+  <text x="262" y="225" class="label" text-anchor="start" style="font-size:13.5px">수요 40</text>
+  </svg>
+  <figcaption><b>A와 B에 30톤씩 보낸 뒤의 두 경우.</b> 초록색은 옮긴 물건, 주황색은 산 물건, 테두리가 없는 회색은 남은 물건이다. 화살표는 물건을 옮긴 방향이다.</figcaption>
+  </figure>
+  <p>경우 1에서는 A에 20톤이 모자란다. B에서 남는 10톤을 옮기고 10톤을 산다. 경우 2에서는 B에 모자란 10톤을 A에서 옮긴다.</p>
+  $$\begin{aligned}
+  \text{경우 1:}\quad&3\cdot10+20\cdot10=230\\
+  \text{경우 2:}\quad&3\cdot10=30
+  \end{aligned}$$
+  <p>따라서 평균 비용은 다음과 같다.</p>
+  $$380+\tfrac12\cdot230+\tfrac12\cdot30=510$$
+  <p class="verdict"><b>막힌 곳.</b> 380이 가장 작은 비용이라고 보고 정한 계획인데 평균 510이 든다. 380에는 내일의 비용이 없었다. 내일의 비용까지 더했을 때도 이 계획이 가장 좋은지 알 수 없다.</p>
+</div>
+
+<h2 id="hidden-cost">평균 수요에서는 내일의 비용이 0이다</h2>
+
+<p>A와 B의 평균 수요는 정확히 30톤이다. 그런데 왜 평균 비용은 평균 수요에서 구한 380보다 클까? 30톤씩 보낸 채로, 수요만 경우 2에서 경우 1로 조금씩 바꾸어 보자. A의 수요가 10톤에서 50톤까지 2톤 늘 때마다 B의 수요는 1톤씩 줄어 40톤에서 20톤이 된다. 아래 그림은 그때마다 내일 드는 비용이다.</p>
+
+<figure id="fig-bent">
+  <div class="plot-host" id="bent-plot"></div>
+  <figcaption><b>A와 B에 30톤씩 보냈을 때 내일의 비용.</b> 왼쪽 끝이 경우 2, 오른쪽 끝이 경우 1, 가운데가 평균 수요다. 점선은 양 끝을 이은 선분이고, 그 가운데 점의 높이 130이 두 경우의 내일 비용의 평균이다.</figcaption>
+</figure>
+
+<p>수요가 30톤과 30톤이면 내일 할 일이 없어 비용은 0이다. 거기서 어느 쪽으로 달라져도 비용이 든다. A의 수요가 줄면 B로 옮겨야 하고, A의 수요가 늘면 B에서 옮겨 오고 모자란 만큼 사야 한다. 내일의 비용은 0보다 작아질 수 없으므로 한쪽에서 든 비용을 다른 쪽에서 돌려받지 못한다. 그래서 평균 수요와의 차이는 두 경우에서 서로 상쇄되지만, 비용은 상쇄되지 않아 평균이 130이다. $380+130$이 앞에서 구한 510이다.</p>
+
+<p>내일의 비용이 어느 계획에서나 수요의 일차식 하나라면 그래프가 꺾이지 않는다. 그러면 두 경우의 내일 비용의 평균은 평균 수요일 때의 내일 비용과 같다. 이때는 내일의 비용까지 넣고 평균 수요로 풀어 가장 좋은 계획을 얻으면, 그 계획이 평균 비용으로도 가장 좋다. 이 장의 비용은 꺾이므로 그렇다고 할 수 없다.</p>
+
+<p>평균 수요에 맞춘 계획은 내일 비용의 평균 130을 보지 않고 정한 것이다. 다르게 보내면 운임이 조금 늘어도 130이 그보다 많이 줄어들 수 있다. 정말 그런지 1톤만 바꾸어 보자.</p>
+
+<h2 id="one-more-ton">1톤을 더 보내면 운임과 내일의 비용이 얼마나 달라지나</h2>
+
+<h3 id="freight">보내는 양마다의 운임</h3>
+
+<p>먼저 오늘의 운임을 보내는 양의 식으로 쓰자. A와 B에 도착할 양을 각각 $x_A$톤, $x_B$톤이라고 한다.</p>
+
+<p>P에서 보내면 Q에서 보낼 때보다 1톤에 A는 2, B는 5, C는 1이 싸다. 그래서 P의 50톤은 가장 많이 아끼는 B에 먼저 쓰고, 남은 양을 A에 쓴다. A에 더 필요한 $x_A-(50-x_B)$톤과 C의 30톤은 Q에서 보낸다. 길마다의 비용을 이 차례로 더하면 다음과 같다.</p>
+
+$$\begin{aligned}
+&4x_B+5(50-x_B)\\
+&\quad+7(x_A+x_B-50)+3\cdot30\\
+&=7x_A+6x_B-10
+\end{aligned}$$
+
+<p>끝의 $-10$은 $x_A$나 $x_B$가 붙지 않은 수를 모은 $250-350+90$이다. 이 식은 세 조건을 모두 지킬 때 맞는다. P의 물건으로 B를 모두 채울 수 있어야 하고($x_B\le50$), A와 B에 P의 물건을 다 써야 하며($x_A+x_B\ge50$), Q의 물건이 모자라지 않아야 한다($x_A+x_B\le90$). 30톤씩 보내면 $210+180-10=380$으로 앞의 운임과 같다.</p>
+
+<p>이 범위 안에서 A로 1톤을 더 보내면 Q에서 A로 가는 운임 7이 더 든다. B로 1톤을 더 보낼 때는 P의 물건 1톤을 A 대신 B로 보내고, A의 그 1톤은 Q에서 보낸다. 그래서 ${4-5+7=6}$이 더 든다.</p>
+
+<h3 id="value-of-ton">B로 보낸 1톤이 줄이는 비용</h3>
+
+<p>A와 B에 30톤씩 보내던 계획에서 B로 1톤을 더 보내자. 운임은 6 늘어난다. 내일의 비용은 줄어드는데, 얼마나 줄어드는지는 경우마다 다르다.</p>
+
+<figure id="fig-ton">
+  <svg class="plot" viewBox="0 0 340 248" width="422" height="308" role="img" aria-labelledby="fig-ton-title">
+  <title id="fig-ton-title">B로 1톤을 더 보냈을 때. 경우 1에서는 그 1톤을 A로 옮기는 데 3이 들고 A에서 살 1톤의 20을 아껴 17이 줄어든다. 경우 2에서는 A에서 B로 옮길 1톤이 줄어 3이 줄어든다.</title>
+  <text x="8" y="16" class="label" text-anchor="start" style="font-size:14px">경우 1 · 더 보낸 1톤을 A로 옮긴다</text>
+  <circle cx="60" cy="78" r="16" class="line muted" style="fill:var(--paper)"/>
+  <text x="60" y="83" class="label" text-anchor="middle" style="font-size:16px">A</text>
+  <circle cx="200" cy="78" r="16" class="line muted" style="fill:var(--paper)"/>
+  <text x="200" y="83" class="label" text-anchor="middle" style="font-size:16px">B</text>
+  <text x="200" y="54" class="label" text-anchor="middle" style="font-size:13.5px">더 보낸 1톤</text>
+  <line x1="180" y1="78" x2="89.0" y2="78.0" class="line accent"/>
+  <path d="M89.0 73.5 L80 78 L89.0 82.5 Z" style="fill:var(--accent);stroke:none"/>
+  <text x="130" y="70" class="label accent" text-anchor="middle" style="font-size:15px">+3</text>
+  <text x="60" y="54" class="label" text-anchor="middle" style="font-size:13.5px">1톤을 덜 산다</text>
+  <text x="60" y="114" class="label warm" text-anchor="middle" style="font-size:15px">−20</text>
+  <text x="284" y="74" class="label muted" text-anchor="middle" style="font-size:13.5px">내일의 비용</text>
+  <text x="284" y="94" class="label" text-anchor="middle" style="font-size:16px">17 감소</text>
+  <line x1="8" y1="130" x2="332" y2="130" class="line muted"/>
+  <text x="8" y="152" class="label" text-anchor="start" style="font-size:14px">경우 2 · 더 보낸 1톤을 B에서 쓴다</text>
+  <circle cx="60" cy="214" r="16" class="line muted" style="fill:var(--paper)"/>
+  <text x="60" y="219" class="label" text-anchor="middle" style="font-size:16px">A</text>
+  <circle cx="200" cy="214" r="16" class="line muted" style="fill:var(--paper)"/>
+  <text x="200" y="219" class="label" text-anchor="middle" style="font-size:16px">B</text>
+  <text x="200" y="190" class="label" text-anchor="middle" style="font-size:13.5px">더 보낸 1톤</text>
+  <line x1="80" y1="214" x2="171.0" y2="214.0" class="line accent dashed"/>
+  <path d="M171.0 218.5 L180 214 L171.0 209.5 Z" style="fill:var(--accent);stroke:none"/>
+  <text x="130" y="206" class="label accent" text-anchor="middle" style="font-size:15px">−3</text>
+  <text x="130" y="238" class="label" text-anchor="middle" style="font-size:13.5px">1톤을 덜 옮긴다</text>
+  <text x="284" y="210" class="label muted" text-anchor="middle" style="font-size:13.5px">내일의 비용</text>
+  <text x="284" y="230" class="label" text-anchor="middle" style="font-size:16px">3 감소</text>
+  </svg>
+  <figcaption><b>B로 더 보낸 1톤은 경우마다 다르게 쓰인다.</b> 화살표는 A와 B 사이에서 옮기는 물건이고, 점선 화살표는 옮길 필요가 없어진 물건이다.</figcaption>
+</figure>
+
+<p>경우 1에서는 이 1톤을 A로 옮긴다. 옮기는 데 3이 들지만 A에서 1톤을 덜 사므로 20을 아껴 비용이 17 줄어든다. 경우 2에서는 A에서 옮겨 올 물건이 1톤 줄어 비용이 3 줄어든다. 두 경우의 확률이 $\frac12$씩이므로 내일의 비용은 평균 10 줄어든다.</p>
+
+$$\tfrac12\cdot17+\tfrac12\cdot3=10$$
+
+<p>아끼는 10이 더 드는 운임 6보다 크다. 그래서 1톤을 더 보내면 평균 비용이 4 줄어든다. 30톤씩 보내는 계획보다 좋은 계획이 있다.</p>
+
+<p>17과 3은 경우마다 내일의 계획을 다시 세워 얻은 수다. B에 있는 물건이 1톤 늘어날 때 내일의 가장 작은 비용은 경우 1에서 $-17$, 경우 2에서 $-3$만큼 달라진다. 이 변화율이 B에 있는 물건의 <a href="154-sensitivity-analysis.html#def-shadow-price">shadow price</a>다. shadow price에는 <a href="154-sensitivity-analysis.html#rhs-range">그대로 쓸 수 있는 범위</a>가 있다. B로 더 보낼 때 17과 3이 언제까지 그대로인지 알아보자.</p>
+
+<h3 id="how-far">B로 얼마나 더 보낼까</h3>
+
+<p>A로는 30톤을 그대로 보내고 B로 보내는 양만 바꾸어 보자. 평균 비용은 몇 톤에서 가장 작을까?</p>
+
+<figure class="interactive" id="fig-try">
+  <div class="plot-host" id="try-tomorrow"></div>
+  <div class="plot-host" id="try-average"></div>
+  <div class="readout" aria-live="polite"><div id="try-note">B에 30톤을 보내면<br>평균 비용은 <b>510</b>이다.</div></div>
+  <table id="try-table">
+    <thead><tr><th scope="col">오늘의<br>운임</th><th scope="col">경우 1,<br>내일의 비용</th><th scope="col">경우 2,<br>내일의 비용</th></tr></thead>
+    <tbody><tr><td id="try-freight">380</td><td id="try-one">230</td><td id="try-two">30</td></tr></tbody>
+  </table>
+  <div class="controls">
+    <div class="control"><label for="try-b">B로 <b id="try-b-value">30</b>톤</label><input type="range" id="try-b" min="20" max="50" step="5" value="30" aria-valuetext="30톤"></div>
+  </div>
+  <figcaption><b>위는 내일 옮기고 사고 남는 양, 아래는 평균 비용이다.</b> 경우마다 왼쪽부터 옮긴 양(초록), 산 양(주황), 남은 양(회색)이다. 아래 그래프의 세로축은 440부터 시작하고, 흐린 점은 이미 살펴본 양이다.</figcaption>
+</figure>
+
+<p>B의 양이 20톤과 40톤 사이이면 두 변화율의 크기는 17과 3 그대로다. 그래서 20톤에서 40톤까지는 1톤을 늘릴 때마다 평균 비용이 4씩 줄고, 40톤에서 470이 된다. 40톤에서 50톤까지는 1톤마다 6씩 늘어난다.</p>
+
+<p>40톤이면 경우 1에서는 B에서 남는 20톤을 옮겨 A를 다 채우므로 살 물건이 없다. 경우 2에서는 B의 수요 40톤이 이미 채워져 옮길 물건이 없다. 더 보낸 물건은 어느 경우에나 남고 운임만 더 든다.</p>
+
+<p>A로 보내는 양도 함께 바꾸면 더 줄어들지 않을까? 운임의 식이 맞는 범위에서 두 양을 10톤씩 바꾸어 평균 비용을 구했다.</p>
+
+<figure id="fig-grid">
+  <svg class="plot" viewBox="0 0 340 184" width="422" height="228" role="img" aria-labelledby="fig-grid-title">
+  <title id="fig-grid-title">보내는 양마다의 평균 비용. A 20톤이면 B 30, 40, 50톤에서 540, 500, 475. A 30톤이면 510, 470, 530. A 40톤이면 480, 525, 585. A 50톤이면 535, 580이고 B 50톤은 보낼 수 없다. 가장 작은 값은 A 30톤, B 40톤의 470이다.</title>
+  <text x="8" y="16" class="label" text-anchor="start" style="font-size:14px">평균 비용</text>
+  <text x="58" y="53" class="label" text-anchor="end" style="font-size:13.5px">B 50톤</text>
+  <rect x="66" y="26" width="66" height="44" style="fill:var(--accent);fill-opacity:0.54;stroke:var(--rule)"/>
+  <text x="99.0" y="54" class="label" text-anchor="middle" style="font-size:16px">475</text>
+  <rect x="132" y="26" width="66" height="44" style="fill:var(--accent);fill-opacity:0.3;stroke:var(--rule)"/>
+  <text x="165.0" y="54" class="label" text-anchor="middle" style="font-size:16px">530</text>
+  <rect x="198" y="26" width="66" height="44" style="fill:var(--accent);fill-opacity:0.06;stroke:var(--rule)"/>
+  <text x="231.0" y="54" class="label" text-anchor="middle" style="font-size:16px">585</text>
+  <rect x="264" y="26" width="66" height="44" style="fill:var(--accent);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="297.0" y="54" class="label muted" text-anchor="middle" style="font-size:16px">—</text>
+  <text x="58" y="97" class="label" text-anchor="end" style="font-size:13.5px">B 40톤</text>
+  <rect x="66" y="70" width="66" height="44" style="fill:var(--accent);fill-opacity:0.43;stroke:var(--rule)"/>
+  <text x="99.0" y="98" class="label" text-anchor="middle" style="font-size:16px">500</text>
+  <rect x="132" y="70" width="66" height="44" style="fill:var(--accent);fill-opacity:0.56;stroke:var(--rule)"/>
+  <text x="165.0" y="98" class="label" text-anchor="middle" style="font-size:16px">470</text>
+  <rect x="198" y="70" width="66" height="44" style="fill:var(--accent);fill-opacity:0.32;stroke:var(--rule)"/>
+  <text x="231.0" y="98" class="label" text-anchor="middle" style="font-size:16px">525</text>
+  <rect x="264" y="70" width="66" height="44" style="fill:var(--accent);fill-opacity:0.08;stroke:var(--rule)"/>
+  <text x="297.0" y="98" class="label" text-anchor="middle" style="font-size:16px">580</text>
+  <text x="58" y="141" class="label" text-anchor="end" style="font-size:13.5px">B 30톤</text>
+  <rect x="66" y="114" width="66" height="44" style="fill:var(--accent);fill-opacity:0.26;stroke:var(--rule)"/>
+  <text x="99.0" y="142" class="label" text-anchor="middle" style="font-size:16px">540</text>
+  <rect x="132" y="114" width="66" height="44" style="fill:var(--accent);fill-opacity:0.39;stroke:var(--rule)"/>
+  <text x="165.0" y="142" class="label" text-anchor="middle" style="font-size:16px">510</text>
+  <rect x="198" y="114" width="66" height="44" style="fill:var(--accent);fill-opacity:0.52;stroke:var(--rule)"/>
+  <text x="231.0" y="142" class="label" text-anchor="middle" style="font-size:16px">480</text>
+  <rect x="264" y="114" width="66" height="44" style="fill:var(--accent);fill-opacity:0.28;stroke:var(--rule)"/>
+  <text x="297.0" y="142" class="label" text-anchor="middle" style="font-size:16px">535</text>
+  <rect x="134.0" y="72.0" width="62" height="40" style="fill:none;stroke:var(--accent);stroke-width:3"/>
+  <rect x="134.0" y="116.0" width="62" height="40" style="fill:none;stroke:var(--ink);stroke-width:1.6"/>
+  <rect x="266.0" y="72.0" width="62" height="40" style="fill:none;stroke:var(--ink);stroke-width:1.6"/>
+  <text x="99.0" y="177" class="label" text-anchor="middle" style="font-size:13.5px">A 20톤</text>
+  <text x="165.0" y="177" class="label" text-anchor="middle" style="font-size:13.5px">A 30톤</text>
+  <text x="231.0" y="177" class="label" text-anchor="middle" style="font-size:13.5px">A 40톤</text>
+  <text x="297.0" y="177" class="label" text-anchor="middle" style="font-size:13.5px">A 50톤</text>
+  </svg>
+  <figcaption><b>A로 20톤부터 50톤, B로 30톤부터 50톤을 보낼 때의 평균 비용.</b> 초록빛이 강할수록 비용이 작다. 초록 테두리는 가장 작은 값이고, 다른 두 테두리는 평균 수요에 맞춘 계획(510)과 앞 장의 규칙으로 도시마다 따로 정한 계획(580)이다. 두 도시에 50톤씩 보내면 C의 30톤까지 모두 130톤이 필요해서 보낼 수 없다.</figcaption>
+</figure>
+
+<p>표에서도 A에 30톤, B에 40톤을 보낼 때의 470이 가장 작다. 표에 없는 양까지 모두 살펴도 470보다 싼 계획은 없다. 그 까닭은 <a href="#proof-470">뒤의 증명</a>에 적었다.</p>
+
+<h3 id="city-by-city">도시마다 따로 정하면</h3>
+
+<p>두 도시의 양을 함께 바꾸지 말고, 앞 장의 규칙으로 도시마다 따로 정하면 안 될까? A에서는 1톤이 모자라면 사는 값과 운임의 차 ${20-7=13}$을 손해 보고, 남으면 운임 7을 손해 본다. <a href="744-newsvendor-problem.html#def-critical-ratio">critical ratio</a>는 $\frac{13}{20}$으로, A의 수요가 10톤일 확률 $\frac12$보다 크다. 그래서 더 큰 수요인 50톤을 보낸다.</p>
+
+<p>B에서는 두 손해가 ${20-6=14}$와 6이므로 critical ratio가 $\frac{14}{20}$이다. 이것도 B의 수요가 20톤일 확률 $\frac12$보다 크므로 40톤을 보낸다. 이렇게 정한 계획을 앞의 두 계획과 비교해 보자.</p>
+
+<div class="table-wrap fit-table" id="table-three-plans">
+<table>
+  <thead><tr><th scope="col">보내는 양<br>(A, B)</th><th scope="col">운임</th><th scope="col">내일 비용의<br>평균</th><th scope="col">평균 비용</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">30톤, 30톤</th><td>380</td><td>130</td><td>510</td></tr>
+    <tr><th scope="row">50톤, 40톤</th><td>580</td><td>0</td><td>580</td></tr>
+    <tr><th scope="row">30톤, 40톤</th><td>440</td><td>30</td><td><b>470</b></td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>두 도시 사이에서 물건을 옮길 수 없다면 50톤과 40톤이 가장 좋다. 이 계획은 물건을 옮길 수 있다는 것을 생각하지 않고 정한 것이다. 행사는 한 곳에서만 열리므로, B로 보낸 물건을 경우 2에서는 B에서 쓰고 경우 1에서는 A로 옮겨 쓸 수 있다. 이 예에서는 그렇게 할 때가 더 싸다. 그래서 두 도시로 보낼 양과 내일 할 일을 함께 정해야 한다.</p>
+
+<h2 id="one-problem">오늘 정할 양과 내일 정할 양을 한 문제에 적는다</h2>
+
+<p>지금까지는 계획을 하나 정하고, 경우마다 내일의 비용을 따로 계산한 뒤 평균 비용을 구했다. 도시와 경우가 많아지면 계획을 하나씩 살펴보기 어렵다. 오늘의 계획과 내일의 계획을 한꺼번에 구하도록 <a href="684-optimization-modeling.html#def-model">최적화 문제</a> 하나로 적어 보자.</p>
+
+<h3 id="two-stages">무엇을 언제 정하나</h3>
+
+<p>보내는 양은 트럭이 떠나기 전에 정해야 한다. 옮기는 양과 사는 양은 수요를 본 뒤에 정하면 된다.</p>
+
+<figure id="fig-order">
+  <svg class="plot" viewBox="0 0 340 178" width="422" height="221" role="img" aria-labelledby="fig-order-title">
+  <title id="fig-order-title">왼쪽은 오늘 정하는 A와 B로 보내는 양이다. 수요를 본 뒤 확률 2분의 1씩 두 경우로 나뉜다. 어느 경우에나 옮기는 양과 사는 양을 내일 정한다.</title>
+  <text x="54" y="16" class="label" text-anchor="middle" style="font-size:14px">오늘</text>
+  <text x="150" y="16" class="label" text-anchor="middle" style="font-size:14px">수요를 본다</text>
+  <text x="268" y="16" class="label" text-anchor="middle" style="font-size:14px">내일</text>
+  <rect x="8" y="74" width="92" height="52" rx="4" style="fill:var(--muted);fill-opacity:.38;stroke:none"/>
+  <text x="54" y="95" class="label" text-anchor="middle" style="font-size:13.5px">A와 B로</text>
+  <text x="54" y="115" class="label" text-anchor="middle" style="font-size:13.5px">보내는 양</text>
+  <line x1="102" y1="100" x2="191.7" y2="61.5" class="line muted"/>
+  <path d="M193.5 65.7 L200 58 L190.0 57.4 Z" style="fill:var(--muted);stroke:none"/>
+  <rect x="204" y="30" width="128" height="56" rx="4" style="fill:var(--muted);fill-opacity:.14;stroke:var(--muted);stroke-width:1"/>
+  <text x="268" y="51" class="label" text-anchor="middle" style="font-size:13.5px">경우 1</text>
+  <text x="268" y="73" class="label" text-anchor="middle" style="font-size:13.5px">옮기는 양, 사는 양</text>
+  <line x1="102" y1="100" x2="191.7" y2="138.5" class="line muted"/>
+  <path d="M190.0 142.6 L200 142 L193.5 134.3 Z" style="fill:var(--muted);stroke:none"/>
+  <rect x="204" y="114" width="128" height="56" rx="4" style="fill:var(--muted);fill-opacity:.14;stroke:var(--muted);stroke-width:1"/>
+  <text x="268" y="135" class="label" text-anchor="middle" style="font-size:13.5px">경우 2</text>
+  <text x="268" y="157" class="label" text-anchor="middle" style="font-size:13.5px">옮기는 양, 사는 양</text>
+  <text x="148" y="62" class="label" text-anchor="middle" style="font-size:15px">½</text>
+  <text x="148" y="150" class="label" text-anchor="middle" style="font-size:15px">½</text>
+  </svg>
+  <figcaption><b>보내는 양은 수요를 보기 전에, 옮기고 사는 양은 수요를 본 뒤에 정한다.</b> 선에 적힌 $\frac12$은 경우마다의 확률이다.</figcaption>
+</figure>
+
+<div class="box definition" id="def-stages">
+  <p class="box-label">정의 · first-stage decision과 second-stage decision</p>
+  <p>어느 scenario가 일어나는지 알기 전에 정하는 결정을 <b>first-stage decision</b>이라고 한다. 어느 scenario인지 안 뒤에 정하는 결정을 <b>second-stage decision</b>이라고 한다.</p>
+</div>
+
+<p>이 예에서 first-stage decision은 A와 B로 보내는 양이고, second-stage decision은 옮기는 양과 사는 양이다. 먼저 정한 양은 그대로 두고 수요를 본 뒤에 조정하는 second-stage decision을 <b>recourse</b>라고도 한다.</p>
+
+<p>내일 정할 양은 경우에 따라 다를 수 있다. 그래서 경우마다 변수를 따로 둔다. 문자 아래의 수는 경우의 번호다. $u_1$은 '유 일'이라고 읽는다.</p>
+
+<div class="table-wrap fit-table" id="table-variables">
+<table>
+  <thead><tr><th scope="col">내일 정할 양 (톤)</th><th scope="col">경우 1</th><th scope="col">경우 2</th><th scope="col">1톤의 비용</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">B에서 A로 옮긴다</th><td>$u_1$</td><td>$u_2$</td><td>3</td></tr>
+    <tr><th scope="row">A에서 B로 옮긴다</th><td>$v_1$</td><td>$v_2$</td><td>3</td></tr>
+    <tr><th scope="row">A에서 산다</th><td>$r_1$</td><td>$r_2$</td><td>20</td></tr>
+    <tr><th scope="row">B에서 산다</th><td>$s_1$</td><td>$s_2$</td><td>20</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>오늘 보내는 양 $x_A$, $x_B$에는 경우의 번호가 없다. 트럭이 떠날 때는 어느 경우인지 모르므로 경우마다 다른 양을 보낼 수 없기 때문이다.</p>
+
+<h3 id="write-it">조건과 비용을 적는다</h3>
+
+<p>경우 1에서 A의 수요는 50톤이다. A에 보낸 양에 옮겨 온 양을 더하고, 옮겨 간 양을 빼고, 산 양을 더하면 50톤 이상이어야 한다. B에서도 똑같이 20톤 이상이어야 한다.</p>
+
+$$\begin{aligned}
+x_A+u_1-v_1+r_1&\ge50\\
+x_B-u_1+v_1+s_1&\ge20
+\end{aligned}$$
+
+<p>경우 2의 조건은 번호와 수요만 다르다. 물건이 남아도 되므로 조건을 부등식으로 적었다. 사는 데 돈이 들기 때문에 비용이 가장 작은 답에서는 모자란 만큼만 산다. <a href="687-piecewise-linear-objectives.html#thm-added-variables">큰 값 대신 변수를 두는 방법</a>과 같은 까닭이다.</p>
+
+<p>비용은 운임에 경우마다 드는 내일의 비용을 $\frac12$씩 곱해 더한 평균 비용이다. 조건과 비용을 모으면 다음 문제가 된다.</p>
+
+$$\begin{aligned}
+&\text{minimize}\\
+&\quad 7x_A+6x_B-10\\
+&\quad +\tfrac12(3u_1+3v_1+20r_1+20s_1)\\
+&\quad +\tfrac12(3u_2+3v_2+20r_2+20s_2)\\[4pt]
+&\text{subject to}\\
+&\quad 50\le x_A+x_B\le90\\
+&\quad x_B\le50\\
+&\quad x_A+u_1-v_1+r_1\ge50\\
+&\quad x_B-u_1+v_1+s_1\ge20\\
+&\quad x_A+u_2-v_2+r_2\ge10\\
+&\quad x_B-u_2+v_2+s_2\ge40\\
+&\quad \text{모든 변수}\ge0
+\end{aligned}$$
+
+<p>비용과 조건이 모두 일차이므로 <a href="032-inequality-regions.html#def-lp">linear programming</a>의 문제다. 조건 가운데 두 가지는 까닭을 따로 적는다.</p>
+
+<ul>
+  <li><b>보내는 양의 범위.</b> 두 공장에 있는 120톤에서 C의 30톤을 빼면 A와 B에 90톤까지 보낼 수 있다. $50\le x_A+x_B$와 $x_B\le50$은 앞에서 구한 운임의 식이 맞는 범위다. 이 범위를 벗어난 계획도 더 싸지 않다는 것은 <a href="#proof-470">뒤의 증명</a>에서 함께 보인다.</li>
+  <li><b>옮기는 양.</b> 한 도시에 보낸 양보다 많이 옮기지 말라는 조건은 적지 않았다. 비용이 가장 작은 답은 이 조건을 저절로 지키기 때문이다. A에서 B로, B에서 A로 함께 옮기는 계획은 양쪽에서 같은 양을 빼면 더 싸진다. 한쪽으로만 옮기면서 보낸 양을 넘기려면 넘는 만큼 사서 옮겨야 하는데, 1톤에 $20+3=23$이 든다. 쓸 도시에서 바로 사면 20이다.</li>
+</ul>
+
+<p>앞에서 찾은 $x_A=30$, $x_B=40$이 이 문제의 답이고 평균 비용은 470이다. 이보다 싼 계획이 없다는 것은 <a href="#proof-470">뒤의 증명</a>에서 보인다. 변수가 많으면 linear programming을 푸는 방법으로 계산한다. 내일의 변수에서는 $u_1=20$이고 나머지는 모두 0이다. 경우 1이 일어나면 B의 20톤을 A로 옮긴다.</p>
+
+<p>평균 수요에 맞춘 계획보다 평균 비용이 40 작다. 그러나 어느 경우에나 더 싼 것은 아니다. 운임과 내일의 비용을 더해 경우마다 비교하자.</p>
+
+<div class="table-wrap fit-table" id="table-by-case">
+<table>
+  <thead><tr><th scope="col">보내는 양<br>(A, B)</th><th scope="col">경우 1</th><th scope="col">경우 2</th><th scope="col">평균 비용</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">30톤, 30톤</th><td>610</td><td>410</td><td>510</td></tr>
+    <tr><th scope="row">30톤, 40톤</th><td>500</td><td>440</td><td><b>470</b></td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>새 계획은 경우 2에서 30 더 들지만 경우 1에서 110 덜 든다. 확률이 같으므로 평균 비용은 새 계획이 더 작다.</p>
+
+<h2 id="general">경우가 더 많아도 같은 방법으로 적는다</h2>
+
+<p>경우가 하나 늘면 내일의 변수 넷과 부등식 둘이 한 묶음 늘어난다. 새 묶음에도 $x_A$와 $x_B$는 그대로 나온다. 두 경우의 조건에 함께 나오는 것은 오늘의 변수뿐이다.</p>
+
+<figure id="fig-blocks">
+  <svg class="plot" viewBox="0 0 340 170" width="422" height="211" role="img" aria-labelledby="fig-blocks-title">
+  <title id="fig-blocks-title">세로로 오늘의 변수, 경우 1의 변수, 경우 2의 변수, 가로로 오늘의 조건, 경우 1의 조건, 경우 2의 조건을 놓은 표. 오늘의 변수는 세 줄에 모두 나오고, 경우마다의 변수는 자기 경우의 조건에만 나온다.</title>
+  <text x="123.0" y="16" class="label" text-anchor="middle" style="font-size:13.5px">오늘</text>
+  <text x="123.0" y="36" class="label" text-anchor="middle" style="font-size:14px"><tspan style="font-style:italic">x</tspan><tspan dy="4" style="font-size:11.5px">A</tspan><tspan dy="-4">&#8203;</tspan><tspan dx="1.5">,</tspan> <tspan style="font-style:italic">x</tspan><tspan dy="4" style="font-size:11.5px">B</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="196.0" y="16" class="label" text-anchor="middle" style="font-size:13.5px">경우 1</text>
+  <text x="196.0" y="36" class="label" text-anchor="middle" style="font-size:14px"><tspan style="font-style:italic">u</tspan><tspan dy="4" style="font-size:11.5px">1</tspan><tspan dy="-4">&#8203;</tspan><tspan dx="1.5">,</tspan> <tspan style="font-style:italic">v</tspan><tspan dy="4" style="font-size:11.5px">1</tspan><tspan dy="-4">&#8203;</tspan><tspan dx="1.5">,</tspan> <tspan style="font-style:italic">r</tspan><tspan dy="4" style="font-size:11.5px">1</tspan><tspan dy="-4">&#8203;</tspan><tspan dx="1.5">,</tspan> <tspan style="font-style:italic">s</tspan><tspan dy="4" style="font-size:11.5px">1</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="288.0" y="16" class="label" text-anchor="middle" style="font-size:13.5px">경우 2</text>
+  <text x="288.0" y="36" class="label" text-anchor="middle" style="font-size:14px"><tspan style="font-style:italic">u</tspan><tspan dy="4" style="font-size:11.5px">2</tspan><tspan dy="-4">&#8203;</tspan><tspan dx="1.5">,</tspan> <tspan style="font-style:italic">v</tspan><tspan dy="4" style="font-size:11.5px">2</tspan><tspan dy="-4">&#8203;</tspan><tspan dx="1.5">,</tspan> <tspan style="font-style:italic">r</tspan><tspan dy="4" style="font-size:11.5px">2</tspan><tspan dy="-4">&#8203;</tspan><tspan dx="1.5">,</tspan> <tspan style="font-style:italic">s</tspan><tspan dy="4" style="font-size:11.5px">2</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="92" y="70" class="label" text-anchor="end" style="font-size:13.5px">오늘의 조건</text>
+  <rect x="98" y="48" width="50" height="34" style="fill:var(--muted);fill-opacity:.38;stroke:none"/>
+  <rect x="152" y="48" width="88" height="34" style="fill:none;stroke:var(--rule);stroke-dasharray:3 4"/>
+  <rect x="244" y="48" width="88" height="34" style="fill:none;stroke:var(--rule);stroke-dasharray:3 4"/>
+  <text x="92" y="110" class="label" text-anchor="end" style="font-size:13.5px">경우 1의 조건</text>
+  <rect x="98" y="88" width="50" height="34" style="fill:var(--muted);fill-opacity:.38;stroke:none"/>
+  <rect x="152" y="88" width="88" height="34" style="fill:var(--muted);fill-opacity:.14;stroke:var(--muted);stroke-width:1"/>
+  <rect x="244" y="88" width="88" height="34" style="fill:none;stroke:var(--rule);stroke-dasharray:3 4"/>
+  <text x="92" y="150" class="label" text-anchor="end" style="font-size:13.5px">경우 2의 조건</text>
+  <rect x="98" y="128" width="50" height="34" style="fill:var(--muted);fill-opacity:.38;stroke:none"/>
+  <rect x="152" y="128" width="88" height="34" style="fill:none;stroke:var(--rule);stroke-dasharray:3 4"/>
+  <rect x="244" y="128" width="88" height="34" style="fill:var(--muted);fill-opacity:.14;stroke:var(--muted);stroke-width:1"/>
+  </svg>
+  <figcaption><b>조건마다 나오는 변수.</b> 색을 칠한 칸이 그 줄의 조건에 나오는 변수다. 오늘의 변수는 모든 줄에 나오고, 한 경우의 변수는 그 경우의 조건에만 나온다.</figcaption>
+</figure>
+
+<div class="box definition" id="def-two-stage">
+  <p class="box-label">정의 · two-stage stochastic programming</p>
+  <p>scenario마다의 확률을 안다고 하자. first-stage decision은 모든 scenario에서 같은 값으로 정하고, second-stage decision은 scenario마다 따로 정한다. 먼저 드는 비용에 나중에 드는 비용의 평균을 더한 값이 가장 작도록 두 결정을 함께 정하는 방법을 <b>two-stage stochastic programming</b>이라고 한다.</p>
+</div>
+
+<p>경우가 많으면 변수를 묶어서 쓰는 편이 낫다. 경우가 모두 $K$가지라고 하자. 기호마다 앞의 예에서 무엇이었는지 짝지어 보자.</p>
+
+<div class="table-wrap" id="table-letters">
+<table class="explain">
+  <thead><tr><th scope="col">기호</th><th scope="col">뜻</th><th scope="col">앞의 예</th></tr></thead>
+  <tbody>
+    <tr><td class="nowrap">$x$</td><td>오늘 정할 양을 모은 벡터</td><td>$(x_A,x_B)$</td></tr>
+    <tr><td class="nowrap">$c^Tx$</td><td>오늘의 비용. 1톤의 비용과 양을 짝지어 곱한 뒤 더한 값이다. '시 트랜스포즈 엑스'라고 읽는다.</td><td>$7x_A+6x_B$. 운임의 식에 있던 상수 $-10$은 적지 않았다. 어느 계획에나 똑같이 더하는 수라서 가장 싼 계획은 달라지지 않는다.</td></tr>
+    <tr><td class="nowrap">$p_k$</td><td>경우 $k$의 확률</td><td>$p_1=p_2=\frac12$</td></tr>
+    <tr><td class="nowrap">$z_k$</td><td>경우 $k$에서 정할 양을 모은 벡터</td><td>$(u_k,v_k,r_k,s_k)$</td></tr>
+    <tr><td class="nowrap">$d_k^Tz_k$</td><td>경우 $k$에서 드는 내일의 비용</td><td>$3u_k+3v_k+20r_k+20s_k$</td></tr>
+    <tr><td class="nowrap">$V_k(x)$</td><td>오늘 $x$로 정했을 때 경우 $k$에서 드는 가장 작은 내일의 비용. '브이 케이 엑스'라고 읽는다.</td><td>30톤씩 보내면 ${V_1=230}$, ${V_2=30}$</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>앞에서는 평균 비용이 가장 작은 계획을 두 가지로 찾았다. 처음에는 계획 $x$마다 경우 $k$의 가장 작은 비용 $V_k(x)$를 구해 평균을 내고 오늘의 비용을 더했다. 나중에는 $x$와 모든 $z_k$를 함께 정하는 문제를 세웠다. 두 방법을 식으로 적으면 다음과 같다.</p>
+
+<div class="box theorem" id="formula-two-stage">
+  <p class="box-label">공식 · two-stage stochastic programming의 두 꼴</p>
+  <p>$x$는 first-stage decision, $z_k$는 경우 $k$의 second-stage decision이다. 확률 $p_1,\ldots,p_K$는 모두 양수이고 더하면 1이며, $x$에 따라 달라지지 않는다.</p>
+  <ul>
+    <li>계획 $x$마다 내일의 비용을 구해 비교하는 꼴이다. 다음 값을 가장 작게 한다.<br>$\begin{aligned}&c^Tx+p_1V_1(x)\\&+\cdots+p_KV_K(x)\end{aligned}$<br>오늘의 조건을 지키고 모든 $V_k(x)$가 있는 $x$만 살핀다.</li>
+    <li>$x$와 모든 $z_k$를 함께 정하는 꼴이다. 다음 값을 가장 작게 한다.<br>$\begin{aligned}&c^Tx+p_1d_1^Tz_1\\&+\cdots+p_Kd_K^Tz_K\end{aligned}$<br>$x$는 오늘의 조건을 지키고, 각 경우 $k$마다 $x$와 $z_k$는 경우 $k$의 조건을 함께 지킨다.</li>
+  </ul>
+</div>
+
+<p>경우 $k$의 조건을 지키는 $z_k$가 하나도 없거나 비용이 끝없이 작아지면 $V_k(x)$는 없다. 앞의 예에서는 모자란 만큼 언제나 살 수 있으므로 조건을 지키는 $z_k$가 있다. 내일의 문제는 linear programming의 문제이고 비용이 0 이상이므로 경우마다 최솟값이 있다. 두 꼴의 최솟값은 같을까?</p>
+
+<div class="box theorem" id="thm-one-problem">
+  <p class="box-label">정리 · 두 꼴의 최솟값은 같다</p>
+  <p><a href="#formula-two-stage">공식 상자</a>의 조건을 지키고 $x$와 모든 $z_k$를 함께 정하는 둘째 꼴에 최솟값이 있으면, 첫째 꼴에도 최솟값이 있고 두 최솟값은 같다.</p>
+</div>
+
+<p>30톤씩 보내는 계획에서 먼저 확인하자. 둘째 꼴의 문제에 $x_A=x_B=30$을 대입하면 경우 1의 조건에는 경우 1의 변수만, 경우 2의 조건에는 경우 2의 변수만 남는다. 한 경우의 변수를 바꾸어도 다른 경우의 비용은 그대로다. 그래서 전체 비용은 내일의 비용이 경우마다 가장 작을 때, 즉 230과 30일 때 가장 작다. 이때 둘째 꼴의 식의 값은 $390+130=520$이다. 앞의 표에서 적지 않은 $-10$까지 더하면 실제 평균 비용 510이 된다. 경우가 $K$가지일 때는 두 단계로 증명한다.</p>
+
+<ol id="proof-one-problem">
+  <li><b>첫째 꼴의 값은 둘째 꼴의 최솟값보다 작지 않다.</b> 오늘의 조건을 지키고 모든 $V_k(x)$가 있는 $x$를 하나 정한다. 경우마다 비용이 $V_k(x)$인 $z_k$를 함께 놓는다. 이렇게 정한 $x$와 $z_k$는 둘째 꼴의 조건을 모두 지키고, 비용은 첫째 꼴의 값과 같다. 그러므로 이 값은 둘째 꼴의 최솟값 이상이다.</li>
+  <li><b>같아지는 $x$가 있다.</b> 둘째 꼴에서 비용이 가장 작은 계획을 $x^*$, $z_1^*,\ldots,z_K^*$라고 하자. $x^*$를 그대로 두었을 때 어떤 경우 $k$에서 조건을 지키면서 $z_k^*$보다 싼 계획이 있다고 하자. $p_k$가 양수이므로 그 경우만 바꾸어 전체 비용을 줄일 수 있다. 그러면 비용이 가장 작은 계획이라는 가정과 어긋난다. 그러므로 $z_k^*$의 비용이 $V_k(x^*)$이고, $x^*$에서 첫째 꼴의 값은 둘째 꼴의 최솟값과 같다.</li>
+</ol>
+
+<p>어느 꼴로 풀든 오늘 실행하는 것은 $x$뿐이다. $z_k$는 내일 경우 $k$가 일어났을 때 쓸 계획이다.</p>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">질문의 답</p>
+  <p>일어날 수 있는 경우가 유한하고 그 확률을 알면 two-stage stochastic programming의 문제를 세운다. 오늘 정할 양은 하나로 두고, 내일 정할 양은 경우마다 따로 둔다. 오늘의 비용에 내일 비용의 평균을 더한 값이 가장 작은 계획이 있으면 그것이 찾는 계획이다. 이 장의 예에서는 A에 30톤, B에 40톤을 보낼 때 평균 비용이 470으로 가장 작다. 평균 비용으로 비교할 때 좋다는 뜻이고, 어느 경우에나 더 싸다는 뜻은 아니다.</p>
+  <p>평균 수요에 맞춘 계획은 수요가 평균과 달라졌을 때 드는 비용을 보지 않고 정한 것이다. 그래서 그 비용의 평균까지 더해 비교하면 더 좋은 계획이 있을 수 있다. 언제나 있는 것은 아니다. 내일의 비용이 어느 계획에서나 수요의 일차식 하나이고 가장 좋은 계획이 있으면, 내일의 비용까지 넣고 평균 수요로 풀어도 된다.</p>
+</div>
+
+<h2 id="more">더 알아보기</h2>
+
+<div class="box proof" id="proof-470">
+  <p class="box-label">증명 · 470보다 싼 계획은 없고, 470인 계획은 하나다</p>
+  <p>오늘 보내는 양이 0 이상의 어떤 실수여도 평균 비용은 470 이상이다. 470이 되는 것은 A에 30톤, B에 40톤을 보낼 때뿐이다.</p>
+  <details>
+    <summary>증명 보기</summary>
+    <p>조건으로 적은 부등식에 알맞은 수를 곱해 더하면 비용보다 크지 않은 값, 즉 하계를 얻는다. 더했을 때 $x_A$와 $x_B$가 모두 없어지도록 곱할 수를 정한다. 그러면 하계가 어떤 계획에나 맞는 수 하나가 된다.</p>
+    <ol>
+      <li><b>운임은 언제나 $7x_A+6x_B-10$ 이상이다.</b> P에서 A, B, C로 보내는 양을 $x_{PA}$, $x_{PB}$, $x_{PC}$라 하고 Q에서도 같은 방법으로 쓴다. P에는 50톤뿐이므로 $2(x_{PA}+x_{PB}+x_{PC}-50)\le0$이다. 운임에 이 값을 더하면 운임보다 크지 않은 다음 식이 된다.
+      $$\begin{aligned}&7x_{PA}+6x_{PB}+4x_{PC}\\&+7x_{QA}+9x_{QB}\\&+3x_{QC}-100\end{aligned}$$
+      A로 가는 양의 계수는 모두 7이고, B로 가는 양의 계수는 6 이상, C로 가는 양의 계수는 3 이상이다. C에는 30톤을 보내므로 이 식은 $7x_A+6x_B+90-100$ 이상이다.</li>
+      <li><b>경우 1에서 내일의 비용은 $14(50-x_A)+11(20-x_B)$ 이상이다.</b> 경우 1의 두 부등식에서 $x_A$와 $x_B$를 이항하고 각각 14와 11을 곱해 더한다.
+      $$\begin{aligned}&3u_1-3v_1+14r_1+11s_1\\&\ge14(50-x_A)\\&\quad+11(20-x_B)\end{aligned}$$
+      변수가 모두 0 이상이므로 좌변은 비용 $3u_1+3v_1+20r_1+20s_1$보다 크지 않다.</li>
+      <li><b>경우 2에서 내일의 비용은 $40-x_B$ 이상이다.</b> B의 부등식에서 $x_B$를 이항하면 $-u_2+v_2+s_2\ge40-x_B$다. 좌변은 비용 $3u_2+3v_2+20r_2+20s_2$보다 크지 않다.</li>
+      <li><b>더한다.</b> 운임의 하계에 두 비용의 하계를 $\frac12$씩 곱해 더한다. $x_A$의 계수는 $7-7=0$, $x_B$의 계수는 $6-\frac{11}2-\frac12=0$이다. 남는 수는 다음과 같다.
+      $$\begin{aligned}&-10+\tfrac12(700+220+40)\\&=470\end{aligned}$$
+      운임의 식이 맞는 범위는 한 번도 쓰지 않았다. 그래서 그 범위 밖에도 470보다 싼 계획은 없다.</li>
+      <li><b>470이 되는 계획은 하나다.</b> 평균 비용이 470이면 앞 단계의 부등식이 모두 등식이어야 한다. 그러려면 좌변의 계수가 비용의 계수보다 작은 변수는 모두 0이어야 한다. 따라서 경우 1에서는 $v_1=r_1=s_1=0$이고 두 조건도 등식이므로 $x_A+u_1=50$, $x_B-u_1=20$이다. 더하면 $x_A+x_B=70$이다. 경우 2에서는 $u_2=v_2=r_2=s_2=0$이고 B의 조건이 등식이므로 $x_B=40$이다. 따라서 $x_A=30$이다.</li>
+    </ol>
+    <p>곱한 수는 이렇게 정했다. A에 30톤, B에 40톤을 보내면 경우 2에서 A에 물건이 남는다. 그래서 경우 2에서는 A의 부등식을 쓰지 않는다. 그러면 $x_A$를 없애려고 경우 1의 A에 $7\div\frac12=14$를 곱해야 한다. 물건을 옮기는 값 3이 두 수의 차가 되도록 경우 1의 B에는 11을 곱한다. 끝으로 $x_B$가 없어지려면 두 경우의 B에 곱한 수의 합이 $6\div\frac12=12$여야 하므로 경우 2의 B에는 1을 곱한다.</p>
+  </details>
+</div>
+
+<div class="box proof" id="perfect-information">
+  <p class="box-label">비교 · 내일을 미리 알 수 있다면</p>
+  <p>수요를 미리 알고 트럭을 보낼 수 있다면 비용이 얼마나 더 줄어들까? 이 장의 예에서는 평균 470에서 평균 380으로 90 줄어든다.</p>
+  <details>
+    <summary>계산과 이름 보기</summary>
+    <p>경우 1인 것을 미리 알면 A에 50톤, B에 20톤을 보내고 460이 든다. 경우 2인 것을 미리 알면 A에 10톤, B에 40톤을 보내고 300이 든다. 확률이 $\frac12$씩이므로 평균은 380이다. 이 380은 내일을 미리 알고 경우마다 다른 양을 보낼 때의 평균이다. 평균 수요의 운임 380과 같은 까닭은, 수요에 꼭 맞춰 보내는 운임이 두 경우와 평균 수요에서 모두 일차식 $7x_A+6x_B-10$이기 때문이다. 그러나 오늘 30톤씩 보내면 내일의 비용이 더 들어 평균 비용은 510이다.</p>
+    <figure id="fig-line">
+    <svg class="plot" viewBox="0 0 340 142" width="422" height="176" role="img" aria-labelledby="fig-line-title">
+  <title id="fig-line-title">평균 비용의 수직선. 내일을 미리 알 때 380, 두 경우를 함께 본 계획 470, 평균 수요에 맞춘 계획 510. 간격은 90과 40이다.</title>
+  <line x1="14" y1="70" x2="326" y2="70" class="line muted"/>
+  <circle cx="34.0" cy="70" r="5" class="dot curve"/>
+  <text x="34.0" y="96" class="label" text-anchor="middle" style="font-size:15px">380</text>
+  <text x="34.0" y="116" class="label muted" text-anchor="middle" style="font-size:13.5px">내일을</text>
+  <text x="34.0" y="133" class="label muted" text-anchor="middle" style="font-size:13.5px">미리 알 때</text>
+  <circle cx="215.4" cy="70" r="5" class="dot accent"/>
+  <text x="215.4" y="96" class="label accent" text-anchor="middle" style="font-size:15px">470</text>
+  <text x="215.4" y="116" class="label muted" text-anchor="middle" style="font-size:13.5px">두 경우를</text>
+  <text x="215.4" y="133" class="label muted" text-anchor="middle" style="font-size:13.5px">함께 본 계획</text>
+  <circle cx="296.0" cy="70" r="5" class="dot curve"/>
+  <text x="296.0" y="96" class="label" text-anchor="middle" style="font-size:15px">510</text>
+  <text x="296.0" y="116" class="label muted" text-anchor="middle" style="font-size:13.5px">평균 수요에</text>
+  <text x="296.0" y="133" class="label muted" text-anchor="middle" style="font-size:13.5px">맞춘 계획</text>
+  <path d="M37.0 54 V46 H212.4 V54" class="line muted"/>
+  <text x="124.7" y="38" class="label" text-anchor="middle" style="font-size:15px">90</text>
+  <path d="M218.4 54 V46 H293.0 V54" class="line muted"/>
+  <text x="255.7" y="38" class="label" text-anchor="middle" style="font-size:15px">40</text>
+  </svg>
+    <figcaption><b>세 평균 비용의 간격.</b> 앞의 90은 내일을 미리 알 때 더 줄어드는 비용이고, 뒤의 40은 평균 수요에 맞춘 계획 대신 두 경우를 함께 보고 정해 줄인 비용이다.</figcaption>
+    </figure>
+    <p>two-stage stochastic programming으로 구한 최솟값에서 미리 알 때의 평균 비용을 뺀 값을 <b>expected value of perfect information</b>이라고 한다. 여기서는 $470-380=90$이다. 평균 수요에 맞춘 계획의 평균 비용에서 two-stage stochastic programming으로 구한 최솟값을 뺀 값을 <b>value of the stochastic solution</b>이라고 한다. 여기서는 $510-470=40$이다.</p>
+    <p>비용을 가장 작게 하는 문제에서 두 값은 음수가 되지 않는다. 확률을 알고, 경우마다 따로 풀 때와 모든 경우를 함께 풀 때 모두 최솟값이 있다고 하자. 평균 수요의 문제에도 가장 좋은 계획이 있고, 여럿이면 그 가운데 하나를 정해 둔다. 이 계획으로 모든 경우의 조건을 지킬 수 있으면 경우마다 가장 싼 내일의 계획도 있다고 하자. 지킬 수 없는 경우가 있으면 평균 비용을 무한대로 본다.</p>
+    <ol>
+      <li><b>미리 알면 평균 비용이 더 크지 않다.</b> 함께 풀어 얻은 가장 좋은 계획에서 오늘의 양과 경우 $k$의 양만 보자. 이 둘은 경우 $k$만 따로 풀 때의 조건도 지킨다. 그러므로 경우 $k$에서 오늘과 내일에 드는 비용을 더하면, 경우 $k$만 따로 풀어 얻은 최솟값 이상이다. 경우마다 확률을 곱해 더하면, 함께 풀어 얻은 최솟값은 미리 알 때의 평균 비용 이상이다.</li>
+      <li><b>평균 수요에 맞춘 계획의 평균 비용은 함께 풀어 얻은 최솟값보다 작지 않다.</b> 지킬 수 없는 경우가 있으면 평균 비용이 무한대이므로 맞다. 모든 경우의 조건을 지킬 수 있으면, 이 계획에 경우마다 가장 싼 내일의 계획을 함께 놓는다. 이것도 함께 풀 때 살피는 계획의 하나이므로 평균 비용은 최솟값 이상이다.</li>
+    </ol>
+  </details>
+</div>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="box-uses">
+  <p class="box-label">허리케인이 오기 전에 두는 구호 물품</p>
+  <p>물과 천막 같은 구호 물품은 허리케인이 어디로 올지 알기 전에 여러 창고에 나누어 둔다. 창고마다 둘 양이 first-stage decision이다. 허리케인이 지나간 뒤에는 피해를 본 지역을 보고 어느 창고에서 어디로 보낼지 정하는데, 이 결정이 second-stage decision이다. 허리케인의 경로마다 scenario를 하나씩 두면 이 장과 같은 문제가 된다.</p>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<ul>
+  <li>이 장에서는 경우마다의 확률을 알았고 평균으로 계획을 비교했다. 확률을 모르거나 가장 나쁜 경우의 비용을 줄이고 싶으면 어떻게 정할까? <a href="746-robust-optimization.html">robust optimization</a> 장에서 다룬다.</li>
+  <li>수요가 될 수 있는 값이 너무 많으면 경우마다 변수를 두고 식을 다 적을 수 없다. 이때는 무엇을 풀어야 할까? <a href="752-sample-average-approximation.html">sample average approximation</a> 장에서 다룬다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li>평균 수요일 때의 비용과 평균 비용은 다를 수 있다. 이 장의 예에서 A와 B에 30톤씩 보내면, <a href="#hidden-cost">평균 수요에서는 내일의 비용이 0이지만 두 경우의 평균은 130</a>이다.</li>
+    <li>오늘 1톤을 더 보낼지는 <a href="#value-of-ton">그 1톤이 내일의 비용을 경우마다 얼마나 줄이는지</a> 구하고, 확률로 평균을 내어 늘어나는 운임과 비교해 정한다.</li>
+    <li>오늘과 내일의 양을 함께 정하는 문제에서 <a href="#def-stages">first-stage decision</a>에는 경우의 번호가 없고, second-stage decision은 경우마다 따로 둔다. 오늘은 어느 경우인지 모르기 때문이다.</li>
+    <li>확률이 모두 양수이고 오늘과 내일의 양을 함께 정하는 문제에 최솟값이 있다고 하자. 그러면 오늘의 조건을 지키는 계획마다 <a href="#thm-one-problem">내일의 가장 작은 비용을 구해 평균을 내고 오늘의 비용을 더해</a> 비교해도 최솟값은 같다. 이때 내일의 가장 작은 비용이 없는 경우가 하나라도 있는 계획은 뺀다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-buy">
+  <p class="box-label">질문 1</p>
+  <p>내일 물건을 사는 값이 1톤에 20에서 10으로 내렸다. 운임, 옮기는 값 3, 두 경우의 수요와 확률은 그대로다. A와 B에 보내는 양이 (30톤, 30톤), (30톤, 40톤), (10톤, 40톤)인 세 계획의 평균 비용을 비교하자.</p>
+  <details><summary>답 보기</summary>
+    <p>평균 비용은 차례로 460, 470, 430이다. 셋 가운데 (10톤, 40톤)이 가장 싸다.</p>
+    <ul>
+      <li>(30톤, 30톤): 경우 1에서 10톤을 옮기고 10톤을 사서 $30+100=130$, 경우 2에서 30이 든다. $380+\frac12\cdot130+\frac12\cdot30=460$.</li>
+      <li>(30톤, 40톤): 사는 물건이 없으므로 전과 같은 470이다.</li>
+      <li>(10톤, 40톤): 운임은 $70+240-10=300$이다. 경우 1에서 20톤을 옮기고 20톤을 사서 $60+200=260$이 들고, 경우 2에서는 비용이 들지 않는다. $300+\frac12\cdot260=430$.</li>
+    </ul>
+    <p>사는 값이 20일 때 가장 좋던 계획이 이제는 셋 가운데 가장 비싸다. 오늘 보낼 양은 내일 물건을 사는 값에 따라서도 달라진다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-linear">
+  <p class="box-label">질문 2</p>
+  <p>도시 B 하나만 보자. 오늘은 50톤까지 보낼 수 있고 운임은 1톤에 10이다. 내일 모자란 물건은 1톤에 8을 주고 사고, 남은 물건은 1톤에 8을 받고 되판다. 수요가 20톤일 확률과 40톤일 확률은 $\frac12$씩이다. $x_B$톤을 보냈을 때의 평균 비용은, 수요가 언제나 30톤일 때의 비용과 다를까? 두 문제에서 비용이 가장 작은 양은 각각 얼마일까?</p>
+  <details><summary>답 보기</summary>
+    <p>$x_B$가 얼마이든 두 비용은 같고, 두 문제 모두 오늘 보내지 않는 것이 가장 싸다. 수요가 $D$톤이면 내일의 비용은 모자랄 때도 남을 때도 ${8(D-x_B)}$다. 남으면 이 값이 음수이고, 그만큼 돈을 받는다는 뜻이다. 두 경우의 내일 비용의 평균은 다음과 같다.</p>
+    $$\begin{aligned}
+    &\tfrac12\cdot8(20-x_B)+\tfrac12\cdot8(40-x_B)\\
+    &=8(30-x_B)
+    \end{aligned}$$
+    <p>이 값은 수요가 30톤일 때 내일의 비용과 같다. 여기에 오늘의 운임 $10x_B$를 더하면 두 문제의 비용은 모두 $240+2x_B$다. 적게 보낼수록 작아지므로 $x_B=0$일 때 가장 작고, 그 값은 240이다. 1톤을 보내는 데 10이 드는데 내일 사면 8이면 되기 때문이다.</p>
+    <p>내일의 비용이 어느 계획에서나 수요의 일차식 하나이고 가장 좋은 양이 있으면, 이렇게 평균 수요로 풀어도 같은 답을 얻는다. 본문의 예에서는 <a href="#fig-bent">내일의 비용이 평균 수요에서 꺾여</a> 두 비용이 달랐다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-foresight">
+  <p class="box-label">틀린 문장 고치기</p>
+  <p>다음 설명에서 틀린 곳을 찾아 고치자.</p>
+  <p>"오늘 보내는 양도 경우마다 따로 두면 평균 비용이 470에서 380으로 줄어든다. 그러니 $x_A$와 $x_B$에도 경우의 번호를 붙여 푸는 것이 좋다."</p>
+  <details><summary>답 보기</summary>
+    <p>380이라는 계산은 맞다. 경우 1에 50톤과 20톤을 보내 460, 경우 2에 10톤과 40톤을 보내 300이 들고 그 평균이 380이다. 그러나 이 답은 실행할 수 없다. 트럭이 떠날 때는 어느 경우인지 몰라서 50톤과 10톤 가운데 A에 얼마를 보낼지 정할 수 없다.</p>
+    <p>이렇게 고친다. "오늘 보내는 양은 어느 경우인지 알기 전에 정하므로 경우의 번호 없이 하나로 둔다. 경우마다 따로 두는 것은 수요를 본 뒤에 정하는 양이다."</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  /* 수요를 두 경우 사이에서 바꿀 때 내일의 비용. A의 수요가 d이면 B의 수요는 45 - d/2 */
+  Plot.create(document.getElementById('bent-plot'), {
+    x: [1, 59], y: [0, 262], aspect: 0.66, maxWidth: 460,
+    xTicks: [10, 30, 50], xFormat: function (v) { return v === 10 ? '10 (경우 2)' : v === 50 ? '50 (경우 1)' : '30'; }, yTicks: [0, 50, 100, 150, 200, 250],
+    xLabel: 'A의 수요 (톤)', yLabel: '내일의 비용', pad: { l: 42, r: 12, t: 14, b: 42 },
+    label: '내일의 비용. A의 수요가 10톤이면 30, 30톤이면 0, 50톤이면 230이다. 30톤에서 꺾인다. 양 끝을 이은 선분의 가운데 높이는 130이다.'
+  }, function (fig) {
+    fig.line([10, 30], [50, 230], { cls: 'muted dashed' });
+    fig.line([30, 0], [30, 130], { cls: 'muted dashed' });
+    fig.line([10, 30], [30, 0], { cls: 'curve' });
+    fig.line([30, 0], [50, 230], { cls: 'curve' });
+    fig.point([10, 30], { cls: 'curve' });
+    fig.point([50, 230], { cls: 'curve' });
+    fig.point([30, 0], { cls: 'curve', r: 5.5 });
+    fig.point([30, 130], { cls: 'hollow', r: 5 });
+    fig.text([10, 30], '30', { anchor: 'middle', dx: -8, dy: -10 });
+    fig.text([50, 230], '230', { anchor: 'end', dx: -10, dy: -4 });
+    fig.text([30, 130], '평균 130', { anchor: 'end', dx: -9, dy: -7 });
+    fig.text([30, 0], '0', { anchor: 'end', dx: -8, dy: -16 });
+  });
+
+  /* 조작 그림: A에는 30톤, B에는 b톤 */
+  var input = document.getElementById('try-b');
+  var seen = { 30: true };
+  function plan(b) {
+    var move1 = Math.min(20, b - 20), buy1 = 20 - move1, move2 = Math.max(0, 40 - b);
+    var one = 3 * move1 + 20 * buy1, two = 3 * move2, freight = 200 + 6 * b;
+    return { freight: freight, one: one, two: two, average: freight + (one + two) / 2,
+      bars: [[move1, buy1, b - 20 - move1], [move2, 0, b - 20]] };
+  }
+  function barsText(b) {
+    return plan(b).bars.map(function (v, k) { return '경우 ' + (k + 1) + ': 옮긴 양 ' + v[0] + '톤, 산 양 ' + v[1] + '톤, 남은 양 ' + v[2] + '톤.'; }).join(' ');
+  }
+  var tomorrow = Plot.create(document.getElementById('try-tomorrow'), {
+    x: [0, 2], y: [0, 36], aspect: 0.42, maxWidth: 440,
+    xTicks: [0.5, 1.5], xFormat: function (v) { return v < 1 ? '경우 1' : '경우 2'; }, yTicks: [0, 10, 20, 30],
+    yLabel: '톤', label: barsText(30), pad: { l: 40, r: 12, t: 8, b: 26 }
+  }, function (fig) {
+    plan(Number(input.value)).bars.forEach(function (bars, k) {
+      bars.forEach(function (v, j) {
+        var left = k + 0.14 + 0.25 * j;
+        if (v > 0) {
+          var bar = fig.rect([left, 0], [left + 0.22, v], { cls: j === 0 ? 'fill-accent' : j === 1 ? 'fill-warm' : '' });
+          if (j === 2) bar.setAttribute('style', 'fill:var(--muted);fill-opacity:.38;stroke:none');
+        }
+        fig.text([left + 0.11, v], String(v), { anchor: 'middle', dy: -4, cls: ['accent', 'warm', 'muted'][j] });
+      });
+    });
+  });
+  var trail = Plot.create(document.getElementById('try-average'), {
+    x: [17, 53], y: [440, 570], aspect: 0.5, maxWidth: 440,
+    xTicks: [20, 25, 30, 35, 40, 45, 50], yTicks: [450, 480, 510, 540],
+    xLabel: 'B로 보내는 양 (톤)', yLabel: '평균 비용', label: '살펴본 양마다 평균 비용을 찍은 점. 값은 그림 아래의 글에 있다.', pad: { l: 40, r: 12, t: 8, b: 42 }
+  }, function (fig) {
+    var b = Number(input.value);
+    Object.keys(seen).forEach(function (k) {
+      if (Number(k) !== b) fig.point([Number(k), plan(Number(k)).average], { cls: 'curve', r: 4 }).setAttribute('style', 'fill-opacity:.4');
+    });
+    fig.line([b, 440], [b, plan(b).average], { cls: 'muted dashed' });
+    fig.point([b, plan(b).average], { cls: 'curve', r: 6 });
+  });
+  input.addEventListener('input', function () {
+    var b = Number(input.value), now = plan(b);
+    seen[b] = true;
+    document.getElementById('try-b-value').textContent = b;
+    input.setAttribute('aria-valuetext', b + '톤');
+    document.getElementById('try-note').innerHTML = 'B에 ' + b + '톤을 보내면<br>평균 비용은 <b>' + now.average + '</b>이다.';
+    document.getElementById('try-freight').textContent = now.freight;
+    document.getElementById('try-one').textContent = now.one;
+    document.getElementById('try-two').textContent = now.two;
+    document.querySelector('#try-tomorrow svg').setAttribute('aria-label', barsText(b));
+    tomorrow.redraw();
+    trail.redraw();
+  });
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
