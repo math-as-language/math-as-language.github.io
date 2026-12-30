@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Markov decision process: action이 다음 state까지 바꾸는 문제 · 수학이라는 언어</title>
+<meta name="book:kind" content="chapter">
+<meta name="book:status" content="review">
+<meta name="book:part" content="reinforcement-learning">
+<meta name="book:order" content="5345">
+<meta name="book:summary" content="지금 정하는 action이 reward뿐 아니라 다음 state의 확률까지 바꾼다면, 그 문제를 무엇으로 적나?">
+<link rel="stylesheet" href="../assets/css/book.css">
+<style>
+/* 좁은 화면에서도 표가 한눈에 들어오고, 조작 그림의 수가 바뀌어도 막대가 움직이지 않게 한다 */
+#table-actions th, #table-actions td, #table-half th, #table-half td { padding-inline: 8px; text-align: center; }
+#table-start th, #table-start td, #table-check-cost th, #table-check-cost td { padding-inline: 10px; text-align: center; }
+#table-half caption, #table-start caption, #table-check-cost caption { caption-side: top; margin: 0 0 .6em; }
+#table-letters th, #table-letters td { padding-inline: 4px; vertical-align: top; }
+#days-readout { display: grid; grid-template-columns: repeat(2, 1fr); max-width: 480px; margin-inline: auto; text-align: center; }
+#days-value { display: inline-block; min-width: 1.3em; text-align: right; }
+</style>
+<script src="../assets/js/book.js"></script>
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="지금 정하는 action이 reward뿐 아니라 다음 state의 확률까지 바꾼다면, 그 문제를 무엇으로 적나?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/1012-markov-decision-processes.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="수학이라는 언어">
+<meta property="og:title" content="Markov decision process: action이 다음 state까지 바꾸는 문제">
+<meta property="og:description" content="지금 정하는 action이 reward뿐 아니라 다음 state의 확률까지 바꾼다면, 그 문제를 무엇으로 적나?">
+<meta property="og:url" content="https://math-as-language.github.io/chapters/1012-markov-decision-processes.html">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="수학이라는 언어: 중학교에서 대학원까지, 책 읽듯이 천천히 탐험하는 수학">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<meta name="search-data" content="data/search.json">
+</head>
+<body>
+<main class="page">
+<article class="chapter">
+
+<header class="chapter-head">
+  <h1>Markov decision process: action이 다음 state까지 바꾸는 문제</h1>
+  <p class="lead">지금 정하는 action이 reward뿐 아니라 다음 state의 확률까지 바꾼다면, 그 문제를 무엇으로 적나?</p>
+</header>
+
+<!-- BODY:START -->
+
+<h2 id="problem">고장 난 날 정비사를 몇 명 부를까</h2>
+
+<p><a href="391-markov-reward-processes.html#endless">Markov reward process 장의 기계</a>로 돌아가자. 정상인 날에는 6만 원을 벌고, 고장인 날에는 수리비로 6만 원을 잃는다. 고장 난 기계가 다음 날 정상일 확률은 0.4였다. 이 수는 모두 정비사를 한 명 부를 때의 것이라고 하자.</p>
+
+<p>이제 정비사를 두 명 부를 수도 있다. 3만 원이 더 들지만, 고장 난 기계가 다음 날 정상일 확률은 0.9가 된다. 오늘 기계가 고장 났다. 몇 명을 부를까?</p>
+
+<figure id="fig-opening">
+  <svg class="plot" viewBox="0 0 340 190" width="422" height="236" role="img" aria-labelledby="fig-opening-title">
+  <title id="fig-opening-title">고장 난 기계에 정비사를 한 명 부르면 오늘 6만 원을 잃고 내일 정상일 확률은 0.4다. 두 명을 부르면 오늘 9만 원을 잃고 내일 정상일 확률은 0.9다.</title>
+  <rect x="2" y="2" width="160" height="186" rx="10" class="line muted" style="stroke-width:1.2;stroke-opacity:.5"/>
+  <text x="82" y="26" class="label" text-anchor="middle" style="font-size:15px">정비사 한 명</text>
+  <text x="16" y="56" class="label muted" text-anchor="start" style="font-size:13px">오늘</text>
+  <text x="148" y="56" class="label" text-anchor="end" style="font-size:16px">−6만 원</text>
+  <text x="16" y="86" class="label muted" text-anchor="start" style="font-size:13px">열 번 가운데 내일은</text>
+  <rect x="16" y="98" width="23" height="23" rx="3" class="area fill-accent"/>
+  <rect x="43.5" y="98" width="23" height="23" rx="3" class="area fill-accent"/>
+  <rect x="71" y="98" width="23" height="23" rx="3" class="area fill-accent"/>
+  <rect x="98.5" y="98" width="23" height="23" rx="3" class="area fill-accent"/>
+  <rect x="126" y="98" width="23" height="23" rx="3" class="area fill-warm"/>
+  <path d="M132.5 104.5L142.5 114.5M142.5 104.5L132.5 114.5" class="line warm" style="stroke-width:1.6"/>
+  <rect x="16" y="126" width="23" height="23" rx="3" class="area fill-warm"/>
+  <path d="M22.5 132.5L32.5 142.5M32.5 132.5L22.5 142.5" class="line warm" style="stroke-width:1.6"/>
+  <rect x="43.5" y="126" width="23" height="23" rx="3" class="area fill-warm"/>
+  <path d="M50 132.5L60 142.5M60 132.5L50 142.5" class="line warm" style="stroke-width:1.6"/>
+  <rect x="71" y="126" width="23" height="23" rx="3" class="area fill-warm"/>
+  <path d="M77.5 132.5L87.5 142.5M87.5 132.5L77.5 142.5" class="line warm" style="stroke-width:1.6"/>
+  <rect x="98.5" y="126" width="23" height="23" rx="3" class="area fill-warm"/>
+  <path d="M105 132.5L115 142.5M115 132.5L105 142.5" class="line warm" style="stroke-width:1.6"/>
+  <rect x="126" y="126" width="23" height="23" rx="3" class="area fill-warm"/>
+  <path d="M132.5 132.5L142.5 142.5M142.5 132.5L132.5 142.5" class="line warm" style="stroke-width:1.6"/>
+  <text x="16" y="175" class="label accent" text-anchor="start" style="font-size:13px">정상 4번</text>
+  <text x="148" y="175" class="label warm" text-anchor="end" style="font-size:13px">고장 6번</text>
+  <rect x="178" y="2" width="160" height="186" rx="10" class="line muted" style="stroke-width:1.2;stroke-opacity:.5"/>
+  <text x="258" y="26" class="label" text-anchor="middle" style="font-size:15px">정비사 두 명</text>
+  <text x="192" y="56" class="label muted" text-anchor="start" style="font-size:13px">오늘</text>
+  <text x="324" y="56" class="label" text-anchor="end" style="font-size:16px">−9만 원</text>
+  <text x="192" y="86" class="label muted" text-anchor="start" style="font-size:13px">열 번 가운데 내일은</text>
+  <rect x="192" y="98" width="23" height="23" rx="3" class="area fill-accent"/>
+  <rect x="219.5" y="98" width="23" height="23" rx="3" class="area fill-accent"/>
+  <rect x="247" y="98" width="23" height="23" rx="3" class="area fill-accent"/>
+  <rect x="274.5" y="98" width="23" height="23" rx="3" class="area fill-accent"/>
+  <rect x="302" y="98" width="23" height="23" rx="3" class="area fill-accent"/>
+  <rect x="192" y="126" width="23" height="23" rx="3" class="area fill-accent"/>
+  <rect x="219.5" y="126" width="23" height="23" rx="3" class="area fill-accent"/>
+  <rect x="247" y="126" width="23" height="23" rx="3" class="area fill-accent"/>
+  <rect x="274.5" y="126" width="23" height="23" rx="3" class="area fill-accent"/>
+  <rect x="302" y="126" width="23" height="23" rx="3" class="area fill-warm"/>
+  <path d="M308.5 132.5L318.5 142.5M318.5 132.5L308.5 142.5" class="line warm" style="stroke-width:1.6"/>
+  <text x="192" y="175" class="label accent" text-anchor="start" style="font-size:13px">정상 9번</text>
+  <text x="324" y="175" class="label warm" text-anchor="end" style="font-size:13px">고장 1번</text>
+  </svg>
+  <figcaption><b>고장 난 날에 할 수 있는 두 가지.</b> 두 명을 부르면 오늘 3만 원을 더 잃지만 내일 정상일 확률이 커진다. 칸 열 개는 같은 일을 열 번 할 때 내일이 평균 몇 번 정상인지 나타낸다.</figcaption>
+</figure>
+
+<p class="question">지금 정하는 action이 reward뿐 아니라 다음 state의 확률까지 바꾼다면, 그 문제를 무엇으로 적나?</p>
+
+<p><a href="1009-multi-armed-bandits.html#greedy">Multi-armed bandit</a> 장에서처럼, 정비사를 몇 명 부를지같이 정하는 것을 action, 그 결과로 받는 수를 reward라고 한다. 이 기계의 state는 정상과 고장 둘이다. 정상인 날에도 두 명을 불러 미리 손볼 수 있다. 모두 적으면 다음과 같다. 한 명을 부를 때의 수는 <a href="391-markov-reward-processes.html#table-machine">앞에서 본 표</a>와 같고, 두 명을 부를 때의 수는 이 장에서 예로 정한 것이다.</p>
+
+<div class="table-wrap" id="table-actions">
+<table>
+  <thead><tr><th scope="col">오늘</th><th scope="col">정비사</th><th scope="col">오늘의 이익<br>(만 원)</th><th scope="col">내일<br>정상</th><th scope="col">내일<br>고장</th></tr></thead>
+  <tbody>
+    <tr><th scope="row" rowspan="2">정상</th><td>한 명</td><td>6</td><td>0.9</td><td>0.1</td></tr>
+    <tr><td>두 명</td><td>3</td><td>0.95</td><td>0.05</td></tr>
+    <tr><th scope="row" rowspan="2">고장</th><td>한 명</td><td>−6</td><td>0.4</td><td>0.6</td></tr>
+    <tr><td>두 명</td><td>−9</td><td>0.9</td><td>0.1</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>치료를 정하던 의사는 성공 확률을 몰랐다. 여기서는 표의 수를 모두 안다. 그래서 시험해 보며 배울 것은 없다. 그래도 몇 명을 불러야 하는지는 바로 알 수 없다.</p>
+
+<h2 id="myopic">오늘의 이익만 비교하면</h2>
+
+<div class="box attempt" id="attempt-myopic">
+  <p class="box-label">시도 · 오늘의 이익이 큰 쪽으로 정한다</p>
+  <p>정상이면 6이 3보다 크고, 고장이면 −6이 −9보다 크다. 그래서 언제나 한 명을 부른다. 오늘 받을 것만 비교하는 <a href="1008-cost-function-approximation.html#def-myopic">myopic policy</a>다.</p>
+  <p class="verdict"><b>막힌 곳.</b> 고장에서 시작해 이틀의 이익을 더하면, 고장일 때만 두 명을 부를 때보다 합의 평균이 작다.</p>
+</div>
+
+<p>두 <a href="1003-sequential-decision-problems.html#def-policy">policy</a>를 비교하자. 하나는 ‘언제나 한 명’이고, 다른 하나는 정상이면 한 명, 고장이면 두 명을 부르는 ‘고장일 때만 두 명’이다. 고장 난 날을 1일째로 센다. 이제부터 이익은 만 원 단위로 쓰고 단위는 생략한다.</p>
+
+<ul>
+  <li><b>1일째.</b> 기계가 고장이므로 이익은 −6과 −9다. ‘언제나 한 명’이 3만큼 많다.</li>
+  <li><b>2일째, 언제나 한 명.</b> 정상일 확률이 0.4이므로 이익의 평균은 ${0.4\cdot6+0.6\cdot(-6)=-1.2}$다.</li>
+  <li><b>2일째, 고장일 때만 두 명.</b> 정상일 확률이 0.9다. 정상이면 한 명을 불러 6을 받고, 고장이면 두 명을 불러 9를 잃는다. 이익의 평균은 ${0.9\cdot6+0.1\cdot(-9)=4.5}$다.</li>
+</ul>
+
+<p>3일째도 똑같이 구한다. ‘언제나 한 명’에서 3일째에 정상일 확률은 2일째의 state로 나누어 ${0.4\cdot0.9+0.6\cdot0.4=0.6}$이고, 이익의 평균은 ${0.6\cdot6+0.4\cdot(-6)=1.2}$다. ‘고장일 때만 두 명’에서는 오늘이 정상이든 고장이든 내일 정상일 확률이 0.9다. 그래서 2일째부터는 날마다 평균이 4.5다.</p>
+
+<figure id="fig-two-policies">
+  <svg class="plot" viewBox="0 0 340 318" width="422" height="395" role="img" aria-labelledby="fig-two-policies-title">
+  <title id="fig-two-policies-title">고장에서 시작한 사흘. 언제나 한 명을 부르면 정상일 확률은 0, 0.4, 0.6이고 이익의 평균은 −6, −1.2, 1.2, 합의 평균은 −6, −7.2, −6이다. 고장일 때만 두 명을 부르면 정상일 확률은 0, 0.9, 0.9이고 이익의 평균은 −9, 4.5, 4.5, 합의 평균은 −9, −4.5, 0이다.</title>
+  <text x="4" y="18" class="label" text-anchor="start" style="font-size:15px">언제나 한 명</text>
+  <text x="136" y="18" class="label muted" text-anchor="middle" style="font-size:13px">1일째</text>
+  <rect x="110" y="28" width="52" height="60" class="area fill-warm"/>
+  <text x="136" y="63" class="label warm" text-anchor="middle" style="font-size:13px">고장</text>
+  <text x="136" y="110" class="label" text-anchor="middle" style="font-size:15px">−6</text>
+  <text x="136" y="134" class="label" text-anchor="middle" style="font-size:15px">−6</text>
+  <text x="216" y="18" class="label muted" text-anchor="middle" style="font-size:13px">2일째</text>
+  <rect x="190" y="28" width="52" height="36" class="area fill-warm"/>
+  <rect x="190" y="64" width="52" height="24" class="area fill-accent"/>
+  <text x="216" y="82" class="label accent" text-anchor="middle" style="font-size:13px">0.4</text>
+  <text x="216" y="110" class="label" text-anchor="middle" style="font-size:15px">−1.2</text>
+  <text x="216" y="134" class="label accent" text-anchor="middle" style="font-size:15px">−7.2</text>
+  <text x="296" y="18" class="label muted" text-anchor="middle" style="font-size:13px">3일째</text>
+  <rect x="270" y="28" width="52" height="24" class="area fill-warm"/>
+  <rect x="270" y="52" width="52" height="36" class="area fill-accent"/>
+  <text x="296" y="82" class="label accent" text-anchor="middle" style="font-size:13px">0.6</text>
+  <text x="296" y="110" class="label" text-anchor="middle" style="font-size:15px">1.2</text>
+  <text x="296" y="134" class="label" text-anchor="middle" style="font-size:15px">−6</text>
+  <text x="4" y="80" class="label muted" text-anchor="start" style="font-size:13px">정상일 확률</text>
+  <text x="4" y="110" class="label muted" text-anchor="start" style="font-size:13px">이익의 평균</text>
+  <text x="4" y="134" class="label muted" text-anchor="start" style="font-size:13px">합의 평균</text>
+  <text x="4" y="194" class="label" text-anchor="start" style="font-size:15px">고장일 때만 두 명</text>
+  <text x="136" y="194" class="label muted" text-anchor="middle" style="font-size:13px">1일째</text>
+  <rect x="110" y="204" width="52" height="60" class="area fill-warm"/>
+  <text x="136" y="239" class="label warm" text-anchor="middle" style="font-size:13px">고장</text>
+  <text x="136" y="286" class="label" text-anchor="middle" style="font-size:15px">−9</text>
+  <text x="136" y="310" class="label" text-anchor="middle" style="font-size:15px">−9</text>
+  <text x="216" y="194" class="label muted" text-anchor="middle" style="font-size:13px">2일째</text>
+  <rect x="190" y="204" width="52" height="6" class="area fill-warm"/>
+  <rect x="190" y="210" width="52" height="54" class="area fill-accent"/>
+  <text x="216" y="258" class="label accent" text-anchor="middle" style="font-size:13px">0.9</text>
+  <text x="216" y="286" class="label" text-anchor="middle" style="font-size:15px">4.5</text>
+  <text x="216" y="310" class="label accent" text-anchor="middle" style="font-size:15px">−4.5</text>
+  <text x="296" y="194" class="label muted" text-anchor="middle" style="font-size:13px">3일째</text>
+  <rect x="270" y="204" width="52" height="6" class="area fill-warm"/>
+  <rect x="270" y="210" width="52" height="54" class="area fill-accent"/>
+  <text x="296" y="258" class="label accent" text-anchor="middle" style="font-size:13px">0.9</text>
+  <text x="296" y="286" class="label" text-anchor="middle" style="font-size:15px">4.5</text>
+  <text x="296" y="310" class="label" text-anchor="middle" style="font-size:15px">0</text>
+  <text x="4" y="256" class="label muted" text-anchor="start" style="font-size:13px">정상일 확률</text>
+  <text x="4" y="286" class="label muted" text-anchor="start" style="font-size:13px">이익의 평균</text>
+  <text x="4" y="310" class="label muted" text-anchor="start" style="font-size:13px">합의 평균</text>
+  <line x1="4" y1="155" x2="336" y2="155" class="line muted" style="stroke-width:1;stroke-opacity:.35"/>
+  </svg>
+  <figcaption><b>고장에서 시작해 이틀을 더하면 순서가 바뀐다.</b> 막대에서 아래의 초록색 부분이 그날 정상일 확률이다. 이익과 합의 단위는 만 원이다.</figcaption>
+</figure>
+
+<p>며칠 동안 받는 <a href="203-linearity-of-expectation.html#thm-linearity">합의 평균은 날마다의 평균을 더한 값</a>이다. 이틀을 더하면 ‘언제나 한 명’은 −7.2, ‘고장일 때만 두 명’은 −4.5다. 1일째에 3을 더 잃었지만, 2일째에 평균 5.7을 더 받았다.</p>
+
+<p>기록 하나에서는 순서가 다를 수 있다. 한 명을 불렀는데 이튿날 정상이면 이틀의 합은 ${-6+6=0}$이다. 두 명을 부르고 이튿날 정상이면 ${-9+6=-3}$이다. 이 두 기록만 보면 한 명을 부른 쪽이 더 받았다. 하지만 이런 기록이 나올 확률은 0.4와 0.9로 다르다. 그래서 기록 하나가 아니라 평균을 비교한다.</p>
+
+<h3 id="days">정상에서 시작하면</h3>
+
+<p>정상에서 시작하면 1일째에는 두 policy가 모두 한 명을 부르므로 이익이 같다. 며칠을 더해야 ‘고장일 때만 두 명’의 합의 평균이 더 커질까? 먼저 짐작한 뒤 ‘정상에서 시작’을 누르고 날수를 늘려 보자.</p>
+
+<figure class="interactive" id="fig-days">
+  <div class="button-row" id="days-start" style="justify-content:center">
+    <button type="button" class="tap" aria-pressed="false">정상에서 시작</button>
+    <button type="button" class="tap" aria-pressed="true">고장에서 시작</button>
+  </div>
+  <div class="plot-host" id="days-plot"></div>
+  <div class="readout" id="days-readout" aria-live="polite">
+    <div>언제나 한 명<br><b id="days-one">−6.0</b></div>
+    <div>고장일 때만 두 명<br><b id="days-two">−9.0</b></div>
+  </div>
+  <div class="controls"><div class="control">
+    <label for="days-n">더하는 날수 <b id="days-value">1</b>일</label>
+    <input type="range" id="days-n" min="1" max="10" step="1" value="1" aria-valuetext="1일">
+  </div></div>
+  <figcaption><b>날수에 따라 어느 합의 평균이 큰지 달라진다.</b> 점의 높이는 1일째부터 그날까지 받는 이익의 합의 평균(만 원)이다. 표의 확률로 계산했고, 아래의 두 수는 소수 첫째 자리까지 반올림했다. 두 점이 겹쳐 보이면 아래의 두 수를 비교한다.</figcaption>
+</figure>
+
+<p>정상에서 시작하면 이틀의 합은 ‘언제나 한 명’이 10.8로, ‘고장일 때만 두 명’의 10.5보다 크다. 사흘이면 둘 다 15다. 나흘부터 ‘고장일 때만 두 명’이 더 크다. ‘언제나 한 명’의 <a href="391-markov-reward-processes.html#table-days">하루 평균</a>은 6, 4.8, 4.2, 3.9로 줄며 3.6에 가까워진다. 3.6과의 차이가 날마다 반이 되므로, 4일째부터는 3.9 이하다. ‘고장일 때만 두 명’의 하루 평균은 2일째부터 4.5다. 그래서 4일째부터 합의 차이는 날마다 커진다.</p>
+
+<p>오늘의 이익만 보는 것이 언제나 나쁘지는 않다. 하루만 쓰고 돌려줄 기계라면 한 명을 부르는 것이 낫다. 여러 날을 쓸 때 모자란 까닭은, 정비사의 수가 오늘의 이익만 아니라 <b>내일 정상일 확률까지 바꾸는데 그것을 비교하지 않았기</b> 때문이다.</p>
+
+<h2 id="same-next">내일의 확률이 바뀌지 않으면</h2>
+
+<p>정말 내일의 확률 때문일까? 확률의 차이만 없애고 다시 비교하자. 두 명을 불러도 내일의 확률은 한 명일 때와 같다고 하자. 정상이었으면 0.9, 고장이었으면 0.4다. 이익은 앞의 표와 같다.</p>
+
+<p>이제 몇 명을 부르든 2일째에 정상일 확률이 같다. 2일째의 확률이 같으므로 3일째의 확률도 같고, 그 뒤로도 그렇다. 어떤 policy를 따르든 날마다 정상일 확률은 똑같고, 달라지는 것은 그날의 이익뿐이다. 그래서 날마다 이익이 큰 한 명을 부르면 하루하루의 평균이 가장 크고, 며칠을 더해도 합의 평균이 가장 크다.</p>
+
+<p>이 설명에는 기계의 수를 쓰지 않았다. <b>어느 state에서든 다음 state의 확률이 action에 따라 달라지지 않고, reward의 평균도 안다고 하자. 그러면 오늘의 reward의 평균이 가장 큰 action으로 정하면 된다.</b> 다음 state의 확률이 지금 state에 따라 다른 것은 괜찮다.</p>
+
+<p>Reward의 평균을 모르면 이렇게 정할 수 없다. 환자마다 증상이 달라서, 증상을 보고 치료를 정하는 의사를 생각하자. 어떤 치료를 주든 다음에 올 환자의 증상의 확률은 바뀌지 않는다. 그러나 의사는 어느 증상에 어느 치료가 좋은지 모른다.</p>
+
+<div class="box definition" id="def-contextual-bandit">
+  <p class="box-label">정의 · contextual bandit</p>
+  <p>State를 보고 action을 정하면 reward를 받고 다음 state로 간다. 다음 state의 확률은 어떤 action으로 정해도 같다. Reward의 분포는 state와 action마다 하나로 정해져 있지만, 정하는 사람은 그 분포를 모른다. 이 일을 되풀이할 때 받는 reward의 합의 평균을 크게 하는 문제를 <b>contextual bandit</b>이라고 한다.</p>
+</div>
+
+<p>State가 하나뿐이면 <a href="1009-multi-armed-bandits.html#def-bandit">multi-armed bandit</a>이다. Contextual bandit에서도 지금까지 가장 좋았던 action만 되풀이하면 <a href="1009-multi-armed-bandits.html#stuck">좋은 action을 놓칠 수 있다</a>. 그래서 state마다 다른 action도 시험해 보아야 한다. 그 방법은 <a href="1326-linear-bandits.html">linear bandit</a> 장에서 다룬다.</p>
+
+<figure id="fig-three-problems">
+  <svg class="plot" viewBox="0 0 340 344" width="422" height="427" role="img" aria-labelledby="fig-three-problems-title">
+  <title id="fig-three-problems-title">세 문제에서 다음 state가 정해지는 방법. multi-armed bandit에는 state가 하나뿐이다. contextual bandit에서는 한 명을 부르든 두 명을 부르든 내일 정상일 확률이 0.4로 같다. 이 장의 문제에서는 한 명이면 0.4, 두 명이면 0.9다.</title>
+  <text x="4" y="15" class="label" text-anchor="start" style="font-size:14.5px">multi-armed bandit</text>
+  <circle cx="34" cy="66" r="23" class="line muted" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="34" y="71" class="label" text-anchor="middle" style="font-size:14px">state</text>
+  <line x1="56" y1="60" x2="114" y2="42" class="line muted" style="stroke-width:1.6;stroke-dasharray:4 5"/>
+  <circle cx="118" cy="42" r="5" class="line muted" style="fill:var(--ink);stroke:none"/>
+  <text x="128" y="47" class="label" text-anchor="start" style="font-size:13px">치료 1</text>
+  <line x1="172" y1="42" x2="189" y2="42" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="196,42 187.5,46.42 187.5,37.58" style="fill:var(--muted)"/>
+  <rect x="202" y="30" width="132" height="24" class="line muted" style="stroke-width:1.2"/>
+  <text x="268" y="47" class="label muted" text-anchor="middle" style="font-size:13px">언제나 같은 state</text>
+  <line x1="56" y1="72" x2="114" y2="90" class="line muted" style="stroke-width:1.6;stroke-dasharray:4 5"/>
+  <circle cx="118" cy="90" r="5" class="line muted" style="fill:var(--ink);stroke:none"/>
+  <text x="128" y="95" class="label" text-anchor="start" style="font-size:13px">치료 2</text>
+  <line x1="172" y1="90" x2="189" y2="90" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="196,90 187.5,94.42 187.5,85.58" style="fill:var(--muted)"/>
+  <rect x="202" y="78" width="132" height="24" class="line muted" style="stroke-width:1.2"/>
+  <text x="268" y="95" class="label muted" text-anchor="middle" style="font-size:13px">언제나 같은 state</text>
+  <text x="4" y="133" class="label" text-anchor="start" style="font-size:14.5px">contextual bandit</text>
+  <circle cx="34" cy="184" r="23" class="line warm" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="34" y="189" class="label warm" text-anchor="middle" style="font-size:14px">고장</text>
+  <line x1="56" y1="178" x2="114" y2="160" class="line muted" style="stroke-width:1.6;stroke-dasharray:4 5"/>
+  <circle cx="118" cy="160" r="5" class="line muted" style="fill:var(--ink);stroke:none"/>
+  <text x="128" y="165" class="label" text-anchor="start" style="font-size:13px">한 명</text>
+  <line x1="172" y1="160" x2="189" y2="160" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="196,160 187.5,164.42 187.5,155.58" style="fill:var(--muted)"/>
+  <rect x="202" y="148" width="52.8" height="24" class="area fill-accent"/>
+  <rect x="254.8" y="148" width="79.2" height="24" class="area fill-warm"/>
+  <text x="228.4" y="165" class="label accent" text-anchor="middle" style="font-size:12.5px">정상 0.4</text>
+  <text x="294.4" y="165" class="label warm" text-anchor="middle" style="font-size:12.5px">고장 0.6</text>
+  <line x1="56" y1="190" x2="114" y2="208" class="line muted" style="stroke-width:1.6;stroke-dasharray:4 5"/>
+  <circle cx="118" cy="208" r="5" class="line muted" style="fill:var(--ink);stroke:none"/>
+  <text x="128" y="213" class="label" text-anchor="start" style="font-size:13px">두 명</text>
+  <line x1="172" y1="208" x2="189" y2="208" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="196,208 187.5,212.42 187.5,203.58" style="fill:var(--muted)"/>
+  <rect x="202" y="196" width="52.8" height="24" class="area fill-accent"/>
+  <rect x="254.8" y="196" width="79.2" height="24" class="area fill-warm"/>
+  <text x="228.4" y="213" class="label accent" text-anchor="middle" style="font-size:12.5px">정상 0.4</text>
+  <text x="294.4" y="213" class="label warm" text-anchor="middle" style="font-size:12.5px">고장 0.6</text>
+  <line x1="4" y1="112" x2="336" y2="112" class="line muted" style="stroke-width:1;stroke-opacity:.35"/>
+  <text x="4" y="251" class="label" text-anchor="start" style="font-size:14.5px">이 장의 문제</text>
+  <circle cx="34" cy="302" r="23" class="line warm" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="34" y="307" class="label warm" text-anchor="middle" style="font-size:14px">고장</text>
+  <line x1="56" y1="296" x2="114" y2="278" class="line muted" style="stroke-width:1.6;stroke-dasharray:4 5"/>
+  <circle cx="118" cy="278" r="5" class="line muted" style="fill:var(--ink);stroke:none"/>
+  <text x="128" y="283" class="label" text-anchor="start" style="font-size:13px">한 명</text>
+  <line x1="172" y1="278" x2="189" y2="278" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="196,278 187.5,282.42 187.5,273.58" style="fill:var(--muted)"/>
+  <rect x="202" y="266" width="52.8" height="24" class="area fill-accent"/>
+  <rect x="254.8" y="266" width="79.2" height="24" class="area fill-warm"/>
+  <text x="228.4" y="283" class="label accent" text-anchor="middle" style="font-size:12.5px">정상 0.4</text>
+  <text x="294.4" y="283" class="label warm" text-anchor="middle" style="font-size:12.5px">고장 0.6</text>
+  <line x1="56" y1="308" x2="114" y2="326" class="line muted" style="stroke-width:1.6;stroke-dasharray:4 5"/>
+  <circle cx="118" cy="326" r="5" class="line muted" style="fill:var(--ink);stroke:none"/>
+  <text x="128" y="331" class="label" text-anchor="start" style="font-size:13px">두 명</text>
+  <line x1="172" y1="326" x2="189" y2="326" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="196,326 187.5,330.42 187.5,321.58" style="fill:var(--muted)"/>
+  <rect x="202" y="314" width="118.8" height="24" class="area fill-accent"/>
+  <rect x="320.8" y="314" width="13.2" height="24" class="area fill-warm"/>
+  <text x="261.4" y="331" class="label accent" text-anchor="middle" style="font-size:12.5px">정상 0.9</text>
+  <text x="327" y="331" class="label" text-anchor="start" style="font-size:13.5px"></text>
+  <line x1="4" y1="230" x2="336" y2="230" class="line muted" style="stroke-width:1;stroke-opacity:.35"/>
+  </svg>
+  <figcaption><b>세 문제에서 다음 state가 어떻게 정해지는지만 비교한 그림이다.</b> 가운데 줄은 두 명을 불러도 내일의 확률이 한 명일 때와 같다고 바꾼 기계다. 위의 두 문제에서는 받는 수의 분포를 모르고, 이 장의 기계에서는 안다는 차이는 그리지 않았다.</figcaption>
+</figure>
+
+<p>이 장의 기계는 셋째 줄이다. 확률과 이익을 모두 알아도, action이 다음 state의 확률을 바꾸므로 오늘의 이익만 보아서는 모자란다.</p>
+
+<h2 id="definition">무엇을 적어야 하나</h2>
+
+<p>오늘의 이익만으로는 모자랐으니, action마다 다음 state의 확률도 적어야 한다. 앞의 표를 그림으로 옮기면 다음과 같다.</p>
+
+<figure id="fig-mdp">
+  <svg class="plot" viewBox="0 0 340 406" width="422" height="504" role="img" aria-labelledby="fig-mdp-title">
+  <title id="fig-mdp-title">정상에서 한 명이면 6만 원을 받고 내일 정상 0.9, 고장 0.1이다. 정상에서 두 명이면 3만 원, 정상 0.95, 고장 0.05다. 고장에서 한 명이면 −6만 원, 정상 0.4, 고장 0.6이다. 고장에서 두 명이면 −9만 원, 정상 0.9, 고장 0.1이다.</title>
+  <text x="38" y="16" class="label muted" text-anchor="middle" style="font-size:13px">오늘</text>
+  <text x="148" y="16" class="label muted" text-anchor="middle" style="font-size:13px">action과 reward</text>
+  <text x="302" y="16" class="label muted" text-anchor="middle" style="font-size:13px">내일</text>
+  <line x1="38" y1="112" x2="148" y2="58" class="line muted" style="stroke-width:1.6;stroke-dasharray:4 5"/>
+  <line x1="155.55" y1="60.65" x2="266.37" y2="99.51" class="line accent" style="stroke-width:4.26"/>
+  <polygon points="276.52,103.07 262.84,105.03 267.06,92.99" style="fill:var(--accent)"/>
+  <line x1="152.03" y1="64.91" x2="284.34" y2="291.73" class="line warm" style="stroke-width:1.54"/>
+  <polygon points="288.4,298.68 279.3,292.94 287.87,287.94" style="fill:var(--warm)"/>
+  <circle cx="148" cy="58" r="6" class="line muted" style="fill:var(--ink);stroke:none"/>
+  <text x="152" y="46" class="label" text-anchor="middle" style="font-size:13.5px">한 명, 6만 원</text>
+  <line x1="38" y1="112" x2="148" y2="164" class="line muted" style="stroke-width:1.6;stroke-dasharray:4 5"/>
+  <line x1="155.58" y1="161.44" x2="266.06" y2="124.13" class="line accent" style="stroke-width:4.43"/>
+  <polygon points="276.42,120.64 266.71,130.74 262.57,118.49" style="fill:var(--accent)"/>
+  <line x1="153.58" y1="169.73" x2="277.66" y2="297.03" class="line warm" style="stroke-width:1.37"/>
+  <polygon points="283.15,302.66 273.13,299.36 280.1,292.55" style="fill:var(--warm)"/>
+  <circle cx="148" cy="164" r="6" class="line muted" style="fill:var(--ink);stroke:none"/>
+  <text x="150" y="186" class="label" text-anchor="end" style="font-size:13.5px">두 명, 3만 원</text>
+  <line x1="38" y1="322" x2="148" y2="270" class="line muted" style="stroke-width:1.6;stroke-dasharray:4 5"/>
+  <line x1="153.58" y1="264.27" x2="276.83" y2="137.82" class="line accent" style="stroke-width:2.56"/>
+  <polygon points="283.15,131.34 279.72,142.73 271.85,135.06" style="fill:var(--accent)"/>
+  <line x1="155.58" y1="272.56" x2="267.19" y2="310.25" class="line warm" style="stroke-width:3.24"/>
+  <polygon points="276.42,313.36 263.9,315.3 267.64,304.23" style="fill:var(--warm)"/>
+  <circle cx="148" cy="270" r="6" class="line muted" style="fill:var(--ink);stroke:none"/>
+  <text x="150" y="258" class="label" text-anchor="end" style="font-size:13.5px">한 명, −6만 원</text>
+  <line x1="38" y1="322" x2="148" y2="376" class="line muted" style="stroke-width:1.6;stroke-dasharray:4 5"/>
+  <line x1="152.03" y1="369.09" x2="282.97" y2="144.62" class="line accent" style="stroke-width:4.26"/>
+  <polygon points="288.4,135.32 287.72,149.12 276.71,142.7" style="fill:var(--accent)"/>
+  <line x1="155.55" y1="373.35" x2="268.93" y2="333.59" class="line warm" style="stroke-width:1.54"/>
+  <polygon points="276.52,330.93 269.16,338.77 265.88,329.41" style="fill:var(--warm)"/>
+  <circle cx="148" cy="376" r="6" class="line muted" style="fill:var(--ink);stroke:none"/>
+  <text x="162" y="398" class="label" text-anchor="middle" style="font-size:13.5px">두 명, −9만 원</text>
+  <rect x="170" y="61.42" width="24" height="17" class="area" style="fill:var(--bg)"/>
+  <text x="182" y="74.42" class="label accent" text-anchor="middle" style="font-size:13px">0.9</text>
+  <rect x="170" y="107.79" width="24" height="17" class="area" style="fill:var(--bg)"/>
+  <text x="182" y="120.79" class="label warm" text-anchor="middle" style="font-size:13px">0.1</text>
+  <rect x="165" y="144.02" width="34" height="17" class="area" style="fill:var(--bg)"/>
+  <text x="182" y="157.02" class="label accent" text-anchor="middle" style="font-size:13px">0.95</text>
+  <rect x="165" y="190.38" width="34" height="17" class="area" style="fill:var(--bg)"/>
+  <text x="182" y="203.38" class="label warm" text-anchor="middle" style="font-size:13px">0.05</text>
+  <rect x="170" y="226.62" width="24" height="17" class="area" style="fill:var(--bg)"/>
+  <text x="182" y="239.62" class="label accent" text-anchor="middle" style="font-size:13px">0.4</text>
+  <rect x="170" y="272.98" width="24" height="17" class="area" style="fill:var(--bg)"/>
+  <text x="182" y="285.98" class="label warm" text-anchor="middle" style="font-size:13px">0.6</text>
+  <rect x="170" y="309.21" width="24" height="17" class="area" style="fill:var(--bg)"/>
+  <text x="182" y="322.21" class="label accent" text-anchor="middle" style="font-size:13px">0.9</text>
+  <rect x="170" y="355.58" width="24" height="17" class="area" style="fill:var(--bg)"/>
+  <text x="182" y="368.58" class="label warm" text-anchor="middle" style="font-size:13px">0.1</text>
+  <circle cx="38" cy="112" r="25" class="line accent" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="38" y="117" class="label accent" text-anchor="middle" style="font-size:14px">정상</text>
+  <circle cx="38" cy="322" r="25" class="line warm" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="38" y="327" class="label warm" text-anchor="middle" style="font-size:14px">고장</text>
+  <circle cx="302" cy="112" r="25" class="line accent" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="302" y="117" class="label accent" text-anchor="middle" style="font-size:14px">정상</text>
+  <circle cx="302" cy="322" r="25" class="line warm" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="302" y="327" class="label warm" text-anchor="middle" style="font-size:14px">고장</text>
+  </svg>
+  <figcaption><b>앞의 표를 옮겨 그린 그림.</b> 점선은 사람이 정하는 것이고, 화살표는 확률로 정해지는 것이다. 화살표 위의 수는 그 action으로 정했을 때 다음 state의 확률이다. 굵을수록 확률이 크다.</figcaption>
+</figure>
+
+<p>그림에 적은 것은 네 가지다.</p>
+
+<ul>
+  <li><b>State.</b> 정상, 고장</li>
+  <li><b>Action.</b> 한 명, 두 명</li>
+  <li><b>다음 state의 확률.</b> 고장에서 두 명을 부르면 내일 정상일 확률은 0.9다. 이것을 ${p(\text{정상}\mid\text{고장},\text{두 명})=0.9}$로 쓰고, ‘고장에서 두 명을 부를 때 정상일 확률’이라고 읽는다. 말로는 오늘을 먼저 말하지만, 식에서는 <a href="046-conditional-probability.html">조건부확률</a>처럼 내일의 state를 먼저 쓴다.</li>
+  <li><b>Reward.</b> 고장에서 두 명을 부르면 받는 이익은 −9다. 이것을 ${r(\text{고장},\text{두 명})=-9}$로 쓴다.</li>
+</ul>
+
+<p>확률은 action마다 따로 있다. 한 명일 때의 확률만 모으면 <a href="391-markov-reward-processes.html#table-machine">Markov reward process</a> 장의 기계에서 쓴 <a href="385-markov-chain.html#def-transition-matrix">transition matrix</a>가 되고, 두 명일 때의 확률을 모으면 다른 행렬이 된다. 행은 오늘, 열은 내일이고, 정상과 고장의 차례로 적었다.</p>
+
+$$\text{한 명: }\begin{pmatrix}0.9&amp;0.1\\0.4&amp;0.6\end{pmatrix}\qquad\text{두 명: }\begin{pmatrix}0.95&amp;0.05\\0.9&amp;0.1\end{pmatrix}$$
+
+<p>적을 것이 하나 더 있다. 기계를 언제까지 쓸지 정하지 않으면 이익의 합은 <a href="391-markov-reward-processes.html#endless">한없이 커질 수 있다</a>. 그래서 <a href="391-markov-reward-processes.html#discounted-sum">Markov reward process</a> 장에서는 나중에 받을 이익에 1보다 작은 수를 거듭 곱해 더했다. 하루마다 곱하는 수인 <b>discount factor</b> $\gamma$(감마)가 다섯째다. 그 장의 기계에서는 ${\gamma=0.8}$이었다. 1을 써도 되는 때는 <a href="#return">뒤에서</a> 본다.</p>
+
+<h3 id="time">시각을 적는 법</h3>
+
+<p>여러 날을 말하려면 시각도 적어야 한다. 시각은 0부터 센다. 시각 $t$의 state를 $S_t$, 그것을 보고 정한 action을 $A_t$로 쓴다. $A_t$의 결과로 받는 reward는 $R_{t+1}$로 쓴다.</p>
+
+<figure id="fig-order">
+  <svg class="plot" viewBox="0 0 340 156" width="422" height="194" role="img" aria-labelledby="fig-order-title">
+  <title id="fig-order-title">시각 0에 고장을 보고 두 명으로 정한다. 시각 1에 이익 −9와 정상이라는 state를 함께 알고 한 명으로 정한다. 시각 2에 이익 6과 정상이라는 state를 함께 안다.</title>
+  <rect x="104" y="36" width="84" height="52" rx="26" class="band"/>
+  <rect x="252" y="36" width="84" height="52" rx="26" class="band"/>
+  <line x1="39" y1="62" x2="42.5" y2="62" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="47,62 41,65.12 41,58.88" style="fill:var(--muted)"/>
+  <line x1="81" y1="62" x2="103.5" y2="62" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="109,62 102,65.64 102,58.36" style="fill:var(--muted)"/>
+  <line x1="187" y1="62" x2="189.5" y2="62" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="195,62 188,65.64 188,58.36" style="fill:var(--muted)"/>
+  <line x1="229" y1="62" x2="251.5" y2="62" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="257,62 250,65.64 250,58.36" style="fill:var(--muted)"/>
+  <circle cx="22" cy="62" r="17" class="line warm" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="22" y="67" class="label" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">S</tspan><tspan dy="4" style="font-size:12px">0</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="22" y="112" class="label" text-anchor="middle" style="font-size:13.5px">고장</text>
+  <circle cx="64" cy="62" r="17" class="line curve" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="64" y="67" class="label" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">A</tspan><tspan dy="4" style="font-size:12px">0</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="64" y="112" class="label" text-anchor="middle" style="font-size:13.5px">두 명</text>
+  <circle cx="126" cy="62" r="17" class="line muted" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="126" y="67" class="label" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">R</tspan><tspan dy="4" style="font-size:12px">1</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="126" y="112" class="label" text-anchor="middle" style="font-size:13.5px">−9</text>
+  <circle cx="166" cy="62" r="17" class="line accent" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="166" y="67" class="label" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">S</tspan><tspan dy="4" style="font-size:12px">1</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="166" y="112" class="label" text-anchor="middle" style="font-size:13.5px">정상</text>
+  <circle cx="212" cy="62" r="17" class="line curve" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="212" y="67" class="label" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">A</tspan><tspan dy="4" style="font-size:12px">1</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="212" y="112" class="label" text-anchor="middle" style="font-size:13.5px">한 명</text>
+  <circle cx="274" cy="62" r="17" class="line muted" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="274" y="67" class="label" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">R</tspan><tspan dy="4" style="font-size:12px">2</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="274" y="112" class="label" text-anchor="middle" style="font-size:13.5px">6</text>
+  <circle cx="314" cy="62" r="17" class="line accent" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="314" y="67" class="label" text-anchor="middle" style="font-size:16px"><tspan style="font-style:italic">S</tspan><tspan dy="4" style="font-size:12px">2</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="314" y="112" class="label" text-anchor="middle" style="font-size:13.5px">정상</text>
+  <text x="43" y="22" class="label muted" text-anchor="middle" style="font-size:13px">시각 0</text>
+  <text x="168" y="22" class="label muted" text-anchor="middle" style="font-size:13px">시각 1</text>
+  <text x="294" y="22" class="label muted" text-anchor="middle" style="font-size:13px">시각 2</text>
+  <line x1="22" y1="128" x2="143" y2="128" class="line muted" style="stroke-width:1.4"/>
+  <line x1="22" y1="123" x2="22" y2="133" class="line muted" style="stroke-width:1.4"/>
+  <line x1="143" y1="123" x2="143" y2="133" class="line muted" style="stroke-width:1.4"/>
+  <text x="82" y="148" class="label muted" text-anchor="middle" style="font-size:13px">1일째</text>
+  <line x1="149" y1="128" x2="294" y2="128" class="line muted" style="stroke-width:1.4"/>
+  <line x1="149" y1="123" x2="149" y2="133" class="line muted" style="stroke-width:1.4"/>
+  <line x1="294" y1="123" x2="294" y2="133" class="line muted" style="stroke-width:1.4"/>
+  <text x="222" y="148" class="label muted" text-anchor="middle" style="font-size:13px">2일째</text>
+  </svg>
+  <figcaption><b>하루가 끝나야 그날의 이익과 다음 state를 함께 안다.</b> 색을 칠한 두 가지가 함께 정해지므로 아래첨자도 같다. 아래 줄은 기록 하나의 예다. 이익의 단위는 만 원이다.</figcaption>
+</figure>
+
+<p>1일째는 시각 0에서 시각 1까지다. 그래서 1일째의 이익은 $R_1$이다. 아래첨자는 <a href="1003-sequential-decision-problems.html#information">그것이 정해지는 시각</a>을 나타낸다. 오늘 받을 이익은 매번 다를 수도 있어, 하루가 끝나야 다음 state와 함께 안다고 보는 것이다. <a href="1009-multi-armed-bandits.html#greedy">Multi-armed bandit</a> 장에서는 $A_t$의 결과를 $R_t$로 썼다. 책에 따라 두 가지를 모두 쓴다. 이 책은 여기서부터 $R_{t+1}$로 쓴다.</p>
+
+<p>이제 처음 질문에 답할 수 있다. State 하나를 $s$, 다음 state 하나를 $s'$, action 하나를 $a$로 쓴다. $s'$은 ‘에스 프라임’이라고 읽는다. 여기서는 미분한다는 뜻이 아니다.</p>
+
+<div class="box definition" id="def-markov-decision-process">
+  <p class="box-label">정의 · Markov decision process</p>
+  <p>유한 개의 state와 유한 개의 action이 있고, 다음 세 가지까지 정한 것을 <b>Markov decision process</b>라고 한다.</p>
+  <ul>
+    <li>$p(s'\mid s,a)=P(S_{t+1}=s'\mid S_t=s,\,A_t=a)$<br>State $s$에서 action $a$로 정했을 때 다음 state가 $s'$일 확률이다.</li>
+    <li>$r(s,a)=E(R_{t+1}\mid S_t=s,\,A_t=a)$<br>State $s$에서 action $a$로 정했을 때 받는 reward의 평균이다.</li>
+    <li>$\gamma$<br>0 이상 1 이하인 discount factor다.</li>
+  </ul>
+  <p>지금의 state와 action을 알면, 지난 기록을 더 알아도 다음 state와 reward의 확률이 바뀌지 않아야 한다. 이 확률은 시각에 따라 달라지지도 않아야 한다.</p>
+</div>
+
+<p>마지막 두 조건 가운데 앞의 것은 Markov chain의 <a href="385-markov-chain.html#def-markov-property">Markov property</a>에 $A_t$와 reward를 더한 것이다. State에 <a href="1003-sequential-decision-problems.html#def-state">앞날을 계산하는 데 필요한 것</a>을 모두 넣었을 때 성립한다. 정의를 읽을 때 두 가지를 더 알아 두자.</p>
+
+<ul>
+  <li>이 기계에서는 이익이 state와 action마다 하나의 수로 정해져 있어 $r(s,a)$가 그 수다. 이익이 매번 다르면 <a href="391-markov-reward-processes.html#on-the-move">그 평균을 쓴다</a>.</li>
+  <li>State마다 할 수 있는 action이 다를 수 있다. 전기가 없는 battery에서는 팔 수 없다.</li>
+</ul>
+
+<p>강화학습에서는 action을 정하는 쪽을 agent, 다음 state와 reward를 정하는 쪽을 environment라고 부른다. 여기서는 기계의 주인이 agent이고 기계가 environment다.</p>
+
+<h2 id="from-information">새 정보는 확률 안으로 들어간다</h2>
+
+<p><a href="1003-sequential-decision-problems.html">Sequential decision problem</a> 장에서는 다음 state를 다르게 적었다. 결정한 뒤에 <a href="1003-sequential-decision-problems.html#information">바깥에서 오는 정보 $W_{t+1}$</a>을 따로 두고, <a href="1003-sequential-decision-problems.html#formula-transition">transition function $S^M$</a>으로 다음 state를 구했다. 이 장의 정의에는 $W_{t+1}$이 없다. 왜 없어도 될까?</p>
+
+<p>그 장의 battery를 다시 보자. 아침의 state는 남은 전기 0과 가격 5를 묶은 $(0,5)$다. 전기 1을 사면 낮에는 남은 전기가 1이고, 낮의 가격은 확률 $\frac12$로 5, 확률 $\frac12$로 15다.</p>
+
+<figure id="fig-merge">
+  <svg class="plot" viewBox="0 0 340 296" width="422" height="367" role="img" aria-labelledby="fig-merge-title">
+  <title id="fig-merge-title">위: 아침의 state (0, 5)에서 1을 산다. 낮의 가격은 확률 2분의 1씩으로 5나 15이고, 5이면 (1, 5), 15이면 (1, 15)가 된다. 아래: 가격을 거치지 않고 (1, 5)와 (1, 15)로 갈 확률 2분의 1을 바로 적는다.</title>
+  <text x="4" y="16" class="label" text-anchor="start" style="font-size:14.5px">새 정보를 적는다</text>
+  <rect x="4" y="67" width="62" height="30" rx="15" class="line muted" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="35" y="87" class="label" text-anchor="middle" style="font-size:14px">(0, 5)</text>
+  <line x1="66" y1="82" x2="94" y2="82" class="line muted" style="stroke-width:1.6;stroke-dasharray:4 5"/>
+  <circle cx="99" cy="82" r="6" class="line muted" style="fill:var(--ink);stroke:none"/>
+  <text x="76" y="116" class="label" text-anchor="middle" style="font-size:13px">1을 산다</text>
+  <text x="112" y="58" class="label" text-anchor="middle" style="font-size:16px">½</text>
+  <text x="126" y="126" class="label" text-anchor="end" style="font-size:16px">½</text>
+  <rect x="274" y="31" width="62" height="30" rx="15" class="line muted" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="305" y="51" class="label" text-anchor="middle" style="font-size:14px">(1, 5)</text>
+  <line x1="106" y1="79" x2="142" y2="46" class="line muted" style="stroke-width:1.6"/>
+  <rect x="146" y="31" width="84" height="30" rx="4" class="line muted" style="stroke-width:1.4"/>
+  <text x="188" y="51" class="label" text-anchor="middle" style="font-size:14px"><tspan style="font-style:italic">W</tspan><tspan dy="4" style="font-size:12px">1</tspan><tspan dy="-4">&#8203;</tspan> = 5</text>
+  <line x1="230" y1="46" x2="265" y2="46" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="272,46 263.5,50.42 263.5,41.58" style="fill:var(--muted)"/>
+  <rect x="274" y="103" width="62" height="30" rx="15" class="line muted" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="305" y="123" class="label" text-anchor="middle" style="font-size:14px">(1, 15)</text>
+  <line x1="106" y1="85" x2="142" y2="118" class="line muted" style="stroke-width:1.6"/>
+  <rect x="146" y="103" width="84" height="30" rx="4" class="line muted" style="stroke-width:1.4"/>
+  <text x="188" y="123" class="label" text-anchor="middle" style="font-size:14px"><tspan style="font-style:italic">W</tspan><tspan dy="4" style="font-size:12px">1</tspan><tspan dy="-4">&#8203;</tspan> = 15</text>
+  <line x1="230" y1="118" x2="265" y2="118" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="272,118 263.5,122.42 263.5,113.58" style="fill:var(--muted)"/>
+  <text x="4" y="172" class="label" text-anchor="start" style="font-size:14.5px">다음 state의 확률을 적는다</text>
+  <rect x="4" y="223" width="62" height="30" rx="15" class="line muted" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="35" y="243" class="label" text-anchor="middle" style="font-size:14px">(0, 5)</text>
+  <line x1="66" y1="238" x2="94" y2="238" class="line muted" style="stroke-width:1.6;stroke-dasharray:4 5"/>
+  <circle cx="99" cy="238" r="6" class="line muted" style="fill:var(--ink);stroke:none"/>
+  <text x="76" y="272" class="label" text-anchor="middle" style="font-size:13px">1을 산다</text>
+  <rect x="274" y="187" width="62" height="30" rx="15" class="line muted" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="305" y="207" class="label" text-anchor="middle" style="font-size:14px">(1, 5)</text>
+  <line x1="106" y1="235" x2="264.6" y2="209.2" class="line muted" style="stroke-width:2.4"/>
+  <polygon points="272,208 263.87,214.06 262.37,204.83" style="fill:var(--muted)"/>
+  <rect x="178" y="210" width="24" height="19" class="area" style="fill:var(--bg)"/>
+  <text x="190" y="225" class="label" text-anchor="middle" style="font-size:16px">½</text>
+  <rect x="274" y="259" width="62" height="30" rx="15" class="line muted" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="305" y="279" class="label" text-anchor="middle" style="font-size:14px">(1, 15)</text>
+  <line x1="106" y1="241" x2="264.6" y2="266.8" class="line muted" style="stroke-width:2.4"/>
+  <polygon points="272,268 262.37,271.17 263.87,261.94" style="fill:var(--muted)"/>
+  <rect x="178" y="246" width="24" height="19" class="area" style="fill:var(--bg)"/>
+  <text x="190" y="261" class="label" text-anchor="middle" style="font-size:16px">½</text>
+  <line x1="4" y1="150" x2="336" y2="150" class="line muted" style="stroke-width:1;stroke-opacity:.35"/>
+  </svg>
+  <figcaption><b>같은 아침을 두 가지로 적는다.</b> 괄호 안은 남은 전기와 가격이다. 위에서는 새로 알게 될 낮의 가격을 따로 적고, 아래에서는 그 가격의 확률을 다음 state의 확률로 적는다.</figcaption>
+</figure>
+
+<p>낮의 가격이 15일 확률이 그대로 다음 state가 $(1,15)$일 확률이다. 그래서 ${p\big((1,15)\mid(0,5),1\big)=\frac12}$이다. 다른 문제에서도 똑같다. 다음 state가 $s'$이 되게 하는 새 정보 $w$를 모두 찾아 확률을 더한다.</p>
+
+$$\begin{aligned}&amp;p(s'\mid s,a)\\&amp;=\sum_{\substack{w:\\S^M(s,a,w)=s'}}P(W_{t+1}=w\mid S_t=s,\,A_t=a)\end{aligned}$$
+
+<p>이렇게 바꾸려면 조건이 있다. $S_t$와 $A_t$를 알면 $W_{t+1}$의 분포가 정해지고, 지난 기록을 더 알아도 그 분포가 바뀌지 않아야 한다. 시각에 따라 달라지지도 않아야 한다.</p>
+
+<p>어느 쪽이 편한지는 문제에 따라 다르다.</p>
+
+<ul>
+  <li><b>확률로 적는 것이 편할 때.</b> 기계가 왜 고장 나는지 하나하나 적을 수 없어도 된다. 날마다의 기록에서 고장 난 비율을 세어 확률을 정할 수 있다.</li>
+  <li><b>새 정보로 적는 것이 편할 때.</b> 남은 전기와 가격이 100가지씩이면 state는 10,000개다. Action이 셋이면, 0인 확률까지 표를 모두 채울 때 적을 확률은 ${10{,}000\cdot3\cdot10{,}000=3\cdot10^8}$개다. Transition function으로는 남은 전기에 산 전기를 더하는 식 하나와 다음 가격을 적는 식 하나를 쓴다. 다음 가격의 확률은 따로 적는다. 이 확률이 지금 가격에만 달려 있으면 ${100\cdot100=10^4}$개면 된다.</li>
+</ul>
+
+<h2 id="policy">무엇을 정하나</h2>
+
+<p>Markov decision process에는 다음 state의 확률은 있지만, 몇 명을 부를지는 적혀 있지 않다. 그것을 정하는 규칙이 policy다. 이 장의 policy는 지금 state만 보고 정하며, 시각에 따라 바뀌지 않는다. State와 action이 둘씩이면 state마다 action을 하나로 정하는 방법은 네 가지다. ‘언제나 한 명’과 ‘고장일 때만 두 명’은 그 가운데 둘이다.</p>
+
+<p>$\varepsilon$-greedy처럼 <a href="1009-multi-armed-bandits.html#def-epsilon-greedy">action을 확률로 정할 수도 있다</a>. 고장인 날 동전을 던져 앞면이면 한 명, 뒷면이면 두 명을 부른다고 하자. 동전과 기계는 서로 독립이다.</p>
+
+<div class="table-wrap" id="table-half">
+<table>
+  <caption>고장인 날의 이익과 다음 날</caption>
+  <thead><tr><td></td><th scope="col">한 명</th><th scope="col">두 명</th><th scope="col">확률 $\frac12$씩</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">이익의 평균</th><td>−6</td><td>−9</td><td>−7.5</td></tr>
+    <tr><th scope="row">내일 정상일 확률</th><td>0.4</td><td>0.9</td><td>0.65</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>셋째 열은 앞의 두 열에 $\frac12$씩 곱해 더한 값이다. 이렇게 확률로 정하는 것까지 policy에 넣는다.</p>
+
+<div class="box definition" id="def-stochastic-policy">
+  <p class="box-label">정의 · state만 보는 policy</p>
+  <p>State $s$에서 action $a$로 정할 확률을 $\pi(a\mid s)$로 쓴다. 이 확률을 state와 action마다 정한 것이 policy $\pi$(파이)다. State마다 모든 action의 확률을 더하면 1이다.</p>
+  <p>State마다 한 action의 확률이 1이면 <b>deterministic</b> policy라 하고, 그 action을 $\pi(s)$로 쓴다. 확률로 정하는 policy는 <b>stochastic</b> policy라고 한다.</p>
+</div>
+
+<p>‘고장일 때만 두 명’은 ${\pi(\text{정상})=\text{한 명}}$, ${\pi(\text{고장})=\text{두 명}}$인 policy다. 동전을 던지는 policy에서는 ${\pi(\text{한 명}\mid\text{고장})=\frac12}$이다.</p>
+
+<p>$p(s'\mid s,a)$와 $\pi(a\mid s)$를 구별하자. $p$는 기계가 어떻게 움직이는지를 적은 것이라 바꿀 수 없다. $\pi$는 우리가 정한다. <a href="#fig-mdp">기계의 그림</a>에서 $p$는 화살표, $\pi$는 점선이다. <a href="386-stationary-distribution.html#def-stationary-distribution">Stationary distribution</a> 장에서는 $\pi$로 분포를 나타냈지만, 여기서부터 $\pi$는 policy다.</p>
+
+<h2 id="return">무엇을 비교하나</h2>
+
+<p>처음에는 이틀이나 사흘의 이익을 더해 비교했다. 그런데 문제마다 언제까지 더하는지가 다르다.</p>
+
+<ul>
+  <li><b>끝나는 시각이 정해져 있다.</b> 기계를 사흘만 쓴다. 끝나는 시각을 $T$로 쓰면 ${T=3}$이다. 마지막으로 $A_2$를 정하고 $R_3$까지 받는다.</li>
+  <li><b>끝나는 시각이 우연이다.</b> 기계를 빌린 <a href="391-markov-reward-processes.html#fig-contract">계약이 날마다 끝날 수 있다</a>. 끝난 뒤를 ‘종료’라는 state로 두면, 종료에서는 그대로 머물고 reward는 0이다. 이때 $T$는 종료에 들어가는 시각이고, 기록마다 다르다.</li>
+  <li><b>끝나지 않는다.</b> 기계를 계속 쓴다. 나중에 받는 reward에 $\gamma$를 거듭 곱해 더한다.</li>
+</ul>
+
+<p>끝나는 문제에서 시작해서 끝날 때까지의 한 번을 <b>episode</b>라고 한다. 끝난 뒤의 reward를 모두 0으로 보면 세 문제의 합을 한 식으로 적을 수 있다.</p>
+
+<figure id="fig-episode">
+  <svg class="plot" viewBox="0 0 340 282" width="422" height="350" role="img" aria-labelledby="fig-episode-title">
+  <title id="fig-episode-title">세 기록의 이익. 사흘만 쓰면 −9, 6, 6까지만 더하고 그 뒤는 더하지 않는다. 날마다 끝날 수 있는 기록에서는 −9, 6을 받은 뒤 종료에 들어가 0을 계속 받는다. 끝나지 않는 기록에서는 −9, 6, 6, −9, 6이 이어진다. 차례로 1, 감마, 감마의 제곱, 세제곱, 네제곱을 곱한다.</title>
+  <text x="4" y="18" class="label" text-anchor="start" style="font-size:14.5px">사흘만 쓴다</text>
+  <rect x="4" y="28" width="50" height="30" rx="4" class="area fill-warm"/>
+  <text x="29" y="48" class="label" text-anchor="middle" style="font-size:14.5px">−9</text>
+  <rect x="62" y="28" width="50" height="30" rx="4" class="area fill-accent"/>
+  <text x="87" y="48" class="label" text-anchor="middle" style="font-size:14.5px">6</text>
+  <rect x="120" y="28" width="50" height="30" rx="4" class="area fill-accent"/>
+  <text x="145" y="48" class="label" text-anchor="middle" style="font-size:14.5px">6</text>
+  <line x1="174" y1="24" x2="174" y2="62" class="line curve" style="stroke-width:2.4"/>
+  <text x="184" y="48" class="label muted" text-anchor="start" style="font-size:13px">이 뒤는 더하지 않는다</text>
+  <text x="4" y="92" class="label" text-anchor="start" style="font-size:14.5px">날마다 끝날 수 있다</text>
+  <rect x="4" y="102" width="50" height="30" rx="4" class="area fill-warm"/>
+  <text x="29" y="122" class="label" text-anchor="middle" style="font-size:14.5px">−9</text>
+  <rect x="62" y="102" width="50" height="30" rx="4" class="area fill-accent"/>
+  <text x="87" y="122" class="label" text-anchor="middle" style="font-size:14.5px">6</text>
+  <rect x="120" y="102" width="50" height="30" rx="4" class="line muted" style="stroke-width:1.2;stroke-dasharray:4 3"/>
+  <text x="145" y="122" class="label muted" text-anchor="middle" style="font-size:14.5px">0</text>
+  <rect x="178" y="102" width="50" height="30" rx="4" class="line muted" style="stroke-width:1.2;stroke-dasharray:4 3"/>
+  <text x="203" y="122" class="label muted" text-anchor="middle" style="font-size:14.5px">0</text>
+  <rect x="236" y="102" width="50" height="30" rx="4" class="line muted" style="stroke-width:1.2;stroke-dasharray:4 3"/>
+  <text x="261" y="122" class="label muted" text-anchor="middle" style="font-size:14.5px">0</text>
+  <line x1="116" y1="98" x2="116" y2="136" class="line curve" style="stroke-width:2.4"/>
+  <text x="292" y="122" class="label" text-anchor="start" style="font-size:16px">⋯</text>
+  <text x="203" y="150" class="label muted" text-anchor="middle" style="font-size:13px">종료에 머문다</text>
+  <text x="4" y="182" class="label" text-anchor="start" style="font-size:14.5px">끝나지 않는다</text>
+  <rect x="4" y="192" width="50" height="30" rx="4" class="area fill-warm"/>
+  <text x="29" y="212" class="label" text-anchor="middle" style="font-size:14.5px">−9</text>
+  <rect x="62" y="192" width="50" height="30" rx="4" class="area fill-accent"/>
+  <text x="87" y="212" class="label" text-anchor="middle" style="font-size:14.5px">6</text>
+  <rect x="120" y="192" width="50" height="30" rx="4" class="area fill-accent"/>
+  <text x="145" y="212" class="label" text-anchor="middle" style="font-size:14.5px">6</text>
+  <rect x="178" y="192" width="50" height="30" rx="4" class="area fill-warm"/>
+  <text x="203" y="212" class="label" text-anchor="middle" style="font-size:14.5px">−9</text>
+  <rect x="236" y="192" width="50" height="30" rx="4" class="area fill-accent"/>
+  <text x="261" y="212" class="label" text-anchor="middle" style="font-size:14.5px">6</text>
+  <text x="292" y="212" class="label" text-anchor="start" style="font-size:16px">⋯</text>
+  <text x="4" y="250" class="label muted" text-anchor="start" style="font-size:13px">곱하는 수</text>
+  <text x="29" y="272" class="label" text-anchor="middle" style="font-size:15px">1</text>
+  <text x="87" y="272" class="label" text-anchor="middle" style="font-size:15px"><tspan style="font-style:italic">γ</tspan></text>
+  <text x="145" y="272" class="label" text-anchor="middle" style="font-size:15px"><tspan style="font-style:italic">γ</tspan><tspan dy="-6" style="font-size:11px">2</tspan></text>
+  <text x="203" y="272" class="label" text-anchor="middle" style="font-size:15px"><tspan style="font-style:italic">γ</tspan><tspan dy="-6" style="font-size:11px">3</tspan></text>
+  <text x="261" y="272" class="label" text-anchor="middle" style="font-size:15px"><tspan style="font-style:italic">γ</tspan><tspan dy="-6" style="font-size:11px">4</tspan></text>
+  <text x="292" y="272" class="label" text-anchor="start" style="font-size:16px">⋯</text>
+  </svg>
+  <figcaption><b>세 기록의 reward를 같은 식으로 더한다.</b> 칸 안의 수는 하루하루 받은 이익(만 원)이고, 맨 아래 줄은 더하기 전에 곱하는 수다. 사흘만 쓰면 3일째 뒤에는 더할 날이 없다. 종료에 들어간 뒤의 0은 더해도 합이 그대로다.</figcaption>
+</figure>
+
+<div class="box definition" id="def-return">
+  <p class="box-label">정의 · return</p>
+  <p>시각 $t$ 뒤에 받는 reward를 다음과 같이 더한 값을 <b>return</b>이라 하고 $G_t$로 쓴다. 끝나는 문제에서는 끝난 뒤의 reward를 0으로 한다.</p>
+  $$G_t=R_{t+1}+\gamma R_{t+2}+\gamma^2R_{t+3}+\cdots$$
+  <p>끝나지 않는 문제에서는 ${0\le\gamma\lt1}$로 정한다.</p>
+</div>
+
+<p>${\gamma=0}$이면 ${G_t=R_{t+1}}$이므로 오늘의 reward만 남는다. Reward의 절댓값이 정해진 수를 넘지 않는다고 하자. ${0\le\gamma\lt1}$이면 끝나지 않는 문제에서도 이 급수는 <a href="391-markov-reward-processes.html#def-markov-reward-process">어느 기록에서나 수렴한다</a>. 이때 $\gamma$는, <a href="391-markov-reward-processes.html#same-mean">걸음마다 확률 $1-\gamma$로 끝난다</a>고 볼 때 다음 걸음으로 이어질 확률과 같다.</p>
+
+<p>할인하지 않는 ${\gamma=1}$은 다음 두 문제에서 쓸 수 있다.</p>
+
+<ul>
+  <li>끝나는 시각 $T$가 정해져 있다. 더하는 수가 $T$개를 넘지 않는다.</li>
+  <li>끝나는 시각은 우연이지만, 비교하는 policy마다 어느 state에서 시작해도 종료에 갈 수 있다.</li>
+</ul>
+
+<details id="why-finite"><summary>둘째 문제에서 return의 평균이 유한한 까닭</summary>
+  <p>State와 action이 유한 개이고, 종료에서는 그대로 머물며 reward가 0이라고 하자. Policy는 지금 state만 보고, 시각에 따라 바뀌지 않는다.</p>
+  <p>그러면 다음 state의 확률은 지금 state만으로 정해진다. State를 차례로 적은 것은 종료가 absorbing state인 Markov chain이다. 어느 state에서나 종료에 갈 수 있으므로 <a href="390-absorbing-markov-chains.html#finite">끝날 때까지 걸리는 걸음 수의 평균은 유한하다</a>.</p>
+  <p>Reward의 절댓값이 $c$를 넘지 않으면, 끝날 때까지 받는 합의 절댓값은 걸음 수의 $c$배를 넘지 않는다. 그래서 return의 평균도 유한하다. 이 조건은 충분한 조건이다. 이 조건이 없어도 평균이 유한한 문제가 있다.</p>
+</details>
+
+<h3 id="compare">Return의 평균을 비교한다</h3>
+
+<p>Return은 확률변수다. 같은 policy를 따라도 기계가 언제 고장 나는지에 따라 값이 다르다. 그래서 비교하는 것은 return의 평균이다.</p>
+
+<div class="box theorem" id="formula-compare">
+  <p class="box-label">공식 · policy를 비교하는 수</p>
+  <p>처음 state를 $s$로 정하고, policy $\pi$를 따를 때 다음 수를 비교한다. 이 평균이 유한해야 한다.</p>
+  <ul>
+    <li>$E_\pi(G_0\mid S_0=s)$<br>$s$에서 시작해 받는 return의 평균이다. 아래첨자 $\pi$는 action을 $\pi$에 따라 정한다는 뜻이다.</li>
+  </ul>
+</div>
+
+<p>처음에 비교한 것을 이 말로 다시 쓰자. 사흘을 쓰고 할인하지 않으면 ${T=3}$이고 ${\gamma=1}$이다. ${S_0=\text{고장}}$일 때 return의 평균은 ‘언제나 한 명’이 −6, ‘고장일 때만 두 명’이 0이다.</p>
+
+<p><b>처음 state를 정하고 비교해야 한다.</b> 이틀을 쓸 때는 처음 state에 따라 순서가 다르다.</p>
+
+<div class="table-wrap" id="table-start">
+<table>
+  <caption>이틀의 return의 평균(${T=2}$, ${\gamma=1}$)</caption>
+  <thead><tr><th scope="col">처음 state</th><th scope="col">언제나<br>한 명</th><th scope="col">고장일 때만<br>두 명</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">정상</th><td><b>10.8</b></td><td>10.5</td></tr>
+    <tr><th scope="row">고장</th><td>−7.2</td><td><b>−4.5</b></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3 id="letters">앞 장들의 글자와 맞추어 보면</h3>
+
+<p>앞 장들에서는 비슷한 것을 장마다 다른 글자로 썼다. 이제부터 강화학습의 장에서는 둘째 열의 글자를 쓴다. ‘–’는 그 장에 없던 것이다.</p>
+
+<div class="table-wrap" id="table-letters">
+<table class="explain">
+  <thead><tr><th scope="col">뜻</th><th scope="col">이제부터</th><th scope="col">sequential decision problem</th><th scope="col">multi-armed bandit</th><th scope="col">Markov reward process</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">지금의 state</th><td>$S_t$</td><td>$S_t$</td><td>–</td><td>$X_n$</td></tr>
+    <tr><th scope="row">정하는 것</th><td>$A_t$</td><td>$x_t$</td><td>$A_t$</td><td>–</td></tr>
+    <tr><th scope="row">받는 수</th><td>$R_{t+1}$, 평균은 $r(s,a)$</td><td>$C(S_t,x_t)$</td><td>$R_t$</td><td>$r(X_n)$</td></tr>
+    <tr><th scope="row">다음 state가 정해지는 방법</th><td>$p(s'\mid s,a)$</td><td>$W_{t+1}$과 $S^M$</td><td>–</td><td>$p_{ij}$</td></tr>
+    <tr><th scope="row">정하는 규칙</th><td>$\pi(a\mid s)$</td><td>$X^\pi_t(S_t)$</td><td>–</td><td>–</td></tr>
+    <tr><th scope="row">$T$</th><td>끝나는 시각</td><td>마지막으로 결정하는 시각</td><td>환자의 수</td><td>–</td></tr>
+  </tbody>
+</table>
+</div>
+
+<ul>
+  <li>$C(S_t,x_t)$는 결정할 때 이미 정해지는 수라 $r(s,a)$에 대응한다. $R_{t+1}$은 받는 수가 매번 다를 때도 쓸 수 있다.</li>
+  <li>Battery의 policy $X^\pi_t$는 시각에 따라서도 달랐다. 이 장의 $\pi(a\mid s)$는 시각에 따라 바뀌지 않는다.</li>
+  <li>Battery의 $R_t$는 남은 전기였다. 여기서 $R$은 언제나 reward다.</li>
+  <li>아침, 낮, 저녁에 정하는 battery의 문제는 ${T=2}$였다. 이제부터는 저녁의 결정 $A_2$가 끝난 시각까지 세어 ${T=3}$이다.</li>
+</ul>
+
+<h2 id="answer">처음 질문에 답한다</h2>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">질문의 답</p>
+  <p>State, action, 다음 state의 확률 $p(s'\mid s,a)$, reward의 평균 $r(s,a)$, discount factor $\gamma$를 적는다. 다음 state와 reward의 확률은 지난 기록이나 시각과 관계없이 지금의 state와 action만으로 정해져야 한다. 이것이 Markov decision process다.</p>
+  <p>정하는 것은 state마다 action의 확률을 적은 policy다. 비교하는 것은 처음 state를 정했을 때 return의 평균이다.</p>
+</div>
+
+<p>처음의 기계로 돌아가자. 할인하지 않는다면, 고장 난 날에 몇 명을 부를지는 며칠을 쓰느냐에 따라 다르다. 하루만 쓰면 한 명이 낫다. 고장에서 시작해 이틀이나 사흘을 쓰면, 비교한 두 policy 가운데 ‘고장일 때만 두 명’의 return의 평균이 더 크다.</p>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="uses-box">
+  <p class="box-label">장기도 같은 다섯 가지로 적는다</p>
+  <ul>
+    <li><b>장기.</b> 내가 둘 차례의 판이 state이고, 지금 둘 수가 action이다. 내가 두고 상대가 답한 뒤의 판이 다음 state다. 상대가 지금의 판만 보고 정해진 확률로 둔다고 하면, 다음 판의 확률은 지금의 판과 내 수만으로 정해진다. 이기면 1, 지면 −1, 그 밖에는 0을 reward로 하고, 승부가 나면 종료로 간다. 다만 판의 수가 너무 많아서 확률을 모두 표로 적을 수는 없다.</li>
+  </ul>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>고장에서 시작해 사흘만 기계를 쓴다고 하자. ‘고장일 때만 두 명’을 따르면 합의 평균은 0이었다. 그런데 마지막 날에는 내일이 없으므로, 고장이어도 한 명을 부르는 것이 낫다. 처음 이틀만 ‘고장일 때만 두 명’을 따르고 3일째에는 언제나 한 명을 부르면 합의 평균이 0보다 커진다. 같은 state에서도 며칠째인지에 따라 다르게 정하는 편이 나은 것이다. 이런 policy는 이 장의 $\pi(a\mid s)$ 하나로 적을 수 없다. <b>날마다 어떻게 정해야 합의 평균이 가장 클까?</b> <a href="1013-stochastic-dynamic-programming.html">Stochastic dynamic programming</a> 장에서 다룬다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li>Action이 다음 state의 확률을 바꾸면, <a href="#attempt-myopic">오늘의 이익만 비교해서는</a> 여러 날의 합의 평균이 작을 수 있다.</li>
+    <li>다음 state의 확률이 action에 따라 달라지지 않고 reward의 평균을 알면 <a href="#same-next">오늘의 reward만 비교해도 된다</a>. 같은 조건에서 reward의 분포를 모르는 문제가 <a href="#def-contextual-bandit">contextual bandit</a>이다.</li>
+    <li><a href="#def-markov-decision-process">Markov decision process</a>는 state, action, $p(s'\mid s,a)$, $r(s,a)$, $\gamma$로 적는다. 지금의 state와 action을 알면 지난 기록은 다음 state와 reward의 확률을 바꾸지 않고, 이 확률은 시각에 따라 달라지지 않는다.</li>
+    <li>$p$는 바꿀 수 없고, <a href="#def-stochastic-policy">policy $\pi$</a>는 우리가 정한다.</li>
+    <li><a href="#def-return">Return</a>은 앞으로 받을 reward를 할인해 더한 확률변수다. Policy는 <a href="#formula-compare">처음 state를 정하고 return의 평균으로</a> 비교한다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-cost">
+  <p class="box-label">질문 1</p>
+  <p>고장 난 날 두 명을 부르면 이익이 −9가 아니라 −12라고 하자. 다른 수는 그대로다. 고장에서 시작하면 며칠을 더할 때 처음으로 ‘고장일 때만 두 명’의 합의 평균이 ‘언제나 한 명’보다 커지는가?</p>
+  <details><summary>답 보기</summary>
+    <p>사흘이다. ‘고장일 때만 두 명’의 1일째 이익은 −12다. 2일째부터는 정상일 확률이 0.9이므로 하루의 평균이 ${0.9\cdot6+0.1\cdot(-12)=4.2}$다. ‘언제나 한 명’의 수는 바뀌지 않는다.</p>
+    <div class="table-wrap" id="table-check-cost">
+    <table>
+      <caption>1일째부터 더한 합의 평균</caption>
+      <thead><tr><td></td><th scope="col">하루</th><th scope="col">이틀</th><th scope="col">사흘</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">언제나 한 명</th><td>−6</td><td>−7.2</td><td>−6</td></tr>
+        <tr><th scope="row">고장일 때만 두 명</th><td>−12</td><td>−7.8</td><td>−3.6</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </details>
+</div>
+
+<div class="box try" id="check-bandit">
+  <p class="box-label">질문 2</p>
+  <p>두 웹사이트가 어떤 광고를 누를 확률이 높은지 모르는 채, 보일 광고를 하나씩 정한다. 광고를 누르면 1, 누르지 않으면 0을 받는다. 누를 확률은 state와 광고마다 하나로 정해져 있다. Contextual bandit으로 적을 수 있는 것은 어느 쪽인가?</p>
+  <ol>
+    <li>손님이 한 명씩 온다. 손님의 나이를 보고 광고를 정한다. 어떤 광고를 보이든 다음에 올 손님의 나이의 분포는 같다.</li>
+    <li>같은 손님이 날마다 온다. 지금까지 광고를 며칠 보았는지와 그 손님이 아직 오는지를 보고 광고를 정한다. 싫은 광고를 보면 그 손님은 다음 날부터 오지 않을 수 있다.</li>
+  </ol>
+  <details><summary>답 보기</summary>
+    <p>첫째만 그렇다. 첫째에서는 나이가 state이고, 다음 state의 확률이 어떤 광고를 보이든 같다.</p>
+    <p>둘째에서는 오늘의 광고가 내일 손님이 올 확률을 바꾼다. 오늘 누를 확률이 가장 높은 광고만 보이면, 손님이 오지 않게 되어 앞으로 받을 것이 줄 수 있다. 다음 state의 확률을 action마다 적어야 한다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-replace">
+  <p class="box-label">질문 3</p>
+  <p>고장인 날에는 기계를 새것으로 바꿀 수도 있다고 하자. 바꾸면 그날의 이익은 −20이고, 다음 날은 반드시 정상이다. 정상인 날에는 바꿀 수 없다. 이 action을 ‘교체’라고 할 때, 이 장의 Markov decision process에 더 적어야 하는 확률과 reward는 무엇인가? 정상이면 한 명을 부르고 고장이면 교체하는 policy는 $\pi$로 어떻게 쓰는가?</p>
+  <details><summary>답 보기</summary>
+    <p>고장에서 교체할 때의 확률과 reward를 더 적는다.</p>
+    <ul>
+      <li>${p(\text{정상}\mid\text{고장},\text{교체})=1}$</li>
+      <li>${p(\text{고장}\mid\text{고장},\text{교체})=0}$</li>
+      <li>${r(\text{고장},\text{교체})=-20}$</li>
+    </ul>
+    <p>Policy는 ${\pi(\text{정상})=\text{한 명}}$, ${\pi(\text{고장})=\text{교체}}$로 쓴다. 앞의 세 수는 문제에서 주어진 것이고, policy는 우리가 정한 것이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-return">
+  <p class="box-label">질문 4</p>
+  <p>기계를 나흘 썼더니 이익이 차례로 −9, 6, 6, −9였다. ${\gamma=0.8}$일 때 $G_0$을 구해 보자. 이 수가 음수이므로 이때 따른 policy가 나쁘다고 말할 수 있는가?</p>
+  <details><summary>답 보기</summary>
+    $$\begin{aligned}G_0&amp;=-9+0.8\cdot6+0.8^2\cdot6\\&amp;\quad+0.8^3\cdot(-9)\\&amp;=-9+4.8+3.84-4.608\\&amp;=-4.968\end{aligned}$$
+    <p>말할 수 없다. 이 수는 기록 하나의 return이다. 같은 policy를 따라도 4일째에 정상이었다면 마지막 항이 ${0.8^3\cdot6=3.072}$이므로, $G_0$은 2.712로 양수다. 비교할 것은 처음 state를 정했을 때 return의 평균이다.</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  /* 차례로 '언제나 한 명'과 '고장일 때만 두 명'. next는 오늘 정상, 고장일 때 내일 정상일 확률이다 */
+  var POLICY = [{ next: [0.9, 0.4], reward: [6, -6] }, { next: [0.9, 0.9], reward: [6, -9] }];
+  var LAST = 10, start = 1, days = 1;
+  var input = document.getElementById('days-n');
+  var buttons = document.querySelectorAll('#days-start button');
+
+  function sums(policy) {
+    var good = start === 0 ? 1 : 0, total = 0, out = [];
+    for (var n = 1; n <= LAST; n++) {
+      total += good * policy.reward[0] + (1 - good) * policy.reward[1];
+      out.push(total);
+      good = good * policy.next[0] + (1 - good) * policy.next[1];
+    }
+    return out;
+  }
+
+  function show(x) {
+    var s = Math.abs(x).toFixed(1);
+    return (x < 0 && s !== '0.0' ? '−' : '') + s;
+  }
+
+  var plot = Plot.create(document.getElementById('days-plot'), {
+    x: [0, 10.6], y: [-14, 50], aspect: 0.7, maxWidth: 480, pad: { l: 40, r: 10, t: 28, b: 34 },
+    xTicks: [], yTicks: [-10, 0, 10, 20, 30, 40, 50], yFormat: function (y) { return y < 0 ? '−' + (-y) : String(y); },
+    label: '1일째부터 정한 날수까지 받는 이익의 합의 평균. 네모난 점은 언제나 한 명, 둥근 점은 고장일 때만 두 명이다.'
+  }, function (fig) {
+    for (var n = 1; n <= LAST; n++) fig.text([n, -14], n + (n === 1 ? '일' : ''), { dy: 20, anchor: 'middle', cls: 'muted' });
+    fig.text([0, 50], '합의 평균(만 원)', { dx: -34, dy: -12, cls: 'muted' });
+    POLICY.forEach(function (policy, i) {
+      var s = sums(policy), cls = i ? 'accent' : 'warm';
+      for (var n = 1; n < days; n++) fig.line([n, s[n - 1]], [n + 1, s[n]], { cls: cls });
+      for (n = 1; n <= days; n++) {
+        var dot = fig.point([n, s[n - 1]], { cls: cls, r: i ? 4.5 : 3 });
+        if (!i) {
+          /* 색을 구별하지 못해도 두 policy를 알아보게 네모로 바꾼다 */
+          var box = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          box.setAttribute('x', dot.getAttribute('cx') - 5); box.setAttribute('y', dot.getAttribute('cy') - 5);
+          box.setAttribute('width', 10); box.setAttribute('height', 10); box.setAttribute('class', 'dot warm');
+          dot.parentNode.replaceChild(box, dot);
+        }
+      }
+    });
+    fig.line([0.4, 45], [1.2, 45], { cls: 'warm' });
+    fig.text([1.4, 45], '■ 언제나 한 명', { dy: 5, cls: 'warm' });
+    fig.line([0.4, 35], [1.2, 35], { cls: 'accent' });
+    fig.text([1.4, 35], '● 고장일 때만 두 명', { dy: 5, cls: 'accent' });
+  });
+
+  function update() {
+    document.getElementById('days-one').textContent = show(sums(POLICY[0])[days - 1]);
+    document.getElementById('days-two').textContent = show(sums(POLICY[1])[days - 1]);
+    document.getElementById('days-value').textContent = days;
+    input.setAttribute('aria-valuetext', days + '일');
+    buttons.forEach(function (b, i) { b.setAttribute('aria-pressed', String(i === start)); });
+    plot.redraw();
+  }
+
+  input.addEventListener('input', function () { days = Number(input.value); update(); });
+  buttons.forEach(function (b, i) { b.addEventListener('click', function () { start = i; update(); }); });
+  /* 새로 고침 뒤 브라우저가 되살린 값과 화면을 맞춘다 */
+  days = Number(input.value);
+  update();
+});
+</script>
+
+<!-- BODY:END -->
+
+</article>
+</main>
+</body>
+</html>

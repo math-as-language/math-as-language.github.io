@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bellman equation: 지금 state의 value를 다음 state의 value로 구하는 식 · 수학이라는 언어</title>
+<meta name="book:kind" content="chapter">
+<meta name="book:status" content="review">
+<meta name="book:part" content="reinforcement-learning">
+<meta name="book:order" content="5360">
+<meta name="book:summary" content="끝나는 날이 없을 때, 정해 둔 policy 하나로 앞으로 받을 return의 평균을 어떻게 구할까?">
+<link rel="stylesheet" href="../assets/css/book.css">
+<style>
+/* 좁은 화면에서도 표가 한눈에 들어오고, 조작 그림의 수가 바뀌어도 조절기가 움직이지 않게 한다 */
+#table-actions th, #table-actions td { padding-inline: 8px; text-align: center; }
+#table-days th, #table-days td { padding-inline: 8px; text-align: center; }
+#table-days caption { caption-side: top; margin: 0 0 .6em; }
+#table-methods th, #table-methods td { padding-inline: 8px; }
+#iterate-readout { display: grid; grid-template-columns: repeat(2, 1fr); max-width: 480px; margin-inline: auto; text-align: center; }
+</style>
+<script src="../assets/js/book.js"></script>
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="끝나는 날이 없을 때, 정해 둔 policy 하나로 앞으로 받을 return의 평균을 어떻게 구할까?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/1016-bellman-equation.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="수학이라는 언어">
+<meta property="og:title" content="Bellman equation: 지금 state의 value를 다음 state의 value로 구하는 식">
+<meta property="og:description" content="끝나는 날이 없을 때, 정해 둔 policy 하나로 앞으로 받을 return의 평균을 어떻게 구할까?">
+<meta property="og:url" content="https://math-as-language.github.io/chapters/1016-bellman-equation.html">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="수학이라는 언어: 중학교에서 대학원까지, 책 읽듯이 천천히 탐험하는 수학">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<meta name="search-data" content="data/search.json">
+</head>
+<body>
+<main class="page">
+<article class="chapter">
+
+<header class="chapter-head">
+  <h1>Bellman equation: 지금 state의 value를 다음 state의 value로 구하는 식</h1>
+  <p class="lead">끝나는 날이 없을 때, 정해 둔 policy 하나로 앞으로 받을 return의 평균을 어떻게 구할까?</p>
+</header>
+
+<!-- BODY:START -->
+
+<h2 id="problem">기계를 돌려주지 않고 계속 쓴다면</h2>
+
+<p><a href="1013-stochastic-dynamic-programming.html#problem">Stochastic dynamic programming</a> 장에서는 기계를 사흘만 쓰고 돌려주었다. 이번에는 돌려주지 않고 계속 쓴다. 1일째 아침에 보니 기계가 고장이다.</p>
+
+<p>정비사를 몇 명 부를지는 이미 정해 두었다. 정상인 날에는 한 명을 부른다. 고장인 날에는 아침마다 동전을 던져 앞면이면 한 명, 뒷면이면 두 명을 부른다.</p>
+
+<figure id="fig-opening">
+  <svg class="plot" viewBox="0 0 340 258" width="422" height="320" role="img" aria-labelledby="fig-opening-title">
+  <title id="fig-opening-title">위는 사흘만 쓰는 기계다. 1일째는 고장이고 3일째가 지나면 돌려준다. 아래는 계속 쓰는 기계다. 1일째는 고장이고 날이 끝없이 이어진다. 날마다 정상이면 한 명, 고장이면 동전을 던져 정한다.</title>
+  <text x="4" y="16" class="label" text-anchor="start" style="font-size:14.5px">사흘만 쓸 때</text>
+  <text x="36" y="38" class="label muted" text-anchor="middle" style="font-size:13px">1일째</text>
+  <circle cx="36" cy="66" r="20" class="line warm" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="36" y="71" class="label warm" text-anchor="middle" style="font-size:13.5px">고장</text>
+  <line x1="59" y1="66" x2="77" y2="66" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="85,66 77,70 77,62" style="fill:var(--muted)"/>
+  <text x="108" y="38" class="label muted" text-anchor="middle" style="font-size:13px">2일째</text>
+  <circle cx="108" cy="66" r="20" class="line muted" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="108" y="71" class="label muted" text-anchor="middle" style="font-size:13.5px">?</text>
+  <line x1="131" y1="66" x2="149" y2="66" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="157,66 149,70 149,62" style="fill:var(--muted)"/>
+  <text x="180" y="38" class="label muted" text-anchor="middle" style="font-size:13px">3일째</text>
+  <circle cx="180" cy="66" r="20" class="line muted" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="180" y="71" class="label muted" text-anchor="middle" style="font-size:13.5px">?</text>
+  <line x1="203" y1="66" x2="221" y2="66" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="229,66 221,70 221,62" style="fill:var(--muted)"/>
+  <text x="236" y="71" class="label" text-anchor="start" style="font-size:13.5px">돌려줌</text>
+  <line x1="4" y1="102" x2="336" y2="102" class="line muted" style="stroke-width:1;stroke-opacity:.35"/>
+  <text x="4" y="126" class="label" text-anchor="start" style="font-size:14.5px">계속 쓸 때</text>
+  <text x="36" y="148" class="label muted" text-anchor="middle" style="font-size:13px">1일째</text>
+  <circle cx="36" cy="176" r="20" class="line warm" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="36" y="181" class="label warm" text-anchor="middle" style="font-size:13.5px">고장</text>
+  <line x1="59" y1="176" x2="77" y2="176" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="85,176 77,180 77,172" style="fill:var(--muted)"/>
+  <line x1="36" y1="198" x2="36" y2="218" class="line muted" style="stroke-width:1.6;stroke-dasharray:4 5"/>
+  <text x="108" y="148" class="label muted" text-anchor="middle" style="font-size:13px">2일째</text>
+  <circle cx="108" cy="176" r="20" class="line muted" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="108" y="181" class="label muted" text-anchor="middle" style="font-size:13.5px">?</text>
+  <line x1="131" y1="176" x2="149" y2="176" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="157,176 149,180 149,172" style="fill:var(--muted)"/>
+  <line x1="108" y1="198" x2="108" y2="218" class="line muted" style="stroke-width:1.6;stroke-dasharray:4 5"/>
+  <text x="180" y="148" class="label muted" text-anchor="middle" style="font-size:13px">3일째</text>
+  <circle cx="180" cy="176" r="20" class="line muted" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="180" y="181" class="label muted" text-anchor="middle" style="font-size:13.5px">?</text>
+  <line x1="203" y1="176" x2="221" y2="176" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="229,176 221,180 221,172" style="fill:var(--muted)"/>
+  <line x1="180" y1="198" x2="180" y2="218" class="line muted" style="stroke-width:1.6;stroke-dasharray:4 5"/>
+  <text x="252" y="148" class="label muted" text-anchor="middle" style="font-size:13px">4일째</text>
+  <circle cx="252" cy="176" r="20" class="line muted" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="252" y="181" class="label muted" text-anchor="middle" style="font-size:13.5px">?</text>
+  <line x1="275" y1="176" x2="293" y2="176" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="301,176 293,180 293,172" style="fill:var(--muted)"/>
+  <line x1="252" y1="198" x2="252" y2="218" class="line muted" style="stroke-width:1.6;stroke-dasharray:4 5"/>
+  <text x="318" y="181" class="label" text-anchor="middle" style="font-size:18px">⋯</text>
+  <rect x="4" y="220" width="332" height="32" rx="6" class="line muted" style="fill:none;stroke-width:1.3"/>
+  <text x="170" y="241" class="label" text-anchor="middle" style="font-size:13.5px">정상이면 한 명, 고장이면 동전을 던진다</text>
+  </svg>
+  <figcaption><b>아래 기계에는 마지막 날이 없다.</b> 원은 그날의 state다. 화살표는 확률로 정해지는 것이고, 점선은 우리가 정하는 것이다.</figcaption>
+</figure>
+
+<p class="question">끝나는 날이 없을 때, 정해 둔 policy 하나로 앞으로 받을 return의 평균을 어떻게 구할까?</p>
+
+<p>날마다의 이익과 내일 각 state가 될 확률은 <a href="1013-stochastic-dynamic-programming.html#table-actions">사흘만 쓸 때의 표</a>와 같다. 이익의 단위는 만 원이고, 이제부터 단위는 생략한다.</p>
+
+<div class="table-wrap" id="table-actions">
+<table>
+  <thead><tr><th scope="col">오늘</th><th scope="col">정비사</th><th scope="col">오늘의 이익<br>(만 원)</th><th scope="col">내일<br>정상</th><th scope="col">내일<br>고장</th></tr></thead>
+  <tbody>
+    <tr><th scope="row" rowspan="2">정상</th><td>한 명</td><td>6</td><td>0.9</td><td>0.1</td></tr>
+    <tr><td>두 명</td><td>3</td><td>0.95</td><td>0.05</td></tr>
+    <tr><th scope="row" rowspan="2">고장</th><td>한 명</td><td>−6</td><td>0.4</td><td>0.6</td></tr>
+    <tr><td>두 명</td><td>−9</td><td>0.9</td><td>0.1</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>계속 쓰는 기계의 이익을 그대로 더하면 합의 평균이 <a href="391-markov-reward-processes.html#endless">한없이 커진다</a>. 그래서 하루 늦게 받을 때마다 0.8을 곱해 더한다. 이렇게 할인해 더한 합이 <a href="1012-markov-decision-processes.html#def-return">return</a>이고, 여기서는 ${\gamma=0.8}$이다.</p>
+
+<p>Policy를 비교하려면 먼저 policy 하나를 따를 때 return의 평균을 구할 수 있어야 한다. 그래서 이 장에서는 policy를 하나 정해 두고 그 평균을 구한다. 가장 좋은 policy인지 알아보는 방법은 <a href="1017-bellman-optimality-equation.html">Bellman optimality equation</a> 장에서 다룬다.</p>
+
+<p>동전을 던지는 policy는 <a href="1012-markov-decision-processes.html#table-half">Markov decision process</a> 장에서 보았다. 가장 좋은 policy여서 쓰는 것은 아니다. 이렇게 action을 확률로 정하는 policy에도 통하는 방법을 찾으려는 것이다.</p>
+
+<h2 id="attempt">마지막 날을 하나 정해 보면</h2>
+
+<div class="box attempt" id="attempt-days">
+  <p class="box-label">시도 · 마지막 날을 정하고 거꾸로 계산한다</p>
+  <p>사흘만 쓸 때는 마지막 날부터 <a href="1013-stochastic-dynamic-programming.html#def-backward-induction">거꾸로 계산했다</a>. 여기서도 마지막 날을 하나 정하자. 다른 점은 둘이다. 그때는 한 명을 부를 때의 합과 두 명을 부를 때의 합 가운데 큰 것을 적었다. 여기서는 고장인 날의 두 합을 동전의 확률로 평균한다. 그리고 다음 날의 수에 0.8을 곱한다.</p>
+  <p>하루만 쓴다면 고장에서 시작할 때 이익의 평균은 ${\frac12\cdot(-6)}+{\frac12\cdot(-9)}=-7.5$다. 정상에서 시작하면 6이다. 이틀을 쓴다면 이 두 수를 다음 날의 수로 쓴다. 고장에서 시작할 때의 계산은 다음과 같다.</p>
+  $$\begin{aligned}\text{한 명: }&amp;{-6}+0.8\,\{0.4\cdot6\\&amp;+0.6\cdot(-7.5)\}=-7.68\\[4pt]\text{두 명: }&amp;{-9}+0.8\,\{0.9\cdot6\\&amp;+0.1\cdot(-7.5)\}=-5.28\end{aligned}$$
+  <p>동전의 확률로 평균하면 $\frac12\cdot{(-7.68)}+{\frac12\cdot(-5.28)}=-6.48$이다.</p>
+  <div class="table-wrap" id="table-days">
+  <table>
+    <caption>쓰는 날수를 정했을 때 return의 평균</caption>
+    <thead><tr><th scope="col">시작</th><th scope="col">하루</th><th scope="col">이틀</th><th scope="col">사흘</th><th scope="col">⋯</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">정상</th><td>6</td><td>9.72</td><td>12.48</td><td>⋯</td></tr>
+      <tr><th scope="row">고장</th><td>−7.5</td><td>−6.48</td><td>−4.26</td><td>⋯</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="verdict"><b>막힌 곳.</b> 날수를 한없이 늘리면 <a href="391-markov-reward-processes.html#first-days">구하려는 평균에 수렴하기는 한다</a>. 그러나 며칠로 정해도 그 뒤에 받을 이익이 빠진다. 끝나는 날이 없으니, 거꾸로 계산을 시작할 마지막 날도 없다.</p>
+</div>
+
+<h2 id="same-problem">내일부터도 같은 문제다</h2>
+
+<p>끝나는 날이 없다는 것을 다시 보자. 사흘만 쓸 때는 하루가 지나면 이틀이 남는다. 그래서 오늘과 내일의 문제가 달랐고, 날마다 다른 수를 적어야 했다. 계속 쓰면 하루가 지나도 남은 날이 줄지 않는다.</p>
+
+<figure id="fig-same-problem">
+  <svg class="plot" viewBox="0 0 340 242" width="422" height="300" role="img" aria-labelledby="fig-same-problem-title">
+  <title id="fig-same-problem-title">사흘만 쓰면 오늘부터는 세 칸, 내일부터는 두 칸이 남는다. 계속 쓰면 오늘부터든 내일부터든 고장에서 시작해 끝없이 이어지는 똑같은 칸이 남는다.</title>
+  <text x="4" y="16" class="label" text-anchor="start" style="font-size:14.5px">사흘만 쓰면</text>
+  <text x="4" y="50" class="label" text-anchor="start" style="font-size:13.5px">오늘부터</text>
+  <rect x="84" y="29" width="36" height="32" rx="5" class="line warm" style="fill:var(--paper);stroke-width:1.6"/>
+  <text x="102" y="50" class="label warm" text-anchor="middle" style="font-size:13px">고장</text>
+  <rect x="126" y="29" width="36" height="32" rx="5" class="line muted" style="fill:var(--paper);stroke-width:1.6"/>
+  <text x="144" y="50" class="label muted" text-anchor="middle" style="font-size:13px">?</text>
+  <rect x="168" y="29" width="36" height="32" rx="5" class="line muted" style="fill:var(--paper);stroke-width:1.6"/>
+  <text x="186" y="50" class="label muted" text-anchor="middle" style="font-size:13px">?</text>
+  <text x="222" y="50" class="label" text-anchor="start" style="font-size:13.5px">사흘 남았다</text>
+  <text x="4" y="94" class="label" text-anchor="start" style="font-size:13.5px">내일부터</text>
+  <rect x="84" y="73" width="36" height="32" rx="5" class="line warm" style="fill:var(--paper);stroke-width:1.6"/>
+  <text x="102" y="94" class="label warm" text-anchor="middle" style="font-size:13px">고장</text>
+  <rect x="126" y="73" width="36" height="32" rx="5" class="line muted" style="fill:var(--paper);stroke-width:1.6"/>
+  <text x="144" y="94" class="label muted" text-anchor="middle" style="font-size:13px">?</text>
+  <text x="222" y="94" class="label" text-anchor="start" style="font-size:13.5px">이틀 남았다</text>
+  <line x1="4" y1="122" x2="336" y2="122" class="line muted" style="stroke-width:1;stroke-opacity:.35"/>
+  <text x="4" y="146" class="label" text-anchor="start" style="font-size:14.5px">계속 쓰면</text>
+  <text x="4" y="180" class="label" text-anchor="start" style="font-size:13.5px">오늘부터</text>
+  <rect x="84" y="159" width="36" height="32" rx="5" class="line warm" style="fill:var(--paper);stroke-width:1.6"/>
+  <text x="102" y="180" class="label warm" text-anchor="middle" style="font-size:13px">고장</text>
+  <rect x="126" y="159" width="36" height="32" rx="5" class="line muted" style="fill:var(--paper);stroke-width:1.6"/>
+  <text x="144" y="180" class="label muted" text-anchor="middle" style="font-size:13px">?</text>
+  <rect x="168" y="159" width="36" height="32" rx="5" class="line muted" style="fill:var(--paper);stroke-width:1.6"/>
+  <text x="186" y="180" class="label muted" text-anchor="middle" style="font-size:13px">?</text>
+  <rect x="210" y="159" width="36" height="32" rx="5" class="line muted" style="fill:var(--paper);stroke-width:1.6"/>
+  <text x="228" y="180" class="label muted" text-anchor="middle" style="font-size:13px">?</text>
+  <rect x="252" y="159" width="36" height="32" rx="5" class="line muted" style="fill:var(--paper);stroke-width:1.6"/>
+  <text x="270" y="180" class="label muted" text-anchor="middle" style="font-size:13px">?</text>
+  <text x="306" y="180" class="label" text-anchor="middle" style="font-size:18px">⋯</text>
+  <text x="4" y="224" class="label" text-anchor="start" style="font-size:13.5px">내일부터</text>
+  <rect x="84" y="203" width="36" height="32" rx="5" class="line warm" style="fill:var(--paper);stroke-width:1.6"/>
+  <text x="102" y="224" class="label warm" text-anchor="middle" style="font-size:13px">고장</text>
+  <rect x="126" y="203" width="36" height="32" rx="5" class="line muted" style="fill:var(--paper);stroke-width:1.6"/>
+  <text x="144" y="224" class="label muted" text-anchor="middle" style="font-size:13px">?</text>
+  <rect x="168" y="203" width="36" height="32" rx="5" class="line muted" style="fill:var(--paper);stroke-width:1.6"/>
+  <text x="186" y="224" class="label muted" text-anchor="middle" style="font-size:13px">?</text>
+  <rect x="210" y="203" width="36" height="32" rx="5" class="line muted" style="fill:var(--paper);stroke-width:1.6"/>
+  <text x="228" y="224" class="label muted" text-anchor="middle" style="font-size:13px">?</text>
+  <rect x="252" y="203" width="36" height="32" rx="5" class="line muted" style="fill:var(--paper);stroke-width:1.6"/>
+  <text x="270" y="224" class="label muted" text-anchor="middle" style="font-size:13px">?</text>
+  <text x="306" y="224" class="label" text-anchor="middle" style="font-size:18px">⋯</text>
+  </svg>
+  <figcaption><b>끝이 없으면 오늘부터든 내일부터든 남은 문제가 같다.</b> 오늘 아침이 고장일 때와 내일 아침이 고장일 때를 위아래로 놓았다. 칸 하나가 하루다.</figcaption>
+</figure>
+
+<p>기계의 확률도, 우리가 정해 둔 policy도 날에 따라 바뀌지 않는다. 그러므로 내일이 고장일 때 내일부터 받을 return의 평균은, 오늘이 고장일 때 오늘부터 받을 return의 평균과 같다. 정상일 때도 그렇다. 미지수는 날마다 두 개씩이 아니라 <b>모두 두 개</b>다. 정상에서 시작할 때의 평균을 $v(\text{정상})$, 고장에서 시작할 때의 평균을 $v(\text{고장})$으로 쓰자.</p>
+
+<p>고장인 날 하루를 action과 내일의 state로 나누면 네 갈래가 된다.</p>
+
+<figure id="fig-split">
+  <svg class="plot" viewBox="0 0 340 242" width="422" height="300" role="img" aria-labelledby="fig-split-title">
+  <title id="fig-split-title">고장에서 확률 2분의 1로 한 명을 부르면 오늘 −6이고 내일 0.4로 정상, 0.6으로 고장이다. 확률 2분의 1로 두 명을 부르면 오늘 −9이고 내일 0.9로 정상, 0.1로 고장이다. 내일 정상이면 v(정상), 고장이면 v(고장)을 쓴다.</title>
+  <text x="26" y="16" class="label muted" text-anchor="middle" style="font-size:13px">오늘</text>
+  <text x="281" y="16" class="label muted" text-anchor="middle" style="font-size:13px">내일부터 (×0.8)</text>
+  <circle cx="26" cy="128" r="22" class="line warm" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="26" y="133" class="label warm" text-anchor="middle" style="font-size:14px">고장</text>
+  <line x1="48" y1="124" x2="112" y2="73" class="line muted" style="stroke-width:1.6;stroke-dasharray:4 5"/>
+  <text x="70" y="86" class="label" text-anchor="middle" style="font-size:16px">½</text>
+  <circle cx="118" cy="70" r="4.5" class="line muted" style="fill:var(--ink);stroke:none"/>
+  <text x="114" y="34" class="label" text-anchor="middle" style="font-size:13.5px">한 명, 오늘 −6</text>
+  <line x1="128" y1="66" x2="212.18" y2="47.7" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="220,46 213.03,51.61 211.33,43.79" style="fill:var(--muted)"/>
+  <line x1="128" y1="74" x2="212.18" y2="92.3" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="220,94 211.33,96.21 213.03,88.39" style="fill:var(--muted)"/>
+  <text x="186" y="44" class="label" text-anchor="middle" style="font-size:13.5px">0.4</text>
+  <text x="186" y="106" class="label" text-anchor="middle" style="font-size:13.5px">0.6</text>
+  <rect x="226" y="27" width="110" height="34" rx="6" class="area fill-accent"/>
+  <text x="281" y="49" class="label" text-anchor="middle" style="font-size:15px">v(정상)</text>
+  <rect x="226" y="79" width="110" height="34" rx="6" class="area fill-warm"/>
+  <text x="281" y="101" class="label" text-anchor="middle" style="font-size:15px">v(고장)</text>
+  <line x1="48" y1="132" x2="112" y2="187" class="line muted" style="stroke-width:1.6;stroke-dasharray:4 5"/>
+  <text x="70" y="178" class="label" text-anchor="middle" style="font-size:16px">½</text>
+  <circle cx="118" cy="190" r="4.5" class="line muted" style="fill:var(--ink);stroke:none"/>
+  <text x="114" y="235" class="label" text-anchor="middle" style="font-size:13.5px">두 명, 오늘 −9</text>
+  <line x1="128" y1="186" x2="212.18" y2="167.7" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="220,166 213.03,171.61 211.33,163.79" style="fill:var(--muted)"/>
+  <line x1="128" y1="194" x2="212.18" y2="212.3" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="220,214 211.33,216.21 213.03,208.39" style="fill:var(--muted)"/>
+  <text x="186" y="164" class="label" text-anchor="middle" style="font-size:13.5px">0.9</text>
+  <text x="186" y="226" class="label" text-anchor="middle" style="font-size:13.5px">0.1</text>
+  <rect x="226" y="147" width="110" height="34" rx="6" class="area fill-accent"/>
+  <text x="281" y="169" class="label" text-anchor="middle" style="font-size:15px">v(정상)</text>
+  <rect x="226" y="199" width="110" height="34" rx="6" class="area fill-warm"/>
+  <text x="281" y="221" class="label" text-anchor="middle" style="font-size:15px">v(고장)</text>
+  </svg>
+  <figcaption><b>고장에서 하루를 네 갈래로 나눈다.</b> 점선 곁의 수는 동전의 확률이고, 화살표 곁의 수는 내일 그 state가 될 확률이다. 오른쪽 칸은 내일부터 받을 return의 평균이다. 이 두 수가 미지수다.</figcaption>
+</figure>
+
+<p>그림을 왼쪽부터 차례로 식으로 옮긴다. 확률 $\frac12$로 한 명을 부르면 오늘 −6을 받고, 내일은 확률 0.4로 정상, 0.6으로 고장이다. 확률 $\frac12$로 두 명을 부르면 오늘 −9를 받고, 내일은 확률 0.9로 정상, 0.1로 고장이다. 내일부터의 return은 하루 늦게 받는 것이므로 <a href="391-markov-reward-processes.html#solve">0.8을 한 번 곱해</a> 더한다.</p>
+
+$$\begin{aligned}v(\text{고장})&amp;=\tfrac12\bigl\{-6+0.8\,(0.4\,v(\text{정상})\\&amp;\qquad\qquad+0.6\,v(\text{고장}))\bigr\}\\[4pt]&amp;+\tfrac12\bigl\{-9+0.8\,(0.9\,v(\text{정상})\\&amp;\qquad\qquad+0.1\,v(\text{고장}))\bigr\}\end{aligned}$$
+
+<p>정상인 날에는 언제나 한 명을 부르므로 식이 짧다.</p>
+
+$$\begin{aligned}v(\text{정상})=6+0.8\,(&amp;0.9\,v(\text{정상})\\&amp;+0.1\,v(\text{고장}))\end{aligned}$$
+
+<p>구하려는 수가 우변에도 있다. 그래도 식이 둘이고 미지수도 둘이므로 연립방정식으로 풀 수 있다. 두 수가 유한해야 이항할 수 있으므로 그것부터 확인하자. 하루 이익의 절댓값은 9를 넘지 않는다. 그래서 어느 기록에서나 return의 절댓값은 등비급수의 합 ${\frac9{1-0.8}=45}$를 넘지 않고, 평균도 그렇다.</p>
+
+<p>$v(\text{정상})$을 $x$, $v(\text{고장})$을 $y$로 쓰고 고장의 식부터 정리하자. 오늘의 이익은 평균 −7.5다. 나머지를 0.8로 묶으면 괄호 안에서 $x$ 앞의 확률은 ${\frac12\cdot0.4+\frac12\cdot0.9=0.65}$, $y$ 앞의 확률은 ${\frac12\cdot0.6+\frac12\cdot0.1=0.35}$다.</p>
+
+$$\begin{aligned}x&amp;=6+0.8\,(0.9x+0.1y)\\y&amp;=-7.5+0.8\,(0.65x+0.35y)\end{aligned}$$
+
+<p>이항하면 다음과 같다.</p>
+
+$$\begin{aligned}0.28x-0.08y&amp;=6\\-0.52x+0.72y&amp;=-7.5\end{aligned}$$
+
+<p>첫째 식의 9배를 둘째 식에 더하면 $y$가 없어지고 ${2x=46.5}$가 남는다. 따라서 ${x=23.25}$이고 ${y=6.375}$다. <b>고장에서 시작하면 return의 평균은 6.375다.</b> 며칠만 쓴다고 정하지 않고 구했다. 이 수가 정말 return의 평균이라는 <a href="#equation">근거는 뒤에서 댄다</a>.</p>
+
+<div class="box definition" id="def-value-function">
+  <p class="box-label">정의 · value function</p>
+  <p>State $s$에서 시작해 policy $\pi$를 따를 때 받는 return의 평균을 $v_\pi(s)$로 쓰고, policy $\pi$를 따를 때 $s$의 <b>value</b>라고 한다. 이 평균은 유한해야 한다.</p>
+  $$v_\pi(s)=E_\pi(G_0\mid S_0=s)$$
+  <p>State마다 value를 정해 주는 함수 $v_\pi$를 policy $\pi$의 <b>value function</b>이라고 한다.</p>
+</div>
+
+<p>동전을 던지는 policy를 $\pi$라고 하면 ${v_\pi(\text{정상})=23.25}$, ${v_\pi(\text{고장})=6.375}$다. 고장의 value는 양수이지만 고장인 날 하루의 이익은 평균 −7.5다. Value에는 그 뒤에 받을 이익까지 들어 있다.</p>
+
+<p>아래첨자 $\pi$를 쓰는 것은 policy에 따라 value가 다르기 때문이다. 같은 기계에서 언제나 한 명을 부르면 value는 <a href="391-markov-reward-processes.html#solve">정상에서 22, 고장에서 2</a>였다. <a href="1013-stochastic-dynamic-programming.html#formula-backward">Stochastic dynamic programming</a> 장의 $V_t(s)$는 시각 $t$부터 받을 reward의 합의 평균 가운데 가장 큰 값이고, $t$에 따라 달랐다. $v_\pi(s)$는 정해 둔 policy 하나를 따를 때의 평균이고, 시각에 따라 바뀌지 않으므로 시각을 적지 않는다.</p>
+
+<h2 id="chain">평균으로 바꾸어도 될까</h2>
+
+<p>아직 확인할 것이 둘 있다. 첫째, return의 평균은 정말 이 식을 만족하는가? 둘째, 식을 만족하는 다른 수는 없는가? 앞에서는 그림을 보고 내일부터의 평균 자리에 $v$를 넣었을 뿐, 그래도 되는지 증명하지 않았다.</p>
+
+<p>앞에서 정리한 고장의 식 ${y=-7.5+0.8\,(0.65x+0.35y)}$에 실마리가 있다. 이 식은 고장에서 −7.5를 받고 확률 0.65로 정상이 되는 기계의 식이다. 이 기계에는 정할 action이 없으니 <a href="391-markov-reward-processes.html#def-markov-reward-process">Markov reward process</a>이고, 두 물음의 답은 <a href="391-markov-reward-processes.html#formula-discounted">Markov reward process</a> 장에 있다. 그런데 우리 기계에서는 −7.5를 받는 날이 하루도 없다. 게다가 오늘의 이익이 얼마인지에 따라 내일 정상일 확률도 다르다. −9를 받은 다음 날은 확률 0.9로 정상이지만, −6을 받은 다음 날은 확률 0.4로 정상이다. 그래도 이익을 −7.5로, 확률을 0.65로 바꾸어 계산해도 될까?</p>
+
+<figure id="fig-joint">
+  <svg class="plot" viewBox="0 0 340 248" width="422" height="308" role="img" aria-labelledby="fig-joint-title">
+  <title id="fig-joint-title">고장인 날의 이익과 다음 state의 확률. 동전을 던지는 기계는 이익 −6에 정상 0.2와 고장 0.3, 이익 −9에 정상 0.45와 고장 0.05다. 평균으로 바꾼 기계는 이익 −7.5에 정상 0.65와 고장 0.35다.</title>
+  <text x="79" y="16" class="label" text-anchor="middle" style="font-size:13.5px">동전을 던지는 기계</text>
+  <text x="261" y="16" class="label" text-anchor="middle" style="font-size:13.5px">평균으로 바꾼 기계</text>
+  <text x="41.5" y="38" class="label" text-anchor="middle" style="font-size:13px">이익 −6</text>
+  <text x="116.5" y="38" class="label" text-anchor="middle" style="font-size:13px">이익 −9</text>
+  <text x="261" y="38" class="label" text-anchor="middle" style="font-size:13px">이익 −7.5</text>
+  <rect x="4" y="70" width="75" height="90" class="area fill-warm"/>
+  <rect x="4" y="160" width="75" height="60" class="area fill-accent"/>
+  <text x="41.5" y="119.5" class="label" text-anchor="middle" style="font-size:12.5px">고장 0.3</text>
+  <text x="41.5" y="194.5" class="label" text-anchor="middle" style="font-size:12.5px">정상 0.2</text>
+  <rect x="79" y="70" width="75" height="15" class="area fill-warm"/>
+  <rect x="79" y="85" width="75" height="135" class="area fill-accent"/>
+  <text x="116.5" y="157" class="label" text-anchor="middle" style="font-size:12.5px">정상 0.45</text>
+  <rect x="186" y="70" width="150" height="52.5" class="area fill-warm"/>
+  <rect x="186" y="122.5" width="150" height="97.5" class="area fill-accent"/>
+  <text x="261" y="100.75" class="label" text-anchor="middle" style="font-size:12.5px">고장 0.35</text>
+  <text x="261" y="175.75" class="label" text-anchor="middle" style="font-size:12.5px">정상 0.65</text>
+  <text x="116.5" y="57" class="label" text-anchor="middle" style="font-size:12.5px">고장 0.05</text>
+  <line x1="116.5" y1="61" x2="116.5" y2="76" class="line muted" style="stroke-width:1.4"/>
+  <line x1="159" y1="145" x2="173" y2="145" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="181,145 173,149 173,141" style="fill:var(--muted)"/>
+  <text x="79" y="240" class="label muted" text-anchor="middle" style="font-size:13px">네 경우</text>
+  <text x="261" y="240" class="label muted" text-anchor="middle" style="font-size:13px">두 경우</text>
+  </svg>
+  <figcaption><b>네 경우를 두 경우로 바꾼다.</b> 고장인 날의 이익과 내일의 state를 함께 나타냈다. 넓이가 확률이고 정사각형 하나의 넓이는 1이다. 오늘 −9를 받는 일과 내일 정상이 되는 일이 함께 일어날 확률은 ${\frac12\cdot0.9=0.45}$다.</figcaption>
+</figure>
+
+<p>오른쪽 그림에서는 이익에 따라 내일 정상일 확률이 다르다는 것을 알 수 없다. 그래도 return의 평균은 같다. 할인해 더한 합의 평균은 <a href="203-linearity-of-expectation.html#thm-linearity">날마다의 이익의 평균을 할인해 더한 것</a>이다. 그리고 어느 날의 이익의 평균은 그날 각 state일 확률과 그 state에서 받는 이익의 평균만으로 정해진다. 두 기계는 고장인 날의 다음 날에 정상일 확률이 0.65로 같고 정상인 날은 바꾼 것이 없으므로, 날마다 각 state일 확률도 같다. Return의 평균이 같다는 것을 정리로 적고 증명하자.</p>
+
+<div class="box theorem" id="thm-chain">
+  <p class="box-label">정리 · policy를 정하면 Markov reward process로 바꿀 수 있다</p>
+  <p>State와 action이 유한 개이고, 받는 reward의 절댓값이 정해진 수 $c$를 넘지 않으며, ${0\le\gamma\lt1}$인 Markov decision process가 있다. Policy $\pi$는 지금 state만 보고 action을 정하며 시각에 따라 바뀌지 않는다. Reward의 평균 $r(s,a)$와 다음 state의 확률 $p(s'\mid s,a)$를 $\pi$의 확률로 평균해 다음과 같이 쓴다.</p>
+  $$\begin{aligned}&amp;r_\pi(s)=\sum_a\pi(a\mid s)\,r(s,a)\\&amp;p_\pi(s'\mid s)\\&amp;\quad=\sum_a\pi(a\mid s)\,p(s'\mid s,a)\end{aligned}$$
+  <ol>
+    <li>$\pi$를 따를 때 state를 차례로 적은 ${S_0,S_1,\ldots}$은 $s$에서 $s'$으로 갈 확률이 $p_\pi(s'\mid s)$인 Markov chain이다.</li>
+    <li>이 chain의 state $s$마다 reward $r_\pi(s)$를 받는다고 하자. $s$에서 시작한 할인한 합의 평균은 $v_\pi(s)$와 같다.</li>
+  </ol>
+</div>
+
+<p>고장에서는 ${r_\pi(\text{고장})=-7.5}$이고 ${p_\pi(\text{정상}\mid\text{고장})=0.65}$다. 증명은 세 단계다. 건너뛰고 <a href="#equation">다음 절</a>로 가도 이야기는 이어진다.</p>
+
+<div class="box proof" id="proof-chain">
+  <p class="box-label">증명 · 다음 state, 한 걸음의 reward, 합의 차례로</p>
+  <ol>
+    <li><b>다음 state의 확률이 지금 state만으로 정해지는지 본다.</b> 시각 $t$의 state가 $s$이고, 그 전의 기록 ${S_0,A_0,\ldots,S_{t-1},A_{t-1}}$이 $h$라고 하자. 나올 확률이 0보다 큰 기록만 본다.
+      <ul>
+        <li>$\pi$는 지금 state만 보므로, $h$를 알아도 action을 $a$로 정할 확률은 $\pi(a\mid s)$다.</li>
+        <li><a href="1012-markov-decision-processes.html#def-markov-decision-process">Markov decision process</a>이므로, $h$를 알아도 $s$에서 $a$로 정한 다음 $s'$이 될 확률은 $p(s'\mid s,a)$다.</li>
+      </ul>
+      <p>두 확률의 곱을 모든 action에서 더하면 ${p_\pi(s'\mid s)}$다. $h$도 $t$도 남지 않는다. 그래서 state를 차례로 적은 것은 Markov chain이다.</p></li>
+    <li><b>걸음마다 받는 reward의 평균이 원래 문제와 chain에서 같은지 본다.</b> $s$에서 시작했고 시각 $k$의 state가 $s'$이라고 하자. $s'$을 알면, 처음이 $s$였다는 것을 더 알아도 action의 확률은 $\pi(a\mid s')$ 그대로다. State와 action을 알면 reward의 평균도 $r(s',a)$ 그대로다. 그래서 이때 $R_{k+1}$의 평균은 $r_\pi(s')$이다. 이 평균 $r_\pi(s')$을 <a href="277-conditional-expectation.html#thm-total">시각 $k$의 state가 $s'$일 확률로 평균</a>하면, $s$에서 시작했다는 것만 알 때 $R_{k+1}$의 평균이 나온다.
+      $$\begin{aligned}&amp;E_\pi(R_{k+1}\mid S_0=s)\\&amp;=\sum_{s'}P(S_k=s'\mid S_0=s)\\&amp;\qquad\quad\cdot r_\pi(s')\end{aligned}$$
+      <p>확률이 0인 $s'$은 더하지 않는다. 우변은 chain에서 $k$걸음 뒤에 받는 reward의 평균이다.</p></li>
+    <li><b>끝없이 더한 합의 평균도 같은지 본다.</b> 처음 $n$걸음의 reward만 할인해 더하면, 유한 개를 더하므로 합의 평균은 걸음마다의 평균을 할인해 더한 것이다. 걸음마다의 평균은 2단계에서 보았듯이 같다. 그래서 처음 $n$걸음 합의 평균은 원래 문제와 chain에서 같다.
+      <p>이제 그 뒤에 더하는 양을 보자. $r_\pi(s)$는 절댓값이 $c$를 넘지 않는 수들의 평균이므로, 절댓값이 역시 $c$를 넘지 않는다. 처음 $n$걸음이 지난 뒤에 더하는 양은 원래 문제에서도 chain에서도, 어느 기록에서나 절댓값이 다음 값 이하다.</p>
+      $$c\gamma^n+c\gamma^{n+1}+\cdots=\frac{c\gamma^n}{1-\gamma}$$
+      <p>그래서 원래 문제에서도 chain에서도, 끝없이 더한 합의 평균과 처음 $n$걸음 합의 평균의 차는 절댓값이 $\frac{c\gamma^n}{1-\gamma}$ 이하다. 처음 $n$걸음 합의 평균은 서로 같다. 따라서 끝없이 더한 두 합의 평균의 차는 절댓값이 그 두 배인 $\frac{2c\gamma^n}{1-\gamma}$ 이하다. $n$이 얼마이든 그렇고, $n$을 늘리면 이 값은 0에 수렴한다. 그러므로 이 차의 절댓값은 어떤 양수보다도 작다. <a href="049-limits.html#key-equality">차의 절댓값이 어떤 양수보다도 작은 두 수는 같다.</a></p></li>
+  </ol>
+  <p>다음 두 가지는 <a href="391-markov-reward-processes.html#same-mean">Markov reward process</a> 장에서처럼 받아들였다. 끝없이 더한 합에도 평균이 있다. 어느 기록에서나 두 수의 차의 절댓값이 정해진 값 이하이면, 평균의 차의 절댓값도 그 값 이하다.</p>
+</div>
+
+<p>같은 것은 평균이다. 바꾼 기계에서 나오는 return의 분포까지 원래 기계와 같은 것은 아니다.</p>
+
+<h2 id="equation">State마다 식 하나, 해는 하나뿐이다</h2>
+
+<p>이제 두 물음에 답할 수 있다. 정리에 따라 $v_\pi$는 Markov reward process의 할인한 합의 평균이다. 그 평균은 ‘지금 받는 reward에, 다음 state에서 시작할 때의 평균을 $\gamma$배 해 더한다’는 <a href="391-markov-reward-processes.html#formula-discounted">식을 만족하고, 그 식의 해는 하나뿐이다</a>. 그러므로 return의 평균은 앞에서 세운 두 식을 만족하고, 두 식을 만족하는 수는 23.25와 6.375뿐이다. <b>우리가 풀어 얻은 수가 정말 return의 평균이다.</b></p>
+
+<p>다른 문제에도 쓸 수 있게 문자로 적자. 할인한 합의 평균의 식에 $r_\pi$와 $p_\pi$를 넣는다.</p>
+
+$$v_\pi(s)=r_\pi(s)+\gamma\sum_{s'}p_\pi(s'\mid s)\,v_\pi(s')$$
+
+<p>$r_\pi$와 $p_\pi$는 둘 다 action마다 $\pi(a\mid s)$를 곱해 모두 더한 것이다. $\pi(a\mid s)$로 묶으면 네 갈래 그림에서 세운 식과 순서가 같은 식이 된다.</p>
+
+<div class="box theorem" id="formula-bellman">
+  <p class="box-label">공식 · Bellman equation</p>
+  <p>State와 action이 유한 개이고, reward의 절댓값이 정해진 수를 넘지 않으며, ${0\le\gamma\lt1}$이다. Policy $\pi$는 지금 state $s$만 보고 확률 $\pi(a\mid s)$로 action $a$를 정하며, 시각에 따라 바뀌지 않는다. $v_\pi(s)$는 $s$에서 시작해 $\pi$를 따를 때 return의 평균이다. 모든 state $s$에서 다음이 성립한다.</p>
+  $$\begin{aligned}&amp;v_\pi(s)=\sum_a\pi(a\mid s)\Bigl\{r(s,a)\\&amp;\quad+\gamma\sum_{s'}p(s'\mid s,a)\,v_\pi(s')\Bigr\}\end{aligned}$$
+  <p>중괄호 안에서는 다음 state $s'$의 value를 확률 $p(s'\mid s,a)$로 평균하고, discount factor $\gamma$를 곱해 지금 받을 reward의 평균 $r(s,a)$에 더한다. 이렇게 얻은 중괄호의 값을 action의 확률 $\pi(a\mid s)$로 평균한다. State마다 하나씩 세운 이 식들의 해는 하나뿐이다.</p>
+  <p>State마다의 $v_\pi(s)$와 $r_\pi(s)$를 열벡터 $v_\pi$, $r_\pi$로, $p_\pi(s'\mid s)$를 $s$행 $s'$열에 적은 행렬을 $P_\pi$로 쓰면 다음과 같다.</p>
+  $$\begin{aligned}v_\pi&amp;=r_\pi+\gamma P_\pi v_\pi\\v_\pi&amp;=(I-\gamma P_\pi)^{-1}r_\pi\end{aligned}$$
+</div>
+
+<p>이름은 1950년대에 dynamic programming을 연구한 미국의 수학자 리처드 벨먼(Richard Bellman)에게서 왔다.</p>
+
+<p>이 기계에서 행렬과 열벡터는 다음과 같다. 정상, 고장의 차례로 적었다.</p>
+
+$$P_\pi=\begin{pmatrix}0.9&amp;0.1\\0.65&amp;0.35\end{pmatrix},\quad r_\pi=\begin{pmatrix}6\\-7.5\end{pmatrix}$$
+
+<p>Policy의 조건도 필요하다. 어제의 state까지 보고 action을 정하면, 오늘의 state를 알아도 내일 각 state가 될 확률이 하나로 정해지지 않을 수 있다. 시각에 따라 바뀌면 안 되는 까닭은 <a href="#action">다음 절</a>의 예에서 본다.</p>
+
+<details id="undiscounted"><summary>끝나는 문제에서 할인하지 않아도 되는 때</summary>
+  <p>끝나는 문제에서는 ${\gamma=1}$이어도 될 때가 있다. ‘종료’라는 state에 들어가면 그대로 머물고 reward가 0이며, $\pi$를 따르면 어느 state에서 시작해도 종료에 갈 수 있다고 하자. 이때는 <a href="1012-markov-decision-processes.html#why-finite">return의 평균이 유한하다</a>. 종료의 value를 0으로 두고 나머지 state마다 식을 세우면 <a href="391-markov-reward-processes.html#formula-total-reward">해가 하나뿐이다</a>.</p>
+</details>
+
+<h2 id="action">첫 action만 따로 정하면</h2>
+
+<p>Bellman equation의 중괄호 안에도 뜻이 있다. 구한 두 value를 고장의 식에 넣어 중괄호를 하나씩 계산하자.</p>
+
+<ul>
+  <li>한 명: $-6+0.8\,{(0.4\cdot23.25}+{0.6\cdot6.375)}=4.5$</li>
+  <li>두 명: $-9+0.8\,{(0.9\cdot23.25}+{0.1\cdot6.375)}=8.25$</li>
+</ul>
+
+<p>식에 넣은 23.25와 6.375는 내일부터 동전을 던지는 policy를 따를 때의 value다. 그러므로 4.5는 <b>오늘은 한 명을 부르고, 내일부터는 이 policy를 따를 때</b> return의 평균이다. 8.25는 오늘 두 명을 부르고 내일부터 이 policy를 따를 때의 평균이다. 동전으로 정하면 둘을 $\frac12$씩 평균해 6.375가 된다.</p>
+
+<figure id="fig-backup">
+  <svg class="plot" viewBox="0 0 340 242" width="422" height="300" role="img" aria-labelledby="fig-backup-title">
+  <title id="fig-backup-title">내일의 수 23.25와 6.375를 확률로 평균해 0.8을 곱하고 오늘의 이익을 더하면 한 명은 4.5, 두 명은 8.25다. 두 수를 2분의 1씩 평균하면 고장의 6.375가 된다.</title>
+  <text x="26" y="16" class="label muted" text-anchor="middle" style="font-size:13px">오늘</text>
+  <text x="281" y="16" class="label muted" text-anchor="middle" style="font-size:13px">내일부터 (×0.8)</text>
+  <circle cx="26" cy="128" r="22" class="line warm" style="fill:var(--paper);stroke-width:1.8"/>
+  <text x="26" y="133" class="label warm" text-anchor="middle" style="font-size:14px">고장</text>
+  <text x="26" y="170" class="label" text-anchor="middle" style="font-size:16px">6.375</text>
+  <line x1="48" y1="124" x2="112" y2="73" class="line muted" style="stroke-width:1.6;stroke-dasharray:4 5"/>
+  <text x="70" y="86" class="label" text-anchor="middle" style="font-size:16px">½</text>
+  <circle cx="118" cy="70" r="4.5" class="line muted" style="fill:var(--ink);stroke:none"/>
+  <text x="114" y="34" class="label" text-anchor="middle" style="font-size:13.5px">한 명, 오늘 −6</text>
+  <text x="118" y="57" class="label" text-anchor="middle" style="font-size:16px">4.5</text>
+  <line x1="128" y1="66" x2="212.18" y2="47.7" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="220,46 213.03,51.61 211.33,43.79" style="fill:var(--muted)"/>
+  <line x1="128" y1="74" x2="212.18" y2="92.3" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="220,94 211.33,96.21 213.03,88.39" style="fill:var(--muted)"/>
+  <text x="186" y="44" class="label" text-anchor="middle" style="font-size:13.5px">0.4</text>
+  <text x="186" y="106" class="label" text-anchor="middle" style="font-size:13.5px">0.6</text>
+  <rect x="226" y="27" width="110" height="34" rx="6" class="area fill-accent"/>
+  <text x="236" y="49" class="label accent" text-anchor="start" style="font-size:13px">정상</text>
+  <text x="326" y="49" class="label" text-anchor="end" style="font-size:15px">23.25</text>
+  <rect x="226" y="79" width="110" height="34" rx="6" class="area fill-warm"/>
+  <text x="236" y="101" class="label warm" text-anchor="start" style="font-size:13px">고장</text>
+  <text x="326" y="101" class="label" text-anchor="end" style="font-size:15px">6.375</text>
+  <line x1="48" y1="132" x2="112" y2="187" class="line muted" style="stroke-width:1.6;stroke-dasharray:4 5"/>
+  <text x="70" y="178" class="label" text-anchor="middle" style="font-size:16px">½</text>
+  <circle cx="118" cy="190" r="4.5" class="line muted" style="fill:var(--ink);stroke:none"/>
+  <text x="114" y="235" class="label" text-anchor="middle" style="font-size:13.5px">두 명, 오늘 −9</text>
+  <text x="118" y="213" class="label" text-anchor="middle" style="font-size:16px">8.25</text>
+  <line x1="128" y1="186" x2="212.18" y2="167.7" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="220,166 213.03,171.61 211.33,163.79" style="fill:var(--muted)"/>
+  <line x1="128" y1="194" x2="212.18" y2="212.3" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="220,214 211.33,216.21 213.03,208.39" style="fill:var(--muted)"/>
+  <text x="186" y="164" class="label" text-anchor="middle" style="font-size:13.5px">0.9</text>
+  <text x="186" y="226" class="label" text-anchor="middle" style="font-size:13.5px">0.1</text>
+  <rect x="226" y="147" width="110" height="34" rx="6" class="area fill-accent"/>
+  <text x="236" y="169" class="label accent" text-anchor="start" style="font-size:13px">정상</text>
+  <text x="326" y="169" class="label" text-anchor="end" style="font-size:15px">23.25</text>
+  <rect x="226" y="199" width="110" height="34" rx="6" class="area fill-warm"/>
+  <text x="236" y="221" class="label warm" text-anchor="start" style="font-size:13px">고장</text>
+  <text x="326" y="221" class="label" text-anchor="end" style="font-size:15px">6.375</text>
+  </svg>
+  <figcaption><b>오른쪽에서 왼쪽으로 읽는다.</b> 내일의 value를 화살표의 확률로 평균해 0.8을 곱하고 오늘의 이익을 더하면 4.5와 8.25다. 두 수를 점선의 확률로 평균하면 고장의 value 6.375다.</figcaption>
+</figure>
+
+<div class="box definition" id="def-action-value">
+  <p class="box-label">정의 · action-value function</p>
+  <p>State $s$에서 첫 action을 $a$로 정하고, 그다음부터 policy $\pi$를 따를 때 받는 return의 평균을 $q_\pi(s,a)$로 쓴다. State와 action마다 이 수를 정해 주는 함수 $q_\pi$를 policy $\pi$의 <b>action-value function</b>이라고 한다.</p>
+</div>
+
+<p>${\pi(a\mid s)\gt0}$이면 $q_\pi(s,a)$는 ${E_\pi(G_0\mid S_0=s,\,A_0=a)}$와 같다. 이 policy는 정상에서 두 명을 부르는 일이 없다. 그래도 오늘만 두 명을 부른다고 생각할 수 있으므로 $q_\pi(\text{정상},\text{두 명})$도 있다. 이렇게 $\pi$의 확률이 0인 action에서는 위의 조건부기댓값을 쓸 수 없다. 그래서 첫 action을 따로 정한다고 정의했다.</p>
+
+<div class="box theorem" id="formula-q">
+  <p class="box-label">공식 · $v_\pi$와 $q_\pi$</p>
+  <p>$v_\pi(s)$는 state $s$에서 시작해 policy $\pi$를 따를 때, $q_\pi(s,a)$는 첫 action만 $a$로 정하고 그다음부터 $\pi$를 따를 때 return의 평균이다. 조건은 <a href="#formula-bellman">Bellman equation</a>과 같다.</p>
+  $$v_\pi(s)=\sum_a\pi(a\mid s)\,q_\pi(s,a)$$
+  <p>첫 action의 확률로 평균한다. State마다 action이 하나로 정해진 policy에서 state $s$의 action을 $\pi(s)$로 쓰면 ${v_\pi(s)=q_\pi(s,\pi(s))}$다.</p>
+  $$\begin{aligned}&amp;q_\pi(s,a)=r(s,a)\\&amp;\quad+\gamma\sum_{s'}p(s'\mid s,a)\,v_\pi(s')\end{aligned}$$
+  <p>지금 받을 reward의 평균에, 다음 state의 value의 평균을 $\gamma$배 해 더한다.</p>
+</div>
+
+<p>고장에서 오늘 하루만 정비사 수를 따로 정한다면, 한 명일 때의 4.5보다 두 명일 때의 8.25가 크다. 첫날에만 두 명을 부르고 둘째 날부터는 원래 policy를 따르는 규칙을 생각하자. 첫날이 고장이면 첫날부터 받을 return의 평균은 8.25이고, 둘째 날이 고장이면 둘째 날부터 받을 return의 평균은 6.375다. 규칙이 시각에 따라 바뀌면 이렇게 같은 고장이어도 수가 달라, $v_\pi(\text{고장})$ 하나로 적을 수 없다.</p>
+
+<h2 id="evaluation">되풀이해 대입해도 구할 수 있다</h2>
+
+<p>처음에 막혔던 계산은 버려야 할까? <a href="#table-days">처음에 만든 표</a>를 다시 보자. 이틀의 수 −6.48은 하루의 수 6과 −7.5를 Bellman equation의 우변에 넣은 것이다. 하루의 수는 우변에 0을 넣은 것이다. 마지막 날을 정해 거꾸로 계산하는 일은 <b>0에서 시작해 우변에 되풀이해 대입하는 일</b>과 같다.</p>
+
+<figure id="fig-remaining">
+  <svg class="plot" viewBox="0 0 340 202" width="422" height="251" role="img" aria-labelledby="fig-remaining-title">
+  <title id="fig-remaining-title">4일째를 마지막 날로 정해 거꾸로 채운 표. 정상은 1일째부터 14.64, 12.48, 9.72, 6이고 고장은 −2.20, −4.26, −6.48, −7.5다. 그날부터 4일째까지의 날수는 4, 3, 2, 1이고 대입한 횟수와 같다.</title>
+  <text x="24" y="70" class="label accent" text-anchor="middle" style="font-size:14px">정상</text>
+  <text x="24" y="124" class="label warm" text-anchor="middle" style="font-size:14px">고장</text>
+  <text x="92" y="18" class="label muted" text-anchor="middle" style="font-size:13px">1일째</text>
+  <rect x="65" y="48" width="54" height="34" rx="6" class="area fill-accent"/>
+  <text x="92" y="70" class="label" text-anchor="middle" style="font-size:14px">14.64</text>
+  <rect x="65" y="102" width="54" height="34" rx="6" class="area fill-warm"/>
+  <text x="92" y="124" class="label" text-anchor="middle" style="font-size:14px">−2.20</text>
+  <text x="92" y="192" class="label" text-anchor="middle" style="font-size:15px">4</text>
+  <text x="164" y="18" class="label muted" text-anchor="middle" style="font-size:13px">2일째</text>
+  <rect x="137" y="48" width="54" height="34" rx="6" class="area fill-accent"/>
+  <text x="164" y="70" class="label" text-anchor="middle" style="font-size:14px">12.48</text>
+  <rect x="137" y="102" width="54" height="34" rx="6" class="area fill-warm"/>
+  <text x="164" y="124" class="label" text-anchor="middle" style="font-size:14px">−4.26</text>
+  <text x="164" y="192" class="label" text-anchor="middle" style="font-size:15px">3</text>
+  <text x="236" y="18" class="label muted" text-anchor="middle" style="font-size:13px">3일째</text>
+  <rect x="209" y="48" width="54" height="34" rx="6" class="area fill-accent"/>
+  <text x="236" y="70" class="label" text-anchor="middle" style="font-size:14px">9.72</text>
+  <rect x="209" y="102" width="54" height="34" rx="6" class="area fill-warm"/>
+  <text x="236" y="124" class="label" text-anchor="middle" style="font-size:14px">−6.48</text>
+  <text x="236" y="192" class="label" text-anchor="middle" style="font-size:15px">2</text>
+  <text x="308" y="18" class="label muted" text-anchor="middle" style="font-size:13px">4일째</text>
+  <rect x="281" y="48" width="54" height="34" rx="6" class="area fill-accent"/>
+  <text x="308" y="70" class="label" text-anchor="middle" style="font-size:14px">6</text>
+  <rect x="281" y="102" width="54" height="34" rx="6" class="area fill-warm"/>
+  <text x="308" y="124" class="label" text-anchor="middle" style="font-size:14px">−7.5</text>
+  <text x="308" y="192" class="label" text-anchor="middle" style="font-size:15px">1</text>
+  <line x1="328" y1="34" x2="80" y2="34" class="line muted" style="stroke-width:1.6"/>
+  <polygon points="72,34 80,30 80,38" style="fill:var(--muted)"/>
+  <line x1="4" y1="150" x2="336" y2="150" class="line muted" style="stroke-width:1;stroke-opacity:.35"/>
+  <text x="4" y="168" class="label muted" text-anchor="start" style="font-size:13px">그날부터 4일째까지의 날수 = 대입한 횟수</text>
+  </svg>
+  <figcaption><b>4일째를 마지막 날로 정하고 거꾸로 채운 표.</b> 화살표처럼 오른쪽에서 왼쪽으로 한 칸 갈 때마다 우변에 한 번 대입한다. 수는 소수 둘째 자리까지 반올림했다.</figcaption>
+</figure>
+
+<p>0에서 시작해 $k$번 대입했을 때 state $s$에서 얻은 수를 $v_k(s)$로 쓴다. 이 수는 $s$에서 시작해 앞으로 $k$일 동안 받는 이익만 할인해 더한 합의 평균이다. $V_t(s)$의 아래첨자는 시각이었지만 여기서 $k$는 대입한 횟수다. 0을 한 번 대입하면 고장의 수는 −7.5이고, 얻은 수를 거듭 대입하면 6.375에 수렴한다. <b>몇 번째 대입에서 처음 양수가 될까?</b> 먼저 짐작한 뒤 조절기를 움직여 보자.</p>
+
+<figure class="interactive" id="fig-iterate">
+  <div class="plot-host" id="iterate-plot"></div>
+  <div class="readout" id="iterate-readout" aria-live="polite">
+    <div>정상<br><b id="iterate-normal">12.48</b></div>
+    <div>고장<br><b id="iterate-broken" style="color:var(--warm)">−4.26</b></div>
+  </div>
+  <div class="controls"><div class="control">
+    <label for="iterate-k">대입 <b id="iterate-value" style="display:inline-block;width:1.4em;text-align:right">3</b>번</label>
+    <input type="range" id="iterate-k" min="0" max="30" step="1" value="3" aria-valuetext="대입 3번">
+  </div></div>
+  <figcaption><b>되풀이해 대입하면 두 value에 수렴한다.</b> 가로는 대입한 횟수, 세로는 $v_k(s)$다. 점선은 연립방정식을 풀어 얻은 23.25와 6.375다. 아래의 두 수는 소수 둘째 자리까지 반올림했다.</figcaption>
+</figure>
+
+<p>5번째에는 −0.50이고 6번째에 0.87로 처음 양수가 된다. 30번 대입하면 고장의 수는 약 6.35다. $k$번 대입한 수에는 $k$일이 지난 뒤에 받을 이익이 빠져 있다. 하루 이익의 절댓값은 9를 넘지 않고, 빠진 이익에는 차례로 $0.8^k$, $0.8^{k+1}$, …을 곱한다. 그래서 어느 기록에서나 빠진 부분의 절댓값은 다음 등비급수의 합을 넘지 않는다.</p>
+
+$$\begin{aligned}&amp;9\cdot0.8^k+9\cdot0.8^{k+1}+\cdots\\&amp;=\frac{9\cdot0.8^k}{1-0.8}=45\cdot0.8^k\end{aligned}$$
+
+<p>따라서 <a href="391-markov-reward-processes.html#formula-discounted">빠진 부분의 평균도 절댓값이 이 값 이하다</a>. 30번 대입하면 value와의 차는 절댓값이 0.056을 넘지 않는다.</p>
+
+<div class="box theorem" id="formula-evaluation">
+  <p class="box-label">공식 · 되풀이 대입으로 $v_\pi$를 구한다</p>
+  <p>조건은 <a href="#formula-bellman">Bellman equation</a>과 같고, reward의 절댓값은 정해진 수 $c$를 넘지 않는다. 모든 state에서 ${v_0(s)=0}$으로 두고 다음 계산을 되풀이한다.</p>
+  $$\begin{aligned}&amp;v_{k+1}(s)=\sum_a\pi(a\mid s)\Bigl\{r(s,a)\\&amp;\quad+\gamma\sum_{s'}p(s'\mid s,a)\,v_k(s')\Bigr\}\end{aligned}$$
+  <p>$v_k(s)$는 $s$에서 시작해 policy $\pi$를 따르며 처음 $k$번 받는 reward만 할인해 더한 합의 평균이다. $k$를 늘리면 $v_\pi(s)$에 수렴한다.</p>
+  $$\lvert v_\pi(s)-v_k(s)\rvert\le\frac{c\gamma^k}{1-\gamma}$$
+</div>
+
+<p>정해 둔 policy의 value function을 구하는 일을 <b>policy evaluation</b>이라고 한다. 방법 둘을 보았다. 어느 방법이든 $r_\pi$와 $P_\pi$를 먼저 구한다. 되풀이해 대입하는 방법은 한 번마다 $r_\pi+\gamma P_\pi v_k$를 계산한다. $v_k$는 state마다의 $v_k(s)$를 적은 열벡터다. State가 $n$개이면 두 방법은 다음과 같이 다르다.</p>
+
+<div class="table-wrap" id="table-methods">
+<table class="explain">
+  <thead><tr><td></td><th scope="col">연립방정식을 푼다</th><th scope="col">되풀이해 대입한다</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">얻는 수</th><td>정확한 값</td><td>되풀이할수록 $v_\pi$에 수렴하는 근삿값</td></tr>
+    <tr><th scope="row">곱셈의 수</th><td>소거법으로 풀면 <a href="084-lu-factorization.html#cost">$n^3$에 비례</a></td><td>한 번 대입할 때 약 $n^2$번</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>State가 둘뿐이면 식을 바로 푸는 쪽이 간단하다. State가 많으면 대입하는 쪽이 계산이 적을 수 있다. 다만 $\gamma$가 1에 가까우면 $\gamma^k$이 천천히 줄어 여러 번 대입해야 할 수 있다.</p>
+
+<h2 id="answer">처음 질문에 답한다</h2>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">질문의 답</p>
+  <p>State마다 return의 평균을 미지수로 두고, state마다 식을 하나씩 세워 연립해 푼다. 끝나는 날이 없으면 내일부터의 문제가 오늘부터의 문제와 같다. 그래서 지금 state에서 시작할 때의 평균을 다음 state에서 시작할 때의 평균으로 적을 수 있다. 이 식이 Bellman equation이다.</p>
+  <p>State와 action이 유한 개이고, reward의 절댓값이 정해진 수를 넘지 않으며, ${0\le\gamma\lt1}$이라고 하자. Policy가 지금 state만 보고 action을 정하며 시각에 따라 바뀌지 않으면, 이 식의 해는 하나뿐이고 그것이 return의 평균이다.</p>
+</div>
+
+<p>정상인 날에는 한 명을 부르고 고장인 날에는 동전을 던져 정하며 기계를 계속 쓴다고 하자. 고장에서 시작하면 할인해 더한 이익의 평균은 6.375, 곧 6만 3,750원이다. 정상에서 시작하면 23만 2,500원이다.</p>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="uses-box">
+  <p class="box-label">주문하는 규칙 하나를 평가한다</p>
+  <ul>
+    <li><b>재고.</b> 생수처럼 철이 따로 없는 물건을 파는 가게가 있다. 저녁에 남은 상자가 10개보다 적으면 30개가 되도록 주문한다는 규칙을 정해 두었다. 남은 상자의 수가 state이고 이 규칙이 policy다. 날마다 몇 상자가 팔릴지의 확률을 알고, 그 확률이 날에 따라 바뀌지 않으며 지난날에 팔린 수와 관계없다고 하자. 그러면 남은 상자의 수마다 식을 하나씩 세울 수 있다. 연립해 풀면 이 규칙으로 앞으로 받을 할인한 이익의 평균이 나온다.</li>
+  </ul>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<ul>
+  <li>고장에서 오늘 하루만 정비사 수를 따로 정하면 한 명은 4.5, 두 명은 8.25였다. 이 장에서는 policy를 하나 정해 두고 그 value를 구했다. <b>어느 state에서 시작해도 다른 모든 policy보다 value가 작지 않은 policy가 있을까? 있다면 어떤 policy가 그런지 어떻게 알아볼까?</b> <a href="1017-bellman-optimality-equation.html">Bellman optimality equation</a> 장에서 다룬다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li>끝나는 날이 없고, policy가 지금 state만 보고 action을 정한다고 하자. 다음 state의 확률, reward의 평균, policy는 시각에 따라 바뀌지 않는다고 하자. 그러면 <a href="#same-problem">내일부터의 문제가 오늘부터의 문제와 같다</a>. 그래서 구해야 할 평균은 state마다 하나씩이다.</li>
+    <li>State $s$에서 시작해 policy $\pi$를 따를 때 return의 평균을 <a href="#def-value-function">$v_\pi(s)$</a>로 쓴다. 이 함수 $v_\pi$가 value function이다.</li>
+    <li><a href="#formula-bellman">Bellman equation</a>은 $v_\pi(s)$를 지금 받을 reward의 평균과 다음 state의 value로 적은 식이다. State와 action이 유한 개이고 reward의 절댓값이 정해진 수를 넘지 않으며 ${0\le\gamma\lt1}$이라고 하자. Policy가 지금 state만 보고 action을 정하며 시각에 따라 바뀌지 않으면 해가 하나뿐이다. ${\gamma}$는 reward를 한 걸음 늦게 받을 때마다 곱하는 수다.</li>
+    <li>$v_\pi$가 이 식의 하나뿐인 해인 까닭은 policy를 정하면 문제를 <a href="#thm-chain">Markov reward process로 바꿀 수 있기</a> 때문이다. Reward와 다음 state의 확률을 policy로 평균해도 return의 평균은 같다.</li>
+    <li><a href="#def-action-value">$q_\pi(s,a)$</a>는 state $s$에서 첫 action만 $a$로 정하고 그다음부터 $\pi$를 따를 때 return의 평균이다. 이 수를 $\pi$의 확률로 평균하면 $v_\pi(s)$다.</li>
+    <li>정해 둔 policy의 value function을 구하는 일이 <a href="#evaluation">policy evaluation</a>이다. Bellman equation을 연립해 풀거나, 0에서 시작해 그 우변에 되풀이해 대입한다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-once">
+  <p class="box-label">질문 1</p>
+  <p>오늘 기계가 정상이다. 오늘만 두 명을 부르고, 내일부터는 이 장의 policy를 따르기로 했다. Return의 평균은 얼마인가? 이 수를 $q_\pi$로 어떻게 쓰는가?</p>
+  <details><summary>답 보기</summary>
+    <p>$q_\pi(\text{정상},\text{두 명})$이다. 표에서 오늘의 이익은 3이고, 내일은 확률 0.95로 정상, 0.05로 고장이다.</p>
+    $$\begin{aligned}&amp;3+0.8\,(0.95\cdot23.25\\&amp;\qquad+0.05\cdot6.375)=20.925\end{aligned}$$
+    <p>이 policy는 정상에서 두 명을 부르지 않지만, 첫 action만 따로 정한 것이므로 $q_\pi$로 쓸 수 있다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-solution">
+  <p class="box-label">질문 2</p>
+  <p>어떤 사람이 동전을 던지는 policy의 value가 정상에서 20, 고장에서 5라고 했다. 연립방정식을 풀지 않고 맞는지 확인해 보자. 23.25와 6.375도 똑같이 확인해 보자. 식을 만족하면 그것만으로 value라고 해도 되는가?</p>
+  <details><summary>답 보기</summary>
+    <p>20과 5를 Bellman equation의 우변에 넣는다.</p>
+    <ul>
+      <li>정상: $6+0.8\,{(0.9\cdot20}+{0.1\cdot5)}=20.8$</li>
+      <li>고장: $-7.5+0.8\,{(0.65\cdot20}+{0.35\cdot5)}=4.3$</li>
+    </ul>
+    <p>좌변의 20, 5와 다르므로 틀렸다. 23.25와 6.375를 넣으면 다시 23.25와 6.375가 나온다. Value라고 해도 된다. Value는 이 식을 만족하고, 식의 해는 <a href="#formula-bellman">하나뿐</a>이기 때문이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-new-policy">
+  <p class="box-label">질문 3</p>
+  <p>고장인 날 한 명을 부를 확률을 날마다 0.2로, 두 명을 부를 확률을 0.8로 바꾸었다. 고장의 새 value를 ${0.2\cdot4.5+0.8\cdot8.25}$로 구해도 되는가?</p>
+  <details><summary>답 보기</summary>
+    <p>안 된다. 4.5와 8.25는 내일부터 고장인 날마다 동전을 던질 때의 수다. 이제는 내일부터도 새 확률로 정하므로 내일의 value가 23.25와 6.375라고 할 수 없다. 두 value를 다시 미지수로 두고 식을 세워야 한다.</p>
+    <p>고장인 날 이익의 평균은 ${0.2\cdot(-6)}+{0.8\cdot(-9)}=-8.4$다. 내일 정상일 확률은 ${0.2\cdot0.4}+{0.8\cdot0.9}=0.8$이다. 정상의 value를 $x$, 고장의 value를 $y$로 쓰면 풀 식은 다음과 같다.</p>
+    $$\begin{aligned}x&amp;=6+0.8\,(0.9x+0.1y)\\y&amp;=-8.4+0.8\,(0.8x+0.2y)\end{aligned}$$
+    <p>${0.2\cdot4.5+0.8\cdot8.25}$는 오늘만 정비사 수를 새 확률로 정하고 내일부터 원래의 policy를 따를 때 return의 평균이다.</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  /* policy로 평균한 하루의 이익과 다음 state의 확률. 정상, 고장의 차례다 */
+  var P = [[0.9, 0.1], [0.65, 0.35]], r = [6, -7.5], VALUE = [23.25, 6.375], GAMMA = 0.8, LAST = 30;
+  var values = [[0, 0]];
+  for (var i = 0; i < LAST; i++) {
+    values.push(P.map(function (row, s) { return r[s] + GAMMA * (row[0] * values[i][0] + row[1] * values[i][1]); }));
+  }
+  var byId = function (id) { return document.getElementById(id); };
+  var input = byId('iterate-k'), k = 3;
+  function show(x) { return (x < 0 ? '−' : '') + Math.abs(x).toFixed(2); }
+
+  var plot = Plot.create(byId('iterate-plot'), {
+    x: [-0.8, 31], y: [-10, 27], aspect: 0.72, maxWidth: 480, pad: { l: 40, r: 10, t: 26, b: 30 },
+    xTicks: [0, 5, 10, 15, 20, 25, 30], yTicks: [-10, 0, 10, 20], yFormat: function (y) { return y < 0 ? '−' + (-y) : String(y); },
+    label: '대입한 횟수에 따른 정상과 고장의 수. 정상은 23.25, 고장은 6.375에 수렴한다.'
+  }, function (fig) {
+    fig.line([-0.8, 23.25], [31, 23.25], { cls: 'accent dashed' });
+    fig.line([-0.8, 6.375], [31, 6.375], { cls: 'warm dashed' });
+    fig.text([31, 23.25], '정상 23.25', { dy: -8, anchor: 'end', cls: 'accent' });
+    fig.text([31, 6.375], '고장 6.375', { dy: -8, anchor: 'end', cls: 'warm' });
+    for (var n = 0; n <= k; n++) {
+      fig.point([n, values[n][0]], { cls: 'accent', r: n === k ? 6 : 3.4 });
+      fig.point([n, values[n][1]], { cls: 'warm', r: n === k ? 6 : 3.4 });
+    }
+    fig.text([-0.8, 27], '만 원', { dx: -34, dy: -10, cls: 'muted' });
+    fig.text([31, -10], '대입한 횟수', { dy: 20, anchor: 'end', cls: 'muted' });
+  });
+
+  function update() {
+    k = Number(input.value);
+    byId('iterate-value').textContent = k;
+    byId('iterate-normal').textContent = show(values[k][0]);
+    byId('iterate-broken').textContent = show(values[k][1]);
+    input.setAttribute('aria-valuetext', '대입 ' + k + '번');
+    plot.redraw();
+  }
+  input.addEventListener('input', update);
+  update();
+});
+</script>
+
+<!-- BODY:END -->
+
+</article>
+</main>
+</body>
+</html>
