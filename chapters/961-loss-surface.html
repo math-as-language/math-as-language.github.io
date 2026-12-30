@@ -3,20 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Loss surface · 수학이라는 언어</title>
+<title>Loss surface: gradient descent가 멈추는 곳 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="deep-learning">
 <meta name="book:order" content="5095">
-<meta name="book:summary" content="신경망의 손실은 볼록하지 않은데, gradient descent는 왜 나쁜 곳에 갇히지 않는가?">
+<meta name="book:summary" content="처음 가중치를 난수로 정하고 gradient descent로 neural network의 loss를 줄일 때, loss가 큰 곳에서 멈출 수 있는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="신경망의 손실은 볼록하지 않은데, gradient descent는 왜 나쁜 곳에 갇히지 않는가?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<style>
+.chapter .table-wrap :is(td, th) { padding-inline: 6px; text-align: center; }
+.chapter tbody th { border-bottom-color: var(--rule); }
+#table-known :is(td, th) { white-space: normal; }
+#table-known table { min-width: 0; }
+#table-factors table, #table-units table, #table-954 table { width: min(100%, 460px); }
+@media (max-width: 340px) {
+  .chapter .table-wrap table { font-size: 14px; }
+  .chapter .table-wrap :is(td, th) { padding-inline: 3px; }
+}
+.loss-key { margin: .5em 0; text-align: center; font: 14px/1.6 var(--sans); }
+/* 조작 그림: 휴대폰에서도 두 평면을 나란히 두고, 손잡이의 자리가 바뀌지 않게 한다 */
+#fig-start .small-multiples, #fig-regions .small-multiples { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#fig-start .readout > div { flex-basis: 100%; text-align: center; }
+#fig-start .readout b.is-warm { color: var(--warm); }
+#start-u-value, #start-w-value { display: inline-block; min-width: 2.2em; }
+</style>
+<meta name="description" content="처음 가중치를 난수로 정하고 gradient descent로 neural network의 loss를 줄일 때, loss가 큰 곳에서 멈출 수 있는가?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/961-loss-surface.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="Loss surface">
-<meta property="og:description" content="신경망의 손실은 볼록하지 않은데, gradient descent는 왜 나쁜 곳에 갇히지 않는가?">
+<meta property="og:title" content="Loss surface: gradient descent가 멈추는 곳">
+<meta property="og:description" content="처음 가중치를 난수로 정하고 gradient descent로 neural network의 loss를 줄일 때, loss가 큰 곳에서 멈출 수 있는가?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/961-loss-surface.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +50,559 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>Loss surface</h1>
-  <p class="lead">신경망의 손실은 볼록하지 않은데, gradient descent는 왜 나쁜 곳에 갇히지 않는가?</p>
+  <h1>Loss surface: gradient descent가 멈추는 곳</h1>
+  <p class="lead">처음 가중치를 난수로 정하고 gradient descent로 neural network의 loss를 줄일 때, loss가 큰 곳에서 멈출 수 있는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">시작점을 조금만 바꾸어도</h2>
+
+<p><a href="954-neural-networks.html">Neural network</a> 장의 <a href="954-neural-networks.html#table-training">실험</a>에서는 두 스위치의 네 상태를 가르는 network를 훈련했다. 가중치와 상수 아홉 개를 난수로 정하고 gradient descent로 고쳤다. 네 점을 모두 맞히는 가중치와 상수가 있는데도, 훈련 1000번 가운데 746번은 찾지 못했다. 수가 아홉 개이면 loss를 그림 하나로 볼 수 없다. 그래서 가중치가 둘뿐인 식을 먼저 보자.</p>
+
+<p>입력 $x$에 $u$를 곱하고 다시 $w$를 곱한 값 $wux$를 점수라고 하자. 훈련에 쓰는 예는 하나이고, 입력도 답도 1이다. 점수에서 답을 뺀 값을 제곱해 loss로 쓴다.</p>
+
+$$J(u,w)=(wu\cdot1-1)^2=(uw-1)^2$$
+
+<figure id="fig-first">
+<div class="plot-host" id="first-plot"></div>
+<figcaption><b>시작점 다섯에서 gradient descent로 움직인 경로.</b> Step size는 0.1이다. 빈 동그라미가 시작점이고 색칠한 점이 끝이다. 가는 선은 loss가 같은 점을 이은 등고선이고, 작은 수는 그 loss다. 굵은 두 곡선에서는 loss가 0이다.</figcaption>
+</figure>
+
+<p>$(0.9,-0.8)$에서 시작하면 loss가 0인 곡선으로 간다. 바로 곁의 $(0.9,-0.9)$에서 시작하면 원점으로 간다. 원점의 loss는 1이다.</p>
+
+<p class="question">처음 가중치를 난수로 정해도 $(0.9,-0.9)$ 같은 시작점을 만날까?</p>
+
+<p>이 식에는 상수와 ReLU가 없다. 그래서 <a href="954-neural-networks.html#def-neural-network">앞에서 정의한 neural network</a>는 아니다. 대신 멈추는 곳을 손으로 모두 계산할 수 있다. 이 식에서 방법을 익힌 다음 <a href="#relu">ReLU를 다시 넣는다</a>.</p>
+
+<h2 id="shape">가중치마다 loss 하나</h2>
+
+<p>첫 그림의 평면에서는 점 하나가 가중치 한 쌍이다. 점마다 loss를 높이로 삼으면 그래프가 된다.</p>
+
+<div class="box definition" id="def-loss-surface">
+<p class="box-label">정의 · loss surface</p>
+<p>모든 가중치와 상수를 늘어놓은 벡터를 $\theta$라고 하자. $\theta$에 loss $J(\theta)$를 대응시킨 함수의 그래프를 loss surface라고 한다.</p>
+</div>
+
+<p>우리 식에서는 $\theta=(u,w)$라서 그래프가 공간의 곡면이다. 첫 그림은 이 곡면의 등고선을 그린 것이다. 가중치와 상수가 아홉 개인 network에서는 $\theta$의 성분도 아홉 개라 그래프를 그대로 그릴 수 없다. 그래도 뜻은 같다.</p>
+
+<p>이 $J$는 <a href="145-convexity.html#def-convexity">convex function</a>일까? $(1,1)$과 $(-1,-1)$에서는 두 가중치의 곱이 1이라 loss가 0이다. 두 점을 이은 선분 위의 loss를 보자. 선분 위의 점은 $(t,t)$로 쓸 수 있다($-1\le t\le1$).</p>
+
+<figure id="fig-midpoint">
+<div class="plot-host" id="midpoint-plot"></div>
+<figcaption><b>$(-1,-1)$에서 $(1,1)$까지의 loss $(t^2-1)^2$.</b> 점선은 두 끝을 이은 현이다.</figcaption>
+</figure>
+
+<p>선분의 중점은 원점이고 $J(0,0)=1$이다. Convex function이라면 중점의 loss가 두 끝의 loss 평균인 0 이하여야 한다. 그러므로 $J$는 convex function이 아니다. <a href="954-neural-networks.html#check-swap">Neural network 장</a>에서 hidden unit 두 개의 순서를 바꾸어 loss가 convex function이 아님을 보인 것과 같은 방법이다.</p>
+
+<p>Loss가 가장 작은 점은 $(1,1)$과 $(-1,-1)$ 말고도 있다. Loss는 $uw=1$일 때만 0이므로, loss가 0인 점들은 곡선 $uw=1$을 이룬다. 이 곡선 위의 한 점에서 $u$에 0이 아닌 수 $c$를 곱하고 $w$를 $c$로 나누면 곱 $uw$는 그대로 1이다. 그래서 옮긴 점도 곡선 위에 있다.</p>
+
+<h2 id="stationary">멈출 수 있는 곳을 모두 구하기</h2>
+
+<div class="box attempt" id="attempt-local">
+<p class="box-label">시도 · convex function이 아니니 loss가 큰 local minimum이 있을 것이다</p>
+<p>Convex function에서는 <a href="145-convexity.html#thm-local-global">local minimum이 모두 global minimum</a>이다. $J$는 convex function이 아니다. Global minimum보다 loss가 큰 local minimum을 나쁜 local minimum이라고 하자. $J$에는 나쁜 local minimum이 있고, $(0.9,-0.9)$에서 시작한 점은 거기에서 멈춘 것이 아닐까?</p>
+<p class="verdict"><b>막힌 곳.</b> Local minimum이 모두 global minimum이라는 정리는 convex function일 때만 쓸 수 있다. Convex function이 아닐 때 나쁜 local minimum이 있는지는 이 정리로 알 수 없다. 직접 찾아보아야 한다.</p>
+</div>
+
+<p>먼저 '멈춘다'의 뜻을 정하자. 어느 때부터 점이 더 움직이지 않거나, 계속 움직이면서 한 점에 한없이 가까워지면, 그 점에서 멈춘다고 하자. 정한 횟수를 다 써서 계산을 그만둔 것은 멈춘 것이 아니다.</p>
+
+<p>점이 $p$에 한없이 가까워지면 한 번에 움직이는 거리도 0에 가까워진다. 이 거리는 $\eta\lVert\nabla J\rVert$이고 step size $\eta$는 정해진 양수이므로, gradient의 길이가 0에 가까워진다. 우리 $J$의 gradient는 연속이므로 $\nabla J(p)=0$이다. 즉 멈추는 곳은 <a href="130-multivariable-extrema.html#def-stationary">stationary point</a>다. Gradient의 두 성분을 구하자.</p>
+
+$$\begin{aligned}\frac{\partial J}{\partial u}&amp;=2(uw-1)w\\[6pt]\frac{\partial J}{\partial w}&amp;=2(uw-1)u\end{aligned}$$
+
+<p>$uw=1$이면 두 성분이 모두 0이다. $uw\ne1$이면 $w=0$이고 $u=0$일 때만 두 성분이 모두 0이다. 그러므로 stationary point는 곡선 $uw=1$ 위의 점과 원점뿐이다. Loss는 음수가 될 수 없으므로 loss가 0인 곡선 위의 점은 모두 global minimum이다. Loss가 0보다 큰 stationary point는 원점 하나다.</p>
+
+<p>원점은 local minimum일까? 원점을 지나는 두 직선을 따라 loss를 계산해 보자. 한 직선 위의 점은 $(t,t)$로, 다른 직선 위의 점은 $(t,-t)$로 쓴다.</p>
+
+<figure id="fig-origin">
+<div class="small-multiples two"><div><p class="cell-title">(t, t)를 따라</p><div class="plot-host" id="origin-same"></div></div><div><p class="cell-title">(t, −t)를 따라</p><div class="plot-host" id="origin-opposite"></div></div></div>
+<figcaption><b>원점을 지나는 두 단면.</b> $t=0$이 원점이다. $(t,t)$에서는 loss가 $(t^2-1)^2$이고, $(t,-t)$에서는 $(t^2+1)^2$이다.</figcaption>
+</figure>
+
+<p>원점에서 $(t,t)$를 따라 조금 움직이면 loss가 1보다 작아지고, $(t,-t)$를 따라 움직이면 1보다 커진다. 그러므로 원점은 saddle point다. <a href="130-multivariable-extrema.html#formula-second-test">Hessian으로 판정</a>해도 같다.</p>
+
+$$H_J(0,0)=\begin{pmatrix}0&amp;-2\\-2&amp;0\end{pmatrix}$$
+
+<p>$(1,1)$은 eigenvalue가 $-2$인 eigenvector이고, $(1,-1)$은 eigenvalue가 2인 eigenvector다. 부호가 다른 eigenvalue가 있으므로 saddle point다. 그러므로 이 식에는 나쁜 local minimum이 없다.</p>
+
+<p>이제 물음이 좁아졌다. 이 식에서 loss가 큰 곳에 멈춘다면 그곳은 원점이다. 그런데 원점 가까이에는 loss가 더 작은 쪽이 있다. 원점으로 가는 시작점은 얼마나 될까?</p>
+
+<h2 id="saddle">원점으로 가는 시작점</h2>
+
+<p>원점에서 loss가 줄어드는 방향은 $(1,1)$이고 커지는 방향은 $(1,-1)$이다. 점이 두 방향으로 얼마나 나가 있는지는 합 $u+w$와 차 $u-w$로 알 수 있다. 움직일 때마다 합과 차가 어떻게 바뀌는지 보자.</p>
+
+<p>$r=1-uw$라고 하자. $r$은 답에서 점수를 뺀 값이다. 한 번 움직인 뒤의 가중치를 $u'$, $w'$로 쓰자. 여기서 ′는 미분이 아니라 다음 값을 뜻한다.</p>
+
+$$\begin{aligned}u'&amp;=u+2\eta rw\\w'&amp;=w+2\eta ru\end{aligned}$$
+
+<p>두 식을 더하면 합이, 빼면 차가 공통인수로 묶인다.</p>
+
+$$\begin{aligned}u'+w'&amp;=(1+2\eta r)(u+w)\\u'-w'&amp;=(1-2\eta r)(u-w)\end{aligned}$$
+
+<p>$(0.9,-0.8)$에서 $\eta=0.1$로 움직여 보자. 처음에는 $r=1+0.72=1.72$다. 합 0.1에는 1.344가, 차 1.7에는 0.656이 곱해진다. 움직이고 나면 $r$이 달라지므로 다음에 곱해지는 수도 달라진다. 25번 움직이는 동안 합과 차는 다음과 같다.</p>
+
+<figure id="fig-sum">
+<div class="plot-host" id="sum-plot"></div>
+<figcaption><b>$(0.9,-0.8)$에서 시작했을 때 합과 차.</b> 가로는 움직인 횟수다. 색칠한 점은 합 $u+w$이고, 빈 동그라미는 차 $u-w$다.</figcaption>
+</figure>
+
+<p>합은 0.1에서 시작해 2 가까이까지 커진다. 원점에서는 합이 0이므로 이 점은 원점에서 멈출 수 없다. $(0.9,-0.9)$에서는 합이 0이다. 0에는 무엇을 곱해도 0이라 합은 끝까지 0이다. 차는 0에 가까워지므로 점은 원점으로 간다.</p>
+
+<p>다른 시작점에서도 그럴까? 이제 $\eta=0.1$이고, 시작점은 $\lvert u\rvert\le1$, $\lvert w\rvert\le1$인 정사각형 안에 있다고 하자. 처음에는 $uw$가 $-1$과 1 사이이므로 $r$은 0 이상 2 이하다. 이 정사각형에서 시작하면 $r$에는 매번 0.54보다 크고 1 이하인 수가 곱해진다(계산은 <a href="#proof-converge">아래의 접은 증명</a>에 있다). 그래서 $r$은 커지지 않고 음수가 되지도 않아 계속 0 이상 2 이하다. 따라서 합과 차에 곱해지는 수의 범위는 다음과 같다.</p>
+
+<div class="table-wrap" id="table-factors">
+<table>
+<thead><tr><th scope="col"></th><th scope="col">곱해지는 수</th><th scope="col">범위</th></tr></thead>
+<tbody>
+<tr><th scope="row">합 $u+w$</th><td>$1+0.2r$</td><td>1 이상 1.4 이하</td></tr>
+<tr><th scope="row">차 $u-w$</th><td>$1-0.2r$</td><td>0.6 이상 1 이하</td></tr>
+</tbody>
+</table>
+</div>
+
+<ul>
+<li><b>처음 합이 0이 아닐 때.</b> 합의 크기는 줄지 않고 부호도 바뀌지 않는다. 그래서 원점으로 갈 수 없다. 이때 $r$에 매번 곱해지는 양수는 1보다 작은 정해진 값을 넘지 않는다(<a href="#proof-converge">아래 증명</a>의 4번). 그래서 $r$은 0에 가까워진다. 점은 곡선 $uw=1$ 위의 한 점으로 간다.</li>
+<li><b>처음 합이 0일 때.</b> 합은 늘 0이므로 $w=-u$이고 $r=1+u^2\ge1$이다. 차에는 매번 0.6 이상 0.8 이하인 수가 곱해진다. 그래서 차는 0에 가까워지고 점은 원점으로 간다.</li>
+</ul>
+
+<aside class="margin-note">정사각형 밖에서는 합이 0이 아니어도 원점으로 갈 수 있다. $\eta=0.1$이고 $(3,2)$에서 시작하면 $r=-5$라 합에 0이 곱해진다. 다음 점은 $(1,-1)$이고, 그다음부터는 원점으로 간다.</aside>
+
+<div class="box proof" id="proof-converge">
+<p class="box-label">증명 · $r$은 커지지 않고, 합이 0이 아니면 0에 가까워진다</p>
+<details>
+<summary>곱해지는 수의 범위를 구하는 과정 보기</summary>
+<p>$\eta=0.1$이고 처음에 $u$와 $w$의 절댓값은 모두 1 이하다. $V=u^2+w^2$으로 놓는다.</p>
+<ol>
+<li><b>움직이기 전의 범위.</b> 처음에 $0\le r\le2$이고 $\lvert u^2-w^2\rvert\le1$이다. 이 두 범위가 끝까지 유지되는지 보자. $V^2=(u^2-w^2)^2+4(uw)^2$이고 $\lvert uw\rvert\le1$이므로 $V\le\sqrt5$다. 또 $(\lvert u\rvert-\lvert w\rvert)^2\ge0$이므로 $\lvert uw\rvert\le\frac V2$다.</li>
+<li><b>$r$에 곱해지는 수.</b> $u'w'$를 전개해 1에서 빼면 다음과 같다.
+$$\begin{aligned}&amp;1-u'w'\\&amp;=r(1-0.2V\\&amp;\qquad-0.04\,r\,uw)\end{aligned}$$
+$r\,uw=uw-(uw)^2$은 $\frac14$ 이하다. 그래서 괄호 안의 수는 $1-0.2\sqrt5-0.01$ 이상이고, 이 값은 0.54보다 크다. 한편 $r\,uw\ge-2\cdot\frac V2=-V$이므로 괄호 안의 수는 $1-0.16V$ 이하다. 양수이고 1 이하인 수가 곱해지므로 $0\le r\le2$는 다음에도 맞고 $r$은 커지지 않는다.</li>
+<li><b>$u^2-w^2$의 범위.</b> $u^2-w^2$은 합과 차의 곱이다. 여기에는 $(1+0.2r)(1-0.2r)=1-0.04r^2$이 곱해진다. 이 수는 0.84 이상 1 이하이므로 $\lvert u^2-w^2\rvert\le1$은 다음에도 맞다. 1번의 두 범위가 모두 유지되므로 2번을 되풀이해서 쓸 수 있다.</li>
+<li><b>$r$이 0에 가까워진다.</b> 처음 합을 $s$라고 하자. $2V=(u+w)^2+(u-w)^2$이므로 $V\ge\frac{(u+w)^2}2$이다. 합의 크기는 줄지 않으므로 $V\ge\frac{s^2}2$이다. 2번에 따라 $r$에는 매번 $1-0.08s^2$ 이하인 양수가 곱해진다. $s\ne0$이면 이 수는 1보다 작다. 이때 $k$번 움직인 뒤의 $r$은 $2(1-0.08s^2)^k$ 이하이므로 0에 가까워진다.</li>
+<li><b>점도 한 점에 가까워진다.</b> 한 번에 움직이는 거리는 $0.2\,r\sqrt V$다. $k$번 움직인 뒤에는 이 거리가 $0.4\sqrt[4]5\,(1-0.08s^2)^k$ 이하다. $s\ne0$이면 공비 $1-0.08s^2$이 0과 1 사이이므로, 이 상한을 모두 더한 <a href="049-limits.html#geometric-series">등비급수</a>는 수렴한다. 따라서 거리를 모두 더해도 유한하다. 그래서 점은 한 점에 수렴하고, 그 점에서 $r=0$, 즉 $uw=1$이다.</li>
+</ol>
+</details>
+</div>
+
+<p>정사각형에서 합이 0인 점은 대각선 하나를 이룬다. $u$와 $w$를 $-1$부터 1까지의 <a href="208-continuous-distributions.html#def-uniform">uniform distribution</a>에서 서로 독립으로 뽑으면, 시작점이 어떤 부분에 들 확률은 그 부분의 넓이를 정사각형의 넓이 4로 나눈 값이다. 대각선의 넓이는 0이므로 원점에서 멈출 확률은 0이다. 확률이 0이라고 해서 그런 시작점이 없는 것은 아니다. $(0.9,-0.9)$가 그 예다.</p>
+
+<div class="box theorem" id="formula-sum">
+<p class="box-label">공식 · 합과 차에 곱해지는 수</p>
+<p>$J(u,w)=(uw-1)^2$이고 $r=1-uw$다. $u'$, $w'$는 step size $\eta$로 한 번 움직인 뒤의 가중치다.</p>
+<ul>
+<li>모든 점과 모든 $\eta&gt;0$에서 다음이 맞다.
+$$\begin{aligned}u'+w'&amp;=(1+2\eta r)(u+w)\\u'-w'&amp;=(1-2\eta r)(u-w)\end{aligned}$$
+다음 합은 지금 합의 $1+2\eta r$배이고, 다음 차는 지금 차의 $1-2\eta r$배다.</li>
+<li>$\eta=0.1$이고 $\lvert u\rvert\le1$, $\lvert w\rvert\le1$에서 시작한다. $u+w\ne0$이면 $uw=1$인 점에 수렴하고, $u+w=0$이면 원점에 수렴한다.</li>
+</ul>
+</div>
+
+<div class="box proof" id="note-saddle">
+<p class="box-label">참고 · 다른 함수의 saddle point</p>
+<details>
+<summary>saddle point에 수렴할 확률이 0이라는 정리 보기</summary>
+<p>Lee 등은 2016년에 다음을 증명했다. 여기서는 증명하지 않는다. $f$의 Hessian이 모든 점에 있고 그 성분이 모두 연속이라고 하자. 또 모든 점 $x$, $y$에서 $\lVert\nabla f(x)-\nabla f(y)\rVert\le L\lVert x-y\rVert$인 양수 $L$이 있다고 하자. $p$는 stationary point이고, $p$에서 $f$의 Hessian에 음수인 eigenvalue가 있다고 하자. 시작점을 확률밀도함수가 있는 분포에서 뽑고 $0&lt;\eta&lt;\frac1L$로 움직이면, gradient descent가 $p$에 수렴할 확률은 0이다.</p>
+<p>우리 $J$에는 이 정리를 바로 쓸 수 없다. $(t,t)$에서 gradient의 성분은 $2t^3-2t$다. 이 성분을 $t$로 미분한 $6t^2-2$는 $t$가 커지면 한없이 커지므로, 모든 점에서 통하는 $L$이 없다. 그래서 합과 차로 직접 계산했다.</p>
+</details>
+</div>
+
+<p>나쁜 local minimum이 없다는 것은 이 식만의 성질이 아니다. Activation function과 상수를 뺀 식에서는 layer를 더 쌓아도 다음이 맞다. 증명하지 않고 인용한다. Layer의 폭은 그 layer에서 나오는 벡터의 성분 수다.</p>
+
+<div class="box theorem" id="thm-linear">
+<p class="box-label">정리 · activation function이 없을 때의 local minimum (Laurent, von Brecht 2018)</p>
+<p>입력에 행렬을 차례로 곱해 점수를 구한다. 점수는 성분이 여럿인 벡터여도 된다. 행렬 사이에 activation function이 없고 상수도 더하지 않는다. 전체 loss는 예마다 구한 loss의 평균이다. 다음 두 조건이 맞으면 전체 loss의 모든 local minimum은 global minimum이다.</p>
+<ul>
+<li>예마다 구한 loss는 점수의 함수로 보았을 때 convex function이고 미분가능하다.</li>
+<li>모든 hidden layer의 폭이 입력의 성분 수 이상이거나, 모든 hidden layer의 폭이 점수의 성분 수 이상이다.</li>
+</ul>
+</div>
+
+<p>우리 식에서는 입력과 점수의 성분이 하나씩이고 hidden layer의 폭도 1이다. 이 정리는 local minimum만 다루며, gradient descent가 saddle point에서 멈추지 않는다고는 하지 않는다. 또 activation function이 없으면 layer를 아무리 쌓아도 전체 식은 <a href="954-neural-networks.html#formula-affine-layers">일차식 하나</a>다. 스위치 문제를 풀려면 ReLU가 필요했다.</p>
+
+<h2 id="relu">ReLU를 다시 넣으면</h2>
+
+<p>$u$를 곱한 값에 ReLU를 적용하자. 입력이 1이므로 점수는 $w\operatorname{ReLU}(u)$다. 상수를 0으로 두고 hidden unit을 하나만 둔 neural network다.</p>
+
+$$J(u,w)=\bigl(w\operatorname{ReLU}(u)-1\bigr)^2$$
+
+<p>앞에서는 step size를 0.1로 두고 정사각형 안에서 시작했다. 그때 ReLU를 뺀 식에서는 합이 0인 대각선에서 시작할 때만 loss가 1에 가까워졌다. ReLU를 쓰는 network에서는 어디에서 시작하면 loss가 1 아래로 줄지 않을까? 짐작한 다음 시작점을 옮겨 보자.</p>
+
+<figure class="interactive" id="fig-start">
+<div class="small-multiples two"><div><p class="cell-title">ReLU를 뺀 식</p><div class="plot-host" id="start-plain"></div></div><div><p class="cell-title">ReLU를 쓰는 network</p><div class="plot-host" id="start-relu"></div></div></div>
+<div class="readout" aria-live="polite"><div>ReLU를 뺀 식: loss <b id="start-plain-loss">0.00</b></div><div>ReLU를 쓰는 network: loss <b id="start-relu-loss">0.00</b><span id="start-still"></span></div></div>
+<div class="controls">
+<div class="control"><label for="start-u">처음 $u$ = <b id="start-u-value">0.7</b></label><input type="range" id="start-u" min="-0.9" max="0.9" step="0.2" value="0.7" aria-valuetext="0.7"></div>
+<div class="control"><label for="start-w">처음 $w$ = <b id="start-w-value">0.3</b></label><input type="range" id="start-w" min="-0.9" max="0.9" step="0.2" value="0.3" aria-valuetext="0.3"></div>
+</div>
+<figcaption><b>같은 시작점에서 300번 움직인 결과.</b> Step size는 0.1이다. 빈 동그라미가 시작점이고 색칠한 점이 끝이다. 두 점이 겹치면 한 번도 움직이지 않은 것이다. 곡선에서는 loss가 0이다.</figcaption>
+</figure>
+
+<p>ReLU를 쓰는 network에서는 $u$가 음수이면 점이 전혀 움직이지 않는다. $u$가 양수여도 $u+w$가 음수이면 $u$가 0 이하가 된 뒤 멈춘다. 까닭은 $w$를 정해 놓고 $u$만 바꾼 단면에서 볼 수 있다.</p>
+
+<figure id="fig-slice">
+<div class="small-multiples two"><div><p class="cell-title">w = 1일 때</p><div class="plot-host" id="slice-plus"></div></div><div><p class="cell-title">w = −1일 때</p><div class="plot-host" id="slice-minus"></div></div></div>
+<figcaption><b>ReLU를 쓰는 network의 loss를 $u$를 따라 자른 단면.</b> $u\le0$이면 $w$와 상관없이 loss가 1이다. $u&gt;0$이면 loss가 $w=1$에서는 $(u-1)^2$, $w=-1$에서는 $(u+1)^2$이다.</figcaption>
+</figure>
+
+<p>$w=1$이면 $0&lt;u&lt;1$에서 $u$를 키울 때 loss가 줄어든다. $w=-1$이면 반대로 $u&gt;0$에서 $u$를 줄일 때 loss가 줄어든다. 그런데 $u$가 0 이하가 되면 loss가 1로 일정해 더 줄일 수 없다. 이제 모든 시작점을 $u$의 부호와 합 $u+w$의 부호에 따라 나누어 보자.</p>
+
+<h3 id="cases">시작점을 나누어 보기</h3>
+
+<p><b>$u&lt;0$일 때.</b> $\operatorname{ReLU}(u)=0$이므로 점수는 0이고 loss는 1이다. 가까운 점에서도 $u&lt;0$이라 loss가 모두 1이다. <a href="130-multivariable-extrema.html#def-local">Local minimum의 정의</a>에서는 근처의 loss가 그 점의 loss 이상이면 된다. 같아도 된다. 그러므로 이런 점은 모두 loss가 1인 local minimum이다. Global minimum의 loss는 0이므로 나쁜 local minimum이다. ReLU를 뺀 식에는 없던 것이 여기에는 있다. Gradient가 0이므로 step size가 얼마든 점은 움직이지 않는다.</p>
+
+<p><b>$u&gt;0$이고 $u+w&lt;0$일 때.</b> $u&gt;0$인 동안은 ReLU를 뺀 식과 똑같이 움직인다. 합의 크기를 $s$라고 하면 $w=-s-u$이므로 $w&lt;-s$다. 또 $uw&lt;0$이므로 $r&gt;1$이다. 그래서 $u'=u+2\eta rw$는 $u$보다 $2\eta s$ 넘게 작다. 합에는 1보다 큰 수가 곱해지므로 다음 합은 여전히 음수이고 크기는 더 크다. $u$는 매번 처음의 $2\eta s$보다 많이 줄어들므로 언젠가는 0 이하가 된다. 그때부터는 움직이지 않고 loss는 1이다. 어떤 $\eta&gt;0$에서도 그렇다.</p>
+
+<p><b>$u&gt;0$이고 $u+w&gt;0$일 때.</b> $\eta=0.1$이고 정사각형 안에서 시작하면 합은 줄지 않는다. 차에는 0.6 이상 1 이하인 수가 곱해지므로 차의 부호는 바뀌지 않고 크기는 커지지 않는다. $u$는 합과 차를 더해 2로 나눈 값이다. 처음 차가 0 이상이면 차는 계속 0 이상이므로, $u$는 합의 절반 이상이고 양수다. 처음 차가 음수이면 차의 크기는 커지지 않고 합은 줄지 않으므로, $u$는 처음 값보다 작아지지 않는다. 어느 경우에나 $u$가 늘 양수이므로 ReLU를 뺀 식에서와 똑같이 움직여 loss가 0인 점으로 간다.</p>
+
+<p>남은 것은 경계다. $\eta=0.1$이고 정사각형 안에서 시작할 때 $u&gt;0$이고 $u+w=0$이면, 앞에서처럼 원점으로 가고 원점의 loss는 1이다. $u=0$이면 ReLU의 기울기를 <a href="954-neural-networks.html#training">0으로 정해</a> 계산하므로 움직이지 않는다.</p>
+
+<figure id="fig-regions">
+<div class="small-multiples two"><div><p class="cell-title">ReLU를 뺀 식</p><div class="plot-host" id="regions-plain"></div></div><div><p class="cell-title">ReLU를 쓰는 network</p><div class="plot-host" id="regions-relu"></div></div></div>
+<figcaption><b>시작점마다 loss가 얼마에 가까워지나.</b> Step size는 0.1이다. 초록색으로 칠한 곳에서 시작하면 loss가 0에 가까워진다. 주황색 선과 주황색으로 칠한 곳에서 시작하면 loss가 1에 가까워지거나 1이 된다.</figcaption>
+</figure>
+
+<p>경계의 넓이는 0이다. 주황색 부분은 정사각형의 왼쪽 절반과 오른쪽 아래의 삼각형이다. 삼각형의 넓이는 $\frac12$이고 정사각형의 넓이는 4이므로, 주황색 부분의 비율은 다음과 같다.</p>
+
+$$\frac12+\frac{1/2}4=\frac12+\frac18=\frac58$$
+
+<div class="box key" id="answer">
+<p class="box-label">답</p>
+<p>멈출 수 있다. 상수 없이 hidden unit 하나와 ReLU를 쓰는 neural network에서 예 하나로 이것을 증명했다. $u$와 $w$를 $-1$부터 1까지의 uniform distribution에서 서로 독립으로 뽑고 step size를 0.1로 두면, loss가 1인 곳에서 멈출 확률은 $\frac58$이다. 이 가운데 $\frac12$은 loss가 1인 local minimum에서 시작해 한 번도 움직이지 않을 확률이고, $\frac18$은 움직이다가 $u$가 0 이하가 되어 멈출 확률이다.</p>
+<p>ReLU를 뺀 식에서는 loss가 0보다 큰 stationary point가 saddle point 하나뿐이다. 같은 조건에서 거기에 멈출 확률은 0이다.</p>
+</div>
+
+<p>Step size를 다른 양수로 바꾸면, ReLU를 쓰는 network가 loss가 1인 곳에서 멈출 확률은 $\frac58$ 이상이라고만 할 수 있다. 주황색 부분에서 시작하면 어떤 step size에서도 loss가 1 아래로 줄지 않는다. 하지만 step size가 크면 초록색 부분에서 시작해도 loss가 0에 이르지 못할 수 있다.</p>
+
+<h2 id="more">Hidden unit을 늘리면</h2>
+
+<p>스위치 문제에서는 hidden unit을 2개에서 8개로 늘리자 성공한 훈련이 1000번 가운데 254번에서 962번이 되었다. 예 하나로 훈련하는 우리 ReLU network에서도 hidden unit을 $m$개로 늘려 보자. 입력이 1일 때의 점수를 $f$라고 쓴다.</p>
+
+$$\begin{aligned}f={}&amp;w_1\operatorname{ReLU}(u_1)+\cdots\\&amp;+w_m\operatorname{ReLU}(u_m)\end{aligned}$$
+
+<p>Loss는 $(f-1)^2$이고 global minimum의 loss는 0이다. 나쁜 local minimum은 어디에 있을까? 양수인 $u_i$가 하나라도 있으면 $w_i$로 미분한 값은 $2(f-1)u_i$다. $f\ne1$이면 이 값이 0이 아니므로 local minimum이 아니다. 그러므로 나쁜 local minimum에서는 $u_1,\ldots,u_m$이 모두 0 이하다. 거꾸로 $u_1,\ldots,u_m$이 모두 음수이면 근처의 loss가 모두 1이라 나쁜 local minimum이다. Hidden unit을 늘려도 나쁜 local minimum은 없어지지 않는다.</p>
+
+<aside class="margin-note">모든 $u_i$가 0 이하이고 그 가운데 0인 것이 있을 때는 따로 보아야 한다. $u_i=0$이고 $w_i&gt;0$인 unit이 있으면 $u_i$를 조금 키워 loss를 줄일 수 있으므로 local minimum이 아니다.</aside>
+
+<p>이번에는 시작점을 보자. Unit마다 점 $(u_i,w_i)$를 <a href="#fig-regions">앞의 그림</a>에서 ReLU를 쓰는 network의 칸에 놓아 보자. $u_i\le0$이거나 $u_i+w_i\le0$이면 주황색 쪽에 있다. Hidden unit을 늘리면 모든 unit이 주황색 쪽에서 시작할 확률이 작아진다.</p>
+
+<p>모든 unit이 주황색 쪽에서 시작했다면 어떻게 될까? $u_i\le0$인 unit은 $\operatorname{ReLU}(u_i)=0$이고 움직이지 않는다. $u_i&gt;0$인 unit에서는 $u_i+w_i\le0$이므로 $w_i&lt;0$이다. 그래서 점수 $f$는 0 이하다.</p>
+
+<p>$f\le0$이면 $1-f\ge1$이다. $u_i&gt;0$인 unit에서 loss를 $u_i$와 $w_i$로 미분한 값은 각각 $2(f-1)w_i$와 $2(f-1)u_i$다. Hidden unit이 하나일 때의 식에서 $r$ 자리에 $1-f$가 들어간 꼴이므로, 한 번 움직이면 합 $u_i+w_i$에 $1+2\eta(1-f)$가 곱해진다. 이 수는 양수이므로 합은 0 이하로 남는다. 따라서 모든 unit이 계속 주황색 쪽에 있고, 횟수를 아무리 늘려도 $f\le0$이다. Loss는 늘 1 이상이다.</p>
+
+<p>처음 가중치를 앞에서처럼 뽑으면 unit 하나가 주황색 쪽에서 시작할 확률은 $\frac58$이다. Unit마다 서로 독립이므로 모두 주황색 쪽에서 시작할 확률은 $\left(\frac58\right)^m$이다.</p>
+
+<div class="table-wrap" id="table-units">
+<table>
+<caption><b>모든 hidden unit이 주황색 쪽에서 시작할 확률.</b> 가중치는 모두 $-1$부터 1까지의 uniform distribution에서 서로 독립으로 뽑는다.</caption>
+<thead><tr><th scope="col">hidden unit</th><th scope="col">1개</th><th scope="col">2개</th><th scope="col">4개</th><th scope="col">8개</th></tr></thead>
+<tbody><tr><th scope="row">확률</th><td>62.5%</td><td>39.1%</td><td>15.3%</td><td>2.3%</td></tr></tbody>
+</table>
+</div>
+
+<p>초록색 쪽에서 시작한 unit이 하나라도 있으면 loss가 0에 가까워질까? 언제나 그런 것은 아니다. Hidden unit 8개 가운데 7개가 $(0.95,-0.98)$, 하나가 $(0.9,-0.85)$에서 시작하면, step size 0.1로 한 번 움직인 뒤 모든 $u_i$가 음수가 되어 loss가 1인 곳에서 멈춘다.</p>
+
+<p>난수로 뽑은 시작점에서는 이런 일이 얼마나 자주 생길까? $m$이 1, 2, 4, 8일 때 시작점을 2만 개씩 뽑아 step size 0.1로 3000번씩 움직여 보았다. 초록색 쪽에서 시작한 unit이 있는 훈련에서는 모두 loss가 0에 가까워졌다. 확률이 0이라는 뜻은 아니고, 이 실험에서 한 번도 나오지 않았다는 뜻이다.</p>
+
+<h3 id="switch-again">스위치 문제의 실패를 다시 보면</h3>
+
+<p>스위치 문제에서도 같은 까닭으로 멈춘 훈련이 있다. Hidden unit이 두 개이고 step size가 0.5인 조건에서 실패한 훈련 하나를 그렸다.</p>
+
+<figure id="fig-dead">
+<div class="plot-host" id="dead-plot"></div>
+<p class="loss-key">● 실제 답 1　▲ 실제 답 0</p>
+<figcaption><b>두 hidden unit의 $z$가 네 점에서 모두 음수인 훈련.</b> 색칠한 두 부분에서만 $z_1$이나 $z_2$가 양수다. 네 점은 모두 그 밖에 있다.</figcaption>
+</figure>
+
+<p>네 점에서 $\operatorname{ReLU}(z_1)$과 $\operatorname{ReLU}(z_2)$가 모두 0이므로 점수는 어느 점에서나 상수 $b$다. 실제 답이 1인 점과 0인 점이 둘씩이라 평균 loss는 $b=0$일 때 $\ln2\approx0.693$으로 가장 작다. 네 점에서 두 $\operatorname{ReLU}$의 값과 기울기가 모두 0이므로, 고칠 때 $b$만 바뀌고 나머지 가중치와 상수는 그대로다. 이 훈련에서 $b$는 0에 수렴한다. $b=0$인 곳에서 가중치와 상수를 조금 바꾸어도 $z_1$과 $z_2$는 네 점에서 음수이므로 loss를 더 줄일 수 없다. 이곳도 local minimum이다.</p>
+
+<p>실패한 746번이 모두 이런 것은 아니다. 5000번 고친 뒤의 평균 loss에 따라 셋으로 나누면 다음과 같다.</p>
+
+<div class="table-wrap" id="table-954">
+<table>
+<caption><b>실패한 훈련 746번.</b> Gradient의 길이는 중앙값이다.</caption>
+<thead><tr><th scope="col">평균 loss</th><th scope="col">횟수</th><th scope="col">gradient의 길이</th></tr></thead>
+<tbody>
+<tr><th scope="row">약 0.693</th><td>351번</td><td>$10^{-30}$보다 작다</td></tr>
+<tr><th scope="row">약 0.477</th><td>304번</td><td>약 0.0002</td></tr>
+<tr><th scope="row">약 0.347</th><td>91번</td><td>약 0.0003</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>첫 줄의 351번 가운데 114번은 위의 그림과 같은 local minimum에서 멈췄다. 나머지 237번이 도달한 곳도 local minimum인지는 확인하지 못했다. 아래 두 줄의 395번에서는 gradient가 0이 아니었다. 멈춘 것이 아니라 loss가 거의 줄지 않는 것이다. <a href="954-neural-networks.html">Neural network</a> 장에서 <a href="954-neural-networks.html#fig-learned">그림으로 본 실패</a>도 여기에 든다. 이 395번의 훈련에서는 가중치와 상수를 50000번까지 고쳐도 loss가 많아야 0.0002쯤 줄었고 네 점을 모두 맞힌 훈련은 없었다.</p>
+
+<h2 id="known">어디까지 알고 있나</h2>
+
+<div class="table-wrap" id="table-known">
+<table>
+<caption><b>Global minimum보다 loss가 큰 local minimum에 관해 아는 것</b></caption>
+<thead><tr><th scope="col">식이나 network</th><th scope="col">아는 것</th><th scope="col">근거</th></tr></thead>
+<tbody>
+<tr><th scope="row">activation function과 상수가 없는 식</th><td>두 조건이 맞으면 없다</td><td><a href="#thm-linear">인용한 정리</a></td></tr>
+<tr><th scope="row">hidden unit이 $m$개인 우리 ReLU network</th><td>있다</td><td><a href="#more">이 장의 증명</a></td></tr>
+<tr><th scope="row">실제로 쓰는 큰 network</th><td>얼마나 많고 얼마나 자주 만나는지 모른다</td><td>아래 교재</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Goodfellow, Bengio, Courville의 교재(2016년)에서는 표의 마지막 줄을 열린 문제로 소개한다. 충분히 큰 network라면 대부분의 local minimum에서 loss가 작을 것이라는 전문가들의 추측도 적었지만, 증명된 정리는 아니다. 이 장의 $\frac58$도 작은 network 하나의 값이므로, 큰 network가 얼마나 자주 loss가 큰 곳에서 멈추는지는 이 장에서 답할 수 없다.</p>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<ul>
+<li>Hidden layer가 30개인 network가 왜 300번 안에 10개짜리 network만큼 맞히지 못했을까? <a href="960-residual-networks.html#open">Residual network 장</a>에서 남긴 질문이다. 30개짜리 network를 900번까지 고치자 training error의 중앙값이 30.5%에서 2.4%로 줄었다. 300번째에는 멈춘 것이 아니었으므로, 멈추는 곳만 구한 이 장으로는 답할 수 없다.</li>
+<li>멈추지 않았는데도 loss가 거의 줄지 않을 때는 어떻게 할까? 가중치마다 step size를 다르게 정하는 방법은 <a href="962-adaptive-learning-rates.html">adaptive learning rate 장</a>에서 다룰 예정이다.</li>
+<li>$(uw-1)^2$에서 step size를 0.1로 두고 정사각형 안에서 시작하자. 처음 합 $u+w$가 0은 아니지만 0에 아주 가까우면, 원점 근처에 오래 머문 뒤에 벗어난다. 더 빨리 벗어날 수 있을까? <a href="1148-perturbed-gradient-descent.html">Perturbed gradient descent 장</a>에서 다룰 예정이다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+<p class="box-label">이 장에서 기억할 것</p>
+<ul>
+<li>모든 가중치와 상수를 늘어놓은 벡터에 loss를 대응시킨 함수의 그래프가 <a href="#def-loss-surface">loss surface</a>다. Convex function이 아니라는 것만으로는 <a href="#attempt-local">global minimum보다 loss가 큰 local minimum이 있는지 알 수 없다</a>.</li>
+<li>Gradient가 연속이면 gradient descent가 멈추는 곳은 <a href="#stationary">stationary point</a>다. 횟수를 다 써서 그만둔 곳은 stationary point가 아닐 수 있다.</li>
+<li>$(uw-1)^2$에서 step size 0.1로 $\lvert u\rvert\le1$, $\lvert w\rvert\le1$에서 시작하면, <a href="#formula-sum">$u+w=0$일 때만</a> saddle point인 원점으로 간다.</li>
+<li>예가 하나이고 상수가 없는 우리 ReLU network에서는 모든 $u_i$가 음수인 점이 <a href="#cases">loss가 1인 local minimum</a>이다. 처음 가중치를 난수로 정해도 거기에서 시작할 수 있다. 처음에 unit마다 $u_i\le0$이거나 $u_i+w_i\le0$이면 loss가 1 아래로 줄지 않는다. Hidden unit을 늘리면 그렇게 시작할 <a href="#table-units">확률은 줄지만 0이 되지는 않는다</a>.</li>
+</ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-start">
+<p class="box-label">질문 1 · 두 시작점</p>
+<p>Hidden unit이 하나인 우리 ReLU network를 $(-1,0.5)$와 $(1,-0.5)$에서 시작해 step size 0.1로 훈련한다. Loss는 각각 얼마에 가까워질까? ReLU를 뺀 식에서는 두 시작점이 곡선 $uw=1$의 어느 쪽으로 갈까?</p>
+<details><summary>답 보기</summary>
+<p>$(-1,0.5)$에서는 $u&lt;0$이라 움직이지 않고 loss는 1이다. $(1,-0.5)$에서는 $u&gt;0$이고 $u+w=0.5&gt;0$이라 loss가 0에 가까워진다.</p>
+<p>두 시작점이 정사각형 안에 있고 step size가 0.1이므로, ReLU를 뺀 식에서는 합의 부호가 바뀌지 않는다. $(-1,0.5)$는 합이 $-0.5$이므로 $u$와 $w$가 모두 음수인 쪽으로 가고, $(1,-0.5)$는 합이 0.5이므로 모두 양수인 쪽으로 간다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-three">
+<p class="box-label">질문 2 · Hidden unit이 세 개이면</p>
+<p>Hidden unit이 세 개인 우리 ReLU network에서 모든 가중치를 $-1$부터 1까지의 uniform distribution에서 서로 독립으로 뽑는다. 세 unit이 모두 $u_i\le0$이거나 $u_i+w_i\le0$인 곳에서 시작할 확률은 얼마일까? 또 $u_1$, $u_2$, $u_3$이 처음부터 모두 음수일 확률은 얼마일까?</p>
+<details><summary>답 보기</summary>
+<p>첫째 확률은 $\left(\frac58\right)^3=\frac{125}{512}\approx0.244$다. $u_1$, $u_2$, $u_3$이 처음부터 모두 음수일 확률은 $\left(\frac12\right)^3=\frac18$이고, 이때는 한 번도 움직이지 않는다. 첫째 경우에 들지만 양수인 $u_i$가 있으면, 움직이기는 해도 loss가 1보다 작아지지 않는다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-deeper">
+<p class="box-label">질문 3 · 가중치가 셋이면</p>
+<p>가중치가 셋인 식의 loss $J(u,v,w)=(uvw-1)^2$을 보자. 원점의 Hessian은 모든 성분이 0이라 eigenvalue로는 판정할 수 없다. 원점은 local minimum일까, saddle point일까? 세 가중치가 모두 $t$인 점과 모두 $-t$인 점의 loss를 원점의 loss와 비교해 보자.</p>
+<details><summary>답 보기</summary>
+<p>Gradient의 성분마다 $2(uvw-1)vw$의 $vw$처럼 두 가중치의 곱이 곱해져 있으므로 원점에서 모두 0이다. 원점의 loss는 1이다. $0&lt;t&lt;1$이면 $(t,t,t)$의 loss는 $(t^3-1)^2&lt;1$이고, $(-t,-t,-t)$의 loss는 $(t^3+1)^2&gt;1$이다. $t$를 아무리 작게 해도 그렇다. 원점 가까이에 loss가 더 작은 점과 더 큰 점이 모두 있으므로 saddle point다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-large-loss">
+<p class="box-label">질문 4 · 훈련이 끝났는데 loss가 크다면</p>
+<p>정한 횟수만큼 훈련했는데 loss가 컸다. "Local minimum에서 멈췄다"고 말해도 될까? 무엇을 더 확인해야 할까?</p>
+<details><summary>답 보기</summary>
+<p>아직 말할 수 없다. 먼저 gradient의 길이를 본다. 0에 가깝지 않으면 stationary point에서 멈춘 것이 아니라 횟수를 다 쓴 것이다. 길이가 0에 가까워도 멈추었다고 할 수는 없다. 스위치 문제의 395번처럼 아주 조금씩 움직이고 있을 수 있다. Gradient가 정확히 0이어도 saddle point일 수 있으므로 근처 점들의 loss와도 비교해야 한다.</p>
+</details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var byId = function (id) { return document.getElementById(id); };
+  var minus = function (v) { return String(Math.round(v * 100) / 100).replace('-', '−'); };
+  // 높이 1은 그림 안의 글자로 적으므로 축에서는 뺀다.
+  var skipOne = function (v) { return v === 1 ? '' : minus(v); };
+  var fixed = function (v, n) { var s = v.toFixed(n); return (Number(s) === 0 ? s.replace('-', '') : s).replace('-', '−'); };
+  var chart = function (id, opts, draw) { return Plot.create(byId(id), Object.assign({ xFormat: minus, yFormat: minus }, opts), draw); };
+  var relu = function (z) { return Math.max(0, z); };
+  var loss = function (p, on) { return Math.pow((on ? relu(p[0]) : p[0]) * p[1] - 1, 2); };
+
+  // step size 0.1로 움직인 점들. on이면 ReLU를 쓰는 network이고, u가 0 이하이면 움직이지 않는다.
+  function path(u, w, on, count) {
+    var points = [[u, w]];
+    for (var k = 0; k < count && !(on && u <= 0); k++) {
+      var r = 1 - u * w, next = u + 0.2 * r * w;
+      w = w + 0.2 * r * u;
+      u = next;
+      points.push([u, w]);
+    }
+    return points;
+  }
+  function shape(fig, cls, points) {
+    var probe = fig.point([0, 0]), layer = probe.parentNode;
+    layer.removeChild(probe);
+    var node = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    node.setAttribute('class', cls);
+    node.setAttribute('d', 'M' + points.map(function (p) { return fig.sx(p[0]).toFixed(1) + ' ' + fig.sy(p[1]).toFixed(1); }).join('L') + (cls.indexOf('line') < 0 ? 'Z' : ''));
+    layer.appendChild(node);
+    return node;
+  }
+  // 그림 안에 드는 곡선 uw = q. side가 0이면 두 가지, 1이면 u > 0인 쪽만 그린다.
+  function hyperbola(fig, q, size, cls, side) {
+    var from = Math.abs(q) / size;
+    fig.curve(function (u) { return q / u; }, { from: from, to: size, cls: cls });
+    if (!side) fig.curve(function (u) { return q / u; }, { from: -size, to: -from, cls: cls });
+  }
+  function route(fig, points, dots) {
+    var end = points[points.length - 1], cls = Math.abs(points.goal - 1) < 0.5 ? 'warm' : 'accent';
+    shape(fig, 'line ' + cls, points);
+    if (dots) points.slice(1, -1).forEach(function (p) { fig.point(p, { cls: cls, r: 2.6 }); });
+    fig.point(points[0], { cls: 'hollow', r: 5.5 });
+    fig.point(end, { cls: cls, r: 4.5 });
+  }
+  function run(u, w, on) {
+    var points = path(u, w, on, 300);
+    points.goal = loss(points[points.length - 1], on);
+    return points;
+  }
+
+  var size = 1.5;
+  chart('first-plot', {
+    x: [-size, size], y: [-size, size], xTicks: [-1, 1], yTicks: [-1, 1], aspect: 0.98, maxWidth: 460,
+    pad: { l: 14, r: 14, t: 14, b: 14 },
+    label: '가중치 u와 w의 평면. (0.9, −0.9)에서 시작한 경로는 loss가 1인 원점으로 가고, (0.9, −0.8), (0.6, 0.3), (−0.8, −0.4), (−0.4, 0.9)에서 시작한 경로는 loss가 0인 곡선 uw = 1로 간다.'
+  }, function (fig) {
+    [0.5, 1.5, 2, -0.5, -1].forEach(function (q) { hyperbola(fig, q, size, 'muted'); });
+    hyperbola(fig, 1, size, 'curve');
+    [[-0.5, '2.25'], [-1, '4']].forEach(function (a) {
+      var d = Math.sqrt(-a[0]);
+      fig.text([-d, d], a[1], { dx: -5, dy: -4, anchor: 'end', cls: 'muted' });
+    });
+    fig.text([Math.sqrt(0.5), Math.sqrt(0.5)], '0.25', { dx: -6, dy: 12, anchor: 'end', cls: 'muted' });
+    fig.text([0, 1.12], 'loss 1', { dx: 5, cls: 'muted' });
+    fig.text([size, 0], 'u', { dx: -4, dy: -8, anchor: 'end' });
+    fig.text([0, size], 'w', { dx: -8, dy: 12, anchor: 'end' });
+    [[0.9, -0.9], [0.9, -0.8], [0.6, 0.3], [-0.8, -0.4], [-0.4, 0.9]].forEach(function (s) { route(fig, run(s[0], s[1], false), true); });
+    [fig.text([0.9, -0.9], '(0.9, −0.9)', { dy: 22, dx: 10, anchor: 'middle', cls: 'warm' }),
+      fig.text([size, -0.8], '(0.9, −0.8)', { dy: -22, dx: -2, anchor: 'end', cls: 'accent' })].forEach(function (name) {
+      // 등고선이 글자를 지나지 않게 글자 둘레를 바탕색으로 칠한다.
+      name.style.cssText = 'paint-order:stroke;stroke:var(--bg);stroke-width:6px;stroke-linejoin:round';
+    });
+  });
+
+  chart('midpoint-plot', {
+    x: [-1.15, 1.15], y: [0, 1.15], xTicks: [-1, 0, 1], yTicks: [0.5, 1], yFormat: skipOne, aspect: 0.6, maxWidth: 440,
+    pad: { l: 20, r: 20, t: 16, b: 34 },
+    label: '(t, t)에서의 loss. t = −1과 t = 1에서 0이고 t = 0에서 1이다.'
+  }, function (fig) {
+    fig.line([-1, 0], [1, 0], { cls: 'warm dashed' });
+    fig.curve(function (t) { return Math.pow(t * t - 1, 2); }, { from: -1, to: 1, cls: 'curve' });
+    [[-1, 0], [1, 0]].forEach(function (p) { fig.point(p, { cls: 'curve' }); });
+    fig.point([0, 1], { cls: 'curve' });
+    fig.text([0, 1], '중점의 loss 1', { dx: 12, dy: 2 });
+    fig.text([0.42, 0], 'loss의 평균 0', { dy: -9, anchor: 'middle', cls: 'warm' });
+    fig.text([1.15, 0], 't', { dx: 0, dy: 18, anchor: 'end', cls: 'muted' });
+  });
+
+  [['origin-same', -1, '(t, t)에서의 loss. t = 0에서 1이고 양쪽으로 줄어든다.'], ['origin-opposite', 1, '(t, −t)에서의 loss. t = 0에서 1이고 양쪽으로 커진다.']].forEach(function (a) {
+    chart(a[0], {
+      x: [-0.75, 0.75], y: [0, 2.6], xTicks: [-0.5, 0, 0.5], yTicks: [1, 2], yFormat: skipOne, aspect: 0.72, maxWidth: 320,
+      pad: { l: 22, r: 14, t: 12, b: 34 }, label: a[2]
+    }, function (fig) {
+      fig.curve(function (t) { return Math.pow(t * t + a[1], 2); }, { cls: 'curve' });
+      fig.point([0, 1], { cls: 'warm' });
+      fig.text([0, 1], '원점의 loss 1', { dy: a[1] < 0 ? -11 : 21, dx: 8, cls: 'warm' });
+      fig.text([0.75, 0], 't', { dy: 18, anchor: 'end', cls: 'muted' });
+    });
+  });
+
+  chart('sum-plot', {
+    x: [0, 25], y: [0, 2.1], xTicks: [0, 5, 10, 15, 20, 25], yTicks: [1, 2], aspect: 0.6, maxWidth: 480,
+    pad: { l: 26, r: 16, t: 14, b: 34 },
+    label: '움직인 횟수에 따른 합과 차. 합은 0.1에서 시작해 25번 뒤 약 1.99가 되고, 차는 1.7에서 시작해 약 0.04가 된다.'
+  }, function (fig) {
+    path(0.9, -0.8, false, 25).forEach(function (p, k) {
+      fig.point([k, p[0] - p[1]], { cls: 'hollow', r: 4 });
+      fig.point([k, p[0] + p[1]], { cls: 'curve', r: 4.5 });
+    });
+    fig.text([16, 1.6035], '합 u + w', { dx: -14, dy: -4, anchor: 'end' });
+    fig.text([2, 0.8238], '차 u − w', { dx: 12, dy: -4 });
+  });
+
+  var small = { x: [-size, size], y: [-size, size], xTicks: [-1, 1], yTicks: [-1, 1], aspect: 1, maxWidth: 300, pad: { l: 8, r: 8, t: 8, b: 8 } };
+  function axes(fig) {
+    fig.text([size, 0], 'u', { dx: -2, dy: -6, anchor: 'end', cls: 'muted' });
+    fig.text([0, size], 'w', { dx: 6, dy: 11, cls: 'muted' });
+  }
+  var inputU = byId('start-u'), inputW = byId('start-w');
+  var from = function () { return [Number(inputU.value), Number(inputW.value)]; };
+  var startPlots = [['start-plain', false], ['start-relu', true]].map(function (a) {
+    return chart(a[0], Object.assign({ label: '시작점에서 움직인 경로' }, small), function (fig) {
+      hyperbola(fig, 1, size, 'muted', a[1] ? 1 : 0);
+      axes(fig);
+      route(fig, run(from()[0], from()[1], a[1]), true);
+    });
+  });
+  function show() {
+    var s = from(), plain = run(s[0], s[1], false), on = run(s[0], s[1], true);
+    [['u', 0], ['w', 1]].forEach(function (a) {
+      byId('start-' + a[0] + '-value').textContent = fixed(s[a[1]], 1);
+      byId('start-' + a[0]).setAttribute('aria-valuetext', fixed(s[a[1]], 1));
+    });
+    [['plain', plain], ['relu', on]].forEach(function (a) {
+      var out = byId('start-' + a[0] + '-loss');
+      out.textContent = fixed(a[1].goal, 2);
+      out.className = a[1].goal > 0.5 ? 'is-warm' : '';
+      byId('start-' + a[0]).querySelector('svg').setAttribute('aria-label', '(' + fixed(s[0], 1) + ', ' + fixed(s[1], 1) + ')에서 시작하면 ' + (a[1].length === 1 ? '움직이지 않고 ' : '') + '끝의 loss는 ' + fixed(a[1].goal, 2) + '이다.');
+    });
+    byId('start-still').textContent = on.length === 1 ? ' (움직이지 않음)' : '';
+    startPlots.forEach(function (plot) { plot.redraw(); });
+  }
+  inputU.addEventListener('input', show);
+  inputW.addEventListener('input', show);
+  show();
+
+  [['slice-plus', 1, 'w = 1일 때의 loss. u가 0 이하이면 1이고, u = 1에서 0이다.'], ['slice-minus', -1, 'w = −1일 때의 loss. u가 0 이하이면 1이고, u가 양수이면 1보다 크다.']].forEach(function (a) {
+    chart(a[0], {
+      x: [-1.2, 1.6], y: [0, 4], xTicks: [-1, 0, 1], yTicks: [1, 2, 3], yFormat: skipOne, aspect: 0.8, maxWidth: 320,
+      pad: { l: 14, r: 14, t: 12, b: 34 }, label: a[2]
+    }, function (fig) {
+      fig.curve(function (u) { return loss([u, a[1]], true); }, { from: 0, cls: 'curve' });
+      fig.line([-1.2, 1], [0, 1], { cls: 'warm' });
+      fig.text([-0.6, 1], 'loss 1', { dy: 20, anchor: 'middle', cls: 'warm' });
+      fig.text([1.6, 0], 'u', { dy: 18, anchor: 'end', cls: 'muted' });
+    });
+  });
+
+  var square = Object.assign({}, small, { x: [-1.2, 1.2], y: [-1.2, 1.2] });
+  chart('regions-plain', Object.assign({ label: 'ReLU를 뺀 식. 정사각형에서 u + w = 0인 대각선에서 시작할 때만 loss가 1에 가까워진다.' }, square), function (fig) {
+    shape(fig, 'band', [[-1, -1], [1, -1], [1, 1], [-1, 1]]);
+    fig.line([-1, 1], [1, -1], { cls: 'warm' });
+    fig.text([0.5, 0.5], 'loss 0', { anchor: 'middle', cls: 'accent' });
+    fig.text([-0.5, -0.5], 'loss 0', { anchor: 'middle', cls: 'accent' });
+  });
+  chart('regions-relu', Object.assign({ label: 'ReLU를 쓰는 network. u가 0보다 크고 u + w가 0보다 큰 부분에서 시작하면 loss가 0에 가까워지고, 나머지 8분의 5에서는 1이 된다.' }, square), function (fig) {
+    shape(fig, 'band', [[0, 0], [1, -1], [1, 1], [0, 1]]);
+    shape(fig, 'band warm', [[-1, -1], [1, -1], [0, 0], [0, 1], [-1, 1]]);
+    shape(fig, 'line warm', [[0, 1], [0, 0], [1, -1]]);
+    fig.text([0.5, 0.4], 'loss 0', { anchor: 'middle', cls: 'accent' });
+    fig.text([-0.5, 0.4], 'loss 1', { anchor: 'middle', cls: 'warm' });
+  });
+
+  // 스위치 문제의 첫 조건에서 실패한 훈련 하나(seed 276)의 두 hidden unit
+  chart('dead-plot', {
+    x: [-0.8, 1.6], y: [-0.8, 1.8], xTicks: [1], yTicks: [1], aspect: 1, maxWidth: 340,
+    pad: { l: 12, r: 12, t: 12, b: 12 },
+    label: '스위치의 네 점과 z₁, z₂가 양수인 두 부분. (0, 0), (1, 0), (0, 1), (1, 1)은 모두 두 부분의 밖에 있다.'
+  }, function (fig) {
+    var first = function (x) { return -(0.1663 + 0.5349 * x) / 0.6199; };
+    var second = function (x) { return (0.9652 + 0.5366 * x) / 0.8433; };
+    var right = -(0.1663 - 0.6199 * 0.8) / 0.5349, top = (0.8433 * 1.8 - 0.9652) / 0.5366;
+    shape(fig, 'band', [[-0.8, first(-0.8)], [right, -0.8], [-0.8, -0.8]]);
+    shape(fig, 'band', [[-0.8, second(-0.8)], [top, 1.8], [-0.8, 1.8]]);
+    fig.line([-0.8, first(-0.8)], [right, -0.8], { cls: 'accent' });
+    fig.line([-0.8, second(-0.8)], [top, 1.8], { cls: 'accent' });
+    fig.text([-0.48, -0.42], 'z₁ > 0', { anchor: 'middle', cls: 'accent' });
+    fig.text([-0.35, 1.45], 'z₂ > 0', { anchor: 'middle', cls: 'accent' });
+    fig.text([1.6, 0], 'x₁', { dy: -8, anchor: 'end', cls: 'muted' });
+    fig.text([0, 1.8], 'x₂', { dx: 8, dy: 12, cls: 'muted' });
+    [[1, 0], [0, 1]].forEach(function (p) { fig.point(p, { cls: 'accent', r: 6 }); });
+    [[0, 0], [1, 1]].forEach(function (p) {
+      var x = fig.sx(p[0]), y = fig.sy(p[1]);
+      shape(fig, 'dot warm', [p]).setAttribute('d', 'M' + x + ' ' + (y - 7.5) + 'l7 13h-14Z');
+    });
+  });
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
