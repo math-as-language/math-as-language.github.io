@@ -3,20 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Q-learning · 수학이라는 언어</title>
+<title>Q-learning: 다음 state의 가장 큰 추정값으로 고치는 방법 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="reinforcement-learning">
 <meta name="book:order" content="5405">
-<meta name="book:summary" content="탐색하느라 가끔 아무 action이나 고르면서도, 탐색하지 않는 가장 좋은 policy의 value를 배울 수 있나?">
+<meta name="book:summary" content="가끔 무작위로 action을 정해 시험하면서도, 시험하지 않고 언제나 가장 좋은 action으로 정하는 policy의 value를 추정할 수 있을까?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+/* 조작 그림의 수가 바뀌어도 자리가 움직이지 않게 하고, 좁은 화면에서도 표가 한눈에 들어오게 한다 */
+#learn-plot svg { display: block; margin-inline: auto; }
+#learn-method { display: grid; grid-template-columns: repeat(2, 1fr); max-width: 380px; width: 100%; margin-inline: auto; }
+#learn-readout { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 8px; max-width: 480px; margin-inline: auto; text-align: center; align-items: end; }
+#learn-count { display: inline-block; min-width: 4em; color: var(--accent); }
+#table-compare th, #table-compare td { padding-inline: 8px; }
+.marks { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 16px; margin: 14px auto 10px; padding: 0; list-style: none; color: var(--ink-soft); font-family: var(--sans); font-size: .88em; }
+.marks li { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.marks svg { flex: none; }
+</style>
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="탐색하느라 가끔 아무 action이나 고르면서도, 탐색하지 않는 가장 좋은 policy의 value를 배울 수 있나?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="가끔 무작위로 action을 정해 시험하면서도, 시험하지 않고 언제나 가장 좋은 action으로 정하는 policy의 value를 추정할 수 있을까?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/1025-q-learning.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="Q-learning">
-<meta property="og:description" content="탐색하느라 가끔 아무 action이나 고르면서도, 탐색하지 않는 가장 좋은 policy의 value를 배울 수 있나?">
+<meta property="og:title" content="Q-learning: 다음 state의 가장 큰 추정값으로 고치는 방법">
+<meta property="og:description" content="가끔 무작위로 action을 정해 시험하면서도, 시험하지 않고 언제나 가장 좋은 action으로 정하는 policy의 value를 추정할 수 있을까?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/1025-q-learning.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +44,754 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>Q-learning</h1>
-  <p class="lead">탐색하느라 가끔 아무 action이나 고르면서도, 탐색하지 않는 가장 좋은 policy의 value를 배울 수 있나?</p>
+  <h1>Q-learning: 다음 state의 가장 큰 추정값으로 고치는 방법</h1>
+  <p class="lead">가끔 무작위로 action을 정해 시험하면서도, 시험하지 않고 언제나 가장 좋은 action으로 정하는 policy의 value를 추정할 수 있을까?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">시험하느라 나빠 보이는 길</h2>
+
+<p><a href="1024-sarsa.html#cliff">Sarsa</a> 장의 절벽 grid로 돌아가자. 한 걸음의 reward는 −1이고, 밖으로 나가려 하면 제자리에 머문다. 절벽으로 들어가면 −100을 받고 출발점으로 돌아가 계속 걷는다. 도착하면 episode가 끝나고, 할인하지 않는다.</p>
+
+<p>시험하지 않는다면 절벽 바로 위를 지나는 13걸음 길이 가장 좋다. 그런데 확률 0.1로 시험하며 Sarsa로 episode를 5,000번 겪는 모의실험에서는, 10,000번 가운데 한 번도 이 길을 배우지 못했다. 시험하는 동안에는 돌아가는 길이 낫기 때문이다. 추정값은 0에서 시작하고 step size는 0.1로 고정했다. <a href="1024-sarsa.html#thm-sarsa-convergence">Sarsa의 수렴 정리</a>에서처럼 $\varepsilon$을 0으로 줄이는 방법도 있지만, 그러면 시험도 점점 덜 하게 된다. 너무 일찍 줄이면 <a href="1024-sarsa.html#untried">첫 시험의 운이 나빴던 action</a>을 다시 해 보지 않을 수 있다.</p>
+
+<figure id="fig-opening">
+<svg class="plot" viewBox="0 0 340 174" width="422" height="216" role="img" aria-labelledby="fig-opening-title">
+<title id="fig-opening-title">4행 12열의 grid에 두 길이 있다. 확률 0.1로 시험할 때 가장 좋은 길은 15걸음 길이고 value는 −20.7이다. 시험하지 않을 때 가장 좋은 길은 절벽 바로 위를 지나는 13걸음 길이고 value는 −13이다.</title>
+<rect x="14" y="8" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="40" y="8" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="66" y="8" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="92" y="8" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="118" y="8" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="144" y="8" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="170" y="8" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="196" y="8" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="222" y="8" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="248" y="8" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="274" y="8" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="300" y="8" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="14" y="42" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="40" y="42" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="66" y="42" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="92" y="42" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="118" y="42" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="144" y="42" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="170" y="42" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="196" y="42" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="222" y="42" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="248" y="42" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="274" y="42" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="300" y="42" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="14" y="76" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="40" y="76" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="66" y="76" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="92" y="76" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="118" y="76" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="144" y="76" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="170" y="76" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="196" y="76" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="222" y="76" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="248" y="76" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="274" y="76" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="300" y="76" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="14" y="110" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<rect x="40" y="110" width="26" height="34" style="fill:var(--warm);fill-opacity:.28;stroke:var(--rule);stroke-width:1"/>
+<rect x="66" y="110" width="26" height="34" style="fill:var(--warm);fill-opacity:.28;stroke:var(--rule);stroke-width:1"/>
+<rect x="92" y="110" width="26" height="34" style="fill:var(--warm);fill-opacity:.28;stroke:var(--rule);stroke-width:1"/>
+<rect x="118" y="110" width="26" height="34" style="fill:var(--warm);fill-opacity:.28;stroke:var(--rule);stroke-width:1"/>
+<rect x="144" y="110" width="26" height="34" style="fill:var(--warm);fill-opacity:.28;stroke:var(--rule);stroke-width:1"/>
+<rect x="170" y="110" width="26" height="34" style="fill:var(--warm);fill-opacity:.28;stroke:var(--rule);stroke-width:1"/>
+<rect x="196" y="110" width="26" height="34" style="fill:var(--warm);fill-opacity:.28;stroke:var(--rule);stroke-width:1"/>
+<rect x="222" y="110" width="26" height="34" style="fill:var(--warm);fill-opacity:.28;stroke:var(--rule);stroke-width:1"/>
+<rect x="248" y="110" width="26" height="34" style="fill:var(--warm);fill-opacity:.28;stroke:var(--rule);stroke-width:1"/>
+<rect x="274" y="110" width="26" height="34" style="fill:var(--warm);fill-opacity:.28;stroke:var(--rule);stroke-width:1"/>
+<rect x="300" y="110" width="26" height="34" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/>
+<text x="170" y="132" class="label warm" text-anchor="middle" style="font-size:13px">절벽 −100</text>
+<text x="27" y="141" class="label " text-anchor="middle" style="font-size:12px">출발</text>
+<text x="313" y="141" class="label " text-anchor="middle" style="font-size:12px">도착</text>
+<polyline points="27,126 27,64 313,64 313,122" class="line curve" style="stroke-width:2.6"/>
+<polygon points="313,129 309,121 317,121" style="fill:var(--ink)"/>
+<text x="170" y="57" class="label " text-anchor="middle" style="font-size:12.5px">확률 0.1로 시험할 때 가장 좋은 길: −20.7</text>
+<polyline points="32.6,126 32.6,98 307.4,98 307.4,122" class="line accent" style="stroke-width:2.6"/>
+<polygon points="307.4,129 303.4,121 311.4,121" style="fill:var(--accent)"/>
+<text x="170" y="91" class="label accent" text-anchor="middle" style="font-size:12.5px">시험하지 않을 때 가장 좋은 길: −13</text>
+<text x="170" y="166" class="label accent" text-anchor="middle" style="font-size:14px">시험하면서도 −13을 추정할 수 있을까?</text>
+</svg>
+<figcaption><b>시험할 때와 시험하지 않을 때 가장 좋은 길이 다르다.</b> 수는 출발점의 value다. −20.7은 확률 0.1로 시험하는 모든 policy 가운데 가장 좋은 것의 value라서, 앞 장 표의 −21.1보다 조금 크다.</figcaption>
+</figure>
+
+<p class="question">가끔 무작위로 action을 정해 시험하면서도, 시험하지 않고 언제나 가장 좋은 action으로 정하는 policy의 value를 추정할 수 있을까?</p>
+
+<p>$\varepsilon$을 고정한 Sarsa로는 왜 안 되는지 한 걸음만 따라가 보자. 절벽 바로 위 줄의 칸을 왼쪽부터 센다. 출발점 바로 위가 첫째 칸이다. 8째 칸에서 오른쪽으로 가 9째 칸에 왔다. 추정값은 모두 시험하지 않을 때의 정확한 수인 <a href="1017-bellman-optimality-equation.html#def-optimal-action-value">$q_*$</a>라고 하자. 8째 칸에서 오른쪽으로 가면 다섯 걸음 만에 도착하므로 그 추정값은 −5다.</p>
+
+<p>9째 칸에서 오른쪽의 추정값은 −4이고, 위와 왼쪽은 −6이다. 아래는 −113이다. 절벽에 떨어져 100을 잃고 출발점에서 13걸음을 다시 걷기 때문이다. Sarsa의 target은 이 넷 가운데 실제로 정한 action의 추정값을 빌려 만든다. Step size는 손으로 계산하기 쉽게 $\frac12$로 두자.</p>
+
+<figure id="fig-next">
+<svg class="plot" viewBox="0 0 340 178" width="422" height="221" role="img" aria-labelledby="fig-next-title">
+<title id="fig-next-title">9째 칸의 네 추정값은 위 −6, 오른쪽 −4, 아래 −113, 왼쪽 −6이다. 오른쪽으로 정하면 target −5, 새 추정값 −5다. 위나 왼쪽이면 −7과 −6이고, 아래면 −114와 −59.5다.</title>
+<text x="74" y="16" class="label " text-anchor="middle" style="font-size:12.5px">9째 칸의 네 추정값</text>
+<rect x="14" y="132" width="120" height="22" style="fill:var(--warm);fill-opacity:.2"/>
+<line x1="74" y1="69" x2="74" y2="64" class="line muted" style="stroke-width:1.4"/><polygon points="74.0,56.0 77.6,64.0 70.4,64.0" style="fill:var(--muted)"/>
+<line x1="97" y1="92" x2="102" y2="92" class="line muted" style="stroke-width:1.4"/><polygon points="110.0,92.0 102.0,95.6 102.0,88.4" style="fill:var(--muted)"/>
+<line x1="74" y1="115" x2="74" y2="120" class="line muted" style="stroke-width:1.4"/><polygon points="74.0,128.0 70.4,120.0 77.6,120.0" style="fill:var(--muted)"/>
+<line x1="51" y1="92" x2="46" y2="92" class="line muted" style="stroke-width:1.4"/><polygon points="38.0,92.0 46.0,88.4 46.0,95.6" style="fill:var(--muted)"/>
+<rect x="51" y="69" width="46" height="46" rx="3" class="line curve" style="fill:var(--paper);fill-opacity:1;stroke-width:1.8"/>
+<text x="74" y="97" class="label " text-anchor="middle" style="font-size:12.5px">9째 칸</text>
+<text x="74" y="50" class="label muted" text-anchor="middle" style="font-size:13px">−6</text>
+<text x="125" y="97" class="label muted" text-anchor="middle" style="font-size:13px">−4</text>
+<text x="74" y="148" class="label muted" text-anchor="middle" style="font-size:13px">−113</text>
+<text x="23" y="97" class="label muted" text-anchor="middle" style="font-size:13px">−6</text>
+<text x="74" y="170" class="label warm" text-anchor="middle" style="font-size:12.5px">절벽</text>
+<text x="252" y="16" class="label " text-anchor="middle" style="font-size:12.5px">실제로 정한 action에 따라</text>
+<text x="196" y="40" class="label muted" text-anchor="middle" style="font-size:12px">정한 action</text>
+<text x="258" y="40" class="label muted" text-anchor="middle" style="font-size:12px">target</text>
+<text x="311" y="40" class="label muted" text-anchor="middle" style="font-size:12px">새 추정값</text>
+<line x1="158" y1="48" x2="338" y2="48" class="line muted" style="stroke-width:0.8"/>
+<text x="196" y="72" class="label " text-anchor="middle" style="font-size:13px">오른쪽</text>
+<text x="258" y="72" class="label " text-anchor="middle" style="font-size:14px">−5</text>
+<text x="311" y="72" class="label " text-anchor="middle" style="font-size:14px">−5</text>
+<text x="196" y="104" class="label " text-anchor="middle" style="font-size:13px">위나 왼쪽</text>
+<text x="258" y="104" class="label " text-anchor="middle" style="font-size:14px">−7</text>
+<text x="311" y="104" class="label " text-anchor="middle" style="font-size:14px">−6</text>
+<text x="196" y="136" class="label warm" text-anchor="middle" style="font-size:13px">아래</text>
+<text x="258" y="136" class="label warm" text-anchor="middle" style="font-size:14px">−114</text>
+<text x="311" y="136" class="label warm" text-anchor="middle" style="font-size:14px">−59.5</text>
+<line x1="158" y1="148" x2="338" y2="148" class="line muted" style="stroke-width:0.8"/>
+<text x="248" y="168" class="label muted" text-anchor="middle" style="font-size:12.5px">고치기 전에는 모두 −5다</text>
+</svg>
+<figcaption><b>같은 걸음을 겪어도 Sarsa의 target은 다음에 정한 action에 따라 달라진다.</b> 표는 ‘8째 칸, 오른쪽’의 추정값을 한 번 고친 결과다.</figcaption>
+</figure>
+
+<p>8째 칸에서 오른쪽으로 가는 것은 가장 좋은 action이다. 그런데 9째 칸에서 시험으로 아래를 정하면 ‘8째 칸, 오른쪽’의 추정값이 −5에서 −59.5로 떨어진다. ${\varepsilon=0.1}$이면 시험으로는 네 방향을 0.025씩의 확률로 정한다. 그래서 오른쪽을 정할 확률은 0.9에 0.025를 더한 0.925다. 네 방향의 target을 확률로 평균하면 다음과 같다.</p>
+
+$$\begin{aligned}&amp;-1+0.925\cdot(-4)\\&amp;\quad+0.025\cdot(-6-6-113)\\&amp;=-7.825\end{aligned}$$
+
+<p>정확한 −5에서 시작했는데도 Sarsa로 고치면 추정값의 평균은 −5보다 작아진다. 시험으로 정한 action이 target에 들어가기 때문이다. 그 action을 target에서 뺄 수 있을까?</p>
+
+<h2 id="one-step">기댓값 대신 겪은 한 걸음</h2>
+
+<p>시험하지 않을 때의 수인 $q_*$는 <a href="1017-bellman-optimality-equation.html#formula-optimal">Bellman optimality equation</a>을 만족한다.</p>
+
+$$\begin{aligned}&amp;q_*(s,a)=r(s,a)\\&amp;\quad+\gamma\sum_{s'}p(s'\mid s,a)\,\max_{a'}q_*(s',a')\end{aligned}$$
+
+<p>이 식에는 다음에 실제로 정한 action이 없다. 다음 state마다 가장 큰 $q_*$가 있을 뿐이다. 다만 다음 state의 확률 $p$를 알아야 계산할 수 있다. 이 식을 겪은 일만으로 쓸 수 있게 바꾸어 보자.</p>
+
+<p>절벽 grid에서는 다음 칸이 정해져 있어 평균할 것이 없다. 다음 state가 우연으로 정해지는 한 걸음을 보려고 <a href="1024-sarsa.html#problem">정비사를 부르는 기계</a>로 잠깐 옮기자. 고장 난 날 두 명을 불렀다. 오늘의 이익은 −9이고 ${\gamma=0.8}$이다. 이 기계의 $q_*$는 정상에서 없음, 한 명, 두 명의 차례로 약 28.93, 27.86, 25.50이고, 고장에서 약 7.29, 9.43, 12.86이다. <a href="1017-bellman-optimality-equation.html#machine-answer">Bellman optimality equation</a> 장의 24와 9는 action이 둘일 때의 수다.</p>
+
+<p><b>확률을 알면 이튿날의 두 경우를 평균한다.</b> 정상일 확률은 0.9다. 이튿날의 state마다 가장 큰 수를 찾아 평균한다.</p>
+
+$$\begin{aligned}&amp;-9+0.8\,(0.9\cdot28.93\\&amp;\qquad\qquad+0.1\cdot12.86)\\&amp;\approx12.86\end{aligned}$$
+
+<p><b>−9와 0.8도 평균 안에 넣는다.</b> 이튿날 정상이면 ${-9+0.8\cdot28.93\approx14.14}$이고, 고장이면 ${-9+0.8\cdot12.86\approx1.29}$다. 두 수를 0.9와 0.1로 평균해도 12.86이다. 0.9와 0.1을 더하면 1이라서, −9를 평균 안에서 더해도 밖에서 더한 것과 같다.</p>
+
+<p><b>하루를 겪으면 두 수 가운데 하나를 얻는다.</b> 0.9와 0.1은 곱하지 않는다. 고장 난 날 두 명을 부르는 일을 되풀이하면 정상인 이튿날이 그 확률만큼 자주 나오기 때문이다.</p>
+
+<figure id="fig-sample">
+<svg class="plot" viewBox="0 0 340 322" width="422" height="399" role="img" aria-labelledby="fig-sample-title">
+<title id="fig-sample-title">고장에서 두 명을 부른 이튿날의 두 경우다. 정상의 세 수 28.93, 27.86, 25.50 가운데 가장 큰 것은 28.93이고 target은 14.14다. 고장의 세 수 7.29, 9.43, 12.86 가운데 가장 큰 것은 12.86이고 target은 1.29다. 확률을 알면 0.9와 0.1로 평균해 12.86을 얻는다. 이번에는 이튿날 정상이라 14.14를 얻는다.</title>
+<text x="6" y="14" class="label " text-anchor="start" style="font-size:13px">확률을 알 때: 이튿날의 두 경우를 평균한다</text>
+<rect x="6" y="52" width="56" height="46" rx="5" class="line curve" style="fill:var(--paper);fill-opacity:1;stroke-width:1.6"/>
+<text x="34" y="71" class="label " text-anchor="middle" style="font-size:13.5px">고장</text>
+<text x="34" y="89" class="label warm" text-anchor="middle" style="font-size:12.5px">두 명</text>
+<line x1="62" y1="75" x2="105" y2="51.8" class="line accent" style="stroke-width:2"/><polygon points="112.0,48.0 106.7,55.0 103.3,48.6" style="fill:var(--accent)"/>
+<text x="80" y="48" class="label " text-anchor="middle" style="font-size:12.5px">0.9</text>
+<rect x="114" y="24" width="164" height="46" rx="5" class="line accent" style="fill:var(--paper);fill-opacity:1;stroke-width:1.8"/>
+<text x="130" y="52" class="label " text-anchor="middle" style="font-size:12.5px">정상</text>
+<rect x="144" y="28" width="40" height="38" rx="4" class="line accent" style="fill:var(--accent-soft);fill-opacity:1;stroke-width:1.6"/>
+<text x="164" y="43" class="label muted" text-anchor="middle" style="font-size:11.5px">없음</text>
+<text x="164" y="59" class="label accent" text-anchor="middle" style="font-size:12px">28.93</text>
+<text x="207" y="43" class="label muted" text-anchor="middle" style="font-size:11.5px">한 명</text>
+<text x="207" y="59" class="label muted" text-anchor="middle" style="font-size:12px">27.86</text>
+<text x="250" y="43" class="label muted" text-anchor="middle" style="font-size:11.5px">두 명</text>
+<text x="250" y="59" class="label muted" text-anchor="middle" style="font-size:12px">25.50</text>
+<line x1="279" y1="47" x2="290" y2="47" class="line accent" style="stroke-width:1.6"/><polygon points="297.0,47.0 290.0,50.1 290.0,43.9" style="fill:var(--accent)"/>
+<text x="318" y="52" class="label accent" text-anchor="middle" style="font-size:13.5px">14.14</text>
+<line x1="62" y1="75" x2="105" y2="98.2" class="line accent" style="stroke-width:2"/><polygon points="112.0,102.0 103.3,101.4 106.7,95.0" style="fill:var(--accent)"/>
+<text x="80" y="116" class="label " text-anchor="middle" style="font-size:12.5px">0.1</text>
+<rect x="114" y="78" width="164" height="46" rx="5" class="line accent" style="fill:var(--paper);fill-opacity:1;stroke-width:1.8"/>
+<text x="130" y="106" class="label " text-anchor="middle" style="font-size:12.5px">고장</text>
+<text x="164" y="97" class="label muted" text-anchor="middle" style="font-size:11.5px">없음</text>
+<text x="164" y="113" class="label muted" text-anchor="middle" style="font-size:12px">7.29</text>
+<text x="207" y="97" class="label muted" text-anchor="middle" style="font-size:11.5px">한 명</text>
+<text x="207" y="113" class="label muted" text-anchor="middle" style="font-size:12px">9.43</text>
+<rect x="230" y="82" width="40" height="38" rx="4" class="line accent" style="fill:var(--accent-soft);fill-opacity:1;stroke-width:1.6"/>
+<text x="250" y="97" class="label muted" text-anchor="middle" style="font-size:11.5px">두 명</text>
+<text x="250" y="113" class="label accent" text-anchor="middle" style="font-size:12px">12.86</text>
+<line x1="279" y1="101" x2="290" y2="101" class="line accent" style="stroke-width:1.6"/><polygon points="297.0,101.0 290.0,104.2 290.0,97.8" style="fill:var(--accent)"/>
+<text x="318" y="106" class="label accent" text-anchor="middle" style="font-size:13.5px">1.29</text>
+<text x="170" y="146" class="label " text-anchor="middle" style="font-size:14px">0.9 · 14.14 + 0.1 · 1.29 ≈ 12.86</text>
+<line x1="6" y1="160" x2="334" y2="160" class="line muted" style="stroke-width:0.8"/>
+<text x="6" y="182" class="label accent" text-anchor="start" style="font-size:13px">하루를 겪을 때: 나온 경우 하나만 쓴다</text>
+<rect x="6" y="220" width="56" height="46" rx="5" class="line curve" style="fill:var(--paper);fill-opacity:1;stroke-width:1.6"/>
+<text x="34" y="239" class="label " text-anchor="middle" style="font-size:13.5px">고장</text>
+<text x="34" y="257" class="label warm" text-anchor="middle" style="font-size:12.5px">두 명</text>
+<line x1="62" y1="243" x2="105" y2="219.8" class="line accent" style="stroke-width:2"/><polygon points="112.0,216.0 106.7,223.0 103.3,216.6" style="fill:var(--accent)"/>
+<rect x="114" y="192" width="164" height="46" rx="5" class="line accent" style="fill:var(--paper);fill-opacity:1;stroke-width:1.8"/>
+<text x="130" y="220" class="label " text-anchor="middle" style="font-size:12.5px">정상</text>
+<rect x="144" y="196" width="40" height="38" rx="4" class="line accent" style="fill:var(--accent-soft);fill-opacity:1;stroke-width:1.6"/>
+<text x="164" y="211" class="label muted" text-anchor="middle" style="font-size:11.5px">없음</text>
+<text x="164" y="227" class="label accent" text-anchor="middle" style="font-size:12px">28.93</text>
+<text x="207" y="211" class="label muted" text-anchor="middle" style="font-size:11.5px">한 명</text>
+<text x="207" y="227" class="label muted" text-anchor="middle" style="font-size:12px">27.86</text>
+<text x="250" y="211" class="label muted" text-anchor="middle" style="font-size:11.5px">두 명</text>
+<text x="250" y="227" class="label muted" text-anchor="middle" style="font-size:12px">25.50</text>
+<line x1="279" y1="215" x2="290" y2="215" class="line accent" style="stroke-width:1.6"/><polygon points="297.0,215.0 290.0,218.2 290.0,211.8" style="fill:var(--accent)"/>
+<text x="318" y="220" class="label accent" text-anchor="middle" style="font-size:13.5px">14.14</text>
+<g style="opacity:.75">
+<line x1="62" y1="243" x2="105" y2="266.2" class="line muted" style="stroke-width:1.2;stroke-dasharray:4 4"/><polygon points="112.0,270.0 103.3,269.4 106.7,263.0" style="fill:var(--muted)"/>
+<rect x="114" y="246" width="164" height="46" rx="5" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1.2"/>
+<text x="130" y="274" class="label muted" text-anchor="middle" style="font-size:12.5px">고장</text>
+<text x="164" y="265" class="label muted" text-anchor="middle" style="font-size:11.5px">없음</text>
+<text x="164" y="281" class="label muted" text-anchor="middle" style="font-size:12px">7.29</text>
+<text x="207" y="265" class="label muted" text-anchor="middle" style="font-size:11.5px">한 명</text>
+<text x="207" y="281" class="label muted" text-anchor="middle" style="font-size:12px">9.43</text>
+<rect x="230" y="250" width="40" height="38" rx="4" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="250" y="265" class="label muted" text-anchor="middle" style="font-size:11.5px">두 명</text>
+<text x="250" y="281" class="label muted" text-anchor="middle" style="font-size:12px">12.86</text>
+</g>
+<text x="170" y="314" class="label accent" text-anchor="middle" style="font-size:14px">이번 target은 14.14</text>
+</svg>
+<figcaption><b>이튿날의 state를 본 뒤에 가장 큰 수를 찾으므로, 하루만 겪어도 target을 만들 수 있다.</b> 상자 안의 세 수는 그 state의 $q_*$이고, 테두리를 두른 것이 가장 크다. 화살표 끝의 수는 여기에 0.8을 곱하고 −9를 더한 것이다.</figcaption>
+</figure>
+
+<p>이렇게 할 수 있는 것은 $\max$가 평균 안에 있기 때문이다. <a href="1017-bellman-optimality-equation.html#fig-two-equations">$v_*$의 식</a>에서는 $\max$가 맨 앞에 있다.</p>
+
+$$\begin{aligned}&amp;v_*(s)=\max_a\Bigl\{r(s,a)\\&amp;\quad+\gamma\sum_{s'}p(s'\mid s,a)\,v_*(s')\Bigr\}\end{aligned}$$
+
+<p>고장의 value를 이 식으로 구하려면 없음, 한 명, 두 명의 평균을 하나씩 먼저 알아야 한다. 하루에는 셋 가운데 하나만 해 볼 수 있으므로, 하루의 결과로는 $\max$를 구할 수 없다.</p>
+
+<p>이제 $q_*$의 식에서 두 가지만 바꾸자. $q_*$를 모르므로 그 자리에 지금 적힌 추정값 $Q$를 넣는다. <a href="1021-temporal-difference-learning.html#def-td-learning">TD(0)</a>에서 value 자리에 추정값 $V$를 넣은 것과 같다. 그리고 한 번 얻은 수는 우연에 따라 달라지므로, 추정값을 그 수로 바꾸지 않고 그쪽으로 조금만 옮긴다.</p>
+
+<div class="box definition" id="def-q-learning">
+<p class="box-label">정의 · Q-learning</p>
+<p>State와 action의 쌍마다 추정값 $Q(s,a)$로 아무 수나 하나씩 적어 둔다. 종료의 추정값은 언제나 0이다. ${t=0,1,2,\ldots}$의 걸음마다 다음 일을 하는 방법을 <b>Q-learning</b>이라고 한다. $\alpha$는 step size다.</p>
+<ol>
+<li>지금 state $S_t$에서 할 action $A_t$를 정한다. 지금 적힌 $Q$를 보고 $\varepsilon$-greedy policy처럼 시험을 섞어 정한다.</li>
+<li>$A_t$를 하고, reward $R_{t+1}$과 다음 state $S_{t+1}$을 얻는다.</li>
+<li>쌍 $(S_t,A_t)$의 추정값을 고친다.
+$$\begin{aligned}&amp;Q(S_t,A_t)\leftarrow Q(S_t,A_t)\\&amp;\quad+\alpha\,\bigl(R_{t+1}\\&amp;\qquad\quad+\gamma\max_{a'}Q(S_{t+1},a')\\&amp;\qquad\quad-Q(S_t,A_t)\bigr)\end{aligned}$$</li>
+</ol>
+<p>$S_{t+1}$이 종료이면 target은 $R_{t+1}$뿐이고, episode가 끝난다.</p>
+</div>
+
+<p>받은 reward에, 다음 state의 추정값 가운데 가장 큰 것을 $\gamma$배 해 더한다. 이 수가 target이다. 지금 추정값에, target에서 지금 추정값을 뺀 수의 $\alpha$배를 더한다. Sarsa와 달리 다음 action을 정하기 전에 고칠 수 있다.</p>
+
+<h2 id="grid">절벽 grid에서 배워 본다</h2>
+
+<p>절벽 grid에서 Q-learning으로 배워 보자. 설정은 처음에 본 Sarsa의 모의실험과 같다. 추정값이 가장 큰 action이 여럿이면 그 가운데에서 같은 확률로 정한다. <b>확률 0.1로 시험하느라 자꾸 절벽에 떨어지는데도, 추정값이 가장 큰 action만 따라가면 절벽 옆을 지날까?</b> 짐작한 뒤 episode를 늘려 보자.</p>
+
+<figure class="interactive" id="fig-learn">
+<div class="controls" style="margin-top:0">
+<div role="group" aria-label="방법"><div class="button-row" id="learn-method"><button type="button" class="tap" data-m="Q" aria-pressed="true">Q-learning</button><button type="button" class="tap" data-m="S" aria-pressed="false">Sarsa</button></div></div>
+<div class="control"><label for="learn-at">겪은 episode <b id="learn-count">0번</b></label><input type="range" id="learn-at" min="0" max="6" step="1" value="0"></div>
+</div>
+<div id="learn-plot"></div>
+<div class="readout" id="learn-readout" aria-live="polite"><div>따라간 길<br><b id="learn-way"></b></div><div>출발점의 가장 큰 추정값<br><b id="learn-start"></b></div><div>색칠한 칸<br><b id="learn-near"></b></div></div>
+<figcaption><b>Q-learning에서 색칠한 칸이 어디에서 시작해 어디로 늘어나는지 보고, Sarsa와 비교하자.</b> 두 방법을 한 번씩 모의실험한 기록이다. 칸 안의 수는 네 추정값 가운데 가장 큰 것을 정수로 반올림한 것이고, 화살표는 그 action이다. 반올림하기 전의 수와 시험하지 않을 때의 가장 좋은 value의 차이가 0.05보다 작은 칸을 색칠했다. 굵은 띠는 출발점에서 화살표만 따라간 길이다. 도착하지 못하면 그리지 않았다.</figcaption>
+</figure>
+
+<p>Q-learning에서는 색칠한 칸이 도착 바로 위 칸에서 시작해 퍼져 나간다. 300번 뒤에는 절벽 바로 위 줄이 모두 색칠된다. 도착 바로 위 칸에서 아래로 가면 종료이므로 target은 언제나 −1이다. 그 추정값이 −1에 가까워지면 왼쪽 칸의 수는 이것을 빌려 −2에 가까워지고, 그 왼쪽 칸의 수는 −3에 가까워진다. 도중에 시험으로 절벽에 떨어지면 그 쌍의 추정값만 낮아진다. 왼쪽 칸에서는 여전히 가장 큰 추정값을 빌린다.</p>
+
+<p>Sarsa로 바꾸면 200번 뒤 출발점의 수가 −13.02라서 색칠된다. 하지만 0에서 낮아지다가 −13을 지나간 것일 뿐이다. 5,000번 뒤에는 −17.77까지 낮아지고, 색칠한 칸은 도착 위의 두 칸만 남는다.</p>
+
+<p>Q-learning으로 episode를 5,000번 겪는 모의실험도 10,000번 되풀이했다. 모두 13걸음 길을 배웠고, 출발점의 가장 큰 추정값은 모두 소수 둘째 자리까지 −13.00이었다. 그렇다고 모든 쌍의 추정값이 함께 정확해지는 것은 아니다.</p>
+
+<figure id="fig-far">
+<svg class="plot" viewBox="0 0 340 178" width="422" height="221" role="img" aria-labelledby="fig-far-title">
+<title id="fig-far-title">칸마다 네 방향의 추정값이 참값에서 평균 얼마나 떨어져 있는지 농도로 나타냈다. 절벽 바로 위 줄에서 아래로 가는 쌍이 가장 진하다. 길을 따라 오른쪽으로 가는 11개 쌍은 색이 거의 없다.</title>
+<polygon points="14,8 40,8 27,25" style="fill:var(--warm);fill-opacity:0.121;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="40,8 40,42 27,25" style="fill:var(--warm);fill-opacity:0.091;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="40,42 14,42 27,25" style="fill:var(--warm);fill-opacity:0.089;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="14,42 14,8 27,25" style="fill:var(--warm);fill-opacity:0.121;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="40,8 66,8 53,25" style="fill:var(--warm);fill-opacity:0.104;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="66,8 66,42 53,25" style="fill:var(--warm);fill-opacity:0.074;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="66,42 40,42 53,25" style="fill:var(--warm);fill-opacity:0.073;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="40,42 40,8 53,25" style="fill:var(--warm);fill-opacity:0.134;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="66,8 92,8 79,25" style="fill:var(--warm);fill-opacity:0.093;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="92,8 92,42 79,25" style="fill:var(--warm);fill-opacity:0.063;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="92,42 66,42 79,25" style="fill:var(--warm);fill-opacity:0.061;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="66,42 66,8 79,25" style="fill:var(--warm);fill-opacity:0.122;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="92,8 118,8 105,25" style="fill:var(--warm);fill-opacity:0.084;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="118,8 118,42 105,25" style="fill:var(--warm);fill-opacity:0.054;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="118,42 92,42 105,25" style="fill:var(--warm);fill-opacity:0.052;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="92,42 92,8 105,25" style="fill:var(--warm);fill-opacity:0.112;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="118,8 144,8 131,25" style="fill:var(--warm);fill-opacity:0.076;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="144,8 144,42 131,25" style="fill:var(--warm);fill-opacity:0.046;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="144,42 118,42 131,25" style="fill:var(--warm);fill-opacity:0.045;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="118,42 118,8 131,25" style="fill:var(--warm);fill-opacity:0.104;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="144,8 170,8 157,25" style="fill:var(--warm);fill-opacity:0.069;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="170,8 170,42 157,25" style="fill:var(--warm);fill-opacity:0.039;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="170,42 144,42 157,25" style="fill:var(--warm);fill-opacity:0.038;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="144,42 144,8 157,25" style="fill:var(--warm);fill-opacity:0.097;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="170,8 196,8 183,25" style="fill:var(--warm);fill-opacity:0.062;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="196,8 196,42 183,25" style="fill:var(--warm);fill-opacity:0.033;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="196,42 170,42 183,25" style="fill:var(--warm);fill-opacity:0.032;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="170,42 170,8 183,25" style="fill:var(--warm);fill-opacity:0.091;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="196,8 222,8 209,25" style="fill:var(--warm);fill-opacity:0.056;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="222,8 222,42 209,25" style="fill:var(--warm);fill-opacity:0.027;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="222,42 196,42 209,25" style="fill:var(--warm);fill-opacity:0.026;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="196,42 196,8 209,25" style="fill:var(--warm);fill-opacity:0.085;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="222,8 248,8 235,25" style="fill:var(--warm);fill-opacity:0.050;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="248,8 248,42 235,25" style="fill:var(--warm);fill-opacity:0.021;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="248,42 222,42 235,25" style="fill:var(--warm);fill-opacity:0.020;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="222,42 222,8 235,25" style="fill:var(--warm);fill-opacity:0.079;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="248,8 274,8 261,25" style="fill:var(--warm);fill-opacity:0.045;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="274,8 274,42 261,25" style="fill:var(--warm);fill-opacity:0.015;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="274,42 248,42 261,25" style="fill:var(--warm);fill-opacity:0.015;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="248,42 248,8 261,25" style="fill:var(--warm);fill-opacity:0.073;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="274,8 300,8 287,25" style="fill:var(--warm);fill-opacity:0.038;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="300,8 300,42 287,25" style="fill:var(--warm);fill-opacity:0.009;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="300,42 274,42 287,25" style="fill:var(--warm);fill-opacity:0.009;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="274,42 274,8 287,25" style="fill:var(--warm);fill-opacity:0.067;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="300,8 326,8 313,25" style="fill:var(--warm);fill-opacity:0.031;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="326,8 326,42 313,25" style="fill:var(--warm);fill-opacity:0.031;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="326,42 300,42 313,25" style="fill:var(--warm);fill-opacity:0.002;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="300,42 300,8 313,25" style="fill:var(--warm);fill-opacity:0.061;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="14,42 40,42 27,59" style="fill:var(--warm);fill-opacity:0.108;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="40,42 40,76 27,59" style="fill:var(--warm);fill-opacity:0.047;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="40,76 14,76 27,59" style="fill:var(--warm);fill-opacity:0.044;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="14,76 14,42 27,59" style="fill:var(--warm);fill-opacity:0.077;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="40,42 66,42 53,59" style="fill:var(--warm);fill-opacity:0.096;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="66,42 66,76 53,59" style="fill:var(--warm);fill-opacity:0.035;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="66,76 40,76 53,59" style="fill:var(--warm);fill-opacity:0.033;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="40,76 40,42 53,59" style="fill:var(--warm);fill-opacity:0.094;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="66,42 92,42 79,59" style="fill:var(--warm);fill-opacity:0.087;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="92,42 92,76 79,59" style="fill:var(--warm);fill-opacity:0.027;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="92,76 66,76 79,59" style="fill:var(--warm);fill-opacity:0.025;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="66,76 66,42 79,59" style="fill:var(--warm);fill-opacity:0.085;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="92,42 118,42 105,59" style="fill:var(--warm);fill-opacity:0.080;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="118,42 118,76 105,59" style="fill:var(--warm);fill-opacity:0.020;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="118,76 92,76 105,59" style="fill:var(--warm);fill-opacity:0.019;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="92,76 92,42 105,59" style="fill:var(--warm);fill-opacity:0.078;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="118,42 144,42 131,59" style="fill:var(--warm);fill-opacity:0.075;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="144,42 144,76 131,59" style="fill:var(--warm);fill-opacity:0.015;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="144,76 118,76 131,59" style="fill:var(--warm);fill-opacity:0.014;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="118,76 118,42 131,59" style="fill:var(--warm);fill-opacity:0.072;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="144,42 170,42 157,59" style="fill:var(--warm);fill-opacity:0.070;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="170,42 170,76 157,59" style="fill:var(--warm);fill-opacity:0.010;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="170,76 144,76 157,59" style="fill:var(--warm);fill-opacity:0.010;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="144,76 144,42 157,59" style="fill:var(--warm);fill-opacity:0.068;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="170,42 196,42 183,59" style="fill:var(--warm);fill-opacity:0.066;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="196,42 196,76 183,59" style="fill:var(--warm);fill-opacity:0.007;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="196,76 170,76 183,59" style="fill:var(--warm);fill-opacity:0.007;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="170,76 170,42 183,59" style="fill:var(--warm);fill-opacity:0.064;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="196,42 222,42 209,59" style="fill:var(--warm);fill-opacity:0.062;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="222,42 222,76 209,59" style="fill:var(--warm);fill-opacity:0.004;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="222,76 196,76 209,59" style="fill:var(--warm);fill-opacity:0.004;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="196,76 196,42 209,59" style="fill:var(--warm);fill-opacity:0.060;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="222,42 248,42 235,59" style="fill:var(--warm);fill-opacity:0.060;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="248,42 248,76 235,59" style="fill:var(--warm);fill-opacity:0.002;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="248,76 222,76 235,59" style="fill:var(--warm);fill-opacity:0.002;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="222,76 222,42 235,59" style="fill:var(--warm);fill-opacity:0.057;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="248,42 274,42 261,59" style="fill:var(--warm);fill-opacity:0.057;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="274,42 274,76 261,59" style="fill:var(--warm);fill-opacity:0.001;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="274,76 248,76 261,59" style="fill:var(--warm);fill-opacity:0.001;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="248,76 248,42 261,59" style="fill:var(--warm);fill-opacity:0.055;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="274,42 300,42 287,59" style="fill:var(--warm);fill-opacity:0.054;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="300,42 300,76 287,59" style="fill:var(--warm);fill-opacity:0.000;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="300,76 274,76 287,59" style="fill:var(--warm);fill-opacity:0.000;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="274,76 274,42 287,59" style="fill:var(--warm);fill-opacity:0.053;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="300,42 326,42 313,59" style="fill:var(--warm);fill-opacity:0.051;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="326,42 326,76 313,59" style="fill:var(--warm);fill-opacity:0.025;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="326,76 300,76 313,59" style="fill:var(--warm);fill-opacity:0.000;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="300,76 300,42 313,59" style="fill:var(--warm);fill-opacity:0.049;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="14,76 40,76 27,93" style="fill:var(--warm);fill-opacity:0.055;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="40,76 40,110 27,93" style="fill:var(--warm);fill-opacity:0.000;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="40,110 14,110 27,93" style="fill:var(--warm);fill-opacity:0.026;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="14,110 14,76 27,93" style="fill:var(--warm);fill-opacity:0.014;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="40,76 66,76 53,93" style="fill:var(--warm);fill-opacity:0.049;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="66,76 66,110 53,93" style="fill:var(--warm);fill-opacity:0.000;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="66,110 40,110 53,93" style="fill:var(--warm);fill-opacity:0.478;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="40,110 40,76 53,93" style="fill:var(--warm);fill-opacity:0.026;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="66,76 92,76 79,93" style="fill:var(--warm);fill-opacity:0.045;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="92,76 92,110 79,93" style="fill:var(--warm);fill-opacity:0.000;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="92,110 66,110 79,93" style="fill:var(--warm);fill-opacity:0.595;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="66,110 66,76 79,93" style="fill:var(--warm);fill-opacity:0.026;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="92,76 118,76 105,93" style="fill:var(--warm);fill-opacity:0.041;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="118,76 118,110 105,93" style="fill:var(--warm);fill-opacity:0.000;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="118,110 92,110 105,93" style="fill:var(--warm);fill-opacity:0.641;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="92,110 92,76 105,93" style="fill:var(--warm);fill-opacity:0.027;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="118,76 144,76 131,93" style="fill:var(--warm);fill-opacity:0.038;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="144,76 144,110 131,93" style="fill:var(--warm);fill-opacity:0.000;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="144,110 118,110 131,93" style="fill:var(--warm);fill-opacity:0.717;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="118,110 118,76 131,93" style="fill:var(--warm);fill-opacity:0.027;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="144,76 170,76 157,93" style="fill:var(--warm);fill-opacity:0.035;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="170,76 170,110 157,93" style="fill:var(--warm);fill-opacity:0.000;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="170,110 144,110 157,93" style="fill:var(--warm);fill-opacity:0.793;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="144,110 144,76 157,93" style="fill:var(--warm);fill-opacity:0.026;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="170,76 196,76 183,93" style="fill:var(--warm);fill-opacity:0.033;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="196,76 196,110 183,93" style="fill:var(--warm);fill-opacity:0.000;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="196,110 170,110 183,93" style="fill:var(--warm);fill-opacity:0.825;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="170,110 170,76 183,93" style="fill:var(--warm);fill-opacity:0.025;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="196,76 222,76 209,93" style="fill:var(--warm);fill-opacity:0.029;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="222,76 222,110 209,93" style="fill:var(--warm);fill-opacity:0.000;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="222,110 196,110 209,93" style="fill:var(--warm);fill-opacity:0.873;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="196,110 196,76 209,93" style="fill:var(--warm);fill-opacity:0.025;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="222,76 248,76 235,93" style="fill:var(--warm);fill-opacity:0.027;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="248,76 248,110 235,93" style="fill:var(--warm);fill-opacity:0.000;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="248,110 222,110 235,93" style="fill:var(--warm);fill-opacity:0.899;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="222,110 222,76 235,93" style="fill:var(--warm);fill-opacity:0.023;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="248,76 274,76 261,93" style="fill:var(--warm);fill-opacity:0.024;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="274,76 274,110 261,93" style="fill:var(--warm);fill-opacity:0.000;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="274,110 248,110 261,93" style="fill:var(--warm);fill-opacity:0.950;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="248,110 248,76 261,93" style="fill:var(--warm);fill-opacity:0.022;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="274,76 300,76 287,93" style="fill:var(--warm);fill-opacity:0.021;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="300,76 300,110 287,93" style="fill:var(--warm);fill-opacity:0.000;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="300,110 274,110 287,93" style="fill:var(--warm);fill-opacity:0.910;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="274,110 274,76 287,93" style="fill:var(--warm);fill-opacity:0.020;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="300,76 326,76 313,93" style="fill:var(--warm);fill-opacity:0.017;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="326,76 326,110 313,93" style="fill:var(--warm);fill-opacity:0.008;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="326,110 300,110 313,93" style="fill:var(--warm);fill-opacity:0.000;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="300,110 300,76 313,93" style="fill:var(--warm);fill-opacity:0.016;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="14,110 40,110 27,127" style="fill:var(--warm);fill-opacity:0.000;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="40,110 40,144 27,127" style="fill:var(--warm);fill-opacity:0.272;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="40,144 14,144 27,127" style="fill:var(--warm);fill-opacity:0.014;stroke:var(--rule);stroke-width:.7"/>
+<polygon points="14,144 14,110 27,127" style="fill:var(--warm);fill-opacity:0.014;stroke:var(--rule);stroke-width:.7"/>
+<rect x="300" y="110" width="26" height="34" style="fill:var(--paper);stroke:var(--rule);stroke-width:1"/>
+<rect x="40" y="110" width="260" height="34" style="fill:var(--paper);stroke:var(--rule);stroke-width:1"/>
+<text x="170" y="132" class="label muted" text-anchor="middle" style="font-size:13px">절벽</text>
+<text x="313" y="132" class="label " text-anchor="middle" style="font-size:12px">도착</text>
+<text x="8" y="170" class="label " text-anchor="start" style="font-size:12px">출발 ↑</text>
+<rect x="128" y="158" width="22" height="13" style="fill:var(--warm);fill-opacity:0.00;stroke:var(--rule);stroke-width:.7"/>
+<rect x="150" y="158" width="22" height="13" style="fill:var(--warm);fill-opacity:0.24;stroke:var(--rule);stroke-width:.7"/>
+<rect x="172" y="158" width="22" height="13" style="fill:var(--warm);fill-opacity:0.47;stroke:var(--rule);stroke-width:.7"/>
+<rect x="194" y="158" width="22" height="13" style="fill:var(--warm);fill-opacity:0.71;stroke:var(--rule);stroke-width:.7"/>
+<rect x="216" y="158" width="22" height="13" style="fill:var(--warm);fill-opacity:0.95;stroke:var(--rule);stroke-width:.7"/>
+<text x="121" y="170" class="label muted" text-anchor="end" style="font-size:12.5px">오차 0</text>
+<text x="245" y="170" class="label muted" text-anchor="start" style="font-size:12.5px">31</text>
+</svg>
+<figcaption><b>13걸음 길을 따라가는 쌍은 차이가 작지만, 절벽으로 떨어지는 쌍은 아직 차이가 크다.</b> Q-learning으로 episode를 500번 겪은 뒤다. 칸을 네 방향으로 나누고, 그 방향의 추정값과 참값 $q_*$의 차이의 크기를 색의 짙기로 나타냈다. 모의실험 600번의 평균이다.</figcaption>
+</figure>
+
+<p>Episode를 500번 겪는 동안 10째 칸에서 아래로 간 것은 평균 13번쯤이다. 참값은 −113인데 추정값은 아직 평균 30쯤 크다. 그래도 오른쪽보다 나쁘다는 것은 이미 알 수 있어 길을 찾는 데에는 문제가 없었다.</p>
+
+<h2 id="two-policies">움직이는 policy와 value를 추정하려는 policy</h2>
+
+<p>한 걸음에서 두 방법을 나란히 놓아 보자. 8째 칸에서 오른쪽으로 가 9째 칸에 왔고, 이번에는 시험으로 아래로 가기로 했다. 추정값은 <a href="#fig-next">앞에서처럼</a> $q_*$다.</p>
+
+<figure id="fig-roles">
+<svg class="plot" viewBox="0 0 340 230" width="422" height="285" role="img" aria-labelledby="fig-roles-title">
+<title id="fig-roles-title">두 방법 모두 9째 칸에서 시험으로 아래로 가기로 했다. Sarsa에서는 아래의 −113을 target에 써서 −114가 된다. Q-learning에서는 가장 큰 오른쪽의 −4를 써서 −5가 된다.</title>
+<text x="84" y="16" class="label " text-anchor="middle" style="font-size:14px">Sarsa</text>
+<rect x="24" y="132" width="120" height="22" style="fill:var(--warm);fill-opacity:.2"/>
+<line x1="84" y1="69" x2="84" y2="64" class="line muted" style="stroke-width:1.4"/><polygon points="84.0,56.0 87.6,64.0 80.4,64.0" style="fill:var(--muted)"/>
+<line x1="107" y1="92" x2="112" y2="92" class="line muted" style="stroke-width:1.4"/><polygon points="120.0,92.0 112.0,95.6 112.0,88.4" style="fill:var(--muted)"/>
+<line x1="84" y1="115" x2="84" y2="120" class="line warm" style="stroke-width:2.6"/><polygon points="84.0,128.0 80.4,120.0 87.6,120.0" style="fill:var(--warm)"/>
+<line x1="61" y1="92" x2="56" y2="92" class="line muted" style="stroke-width:1.4"/><polygon points="48.0,92.0 56.0,88.4 56.0,95.6" style="fill:var(--muted)"/>
+<rect x="61" y="69" width="46" height="46" rx="3" class="line curve" style="fill:var(--paper);fill-opacity:1;stroke-width:1.8"/>
+<text x="84" y="97" class="label " text-anchor="middle" style="font-size:12.5px">9째 칸</text>
+<text x="84" y="50" class="label muted" text-anchor="middle" style="font-size:13px">−6</text>
+<text x="135" y="97" class="label muted" text-anchor="middle" style="font-size:13px">−4</text>
+<rect x="62.5" y="134" width="43" height="19" rx="4" class="line accent" style="fill:var(--accent-soft);fill-opacity:1;stroke-width:1.8"/>
+<text x="84" y="148" class="label accent" text-anchor="middle" style="font-size:14px">−113</text>
+<text x="33" y="97" class="label muted" text-anchor="middle" style="font-size:13px">−6</text>
+<text x="84" y="176" class="label muted" text-anchor="middle" style="font-size:12.5px">target에 쓰는 수</text>
+<text x="84" y="198" class="label accent" text-anchor="middle" style="font-size:13.5px">정한 아래의 −113</text>
+<text x="84" y="220" class="label " text-anchor="middle" style="font-size:13.5px">−1 − 113 = −114</text>
+<line x1="170" y1="6" x2="170" y2="228" class="line muted" style="stroke-width:0.8"/>
+<text x="256" y="16" class="label " text-anchor="middle" style="font-size:14px">Q-learning</text>
+<rect x="196" y="132" width="120" height="22" style="fill:var(--warm);fill-opacity:.2"/>
+<line x1="256" y1="69" x2="256" y2="64" class="line muted" style="stroke-width:1.4"/><polygon points="256.0,56.0 259.6,64.0 252.4,64.0" style="fill:var(--muted)"/>
+<line x1="279" y1="92" x2="284" y2="92" class="line accent" style="stroke-width:2.6"/><polygon points="292.0,92.0 284.0,95.6 284.0,88.4" style="fill:var(--accent)"/>
+<line x1="256" y1="115" x2="256" y2="120" class="line warm" style="stroke-width:2.6"/><polygon points="256.0,128.0 252.4,120.0 259.6,120.0" style="fill:var(--warm)"/>
+<line x1="233" y1="92" x2="228" y2="92" class="line muted" style="stroke-width:1.4"/><polygon points="220.0,92.0 228.0,88.4 228.0,95.6" style="fill:var(--muted)"/>
+<rect x="233" y="69" width="46" height="46" rx="3" class="line curve" style="fill:var(--paper);fill-opacity:1;stroke-width:1.8"/>
+<text x="256" y="97" class="label " text-anchor="middle" style="font-size:12.5px">9째 칸</text>
+<text x="256" y="50" class="label muted" text-anchor="middle" style="font-size:13px">−6</text>
+<rect x="293.5" y="83" width="27" height="19" rx="4" class="line accent" style="fill:var(--accent-soft);fill-opacity:1;stroke-width:1.8"/>
+<text x="307" y="97" class="label accent" text-anchor="middle" style="font-size:14px">−4</text>
+<text x="256" y="148" class="label warm" text-anchor="middle" style="font-size:13px">−113</text>
+<text x="205" y="97" class="label muted" text-anchor="middle" style="font-size:13px">−6</text>
+<text x="256" y="176" class="label muted" text-anchor="middle" style="font-size:12.5px">target에 쓰는 수</text>
+<text x="256" y="198" class="label accent" text-anchor="middle" style="font-size:13.5px">가장 큰 −4</text>
+<text x="256" y="220" class="label " text-anchor="middle" style="font-size:13.5px">−1 − 4 = −5</text>
+</svg>
+<figcaption><b>두 방법 모두 아래로 움직이지만, target에 쓰는 수는 다르다.</b> 주황색 화살표는 실제로 갈 방향이고, 테두리를 두른 수는 target에 쓰는 추정값이다.</figcaption>
+</figure>
+
+<p>Q-learning에는 policy가 둘 있다. 하나는 시험을 섞어 실제로 움직이는 policy이고, 다른 하나는 추정값이 가장 큰 action으로만 정하는 policy다. Target에는 둘째 policy를 쓴다. 추정값이 바뀌어 가장 큰 action이 달라지면 이 policy도 바뀐다. 모든 추정값이 $q_*$와 같아지면, 이 policy가 시험하지 않는 가장 좋은 policy 가운데 하나다.</p>
+
+<div class="box definition" id="def-off-policy">
+<p class="box-label">정의 · behavior policy와 target policy</p>
+<p>실제로 움직이며 기록을 만드는 policy를 <b>behavior policy</b>, value를 추정하려는 policy를 <b>target policy</b>라고 한다. 두 policy가 같은 방법을 <b>on-policy</b>, 다를 수 있는 방법을 <b>off-policy</b>라고 한다.</p>
+</div>
+
+<div class="table-wrap" id="table-compare">
+<table class="explain">
+<thead><tr><th scope="col"></th><th scope="col">Sarsa</th><th scope="col">Q-learning</th></tr></thead>
+<tbody>
+<tr><th scope="row">Behavior policy</th><td>$\varepsilon$-greedy policy</td><td>$\varepsilon$-greedy policy. 다른 것도 된다. 뒤의 <a href="#thm-q-convergence">수렴 정리</a>를 쓰려면 모든 쌍을 끝없이 고쳐야 한다</td></tr>
+<tr><th scope="row">Target policy</th><td>Behavior policy와 같다</td><td>지금 추정값에서 greedy한 policy</td></tr>
+<tr><th scope="row">구분</th><td>on-policy</td><td>off-policy</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>다르게 움직인 기록으로 어떻게 시험하지 않는 policy의 value를 추정할 수 있을까? 고치는 수가 무엇인지 보면 된다. $Q(s,a)$는 state $s$에서 이미 action $a$로 정한 뒤의 value를 추정한 수다. $a$를 추정값이 커서 정했든 시험으로 정했든 상관없다. 그 뒤의 reward와 다음 state의 확률은 <a href="1012-markov-decision-processes.html#def-markov-decision-process">$s$와 $a$만으로 정해진다</a>.</p>
+
+<p>다음 state에서는 가장 큰 추정값만 쓴다. 그래서 behavior policy가 어떤 확률로 action을 정하는지는 target에 들어가지 않는다. Behavior policy에 따라 달라지는 것은 어느 쌍을 얼마나 자주 고치는가다.</p>
+
+<details id="expected-sarsa">
+<summary>더 알아보기: 다음 action을 확률로 평균해도 된다</summary>
+<p>다음 action 하나의 추정값을 빌리는 대신, 다음 state의 모든 추정값을 target policy의 확률로 평균해 target을 만들 수도 있다. 이 방법을 <b>Expected Sarsa</b>라고 한다. 8째 칸에서 9째 칸으로 간 걸음에서, target policy가 ${\varepsilon=0.1}$인 $\varepsilon$-greedy policy이면 target은 언제나 <a href="#problem">앞에서 구한</a> −7.825다.</p>
+<p>Target policy가 greedy하면 가장 큰 추정값만 남는다. 이때 Expected Sarsa의 target은 Q-learning의 target과 같다.</p>
+</details>
+
+<h2 id="converge">언제 $q_*$에 수렴할까</h2>
+
+<p>추정값이 모든 쌍에서 이미 $q_*$와 같다면 Q-learning으로 고쳐도 평균으로는 바뀌지 않는다. <a href="#one-step">기계에서 본 것처럼</a> target의 기댓값이 Bellman optimality equation의 우변이고, $q_*$는 이 식을 만족하기 때문이다. 한 번 고칠 때는 바뀔 수 있다. 고장 난 날 두 명을 부르면 target은 14.14나 1.29이고, 어느 쪽도 12.86이 아니다.</p>
+
+<p>하지만 $q_*$에서 평균이 바뀌지 않는다고 해서, 다른 수에서 시작해도 $q_*$로 간다고 할 수는 없다. 다음 정리는 증명하지 않고 받아들인다.</p>
+
+<div class="box theorem" id="thm-q-convergence">
+<p class="box-label">정리 · Q-learning은 $q_*$에 수렴한다</p>
+<p>다음 조건을 모두 만족하면, 확률 1로 모든 state $s$와 action $a$에서 $Q(s,a)$가 $q_*(s,a)$에 수렴한다.</p>
+<ul>
+<li>State와 action이 유한 개이고, reward의 절댓값은 정해진 수를 넘지 않는다. 다음 state와 reward의 확률은 지금 state와 action만으로 정해진다.</li>
+<li>${0\le\gamma\lt1}$이다. 종료가 있으면 그 추정값은 0으로 둔다.</li>
+<li>추정값은 쌍마다 하나씩 따로 두고, 겪은 한 걸음마다 Q-learning으로 고친다. Action은 지금까지의 기록과 새로 뽑은 난수로 정한다.</li>
+<li>확률 1로 모든 쌍을 끝없이 고친다.</li>
+<li>쌍마다 $k$번째로 고칠 때의 step size $\alpha_k$를 정해 둔다. ${0\lt\alpha_k\le1}$이고 <a href="808-stochastic-gradient-descent.html#def-robbins-monro">Robbins–Monro conditions</a>를 만족한다.</li>
+</ul>
+</div>
+
+<p>증명하는 방법은 <a href="1323-stochastic-approximation.html">stochastic approximation</a> 장에서 다룬다. 이 정리에는 $\varepsilon$을 0으로 줄이라는 조건이 없다. <a href="1024-sarsa.html#thm-sarsa-convergence">Sarsa의 정리</a>에서는 $q_*$에 수렴하게 하려고 $\varepsilon$을 0으로 줄였다.</p>
+
+<p>할인하는 기계에는 이 정리를 쓸 수 있다. ${0\lt\varepsilon\le1}$인 수로 $\varepsilon$을 고정해도 확률 1로 모든 쌍을 끝없이 고친다. 정상과 고장이 거듭 나오고, 그때마다 모든 action을 정할 확률이 0보다 크기 때문이다. ${\varepsilon=0.3}$으로 고정하고 100,000일을 모의실험했다. 처음 추정값과 step size는 <a href="1024-sarsa.html#fig-run">Sarsa를 모의실험할 때</a>와 같다.</p>
+
+<figure id="fig-converge">
+<ul class="marks" id="converge-marks">
+<li><svg class="plot" width="26" height="14" style="width:26px;margin:0" aria-hidden="true"><line x1="1" y1="7" x2="25" y2="7" class="line accent"/></svg>Q-learning</li>
+<li><svg class="plot" width="26" height="14" style="width:26px;margin:0" aria-hidden="true"><line x1="1" y1="7" x2="25" y2="7" class="line warm"/></svg>Sarsa</li>
+</ul>
+<div class="plot-host" id="converge-plot"></div>
+<figcaption><b>똑같이 확률 0.3으로 시험해도 두 방법의 추정값은 다른 수에 가까워진다.</b> ‘고장, 두 명’의 추정값이고, 방법마다 모의실험 한 번의 기록이다. 점선은 정리에 따라 수렴하는 수다. Q-learning은 시험하지 않을 때의 12.86, Sarsa는 확률 0.3으로 시험할 때의 10.70이다. 가로의 눈금 한 칸마다 날수가 10배가 된다.</figcaption>
+</figure>
+
+<h3 id="still-explore">기계에서 시험하지 않으면 어떻게 될까</h3>
+
+<p>같은 처음 추정값에서 시험하지 않고, 추정값이 가장 큰 action으로만 정해 보자. 고장에서 추정값은 없음 −15, 한 명 −18, 두 명 −21이므로 부르지 않는다. 부르지 않으면 오늘의 이익은 −3이고 이튿날도 반드시 고장이다. Target은 다음과 같다.</p>
+
+$$-3+0.8\cdot(-15)=-15$$
+
+<p>추정값이 그대로이므로 언제까지나 부르지 않는다. ‘고장, 두 명’의 추정값 −21은 한 번도 고치지 못해 12.86으로 갈 수 없다. <a href="#thm-q-convergence">앞의 정리</a>를 쓰려면 모든 쌍을 끝없이 고쳐야 한다.</p>
+
+<h3 id="grid-converge">절벽 grid에서는 직접 증명한다</h3>
+
+<p>절벽 grid에서는 할인하지 않았고 step size도 줄이지 않았다. 그래서 위의 정리를 쓸 수 없다. 그래도 추정값은 $q_*$에 수렴한다. 다음 칸과 reward가 정해져 있어 target이 우연에 따라 달라지지 않기 때문이다. 0에서 시작한 추정값은 내려가기만 하고, $q_*$보다 작아지지는 않는다.</p>
+
+<div class="box theorem" id="thm-grid">
+<p class="box-label">정리 · 절벽 grid에서는 step size를 고정해도 수렴한다</p>
+<p>절벽 grid에서 추정값을 모두 0으로 두고 시작한다. Episode가 끝나면 출발점에서 다시 시작하며, 끝없이 되풀이한다. ${0\lt\varepsilon\le1}$인 $\varepsilon$-greedy policy로 움직이고, step size를 ${0\lt\alpha\le1}$인 수로 고정해 Q-learning으로 고친다. 그러면 확률 1로 모든 쌍의 추정값이 $q_*$에 수렴한다.</p>
+</div>
+
+<p>증명을 건너뛰고 <a href="#reward">배우는 동안 받는 합</a>으로 가도 이야기는 이어진다.</p>
+
+<div class="box proof" id="proof-grid">
+<p class="box-label">증명 · 위에서 내려와 $q_*$에 닿는다</p>
+<details>
+<summary>절벽 grid에서 수렴하는 까닭 보기</summary>
+<p>추정값이 $q_*$ 이상인 채로 내려가기만 하는 것을 보이고, 수렴한 수가 $q_*$임을 보인다.</p>
+<p>칸 $s$에서 $a$로 정할 때의 reward를 $r$, 다음 칸을 $s'$으로 쓴다. $q_*(s,a)$는 $a$로 시작해 도착하는 모든 길에서 받는 reward의 합 가운데 가장 큰 수다. 도착에서는 $q_*$와 $Q$를 모두 0으로 둔다. 그러면 다음이 성립한다.</p>
+$$\begin{aligned}&amp;q_*(s,a)\\&amp;=r+\max_{a'}q_*(s',a')\end{aligned}$$
+<ol>
+<li><b>추정값은 $q_*$보다 작아지지 않는다.</b>
+<ul>
+<li>처음 추정값은 0이고, 도착을 뺀 모든 칸에서 $q_*$는 음수다.</li>
+<li>지금 모든 쌍에서 추정값이 $q_*$ 이상이라고 하자. 그러면 target도 $q_*(s,a)$ 이상이다.
+$$\begin{aligned}&amp;r+\max_{a'}Q(s',a')\\&amp;\ge r+\max_{a'}q_*(s',a')\\&amp;=q_*(s,a)\end{aligned}$$</li>
+<li>${0\lt\alpha\le1}$이므로 새 추정값은 옛 추정값과 target 사이에 있거나 target과 같다. 두 수가 모두 $q_*(s,a)$ 이상이므로 새 추정값도 그렇다.</li>
+</ul></li>
+<li><b>추정값은 커지지 않으며, 쌍마다 어떤 수에 수렴한다.</b>
+<ul>
+<li>모든 쌍에서 추정값이 target 이상이면, 어느 쌍을 고쳐도 추정값이 커지지 않는다. 처음에는 추정값이 0이고 target은 $r$이다. $r$은 음수이므로 이 조건이 맞다.</li>
+<li>이 조건이 맞을 때 한 쌍을 고치면, 새 추정값은 고치기 전의 target 이상이다.</li>
+<li>추정값이 커지지 않았으므로 어느 쌍의 target도 커지지 않는다. 그래서 고친 쌍에서는 새 추정값이 새 target 이상이다. 다른 쌍에서는 추정값이 그대로이므로 역시 target 이상이다.</li>
+<li>추정값은 내려가기만 하고, 1단계에 따라 $q_*$ 아래로는 가지 않는다. 그래서 <a href="448-completeness.html#thm-monotone">수렴한다</a>. 수렴한 수를 $Q_\infty(s,a)$로 쓰고 ‘큐 무한대 에스 에이’라고 읽는다. 이 증명에서만 쓰는 표기다.</li>
+</ul></li>
+<li><b>수렴한 수 $Q_\infty(s,a)$는 $r$에 다음 칸의 가장 큰 $Q_\infty$를 더한 수다.</b> 도착에서는 $Q_\infty$를 0으로 둔다.
+$$\begin{aligned}&amp;Q_\infty(s,a)\\&amp;=r+\max_{a'}Q_\infty(s',a')\end{aligned}$$
+<ul>
+<li>도착을 뺀 칸은 37개이고, 어느 칸에서도 36걸음 안에 다른 어느 칸으로든 갈 수 있다. 거기서 한 걸음을 더 가면 정해 둔 쌍을 고친다. 걸음마다 알맞은 action을 정할 확률은 $\frac\varepsilon4$ 이상이므로, 37걸음 안에 그 쌍을 고칠 확률은 $\bigl(\frac\varepsilon4\bigr)^{37}$ 이상이다.</li>
+<li>Episode가 바뀌어도 걸음을 이어 세며 37개씩 묶자. 앞에서 무슨 일이 있었든 묶음마다 그 쌍을 고칠 확률은 이 수 이상이다. 어느 묶음부터 세어도 $n$개에서 연달아 그 쌍을 놓칠 확률은 $\bigl(1-\bigl(\frac\varepsilon4\bigr)^{37}\bigr)^n$ 이하라서 0에 수렴한다. 그래서 어느 묶음부터든 영영 놓칠 확률은 0이다. 시작하는 묶음은 하나씩 셀 수 있고 쌍은 유한 개이므로, 확률 1로 모든 쌍을 끝없이 고친다.</li>
+<li>한 번 고칠 때 움직이는 양은 target과 추정값의 차이의 $\alpha$배다. 추정값이 수렴하므로 움직이는 양은 0에 수렴한다.</li>
+<li>$\alpha$는 고정한 양수다. 그래서 target과 추정값의 차이도 0에 수렴한다.</li>
+</ul></li>
+<li><b>모든 쌍에서 $Q_\infty=q_*$다.</b>
+<ul>
+<li>아무 쌍 $(s,a)$에서 시작한다. 첫 action은 $a$로 정하고, 다음 칸부터는 $Q_\infty$가 가장 큰 action으로 정한다.</li>
+<li>3단계의 식에서 지금 쌍의 $Q_\infty$는 $r$에 다음 쌍의 $Q_\infty$를 더한 수다. $r$은 −1 이하이므로 다음 쌍의 $Q_\infty$가 1 이상 크다.</li>
+<li>걸음마다 $Q_\infty$가 커지므로 같은 쌍이 다시 나올 수 없다. 쌍은 ${37\times4=148}$개라서 148걸음 안에 도착한다.</li>
+<li>3단계의 식을 도착까지 차례로 넣으면, $Q_\infty(s,a)$는 이 길에서 받은 reward의 합이다. $q_*(s,a)$는 이런 합 가운데 가장 큰 수이므로 ${Q_\infty(s,a)\le q_*(s,a)}$다.</li>
+<li>1단계에 따라 ${Q_\infty(s,a)\ge q_*(s,a)}$다. 그래서 두 수는 같다.</li>
+</ul></li>
+</ol>
+<p><b>이 증명이 뜻하는 것.</b> 시험하다 절벽에 아무리 자주 떨어져도, 0에서 시작한 추정값은 시험하지 않을 때의 수까지만 내려가 거기에 수렴한다. 어느 걸음에서나 다음 칸의 가장 큰 추정값만 빌리고, 그 수는 다음 칸의 가장 좋은 value보다 작아지지 않기 때문이다. 다음 칸이 우연으로 정해지면 더 큰 target이 나올 수 있어, 추정값이 내려가기만 한다고 보장할 수 없다. 그런 우연의 영향을 줄이려고 <a href="#thm-q-convergence">할인하는 문제의 수렴 정리</a>에서는 step size를 줄여 간다.</p>
+</details>
+</div>
+
+<h2 id="reward">배우는 동안 받는 reward의 합은 다르다</h2>
+
+<p>Q-learning으로 더 짧은 길을 배웠으니, 배우는 동안에도 Sarsa보다 많이 받았을까? 두 방법으로 배우면서 episode마다 받은 reward의 합을 평균했다.</p>
+
+<figure id="fig-during">
+<div class="plot-host" id="during-plot"></div>
+<figcaption><b>이 설정에서는 배우는 동안 Sarsa가 더 많이 받는다.</b> ${\varepsilon=0.1}$, step size 0.1이고 모의실험을 200,000번씩 되풀이해 평균했다. Episode는 10번씩 묶었다. 처음에는 합이 훨씬 작아서 50번까지는 그리지 않았다.</figcaption>
+</figure>
+
+<p>같은 설정에서 episode를 5,000번까지 늘린 모의실험에서도 Sarsa가 더 많이 받았다. 그동안 받은 합의 평균은 한 episode에 Q-learning이 약 −52, Sarsa가 약 −24다. Q-learning으로 13걸음 길을 배운 뒤에도, 시험이 남아 있으면 절벽 바로 옆을 걷다가 떨어진다. Sarsa로 배운 길에서는 덜 떨어진다.</p>
+
+<p><a href="1024-sarsa.html#table-routes">Sarsa</a> 장의 표에서도 확률 0.1로 시험하며 13걸음 길을 따라가면 출발점의 value가 −51.8이었다. Q-learning으로 추정한 −13은 시험하지 않을 때의 value다. 배운 길에서 출발점의 value를 −13으로 만들려면, 다 배운 뒤 시험을 멈추어야 한다.</p>
+
+<h2 id="answer">답</h2>
+
+<div class="box key" id="key-answer">
+<p class="box-label">질문의 답</p>
+<p><b>추정할 수 있다. 한 걸음마다 받은 reward에, 다음 state의 추정값 가운데 가장 큰 것을 $\gamma$배 해 더한다. 다음 state가 종료이면 받은 reward만 쓴다. 방금 겪은 쌍의 추정값을 이 수 쪽으로 옮긴다.</b> 이 방법이 Q-learning이다. 다음에 실제로 정한 action은 쓰지 않으므로, 시험으로 정한 action이 target에 들어가지 않는다.</p>
+<p><a href="#thm-q-convergence">수렴 정리의 조건</a>을 만족하면 추정값은 확률 1로 $q_*$에 수렴한다. ${0\le\gamma\lt1}$이고, 모든 쌍을 끝없이 고치고, step size를 알맞게 줄인다는 조건이다. 시험은 계속해도 된다. State마다 가장 큰 $q_*$가 시험하지 않는 가장 좋은 policy의 value다.</p>
+</div>
+
+<p><a href="#fig-opening">처음 그림</a>의 물음에도 답할 수 있다. 확률 0.1로 시험하며 걸었는데도 출발점의 가장 큰 추정값은 −13.00이 되었다. 할인하지 않고 step size도 고정한 이 grid에는 위의 정리 대신 <a href="#thm-grid">따로 증명한 정리</a>를 쓴다.</p>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<ul>
+<li>Q-learning에서는 한 걸음만 겪고 추정값을 빌렸다. 다음에 정한 action을 쓰지 않으므로 behavior policy의 확률도 필요 없었다. 그런데 여러 걸음의 return에는 behavior policy가 정한 action이 들어 있다. <b>이런 return으로도 다른 policy의 value를 추정할 수 있을까?</b> <a href="1026-off-policy-learning.html">Off-policy learning</a> 장에서 다룬다.</li>
+<li>Q-learning에서는 틀릴 수 있는 추정값 가운데 가장 큰 것을 빌린다. <b>우연히 크게 나온 추정값을 빌리면 어떻게 될까?</b> <a href="1027-double-q-learning.html">Maximization bias와 double Q-learning</a> 장에서 다룬다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+<p class="box-label">이 장에서 기억할 것</p>
+<ul>
+<li>Sarsa의 target에는 다음에 실제로 정한 action의 추정값이 들어간다. 그래서 가장 좋은 action을 했어도 <a href="#fig-next">다음 걸음의 시험 때문에 추정값이 낮아질 수 있다</a>.</li>
+<li><a href="#def-q-learning">Q-learning</a>에서는 다음 state의 가장 큰 추정값을 빌린다. 다음 state가 종료이면 받은 reward만 쓴다. $q_*$의 식에서 $\max$가 <a href="#one-step">평균 안에 있어</a>, 한 걸음만 겪어도 target을 만들 수 있다.</li>
+<li>실제로 움직이는 <a href="#def-off-policy">behavior policy</a>와 value를 추정하려는 target policy가 달라도 된다. Behavior policy의 확률은 target에 들어가지 않고, 어느 쌍을 얼마나 자주 고치는지만 바꾼다.</li>
+<li><a href="#thm-q-convergence">수렴 정리의 조건</a>을 만족하면 추정값은 확률 1로 $q_*$에 수렴한다. ${0\le\gamma\lt1}$이고, 모든 쌍을 끝없이 고치고, step size를 알맞게 줄인다는 조건이다. $\varepsilon$을 0으로 줄일 필요는 없다.</li>
+<li>시험하지 않을 때의 value를 추정하는 것과 배우는 동안 많이 받는 것은 다르다. <a href="#reward">절벽 grid</a>에서 ${\varepsilon=0.1}$, step size 0.1로 배우는 동안에는 Q-learning이 Sarsa보다 reward를 적게 받았다.</li>
+</ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-target">
+<p class="box-label">질문 1</p>
+<p>기계에서 ‘정상, 없음’의 추정값은 20이다. 고장에서는 없음 −4, 한 명 2, 두 명 5다. 정상인 날 부르지 않아 이익이 9였고, 이튿날 고장이 났다. 고장에서는 시험으로 부르지 않기로 했다. ${\gamma=0.8}$이고 step size는 0.1이다. Q-learning과 Sarsa의 target, ‘정상, 없음’의 새 추정값을 각각 구하라.</p>
+<details><summary>답 보기</summary>
+<p>Q-learning에서는 고장의 가장 큰 추정값 5를 빌린다. Target은 ${9+0.8\cdot5=13}$이고, 새 추정값은 ${20+0.1\cdot(13-20)=19.3}$이다.</p>
+<p>Sarsa에서는 실제로 정한 ‘없음’의 추정값 −4를 빌린다. Target과 새 추정값은 차례로 다음과 같다.</p>
+$$\begin{aligned}9+0.8\cdot(-4)&amp;=5.8\\20+0.1\cdot(5.8-20)&amp;=18.58\end{aligned}$$
+</details>
+</div>
+
+<div class="box try" id="check-max">
+<p class="box-label">질문 2</p>
+<p>고장 난 날의 $v_*$를 하루의 결과만으로 추정하려고 한다. $q_*$의 식처럼, 확률로 평균하는 자리에 하루의 결과를 넣으면 될까? 까닭을 설명하라.</p>
+<details><summary>답 보기</summary>
+<p>되지 않는다. $v_*$의 식에서는 action마다 평균을 먼저 구하고 그 가운데 가장 큰 것을 찾는다. 하루에는 action 하나의 결과만 얻으므로 세 평균을 비교할 수 없다.</p>
+<p>세 action을 하루씩 해 보고 가장 큰 결과를 쓰는 것도 맞지 않는다. 우연히 크게 나온 결과를 쓰게 되기 때문이다. 이튿날의 정확한 $v_*$를 알고 계산하더라도, 세 결과가 서로 독립이면 가장 큰 결과의 기댓값은 약 14.93으로, 고장의 $v_*$인 12.86보다 크다. $q_*$의 식에서는 action이 이미 정해져 있고, $\max$는 이튿날의 state를 본 뒤 표에 적힌 수에서 구한다. 그래서 하루의 결과로 충분하다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-claim">
+<p class="box-label">질문 3 · 틀린 문장 고치기</p>
+<p>다음 세 문장은 모두 틀렸다. 고쳐라.</p>
+<ol>
+<li>Q-learning의 target에 $\max$가 있으므로, 다음 걸음에는 추정값이 가장 큰 action으로 움직여야 한다.</li>
+<li>Q-learning으로 절벽 옆의 가장 좋은 길을 배우므로, ${\varepsilon=0.1}$, step size 0.1로 배우는 동안에도 Sarsa보다 많이 받는다.</li>
+<li>추정값이 모두 $q_*$가 되면 Q-learning으로 고쳐도 추정값은 언제나 그대로다.</li>
+</ol>
+<details><summary>답 보기</summary>
+<ol>
+<li>Target에 쓰는 action과 다르게 움직여도 된다. 절벽 grid에서도 시험을 섞어 움직였다.</li>
+<li>절벽 grid의 모의실험에서 episode를 5,000번 겪는 동안 Q-learning이 더 적게 받았다. 절벽 옆의 길은 시험하지 않을 때 가장 좋은 길이고, 배우는 동안에는 시험하다 떨어진다.</li>
+<li>평균으로는 바뀌지 않는다. 다음 state나 reward가 우연으로 정해지면 한 번 고칠 때는 바뀔 수 있다. 기계에서 ‘고장, 두 명’의 target은 12.86이 아니라 14.14나 1.29다. 절벽 grid에서는 target에 우연이 없어 정말로 그대로다.</li>
+</ol>
+</details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var byId = function (id) { return document.getElementById(id); };
+  var minus = function (s) { return String(s).replace('-', '−'); };
+
+  /* 한 번의 모의실험. c는 [행, 열, 가장 큰 추정값, 그 action(0 위, 1 오른쪽, 2 아래, 3 왼쪽), 참값과의 차이가 0.05보다 작은지], p는 따라간 길 */
+  var AT = [0,10,30,100,200,300,5000], LEARN = {"Q":[{"c":[[0,0,0.0,[],0],[0,1,0.0,[],0],[0,2,0.0,[],0],[0,3,0.0,[],0],[0,4,0.0,[],0],[0,5,0.0,[],0],[0,6,0.0,[],0],[0,7,0.0,[],0],[0,8,0.0,[],0],[0,9,0.0,[],0],[0,10,0.0,[],0],[0,11,0.0,[],0],[1,0,0.0,[],0],[1,1,0.0,[],0],[1,2,0.0,[],0],[1,3,0.0,[],0],[1,4,0.0,[],0],[1,5,0.0,[],0],[1,6,0.0,[],0],[1,7,0.0,[],0],[1,8,0.0,[],0],[1,9,0.0,[],0],[1,10,0.0,[],0],[1,11,0.0,[],0],[2,0,0.0,[],0],[2,1,0.0,[],0],[2,2,0.0,[],0],[2,3,0.0,[],0],[2,4,0.0,[],0],[2,5,0.0,[],0],[2,6,0.0,[],0],[2,7,0.0,[],0],[2,8,0.0,[],0],[2,9,0.0,[],0],[2,10,0.0,[],0],[2,11,0.0,[],0],[3,0,0.0,[],0]],"p":[]},{"c":[[0,0,-2.3733,[3],0],[0,1,-2.3487,[3],0],[0,2,-2.2125,[3],0],[0,3,-2.0645,[2],0],[0,4,-1.8451,[2],0],[0,5,-1.767,[3],0],[0,6,-1.5955,[0],0],[0,7,-1.4415,[2],0],[0,8,-1.3319,[3],0],[0,9,-1.1707,[1],0],[0,10,-1.082,[3],0],[0,11,-1.0,[0,1],0],[1,0,-2.5316,[0],0],[1,1,-2.3863,[1],0],[1,2,-2.2092,[1],0],[1,3,-1.9809,[1],0],[1,4,-1.8453,[3],0],[1,5,-1.7958,[0],0],[1,6,-1.6007,[0],0],[1,7,-1.4818,[3],0],[1,8,-1.3372,[2],0],[1,9,-1.2126,[3],0],[1,10,-1.0197,[2],0],[1,11,-0.8962,[1],0],[2,0,-2.6808,[3],0],[2,1,-2.4711,[0],0],[2,2,-2.2607,[3],0],[2,3,-2.0908,[3],0],[2,4,-1.9394,[0],0],[2,5,-1.8189,[3],0],[2,6,-1.66,[0],0],[2,7,-1.5436,[0],0],[2,8,-1.3317,[0],0],[2,9,-1.1516,[1],0],[2,10,-0.8909,[3],0],[2,11,-0.6513,[2],0],[3,0,-3.2729,[0],0]],"p":[]},{"c":[[0,0,-4.3934,[0],0],[0,1,-4.256,[1],0],[0,2,-4.0677,[1],0],[0,3,-3.8028,[1],0],[0,4,-3.5456,[1],0],[0,5,-3.2692,[0],0],[0,6,-3.0277,[2],0],[0,7,-2.7864,[0],0],[0,8,-2.4859,[0],0],[0,9,-2.2699,[1],0],[0,10,-2.0,[0],0],[0,11,-1.7986,[0],0],[1,0,-4.5447,[0],0],[1,1,-4.3391,[1],0],[1,2,-4.0833,[1],0],[1,3,-3.8063,[3],0],[1,4,-3.5604,[3],0],[1,5,-3.2948,[3],0],[1,6,-3.0477,[3],0],[1,7,-2.7298,[2],0],[1,8,-2.4489,[3],0],[1,9,-2.1741,[3],0],[1,10,-1.88,[2],0],[1,11,-1.6173,[0],0],[2,0,-4.8808,[3],0],[2,1,-4.4555,[0],0],[2,2,-4.1411,[0],0],[2,3,-3.8393,[1],0],[2,4,-3.5229,[1],0],[2,5,-3.2669,[0],0],[2,6,-3.0011,[1],0],[2,7,-2.6836,[3],0],[2,8,-2.3859,[1],0],[2,9,-2.0457,[3],0],[2,10,-1.6311,[1],0],[2,11,-0.9576,[2],1],[3,0,-5.4474,[0],0]],"p":[]},{"c":[[0,0,-7.6673,[3],0],[0,1,-7.513,[2],0],[0,2,-7.1758,[0],0],[0,3,-6.7509,[1],0],[0,4,-6.3273,[3],0],[0,5,-5.8156,[1],0],[0,6,-5.2913,[1],0],[0,7,-4.7532,[2],0],[0,8,-4.2284,[1],0],[0,9,-3.68,[3],0],[0,10,-3.1249,[2],0],[0,11,-2.6814,[2],0],[1,0,-7.9132,[0],0],[1,1,-7.5825,[3],0],[1,2,-7.2118,[3],0],[1,3,-6.7775,[0],0],[1,4,-6.3796,[1],0],[1,5,-5.8544,[1],0],[1,6,-5.274,[1],0],[1,7,-4.697,[1],0],[1,8,-4.0891,[1],0],[1,9,-3.4397,[2],0],[1,10,-2.7139,[2],0],[1,11,-1.9722,[2],1],[2,0,-8.3962,[1],0],[2,1,-7.8237,[3],0],[2,2,-7.3371,[3],0],[2,3,-6.7872,[0],0],[2,4,-6.3607,[1],0],[2,5,-5.8026,[1],0],[2,6,-5.235,[1],0],[2,7,-4.5746,[1],0],[2,8,-3.8372,[1],0],[2,9,-2.9682,[1],1],[2,10,-1.9974,[1],1],[2,11,-1.0,[2],1],[3,0,-9.1382,[0],0]],"p":[]},{"c":[[0,0,-10.0452,[3],0],[0,1,-9.713,[2],0],[0,2,-9.1554,[1],0],[0,3,-8.5015,[1],0],[0,4,-7.8592,[0],0],[0,5,-7.1432,[1],0],[0,6,-6.4408,[1],0],[0,7,-5.7152,[2],0],[0,8,-4.9831,[0],0],[0,9,-4.2654,[2],0],[0,10,-3.5381,[2],0],[0,11,-2.8705,[2],0],[1,0,-10.4382,[3],0],[1,1,-9.9072,[0],0],[1,2,-9.2846,[1],0],[1,3,-8.5888,[0],0],[1,4,-7.8683,[1],0],[1,5,-7.0838,[1],0],[1,6,-6.3186,[1],0],[1,7,-5.5138,[1],0],[1,8,-4.6734,[1],0],[1,9,-3.8118,[1],0],[1,10,-2.9255,[1],0],[1,11,-1.997,[2],1],[2,0,-11.043,[1],0],[2,1,-10.2164,[1],0],[2,2,-9.435,[1],0],[2,3,-8.6428,[1],0],[2,4,-7.8076,[1],0],[2,5,-6.9237,[1],0],[2,6,-5.977,[1],1],[2,7,-4.9968,[1],1],[2,8,-3.9997,[1],1],[2,9,-3.0,[1],1],[2,10,-2.0,[1],1],[2,11,-1.0,[2],1],[3,0,-11.8919,[0],0]],"p":[[3,0],[2,0],[2,1],[2,2],[2,3],[2,4],[2,5],[2,6],[2,7],[2,8],[2,9],[2,10],[2,11],[3,11]]},{"c":[[0,0,-10.8325,[2],0],[0,1,-10.3841,[1],0],[0,2,-9.7272,[3],0],[0,3,-9.0321,[2],0],[0,4,-8.3335,[1],0],[0,5,-7.5735,[1],0],[0,6,-6.7811,[1],0],[0,7,-5.9798,[0],0],[0,8,-5.1831,[0],0],[0,9,-4.3764,[0],0],[0,10,-3.6479,[2],0],[0,11,-2.9,[1],0],[1,0,-11.2382,[3],0],[1,1,-10.6199,[2],0],[1,2,-9.8463,[0],0],[1,3,-9.0692,[3],0],[1,4,-8.2986,[1],0],[1,5,-7.4878,[1],0],[1,6,-6.6321,[1],0],[1,7,-5.7384,[2],0],[1,8,-4.8309,[1],0],[1,9,-3.905,[2],0],[1,10,-2.9651,[2],1],[1,11,-1.9988,[2],1],[2,0,-11.9673,[1],1],[2,1,-10.9847,[1],1],[2,2,-9.9944,[1],1],[2,3,-8.9981,[1],1],[2,4,-7.9995,[1],1],[2,5,-6.9999,[1],1],[2,6,-6.0,[1],1],[2,7,-5.0,[1],1],[2,8,-4.0,[1],1],[2,9,-3.0,[1],1],[2,10,-2.0,[1],1],[2,11,-1.0,[2],1],[3,0,-12.9431,[0],0]],"p":[[3,0],[2,0],[2,1],[2,2],[2,3],[2,4],[2,5],[2,6],[2,7],[2,8],[2,9],[2,10],[2,11],[3,11]]},{"c":[[0,0,-12.4365,[3],0],[0,1,-11.8071,[1],0],[0,2,-11.0322,[1],0],[0,3,-10.2161,[2],0],[0,4,-9.3977,[1],0],[0,5,-8.5428,[2],0],[0,6,-7.6698,[1],0],[0,7,-6.7801,[2],0],[0,8,-5.8481,[1],0],[0,9,-4.9067,[1],0],[0,10,-3.9604,[2],1],[0,11,-2.9967,[2],1],[1,0,-12.9955,[2],1],[1,1,-11.9997,[2],1],[1,2,-10.9999,[1],1],[1,3,-10.0,[2],1],[1,4,-9.0,[1],1],[1,5,-8.0,[2],1],[1,6,-7.0,[1],1],[1,7,-6.0,[1],1],[1,8,-5.0,[2],1],[1,9,-4.0,[1,2],1],[1,10,-3.0,[1,2],1],[1,11,-2.0,[2],1],[2,0,-12.0,[1],1],[2,1,-11.0,[1],1],[2,2,-10.0,[1],1],[2,3,-9.0,[1],1],[2,4,-8.0,[1],1],[2,5,-7.0,[1],1],[2,6,-6.0,[1],1],[2,7,-5.0,[1],1],[2,8,-4.0,[1],1],[2,9,-3.0,[1],1],[2,10,-2.0,[1],1],[2,11,-1.0,[2],1],[3,0,-13.0,[0],1]],"p":[[3,0],[2,0],[2,1],[2,2],[2,3],[2,4],[2,5],[2,6],[2,7],[2,8],[2,9],[2,10],[2,11],[3,11]]}],"S":[{"c":[[0,0,0.0,[],0],[0,1,0.0,[],0],[0,2,0.0,[],0],[0,3,0.0,[],0],[0,4,0.0,[],0],[0,5,0.0,[],0],[0,6,0.0,[],0],[0,7,0.0,[],0],[0,8,0.0,[],0],[0,9,0.0,[],0],[0,10,0.0,[],0],[0,11,0.0,[],0],[1,0,0.0,[],0],[1,1,0.0,[],0],[1,2,0.0,[],0],[1,3,0.0,[],0],[1,4,0.0,[],0],[1,5,0.0,[],0],[1,6,0.0,[],0],[1,7,0.0,[],0],[1,8,0.0,[],0],[1,9,0.0,[],0],[1,10,0.0,[],0],[1,11,0.0,[],0],[2,0,0.0,[],0],[2,1,0.0,[],0],[2,2,0.0,[],0],[2,3,0.0,[],0],[2,4,0.0,[],0],[2,5,0.0,[],0],[2,6,0.0,[],0],[2,7,0.0,[],0],[2,8,0.0,[],0],[2,9,0.0,[],0],[2,10,0.0,[],0],[2,11,0.0,[],0],[3,0,0.0,[],0]],"p":[]},{"c":[[0,0,-2.3077,[3],0],[0,1,-2.2759,[3],0],[0,2,-2.1192,[3],0],[0,3,-1.9516,[1],0],[0,4,-1.8207,[2],0],[0,5,-1.633,[0],0],[0,6,-1.5573,[3],0],[0,7,-1.4216,[0],0],[0,8,-1.3469,[3],0],[0,9,-1.2002,[3],0],[0,10,-1.0756,[2],0],[0,11,-0.9776,[1],0],[1,0,-2.4381,[3],0],[1,1,-2.297,[0],0],[1,2,-2.0798,[0],0],[1,3,-1.9357,[3],0],[1,4,-1.8098,[1],0],[1,5,-1.6315,[2],0],[1,6,-1.5309,[1],0],[1,7,-1.4418,[3],0],[1,8,-1.3251,[1],0],[1,9,-1.2114,[3],0],[1,10,-1.0424,[0],0],[1,11,-0.9337,[0],0],[2,0,-2.6906,[1],0],[2,1,-2.3483,[1],0],[2,2,-2.1242,[3],0],[2,3,-1.9668,[0],0],[2,4,-1.8039,[1],0],[2,5,-1.5203,[1],0],[2,6,-1.6117,[3],0],[2,7,-1.3454,[3],0],[2,8,-1.2522,[0],0],[2,9,-1.1253,[3],0],[2,10,-0.9171,[3],0],[2,11,-0.6513,[2],0],[3,0,-2.8987,[3],0]],"p":[]},{"c":[[0,0,-5.4568,[2],0],[0,1,-5.2951,[0],0],[0,2,-4.9897,[1],0],[0,3,-4.7334,[1],0],[0,4,-4.4692,[1],0],[0,5,-4.1928,[2],0],[0,6,-3.9203,[1],0],[0,7,-3.5336,[0],0],[0,8,-3.1696,[2],0],[0,9,-2.7775,[0],0],[0,10,-2.3603,[0],0],[0,11,-2.0657,[0],0],[1,0,-5.5414,[1],0],[1,1,-5.4004,[1],0],[1,2,-5.0108,[2],0],[1,3,-4.7483,[0],0],[1,4,-4.4959,[0],0],[1,5,-4.2306,[3],0],[1,6,-3.8474,[2],0],[1,7,-3.5661,[0],0],[1,8,-3.0747,[2],0],[1,9,-2.6419,[1],0],[1,10,-2.1056,[2],0],[1,11,-1.7279,[1],0],[2,0,-5.8184,[1],0],[2,1,-5.6017,[3],0],[2,2,-4.8912,[0],0],[2,3,-4.6496,[1],0],[2,4,-4.502,[0],0],[2,5,-3.191,[1],0],[2,6,-3.6375,[3],0],[2,7,-3.6056,[3],0],[2,8,-2.6494,[1],0],[2,9,-2.2978,[3],0],[2,10,-1.4716,[1],0],[2,11,-0.9576,[2],1],[3,0,-6.0021,[2],0]],"p":[]},{"c":[[0,0,-9.0637,[1],0],[0,1,-8.6834,[0],0],[0,2,-8.3026,[2],0],[0,3,-7.8218,[0],0],[0,4,-7.2949,[1],0],[0,5,-6.7401,[2],0],[0,6,-6.1043,[0],0],[0,7,-5.4528,[1],0],[0,8,-4.7515,[1],0],[0,9,-4.056,[3],0],[0,10,-3.3832,[2],0],[0,11,-2.7819,[2],0],[1,0,-9.4318,[0],0],[1,1,-8.8232,[1],0],[1,2,-8.3478,[1],0],[1,3,-7.7978,[2],0],[1,4,-7.3057,[0],0],[1,5,-6.6776,[1],0],[1,6,-6.0882,[1],0],[1,7,-5.4168,[1],0],[1,8,-4.5946,[0],0],[1,9,-3.8129,[1],0],[1,10,-2.9231,[1],0],[1,11,-1.9952,[2],1],[2,0,-10.0582,[1],0],[2,1,-8.5823,[0],0],[2,2,-8.1674,[0],0],[2,3,-7.6402,[0],0],[2,4,-7.5252,[1],0],[2,5,-6.4839,[0],0],[2,6,-6.141,[0],0],[2,7,-5.8307,[1],0],[2,8,-3.9365,[1],0],[2,9,-3.0631,[1],0],[2,10,-2.0145,[1],1],[2,11,-1.0,[2],1],[3,0,-10.66,[0],0]],"p":[]},{"c":[[0,0,-11.312,[1],0],[0,1,-10.8632,[1],0],[0,2,-10.2529,[2],0],[0,3,-9.5748,[1],0],[0,4,-8.828,[3],0],[0,5,-8.0268,[1],0],[0,6,-7.2016,[1],0],[0,7,-6.3506,[1],0],[0,8,-5.5031,[2],0],[0,9,-4.6759,[1],0],[0,10,-3.8297,[3],0],[0,11,-3.0041,[2],1],[1,0,-11.6752,[1],0],[1,1,-11.1614,[1],0],[1,2,-10.3887,[2],0],[1,3,-9.6641,[1],0],[1,4,-8.9814,[1],1],[1,5,-7.9145,[0],0],[1,6,-7.0222,[1],1],[1,7,-6.071,[1],0],[1,8,-5.0853,[1],0],[1,9,-4.0734,[2],0],[1,10,-3.0675,[1],0],[1,11,-2.0273,[2],1],[2,0,-12.2785,[1],0],[2,1,-11.7405,[3],0],[2,2,-9.7763,[1],0],[2,3,-9.556,[1],0],[2,4,-8.8895,[0],0],[2,5,-8.4264,[3],0],[2,6,-6.3666,[1],0],[2,7,-5.728,[1],0],[2,8,-5.5283,[0],0],[2,9,-3.0593,[1],0],[2,10,-2.1177,[1],0],[2,11,-1.0,[2],1],[3,0,-13.0237,[0],1]],"p":[]},{"c":[[0,0,-12.4778,[2],0],[0,1,-11.8348,[2],0],[0,2,-11.0642,[0],0],[0,3,-10.2102,[0],0],[0,4,-9.3661,[1],0],[0,5,-8.4814,[1],0],[0,6,-7.6022,[2],0],[0,7,-6.7061,[1],0],[0,8,-5.8066,[1],0],[0,9,-4.8979,[1],0],[0,10,-3.9732,[1],1],[0,11,-3.0272,[2],1],[1,0,-13.0458,[1],1],[1,1,-12.1812,[1],0],[1,2,-11.2156,[1],0],[1,3,-10.2246,[1],0],[1,4,-9.194,[1],0],[1,5,-8.2271,[1],0],[1,6,-7.2054,[1],0],[1,7,-6.2086,[1],0],[1,8,-5.1888,[1],0],[1,9,-4.1267,[1],0],[1,10,-3.0929,[1],0],[1,11,-2.0065,[2],1],[2,0,-13.9044,[0],0],[2,1,-13.0843,[0],0],[2,2,-10.6343,[0],0],[2,3,-9.9176,[1],0],[2,4,-9.1077,[1],0],[2,5,-7.8894,[1],0],[2,6,-6.8971,[1],0],[2,7,-6.3162,[1],0],[2,8,-5.9399,[0],0],[2,9,-3.0718,[1],0],[2,10,-2.0695,[1],0],[2,11,-1.0,[2],1],[3,0,-14.7991,[0],0]],"p":[[3,0],[2,0],[1,0],[1,1],[1,2],[1,3],[1,4],[1,5],[1,6],[1,7],[1,8],[1,9],[1,10],[1,11],[2,11],[3,11]]},{"c":[[0,0,-15.404,[1],0],[0,1,-14.3985,[1],0],[0,2,-13.1974,[1],0],[0,3,-12.1182,[1],0],[0,4,-10.9146,[1],0],[0,5,-9.8645,[1],0],[0,6,-8.8373,[1],0],[0,7,-7.7689,[1],0],[0,8,-6.5632,[1],0],[0,9,-5.5795,[1],0],[0,10,-4.6197,[1],0],[0,11,-3.5106,[2],0],[1,0,-15.4113,[1],0],[1,1,-14.5121,[1],0],[1,2,-12.7745,[1],0],[1,3,-11.5154,[1],0],[1,4,-10.1564,[1],0],[1,5,-9.2446,[1],0],[1,6,-8.2905,[1],0],[1,7,-7.0664,[1],0],[1,8,-5.8856,[1],0],[1,9,-4.5092,[1],0],[1,10,-3.2608,[1],0],[1,11,-2.0446,[2],1],[2,0,-16.627,[0],0],[2,1,-15.2006,[0],0],[2,2,-14.557,[0],0],[2,3,-13.1255,[0],0],[2,4,-11.7485,[0],0],[2,5,-10.5058,[1],0],[2,6,-9.1633,[0],0],[2,7,-8.1719,[0],0],[2,8,-6.6565,[0],0],[2,9,-3.3153,[1],0],[2,10,-2.5266,[1],0],[2,11,-1.0,[2],1],[3,0,-17.7669,[0],0]],"p":[[3,0],[2,0],[1,0],[1,1],[1,2],[1,3],[1,4],[1,5],[1,6],[1,7],[1,8],[1,9],[1,10],[1,11],[2,11],[3,11]]}]}, method = 'Q', at = 0;
+  var DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  var X = function (c) { return 14 + (c + 0.5) * 26; }, Y = function (r) { return 6 + (r + 0.5) * 38; };
+  var taps = Array.prototype.slice.call(document.querySelectorAll('#learn-method [data-m]'));
+  function drawLearn() {
+    var d = LEARN[method][at], out = [], near = 0, start = 0;
+    for (var c = 0; c < 12; c++) out.push('<rect x="' + (14 + c * 26) + '" y="120" width="26" height="38" style="fill:var(--' + (c > 0 && c < 11 ? 'warm' : 'paper') + ');fill-opacity:' + (c > 0 && c < 11 ? 0.28 : 1) + ';stroke:var(--rule);stroke-width:1"/>');
+    d.c.forEach(function (g) {
+      near += g[4];
+      if (g[0] === 3) start = g[2];
+      out.push('<rect x="' + (14 + g[1] * 26) + '" y="' + (6 + g[0] * 38) + '" width="26" height="38" style="fill:var(--' + (g[4] ? 'accent' : 'paper') + ');fill-opacity:' + (g[4] ? 0.24 : 1) + ';stroke:var(--rule);stroke-width:1"/>');
+    });
+    if (d.p.length) out.push('<polyline points="' + d.p.map(function (z) { return X(z[1]) + ',' + (Y(z[0]) + 9); }).join(' ') + '" class="line curve" style="stroke-width:11;stroke-opacity:.2;stroke-linejoin:round"/>');
+    d.c.forEach(function (g) {
+      var x = X(g[1]), y = Y(g[0]);
+      out.push('<text x="' + x + '" y="' + (y - 4) + '" class="label" text-anchor="middle" style="font-size:12px">' + minus(Math.round(g[2]) || 0) + '</text>');
+      g[3].forEach(function (a) {
+        var u = DIR[a][0], v = DIR[a][1], two = g[3].length > 1, tx = x + u * (two ? 11 : 7), ty = y + 9 + v * (two ? 9 : 7);
+        out.push('<line x1="' + (two ? x : x - u * 7) + '" y1="' + (two ? y + 9 : y + 9 - v * 7) + '" x2="' + (tx - u * 4) + '" y2="' + (ty - v * 4) + '" class="line accent" style="stroke-width:2"/><polygon points="' + tx + ',' + ty + ' ' + (tx - u * 6 - v * 3.6) + ',' + (ty - v * 6 - u * 3.6) + ' ' + (tx - u * 6 + v * 3.6) + ',' + (ty - v * 6 + u * 3.6) + '" style="fill:var(--accent)"/>');
+      });
+    });
+    out.push('<text x="170" y="144" class="label warm" text-anchor="middle" style="font-size:13px">절벽 −100</text><text x="27" y="172" class="label" text-anchor="middle" style="font-size:12px">출발</text><text x="313" y="144" class="label" text-anchor="middle" style="font-size:12px">도착</text>');
+    var n = AT[at].toLocaleString('en-US'), way = d.p.length ? d.p.length - 1 + '걸음' : '도착 못 함';
+    byId('learn-plot').innerHTML = '<svg class="plot" viewBox="0 0 340 178" width="480" height="251" role="img" aria-label="' + (method === 'Q' ? 'Q-learning' : 'Sarsa') + ', episode ' + n + '번 뒤. 출발점의 가장 큰 추정값은 ' + minus(start.toFixed(2)) + ', 따라간 길은 ' + way + ', 색칠한 칸은 ' + near + '개다.">' + out.join('') + '</svg>';
+    byId('learn-count').textContent = n + '번';
+    byId('learn-way').textContent = way;
+    byId('learn-start').textContent = minus(start.toFixed(2));
+    byId('learn-near').textContent = near + '개';
+    byId('learn-at').setAttribute('aria-valuetext', n + '번');
+    taps.forEach(function (t) { t.setAttribute('aria-pressed', String(t.dataset.m === method)); });
+  }
+  taps.forEach(function (t) { t.addEventListener('click', function () { method = t.dataset.m; drawLearn(); }); });
+  byId('learn-at').addEventListener('input', function () { at = Number(this.value); drawLearn(); });
+  drawLearn();
+
+  /* 기계의 모의실험 한 번씩. [날수, 고장과 두 명의 추정값] */
+  var QL = [[1,-21.0],[2,-21.0],[3,-21.0],[4,-21.0],[5,-21.0],[6,-21.0],[7,-21.0],[8,-21.0],[9,-21.0],[10,-21.0],[11,-11.034],[13,-8.652],[14,-8.652],[16,-8.652],[18,-8.652],[20,-6.096],[22,-7.952],[25,-6.23],[28,-6.23],[32,-4.448],[35,-3.204],[40,-2.293],[45,-2.293],[50,-2.293],[56,-2.293],[63,-0.88],[71,-0.88],[79,0.535],[89,2.522],[100,3.948],[112,4.742],[126,5.135],[141,5.072],[158,5.467],[178,6.676],[200,7.529],[224,8.274],[251,8.693],[282,9.043],[316,9.134],[355,9.028],[398,8.469],[447,9.18],[501,9.647],[562,10.014],[631,10.299],[708,10.325],[794,10.606],[891,10.595],[1000,10.898],[1122,11.236],[1259,11.081],[1413,11.236],[1585,11.059],[1778,11.393],[1995,11.803],[2239,11.92],[2512,11.81],[2818,11.703],[3162,11.665],[3548,11.359],[3981,11.768],[4467,11.525],[5012,11.396],[5623,11.667],[6310,11.787],[7079,11.848],[7943,11.987],[8913,11.955],[10000,12.011],[11220,12.051],[12589,12.229],[14125,12.335],[15849,12.263],[17783,12.163],[19953,12.327],[22387,12.56],[25119,12.495],[28184,12.345],[31623,12.441],[35481,12.384],[39811,12.363],[44668,12.429],[50119,12.496],[56234,12.571],[63096,12.62],[70795,12.646],[79433,12.749],[89125,12.782],[100000,12.808]], SA = [[1,-21.0],[2,-21.0],[3,-21.0],[4,-21.728],[5,-21.728],[6,-21.728],[7,-21.728],[8,-21.728],[9,-21.728],[10,-21.728],[11,-11.46],[13,-10.648],[14,-10.648],[16,-10.648],[18,-10.648],[20,-8.092],[22,-9.852],[25,-8.107],[28,-8.107],[32,-9.164],[35,-7.349],[40,-6.139],[45,-6.139],[50,-6.139],[56,-6.139],[63,-4.656],[71,-4.656],[79,-3.138],[89,-1.018],[100,0.52],[112,1.417],[126,1.839],[141,1.345],[158,1.781],[178,2.704],[200,3.649],[224,4.167],[251,4.688],[282,5.108],[316,5.177],[355,5.286],[398,4.794],[447,5.597],[501,6.064],[562,6.396],[631,6.576],[708,6.487],[794,6.568],[891,6.445],[1000,6.654],[1122,7.048],[1259,7.162],[1413,7.004],[1585,6.847],[1778,7.402],[1995,7.828],[2239,8.08],[2512,7.971],[2818,8.044],[3162,8.126],[3548,7.928],[3981,8.512],[4467,8.363],[5012,8.355],[5623,8.685],[6310,8.877],[7079,9.023],[7943,9.217],[8913,9.211],[10000,9.356],[11220,9.438],[12589,9.637],[14125,9.822],[15849,9.758],[17783,9.726],[19953,9.93],[22387,10.201],[25119,10.197],[28184,10.077],[31623,10.209],[35481,10.159],[39811,10.138],[44668,10.195],[50119,10.273],[56234,10.329],[63096,10.394],[70795,10.421],[79433,10.567],[89125,10.597],[100000,10.611]];
+  var lg = function (d) { return Math.log(d) / Math.LN10; };
+  Plot.create(byId('converge-plot'), {
+    x: [0, 5], y: [-25, 15], aspect: 0.72, maxWidth: 480, pad: { l: 40, r: 14, t: 28, b: 46 },
+    xTicks: [0, 1, 2, 3, 4, 5], yTicks: [-20, -10, 0, 10],
+    xFormat: function () { return ''; }, yFormat: minus,
+    label: '1일부터 100,000일까지 고장, 두 명의 추정값. Q-learning은 −21에서 ' + QL[QL.length - 1][1].toFixed(2) + '로, Sarsa는 −21에서 ' + SA[SA.length - 1][1].toFixed(2) + '로 바뀐다. 점선은 12.86과 10.70이다.'
+  }, function (fig) {
+    [[90 / 7, 'accent', QL], [10.70, 'warm', SA]].forEach(function (g) {
+      fig.line([0, g[0]], [5, g[0]], { cls: g[1] + ' dashed' }).style.strokeWidth = 1.3;
+      for (var i = 1; i < g[2].length; i++) fig.line([lg(g[2][i - 1][0]), g[2][i - 1][1]], [lg(g[2][i][0]), g[2][i][1]], { cls: g[1] });
+    });
+    fig.text([0, 90 / 7], '12.86', { dx: 6, dy: -5, cls: 'accent' });
+    fig.text([0, 10.70], '10.70', { dx: 6, dy: 15, cls: 'warm' });
+    fig.text([0, 15], '추정값', { dx: -34, dy: -13, cls: 'muted' });
+    ['1', '10', '100', '1,000', '10⁴', '10⁵'].forEach(function (s, i) { fig.text([i, -25], s, { dy: 18, anchor: i === 5 ? 'end' : 'middle', dx: i === 5 ? 6 : 0, cls: 'muted' }); });
+    fig.text([5, -25], '날수', { dy: 39, anchor: 'end', cls: 'muted' });
+  });
+
+  /* Episode 10번씩 묶은 평균. 51번째부터 */
+  var DUR = [[-529.05,-195.69,-147.6,-123.26,-106.25,-93.93,-85.13,-78.19,-72.56,-68.51,-64.54,-61.47,-58.55,-56.45,-54.44,-52.92,-51.46,-50.28,-49.26,-48.42,-47.83,-47.5,-47.16,-47.19,-47.2,-47.45,-47.78,-48.24,-48.61,-48.9,-48.96,-49.07,-49.04,-49.1,-49.15,-49.08,-49.2,-49.2,-49.13,-49.13,-49.27,-49.2,-49.16,-49.19,-49.27,-49.23,-49.33,-49.25,-49.27,-49.25],[-513.38,-181.32,-136.57,-112.55,-96.34,-84.93,-76.2,-69.37,-63.73,-58.95,-54.86,-51.25,-48.09,-45.26,-42.84,-40.55,-38.57,-36.76,-35.2,-33.72,-32.42,-31.26,-30.21,-29.26,-28.45,-27.67,-26.97,-26.43,-25.91,-25.41,-25.01,-24.64,-24.41,-24.1,-23.85,-23.66,-23.48,-23.33,-23.18,-23.11,-22.99,-22.88,-22.82,-22.73,-22.7,-22.61,-22.55,-22.51,-22.48,-22.41]];
+  Plot.create(byId('during-plot'), {
+    x: [50, 500], y: [-100, 0], aspect: 0.62, maxWidth: 480, pad: { l: 44, r: 14, t: 28, b: 46 },
+    xTicks: [100, 200, 300, 400, 500], yTicks: [-100, -75, -50, -25, 0], xFormat: function () { return ''; }, yFormat: minus,
+    label: '51번째부터 500번째까지 한 episode에 받은 합의 평균. Q-learning은 약 −94에서 −49로, Sarsa는 약 −85에서 −22로 오른다. 언제나 Sarsa가 위에 있다.'
+  }, function (fig) {
+    [['accent', DUR[0], 'Q-learning', 17], ['warm', DUR[1], 'Sarsa', -9]].forEach(function (g) {
+      for (var i = 6; i < 50; i++) fig.line([i * 10 - 5, g[1][i - 1]], [i * 10 + 5, g[1][i]], { cls: g[0] });
+      fig.text([400, g[1][40]], g[2], { dy: g[3], anchor: 'middle', cls: g[0] });
+    });
+    fig.text([50, 0], '받은 합', { dx: -38, dy: -13, cls: 'muted' });
+    [100, 200, 300, 400, 500].forEach(function (k) { fig.text([k, -100], String(k), { dy: 18, anchor: 'middle', cls: 'muted' }); });
+    fig.text([500, -100], '몇 번째 episode', { dy: 39, anchor: 'end', cls: 'muted' });
+  });
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
