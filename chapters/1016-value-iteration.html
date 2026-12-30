@@ -3,20 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>value iteration · 수학이라는 언어</title>
+<title>value iteration: 되풀이 대입으로 Bellman optimality equation을 푸는 방법 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="reinforcement-learning">
 <meta name="book:order" content="5370">
-<meta name="book:summary" content="Bellman optimality equation에는 max가 있어 연립일차방정식이 아니다. 되풀이해 대입하면 반드시 하나뿐인 solution으로 가는가?">
+<meta name="book:summary" content="Bellman optimality equation에는 max가 있어 연립일차방정식으로 바로 풀 수 없다. 아무 수나 넣고 되풀이해 대입하면 해에 가까워질까?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+/* 좁은 화면에서도 표가 한눈에 들어오고, 조작 그림의 수가 바뀌어도 조절기가 움직이지 않게 한다 */
+#table-actions th, #table-actions td, #table-iterate th, #table-iterate td, #table-count th, #table-count td { padding-inline: 8px; text-align: center; }
+#table-cases th, #table-cases td { padding-inline: 6px; text-align: center; }
+@media (max-width: 340px) { #table-cases table { font-size: .86em; } #table-cases th, #table-cases td { padding-inline: 3px; } }
+#squares-readout { display: grid; grid-template-columns: repeat(2, 1fr); max-width: 480px; margin-inline: auto; text-align: center; }
+#squares-plot .tick { paint-order: stroke; stroke: var(--paper); stroke-width: 5px; }
+#distance-plot .tick { paint-order: stroke; stroke: var(--bg); stroke-width: 5px; }
+</style>
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="Bellman optimality equation에는 max가 있어 연립일차방정식이 아니다. 되풀이해 대입하면 반드시 하나뿐인 solution으로 가는가?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="Bellman optimality equation에는 max가 있어 연립일차방정식으로 바로 풀 수 없다. 아무 수나 넣고 되풀이해 대입하면 해에 가까워질까?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/1016-value-iteration.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="value iteration">
-<meta property="og:description" content="Bellman optimality equation에는 max가 있어 연립일차방정식이 아니다. 되풀이해 대입하면 반드시 하나뿐인 solution으로 가는가?">
+<meta property="og:title" content="value iteration: 되풀이 대입으로 Bellman optimality equation을 푸는 방법">
+<meta property="og:description" content="Bellman optimality equation에는 max가 있어 연립일차방정식으로 바로 풀 수 없다. 아무 수나 넣고 되풀이해 대입하면 해에 가까워질까?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/1016-value-iteration.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +42,547 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>value iteration</h1>
-  <p class="lead">Bellman optimality equation에는 max가 있어 연립일차방정식이 아니다. 되풀이해 대입하면 반드시 하나뿐인 solution으로 가는가?</p>
+  <h1>value iteration: 되풀이 대입으로 Bellman optimality equation을 푸는 방법</h1>
+  <p class="lead">Bellman optimality equation에는 max가 있어 연립일차방정식으로 바로 풀 수 없다. 아무 수나 넣고 되풀이해 대입하면 해에 가까워질까?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">어느 action이 max인지 모른다</h2>
+
+<p><a href="1015-bellman-optimality-equation.html">앞 장</a>에서는 좋아 보이는 policy가 이미 있었다. 그 policy의 value를 <a href="1015-bellman-optimality-equation.html#def-bellman-optimality-equation">Bellman optimality equation</a>에 넣어, 가장 좋은 policy인지 확인했다. State가 많으면 넣어 볼 policy부터 찾기 어렵다. 그때는 식을 풀어 해를 구해야 한다.</p>
+
+<p>앞 장의 기계에서는 해가 정상에서 24, 고장에서 9라는 것을 이미 안다. 식을 푸는 방법을 이 기계에서 시험해 보자. 식의 우변에는 내일의 state마다 수가 하나씩 들어간다. 두 수를 모두 0으로 짐작해 넣으면 내일부터 받을 것이 0이어서 오늘의 이익만 남는다. 정비사를 한 명 부를 때와 두 명 부를 때 가운데 큰 쪽의 이익은 정상에서 6, 고장에서 −6이다.</p>
+
+<figure id="fig-opening">
+  <svg class="plot" viewBox="0 0 340 188" width="422" height="233" role="img" aria-labelledby="fig-opening-title">
+  <title id="fig-opening-title">0을 넣기 전과 뒤의 수. 정상의 수는 0에서 6이 되어 해 24 쪽으로 간다. 고장의 수는 0에서 −6이 되어 해 9에서 더 멀어진다.</title>
+  <text x="4" y="34" class="label accent" text-anchor="start" style="font-size:15px">정상</text>
+  <line x1="44" y1="62" x2="325.2" y2="62" class="line muted" style="stroke-width:1.3"/>
+  <line x1="302.4" y1="49" x2="302.4" y2="75" class="line accent" style="stroke-width:2.4"/>
+  <text x="302.4" y="43" class="label accent" text-anchor="middle" style="font-size:14px">해 24</text>
+  <line x1="120" y1="62" x2="157.6" y2="62" class="line curve" style="stroke-width:2.6"/>
+  <polygon points="160.6,62 151.6,57.5 151.6,66.5" style="fill:var(--ink)"/>
+  <circle cx="120" cy="62" r="5" class="dot hollow"/>
+  <circle cx="165.6" cy="62" r="6" class="dot accent"/>
+  <text x="120" y="86" class="label" text-anchor="middle" style="font-size:13.5px">0</text>
+  <text x="165.6" y="86" class="label" text-anchor="middle" style="font-size:15px;font-weight:700">6</text>
+  <text x="4" y="122" class="label warm" text-anchor="start" style="font-size:15px">고장</text>
+  <line x1="44" y1="150" x2="325.2" y2="150" class="line muted" style="stroke-width:1.3"/>
+  <line x1="188.4" y1="137" x2="188.4" y2="163" class="line warm" style="stroke-width:2.4"/>
+  <text x="188.4" y="131" class="label warm" text-anchor="middle" style="font-size:14px">해 9</text>
+  <line x1="120" y1="150" x2="82.4" y2="150" class="line curve" style="stroke-width:2.6"/>
+  <polygon points="79.4,150 88.4,145.5 88.4,154.5" style="fill:var(--ink)"/>
+  <circle cx="120" cy="150" r="5" class="dot hollow"/>
+  <circle cx="74.4" cy="150" r="6" class="dot warm"/>
+  <text x="120" y="174" class="label" text-anchor="middle" style="font-size:13.5px">0</text>
+  <text x="74.4" y="174" class="label" text-anchor="middle" style="font-size:15px;font-weight:700">−6</text>
+  </svg>
+  <figcaption><b>정상의 수는 해에 가까워지고, 고장의 수는 멀어진다.</b> 빈 점이 넣은 수 0이고, 찬 점이 식의 우변에서 나온 수다. 세로 막대는 앞 장에서 구한 해다. 단위는 만 원이다.</figcaption>
+</figure>
+
+<p>나온 두 수를 다시 우변에 넣고, 또 나온 수를 넣는 일을 되풀이할 수 있다.</p>
+
+<p class="question">Bellman optimality equation에는 max가 있어 연립일차방정식으로 바로 풀 수 없다. 아무 수나 넣고 되풀이해 대입하면 해에 가까워질까?</p>
+
+<p>날마다의 이익과 내일의 확률은 앞 장과 같다. 이제부터 본문에서는 단위를 생략한다. Discount factor도 ${\gamma=0.8}$ 그대로다.</p>
+
+<div class="table-wrap" id="table-actions">
+<table>
+  <thead><tr><th scope="col">오늘</th><th scope="col">정비사</th><th scope="col">오늘의 이익<br>(만 원)</th><th scope="col">내일<br>정상</th><th scope="col">내일<br>고장</th></tr></thead>
+  <tbody>
+    <tr><th scope="row" rowspan="2">정상</th><td>한 명</td><td>6</td><td>0.9</td><td>0.1</td></tr>
+    <tr><td>두 명</td><td>3</td><td>0.95</td><td>0.05</td></tr>
+    <tr><th scope="row" rowspan="2">고장</th><td>한 명</td><td>−6</td><td>0.4</td><td>0.6</td></tr>
+    <tr><td>두 명</td><td>−9</td><td>0.9</td><td>0.1</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>구하려는 정상의 수를 $x$, 고장의 수를 $y$로 쓰면 식은 둘이다.</p>
+
+$$\begin{aligned}x=\max\{&amp;6+0.8\,(0.9x+0.1y),\\&amp;3+0.8\,(0.95x+0.05y)\}\\y=\max\{&amp;{-6}+0.8\,(0.4x+0.6y),\\&amp;{-9}+0.8\,(0.9x+0.1y)\}\end{aligned}$$
+
+<p>$\max$ 안의 두 합은 차례로 한 명을 부를 때와 두 명을 부를 때의 합이다. 어느 합이 큰지 미리 안다면 그 합만 남겨 연립일차방정식으로 풀 수 있다.</p>
+
+<div class="box attempt" id="attempt-cases">
+  <p class="box-label">시도 · 경우를 나누어 푼다</p>
+  <p>정상에서 큰 합과 고장에서 큰 합을 하나씩 정하면 네 경우다. 경우마다 연립일차방정식을 푼 다음, 정한 합이 정말 더 큰지 확인한다. 두 경우만 적으면 다음과 같다.</p>
+  <div class="table-wrap" id="table-cases">
+  <table>
+    <thead><tr><th scope="col">크다고 정한 합<br>(정상, 고장)</th><th scope="col">푼 값</th><th scope="col">고장의 두 합<br>(한 명, 두 명)</th><th scope="col">맞는가</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">한 명, 한 명</th><td>22, 2</td><td>2, 7</td><td>아니다</td></tr>
+      <tr><th scope="row">한 명, 두 명</th><td>24, 9</td><td>6, 9</td><td>맞다</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>둘째 경우에는 정상에서도 한 명의 합 24가 두 명의 합 21.6보다 크다. 나머지 두 경우는 맞지 않는다. 네 경우에서 푼 값은 state마다 action을 하나로 정하는 네 policy의 value이고, 앞 장에서 그린 <a href="1015-bellman-optimality-equation.html#fig-plane">사각형</a>의 네 꼭짓점이다.</p>
+  <p class="verdict"><b>막힌 곳.</b> State가 20개이고 action이 4개면 경우는 $4^{20}$가지, 약 1조 가지다. 맞는 경우가 나오면 멈출 수 있지만, 많으면 연립일차방정식을 약 1조 번 풀어야 한다.</p>
+</div>
+
+<h2 id="substitute">나온 수를 다시 넣는다</h2>
+
+<p>어느 합이 큰지 미리 정하지 않아도 된다. $x$와 $y$에 수를 넣으면 네 합을 모두 계산할 수 있고, 어느 것이 큰지도 바로 안다. 0을 넣어 나온 6과 −6을 다시 넣어 보자.</p>
+
+<ul>
+  <li><b>정상, 한 명:</b> $6+0.8\,{(0.9\cdot6}-{0.1\cdot6)}=9.84$</li>
+  <li><b>정상, 두 명:</b> $3+0.8\,{(0.95\cdot6}-{0.05\cdot6)}=7.32$</li>
+  <li><b>고장, 한 명:</b> $-6+0.8\,{(0.4\cdot6}-{0.6\cdot6)}=-6.96$</li>
+  <li><b>고장, 두 명:</b> $-9+0.8\,{(0.9\cdot6}-{0.1\cdot6)}=-5.16$</li>
+</ul>
+
+<p>정상에서는 9.84가, 고장에서는 −5.16이 큰 수다. 0을 넣었을 때 고장에서는 한 명의 합이 컸지만 이번에는 두 명의 합이 크다. 이렇게 넣는 수가 바뀌면 $\max$가 되는 action도 바뀔 수 있다. 9.84와 −5.16을 다시 넣고, 나온 수를 또 넣는다. 아래 표의 수는 소수 둘째 자리까지 반올림했다.</p>
+
+<div class="table-wrap" id="table-iterate">
+<table>
+  <thead><tr><th scope="col">대입한 횟수</th><th scope="col">정상</th><th scope="col">고장</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">0</th><td>0</td><td>0</td></tr>
+    <tr><th scope="row">1</th><td>6</td><td>−6</td></tr>
+    <tr><th scope="row">2</th><td>9.84</td><td>−5.16</td></tr>
+    <tr><th scope="row">3</th><td>12.67</td><td>−2.33</td></tr>
+    <tr><th scope="row">10</th><td>21.62</td><td>6.62</td></tr>
+    <tr><th scope="row">20</th><td>23.74</td><td>8.74</td></tr>
+    <tr><th scope="row">30</th><td>23.97</td><td>8.97</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>30번 대입하면 24와 9에 아주 가깝다. 이 방법을 state와 action이 몇 개이든 쓸 수 있게 적어 보자. 앞 장처럼 $r(s,a)$는 state $s$에서 action $a$를 할 때 받을 reward의 평균이고, ${p(s'\mid s,a)}$는 그때 다음 state가 $s'$일 확률이다.</p>
+
+<div class="box definition" id="def-value-iteration">
+  <p class="box-label">정의 · value iteration</p>
+  <p>State $s$마다 아무 수나 하나씩 정해 $v_0(s)$라고 하자. $v_0$에서 시작해 $v_1,v_2,\ldots$를 다음 식으로 차례로 구하는 방법을 <b>value iteration</b>이라고 한다.</p>
+  $$\begin{aligned}&amp;v_{k+1}(s)=\max_a\Bigl\{r(s,a)\\&amp;\quad+\gamma\sum_{s'}p(s'\mid s,a)\,v_k(s')\Bigr\}\end{aligned}$$
+  <p>Action마다 지금 받을 reward의 평균에 다음 state의 $v_k$의 평균을 $\gamma$배 해 더한다. 이 합 가운데 가장 큰 것이 새 수 $v_{k+1}(s)$다.</p>
+</div>
+
+<p>글자 $k$는 날짜가 아니라 대입한 횟수다. <a href="1014-bellman-equation.html">Bellman equation</a> 장의 <a href="1014-bellman-equation.html#formula-evaluation">policy evaluation</a>도 되풀이해 대입하는 방법이었다. 그때는 정해 둔 policy의 확률로 합들을 평균했고, 지금은 합들 가운데 가장 큰 것을 찾는다. 또 그때는 0에서 시작했지만 지금은 아무 수에서나 시작한다.</p>
+
+<p>표만 보고 언제나 해에 가까워진다고 할 수는 없다. 고장의 수는 첫 번째 대입 뒤에 해 9에서 더 멀어졌다. 다른 수에서 시작하거나 state가 더 많을 때에도 이 방법을 믿을 수 있을까?</p>
+
+<h2 id="measure">두 수의 차이 가운데 큰 것을 본다</h2>
+
+<p>이 기계의 해는 이미 알고 있으므로, 대입할 때마다 해와 얼마나 다른지 잴 수 있다.</p>
+
+<figure id="fig-distance">
+  <div class="plot-host" id="distance-plot"></div>
+  <figcaption><b>고장의 차이는 처음에 늘지만, 두 차이 가운데 큰 것은 줄기만 한다.</b> 가로는 대입한 횟수, 세로는 해와의 차이다. 두 번째 대입부터 두 차이가 같아서, 고장의 점을 정상의 원 안에 그렸다.</figcaption>
+</figure>
+
+<p>고장의 차이가 9에서 15로 늘어난 것은 고장의 새 수를 만들 때 정상의 수도 쓰기 때문이다. 처음에 정상의 수는 해와 24나 달랐다. 해를 우변에 넣으면 해가 그대로 나오므로, 해를 넣은 합과 0을 넣은 합을 action마다 비교하면 된다. 두 합의 차이는 정상의 차이 24와 고장의 차이 9에 각각 내일의 확률과 0.8을 곱해 더한 값이다. 이 차이는 한 명을 부를 때 12, 두 명을 부를 때 18이다. 해를 넣으면 두 명의 합 9가 크고 0을 넣으면 한 명의 합 −6이 커서, 고장의 새 차이는 15가 되었다.</p>
+
+<p>그러나 정상의 차이와 고장의 차이 가운데 큰 것은 대입할 때마다 24, 18, 14.16으로 줄었다. 그러니 state 하나의 차이가 아니라 <b>state마다의 차이 가운데 가장 큰 것</b>을 보자.</p>
+
+<p>State마다 정한 수를 한 줄로 늘어놓으면 벡터가 된다. 정상이 6이고 고장이 −6이면 ${(6,-6)}$이다. 이렇게 보면 가장 큰 차이는 두 벡터 $u$와 $w$의 차를 <a href="091-inner-product-spaces.html#def-norm">maximum norm</a>으로 잰 것이다.</p>
+
+$$\lVert u-w\rVert_\infty=\max_s\,\lvert u(s)-w(s)\rvert$$
+
+<p>처음의 ${(0,0)}$과 해 ${(24,9)}$의 가장 큰 차이는 24이고, 한 번 대입하면 24의 0.75배인 18이다. 다음 대입에서는 18의 약 0.79배인 14.16이 된다. 그다음부터는 대입할 때마다 바로 앞 차이의 0.8배가 된다. 다른 수에서 시작해도 이렇게 줄까?</p>
+
+<h2 id="operator">두 짐작에 같은 대입을 하면</h2>
+
+<p>해와의 가장 큰 차이가 주는지 알려면, 짐작한 수와 해를 각각 우변에 넣고 두 결과를 비교하면 된다. 어떤 두 짐작에서나 가장 큰 차이가 준다면, 그 가운데 하나가 해일 때도 준다. 그래서 먼저 해가 아닌 두 짐작을 넣어 보자. 첫 짐작은 ${(0,0)}$, 둘째 짐작은 ${(20,0)}$이다. 우변에 넣으면 각각 ${(6,-6)}$과 ${(20.4,5.4)}$가 나온다. 둘째 짐작에서 큰 합은 정상이면 한 명의 합 ${6+0.8\cdot0.9\cdot20=20.4}$, 고장이면 두 명의 합 ${-9+0.8\cdot0.9\cdot20=5.4}$다.</p>
+
+<figure id="fig-two-guesses">
+  <svg class="plot" viewBox="0 0 340 236" width="422" height="293" role="img" aria-labelledby="fig-two-guesses-title">
+  <title id="fig-two-guesses-title">첫 짐작 (0, 0)은 (6, −6)이 되고 둘째 짐작 (20, 0)은 (20.4, 5.4)가 된다. 두 짐작의 차이는 정상에서 20, 고장에서 0이었다가 14.4와 11.4가 된다.</title>
+  <text x="128" y="16" class="label muted" text-anchor="middle" style="font-size:13px">넣기 전</text>
+  <text x="262" y="16" class="label muted" text-anchor="middle" style="font-size:13px">넣은 뒤</text>
+  <text x="98" y="38" class="label accent" text-anchor="middle" style="font-size:13.5px">정상</text>
+  <text x="98" y="64" class="label" text-anchor="middle" style="font-size:15px">0</text>
+  <text x="98" y="90" class="label" text-anchor="middle" style="font-size:15px">20</text>
+  <rect x="78" y="126" width="40" height="100" rx="4" class="area fill-accent"/>
+  <text x="98" y="119" class="label" text-anchor="middle" style="font-size:15px;font-weight:700">20</text>
+  <text x="158" y="38" class="label warm" text-anchor="middle" style="font-size:13.5px">고장</text>
+  <text x="158" y="64" class="label" text-anchor="middle" style="font-size:15px">0</text>
+  <text x="158" y="90" class="label" text-anchor="middle" style="font-size:15px">0</text>
+  <text x="158" y="219" class="label" text-anchor="middle" style="font-size:15px;font-weight:400">0</text>
+  <text x="232" y="38" class="label accent" text-anchor="middle" style="font-size:13.5px">정상</text>
+  <text x="232" y="64" class="label" text-anchor="middle" style="font-size:15px">6</text>
+  <text x="232" y="90" class="label" text-anchor="middle" style="font-size:15px">20.4</text>
+  <rect x="212" y="154" width="40" height="72" rx="4" class="area fill-accent"/>
+  <text x="232" y="147" class="label" text-anchor="middle" style="font-size:15px;font-weight:700">14.4</text>
+  <text x="292" y="38" class="label warm" text-anchor="middle" style="font-size:13.5px">고장</text>
+  <text x="292" y="64" class="label" text-anchor="middle" style="font-size:15px">−6</text>
+  <text x="292" y="90" class="label" text-anchor="middle" style="font-size:15px">5.4</text>
+  <rect x="272" y="169" width="40" height="57" rx="4" class="area fill-warm"/>
+  <text x="292" y="162" class="label" text-anchor="middle" style="font-size:15px;font-weight:400">11.4</text>
+  <text x="4" y="64" class="label muted" text-anchor="start" style="font-size:13px">첫 짐작</text>
+  <text x="4" y="90" class="label muted" text-anchor="start" style="font-size:13px">둘째 짐작</text>
+  <text x="4" y="222" class="label muted" text-anchor="start" style="font-size:13px">차이</text>
+  <line x1="70" y1="226" x2="186" y2="226" class="line muted" style="stroke-width:1.3"/>
+  <line x1="204" y1="226" x2="320" y2="226" class="line muted" style="stroke-width:1.3"/>
+  </svg>
+  <figcaption><b>가장 큰 차이가 20에서 14.4로 준다.</b> 막대의 높이는 두 짐작의 차이다. 고장의 차이는 0에서 11.4로 늘었지만 처음의 가장 큰 차이 20보다 작다.</figcaption>
+</figure>
+
+<p>두 짐작에 한 일은 같다. 이 일을 함수로 보고 이름을 붙이자.</p>
+
+<div class="box definition" id="def-bellman-operator">
+  <p class="box-label">정의 · Bellman operator</p>
+  <p>State마다 수를 하나씩 정한 것을 $v$라고 하자. $v$를 넣으면 다음 식으로 구한 $Bv$가 나오는 함수 $B$를 <b>Bellman operator</b>라고 한다.</p>
+  $$\begin{aligned}&amp;(Bv)(s)=\max_a\Bigl\{r(s,a)\\&amp;\quad+\gamma\sum_{s'}p(s'\mid s,a)\,v(s')\Bigr\}\end{aligned}$$
+  <p>$Bv$는 ‘비 브이’라고 읽는다. $(Bv)(s)$는 $Bv$에서 state $s$의 수다.</p>
+</div>
+
+<p>기계에서 ${B(0,0)=(6,-6)}$이고 ${B(20,0)=(20.4,5.4)}$다. Value iteration은 ${v_{k+1}=Bv_k}$이고, Bellman optimality equation은 ${v=Bv}$다. 행렬을 곱하는 것처럼 $Bv$로 쓰지만 $B$는 행렬이 아니다. 이 기계에서는 넣는 수에 따라 $\max$가 되는 action이 바뀌므로 $B$를 일차식 하나로 쓸 수 없다.</p>
+
+<h2 id="why">차이가 0.8배 이하로 주는 까닭</h2>
+
+<p>$B$는 세 가지 계산을 한다. 다음 state의 수를 확률로 평균하고, 0.8을 곱해 오늘의 이익을 더하고, 합들 가운데 가장 큰 것을 찾는다. 계산마다 두 짐작의 차이가 어떻게 되는지 고장인 날의 수로 따라가 보자.</p>
+
+<p><b>확률로 평균해도 차이는 가장 큰 차이보다 커지지 않는다.</b> 고장에서 두 명을 부르면 내일 정상일 확률이 0.9, 고장일 확률이 0.1이다. 두 짐작의 차이는 정상에서 20, 고장에서 0이므로 평균의 차이는 18이다.</p>
+
+<figure id="fig-average">
+  <svg class="plot" viewBox="0 0 340 174" width="422" height="216" role="img" aria-labelledby="fig-average-title">
+  <title id="fig-average-title">고장에서 두 명을 부를 때의 평균. 내일 정상일 확률 0.9를 폭으로, 정상의 차이 20을 높이로 하는 사각형의 넓이가 18이다. 내일 고장일 확률 0.1의 자리에서는 차이가 0이다. 폭 1, 높이 20인 사각형의 넓이 20을 넘지 않는다.</title>
+  <rect x="60" y="40" width="216" height="100" rx="0" class="area fill-accent"/>
+  <rect x="60" y="40" width="240" height="100" class="line muted" style="stroke-width:1.6"/>
+  <text x="168" y="96" class="label" text-anchor="middle" style="font-size:15px">넓이 0.9 · 20 = 18</text>
+  <text x="50" y="45" class="label" text-anchor="end" style="font-size:14px">20</text>
+  <text x="50" y="145" class="label" text-anchor="end" style="font-size:14px">0</text>
+  <text x="50" y="95" class="label muted" text-anchor="end" style="font-size:13px">차이</text>
+  <text x="168" y="162" class="label accent" text-anchor="middle" style="font-size:13.5px">내일 정상 0.9</text>
+  <text x="300" y="162" class="label warm" text-anchor="middle" style="font-size:13.5px">고장 0.1</text>
+  <text x="180" y="28" class="label muted" text-anchor="middle" style="font-size:13px">바깥 사각형의 넓이 1 · 20 = 20</text>
+  </svg>
+  <figcaption><b>확률로 평균한 차이는 넓이다.</b> 폭은 확률, 높이는 두 짐작의 차이다. 확률을 모두 더하면 1이므로, 칠한 넓이는 폭이 1이고 높이가 가장 큰 차이인 바깥 사각형의 넓이를 넘지 않는다. 정상에서는 첫 짐작이 크고 고장에서는 둘째 짐작이 크면, 두 차이가 서로 지워져 평균의 차이는 칠한 넓이보다 작다.</figcaption>
+</figure>
+
+<p><b>할인하면 0.8배가 된다.</b> 오늘의 이익 −9는 두 짐작에서 같으므로 차이를 바꾸지 않는다. 평균의 차이 18만 0.8배가 되어, 두 명을 부를 때 합의 차이는 14.4다. 한 명을 부를 때 합의 차이는 ${0.8\cdot(0.4\cdot20)=6.4}$다. 둘 다 20의 0.8배인 16을 넘지 않는다.</p>
+
+<p><b>가장 큰 것을 찾아도 차이는 더 커지지 않는다.</b> 두 짐작에서 $\max$가 되는 action은 다를 수 있다. 고장에서 첫 짐작은 한 명의 합 −6이 크고, 둘째 짐작은 두 명의 합 5.4가 크다.</p>
+
+<figure id="fig-max">
+  <svg class="plot" viewBox="0 0 340 196" width="422" height="243" role="img" aria-labelledby="fig-max-title">
+  <title id="fig-max-title">고장에서 두 짐작을 넣은 합. 한 명은 −6과 0.4로 차이가 6.4, 두 명은 −9와 5.4로 차이가 14.4다. 큰 수는 −6과 5.4이고 차이는 11.4다.</title>
+  <text x="4" y="45" class="label" text-anchor="start" style="font-size:14px;font-weight:400">한 명</text>
+  <line x1="137" y1="40" x2="233" y2="40" class="line muted" style="stroke-width:2"/>
+  <circle cx="137" cy="40" r="5.5" class="dot hollow"/>
+  <circle cx="233" cy="40" r="6" class="dot warm"/>
+  <text x="137" y="63" class="label" text-anchor="middle" style="font-size:13.5px">−6</text>
+  <text x="233" y="63" class="label" text-anchor="middle" style="font-size:13.5px">0.4</text>
+  <text x="185" y="26" class="label" text-anchor="middle" style="font-size:14px;font-weight:400">차이 0.8 · 8 = 6.4</text>
+  <text x="4" y="107" class="label" text-anchor="start" style="font-size:14px;font-weight:400">두 명</text>
+  <line x1="92" y1="102" x2="308" y2="102" class="line muted" style="stroke-width:2"/>
+  <circle cx="92" cy="102" r="5.5" class="dot hollow"/>
+  <circle cx="308" cy="102" r="6" class="dot warm"/>
+  <text x="92" y="125" class="label" text-anchor="middle" style="font-size:13.5px">−9</text>
+  <text x="308" y="125" class="label" text-anchor="middle" style="font-size:13.5px">5.4</text>
+  <text x="200" y="93" class="label" text-anchor="middle" style="font-size:14px;font-weight:400">차이 0.8 · 18 = 14.4</text>
+  <line x1="4" y1="132" x2="336" y2="132" class="line muted" style="stroke-width:1.1"/>
+  <text x="4" y="169" class="label" text-anchor="start" style="font-size:14px;font-weight:700">큰 수</text>
+  <line x1="137" y1="164" x2="308" y2="164" class="line curve" style="stroke-width:3"/>
+  <circle cx="137" cy="164" r="5.5" class="dot hollow"/>
+  <circle cx="308" cy="164" r="6" class="dot warm"/>
+  <text x="137" y="187" class="label" text-anchor="middle" style="font-size:13.5px">−6</text>
+  <text x="308" y="187" class="label" text-anchor="middle" style="font-size:13.5px">5.4</text>
+  <text x="222.5" y="155" class="label" text-anchor="middle" style="font-size:14px;font-weight:700">차이 11.4</text>
+  </svg>
+  <figcaption><b>큰 수끼리의 차이는 action마다의 차이 가운데 큰 것을 넘지 않는다.</b> 빈 점은 첫 짐작 (0, 0)을, 찬 점은 둘째 짐작 (20, 0)을 넣은 고장의 합이다. 8과 18은 내일의 수를 확률로 평균한 차이다.</figcaption>
+</figure>
+
+<p>첫 짐작에서 두 합은 모두 큰 수 −6 이하다. 어느 action에서나 둘째 짐작의 합은 첫 짐작의 합보다 많아야 14.4 크다. 그래서 둘째 짐작의 두 합은 모두 ${-6+14.4=8.4}$ 이하이고, 큰 수도 8.4 이하다. 실제로는 5.4다.</p>
+
+<p>정상에서도 같은 세 계산을 하므로, 새 차이는 두 state에서 모두 처음의 가장 큰 차이의 0.8배 이하다. 세 계산을 거쳐 가장 큰 차이가 0.8배 이하가 되는 까닭은 이 기계의 이익이나 확률과 관계가 없다. 그래서 다른 문제에서도 가장 큰 차이가 $\gamma$배 이하가 된다.</p>
+
+<div class="box theorem" id="thm-contraction">
+  <p class="box-label">정리 · 한 번 대입하면 가장 큰 차이가 $\gamma$배 이하가 된다</p>
+  <p>State, action, reward의 값이 모두 유한 개이고 ${0\le\gamma\lt1}$인 Markov decision process가 있다. State마다 수를 정한 $u$와 $w$가 무엇이든 다음이 성립한다.</p>
+  $$\lVert Bu-Bw\rVert_\infty\le\gamma\,\lVert u-w\rVert_\infty$$
+</div>
+
+<p>증명은 위의 세 계산을 글자로 적은 것이고 세 단계다. 건너뛰고 <a href="#not-exactly">정리 뒤의 설명</a>으로 가도 이야기는 이어진다.</p>
+
+<div class="box proof" id="proof-contraction">
+  <p class="box-label">증명 · 평균, 할인, max를 차례로 따라간다</p>
+  <p>두 짐작의 가장 큰 차이 $\lVert u-w\rVert_\infty$를 $D$로 쓴다. State $s$를 하나 정한다.</p>
+  <ol>
+    <li><b>평균의 차이는 $D$ 이하다.</b> Action $a$를 하나 정한다. 다음 state가 $s'$일 때 두 수의 차이는 ${\lvert u(s')-w(s')\rvert\le D}$다. 확률은 0 이상이고 모두 더하면 1이므로 다음이 성립한다.
+      $$\begin{aligned}&amp;\Bigl\lvert\sum_{s'}p(s'\mid s,a)\{u(s')-w(s')\}\Bigr\rvert\\&amp;\quad\le\sum_{s'}p(s'\mid s,a)\,\lvert u(s')-w(s')\rvert\\&amp;\quad\le\sum_{s'}p(s'\mid s,a)\,D=D\end{aligned}$$</li>
+    <li><b>Action마다 두 합의 차이는 $\gamma D$ 이하다.</b> Action $a$의 합을 $u$를 넣었을 때 $x_a$, $w$를 넣었을 때 $y_a$라고 하자.
+      $$\begin{aligned}x_a&amp;=r(s,a)+\gamma\sum_{s'}p(s'\mid s,a)\,u(s')\\y_a&amp;=r(s,a)+\gamma\sum_{s'}p(s'\mid s,a)\,w(s')\end{aligned}$$
+      <p>빼면 $r(s,a)$가 없어지고, 1단계의 평균의 차이에 $\gamma$를 곱한 것만 남는다. 그래서 ${\lvert x_a-y_a\rvert\le\gamma D}$다.</p></li>
+    <li><b>가장 큰 합끼리의 차이도 $\gamma D$ 이하다.</b> 2단계에 따라 어느 action $a$에서나 다음이 성립한다.
+      $$x_a\le y_a+\gamma D\le\max_b y_b+\gamma D$$
+      <p>$\max_b y_b$는 $w$를 넣은 합 가운데 가장 큰 것이다. $x_a$가 가장 큰 action에서도 성립하므로 ${\max_a x_a\le\max_b y_b+\gamma D}$다. $x$와 $y$의 자리를 바꾸어도 2단계는 그대로이므로 ${\max_b y_b\le\max_a x_a+\gamma D}$다. 두 부등식을 합치면 가장 큰 합끼리의 차이는 $\gamma D$ 이하다.</p></li>
+  </ol>
+  <p>$u$를 넣은 합 가운데 가장 큰 것이 $(Bu)(s)$이고, $w$를 넣은 합 가운데 가장 큰 것이 $(Bw)(s)$다. 따라서 ${\lvert(Bu)(s)-(Bw)(s)\rvert\le\gamma D}$다. State가 무엇이든 성립하므로 이 차이 가운데 가장 큰 것도 $\gamma D$ 이하다.</p>
+</div>
+
+<p id="not-exactly">함수에 두 입력을 넣어 나온 두 결과의 거리를 보자. 0 이상 1 미만인 수가 하나 정해져 있어, 어떤 두 입력에서나 결과의 거리가 입력의 거리에 그 수를 곱한 값 이하이면 이 함수를 <b>contraction</b>이라고 한다. 거리를 maximum norm으로 재면 $B$는 contraction이고, 곱하는 수는 $\gamma$다.</p>
+
+<p>정리의 $\gamma$배는 넘지 않는다는 것만 알려 주는 <a href="066-improper-integrals.html">상계</a>다. 차이가 그보다 더 줄 때도 있다. 위의 두 짐작에서는 20이 14.4가 되어 0.72배였다. 정확히 0.8배가 되는 짐작도 있다. 해에 10씩 더한 ${(34,19)}$를 넣으면 ${(32,17)}$이 나와, 해와의 차이가 10에서 8이 된다. 그래서 어느 짐작에서나 성립하는 배수를 0.8보다 작게 잡을 수는 없다.</p>
+
+<h2 id="anywhere">어디서 시작해도 해에 수렴한다</h2>
+
+<p>앞 장에서 Bellman optimality equation의 해가 <a href="1015-bellman-optimality-equation.html#thm-exists">언제나 있고 하나뿐</a>임을 증명했다. 이 해가 <a href="1015-bellman-optimality-equation.html#def-optimal-value">$v_*$</a>다. $v_*$를 $B$에 넣으면 그대로 나온다. 이렇게 넣은 것이 그대로 나올 때 그것을 <a href="070-root-finding.html#def-fixed-point">fixed point</a>라고 했다. 여기서는 수 하나가 아니라 state마다 정한 수 전체가 fixed point다.</p>
+
+<p>정리의 두 짐작 가운데 하나를 $v_*$로 놓자. ${Bv_*=v_*}$이므로, 한 번 대입할 때마다 해와의 가장 큰 차이가 $\gamma$배 이하가 된다. 두 번이면 처음 차이의 $\gamma^2$배 이하, $k$번이면 처음 차이의 $\gamma^k$배 이하다.</p>
+
+<div class="box theorem" id="formula-convergence">
+  <p class="box-label">공식 · value iteration의 수렴</p>
+  <p>State, action, reward의 값이 모두 유한 개이고 ${0\le\gamma\lt1}$이다. 아무 $v_0$에서나 시작해 $k$번 대입한 값을 $v_k$라고 하면 다음이 성립한다.</p>
+  $$\lVert v_k-v_*\rVert_\infty\le\gamma^k\,\lVert v_0-v_*\rVert_\infty$$
+  <p>$k$를 늘리면 $\gamma^k$이 0에 수렴하므로 $v_k$는 $v_*$에 수렴한다.</p>
+</div>
+
+<p>방정식 $x=g(x)$를 풀던 <a href="070-root-finding.html#thm-fixed-point">fixed-point iteration</a>의 오차도 이런 모양으로 줄었다. 그때는 구간의 모든 점에서 기울기의 크기가 1보다 작은 정해진 수 이하인지 보았다. 이 기계의 $B$는 $\max$가 되는 action이 바뀌는 곳에서 미분할 수 없으므로, 여기서는 두 짐작의 차이를 직접 비교했다.</p>
+
+<p>아래 그림에서는 정상의 수를 가로, 고장의 수를 세로로 하는 점을 평면에 찍었다. 해와의 가장 큰 차이가 정해진 수 이하인 점을 모으면, 해를 중심으로 하는 <a href="091-inner-product-spaces.html#fig-norm-balls">정사각형</a>이 된다. 해보다 큰 ${(40,40)}$에서 시작하면 점은 어느 쪽으로 움직일까? 짐작한 다음 움직여 보자.</p>
+
+<figure class="interactive" id="fig-squares">
+  <div class="button-row" role="group" aria-label="시작하는 수">
+    <button type="button" class="tap" data-start="0,0" aria-pressed="true">(0, 0)</button>
+    <button type="button" class="tap" data-start="20,0" aria-pressed="false">(20, 0)</button>
+    <button type="button" class="tap" data-start="40,40" aria-pressed="false">(40, 40)</button>
+    <button type="button" class="tap" data-start="0,40" aria-pressed="false">(0, 40)</button>
+  </div>
+  <div class="plot-host" id="squares-plot" style="margin-top:14px"></div>
+  <div class="readout" id="squares-readout" aria-live="polite">
+    <div>정상<br><b id="squares-normal">6.00</b></div>
+    <div>고장<br><b id="squares-broken" style="color:var(--warm)">−6.00</b></div>
+    <div>해와의 가장 큰 차이<br><b id="squares-distance">18.00</b></div>
+    <div>처음 차이 × 0.8<sup style="line-height:0">k</sup><br><b id="squares-bound">19.20</b></div>
+  </div>
+  <div class="controls"><div class="control">
+    <label for="squares-k">대입 <b id="squares-value" style="display:inline-block;width:1.4em;text-align:right">1</b>번</label>
+    <input type="range" id="squares-k" min="0" max="15" step="1" value="1" aria-valuetext="대입 1번">
+  </div></div>
+  <figcaption><b>어디서 시작해도 점은 줄어드는 정사각형 안에 있다.</b> 정사각형은 해 (24, 9)와의 가장 큰 차이가 처음 차이의 $0.8^k$배 이하인 곳이고, $k$는 대입한 횟수다. 큰 점이 지금의 두 수, 작은 점이 지나온 두 수다. 그림 아래의 수는 소수 둘째 자리까지 반올림했다.</figcaption>
+</figure>
+
+<p>${(40,40)}$에서 시작하면 두 수가 모두 줄면서 해에 수렴한다. 몇 번 뒤부터 점들이 한 직선 위에 놓이는 것은 이 기계의 성질이다. 정상에서 한 명을 부를 때와 고장에서 두 명을 부를 때 내일의 확률이 같다. 그래서 이 두 action이 $\max$가 되면, 새로 나온 두 수의 차는 오늘의 이익의 차인 15로 언제나 같다.</p>
+
+<p>시작하는 수가 달라도 같은 해에 수렴하는 까닭은 뜻으로도 알 수 있다. $s$에서 시작해 reward를 $k$번 받고 끝나는 문제를 생각하자. 끝났을 때의 state가 $s'$이면 $v_0(s')$을 더 받는다. 하루 늦게 받을 때마다 $\gamma$를 곱해 모두 더한다. 이 합의 평균은 action을 어떻게 정하느냐에 따라 다르고, 그 가운데 가장 큰 것이 $v_k(s)$다. 이 수는 앞 장의 <a href="1015-bellman-optimality-equation.html#proof-verify">증명 1단계</a>처럼 끝난 뒤의 칸부터 거꾸로 채워 구한다. 그 칸에 해 대신 $v_0$을 넣는 것만 다르다. $v_0$은 $k$일 뒤에 받는 것이라 $\gamma^k$배로 할인된다. 그래서 $k$가 커지면 처음에 무엇을 넣었는지는 거의 영향이 없다.</p>
+
+<p>몇 번 대입하면 되는지도 <a href="#formula-convergence">수렴의 공식</a>으로 정할 수 있다. 해와의 가장 큰 차이가 처음의 1000분의 1 이하라고 보장하려면 ${\gamma^k\le\frac1{1000}}$이 되도록 $k$번 대입하면 된다.</p>
+
+<div class="table-wrap" id="table-count">
+<table>
+  <thead><tr><th scope="col">$\gamma$</th><th scope="col">1000분의 1 이하를<br>보장하는 횟수</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">0.5</th><td>10</td></tr>
+    <tr><th scope="row">0.8</th><td>31</td></tr>
+    <tr><th scope="row">0.9</th><td>66</td></tr>
+    <tr><th scope="row">0.99</th><td>688</td></tr>
+    <tr><th scope="row">0.999</th><td>6905</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>$\gamma$가 1에 가까울수록 보장하는 데 드는 횟수가 많다. State가 20개, action이 4개이고 ${\gamma=0.8}$인 문제를 다시 보자. 한 번 대입할 때 다음 state의 확률을 곱하는 일은 많아야 ${20\cdot4\cdot20=1600}$번이므로, 31번이면 49,600번이다. 경우를 나누면 연립일차방정식을 많으면 약 1조 번 풀어야 했다. 다만 경우를 나누어 풀면 정확한 해를 얻고, value iteration으로는 해에 가까운 수를 얻는다.</p>
+
+<h2 id="stop">언제 멈추나</h2>
+
+<p>위의 공식으로 해와의 차이가 얼마 이하인지 구하려면 처음 값과 해의 차이를 알아야 한다. 해를 모르는 문제에서는 이 차이도 모른다. 대신 잇달아 나온 두 값의 차이는 언제나 계산할 수 있다. $v_k$를 넣어 $v_{k+1}$이 나왔을 때, state마다의 차이 가운데 가장 큰 것을 $\delta$로 쓰고 ‘델타’라고 읽는다.</p>
+
+$$\delta=\lVert v_{k+1}-v_k\rVert_\infty$$
+
+<p>$\delta$가 작아졌다고 해서 해와도 그만큼만 다른 것은 아니다. 기계에서 0부터 시작해 $k$번 대입한 값을 $k$번째 값이라고 하자. 13번째 값과 14번째 값의 차이는 약 0.243인데, 14번째 값과 해의 차이는 약 0.973이다.</p>
+
+<figure id="fig-stop">
+  <svg class="plot" viewBox="0 0 340 148" width="422" height="184" role="img" aria-labelledby="fig-stop-title">
+  <title id="fig-stop-title">가장 큰 차이 셋을 막대로 나타냈다. 13번째 값과 해의 차이는 1.216, 13번째 값과 14번째 값의 차이 δ는 0.243, 14번째 값과 해의 차이는 0.973이다.</title>
+  <text x="10" y="20" class="label" text-anchor="start" style="font-size:14px">13번째 값과 해의 차이 1.216</text>
+  <rect x="10" y="28" width="320" height="24" rx="3" class="area fill-accent"/>
+  <text x="10" y="84" class="label warm" text-anchor="start" style="font-size:14px">δ 0.243</text>
+  <rect x="10" y="92" width="64" height="24" rx="3" class="area fill-warm"/>
+  <text x="330" y="84" class="label" text-anchor="end" style="font-size:14px">14번째 값과 해의 차이 0.973</text>
+  <rect x="74" y="92" width="256" height="24" rx="3" class="area fill-accent"/>
+  <text x="10" y="138" class="label warm" text-anchor="start" style="font-size:13px">13번째 값과 14번째 값의 차이</text>
+  </svg>
+  <figcaption><b>해를 모를 때 계산할 수 있는 것은 $\delta$뿐이다.</b> 막대의 길이는 모두 state마다의 차이 가운데 가장 큰 것이다. 위 막대는 아래 두 막대를 이은 길이를 넘지 않는다. 14번째 값과 해의 차이는 위 막대의 0.8배 이하인데, 여기서는 정확히 0.8배다. 그림의 수는 소수 셋째 자리까지 반올림했다.</figcaption>
+</figure>
+
+<p>그림의 두 관계만 있으면 $\delta$로 해와의 차이의 상계를 구할 수 있다. 첫째, $v_k$와 해의 차이는 $\delta$에 $v_{k+1}$과 해의 차이를 더한 것 이하다. ${v_k-v_*}$는 ${v_k-v_{k+1}}$과 ${v_{k+1}-v_*}$를 더한 것이고, 두 벡터를 더한 것의 norm은 각각의 norm을 더한 것 <a href="091-inner-product-spaces.html#def-norm">이하</a>이기 때문이다. 둘째, $v_{k+1}$과 해의 차이는 $v_k$와 해의 차이의 $\gamma$배 이하다. 둘을 이으면 다음과 같다.</p>
+
+$$\begin{aligned}\lVert v_{k+1}-v_*\rVert_\infty&amp;\le\gamma\,\lVert v_k-v_*\rVert_\infty\\&amp;\le\gamma\bigl(\delta+\lVert v_{k+1}-v_*\rVert_\infty\bigr)\end{aligned}$$
+
+<p>우변의 ${\gamma\lVert v_{k+1}-v_*\rVert_\infty}$를 좌변으로 옮기면 좌변은 차이의 ${1-\gamma}$배가 된다. ${1-\gamma}$는 양수이므로 양변을 ${1-\gamma}$로 나누어도 부등호의 방향이 그대로다.</p>
+
+<div class="box theorem" id="formula-stop">
+  <p class="box-label">공식 · 멈추는 기준</p>
+  <p>State, action, reward의 값이 모두 유한 개이고 ${0\le\gamma\lt1}$이다. $v_k$를 넣어 나온 값이 $v_{k+1}$이고 두 값의 가장 큰 차이가 $\delta$이면, 뒤에 나온 값 $v_{k+1}$과 해의 차이는 다음 수 이하다.</p>
+  $$\lVert v_{k+1}-v_*\rVert_\infty\le\frac{\gamma\,\delta}{1-\gamma}$$
+</div>
+
+<p>기계에서는 ${\gamma=0.8}$이므로 상계가 $4\delta$다. 해와의 차이가 1 이하라고 보장하려면 $\delta$가 0.25 이하일 때 멈춘다. 0에서 시작하면 14번째에 처음으로 그렇게 된다. 이때 값은 약 ${(23.03,8.03)}$이고 상계 $4\delta$는 약 0.973이다.</p>
+
+<p>상계는 실제 차이보다 클 수 있다. 두 번째 값에서 상계는 15.36이지만 실제 차이는 14.16이다. 이 기계에서 0부터 시작하면 세 번째 값부터 둘이 같다.</p>
+
+<p>식을 푸는 까닭은 <a href="1015-bellman-optimality-equation.html#def-optimal-policy">optimal policy</a>를 구하려는 것이었다. $v_{k+1}$을 만들 때 state마다 $\max$가 된 action을 적어 두면 policy가 하나 정해진다. $v_k$에 대한 <a href="1015-bellman-optimality-equation.html#def-greedy-policy">greedy policy</a>다. 이 policy의 value와 $v_*$의 차이는 어느 state에서도 ${\frac{2\gamma\delta}{1-\gamma}}$ 이하다. 14번째에 멈추면 이 상계는 약 1.95이고, 실제 차이는 더 작을 수 있다. 이때 정해진 policy는 정상이면 한 명, 고장이면 두 명을 부르는 것이고, 이미 optimal policy다.</p>
+
+<details id="policy-loss"><summary>$\frac{2\gamma\delta}{1-\gamma}$가 나오는 까닭</summary>
+  <p>적어 둔 policy를 $\pi$라고 하자. $B$에서 $\max$ 대신 언제나 $\pi$가 정한 action의 합을 쓰는 대입을 생각한다. <a href="#proof-contraction">$B$가 차이를 줄인다는 증명</a>의 1단계와 2단계는 이 대입에도 그대로 성립하므로, 가장 큰 차이는 한 번 대입할 때마다 $\gamma$배 이하가 된다. $\pi$의 value $v_\pi$를 넣으면 그대로 나온다. <a href="1014-bellman-equation.html#formula-bellman">Bellman equation</a>이 바로 그 식이기 때문이다.</p>
+  <p>$\pi$의 action은 $v_k$를 넣었을 때 $\max$가 된 action이다. 그래서 $v_k$를 이 대입에 넣어도 똑같이 $v_{k+1}$이 나온다. 위에서 $v_*$로 한 계산을 $v_\pi$로 다시 하면 다음을 얻는다.</p>
+  $$\begin{aligned}\lVert v_{k+1}-v_\pi\rVert_\infty&amp;\le\gamma\,\lVert v_k-v_\pi\rVert_\infty\\&amp;\le\gamma\bigl(\delta+\lVert v_{k+1}-v_\pi\rVert_\infty\bigr)\end{aligned}$$
+  <p>정리하면 $v_{k+1}$과 $v_\pi$의 차이도 ${\frac{\gamma\delta}{1-\gamma}}$ 이하다. $v_*$와 $v_\pi$가 모두 $v_{k+1}$과 ${\frac{\gamma\delta}{1-\gamma}}$ 이하로 다르므로, $v_*$와 $v_\pi$의 차이는 그 두 배인 ${\frac{2\gamma\delta}{1-\gamma}}$ 이하다.</p>
+</details>
+
+<h2 id="answer">답</h2>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">질문의 답</p>
+  <p>그렇다. 아무 수에서나 시작해 Bellman optimality equation의 우변에 되풀이해 대입하면 하나뿐인 해 $v_*$에 수렴한다. State, action, reward의 값이 유한 개이고 ${0\le\gamma\lt1}$일 때다. 이 방법이 value iteration이다.</p>
+  <p>State 하나의 수는 도중에 해에서 멀어질 수 있다. 하지만 state마다의 차이 가운데 가장 큰 것은 한 번 대입할 때마다 $\gamma$배 이하가 된다. 확률로 평균하거나 가장 큰 합을 찾는 계산은 이 차이를 키우지 않고, 할인할 때 $\gamma$를 곱하기 때문이다.</p>
+</div>
+
+<p>처음에 0을 넣었을 때 고장의 수는 −6이 되어 해 9에서 멀어졌다. 그때도 가장 큰 차이는 24에서 18로 줄었다. 14번 대입하면 두 수가 모두 해와 1만 원 이하로 다르다. 경우를 나누지 않고 이 두 수를 구했다. 다만 대입하려면 reward의 평균과 다음 state의 확률을 알아야 한다.</p>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="uses-box">
+  <p class="box-label">state가 많은 문제에서 규칙을 구한다</p>
+  <ul>
+    <li><b>부품을 주문하는 양.</b> 공장이 아침마다 부품의 재고를 세고 몇 개를 주문할지 정한다. 재고가 state이고 주문하는 개수가 action이다. 주문한 부품은 그날 쓰기 전에 들어오고, 모자란 양은 다음 날로 넘기지 않는다고 하자. 재고가 100개를 넘지 않게만 주문하면 state는 0개부터 100개까지 101개다. 하루에 쓰는 개수의 확률, 보관하는 비용, 부품이 모자랄 때의 손해를 알고, 이 수들이 날마다 같다고 하자. 비용과 손해는 음수로 적고, 하루 늦을 때마다 0 이상 1 미만인 수 $\gamma$를 곱해 더한다. 재고마다 0을 적어 두고 value iteration을 시작한다. 잇달아 나온 두 값의 차이로 해와의 차이의 상계를 구하고, 이 상계가 충분히 작으면 멈춘다. 재고마다 $\max$가 된 개수를 적으면 주문하는 규칙이 된다.</li>
+  </ul>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<ul>
+  <li>기계에서 0부터 시작하면 몇 번을 대입해도 두 수가 정확히 24와 9가 되지는 않는다. 그런데 greedy policy는 첫 번째 값 ${(6,-6)}$에서 이미 정상이면 한 명, 고장이면 두 명이고, 그 뒤로 바뀌지 않는다. State마다 action을 하나로 정하는 policy는 유한 개뿐이다. <b>수를 조금씩 고치는 대신 policy를 직접 고쳐 갈 수는 없을까?</b> <a href="1017-policy-iteration.html">Policy iteration</a> 장에서 다룬다.</li>
+  <li>$B$가 아닌 다른 contraction도 어디서 시작하든 하나뿐인 fixed point에 수렴할까? <a href="487-contraction-mapping-theorem.html">Contraction mapping theorem</a> 장에서 다룬다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <p>State, action, reward의 값이 유한 개이고 ${0\le\gamma\lt1}$일 때다. 차이는 모두 state마다의 차이 가운데 가장 큰 것이다.</p>
+  <ul>
+    <li><a href="#def-value-iteration">Value iteration</a>은 state마다 아무 수나 정하고, Bellman optimality equation의 우변에 되풀이해 대입하는 방법이다.</li>
+    <li><a href="#def-bellman-operator">Bellman operator</a> $B$는 state마다 정한 수 $v$를 우변에 한 번 대입한 결과 $Bv$로 보내는 함수다. 해 $v_*$는 $B$에 넣으면 그대로 나온다.</li>
+    <li>두 짐작에 $B$를 한 번씩 쓰면 <a href="#thm-contraction">차이가 $\gamma$배 이하</a>가 된다. 이런 함수가 contraction이다.</li>
+    <li>그래서 $k$번 대입하면 해와의 차이가 처음의 <a href="#formula-convergence">$\gamma^k$배 이하</a>가 되고, 어디서 시작해도 $v_*$에 수렴한다.</li>
+    <li>잇달아 나온 두 값의 차이가 $\delta$이면, 뒤에 나온 값과 해의 차이는 <a href="#formula-stop">$\frac{\gamma\delta}{1-\gamma}$ 이하</a>다. 이 수가 충분히 작으면 멈춘다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-bound">
+  <p class="box-label">질문 1</p>
+  <p>기계에서 정상 30, 고장 0으로 시작한다. 직접 대입하지 않고, 세 번 대입한 뒤에 해 ${(24,9)}$와의 가장 큰 차이가 얼마 이하인지 구하라.</p>
+  <details><summary>답 보기</summary>
+    <p>처음 차이는 정상에서 6, 고장에서 9이므로 가장 큰 차이는 9다. 세 번 대입하면 ${9\cdot0.8^3=4.608}$ 이하다.</p>
+    <p>실제로 대입하면 ${(27.6,12.6)}$, ${(26.88,11.88)}$, ${(26.304,11.304)}$이고 차이는 2.304다. 첫 번째 대입에서 가장 큰 차이는 9에서 3.6이 된다. 3.6은 9의 0.8배인 7.2보다 훨씬 작다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-stop">
+  <p class="box-label">질문 2</p>
+  <p>${\gamma=0.8}$인 문제에서 잇달아 나온 두 값의 차이가 모든 state에서 0.1 이하가 되어 멈추었다. 나중에 나온 값과 해의 차이도 0.1 이하라고 할 수 있는가?</p>
+  <details><summary>답 보기</summary>
+    <p>할 수 없다. <a href="#formula-stop">멈추는 기준</a>으로는 해와의 차이가 ${\frac{0.8\cdot0.1}{1-0.8}=0.4}$ 이하라고만 할 수 있다. 실제로 0.4만큼 다른 문제도 있다. State와 action이 하나씩이고 날마다 0.1을 받는 문제에서 0부터 시작하면, 첫 값이 0.1이어서 바로 멈추지만 해는 ${x=0.1+0.8x}$를 푼 0.5다. ${\gamma=0.99}$이면 똑같이 0.1 이하에서 멈추어도 9.9 이하라고만 할 수 있다. 한 번에 조금씩 바뀐다고 해서 해에 가까운 것은 아니다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-gamma">
+  <p class="box-label">질문 3</p>
+  <p>할인하지 않아 ${\gamma=1}$이면 <a href="#proof-contraction">증명</a>의 세 단계 가운데 성립하지 않는 것이 있는가? Value iteration이 수렴한다고 할 수 있는가?</p>
+  <details><summary>답 보기</summary>
+    <p>세 단계는 모두 성립한다. 하지만 그 결과는 차이가 1배 이하라는 것, 다시 말해 커지지 않는다는 것뿐이다. 줄어든다고 할 수 없으므로 수렴한다고도 할 수 없다.</p>
+    <p>기계에서 ${\gamma=1}$로 놓고 0부터 시작하면 ${(6,-6)}$, ${(10.8,-4.2)}$, ${(15.3,0.3)}$, ${(19.8,4.8)}$로 이어진다. 그 뒤로도 두 수가 한 번에 4.5씩 끝없이 커진다.</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  /* 두 수 (정상, 고장)을 Bellman optimality equation의 우변에 넣는다 */
+  var GAMMA = 0.8, SOLUTION = [24, 9], LAST = 15;
+  function step(v) {
+    return [
+      Math.max(6 + GAMMA * (0.9 * v[0] + 0.1 * v[1]), 3 + GAMMA * (0.95 * v[0] + 0.05 * v[1])),
+      Math.max(-6 + GAMMA * (0.4 * v[0] + 0.6 * v[1]), -9 + GAMMA * (0.9 * v[0] + 0.1 * v[1]))
+    ];
+  }
+  function path(start) {
+    var list = [start];
+    for (var i = 0; i < LAST; i++) list.push(step(list[i]));
+    return list;
+  }
+  function gaps(v) { return [Math.abs(v[0] - SOLUTION[0]), Math.abs(v[1] - SOLUTION[1])]; }
+  function distance(v) { return Math.max.apply(null, gaps(v)); }
+  /* 1e-9: 정확히 반인 수가 계산 오차로 내려가지 않게 한다 */
+  function show(x) { var t = (Math.abs(x) + 1e-9).toFixed(2); return (x < 0 && t !== '0.00' ? '−' : '') + t; }
+  function minus(x) { return x < 0 ? '−' + (-x) : String(x); }
+  var byId = function (id) { return document.getElementById(id); };
+
+  var fromZero = path([0, 0]);
+  Plot.create(byId('distance-plot'), {
+    x: [-0.5, 8.5], y: [0, 27], aspect: 0.72, maxWidth: 480, pad: { l: 36, r: 10, t: 26, b: 44 },
+    xTicks: [0, 1, 2, 3, 4, 5, 6, 7, 8], yTicks: [5, 10, 15, 20, 25],
+    label: '대입한 횟수에 따른 해와의 차이. 정상은 24, 18, 14.16으로 줄고, 고장은 9에서 15로 늘었다가 14.16이 된다. 그 뒤로는 둘이 같고 0.8배씩 준다.'
+  }, function (fig) {
+    var k, a, b;
+    for (k = 0; k < 8; k++) {
+      a = gaps(fromZero[k]); b = gaps(fromZero[k + 1]);
+      fig.line([k, a[0]], [k + 1, b[0]], { cls: 'accent' });
+      if (k < 2) fig.line([k, a[1]], [k + 1, b[1]], { cls: 'warm' });
+    }
+    for (k = 0; k <= 8; k++) {
+      a = gaps(fromZero[k]);
+      fig.point([k, a[0]], { cls: 'accent', r: k < 2 ? 5 : 7.5 });
+      fig.point([k, a[1]], { cls: 'warm', r: k < 2 ? 5 : 4 });
+    }
+    fig.text([0, 24], '정상 24', { dx: 10, dy: -4, cls: 'accent' });
+    fig.text([1, 18], '18', { dx: 9, dy: -5, cls: 'accent' });
+    fig.text([0, 9], '고장 9', { dx: 10, dy: 12, cls: 'warm' });
+    fig.text([1, 15], '15', { dy: 22, anchor: 'middle', cls: 'warm' });
+    fig.text([2, 14.16], '14.16', { dx: 8, dy: -10 });
+    fig.text([-0.5, 27], '해와의 차이', { dx: -30, dy: -11, cls: 'muted' });
+    fig.text([8.5, 0], '대입한 횟수', { dy: 37, anchor: 'end', cls: 'muted' });
+  });
+
+  var input = byId('squares-k'), k = 1, start = [0, 0], points = fromZero;
+  var buttons = Array.prototype.slice.call(document.querySelectorAll('#fig-squares [data-start]'));
+  var plot = Plot.create(byId('squares-plot'), {
+    x: [-10, 58], y: [-25, 43], aspect: 1.04, maxWidth: 420, pad: { l: 12, r: 12, t: 26, b: 12 },
+    xTicks: [20, 40], yTicks: [-20, 20, 40], xFormat: minus, yFormat: minus,
+    label: '정상의 수를 가로, 고장의 수를 세로로 나타낸 평면. 대입할 때마다 점이 해 (24, 9)를 중심으로 하는 더 작은 정사각형 안으로 들어간다.'
+  }, function (fig) {
+    var half = distance(start) * Math.pow(GAMMA, k), i;
+    fig.rect([24 - half, 9 - half], [24 + half, 9 + half], { cls: 'fill-accent' });
+    for (i = 0; i < k; i++) {
+      fig.line(points[i], points[i + 1], { cls: 'muted' });
+    }
+    for (i = 0; i < k; i++) fig.point(points[i], { cls: 'warm', r: 3.4 });
+    fig.point(SOLUTION, { cls: 'hollow', r: 5 });
+    fig.text(SOLUTION, '해 (24, 9)', { dx: 10, dy: 16 });
+    fig.point(points[k], { cls: 'warm', r: 6.5 });
+    fig.text([0, 43], '고장의 수', { dx: -22, dy: -10, cls: 'muted' });
+    fig.text([58, 0], '정상의 수', { dy: 32, anchor: 'end', cls: 'muted' });
+  });
+
+  function update() {
+    k = Number(input.value);
+    var v = points[k];
+    byId('squares-value').textContent = k;
+    byId('squares-normal').textContent = show(v[0]);
+    byId('squares-broken').textContent = show(v[1]);
+    byId('squares-distance').textContent = show(distance(v));
+    byId('squares-bound').textContent = show(distance(start) * Math.pow(GAMMA, k));
+    input.setAttribute('aria-valuetext', '대입 ' + k + '번');
+    plot.redraw();
+  }
+  buttons.forEach(function (button) {
+    button.addEventListener('click', function () {
+      buttons.forEach(function (other) { other.setAttribute('aria-pressed', String(other === button)); });
+      start = button.dataset.start.split(',').map(Number);
+      points = path(start);
+      update();
+    });
+  });
+  input.addEventListener('input', update);
+  update();
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
