@@ -3,20 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>direct lookahead policy와 stochastic programming · 수학이라는 언어</title>
+<title>direct lookahead policy: 앞날을 여러 가지로 만들어 계획하고 첫 결정만 실행하는 방법 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="reinforcement-learning">
 <meta name="book:order" content="5490">
-<meta name="book:summary" content="앞날을 여러 벌 그려 놓고 가장 좋은 계획을 풀었다. 그 답은 왜 원래 문제의 가장 좋은 policy가 아닌가?">
+<meta name="book:summary" content="결정이 벡터여서 하나씩 비교할 수 없고, 앞날도 모른다. 앞날을 여러 가지로 만들어 모두 넣은 계획을 세우면, 지금 할 결정을 잘 정할 수 있을까?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+/* 선의 모양까지 보이는 색 안내, 좁은 화면에서도 한눈에 들어오는 표, 수가 바뀌어도 움직이지 않는 자리 */
+.line-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 16px; margin: 0 auto 6px; padding: 0; list-style: none; color: var(--ink-soft); font-size: .88em; }
+.line-key li { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+#table-generators th, #table-generators td, #table-hand th, #table-hand td { padding-inline: 8px; }
+#table-run tbody th { white-space: normal; word-break: keep-all; }
+@media (max-width: 370px) { #table-generators th, #table-generators td, #table-hand th, #table-hand td { padding-inline: 4px; font-size: 13px; } }
+#try-readout { display: grid; grid-template-columns: 1.2fr 1fr 1.2fr; gap: 4px 8px; max-width: 400px; margin-inline: auto; text-align: right; }
+#try-readout > div:nth-child(3n+1) { text-align: left; }
+#try-readout .try-head { color: var(--muted); }
+#try-readout #try-note { grid-column: 1 / -1; min-height: 3.6em; margin-top: 4px; text-align: center; }
+#fig-try .control { grid-template-columns: 172px 1fr; }
+@media (max-width: 420px) { #fig-try .control { grid-template-columns: 1fr; gap: 0; } }
+</style>
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="앞날을 여러 벌 그려 놓고 가장 좋은 계획을 풀었다. 그 답은 왜 원래 문제의 가장 좋은 policy가 아닌가?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="결정이 벡터여서 하나씩 비교할 수 없고, 앞날도 모른다. 앞날을 여러 가지로 만들어 모두 넣은 계획을 세우면, 지금 할 결정을 잘 정할 수 있을까?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/1042-direct-lookahead-policies.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="direct lookahead policy와 stochastic programming">
-<meta property="og:description" content="앞날을 여러 벌 그려 놓고 가장 좋은 계획을 풀었다. 그 답은 왜 원래 문제의 가장 좋은 policy가 아닌가?">
+<meta property="og:title" content="direct lookahead policy: 앞날을 여러 가지로 만들어 계획하고 첫 결정만 실행하는 방법">
+<meta property="og:description" content="결정이 벡터여서 하나씩 비교할 수 없고, 앞날도 모른다. 앞날을 여러 가지로 만들어 모두 넣은 계획을 세우면, 지금 할 결정을 잘 정할 수 있을까?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/1042-direct-lookahead-policies.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +47,866 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>direct lookahead policy와 stochastic programming</h1>
-  <p class="lead">앞날을 여러 벌 그려 놓고 가장 좋은 계획을 풀었다. 그 답은 왜 원래 문제의 가장 좋은 policy가 아닌가?</p>
+  <h1>direct lookahead policy: 앞날을 여러 가지로 만들어 계획하고 첫 결정만 실행하는 방법</h1>
+  <p class="lead">결정이 벡터여서 하나씩 비교할 수 없고, 앞날도 모른다. 앞날을 여러 가지로 만들어 모두 넣은 계획을 세우면, 지금 할 결정을 잘 정할 수 있을까?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">열 대의 출력을 한꺼번에 정한다</h2>
+
+<p>어느 도시에 풍력과 발전기 열 대로 전기를 보낸다. 도시가 쓸 전기 가운데 풍력으로 채우지 못한 양을 <b>필요한 양</b>이라고 하자. 한 시각은 한 시간이고, 시각마다 열 대의 출력을 정해 필요한 양을 채운다.</p>
+
+<div class="table-wrap" id="table-generators">
+<table>
+<thead><tr><th scope="col">발전기</th><th scope="col">출력의<br>범위</th><th scope="col">한 시각에<br>바꾸는 양</th><th scope="col">전기 1의<br>비용</th></tr></thead>
+<tbody>
+<tr><th scope="row">느린 것 4대</th><td>0~60</td><td>5까지</td><td>20</td></tr>
+<tr><th scope="row">빠른 것 6대</th><td>0~20</td><td>10까지</td><td>60</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>표의 출력 범위와 바꾸는 양은 한 대의 것이다. 전기가 모자라면 모자란 양 1마다 500이 든다. 남는 전기는 값이 없다. 수는 모두 예로 지은 것이다.</p>
+
+<p>지금 필요한 양은 180이다. 직전 시각에 느린 발전기는 45씩 냈고 빠른 발전기는 꺼져 있었다. 지금도 그대로 두면 180이 꼭 채워진다.</p>
+
+<figure id="fig-opening">
+<svg class="plot" viewBox="0 0 340 380" width="422" height="472" role="img" aria-labelledby="fig-opening-title">
+<title id="fig-opening-title">위: 느린 발전기 네 대는 직전 시각에 45씩 냈고 지금 40부터 50까지 정할 수 있다. 빠른 발전기 여섯 대는 0을 냈고 지금 0부터 10까지 정할 수 있다. 아래: 필요한 양은 지금 180이고, 뒤의 23시각에는 다섯 앞날에서 저마다 다르게 변하며 갑자기 크게 늘 때가 있다.</title>
+<text x="170" y="14" class="label " text-anchor="middle" style="font-size:13.5px">발전기 열 대의 출력</text>
+<line x1="34" y1="29" x2="54" y2="29" class="line curve" style="stroke-width:3"/>
+<text x="60" y="33.5" class="label " text-anchor="start" style="font-size:12.5px">직전 시각의 출력</text>
+<rect x="190" y="23" width="18" height="12" rx="0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3"/>
+<text x="214" y="33.5" class="label " text-anchor="start" style="font-size:12px">지금 정할 수 있는 출력</text>
+<line x1="40" y1="152" x2="330" y2="152" class="line grid" style="stroke-width:1"/>
+<text x="34" y="156" class="label muted" text-anchor="end" style="font-size:12.5px">0</text>
+<line x1="40" y1="120" x2="330" y2="120" class="line grid" style="stroke-width:1"/>
+<text x="34" y="124" class="label muted" text-anchor="end" style="font-size:12.5px">20</text>
+<line x1="40" y1="88" x2="330" y2="88" class="line grid" style="stroke-width:1"/>
+<text x="34" y="92" class="label muted" text-anchor="end" style="font-size:12.5px">40</text>
+<line x1="40" y1="56" x2="330" y2="56" class="line grid" style="stroke-width:1"/>
+<text x="34" y="60" class="label muted" text-anchor="end" style="font-size:12.5px">60</text>
+<rect x="50" y="56" width="18" height="96" rx="0" style="fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3"/>
+<rect x="50" y="72" width="18" height="16" rx="0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<line x1="48" y1="80" x2="70" y2="80" class="line curve" style="stroke-width:3"/>
+<rect x="78" y="56" width="18" height="96" rx="0" style="fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3"/>
+<rect x="78" y="72" width="18" height="16" rx="0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<line x1="76" y1="80" x2="98" y2="80" class="line curve" style="stroke-width:3"/>
+<rect x="106" y="56" width="18" height="96" rx="0" style="fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3"/>
+<rect x="106" y="72" width="18" height="16" rx="0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<line x1="104" y1="80" x2="126" y2="80" class="line curve" style="stroke-width:3"/>
+<rect x="134" y="56" width="18" height="96" rx="0" style="fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3"/>
+<rect x="134" y="72" width="18" height="16" rx="0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<line x1="132" y1="80" x2="154" y2="80" class="line curve" style="stroke-width:3"/>
+<rect x="162" y="120" width="18" height="32" rx="0" style="fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3"/>
+<rect x="162" y="136" width="18" height="16" rx="0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<line x1="160" y1="152" x2="182" y2="152" class="line curve" style="stroke-width:3"/>
+<rect x="190" y="120" width="18" height="32" rx="0" style="fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3"/>
+<rect x="190" y="136" width="18" height="16" rx="0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<line x1="188" y1="152" x2="210" y2="152" class="line curve" style="stroke-width:3"/>
+<rect x="218" y="120" width="18" height="32" rx="0" style="fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3"/>
+<rect x="218" y="136" width="18" height="16" rx="0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<line x1="216" y1="152" x2="238" y2="152" class="line curve" style="stroke-width:3"/>
+<rect x="246" y="120" width="18" height="32" rx="0" style="fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3"/>
+<rect x="246" y="136" width="18" height="16" rx="0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<line x1="244" y1="152" x2="266" y2="152" class="line curve" style="stroke-width:3"/>
+<rect x="274" y="120" width="18" height="32" rx="0" style="fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3"/>
+<rect x="274" y="136" width="18" height="16" rx="0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<line x1="272" y1="152" x2="294" y2="152" class="line curve" style="stroke-width:3"/>
+<rect x="302" y="120" width="18" height="32" rx="0" style="fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3"/>
+<rect x="302" y="136" width="18" height="16" rx="0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<line x1="300" y1="152" x2="322" y2="152" class="line curve" style="stroke-width:3"/>
+<text x="101" y="170" class="label " text-anchor="middle" style="font-size:12.5px">느린 발전기 4대</text>
+<text x="241" y="170" class="label " text-anchor="middle" style="font-size:12.5px">빠른 발전기 6대</text>
+<text x="170" y="204" class="label " text-anchor="middle" style="font-size:13.5px">필요한 양의 앞날 다섯 가지</text>
+<line x1="44" y1="332.2" x2="328" y2="332.2" class="line grid" style="stroke-width:1"/>
+<text x="37" y="336.2" class="label muted" text-anchor="end" style="font-size:12.5px">150</text>
+<line x1="44" y1="308.8" x2="328" y2="308.8" class="line grid" style="stroke-width:1"/>
+<text x="37" y="312.8" class="label muted" text-anchor="end" style="font-size:12.5px">180</text>
+<line x1="44" y1="262" x2="328" y2="262" class="line grid" style="stroke-width:1"/>
+<text x="37" y="266" class="label muted" text-anchor="end" style="font-size:12.5px">240</text>
+<line x1="44" y1="215.2" x2="328" y2="215.2" class="line grid" style="stroke-width:1"/>
+<text x="37" y="219.2" class="label muted" text-anchor="end" style="font-size:12.5px">300</text>
+<text x="44" y="359" class="label muted" text-anchor="middle" style="font-size:12.5px">지금</text>
+<text x="117.8" y="359" class="label muted" text-anchor="middle" style="font-size:12.5px">6</text>
+<text x="191.6" y="359" class="label muted" text-anchor="middle" style="font-size:12.5px">12</text>
+<text x="265.4" y="359" class="label muted" text-anchor="middle" style="font-size:12.5px">18</text>
+<text x="326.9" y="359" class="label muted" text-anchor="middle" style="font-size:12.5px">23</text>
+<path d="M44.0 308.8L56.3 296.4L68.6 281.2L80.9 279.3L93.2 286.2L105.5 284.5L117.8 234.2L130.1 215.2L142.4 237.0L154.7 244.7L167.0 260.8L179.3 265.5L191.6 277.1L203.9 280.1L216.2 292.5L228.5 249.7L240.8 258.3L253.1 268.3L265.4 283.8L277.7 290.9L290.0 286.1L302.3 287.9L314.6 246.4L326.9 219.9" class="line curve" style="stroke-width:1.3;fill:none"/>
+<path d="M44.0 308.8L56.3 325.0L68.6 323.0L80.9 324.8L93.2 321.4L105.5 321.8L117.8 322.1L130.1 317.0L142.4 317.5L154.7 308.9L167.0 309.0L179.3 308.2L191.6 312.2L203.9 262.8L216.2 268.5L228.5 276.8L240.8 288.3L253.1 301.3L265.4 309.7L277.7 302.8L290.0 294.4L302.3 295.7L314.6 304.4L326.9 252.6" class="line curve" style="stroke-width:1.3;fill:none;stroke-dasharray:7 3"/>
+<path d="M44.0 308.8L56.3 315.4L68.6 316.8L80.9 311.0L93.2 316.4L105.5 321.6L117.8 315.6L130.1 266.3L142.4 275.1L154.7 280.4L167.0 285.9L179.3 294.6L191.6 292.2L203.9 300.8L216.2 295.5L228.5 295.8L240.8 266.1L253.1 281.4L265.4 288.0L277.7 231.7L290.0 215.2L302.3 238.1L314.6 248.5L326.9 246.5" class="line curve" style="stroke-width:1.3;fill:none;stroke-dasharray:2 3"/>
+<path d="M44.0 308.8L56.3 301.3L68.6 311.2L80.9 310.0L93.2 304.1L105.5 315.1L117.8 314.4L130.1 313.6L142.4 320.1L154.7 318.5L167.0 308.2L179.3 312.0L191.6 311.8L203.9 308.3L216.2 308.3L228.5 301.2L240.8 256.9L253.1 270.7L265.4 284.5L277.7 243.8L290.0 255.3L302.3 258.6L314.6 217.5L326.9 242.0" class="line curve" style="stroke-width:1.3;fill:none;stroke-dasharray:9 3 2 3"/>
+<path d="M44.0 308.8L56.3 265.9L68.6 271.9L80.9 274.1L93.2 272.1L105.5 274.6L117.8 284.9L130.1 298.6L142.4 299.3L154.7 306.0L167.0 307.1L179.3 303.6L191.6 300.8L203.9 304.1L216.2 303.2L228.5 300.6L240.8 310.2L253.1 311.5L265.4 301.2L277.7 296.2L290.0 240.9L302.3 253.3L314.6 265.7L326.9 278.1" class="line curve" style="stroke-width:1.3;fill:none;stroke-dasharray:4 2"/>
+<circle cx="44" cy="308.8" r="5" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<text x="328" y="376" class="label muted" text-anchor="end" style="font-size:12px">지금부터 지난 시간</text>
+</svg>
+<figcaption><b>지금 필요한 양은 알지만, 다음 시각부터는 모른다.</b> 위의 점선 칸은 발전기마다 낼 수 있는 출력의 범위다. 아래의 점은 지금 필요한 양 180이고, 선 하나가 앞날 하나다.</figcaption>
+</figure>
+
+<p>그래도 결정은 쉽지 않다. 다음 시각에는 확률 0.1로 필요한 양이 60만큼 갑자기 더 늘 수 있다. 느린 네 대로는 한 시각에 모두 합쳐 20까지만 올릴 수 있으므로, 나머지는 비싼 빠른 발전기로 채워야 한다. 지금 느린 발전기의 출력을 미리 올려 두면 그때의 비용이 준다. 그러나 갑자기 늘지 않으면 남는 전기에 돈을 쓴 것이 된다.</p>
+
+<p>비교할 결정도 너무 많다. 열 대가 모두 중간에서 돌고 있다면, 발전기마다 출력을 내리기, 그대로 두기, 올리기의 셋만 비교해도 $3^{10}=59{,}049$가지다. 그 사이의 실수로도 정할 수 있으므로 실제로는 끝없이 많다. 열 대의 출력을 차례로 적은 벡터가 결정 하나이고, 결정마다 갈래를 하나씩 그릴 수 없다.</p>
+
+<details id="how-futures"><summary>필요한 양의 앞날을 만든 방법</summary>
+<p>지금 필요한 양에서 180을 뺀 차이를 0.8배 해 180에 더한다. 여기에 평균 0, 표준편차 8인 정규분포에서 뽑은 수를 더하고, 확률 0.1로 60을 또 더한다. 결과가 0보다 작으면 0, 300보다 크면 300으로 한다. 이 값이 다음 시각에 필요한 양이다. 그 뒤의 시각에도 직전 시각의 양으로 이 계산을 되풀이한다.</p>
+</details>
+
+<p class="question">결정이 벡터여서 하나씩 비교할 수 없고, 앞날도 모른다. 앞날을 여러 가지로 만들어 모두 넣은 계획을 세우면, 지금 할 결정을 잘 정할 수 있을까?</p>
+
+<h2 id="forecast">앞날이 하나라면 문제 하나를 풀면 된다</h2>
+
+<p>두 어려움 가운데 앞날부터 간단하게 바꾸어 보자. <a href="1005-policy-classes.html#dla">Classes of policies</a> 장에서는 앞으로의 가격을 예측값 하나로 바꾸어 계획했다. 여기서도 시각마다 필요한 양이 예측값, 즉 지금 아는 것으로 구한 평균대로 나온다고 하자. 다음 시각의 예측값은 ${180+0.1\cdot60=186}$이다.</p>
+
+<p>이렇게 시각마다 예측값을 넣으면 하루 24시각의 계획은 최적화 문제 하나가 된다. 시각마다 출력 열 개와 모자란 양 하나를 변수로 둔다. 가장 작게 할 비용과, 시각마다 넣을 세 조건은 다음과 같다.</p>
+
+<ul>
+<li><b>비용.</b> 시각마다 출력에는 표의 비용을, 모자란 양에는 500을 곱한다. 하루 전체를 더한 합을 가장 작게 한다.</li>
+<li><b>필요한 양.</b> 출력 열 개와 모자란 양을 더하면 필요한 양 이상이다.</li>
+<li><b>바꾸는 양.</b> 느린 발전기의 출력에서 직전 시각의 출력을 뺀 차이는 −5 이상 5 이하다. 빠른 발전기는 −10 이상 10 이하다.</li>
+<li><b>범위.</b> 모든 변수는 0 이상이고, 출력은 표의 범위를 넘지 않는다.</li>
+</ul>
+
+<p>비용과 조건이 모두 일차이고 변수가 실수이므로 <a href="032-inequality-regions.html#def-lp">linear programming</a> 문제다. 벡터를 하나씩 비교하지 않아도 가장 좋은 계획을 구할 수 있다.</p>
+
+<p>그런데 다음 시각에 실제로 필요한 양은 186 하나가 아니다.</p>
+
+<figure id="fig-forecast">
+<svg class="plot" viewBox="0 0 340 196" width="422" height="243" role="img" aria-labelledby="fig-forecast-title">
+<title id="fig-forecast-title">다음 시각에 필요한 양의 확률밀도. 180 근처에 높은 봉우리, 240 근처에 낮은 봉우리가 있다. 예측값 186은 높은 봉우리의 오른쪽에 있다.</title>
+<path d="M20.0 158.0L20.0 157.9L21.2 157.9L22.5 157.8L23.8 157.8L25.0 157.7L26.2 157.7L27.5 157.6L28.8 157.5L30.0 157.4L31.2 157.2L32.5 157.1L33.8 156.9L35.0 156.7L36.2 156.4L37.5 156.1L38.8 155.7L40.0 155.2L41.2 154.7L42.5 154.1L43.8 153.5L45.0 152.7L46.2 151.8L47.5 150.8L48.8 149.6L50.0 148.4L51.2 146.9L52.5 145.3L53.8 143.6L55.0 141.6L56.2 139.5L57.5 137.1L58.8 134.6L60.0 131.8L61.2 128.8L62.5 125.6L63.8 122.2L65.0 118.7L66.2 114.9L67.5 110.9L68.8 106.8L70.0 102.5L71.2 98.1L72.5 93.6L73.8 89.1L75.0 84.5L76.2 79.9L77.5 75.4L78.8 70.9L80.0 66.5L81.2 62.3L82.5 58.3L83.8 54.6L85.0 51.1L86.2 47.9L87.5 45.0L88.8 42.6L90.0 40.5L91.2 38.9L92.5 37.8L93.8 37.1L95.0 36.8L96.2 37.1L97.5 37.8L98.8 38.9L100.0 40.5L101.2 42.6L102.5 45.0L103.8 47.9L105.0 51.1L106.2 54.6L107.5 58.3L108.8 62.3L110.0 66.5L111.2 70.9L112.5 75.4L113.8 79.9L115.0 84.5L116.2 89.1L117.5 93.6L118.8 98.1L120.0 102.5L121.2 106.8L122.5 110.9L123.8 114.9L125.0 118.7L126.2 122.2L127.5 125.6L128.8 128.8L130.0 131.8L131.2 134.6L132.5 137.1L133.8 139.5L135.0 141.6L136.2 143.6L137.5 145.3L138.8 146.9L140.0 148.4L141.2 149.6L142.5 150.8L143.8 151.8L145.0 152.7L146.2 153.5L147.5 154.1L148.8 154.7L150.0 155.2L151.2 155.7L152.5 156.1L153.8 156.4L155.0 156.7L156.2 156.9L157.5 157.1L158.8 157.2L160.0 157.4L161.2 157.5L162.5 157.6L163.8 157.7L165.0 157.7L166.2 157.8L167.5 157.8L168.8 157.9L170.0 157.9L171.2 157.9L172.5 157.9L173.8 157.9L175.0 157.9L176.2 157.9L177.5 157.9L178.8 157.9L180.0 157.9L181.2 157.9L182.5 157.9L183.8 157.9L185.0 157.8L186.2 157.8L187.5 157.8L188.8 157.7L190.0 157.7L191.2 157.6L192.5 157.6L193.8 157.5L195.0 157.4L196.2 157.3L197.5 157.2L198.8 157.1L200.0 156.9L201.2 156.8L202.5 156.6L203.8 156.4L205.0 156.2L206.2 155.9L207.5 155.7L208.8 155.4L210.0 155.1L211.2 154.8L212.5 154.4L213.8 154.0L215.0 153.6L216.2 153.2L217.5 152.8L218.8 152.3L220.0 151.8L221.2 151.3L222.5 150.8L223.8 150.3L225.0 149.8L226.2 149.3L227.5 148.8L228.8 148.3L230.0 147.8L231.2 147.4L232.5 146.9L233.8 146.5L235.0 146.1L236.2 145.8L237.5 145.4L238.8 145.2L240.0 144.9L241.2 144.8L242.5 144.6L243.8 144.6L245.0 144.5L246.2 144.6L247.5 144.6L248.8 144.8L250.0 144.9L251.2 145.2L252.5 145.4L253.8 145.8L255.0 146.1L256.2 146.5L257.5 146.9L258.8 147.4L260.0 147.8L261.2 148.3L262.5 148.8L263.8 149.3L265.0 149.8L266.2 150.3L267.5 150.8L268.8 151.3L270.0 151.8L271.2 152.3L272.5 152.8L273.8 153.2L275.0 153.6L276.2 154.0L277.5 154.4L278.8 154.8L280.0 155.1L281.2 155.4L282.5 155.7L283.8 155.9L285.0 156.2L286.2 156.4L287.5 156.6L288.8 156.8L290.0 156.9L291.2 157.1L292.5 157.2L293.8 157.3L295.0 157.4L296.2 157.5L297.5 157.6L298.8 157.6L300.0 157.7L301.2 157.7L302.5 157.8L303.8 157.8L305.0 157.9L306.2 157.9L307.5 157.9L308.8 157.9L310.0 157.9L311.2 157.9L312.5 158.0L313.8 158.0L315.0 158.0L316.2 158.0L317.5 158.0L318.8 158.0L320.0 158.0L320.0 158.0" class="line muted" style="stroke-width:0;fill:var(--accent-soft)"/>
+<path d="M20.0 157.9L21.2 157.9L22.5 157.8L23.8 157.8L25.0 157.7L26.2 157.7L27.5 157.6L28.8 157.5L30.0 157.4L31.2 157.2L32.5 157.1L33.8 156.9L35.0 156.7L36.2 156.4L37.5 156.1L38.8 155.7L40.0 155.2L41.2 154.7L42.5 154.1L43.8 153.5L45.0 152.7L46.2 151.8L47.5 150.8L48.8 149.6L50.0 148.4L51.2 146.9L52.5 145.3L53.8 143.6L55.0 141.6L56.2 139.5L57.5 137.1L58.8 134.6L60.0 131.8L61.2 128.8L62.5 125.6L63.8 122.2L65.0 118.7L66.2 114.9L67.5 110.9L68.8 106.8L70.0 102.5L71.2 98.1L72.5 93.6L73.8 89.1L75.0 84.5L76.2 79.9L77.5 75.4L78.8 70.9L80.0 66.5L81.2 62.3L82.5 58.3L83.8 54.6L85.0 51.1L86.2 47.9L87.5 45.0L88.8 42.6L90.0 40.5L91.2 38.9L92.5 37.8L93.8 37.1L95.0 36.8L96.2 37.1L97.5 37.8L98.8 38.9L100.0 40.5L101.2 42.6L102.5 45.0L103.8 47.9L105.0 51.1L106.2 54.6L107.5 58.3L108.8 62.3L110.0 66.5L111.2 70.9L112.5 75.4L113.8 79.9L115.0 84.5L116.2 89.1L117.5 93.6L118.8 98.1L120.0 102.5L121.2 106.8L122.5 110.9L123.8 114.9L125.0 118.7L126.2 122.2L127.5 125.6L128.8 128.8L130.0 131.8L131.2 134.6L132.5 137.1L133.8 139.5L135.0 141.6L136.2 143.6L137.5 145.3L138.8 146.9L140.0 148.4L141.2 149.6L142.5 150.8L143.8 151.8L145.0 152.7L146.2 153.5L147.5 154.1L148.8 154.7L150.0 155.2L151.2 155.7L152.5 156.1L153.8 156.4L155.0 156.7L156.2 156.9L157.5 157.1L158.8 157.2L160.0 157.4L161.2 157.5L162.5 157.6L163.8 157.7L165.0 157.7L166.2 157.8L167.5 157.8L168.8 157.9L170.0 157.9L171.2 157.9L172.5 157.9L173.8 157.9L175.0 157.9L176.2 157.9L177.5 157.9L178.8 157.9L180.0 157.9L181.2 157.9L182.5 157.9L183.8 157.9L185.0 157.8L186.2 157.8L187.5 157.8L188.8 157.7L190.0 157.7L191.2 157.6L192.5 157.6L193.8 157.5L195.0 157.4L196.2 157.3L197.5 157.2L198.8 157.1L200.0 156.9L201.2 156.8L202.5 156.6L203.8 156.4L205.0 156.2L206.2 155.9L207.5 155.7L208.8 155.4L210.0 155.1L211.2 154.8L212.5 154.4L213.8 154.0L215.0 153.6L216.2 153.2L217.5 152.8L218.8 152.3L220.0 151.8L221.2 151.3L222.5 150.8L223.8 150.3L225.0 149.8L226.2 149.3L227.5 148.8L228.8 148.3L230.0 147.8L231.2 147.4L232.5 146.9L233.8 146.5L235.0 146.1L236.2 145.8L237.5 145.4L238.8 145.2L240.0 144.9L241.2 144.8L242.5 144.6L243.8 144.6L245.0 144.5L246.2 144.6L247.5 144.6L248.8 144.8L250.0 144.9L251.2 145.2L252.5 145.4L253.8 145.8L255.0 146.1L256.2 146.5L257.5 146.9L258.8 147.4L260.0 147.8L261.2 148.3L262.5 148.8L263.8 149.3L265.0 149.8L266.2 150.3L267.5 150.8L268.8 151.3L270.0 151.8L271.2 152.3L272.5 152.8L273.8 153.2L275.0 153.6L276.2 154.0L277.5 154.4L278.8 154.8L280.0 155.1L281.2 155.4L282.5 155.7L283.8 155.9L285.0 156.2L286.2 156.4L287.5 156.6L288.8 156.8L290.0 156.9L291.2 157.1L292.5 157.2L293.8 157.3L295.0 157.4L296.2 157.5L297.5 157.6L298.8 157.6L300.0 157.7L301.2 157.7L302.5 157.8L303.8 157.8L305.0 157.9L306.2 157.9L307.5 157.9L308.8 157.9L310.0 157.9L311.2 157.9L312.5 158.0L313.8 158.0L315.0 158.0L316.2 158.0L317.5 158.0L318.8 158.0L320.0 158.0" class="line curve" style="stroke-width:2;fill:none"/>
+<line x1="20" y1="158" x2="320" y2="158" class="line axis" style="stroke-width:1.2"/>
+<text x="20" y="176" class="label muted" text-anchor="middle" style="font-size:12.5px">150</text>
+<text x="95" y="176" class="label muted" text-anchor="middle" style="font-size:12.5px">180</text>
+<text x="170" y="176" class="label muted" text-anchor="middle" style="font-size:12.5px">210</text>
+<text x="245" y="176" class="label muted" text-anchor="middle" style="font-size:12.5px">240</text>
+<text x="320" y="176" class="label muted" text-anchor="middle" style="font-size:12.5px">270</text>
+<line x1="110" y1="20" x2="110" y2="158" class="line warm" style="stroke-width:2.2;stroke-dasharray:6 4"/>
+<text x="117" y="30" class="label warm" text-anchor="start" style="font-size:13px">계획에 넣은 수 186</text>
+<text x="67" y="92" class="label " text-anchor="end" style="font-size:13px">확률 0.9</text>
+<text x="245" y="130" class="label " text-anchor="middle" style="font-size:13px">확률 0.1</text>
+<text x="320" y="193" class="label muted" text-anchor="end" style="font-size:12.5px">다음 시각에 필요한 양</text>
+</svg>
+<figcaption><b>필요한 양은 대개 180 근처이고 가끔 240 근처다.</b> 곡선은 다음 시각에 필요한 양의 확률밀도이고, 세로 점선이 예측값이다.</figcaption>
+</figure>
+
+<p>계획에는 186만 들어 있다. 240 근처가 될 수 있다는 것도, 그때 가서 결정을 바꿀 수 있다는 것도 들어 있지 않다. 둘을 모두 계획에 넣을 수는 없을까?</p>
+
+<h2 id="many">앞날은 여러 가지, 지금의 결정은 하나</h2>
+
+<p>앞날을 하나가 아니라 여러 가지 만들자. <a href="1004-uncertainty-modeling.html#def-uncertainty-modeling">Uncertainty modeling</a> 장에서처럼, 지금 state에서 시작하는 sample path를 여러 개 뽑는다. 이 앞날들을 어떻게 한 계획에 넣을까?</p>
+
+<p>지금은 어느 앞날이 올지 모른다. 그래서 지금의 결정은 모든 앞날에 똑같이 하나로 둔다. 그 뒤에는 필요한 양을 보고 결정을 바꿀 수 있으므로, 뒤의 결정은 앞날마다 따로 둔다.</p>
+
+<figure id="fig-fan">
+<svg class="plot" viewBox="0 0 340 204" width="422" height="253" role="img" aria-labelledby="fig-fan-title">
+<title id="fig-fan-title">왼쪽: 시각마다 경우를 둘로 나누면 줄이 1, 2, 4, 8로 는다. 오른쪽: 처음에만 다섯 줄로 나누면 그 뒤로는 다섯 줄 그대로다.</title>
+<text x="82" y="15" class="label " text-anchor="middle" style="font-size:13.5px">시각마다 나눈다</text>
+<text x="256" y="15" class="label " text-anchor="middle" style="font-size:13.5px">처음에만 나눈다</text>
+<line x1="18" y1="99" x2="60" y2="58.4286" class="line muted" style="stroke-width:1.4"/>
+<line x1="18" y1="99" x2="60" y2="139.571" class="line muted" style="stroke-width:1.4"/>
+<line x1="60" y1="58.4286" x2="102" y2="38.1429" class="line muted" style="stroke-width:1.4"/>
+<line x1="60" y1="58.4286" x2="102" y2="78.7143" class="line muted" style="stroke-width:1.4"/>
+<line x1="60" y1="139.571" x2="102" y2="119.286" class="line muted" style="stroke-width:1.4"/>
+<line x1="60" y1="139.571" x2="102" y2="159.857" class="line muted" style="stroke-width:1.4"/>
+<line x1="102" y1="38.1429" x2="144" y2="28" class="line muted" style="stroke-width:1.4"/>
+<line x1="102" y1="38.1429" x2="144" y2="48.2857" class="line muted" style="stroke-width:1.4"/>
+<line x1="102" y1="78.7143" x2="144" y2="68.5714" class="line muted" style="stroke-width:1.4"/>
+<line x1="102" y1="78.7143" x2="144" y2="88.8571" class="line muted" style="stroke-width:1.4"/>
+<line x1="102" y1="119.286" x2="144" y2="109.143" class="line muted" style="stroke-width:1.4"/>
+<line x1="102" y1="119.286" x2="144" y2="129.429" class="line muted" style="stroke-width:1.4"/>
+<line x1="102" y1="159.857" x2="144" y2="149.714" class="line muted" style="stroke-width:1.4"/>
+<line x1="102" y1="159.857" x2="144" y2="170" class="line muted" style="stroke-width:1.4"/>
+<circle cx="18" cy="99" r="6" style="fill:var(--accent);stroke:var(--accent);stroke-width:1.6"/>
+<circle cx="60" cy="58.4286" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="60" cy="139.571" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="102" cy="38.1429" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="102" cy="78.7143" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="102" cy="119.286" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="102" cy="159.857" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="144" cy="28" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="144" cy="48.2857" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="144" cy="68.5714" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="144" cy="88.8571" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="144" cy="109.143" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="144" cy="129.429" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="144" cy="149.714" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="144" cy="170" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<line x1="192" y1="99" x2="234" y2="34" class="line muted" style="stroke-width:1.4"/>
+<line x1="234" y1="34" x2="318" y2="34" class="line muted" style="stroke-width:1.4"/>
+<circle cx="234" cy="34" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="276" cy="34" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="318" cy="34" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<line x1="192" y1="99" x2="234" y2="66.5" class="line muted" style="stroke-width:1.4"/>
+<line x1="234" y1="66.5" x2="318" y2="66.5" class="line muted" style="stroke-width:1.4"/>
+<circle cx="234" cy="66.5" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="276" cy="66.5" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="318" cy="66.5" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<line x1="192" y1="99" x2="234" y2="99" class="line muted" style="stroke-width:1.4"/>
+<line x1="234" y1="99" x2="318" y2="99" class="line muted" style="stroke-width:1.4"/>
+<circle cx="234" cy="99" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="276" cy="99" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="318" cy="99" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<line x1="192" y1="99" x2="234" y2="131.5" class="line muted" style="stroke-width:1.4"/>
+<line x1="234" y1="131.5" x2="318" y2="131.5" class="line muted" style="stroke-width:1.4"/>
+<circle cx="234" cy="131.5" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="276" cy="131.5" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="318" cy="131.5" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<line x1="192" y1="99" x2="234" y2="164" class="line muted" style="stroke-width:1.4"/>
+<line x1="234" y1="164" x2="318" y2="164" class="line muted" style="stroke-width:1.4"/>
+<circle cx="234" cy="164" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="276" cy="164" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="318" cy="164" r="3.6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="192" cy="99" r="6" style="fill:var(--accent);stroke:var(--accent);stroke-width:1.6"/>
+<text x="18" y="190" class="label accent" text-anchor="middle" style="font-size:12.5px">지금</text>
+<text x="60" y="190" class="label muted" text-anchor="middle" style="font-size:12.5px">1</text>
+<text x="102" y="190" class="label muted" text-anchor="middle" style="font-size:12.5px">2</text>
+<text x="144" y="190" class="label muted" text-anchor="middle" style="font-size:12.5px">3</text>
+<text x="192" y="190" class="label accent" text-anchor="middle" style="font-size:12.5px">지금</text>
+<text x="234" y="190" class="label muted" text-anchor="middle" style="font-size:12.5px">1</text>
+<text x="276" y="190" class="label muted" text-anchor="middle" style="font-size:12.5px">2</text>
+<text x="318" y="190" class="label muted" text-anchor="middle" style="font-size:12.5px">3</text>
+</svg>
+<figcaption><b>처음에만 나누면 줄의 수는 앞날의 수 그대로다.</b> 점 하나가 한 시각의 결정이다. 큰 초록색 점은 지금의 결정이고, 1, 2, 3은 그 뒤의 시각이다.</figcaption>
+</figure>
+
+<p>왼쪽처럼 시각마다 경우를 나누면, 둘씩만 나누어도 23시각 뒤에는 ${2^{23}=8{,}388{,}608}$가지가 된다. 오른쪽에서는 처음에 만든 앞날의 수 그대로다.</p>
+
+<p>오른쪽 그림은 <a href="745-optimization-under-uncertainty.html#def-two-stage">two-stage stochastic programming</a>과 모양이 같다. 앞날 하나가 scenario이고, 지금의 결정이 first-stage decision이다. 뒤의 여러 시각에 할 결정을 모두 묶어 second-stage decision 하나로 본다.</p>
+
+<p>지금 state를 $S_t$, 지금의 결정을 $x_t$라고 하자. 앞날은 $K$가지이고, 앞날 $k$의 확률은 $p_k$다. 앞날 $k$에서 시각 ${t+1}$부터 할 결정을 모두 모아 $z_k$로 쓴다. 지금 받는 돈 $C(S_t,x_t)$에, 앞날마다 뒤에 받을 합을 확률로 평균해 더한다. 이 수를 가장 크게 하는 $x_t$와 $z_1,\ldots,z_K$를 함께 찾는다. 말한 차례대로 식으로 적으면 다음과 같다.</p>
+
+<div class="box theorem" id="formula-plan">
+<p class="box-label">공식 · 앞날을 여러 가지 넣은 계획</p>
+<p>확률 $p_1,\ldots,p_K$는 모두 양수이고 더하면 1이며, 우리가 하는 결정에 따라 달라지지 않는다.</p>
+$$\begin{aligned}&amp;\max_{x_t,z_1,\ldots,z_K}\Bigl(C(S_t,x_t)\\&amp;\quad+\sum_{k=1}^{K}p_k\cdot(\text{앞날 }k\text{에서}\\&amp;\qquad\quad z_k\text{로 받는 합})\Bigr)\end{aligned}$$
+<ul>
+<li>$x_t$에는 앞날의 번호 $k$가 없다. 지금의 결정은 모든 앞날에서 하나다.</li>
+<li>$z_k$에는 번호가 있다. 뒤의 결정은 앞날마다 따로다.</li>
+<li>앞날 $k$마다, $x_t$ 다음에 $z_k$를 차례로 할 수 있어야 한다.</li>
+</ul>
+<p>앞날 $K$개를 같은 분포에서 서로 독립으로 뽑았으면 <a href="752-sample-average-approximation.html#def-saa">sample average approximation</a>에서처럼 $p_k=\frac1K$로 둔다.</p>
+</div>
+
+<p><a href="745-optimization-under-uncertainty.html#formula-two-stage">Two-stage 장</a>에서는 비용을 가장 작게 했고, 여기서는 받는 돈을 가장 크게 한다. 발전기에서는 비용에 음의 부호를 붙인 것이 받는 돈이다.</p>
+
+<p>첫 결정 $x_t$를 정해 두고 $z_1,\ldots,z_K$만 가장 좋게 정했을 때, 바깥 괄호 안의 수를 그 첫 결정의 <b>계획의 합</b>이라고 하자. 계획의 합이 가장 큰 첫 결정이 이 계획으로 정하는 결정이다.</p>
+
+<p>계획에서 실제로 하는 것은 $x_t$뿐이다. 다음 시각에는 그때의 state에서 앞날을 새로 만들어 계획 문제를 다시 푼다.</p>
+
+<div class="box definition" id="def-direct-lookahead">
+<p class="box-label">정의 · direct lookahead policy</p>
+<p>앞날의 모형을 간단하게 바꾸고, 결정할 때마다 그 모형에서 계획 문제를 풀어 첫 결정만 실행하는 policy를 <b>direct lookahead policy</b>라고 한다. 이런 policy를 만드는 방법이 <b>direct lookahead approximation</b>(DLA)이다.</p>
+</div>
+
+<p>예측값 하나로 계획하는 것도, 여러 앞날을 넣어 계획하는 것도 direct lookahead policy다.</p>
+
+<p>발전기 문제에서 24시각을 계획하면 변수는 몇 개일까? 시각마다 11개다. 지금 시각의 변수는 모든 앞날에 공통이고, 뒤의 23시각의 변수는 앞날마다 따로 있다. 그래서 모두 $11(1+23K)$개다. 앞날이 1가지이면 264개, 20가지이면 5,071개, 100가지이면 25,311개다. 앞날을 정해 두면 비용과 조건은 여전히 일차다. 그래서 앞날이 여러 가지여도 linear programming 문제이고, 컴퓨터마다 다르지만 100가지를 넣은 문제도 1초 안에 풀렸다.</p>
+
+<p>벡터인 결정도 이렇게 정할 수 있다. 그러면 <b>계획의 합이 가장 큰 첫 결정이 정말 좋은 결정일까?</b></p>
+
+<h2 id="hand">세 시각으로 줄여 손으로 확인한다</h2>
+
+<p>변수가 수천 개인 계획은 손으로 확인할 수 없다. 그래서 전기를 사고파는 battery 문제를 아주 작게 줄여 끝까지 계산해 보자. 용량은 1이고, 지금 전기 1이 들어 있다. 시각마다 1을 사거나 팔거나 그대로 둘 수 있고, 사거나 팔 때마다 비용 2를 낸다. 결정하는 시각은 지금, 점심, 저녁이다.</p>
+
+<div class="table-wrap" id="table-prices">
+<table>
+<thead><tr><th scope="col">시각</th><th scope="col">지금</th><th scope="col">점심</th><th scope="col">저녁</th></tr></thead>
+<tbody><tr><th scope="row">가격</th><td>11</td><td>10</td><td>5 또는 15</td></tr></tbody>
+</table>
+</div>
+
+<p>점심의 가격은 지금도 안다. 저녁의 가격은 각각 확률 $\frac12$로 5 또는 15이고, 저녁이 되어야 안다. 저녁은 마지막이므로 사지 않고, 남은 전기가 있으면 판다.</p>
+
+<p>첫 결정은 ‘지금 판다’와 ‘그대로 둔다’ 둘이다. 첫 결정마다 두 수를 구해 비교한다. 하나는 앞에서 정한 계획의 합이다. 다른 하나는 <b>받을 수 있는 가장 큰 평균</b>이다. 첫 결정을 정해 두고, 뒤에는 그때까지 알려진 것만 보고 정한다. 이렇게 해서 실제로 받는 합의 평균 가운데 가장 큰 수다.</p>
+
+<h3 id="hold">그대로 둘 때</h3>
+
+<figure id="fig-see">
+<svg class="plot" viewBox="0 0 340 392" width="422" height="487" role="img" aria-labelledby="fig-see-title">
+<title id="fig-see-title">그대로 둔 뒤의 계산. 위: 저녁을 모르는 채 점심의 결정을 하나로 정한다. 팔면 8, 기다리면 3과 13의 평균 8이다. 아래: 계획에서는 저녁이 먼저 나뉘고 점심의 결정이 둘이다. 저녁이 5이면 팔아 8, 15이면 기다려 13이고 평균은 10.5다.</title>
+<rect x="15" y="7" width="14" height="14" rx="2" style="fill:var(--paper);stroke:var(--accent);stroke-width:2"/>
+<text x="36" y="18.5" class="label " text-anchor="start" style="font-size:12.5px">우리가 정한다</text>
+<circle cx="150" cy="14" r="7" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<text x="163" y="18.5" class="label " text-anchor="start" style="font-size:12.5px">확률 ½씩 나뉜다</text>
+<text x="8" y="50" class="label " text-anchor="start" style="font-size:13.5px">저녁을 모르는 채 정한다</text>
+<rect x="27" y="105" width="14" height="14" rx="2" style="fill:var(--paper);stroke:var(--accent);stroke-width:2"/>
+<text x="34" y="136" class="label " text-anchor="middle" style="font-size:12.5px">점심</text>
+<line x1="42" y1="109" x2="236" y2="76" class="line accent" style="stroke-width:2.4"/>
+<text x="128" y="78" class="label " text-anchor="middle" style="font-size:12.5px">판다</text>
+<text x="246" y="80.5" class="label " text-anchor="start" style="font-size:14px">8</text>
+<line x1="42" y1="115" x2="128" y2="142" class="line accent" style="stroke-width:2.4"/>
+<text x="72" y="150" class="label " text-anchor="middle" style="font-size:12.5px">기다린다</text>
+<circle cx="136" cy="144" r="7" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<line x1="143" y1="142" x2="236" y2="120" class="line muted" style="stroke-width:1.4"/>
+<text x="196" y="119" class="label " text-anchor="middle" style="font-size:12.5px">저녁 5</text>
+<text x="246" y="124" class="label " text-anchor="start" style="font-size:14px">3</text>
+<line x1="143" y1="146" x2="236" y2="166" class="line muted" style="stroke-width:1.4"/>
+<text x="186" y="172" class="label " text-anchor="middle" style="font-size:12.5px">저녁 15</text>
+<text x="246" y="170.5" class="label " text-anchor="start" style="font-size:14px">13</text>
+<text x="268" y="150" class="label " text-anchor="start" style="font-size:13px">평균 8</text>
+<line x1="8" y1="188" x2="332" y2="188" class="line grid" style="stroke-width:1"/>
+<text x="8" y="212" class="label " text-anchor="start" style="font-size:13.5px">계획: 저녁을 안다고 보고 정한다</text>
+<circle cx="26" cy="296" r="7" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<line x1="32" y1="292" x2="98" y2="256" class="line muted" style="stroke-width:1.4"/>
+<text x="52" y="262" class="label " text-anchor="middle" style="font-size:12.5px">저녁 5</text>
+<line x1="32" y1="300" x2="98" y2="340" class="line muted" style="stroke-width:1.4"/>
+<text x="48" y="336" class="label " text-anchor="middle" style="font-size:12.5px">저녁 15</text>
+<rect x="99" y="247" width="14" height="14" rx="2" style="fill:var(--paper);stroke:var(--accent);stroke-width:2"/>
+<text x="106" y="278" class="label " text-anchor="middle" style="font-size:12.5px">점심</text>
+<line x1="114" y1="252" x2="226" y2="236" class="line accent" style="stroke-width:3"/>
+<text x="176" y="237" class="label " text-anchor="middle" style="font-size:12.5px">판다</text>
+<rect x="234" y="224" width="30" height="24" rx="4" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="249" y="241" class="label " text-anchor="middle" style="font-size:14px">8</text>
+<line x1="114" y1="256" x2="226" y2="272" class="line muted" style="stroke-width:1.4;stroke-dasharray:4 4"/>
+<text x="176" y="281" class="label muted" text-anchor="middle" style="font-size:12.5px">기다린다</text>
+<text x="249" y="277" class="label muted" text-anchor="middle" style="font-size:14px">3</text>
+<rect x="99" y="335" width="14" height="14" rx="2" style="fill:var(--paper);stroke:var(--accent);stroke-width:2"/>
+<text x="106" y="366" class="label " text-anchor="middle" style="font-size:12.5px">점심</text>
+<line x1="114" y1="340" x2="226" y2="324" class="line muted" style="stroke-width:1.4;stroke-dasharray:4 4"/>
+<text x="176" y="325" class="label muted" text-anchor="middle" style="font-size:12.5px">판다</text>
+<text x="249" y="329" class="label muted" text-anchor="middle" style="font-size:14px">8</text>
+<line x1="114" y1="344" x2="226" y2="360" class="line accent" style="stroke-width:3"/>
+<text x="176" y="369" class="label " text-anchor="middle" style="font-size:12.5px">기다린다</text>
+<rect x="234" y="348" width="30" height="24" rx="4" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="249" y="365" class="label " text-anchor="middle" style="font-size:14px">13</text>
+<text x="300" y="293" class="label " text-anchor="middle" style="font-size:13px">평균</text>
+<text x="300" y="312" class="label accent" text-anchor="middle" style="font-size:15px">10.5</text>
+</svg>
+<figcaption><b>위에서는 점심의 결정이 하나이고, 아래에서는 앞날마다 따로 있다.</b> 오른쪽의 수는 비용을 빼고 받는 돈이다. 정한 결정을 굵은 선으로 그렸다. 위에서는 두 결정의 평균이 같아 둘 다 굵다.</figcaption>
+</figure>
+
+<p>먼저 저녁을 모르는 채 정한다. 점심에 팔면 ${10-2=8}$을 받는다. 기다리면 저녁에 ${5-2=3}$이나 ${15-2=13}$을 받고, 평균은 8이다. 어느 쪽이든 평균이 8이므로, 받을 수 있는 가장 큰 평균은 8이다.</p>
+
+<p>계획에서는 앞날마다 점심의 결정을 따로 정한다. 저녁이 5인 앞날에서는 점심에 팔아 8을 받는다. 15인 앞날에서는 기다려 13을 받는다. 계획의 합은 다음과 같다.</p>
+
+$$\frac12\cdot8+\frac12\cdot13=10.5$$
+
+<h3 id="sell">지금 팔 때</h3>
+
+<p>지금 팔면 ${11-2=9}$를 받는다. 점심에 다시 살 수도 있다. 그러면 ${10+2=12}$를 내고, 저녁에 평균 8을 받아 평균 4를 잃는다. 그래서 저녁을 모르면 사지 않는다. 받을 수 있는 가장 큰 평균은 9다.</p>
+
+<p>계획에서는 점심에 다시 살지도 앞날마다 따로 정한다. 저녁이 5인 앞날에서는 사지 않는다. 15인 앞날에서는 점심에 12를 내고 사서 저녁에 13을 받아, 1을 더 받는다. 계획의 합은 다음과 같다.</p>
+
+$$9+\frac12\cdot0+\frac12\cdot1=9.5$$
+
+<h3 id="compare">첫 결정을 비교한다</h3>
+
+<p>저녁의 가격을 예측값 10 하나로 바꾼 계획도 함께 비교하자. 그대로 두면 점심에 팔든 저녁에 팔든 8을 받는다. 지금 팔면 다시 사도 ${-12+8=-4}$이므로 사지 않고, 9를 받는다.</p>
+
+<div class="table-wrap" id="table-hand">
+<table>
+<thead><tr><th scope="col">첫 결정</th><th scope="col">받을 수 있는<br>가장 큰 평균</th><th scope="col">계획의 합<br>(앞날 둘)</th><th scope="col">계획의 합<br>(예측값 하나)</th></tr></thead>
+<tbody>
+<tr><th scope="row">지금 판다</th><td><b>9</b></td><td>9.5</td><td><b>9</b></td></tr>
+<tr><th scope="row">그대로 둔다</th><td>8</td><td><b>10.5</b></td><td>8</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>앞날 둘을 넣은 계획으로는 ‘그대로 둔다’로 정한다. 그러나 실제로는 지금 팔 때의 평균이 1 더 크다. <b>나올 수 있는 앞날을 모두 넣었는데도 첫 결정이 틀렸다.</b></p>
+
+<p>이 예는 틀리는 경우를 보이려고 수를 맞춘 것이다. 앞날을 여러 가지 넣으면 나빠진다는 뜻은 아니다. 왜 틀렸을까?</p>
+
+<h2 id="why">뒤의 결정을 앞날을 안다고 보고 정했다</h2>
+
+<p>그대로 둔 뒤의 계산을 표로 정리해 보자.</p>
+
+<figure id="fig-columns">
+<svg class="plot" viewBox="0 0 340 206" width="422" height="256" role="img" aria-labelledby="fig-columns-title">
+<title id="fig-columns-title">점심의 결정마다 받는 돈. 판다: 저녁이 5이든 15이든 8, 평균 8. 기다린다: 5이면 3, 15이면 13, 평균 8. 열마다 큰 수는 8과 13이고 평균은 10.5다.</title>
+<text x="126" y="18" class="label " text-anchor="middle" style="font-size:13px">저녁 5</text>
+<text x="196" y="18" class="label " text-anchor="middle" style="font-size:13px">저녁 15</text>
+<text x="282" y="18" class="label " text-anchor="middle" style="font-size:13px">평균</text>
+<text x="78" y="55" class="label " text-anchor="end" style="font-size:13px">판다</text>
+<rect x="96" y="30" width="60" height="40" rx="4" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2.4"/>
+<text x="126" y="56" class="label " text-anchor="middle" style="font-size:15px">8</text>
+<rect x="166" y="30" width="60" height="40" rx="4" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+<text x="196" y="56" class="label " text-anchor="middle" style="font-size:15px">8</text>
+<text x="282" y="56" class="label " text-anchor="middle" style="font-size:15px">8</text>
+<text x="78" y="103" class="label " text-anchor="end" style="font-size:13px">기다린다</text>
+<rect x="96" y="78" width="60" height="40" rx="4" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+<text x="126" y="104" class="label " text-anchor="middle" style="font-size:15px">3</text>
+<rect x="166" y="78" width="60" height="40" rx="4" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2.4"/>
+<text x="196" y="104" class="label " text-anchor="middle" style="font-size:15px">13</text>
+<text x="282" y="104" class="label " text-anchor="middle" style="font-size:15px">8</text>
+<line x1="8" y1="134" x2="332" y2="134" class="line axis" style="stroke-width:1.2"/>
+<text x="78" y="158" class="label " text-anchor="end" style="font-size:13px">열마다</text>
+<text x="78" y="176" class="label " text-anchor="end" style="font-size:13px">더 큰 수</text>
+<text x="126" y="170" class="label accent" text-anchor="middle" style="font-size:15px">8</text>
+<text x="196" y="170" class="label accent" text-anchor="middle" style="font-size:15px">13</text>
+<text x="282" y="170" class="label accent" text-anchor="middle" style="font-size:15px">10.5</text>
+<text x="160" y="198" class="label muted" text-anchor="middle" style="font-size:12.5px">앞날마다 다른 줄을 쓴다</text>
+</svg>
+<figcaption><b>저녁을 모르면 줄 하나를 정해야 한다.</b> 줄은 점심의 결정이고 열은 앞날이다. 칠한 칸이 열마다 더 큰 수다.</figcaption>
+</figure>
+
+<p>점심에는 저녁의 가격을 모르므로 한 줄을 정해 두 칸을 평균해야 한다. 어느 줄이든 8이다. 그런데 계획에서는 열마다 다른 줄을 써서 10.5가 되었다. 실제로는 이렇게 할 수 없다.</p>
+
+<p>이 예에서만 계획의 합이 커진 것이 아니다. 까닭을 정리로 적자.</p>
+
+<div class="box theorem" id="thm-plan">
+<p class="box-label">정리 · 계획의 합은 받을 수 있는 가장 큰 평균보다 작지 않다</p>
+<p>다음을 가정한다.</p>
+<ul>
+<li>계획은 원래 문제와 끝나는 시각, 할 수 있는 결정, 받는 돈이 같다.</li>
+<li>지금부터 나올 수 있는 앞날은 $K$가지다. 확률 $p_1,\ldots,p_K$는 모두 양수이고 더하면 1이며, 우리가 하는 결정에 따라 앞날과 확률이 달라지지 않는다. 계획에는 이 $K$가지를 모두, 각각의 확률 그대로 넣는다.</li>
+<li>앞날과 결정을 모두 알면 그 뒤의 state와 받는 돈이 정해진다.</li>
+<li>할 수 있는 결정은 시각마다 하나 이상이고 유한 개다.</li>
+</ul>
+<p>첫 결정 $x_t$를 정해 두고, 뒤에는 그때까지 알려진 것만 보고 정하는 policy를 따른다. 그러면 어떤 $x_t$를 정하고 어떤 policy를 따르더라도, 실제로 받는 합의 평균은 $x_t$의 계획의 합 이하다. 따라서 그 평균 가운데 가장 큰 것, 즉 받을 수 있는 가장 큰 평균도 계획의 합 이하다.</p>
+</div>
+
+<div class="box proof" id="proof-plan">
+<p class="box-label">증명 · 앞날마다 비교한 뒤 평균한다</p>
+<p>뒤에 따르는 policy를 $\pi$라고 하자. 먼저 $\pi$가 결정을 확률로 정하지 않는다고 하자. 앞날이 $k$로 정해지면 $\pi$로 하는 결정도 시각마다 하나씩 정해진다. 이 결정들은 앞날 $k$에서 할 수 있는 것이다.</p>
+<p>계획에서는 첫 결정을 정해 두면 $z_k$를 앞날마다 따로 정할 수 있다. $p_k$가 양수이므로, 평균을 가장 크게 하려면 앞날마다 받는 합을 가장 크게 하면 된다. 그래서 $z_k$는 앞날 $k$에서 할 수 있는 결정 가운데 받는 합이 가장 큰 것이다. 따라서 앞날 $k$에서 뒤에 $\pi$로 받는 합은 $z_k$로 받는 합 이하다. $\pi$가 결정을 확률로 정하면, 나올 수 있는 결정마다 이 부등식이 성립하므로 평균해도 성립한다.</p>
+<p>이 부등식은 앞날마다 성립한다. 양변에 $p_k$를 곱해 모두 더하고, 지금 받는 돈 $C(S_t,x_t)$를 양변에 더한다. 왼쪽은 실제로 받는 합의 평균이고 오른쪽은 $x_t$의 계획의 합이다. 어떤 $\pi$를 따라도 이렇게 되므로, 받을 수 있는 가장 큰 평균도 계획의 합 이하다.</p>
+<p><b>이 증명이 뜻하는 것.</b> 앞날을 알고 정하면 모르고 정할 때보다 평균이 작아질 수 없다. 모르고 할 수 있는 결정은 알고도 모두 할 수 있기 때문이다. 그래서 모르는 것을 안다고 보고 세운 계획의 합은 실제로 받는 합의 평균보다 클 수 있다.</p>
+</div>
+
+<p>기간을 줄이거나 결정의 종류를 줄인 계획에는 이 정리를 그대로 쓸 수 없다. 앞날을 몇 가지만 뽑아 넣어도 그렇다. 뽑힌 앞날에 따라 계획의 합이 우연히 작아질 수도 있다.</p>
+
+<p>계획의 합이 받을 수 있는 가장 큰 평균보다 커지지 않는 문제도 있다. <a href="745-optimization-under-uncertainty.html#problem">Two-stage 장의 트럭</a>에서는 수요를 모두 안 뒤에 둘째 결정을 했다. 이렇게 <b>두 번만 결정하고 둘째 결정 전에 앞날이 모두 알려지면</b>, 앞날을 안다고 보는 것이 사실과 맞다. 그래서 정리의 가정대로 앞날을 모두 넣으면 두 수가 같고, 계획으로 정하는 첫 결정도 가장 좋다.</p>
+
+<p>두 수가 달라도 첫 결정은 맞을 수 있다. 위의 battery에서 비용 2를 없애면 계획의 합은 ‘지금 판다’가 13.5, ‘그대로 둔다’가 12.5다. 받을 수 있는 가장 큰 평균은 11과 10이다. 두 첫 결정 모두 계획의 합이 이 평균보다 2.5 크므로, 계획으로 정하는 첫 결정은 그대로 맞다.</p>
+
+<p>그러면 첫 결정은 언제 틀릴까? 아래에서는 저녁의 가격을 10에서 위아래로 같은 만큼씩 벌린다. 비용이 2일 때 얼마나 벌리면 두 계획의 합의 순서가 바뀔까? 짐작한 뒤 막대를 옮기고, 비용도 줄여 보자.</p>
+
+<figure class="interactive" id="fig-try">
+<ul class="line-key">
+<li><svg width="30" height="10" aria-hidden="true"><line x1="1" y1="5" x2="29" y2="5" style="stroke:var(--accent);stroke-width:2.6"/><circle cx="15" cy="5" r="4" style="fill:var(--accent)"/></svg>지금 판다, 계획의 합</li>
+<li><svg width="30" height="10" aria-hidden="true"><line x1="1" y1="5" x2="29" y2="5" style="stroke:var(--accent);stroke-width:2.2;stroke-dasharray:3 5"/></svg>지금 판다, 받을 수 있는 가장 큰 평균</li>
+<li><svg width="30" height="10" aria-hidden="true"><line x1="1" y1="5" x2="29" y2="5" style="stroke:var(--warm);stroke-width:2.6"/><rect x="11" y="1" width="8" height="8" style="fill:var(--warm)"/></svg>그대로 둔다, 계획의 합</li>
+<li><svg width="30" height="10" aria-hidden="true"><line x1="1" y1="5" x2="29" y2="5" style="stroke:var(--warm);stroke-width:2.2;stroke-dasharray:3 5"/></svg>그대로 둔다, 받을 수 있는 가장 큰 평균</li>
+</ul>
+<div class="plot-host" id="try-plot"></div>
+<div class="readout" id="try-readout" aria-live="polite">
+<div class="try-head">첫 결정</div><div class="try-head">계획의 합</div><div class="try-head">가장 큰 평균</div>
+<div>지금 판다</div><div><b id="try-sell-plan">9.0</b></div><div id="try-sell-real">9.0</div>
+<div>그대로 둔다</div><div><b id="try-hold-plan">8.0</b></div><div id="try-hold-real">8.0</div>
+<div id="try-note">계획으로 정하는 첫 결정은 ‘지금 판다’다. 평균이 더 큰 첫 결정과 같다.</div>
+</div>
+<div class="controls">
+<div class="control"><label for="try-width">저녁 가격 <b id="try-evening">10</b></label><input type="range" id="try-width" min="0" max="7" step="1" value="0"></div>
+<div class="control"><label for="try-cost">비용 <b id="try-cost-value">2.0</b></label><input type="range" id="try-cost" min="0" max="6" step="1" value="4"></div>
+</div>
+<figcaption><b>저녁의 가격을 벌리며 실선 두 개의 순서를 보자.</b> 가로는 저녁의 가격이 10에서 벗어나는 크기다. 8 또는 12이면 2다. 회색 세로선이 지금 정한 크기다. 비용은 1을 사거나 팔 때마다 낸다.</figcaption>
+</figure>
+
+<p>비용이 2이면 저녁이 8 또는 12일 때 두 계획의 합이 같고, 더 벌리면 순서가 바뀐다. 받을 수 있는 가장 큰 평균은 9와 8 그대로다. 그대로 두면 앞날을 아는 이익을 바로 얻지만, 지금 팔았으면 사고파는 비용을 더 내야 얻기 때문이다. 이 battery에서는 비용이 1보다 작으면 저녁을 3 또는 17까지 벌려도 순서가 바뀌지 않는다.</p>
+
+<h2 id="nonanticipativity">모르는 것에 따라 다르게 정할 수 없다</h2>
+
+<p>점심의 결정도 저녁을 모르는 채 정하게 하면 계획을 고칠 수 있지 않을까? 두 앞날은 점심까지 알려진 것이 같다. 그러니 점심의 결정도 같아야 한다는 조건을 넣으면 된다.</p>
+
+<div class="box definition" id="def-nonanticipativity">
+<p class="box-label">정의 · nonanticipativity</p>
+<p>두 앞날에서 어떤 시각까지 알려진 것이 같으면, 그 시각의 결정도 같아야 한다. 이 조건을 <b>nonanticipativity</b>라고 한다.</p>
+</div>
+
+<p>알려진 것이 달라진 뒤에는 결정이 달라도 된다. 지금 알려진 것은 모든 앞날에서 같으므로, 지금의 결정 $x_t$를 하나로 둔 것도 이 조건이다. 앞의 계획에서는 이 조건을 첫 결정에만 넣었다.</p>
+
+<p>점심에도 넣으면 <a href="#fig-columns">앞의 표</a>에서 한 줄을 정하는 것과 같다. 계획의 합은 ‘그대로 둔다’가 8, ‘지금 판다’가 9가 되어, 받을 수 있는 가장 큰 평균과 같다. 첫 결정도 맞는다.</p>
+
+<p>그렇다면 왜 늘 넣지 않을까? 가격이 어떤 실수로도 나올 수 있는 battery를 생각하자. 앞날을 따로따로 뽑으면 다음 시각의 가격부터 서로 다르다.</p>
+
+<figure id="fig-tie">
+<svg class="plot" viewBox="0 0 340 216" width="422" height="268" role="img" aria-labelledby="fig-tie-title">
+<title id="fig-tie-title">왼쪽: 손계산의 두 앞날은 지금과 점심까지 같아서 두 시각의 결정을 묶을 수 있다. 오른쪽: 따로 뽑은 네 앞날은 지금만 같고 다음 시각부터 모두 달라 묶을 것이 없다.</title>
+<rect x="74" y="6" width="16" height="18" rx="8" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6"/>
+<text x="98" y="19.5" class="label " text-anchor="start" style="font-size:12.5px">이 안에서는 결정이 같아야 한다</text>
+<text x="82" y="48" class="label " text-anchor="middle" style="font-size:13.5px">손계산의 battery</text>
+<text x="256" y="48" class="label " text-anchor="middle" style="font-size:13.5px">가격을 뽑은 앞날</text>
+<rect x="13" y="98" width="22" height="44" rx="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.8"/>
+<rect x="69" y="98" width="22" height="44" rx="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.8"/>
+<path d="M24.0 111.0L80.0 111.0L136.0 74.0" class="line curve" style="stroke-width:1.6;fill:none"/>
+<circle cx="24" cy="111" r="4" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="80" cy="111" r="4" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="136" cy="74" r="4" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<path d="M24.0 129.0L80.0 129.0L136.0 166.0" class="line curve" style="stroke-width:1.6;fill:none"/>
+<circle cx="24" cy="129" r="4" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="80" cy="129" r="4" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="136" cy="166" r="4" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<text x="119" y="79" class="label " text-anchor="end" style="font-size:12.5px">저녁 15</text>
+<text x="119" y="172" class="label " text-anchor="end" style="font-size:12.5px">저녁 5</text>
+<text x="24" y="210" class="label muted" text-anchor="middle" style="font-size:12.5px">지금</text>
+<text x="80" y="210" class="label muted" text-anchor="middle" style="font-size:12.5px">점심</text>
+<text x="136" y="210" class="label muted" text-anchor="middle" style="font-size:12.5px">저녁</text>
+<rect x="189" y="97" width="22" height="46" rx="11" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.8"/>
+<path d="M200.0 108.0L256.0 74.0L312.0 88.0" class="line curve" style="stroke-width:1.6;fill:none"/>
+<circle cx="200" cy="108" r="3.6" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="256" cy="74" r="3.6" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="312" cy="88" r="3.6" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<path d="M200.0 116.0L256.0 104.0L312.0 66.0" class="line curve" style="stroke-width:1.6;fill:none"/>
+<circle cx="200" cy="116" r="3.6" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="256" cy="104" r="3.6" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="312" cy="66" r="3.6" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<path d="M200.0 124.0L256.0 138.0L312.0 170.0" class="line curve" style="stroke-width:1.6;fill:none"/>
+<circle cx="200" cy="124" r="3.6" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="256" cy="138" r="3.6" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="312" cy="170" r="3.6" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<path d="M200.0 132.0L256.0 168.0L312.0 142.0" class="line curve" style="stroke-width:1.6;fill:none"/>
+<circle cx="200" cy="132" r="3.6" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="256" cy="168" r="3.6" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="312" cy="142" r="3.6" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<text x="200" y="210" class="label muted" text-anchor="middle" style="font-size:12.5px">지금</text>
+<text x="256" y="210" class="label muted" text-anchor="middle" style="font-size:12.5px">다음</text>
+<text x="312" y="210" class="label muted" text-anchor="middle" style="font-size:12.5px">그다음</text>
+</svg>
+<figcaption><b>따로 뽑은 앞날에는 다음 시각부터 서로 같아야 할 결정이 없다.</b> 선 하나가 앞날 하나이고, 점은 각 시각의 결정이다. 테두리 안의 점들은 가격이 같은데, 보이게 조금 떼어 그렸다.</figcaption>
+</figure>
+
+<p>다음 시각부터는 알려진 것이 같은 앞날이 없다. 그래서 조건을 넣어도 계획이 그대로다. 계획에서는 다음 시각의 가격만 보아도 어느 앞날인지 알고, 여전히 그 뒤를 모두 안다고 보고 정한다. 실제로는 다음 시각의 가격을 보아도 그 뒤는 모른다. 계획을 고치려면 같은 과거에서 앞날을 다시 여러 가지로 나누어야 한다. 시각마다 10가지로 나누면 열한 시각 뒤에는 $10^{11}$가지, 천억 가지가 된다. <a href="1040-rollout-algorithms.html#sample">Sparse sampling</a>에서처럼 계산이 너무 빨리 늘어난다.</p>
+
+<h2 id="policy">계산 전체를 policy 하나로 보고 실행한다</h2>
+
+<p>조건을 모두 넣을 수 없으면 첫 결정이 틀릴 수도 있다. 그래도 쓸 만한지는 어떻게 알까? 앞날을 만들어 계획 문제를 풀고 첫 결정을 실행하는 이 계산도, state를 넣으면 결정이 나오는 <a href="1003-sequential-decision-problems.html#def-policy">policy</a>다. 그러니 다른 policy처럼 원래 문제에서 실행해 보면 된다.</p>
+
+<div class="box definition" id="def-models">
+<p class="box-label">정의 · base model과 lookahead model</p>
+<p>Policy를 실행해 받는 합의 평균을 구하는 원래 문제의 모형을 <b>base model</b>이라고 한다. 지금의 결정을 정하려고 푸는 간단한 모형을 <b>lookahead model</b>이라고 한다.</p>
+</div>
+
+<p>계획의 합은 lookahead model에서 계산한 수다. <b>실제로 받는 합의 평균</b>은 base model에서 실행해 구한다. 이제 첫 결정 하나가 아니라 policy 하나를 하루 동안 실행한다.</p>
+
+<p><a href="1006-policy-function-approximation.html#problem">Policy function approximation</a> 장의 battery에서 비교하자. 용량은 3이고, 하루에 열두 번 결정하며, 1을 사거나 팔 때마다 비용 2를 낸다. 가격은 싼 시각과 비싼 시각을 오간다. 결정할 때마다 지금 state에서 시작해 하루의 끝까지 가격을 $K$가지 새로 뽑고, 그 앞날들로 계획 문제를 푼다.</p>
+
+<div class="table-wrap" id="table-run">
+<table>
+<caption>하루에 실제로 받는 합의 평균</caption>
+<thead><tr><th scope="col">Policy</th><th scope="col">평균</th></tr></thead>
+<tbody>
+<tr><th scope="row">7 이하에서 사고 10 이상에서 판다</th><td>7.30</td></tr>
+<tr><th scope="row">예측값 하나로 계획</th><td>13.58</td></tr>
+<tr><th scope="row">뽑은 앞날 20가지로 계획</th><td>14.1</td></tr>
+<tr><th scope="row">뽑은 앞날 100가지로 계획</th><td>14.8</td></tr>
+<tr><th scope="row">뒤에는 6.5와 9.5의 규칙을 따른다고 보고 계획</th><td>14.60</td></tr>
+<tr><th scope="row">가장 좋은 policy</th><td>15.66</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>앞날을 뽑은 두 줄은 모의실험으로 구했다. 계획에 넣을 앞날만 난수로 뽑고, 하루의 가격에 대한 평균은 확률로 정확히 계산했다. 시각마다, 싼 시각인 경우와 비싼 시각인 경우에 각각 앞날을 새로 뽑아 계획 문제를 푸는 일을 되풀이했다. 20가지는 16만 번씩, 100가지는 3만 2천 번씩이고, 표에 적은 평균의 표준오차는 0.001쯤이다. 나머지는 확률로 정확히 계산했다. 가장 좋은 policy는 <a href="1013-stochastic-dynamic-programming.html#def-backward-induction">backward induction</a>으로 구했다. 다섯째 줄에서는 뒤의 결정을 하나하나 구하지 않고, 6.5 이하에서 사고 9.5 이상에서 파는 규칙을 <a href="1040-rollout-algorithms.html#def-rollout-algorithm">base policy</a>로 썼다.</p>
+
+<p>앞날의 수를 1가지부터 100가지까지 바꾸면 다음과 같다.</p>
+
+<figure id="fig-samples">
+<div class="plot-host" id="samples-plot"></div>
+<figcaption><b>이 battery에서는 앞날 10가지까지 예측값 하나보다 못했고, 20가지부터 나았다.</b> 점은 그 수만큼 앞날을 뽑는 policy로 실제로 받는 합의 평균이고, 점의 값을 아래에 적었다. 가로는 로그 눈금이다.</figcaption>
+</figure>
+
+<p>시험한 일곱 가지 수에서는 앞날이 많을수록 평균이 컸다. 다른 문제에서도 늘 그렇다는 보장은 없다.</p>
+
+<p>앞날을 더 늘리면 15.66에 이를까? 이 battery에서는 아니다. 그림의 14.98은 앞날을 뽑지 않고, 나올 수 있는 앞날 전체를 넣어 계획하는 policy로 실제로 받는 합의 평균이다. 뽑아서 생기는 오차가 없고, 가격의 확률과 끝나는 시각도 base model과 같다. 그런데도 0.68이 모자란다. 뒤의 결정을 앞날을 안다고 보고 정했기 때문이다.</p>
+
+<h2 id="plan-sum">계획의 합으로는 policy를 비교할 수 없다</h2>
+
+<p>하루 동안 실행하지 않고, 계획의 합이 큰 policy가 낫다고 하면 안 될까? 같은 battery로 확인하자. 첫 시각의 가격은 날마다 다르다. 그래서 첫 가격마다 가장 큰 계획의 합을 구하고, 첫 가격의 확률로 평균한다. 이 수를 같은 policy로 실제로 받는 합의 평균과 비교한다.</p>
+
+<figure id="fig-gap">
+<svg class="plot" viewBox="0 0 340 192" width="422" height="238" role="img" aria-labelledby="fig-gap-title">
+<title id="fig-gap-title">예측값 하나로 계획할 때 가장 큰 계획의 합의 평균은 0.71, 실제로 받는 합의 평균은 13.58이다. 앞날 전체를 넣은 계획에서는 24.74와 14.98이다.</title>
+<circle cx="26" cy="14" r="6" style="fill:var(--paper);stroke:var(--warm);stroke-width:2.2"/>
+<text x="38" y="18.5" class="label " text-anchor="start" style="font-size:12.5px">가장 큰 계획의 합</text>
+<circle cx="176" cy="14" r="6" style="fill:var(--accent);stroke:var(--accent);stroke-width:1.6"/>
+<text x="188" y="18.5" class="label " text-anchor="start" style="font-size:12.5px">실제로 받는 합의 평균</text>
+<line x1="26" y1="36" x2="26" y2="166" class="line grid" style="stroke-width:1"/>
+<text x="26" y="184" class="label muted" text-anchor="middle" style="font-size:12.5px">0</text>
+<line x1="82" y1="36" x2="82" y2="166" class="line grid" style="stroke-width:1"/>
+<text x="82" y="184" class="label muted" text-anchor="middle" style="font-size:12.5px">5</text>
+<line x1="138" y1="36" x2="138" y2="166" class="line grid" style="stroke-width:1"/>
+<text x="138" y="184" class="label muted" text-anchor="middle" style="font-size:12.5px">10</text>
+<line x1="194" y1="36" x2="194" y2="166" class="line grid" style="stroke-width:1"/>
+<text x="194" y="184" class="label muted" text-anchor="middle" style="font-size:12.5px">15</text>
+<line x1="250" y1="36" x2="250" y2="166" class="line grid" style="stroke-width:1"/>
+<text x="250" y="184" class="label muted" text-anchor="middle" style="font-size:12.5px">20</text>
+<line x1="306" y1="36" x2="306" y2="166" class="line grid" style="stroke-width:1"/>
+<text x="306" y="184" class="label muted" text-anchor="middle" style="font-size:12.5px">25</text>
+<text x="26" y="50" class="label " text-anchor="start" style="font-size:13px">예측값 하나로 계획</text>
+<line x1="33.952" y1="72" x2="178.096" y2="72" class="line muted" style="stroke-width:2"/>
+<circle cx="33.952" cy="72" r="6" style="fill:var(--paper);stroke:var(--warm);stroke-width:2.2"/>
+<circle cx="178.096" cy="72" r="6" style="fill:var(--accent);stroke:var(--accent);stroke-width:1.6"/>
+<text x="33.952" y="92" class="label warm" text-anchor="middle" style="font-size:13px">0.71</text>
+<text x="178.096" y="61" class="label accent" text-anchor="middle" style="font-size:13px">13.58</text>
+<text x="26" y="120" class="label " text-anchor="start" style="font-size:13px">앞날 전체를 넣어 계획</text>
+<line x1="303.088" y1="142" x2="193.776" y2="142" class="line muted" style="stroke-width:2"/>
+<circle cx="303.088" cy="142" r="6" style="fill:var(--paper);stroke:var(--warm);stroke-width:2.2"/>
+<circle cx="193.776" cy="142" r="6" style="fill:var(--accent);stroke:var(--accent);stroke-width:1.6"/>
+<text x="303.088" y="131" class="label warm" text-anchor="middle" style="font-size:13px">24.74</text>
+<text x="193.776" y="162" class="label accent" text-anchor="middle" style="font-size:13px">14.98</text>
+</svg>
+<figcaption><b>계획의 합은 한쪽에서는 너무 작고 다른 쪽에서는 너무 크다.</b> 빈 점은 첫 시각에 가장 큰 계획의 합을 첫 가격의 확률로 평균한 수다. 채운 점은 하루 동안 실행해 실제로 받는 합의 평균이다.</figcaption>
+</figure>
+
+<p>두 policy에서 이렇게 평균한 계획의 합은 24쯤 다르지만, 실제로 받는 합의 평균의 차이는 1.40이다. 앞날 전체를 넣은 계획의 합이 큰 까닭은 앞에서 보았다. 이 battery는 앞날이 끝없이 많지만, 앞날마다 비교한 뒤 평균하는 것은 같다. 예측값 하나의 계획에는 반대로, 가격이 비싸지면 그때 판다는 것이 들어 있지 않다. 예측값은 싼 가격과 비싼 가격을 섞은 평균이라 시각 사이의 차이가 작다. 그래서 사고파는 비용을 내고 나면 남는 것이 거의 없어 보인다.</p>
+
+<div class="box proof" id="proof-forecast">
+<details><summary>예측값 하나로 구한 계획의 합이 작은 까닭</summary>
+<p>다음 네 가지를 가정하자. 이 장의 battery 문제는 모두 만족한다.</p>
+<ul>
+<li>계획은 원래 문제와 끝나는 시각, 할 수 있는 결정, 받는 돈이 같다. 예측값에서 받는 합이 가장 큰 뒤의 결정들이 있다. 할 수 있는 결정이 시각마다 하나 이상이고 유한 개이면 언제나 있다.</li>
+<li>앞날과 그 확률은 우리가 하는 결정에 따라 달라지지 않는다.</li>
+<li>결정을 모두 정해 두면, 받는 합은 우연한 수(battery에서는 앞으로의 가격)의 일차식이다. 어떤 결정들을 할 수 있는지는 우연한 수에 따라 달라지지 않는다.</li>
+<li>예측값은 지금 state를 알 때의 <a href="277-conditional-expectation.html#def-conditional-expectation">conditional expectation</a>이다.</li>
+</ul>
+<p>그러면 어떤 첫 결정을 정해도, <b>예측값 하나로 구한 계획의 합은 받을 수 있는 가장 큰 평균 이하다.</b></p>
+<p>첫 결정을 정해 두고, 예측값에서 받는 합이 가장 큰 뒤의 결정들을 찾는다. 무엇이 나오든 이 결정들을 그대로 실행하는 것도 policy다. 받는 합이 우연한 수의 일차식이므로, 이 policy로 실제로 받는 합의 평균은 우연한 수의 자리에 예측값을 넣어 계산한 합, 즉 계획의 합과 같다. 받을 수 있는 가장 큰 평균은 이 policy의 평균보다 작을 수 없다.</p>
+<p><b>이 증명이 뜻하는 것.</b> 예측값 하나의 계획은 앞으로 무엇을 보든 결정을 바꾸지 않겠다는 계획이다. 실제로는 새로 안 것을 보고 바꿀 수 있으므로 그보다 더 받을 수 있다. 발전기에서는 필요한 양이 우연한 수이고 그 양에 따라 할 수 있는 결정이 달라지므로, 이 증명을 그대로 쓸 수 없다.</p>
+</details>
+</div>
+
+<p>Policy는 base model에서 실행해, 실제로 받는 합의 평균으로 비교한다.</p>
+
+<h2 id="shorter">계획을 줄여 발전기를 운영한다</h2>
+
+<p>이제 발전기 열 대로 돌아가자. 24시각을 모두 계획하면 변수가 많고, 이런 문제를 시각마다 새로 풀어야 한다. 계획하는 기간을 줄이면 어떨까? 지금과 뒤의 여섯 시각만 계획하고, 다음 시각에는 기간을 한 칸 옮긴다.</p>
+
+<figure id="fig-rolling">
+<svg class="plot" viewBox="0 0 340 164" width="422" height="204" role="img" aria-labelledby="fig-rolling-title">
+<title id="fig-rolling-title">계획하는 기간은 지금과 뒤의 여섯 시각이다. 첫 칸만 실행하고, 다음 시각에는 기간 전체를 오른쪽으로 한 칸 옮긴다.</title>
+<rect x="48" y="5" width="16" height="14" rx="0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1.4"/>
+<text x="71" y="17" class="label " text-anchor="start" style="font-size:12.5px">실행한다</text>
+<rect x="170" y="5" width="16" height="14" rx="0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<text x="193" y="17" class="label " text-anchor="start" style="font-size:12.5px">계획만 한다</text>
+<text x="80" y="46" class="label muted" text-anchor="middle" style="font-size:12.5px">0</text>
+<text x="108" y="46" class="label muted" text-anchor="middle" style="font-size:12.5px">1</text>
+<text x="136" y="46" class="label muted" text-anchor="middle" style="font-size:12.5px">2</text>
+<text x="164" y="46" class="label muted" text-anchor="middle" style="font-size:12.5px">3</text>
+<text x="192" y="46" class="label muted" text-anchor="middle" style="font-size:12.5px">4</text>
+<text x="220" y="46" class="label muted" text-anchor="middle" style="font-size:12.5px">5</text>
+<text x="248" y="46" class="label muted" text-anchor="middle" style="font-size:12.5px">6</text>
+<text x="276" y="46" class="label muted" text-anchor="middle" style="font-size:12.5px">7</text>
+<text x="304" y="46" class="label muted" text-anchor="middle" style="font-size:12.5px">8</text>
+<text x="58" y="46" class="label " text-anchor="end" style="font-size:12.5px">시각</text>
+<text x="58" y="73" class="label " text-anchor="end" style="font-size:12px">첫째 계획</text>
+<rect x="68" y="56" width="24" height="24" rx="3" style="fill:var(--accent);stroke:var(--accent);stroke-width:1.4"/>
+<rect x="96" y="56" width="24" height="24" rx="3" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<rect x="124" y="56" width="24" height="24" rx="3" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<rect x="152" y="56" width="24" height="24" rx="3" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<rect x="180" y="56" width="24" height="24" rx="3" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<rect x="208" y="56" width="24" height="24" rx="3" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<rect x="236" y="56" width="24" height="24" rx="3" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<text x="58" y="107" class="label " text-anchor="end" style="font-size:12px">둘째 계획</text>
+<rect x="96" y="90" width="24" height="24" rx="3" style="fill:var(--accent);stroke:var(--accent);stroke-width:1.4"/>
+<rect x="124" y="90" width="24" height="24" rx="3" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<rect x="152" y="90" width="24" height="24" rx="3" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<rect x="180" y="90" width="24" height="24" rx="3" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<rect x="208" y="90" width="24" height="24" rx="3" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<rect x="236" y="90" width="24" height="24" rx="3" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<rect x="264" y="90" width="24" height="24" rx="3" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<text x="58" y="141" class="label " text-anchor="end" style="font-size:12px">셋째 계획</text>
+<rect x="124" y="124" width="24" height="24" rx="3" style="fill:var(--accent);stroke:var(--accent);stroke-width:1.4"/>
+<rect x="152" y="124" width="24" height="24" rx="3" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<rect x="180" y="124" width="24" height="24" rx="3" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<rect x="208" y="124" width="24" height="24" rx="3" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<rect x="236" y="124" width="24" height="24" rx="3" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<rect x="264" y="124" width="24" height="24" rx="3" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+<rect x="292" y="124" width="24" height="24" rx="3" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+</svg>
+<figcaption><b>첫 칸만 실행하고 기간 전체를 한 칸씩 옮긴다.</b> 줄 하나가 계획 하나다.</figcaption>
+</figure>
+
+<p>이렇게 정한 길이의 기간을 계획해 첫 결정만 실행하고, 기간을 한 시각씩 옮기며 계획 문제를 다시 푸는 방법을 <b>rolling horizon</b>이라고 한다. 앞날이 20가지이면 변수는 ${11(1+6\cdot20)=1{,}331}$개로 준다.</p>
+
+<p>처음 장면에서 시작하는 하루를 300일 만들어, <a href="1006-policy-function-approximation.html#same-days">같은 300일에서</a> 두 policy를 실행했다. 한 시각에 드는 비용의 평균은 예측값 하나로 계획하면 4,271, 앞날 20가지로 계획하면 4,273이다. Battery에서와 달리 이 발전기에서는 앞날을 여러 가지 넣어도 비용이 줄지 않았다. 예측값은 결정할 때마다 앞날 400가지를 만들어 평균했다. 비용이 같은 계획이 여러 개일 때가 있어, 같은 종류의 발전기는 출력을 똑같이 나누게 했다.</p>
+
+<p>Powell의 교재에서는 lookahead model을 줄이는 방법을 여섯 가지로 나눈다. 모두 이미 본 것이다.</p>
+
+<div class="table-wrap" id="table-six">
+<table class="explain">
+<caption>Lookahead model을 줄이는 여섯 가지</caption>
+<thead><tr><th scope="col">줄이는 것</th><th scope="col">본 곳</th></tr></thead>
+<tbody>
+<tr><th scope="row">기간</th><td>발전기에서 뒤의 여섯 시각만 계획했다.</td></tr>
+<tr><th scope="row">앞날의 수</th><td>나올 수 있는 앞날 가운데 20가지만 뽑았다.</td></tr>
+<tr><th scope="row">값의 종류</th><td>처음에 발전기마다 출력을 내리기, 그대로 두기, 올리기의 셋만 세었다.</td></tr>
+<tr><th scope="row">결정하는 단계</th><td>뒤의 여러 시각을, 앞날을 모두 안 뒤의 한 단계로 묶었다.</td></tr>
+<tr><th scope="row">바뀌는 정보</th><td>예측값은 시각마다 바뀌지만, 계획 안에서는 지금 구한 예측값으로 고정했다.</td></tr>
+<tr><th scope="row">뒤의 결정을 정하는 방법</th><td>Battery에서 6.5와 9.5의 규칙을 따른다고 보았다.</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>무엇을 줄이든 첫 결정이 달라질 수 있으므로, 모형을 줄여 만든 policy도 base model에서 실행해 비교한다.</p>
+
+<h2 id="answer">답</h2>
+
+<div class="box key" id="key-answer">
+<p class="box-label">질문의 답</p>
+<p><b>결정이 벡터여도, 앞날을 여러 가지 넣은 계획 문제 하나를 풀어 지금 할 결정을 정할 수 있다. 그러나 그 결정이 가장 좋다는 보장은 없다.</b></p>
+<p>용량이 3인 battery에서는 앞날 100가지로 하루에 평균 14.8을 받아, 가장 좋은 policy의 15.66에 가까웠다. 발전기에서는 앞날 20가지로 계획해도 예측값 하나보다 비용이 줄지 않았다.</p>
+<ul>
+<li><b>정하는 방법.</b> 지금의 결정은 하나로 두고, 뒤의 결정은 앞날마다 따로 둔다. 앞날을 정해 두었을 때 비용과 조건이 모두 일차이고 변수가 실수이면 linear programming 문제다. 첫 결정만 실행하고, 다음 시각에 계획 문제를 다시 푼다.</li>
+<li><b>보장이 없는 까닭.</b> 뒤의 결정을 그 앞날을 모두 안다고 보고 정한다. 그래서 결정이 여러 번 이어지면 첫 결정이 틀릴 수도 있다. 앞날을 몇 가지만 뽑아서 틀릴 수도 있다.</li>
+<li><b>확인하는 방법.</b> 계획의 합이 아니라, 원래 문제에서 실행해 실제로 받는 합의 평균으로 다른 policy와 비교한다.</li>
+</ul>
+</div>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="uses-box">
+<p class="box-label">십 년을 운영하고 한 해를 계획한다</p>
+<ul>
+<li><b>저수지.</b> 물을 십 년 동안 어떻게 내보낼지 정한다고 하자. 앞으로 들어올 물은 모른다. 십 년을 모두 계획하는 대신, 네 계절이 다 들어가도록 한 해 앞까지만 계획한다. 첫 결정만 실행하고 기간을 옮겨 계획 문제를 다시 푼다. 이 policy가 쓸 만한지는 십 년 전체를 모의실험해 확인한다.</li>
+</ul>
+</div>
+
+<p>여러 앞날의 결과를 평균하지 않고 가장 나쁜 경우에 대비하는 <a href="746-robust-optimization.html">robust optimization</a>, 조건을 어길 확률을 제한하는 <a href="748-chance-constraints.html">chance constraint</a>, 큰 문제를 나누어 푸는 <a href="747-benders-decomposition.html">Benders decomposition</a>, 기계를 움직이는 <a href="1300-model-predictive-control.html">model predictive control</a>은 따로 다룰 예정이다.</p>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>이 장의 policy는 앞 시각에 계산한 것을 버리고, 결정할 때마다 앞날을 내다보는 search를 처음부터 다시 한다. <b>한 번 search해 알아낸 것을 다음 search에 쓸 수는 없을까?</b> <a href="1043-alphazero.html">AlphaZero</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+<p class="box-label">이 장에서 기억할 것</p>
+<ul>
+<li><a href="#formula-plan">앞날을 여러 가지 넣은 계획</a>에서 지금의 결정은 하나이고, 뒤의 결정은 앞날마다 따로 있다. <a href="#def-direct-lookahead">Direct lookahead policy</a>는 그 첫 결정만 실행하고, 다음 시각에 계획 문제를 다시 푼다.</li>
+<li><a href="#thm-plan">정리의 조건</a>을 만족하면, 계획의 합은 받을 수 있는 가장 큰 평균보다 작지 않다. 뒤의 결정을 앞날을 안다고 보고 정하기 때문이다.</li>
+<li>이 때문에 <a href="#table-hand">첫 결정이 틀릴 수 있다</a>. 계획의 합이 받을 수 있는 가장 큰 평균보다 커도 첫 결정이 맞을 때가 있다.</li>
+<li><a href="#def-nonanticipativity">Nonanticipativity</a>는 어떤 시각까지 알려진 것이 같은 두 앞날에서는 그 시각의 결정도 같아야 한다는 조건이다.</li>
+<li>Policy는 계획의 합이 아니라 <a href="#def-models">base model</a>에서 실제로 받는 합의 평균으로 비교한다.</li>
+</ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-plan">
+<p class="box-label">질문 1</p>
+<p>용량이 1인 battery에 전기 1이 들어 있다. 시각마다 1을 사거나 팔거나 그대로 둘 수 있고, 사거나 팔 때마다 비용 1을 낸다. 가격은 지금 10, 점심 9이고, 저녁은 확률 $\frac34$으로 4, 확률 $\frac14$로 20이다. 저녁의 가격은 저녁에야 안다. 저녁에는 사지 않고 남은 전기를 판다. 두 앞날을 모두 넣어, 첫 결정마다 계획의 합과 받을 수 있는 가장 큰 평균을 구해 보자. 계획으로 정하는 첫 결정은 맞는가?</p>
+<details><summary>답 보기</summary>
+<p><b>지금 팔 때.</b> 9를 받는다. 점심에 다시 사면 10을 내고, 저녁에 3이나 19를 받는다.</p>
+<ul>
+<li>저녁을 모르면 저녁에 받는 평균이 ${\frac34\cdot3+\frac14\cdot19=7}$이라 사지 않는다. 받을 수 있는 가장 큰 평균은 9다.</li>
+<li>계획에서는 저녁이 20인 앞날에서만 사서 9를 더 받는다. 계획의 합은 ${9+\frac14\cdot9=11.25}$다.</li>
+</ul>
+<p><b>그대로 둘 때.</b> 점심에 팔면 8을 받고, 기다리면 평균 7을 받는다.</p>
+<ul>
+<li>저녁을 모르면 점심에 판다. 받을 수 있는 가장 큰 평균은 8이다.</li>
+<li>계획의 합은 ${\frac34\cdot8+\frac14\cdot19=10.75}$다.</li>
+</ul>
+<p>두 수 모두 ‘지금 판다’에서 더 크므로 첫 결정은 맞다. 두 첫 결정 모두 계획의 합이 받을 수 있는 가장 큰 평균보다 크지만, 순서는 그대로다. 지금 판 뒤에 다시 살 수 있다는 것을 빠뜨리면 9와 10.75가 되어 ‘그대로 둔다’로 잘못 정한다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-tie">
+<p class="box-label">질문 2</p>
+<p>지금의 가격은 네 앞날 모두 같고, 점심과 저녁의 가격이 다음과 같은 앞날 네 가지를 만들었다. 가격은 그 시각이 되어야 안다.</p>
+<ul>
+<li>앞날 1: 점심 10, 저녁 5</li>
+<li>앞날 2: 점심 10, 저녁 15</li>
+<li>앞날 3: 점심 14, 저녁 5</li>
+<li>앞날 4: 점심 14, 저녁 15</li>
+</ul>
+<p>점심에도 nonanticipativity를 넣으면 어느 앞날끼리 점심의 결정이 같아야 하는가? 첫 결정에만 넣으면 점심의 결정은 몇 개를 따로 정하는가?</p>
+<details><summary>답 보기</summary>
+<p>1과 2가 같아야 하고, 3과 4가 같아야 한다. 점심까지 알려진 것이 같기 때문이다. 저녁의 가격이 같은 1과 3은 점심의 가격이 다르므로 점심의 결정이 달라도 된다.</p>
+<p>첫 결정에만 넣으면 점심의 결정은 앞날마다 하나씩, 모두 넷을 따로 정한다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-claim">
+<p class="box-label">질문 3 · 틀린 문장 고치기</p>
+<p>다음은 용량이 3인 battery의 이야기다. 틀린 문장을 찾아 까닭을 설명하고 바르게 고쳐 보자.</p>
+<p>“첫 시각에 가장 큰 계획의 합을 첫 가격의 확률로 평균하면, 앞날 전체를 넣은 계획에서는 24.74이고 예측값 하나의 계획에서는 0.71이다. 그러므로 앞날 전체를 넣어 계획하면 하루에 평균 24쯤 더 받는다.”</p>
+<details><summary>답 보기</summary>
+<p>둘째 문장이 틀렸다. 24.74와 0.71은 lookahead model에서 계산한 계획의 합이다. 하루에 평균 얼마를 받는지는 base model에서 실행해 구한다.</p>
+<p>고친 문장: “그러나 base model에서 실행하면 실제로 받는 합의 평균은 14.98과 13.58이다. 앞날 전체를 넣어 계획하면 하루에 평균 1.40 더 받는다.”</p>
+</details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var byId = function (id) { return document.getElementById(id); };
+  var one = function (v) { return (Math.abs(v) + 1e-9).toFixed(1); };
+  /* 자료의 점을 차례로 그대로 잇는다. fig.curve는 구간을 160개로 다시 나누므로 쓰지 않는다 */
+  function join(fig, points, cls, dash) {
+    var path = fig.curve(function () { return 0; }, { cls: cls });
+    path.setAttribute('d', points.map(function (p, i) { return (i ? 'L' : 'M') + fig.sx(p[0]).toFixed(1) + ' ' + fig.sy(p[1]).toFixed(1); }).join(''));
+    if (dash) path.style.strokeDasharray = dash;
+    return path;
+  }
+
+  /* 세 시각의 battery. 저녁 가격은 10−d 또는 10+d이고 비용은 c다 */
+  function sums(d, c) {
+    var half = [10 - d, 10 + d], sell = 11 - c, hold = 0;
+    half.forEach(function (p) {
+      sell += Math.max(0, -10 - c + p - c) / 2;
+      hold += Math.max(10 - c, p - c) / 2;
+    });
+    return { sellPlan: sell, holdPlan: hold, sellReal: 11 - c + Math.max(0, -10 - c + 10 - c), holdReal: 10 - c };
+  }
+  var width = byId('try-width'), cost = byId('try-cost');
+  var tryPlot = Plot.create(byId('try-plot'), {
+    x: [0, 7.3], y: [6, 15], aspect: 0.66, maxWidth: 480, pad: { l: 36, r: 14, t: 26, b: 44 },
+    xTicks: [0, 1, 2, 3, 4, 5, 6, 7].map(function (v) { return v + 0.3; }), xFormat: function (v) { return String(Math.round(v - 0.3)); }, yTicks: [6, 8, 10, 12, 14],
+    label: '저녁의 가격이 10에서 벗어나는 크기마다 두 첫 결정의 계획의 합과 받을 수 있는 가장 큰 평균. 지금 정한 크기의 수는 그림 아래에 적혀 있다.'
+  }, function (fig) {
+    var c = Number(cost.value) / 2, d = Number(width.value), a = { sellPlan: [], holdPlan: [], sellReal: [], holdReal: [] };
+    for (var i = 0; i <= 14; i++) {
+      var s = sums(i / 2, c);
+      Object.keys(a).forEach(function (k) { a[k].push([i / 2 + 0.3, s[k]]); });
+    }
+    var at = d + 0.3; /* 첫 눈금을 세로축에서 떼어, 네모가 축의 글자를 가리지 않게 한다 */
+    join(fig, [[at, 6], [at, 15]], 'muted').style.strokeWidth = 1.6;
+    join(fig, a.sellReal, 'accent', '3 6');
+    join(fig, a.holdReal, 'warm', '3 6');
+    join(fig, a.holdPlan, 'warm').style.strokeWidth = 2.8;
+    join(fig, a.sellPlan, 'accent').style.strokeWidth = 2.8;
+    var now = sums(d, c), w = 0.13, h = 0.13 * (fig.sx(1) - fig.sx(0)) / (fig.sy(0) - fig.sy(1));
+    var box = fig.rect([at - w, now.holdPlan - h], [at + w, now.holdPlan + h], { cls: 'fill-warm' });
+    box.style.fillOpacity = 1; box.removeAttribute('clip-path');
+    fig.point([at, now.sellPlan], { cls: 'accent', r: 4.5 });
+    fig.text([0, 15], '합', { dx: -24, dy: -11, cls: 'muted' });
+    fig.text([7.3, 6], '10에서 벗어나는 크기', { dy: 38, anchor: 'end', cls: 'muted' });
+  });
+  function show() {
+    var d = Number(width.value), c = Number(cost.value) / 2, s = sums(d, c), gap = s.holdPlan - s.sellPlan;
+    byId('try-evening').textContent = d ? (10 - d) + ' 또는 ' + (10 + d) : '10';
+    byId('try-cost-value').textContent = one(c);
+    byId('try-sell-plan').textContent = one(s.sellPlan);
+    byId('try-hold-plan').textContent = one(s.holdPlan);
+    byId('try-sell-real').textContent = one(s.sellReal);
+    byId('try-hold-real').textContent = one(s.holdReal);
+    byId('try-note').textContent = Math.abs(gap) < 1e-9
+      ? '두 계획의 합이 같아, 계획만으로는 첫 결정이 하나로 정해지지 않는다.'
+      : gap < 0 ? '계획으로 정하는 첫 결정은 ‘지금 판다’다. 평균이 더 큰 첫 결정과 같다.'
+        : '계획으로 정하는 첫 결정은 ‘그대로 둔다’다. 평균은 ‘지금 판다’가 더 크다.';
+    width.setAttribute('aria-valuetext', d ? '저녁 가격 ' + (10 - d) + ' 또는 ' + (10 + d) : '저녁 가격 10');
+    cost.setAttribute('aria-valuetext', '비용 ' + one(c));
+    tryPlot.redraw();
+  }
+  width.addEventListener('input', show);
+  cost.addEventListener('input', show);
+  show();
+
+  /* 결정할 때마다 앞날 K가지를 뽑는 policy로 실제로 받는 합의 평균 */
+  var RUN = [[1, 7.94], [2, 9.95], [5, 12.28], [10, 13.42], [20, 14.13], [50, 14.62], [100, 14.80]];
+  var lg = function (k) { return Math.log(k) / Math.LN10 + 0.15; };
+  Plot.create(byId('samples-plot'), {
+    x: [0, 2.28], y: [5.5, 17], aspect: 0.8, maxWidth: 480, pad: { l: 34, r: 12, t: 26, b: 44 },
+    xTicks: RUN.map(function (p) { return lg(p[0]); }), xFormat: function (v) { return String(Math.round(Math.pow(10, v - 0.15))); },
+    yTicks: [8, 10, 12, 14, 16],
+    label: '앞날 1, 2, 5, 10, 20, 50, 100가지로 계획할 때 실제로 받는 합의 평균은 7.9, 10.0, 12.3, 13.4, 14.1, 14.6, 14.8이다. 가로선은 예측값 하나 13.58, 앞날 전체 14.98, 가장 좋은 policy 15.66이다.'
+  }, function (fig) {
+    [[15.66, '가장 좋은 policy 15.66', 'curve', null, -6], [14.98, '앞날 전체 14.98', 'accent', '8 5', 16], [13.58, '예측값 하나 13.58', 'warm', '2 5', 16]].forEach(function (r) {
+      join(fig, [[0, r[0]], [2.28, r[0]]], r[2], r[3]);
+      fig.text([0, r[0]], r[1], { dx: 8, dy: r[4], cls: r[2] === 'curve' ? '' : r[2] });
+    });
+    RUN.forEach(function (p) {
+      fig.point([lg(p[0]), p[1]], { cls: 'curve', r: 5 });
+      fig.text([lg(p[0]), 5.5], one(p[1]), { dy: -8, anchor: 'middle' });
+    });
+    fig.text([0, 17], '평균', { dx: -26, dy: -11, cls: 'muted' });
+    fig.text([2.28, 5.5], '앞날의 수', { dy: 38, anchor: 'end', cls: 'muted' });
+  });
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
