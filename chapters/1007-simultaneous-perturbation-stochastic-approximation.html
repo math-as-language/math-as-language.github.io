@@ -5,14 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>simultaneous perturbation stochastic approximation: 모든 수를 한꺼번에 흔들어 고칠 방향 어림하기 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="reinforcement-learning">
 <meta name="book:order" content="5322">
 <meta name="book:summary" content="정할 수가 스물이 넘어 모든 조합을 시험할 수 없으면, 지금의 수를 어떻게 고쳐 가야 할까?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
+<script src="../assets/js/plot.js" defer></script>
+<style>
+/* 좁은 화면에서 표가 넘치지 않게 하고, 막대를 움직여도 그림 아래의 줄이 밀리지 않게 한다 */
+#table-four th, #table-four td { padding-inline: 5px; }
+#table-four thead th, #table-fresh th, #table-fresh td { white-space: normal; }
+#table-fresh th, #table-fresh td { padding-inline: 8px; }
+#climb-readout > div { white-space: nowrap; }
+#climb-k-value { display: inline-block; min-width: 1.9em; }
+@media (max-width: 480px) { #table-four { font-size: .86em; } }
+</style>
 <meta name="description" content="정할 수가 스물이 넘어 모든 조합을 시험할 수 없으면, 지금의 수를 어떻게 고쳐 가야 할까?">
-<meta name="robots" content="noindex">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/1007-simultaneous-perturbation-stochastic-approximation.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
 <meta property="og:title" content="simultaneous perturbation stochastic approximation: 모든 수를 한꺼번에 흔들어 고칠 방향 어림하기">
@@ -36,9 +46,742 @@
   <p class="lead">정할 수가 스물이 넘어 모든 조합을 시험할 수 없으면, 지금의 수를 어떻게 고쳐 가야 할까?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">시각마다 기준을 따로 둔다</h2>
+
+<p><a href="1006-policy-function-approximation.html">policy function approximation</a> 장에서는 하루 내내 같은 두 기준을 썼다. 가격이 7 이하이면 전기를 사고 10 이상이면 팔았다. 저녁에는 이 기준이 맞지 않는다. 그래서 시각마다 기준을 따로 두려고 한다.</p>
+
+<figure id="fig-opening">
+  <svg class="plot" viewBox="0 0 340 218" width="422" height="270" role="img" aria-labelledby="fig-opening-title">
+  <title id="fig-opening-title">앞 장에서는 하루 내내 사는 기준 7과 파는 기준 10을 썼다. 이 장에서는 사는 기준을 시각 0부터 10까지 11개, 파는 기준을 시각 1부터 10까지 10개 둔다.</title>
+  <text x="4.0" y="16.0" class="label " text-anchor="start" style="font-size:12.5px">앞 장 · 하루 내내 수 2개</text>
+  <rect x="24.0" y="26.0" width="284.0" height="24.0" class="area fill-accent"/>
+  <text x="167.0" y="43.0" class="label " text-anchor="middle" style="font-size:12.5px">사는 기준 7</text>
+  <rect x="50.0" y="56.0" width="258.0" height="24.0" class="area fill-warm"/>
+  <text x="180.0" y="73.0" class="label " text-anchor="middle" style="font-size:12.5px">파는 기준 10</text>
+  <text x="4.0" y="112.0" class="label " text-anchor="start" style="font-size:12.5px">이 장 · 시각마다 수 21개</text>
+  <rect x="24.0" y="122.0" width="24.0" height="24.0" class="area fill-accent"/>
+  <text x="36.0" y="139.0" class="label " text-anchor="middle" style="font-size:12.5px">?</text>
+  <rect x="50.0" y="122.0" width="24.0" height="24.0" class="area fill-accent"/>
+  <text x="62.0" y="139.0" class="label " text-anchor="middle" style="font-size:12.5px">?</text>
+  <rect x="50.0" y="152.0" width="24.0" height="24.0" class="area fill-warm"/>
+  <text x="62.0" y="169.0" class="label " text-anchor="middle" style="font-size:12.5px">?</text>
+  <rect x="76.0" y="122.0" width="24.0" height="24.0" class="area fill-accent"/>
+  <text x="88.0" y="139.0" class="label " text-anchor="middle" style="font-size:12.5px">?</text>
+  <rect x="76.0" y="152.0" width="24.0" height="24.0" class="area fill-warm"/>
+  <text x="88.0" y="169.0" class="label " text-anchor="middle" style="font-size:12.5px">?</text>
+  <rect x="102.0" y="122.0" width="24.0" height="24.0" class="area fill-accent"/>
+  <text x="114.0" y="139.0" class="label " text-anchor="middle" style="font-size:12.5px">?</text>
+  <rect x="102.0" y="152.0" width="24.0" height="24.0" class="area fill-warm"/>
+  <text x="114.0" y="169.0" class="label " text-anchor="middle" style="font-size:12.5px">?</text>
+  <rect x="128.0" y="122.0" width="24.0" height="24.0" class="area fill-accent"/>
+  <text x="140.0" y="139.0" class="label " text-anchor="middle" style="font-size:12.5px">?</text>
+  <rect x="128.0" y="152.0" width="24.0" height="24.0" class="area fill-warm"/>
+  <text x="140.0" y="169.0" class="label " text-anchor="middle" style="font-size:12.5px">?</text>
+  <rect x="154.0" y="122.0" width="24.0" height="24.0" class="area fill-accent"/>
+  <text x="166.0" y="139.0" class="label " text-anchor="middle" style="font-size:12.5px">?</text>
+  <rect x="154.0" y="152.0" width="24.0" height="24.0" class="area fill-warm"/>
+  <text x="166.0" y="169.0" class="label " text-anchor="middle" style="font-size:12.5px">?</text>
+  <rect x="180.0" y="122.0" width="24.0" height="24.0" class="area fill-accent"/>
+  <text x="192.0" y="139.0" class="label " text-anchor="middle" style="font-size:12.5px">?</text>
+  <rect x="180.0" y="152.0" width="24.0" height="24.0" class="area fill-warm"/>
+  <text x="192.0" y="169.0" class="label " text-anchor="middle" style="font-size:12.5px">?</text>
+  <rect x="206.0" y="122.0" width="24.0" height="24.0" class="area fill-accent"/>
+  <text x="218.0" y="139.0" class="label " text-anchor="middle" style="font-size:12.5px">?</text>
+  <rect x="206.0" y="152.0" width="24.0" height="24.0" class="area fill-warm"/>
+  <text x="218.0" y="169.0" class="label " text-anchor="middle" style="font-size:12.5px">?</text>
+  <rect x="232.0" y="122.0" width="24.0" height="24.0" class="area fill-accent"/>
+  <text x="244.0" y="139.0" class="label " text-anchor="middle" style="font-size:12.5px">?</text>
+  <rect x="232.0" y="152.0" width="24.0" height="24.0" class="area fill-warm"/>
+  <text x="244.0" y="169.0" class="label " text-anchor="middle" style="font-size:12.5px">?</text>
+  <rect x="258.0" y="122.0" width="24.0" height="24.0" class="area fill-accent"/>
+  <text x="270.0" y="139.0" class="label " text-anchor="middle" style="font-size:12.5px">?</text>
+  <rect x="258.0" y="152.0" width="24.0" height="24.0" class="area fill-warm"/>
+  <text x="270.0" y="169.0" class="label " text-anchor="middle" style="font-size:12.5px">?</text>
+  <rect x="284.0" y="122.0" width="24.0" height="24.0" class="area fill-accent"/>
+  <text x="296.0" y="139.0" class="label " text-anchor="middle" style="font-size:12.5px">?</text>
+  <rect x="284.0" y="152.0" width="24.0" height="24.0" class="area fill-warm"/>
+  <text x="296.0" y="169.0" class="label " text-anchor="middle" style="font-size:12.5px">?</text>
+  <text x="36.0" y="194.0" class="label muted" text-anchor="middle" style="font-size:12.5px">0</text>
+  <text x="62.0" y="194.0" class="label muted" text-anchor="middle" style="font-size:12.5px">1</text>
+  <text x="88.0" y="194.0" class="label muted" text-anchor="middle" style="font-size:12.5px">2</text>
+  <text x="114.0" y="194.0" class="label muted" text-anchor="middle" style="font-size:12.5px">3</text>
+  <text x="140.0" y="194.0" class="label muted" text-anchor="middle" style="font-size:12.5px">4</text>
+  <text x="166.0" y="194.0" class="label muted" text-anchor="middle" style="font-size:12.5px">5</text>
+  <text x="192.0" y="194.0" class="label muted" text-anchor="middle" style="font-size:12.5px">6</text>
+  <text x="218.0" y="194.0" class="label muted" text-anchor="middle" style="font-size:12.5px">7</text>
+  <text x="244.0" y="194.0" class="label muted" text-anchor="middle" style="font-size:12.5px">8</text>
+  <text x="270.0" y="194.0" class="label muted" text-anchor="middle" style="font-size:12.5px">9</text>
+  <text x="296.0" y="194.0" class="label muted" text-anchor="middle" style="font-size:12.5px">10</text>
+  <text x="322.0" y="194.0" class="label muted" text-anchor="middle" style="font-size:12.5px">11</text>
+  <text x="334.0" y="212.0" class="label muted" text-anchor="end" style="font-size:12.5px">시각 t</text>
+  </svg>
+  <figcaption><b>이제 정할 수는 21개다.</b> 초록 칸이 사는 기준, 주황 칸이 파는 기준이다. 시각 11에는 기준과 관계없이 남은 것을 팔므로 칸이 없다.</figcaption>
+</figure>
+
+<p>battery와 규칙은 앞 장과 같다. 전기를 3까지 담고, 한 시각에는 1까지만 사거나 판다. 빈 battery로 시작해 시각 ${t=0}$부터 $11$까지 열두 번 살지, 팔지, 그대로 둘지 정한다. 가득 차지 않았고 가격이 사는 기준 이하이면 1을 산다. 비어 있지 않고 가격이 파는 기준 이상이면 1을 판다. 그 밖에는 그대로 둔다. 1을 사거나 팔 때마다 비용 2를 낸다. 마지막 시각에는 남은 것이 있으면 1을 팔고, 그러고도 남은 전기는 버린다. 돈과 전기의 단위는 앞 장처럼 생략한다.</p>
+
+<p>가격은 앞 장처럼 싼 시각과 비싼 시각을 오가며 나온다. ${t=10}$에 battery가 비어 있고 싼 시각이라고 하자. 사는 기준 7을 그대로 쓰면 어떻게 될까? 지금 산 전기는 ${t=11}$에 팔 수밖에 없다. <a href="1006-policy-function-approximation.html#open">앞 장에서 구한 대로</a> 그때의 가격은 평균 9.01이다.</p>
+
+<figure id="fig-evening">
+  <svg class="plot" viewBox="0 0 340 130" width="422" height="161" role="img" aria-labelledby="fig-evening-title">
+  <title id="fig-evening-title">시각 10에 가격 7로 사면 비용 2를 더해 9를 낸다. 시각 11에 평균 9.01에 팔면 비용 2를 빼고 7.01을 받는다.</title>
+  <text x="4.0" y="16.0" class="label accent" text-anchor="start" style="font-size:12.5px">시각 10에 7에 산다</text>
+  <rect x="4.0" y="24.0" width="175.0" height="28.0" class="area fill-accent"/>
+  <text x="91.5" y="43.0" class="label " text-anchor="middle" style="font-size:12.5px">가격 7</text>
+  <rect x="179.0" y="24.0" width="50.0" height="28.0" class="line muted" style="fill:none"/>
+  <text x="204.0" y="43.0" class="label " text-anchor="middle" style="font-size:12.5px">비용 2</text>
+  <text x="237.0" y="43.0" class="label " text-anchor="start" style="font-size:12.5px">9를 낸다</text>
+  <text x="4.0" y="86.0" class="label warm" text-anchor="start" style="font-size:12.5px">시각 11에 평균 9.01에 판다</text>
+  <rect x="4.0" y="94.0" width="175.3" height="28.0" class="area fill-warm"/>
+  <text x="91.5" y="113.0" class="label " text-anchor="middle" style="font-size:12.5px">9.01 − 2 = 7.01</text>
+  <rect x="179.3" y="94.0" width="50.0" height="28.0" class="line muted" style="fill:none"/>
+  <text x="204.3" y="113.0" class="label " text-anchor="middle" style="font-size:12.5px">비용 2</text>
+  <text x="237.0" y="113.0" class="label " text-anchor="start" style="font-size:12.5px">7.01을 받는다</text>
+  </svg>
+  <figcaption><b>저녁에 7에 사면 평균 1.99를 잃는다.</b> 시각 10이 싼 시각이고 battery가 비어 있을 때다.</figcaption>
+</figure>
+
+<p>팔 때 비용 2를 빼고 받는 돈은 평균 7.01이고, 가격 $p$에 사면 비용까지 ${p+2}$를 낸다. 그러므로 가격이 약 5.01보다 낮을 때만 사는 것이 이득이다. 저녁에는 사는 기준을 7보다 낮추어야 한다.</p>
+
+<p>얼마로 바꾸어야 하는지는 시각마다 다르다. ${t=0}$에는 비어 있어 팔 것이 없고, ${t=11}$에는 기준과 관계없이 판다. 그래서 사는 기준은 ${t=0}$부터 $10$까지 11개, 파는 기준은 ${t=1}$부터 $10$까지 10개다. 정할 수는 모두 21개다.</p>
+
+<p>앞 장에서는 후보 25가지를 모두 실행해 비교했다. 이번에는 수마다 다섯 값만 시험해도 후보가 ${5^{21}\approx4.8\times10^{14}}$가지다. 모두 실행할 수 없다.</p>
+
+<p class="question">정할 수가 스물이 넘어 모든 조합을 시험할 수 없으면, 지금의 수를 어떻게 고쳐 가야 할까?</p>
+
+<h2 id="slope">수 하나를 조금 바꾸어 본다</h2>
+
+<p>모든 조합을 시험하는 대신 지금의 수 가까이만 시험하자. 수 하나를 조금 올렸을 때와 조금 내렸을 때를 비교하면, 그 수를 어느 쪽으로 고칠지 짐작할 수 있다.</p>
+
+<p>먼저 무엇을 비교하는지 정하자. 하루에 받은 합은 날에 따라 크게 달라진다. 그래서 이 장에서는 <b>같은 규칙으로 100일을 보내고 날마다 받은 합을 평균하는 일을 ‘실행 한 번’으로 센다.</b> 규칙을 정하는 수들을 $\theta$로 적으면, 이렇게 얻은 평균이 <a href="1006-policy-function-approximation.html#average">$\hat F(\theta)$</a>다. $\hat F(\theta)$는 정확한 평균 $F(\theta)$를 어림한 값이다. 두 번 실행해 비교할 때는 <a href="1006-policy-function-approximation.html#same-days">같은 100일</a>을 쓴다.</p>
+
+<p>계산을 눈으로 확인하려고 잠시 수가 둘인 규칙으로 돌아가자. 하루 내내 8 이하에서 사고 12 이상에서 파는 규칙, ${\theta=(8,12)}$다. 이 battery는 작아서 정확한 평균도 계산할 수 있다. 방법을 이해하는 동안에는 표본 오차가 없는 정확한 평균을 쓴다.</p>
+
+<p>파는 기준은 12로 두고 사는 기준만 1씩 바꾸면 ${F(9,12)=4.689}$, ${F(7,12)=6.077}$이다. 사는 기준이 7에서 9로 2만큼 커질 때 평균은 1.388 줄었다. 사는 기준이 1 커질 때 평균이 바뀐 양은 다음과 같다.</p>
+
+$$\frac{4.689-6.077}{2}\approx-0.69$$
+
+<figure id="fig-slope">
+  <svg class="plot" viewBox="0 0 340 228" width="422" height="282" role="img" aria-labelledby="fig-slope-title">
+  <title id="fig-slope-title">파는 기준을 12로 두고 사는 기준을 4에서 12까지 바꾼 정확한 평균. 6 근처에서 가장 크고, 7에서 6.077, 8에서 5.504, 9에서 4.689다.</title>
+  <line x1="34.0" y1="190.0" x2="326.0" y2="190.0" class="grid"/>
+  <line x1="34.0" y1="154.0" x2="326.0" y2="154.0" class="grid"/>
+  <line x1="34.0" y1="118.0" x2="326.0" y2="118.0" class="grid"/>
+  <line x1="34.0" y1="82.0" x2="326.0" y2="82.0" class="grid"/>
+  <line x1="34.0" y1="46.0" x2="326.0" y2="46.0" class="grid"/>
+  <text x="28.0" y="194.0" class="label muted" text-anchor="end" style="font-size:12.5px">2</text>
+  <text x="28.0" y="158.0" class="label muted" text-anchor="end" style="font-size:12.5px">3</text>
+  <text x="28.0" y="122.0" class="label muted" text-anchor="end" style="font-size:12.5px">4</text>
+  <text x="28.0" y="86.0" class="label muted" text-anchor="end" style="font-size:12.5px">5</text>
+  <text x="28.0" y="50.0" class="label muted" text-anchor="end" style="font-size:12.5px">6</text>
+  <text x="34.0" y="206.0" class="label muted" text-anchor="middle" style="font-size:12.5px">4</text>
+  <text x="107.0" y="206.0" class="label muted" text-anchor="middle" style="font-size:12.5px">6</text>
+  <text x="143.5" y="206.0" class="label muted" text-anchor="middle" style="font-size:12.5px">7</text>
+  <text x="180.0" y="206.0" class="label muted" text-anchor="middle" style="font-size:12.5px">8</text>
+  <text x="216.5" y="206.0" class="label muted" text-anchor="middle" style="font-size:12.5px">9</text>
+  <text x="253.0" y="206.0" class="label muted" text-anchor="middle" style="font-size:12.5px">10</text>
+  <text x="326.0" y="206.0" class="label muted" text-anchor="middle" style="font-size:12.5px">12</text>
+  <text x="326.0" y="223.0" class="label muted" text-anchor="end" style="font-size:12.5px">사는 기준 (파는 기준은 12)</text>
+  <text x="4.0" y="14.0" class="label muted" text-anchor="start" style="font-size:12.5px">정확한 평균</text>
+  <polyline points="34.0,180.1 37.6,166.8 41.3,154.6 44.9,143.3 48.6,132.8 52.2,123.2 55.9,110.2 59.6,98.7 63.2,88.6 66.9,79.7 70.5,72.0 74.1,65.3 77.8,59.6 81.4,54.7 85.1,50.6 88.8,47.2 92.4,44.0 96.1,41.4 99.7,39.5 103.4,38.1 107.0,37.1 110.6,36.5 114.3,36.2 117.9,36.3 121.6,36.6 125.2,37.1 128.9,38.0 132.6,39.1 136.2,40.3 139.9,41.7 143.5,43.2 147.1,44.9 150.8,46.7 154.4,48.7 158.1,50.9 161.8,53.1 165.4,55.0 169.1,57.0 172.7,59.1 176.4,61.4 180.0,63.8 183.6,66.4 187.3,69.2 191.0,72.1 194.6,75.1 198.2,78.2 201.9,81.0 205.5,83.8 209.2,86.8 212.9,90.0 216.5,93.2 220.1,96.6 223.8,100.0 227.5,103.6 231.1,107.3 234.8,111.1 238.4,114.2 242.0,117.5 245.7,120.8 249.4,124.2 253.0,127.7 256.6,131.3 260.3,134.9 264.0,138.7 267.6,142.5 271.2,146.5 274.9,149.5 278.5,152.5 282.2,155.7 285.9,158.9 289.5,162.2 293.1,165.5 296.8,168.9 300.5,172.4 304.1,176.0 307.8,179.5 311.4,182.0 315.0,184.5 318.7,187.0 322.4,189.6 326.0,192.3" class="line curve"/>
+  <polyline points="143.5,43.2 216.5,93.2" class="line accent"/>
+  <circle cx="143.5" cy="43.2" r="4.5" class="dot accent"/>
+  <circle cx="216.5" cy="93.2" r="4.5" class="dot accent"/>
+  <circle cx="180.0" cy="63.8" r="4.5" class="dot hollow"/>
+  <text x="151.5" y="37.2" class="label accent" text-anchor="start" style="font-size:12.5px">6.077</text>
+  <text x="224.5" y="89.2" class="label accent" text-anchor="start" style="font-size:12.5px">4.689</text>
+  <text x="187.0" y="58.8" class="label " text-anchor="start" style="font-size:12.5px">지금 5.504</text>
+  </svg>
+  <figcaption><b>양쪽 두 점을 이은 직선의 기울기로 지금의 기울기를 어림한다.</b> 곡선은 정확한 평균이고, 빈 점이 지금의 사는 기준 8이다.</figcaption>
+</figure>
+
+<p>기울기가 음수이므로 사는 기준을 낮추면 평균이 커질 것이다. 바꾸는 폭을 양수 $\delta$로 적고 ‘델타’라고 읽는다. 위에서는 ${\delta=1}$이다. 수 하나를 $\delta$만큼 올려 실행한 결과에서 내려 실행한 결과를 빼고 $2\delta$로 나누면 기울기를 어림할 수 있다. 이 값을 <b>finite difference</b>라고 한다.</p>
+
+<p>폭이 크면 그 사이에서 그래프가 휜 만큼 어림이 실제 기울기와 달라질 수 있다. 그렇다고 아주 작게 할 수도 없다. $\hat F$에는 표본 오차가 있고, 작은 수로 나누면 그 오차가 커진다. 여기서 100일씩 실행해 기울기를 재면, 폭을 1에서 0.1로 줄일 때 잰 값의 표준편차가 세 배 가까이 커진다. 같은 100일을 쓰면 폭이 작을수록 두 결과의 차도 덜 흔들리므로 열 배까지 커지지는 않는다.</p>
+
+<p>수마다 이렇게 재면 어느 쪽으로 고칠지 어림할 수 있다. 기울기가 0에 가까운 수에서는 부호가 틀릴 수도 있다. 수가 많을 때 기울기를 모두 모은 벡터가 <a href="127-gradient.html#def-gradient">gradient</a>다. 21개의 기울기를 한 번씩 재려면 수마다 두 번이므로 모두 42번 실행한다. 21개를 다 재고 한꺼번에 고칠 수도 있고, 하나를 잴 때마다 그 수만 바로 고칠 수도 있다. 어느 쪽이든 21개를 한 번씩 고치는 데 42번이 든다. 수가 10,000개이면 20,000번이다.</p>
+
+<p class="question">두 번만 실행해서 21개를 모두 고칠 수는 없을까?</p>
+
+<h2 id="together">모두 함께 흔든다</h2>
+
+<p>21개를 한꺼번에 바꾸어 보자. 수마다 동전을 던져 올릴지 내릴지 정한다. 정한 대로 바꾸어 한 번 실행하고, 올린 것은 내리고 내린 것은 올려 한 번 더 실행한다.</p>
+
+<figure id="fig-shakes">
+  <svg class="plot" viewBox="0 0 340 186" width="422" height="230" role="img" aria-labelledby="fig-shakes-title">
+  <title id="fig-shakes-title">21개를 무작위로 올리거나 내려 한 번 실행하고, 방향을 모두 뒤집어 한 번 더 실행한다. 100일의 평균은 첫 번째가 8.37, 두 번째가 6.65다.</title>
+  <text x="4.0" y="24.0" class="label " text-anchor="start" style="font-size:12.5px">첫 번째 실행 · 평균 8.37</text>
+  <line x1="8.0" y1="56.0" x2="176.0" y2="56.0" class="line muted"/>
+  <line x1="185.4" y1="56.0" x2="338.0" y2="56.0" class="line muted"/>
+  <path d="M15.0 56V74.0M11.0 69.0L15.0 74.0L19.0 69.0" class="line accent" style="stroke-width:2"/>
+  <path d="M30.4 56V74.0M26.4 69.0L30.4 74.0L34.4 69.0" class="line accent" style="stroke-width:2"/>
+  <path d="M45.8 56V38.0M41.8 43.0L45.8 38.0L49.8 43.0" class="line accent" style="stroke-width:2"/>
+  <path d="M61.2 56V38.0M57.2 43.0L61.2 38.0L65.2 43.0" class="line accent" style="stroke-width:2"/>
+  <path d="M76.6 56V38.0M72.6 43.0L76.6 38.0L80.6 43.0" class="line accent" style="stroke-width:2"/>
+  <path d="M92.0 56V38.0M88.0 43.0L92.0 38.0L96.0 43.0" class="line accent" style="stroke-width:2"/>
+  <path d="M107.4 56V74.0M103.4 69.0L107.4 74.0L111.4 69.0" class="line accent" style="stroke-width:2"/>
+  <path d="M122.8 56V74.0M118.8 69.0L122.8 74.0L126.8 69.0" class="line accent" style="stroke-width:2"/>
+  <path d="M138.2 56V74.0M134.2 69.0L138.2 74.0L142.2 69.0" class="line accent" style="stroke-width:2"/>
+  <path d="M153.6 56V38.0M149.6 43.0L153.6 38.0L157.6 43.0" class="line accent" style="stroke-width:2"/>
+  <path d="M169.0 56V74.0M165.0 69.0L169.0 74.0L173.0 69.0" class="line accent" style="stroke-width:2"/>
+  <path d="M192.4 56V38.0M188.4 43.0L192.4 38.0L196.4 43.0" class="line warm" style="stroke-width:2"/>
+  <path d="M207.8 56V38.0M203.8 43.0L207.8 38.0L211.8 43.0" class="line warm" style="stroke-width:2"/>
+  <path d="M223.2 56V74.0M219.2 69.0L223.2 74.0L227.2 69.0" class="line warm" style="stroke-width:2"/>
+  <path d="M238.6 56V38.0M234.6 43.0L238.6 38.0L242.6 43.0" class="line warm" style="stroke-width:2"/>
+  <path d="M254.0 56V74.0M250.0 69.0L254.0 74.0L258.0 69.0" class="line warm" style="stroke-width:2"/>
+  <path d="M269.4 56V74.0M265.4 69.0L269.4 74.0L273.4 69.0" class="line warm" style="stroke-width:2"/>
+  <path d="M284.8 56V74.0M280.8 69.0L284.8 74.0L288.8 69.0" class="line warm" style="stroke-width:2"/>
+  <path d="M300.2 56V74.0M296.2 69.0L300.2 74.0L304.2 69.0" class="line warm" style="stroke-width:2"/>
+  <path d="M315.6 56V74.0M311.6 69.0L315.6 74.0L319.6 69.0" class="line warm" style="stroke-width:2"/>
+  <path d="M331.0 56V74.0M327.0 69.0L331.0 74.0L335.0 69.0" class="line warm" style="stroke-width:2"/>
+  <text x="4.0" y="104.0" class="label " text-anchor="start" style="font-size:12.5px">두 번째 실행 · 평균 6.65</text>
+  <line x1="8.0" y1="136.0" x2="176.0" y2="136.0" class="line muted"/>
+  <line x1="185.4" y1="136.0" x2="338.0" y2="136.0" class="line muted"/>
+  <path d="M15.0 136V118.0M11.0 123.0L15.0 118.0L19.0 123.0" class="line accent" style="stroke-width:2"/>
+  <path d="M30.4 136V118.0M26.4 123.0L30.4 118.0L34.4 123.0" class="line accent" style="stroke-width:2"/>
+  <path d="M45.8 136V154.0M41.8 149.0L45.8 154.0L49.8 149.0" class="line accent" style="stroke-width:2"/>
+  <path d="M61.2 136V154.0M57.2 149.0L61.2 154.0L65.2 149.0" class="line accent" style="stroke-width:2"/>
+  <path d="M76.6 136V154.0M72.6 149.0L76.6 154.0L80.6 149.0" class="line accent" style="stroke-width:2"/>
+  <path d="M92.0 136V154.0M88.0 149.0L92.0 154.0L96.0 149.0" class="line accent" style="stroke-width:2"/>
+  <path d="M107.4 136V118.0M103.4 123.0L107.4 118.0L111.4 123.0" class="line accent" style="stroke-width:2"/>
+  <path d="M122.8 136V118.0M118.8 123.0L122.8 118.0L126.8 123.0" class="line accent" style="stroke-width:2"/>
+  <path d="M138.2 136V118.0M134.2 123.0L138.2 118.0L142.2 123.0" class="line accent" style="stroke-width:2"/>
+  <path d="M153.6 136V154.0M149.6 149.0L153.6 154.0L157.6 149.0" class="line accent" style="stroke-width:2"/>
+  <path d="M169.0 136V118.0M165.0 123.0L169.0 118.0L173.0 123.0" class="line accent" style="stroke-width:2"/>
+  <path d="M192.4 136V154.0M188.4 149.0L192.4 154.0L196.4 149.0" class="line warm" style="stroke-width:2"/>
+  <path d="M207.8 136V154.0M203.8 149.0L207.8 154.0L211.8 149.0" class="line warm" style="stroke-width:2"/>
+  <path d="M223.2 136V118.0M219.2 123.0L223.2 118.0L227.2 123.0" class="line warm" style="stroke-width:2"/>
+  <path d="M238.6 136V154.0M234.6 149.0L238.6 154.0L242.6 149.0" class="line warm" style="stroke-width:2"/>
+  <path d="M254.0 136V118.0M250.0 123.0L254.0 118.0L258.0 123.0" class="line warm" style="stroke-width:2"/>
+  <path d="M269.4 136V118.0M265.4 123.0L269.4 118.0L273.4 123.0" class="line warm" style="stroke-width:2"/>
+  <path d="M284.8 136V118.0M280.8 123.0L284.8 118.0L288.8 123.0" class="line warm" style="stroke-width:2"/>
+  <path d="M300.2 136V118.0M296.2 123.0L300.2 118.0L304.2 123.0" class="line warm" style="stroke-width:2"/>
+  <path d="M315.6 136V118.0M311.6 123.0L315.6 118.0L319.6 123.0" class="line warm" style="stroke-width:2"/>
+  <path d="M331.0 136V118.0M327.0 123.0L331.0 118.0L335.0 123.0" class="line warm" style="stroke-width:2"/>
+  <text x="92.0" y="178.0" class="label accent" text-anchor="middle" style="font-size:12.5px">사는 기준 11개</text>
+  <text x="261.7" y="178.0" class="label warm" text-anchor="middle" style="font-size:12.5px">파는 기준 10개</text>
+  </svg>
+  <figcaption><b>두 번째에는 화살표가 모두 뒤집힌다.</b> 사는 기준 7과 파는 기준 10에서 출발해 각각 1씩 올리거나 내렸다. 왼쪽이 이른 시각이다. 그림에 쓴 평균은 100일을 실행해 얻은 $\hat F$다.</figcaption>
+</figure>
+
+<p>문제가 하나 있다. 모두 함께 바꾸었으므로 두 결과의 차가 어느 수 때문에 생겼는지 알 수 없다. 그래도 두 번 가운데 어느 쪽이 더 받았는지는 안다. <b>더 받은 쪽으로 21개를 모두 조금 옮기자.</b> 얼마나 옮길지 정하려면 기울기가 필요하다. 수마다의 기울기를 finite difference와 같은 방법으로 어림하자.</p>
+
+<p>$i$째 수를 올렸으면 ${z_i=1}$, 내렸으면 ${z_i=-1}$로 적는다. 이 수들을 묶은 $z$는 흔든 방향이다. 두 번의 실행에서 수들은 ${\theta+\delta z}$와 ${\theta-\delta z}$다. 첫 번째의 $i$째 수에서 두 번째의 $i$째 수를 빼면 $2\delta z_i$다. 첫 번째에 올렸으면 $2\delta$이고, 내렸으면 $-2\delta$다. 두 결과의 차를 이 수가 바뀐 양으로 나눈 값이 $i$째 기울기의 어림이다.</p>
+
+$$G_i=\frac{\hat F(\theta+\delta z)-\hat F(\theta-\delta z)}{2\delta z_i}$$
+
+<p>분자는 모든 수에서 같다. 분모도 크기는 $2\delta$로 같고 부호만 다르다. 그래서 어림한 값들은 크기가 모두 같다. $z_i$는 1이나 −1이므로 $z_i$로 나눈 것과 곱한 것이 같다. 그래서 어림을 모두 묶은 벡터 $G$는 $z$에 수 하나를 곱한 것이다. 첫 번째 실행의 평균이 더 크면 $z$의 방향으로, 두 번째 실행의 평균이 더 크면 그 반대 방향으로 옮긴다. 두 결과의 차가 클수록 멀리 옮긴다. 두 결과가 같으면 옮기지 않는다.</p>
+
+<p>${\theta=(8,12)}$, ${\delta=1}$에서 계산해 보자. 표본 오차를 빼려고 $\hat F$ 대신 정확한 평균 $F$를 넣는다. 둘 다 올리면 $(9,13)$이고 둘 다 내리면 $(7,11)$이다. 두 평균은 4.352와 6.817이므로, 사는 기준과 파는 기준의 어림은 모두 ${\frac{4.352-6.817}{2}\approx-1.23}$이다. $z$로 나올 수 있는 네 경우를 모두 계산하면 다음과 같다.</p>
+
+<div class="table-wrap" id="table-four">
+<table>
+  <caption>$(8,12)$에서 두 기준을 함께 흔들어 구한 어림. 정확한 평균 $F$로 계산했다.</caption>
+  <thead><tr><th scope="col">$z$</th><th scope="col">$F(\theta+z)$</th><th scope="col">$F(\theta-z)$</th><th scope="col">$G_1$<br>사는 기준</th><th scope="col">$G_2$<br>파는 기준</th></tr></thead>
+  <tbody>
+    <tr><td>$(1,1)$</td><td>4.352</td><td>6.817</td><td>−1.23</td><td>−1.23</td></tr>
+    <tr><td>$(1,-1)$</td><td>5.216</td><td>5.654</td><td>−0.22</td><td>0.22</td></tr>
+    <tr><td>$(-1,1)$</td><td>5.654</td><td>5.216</td><td>−0.22</td><td>0.22</td></tr>
+    <tr><td>$(-1,-1)$</td><td>6.817</td><td>4.352</td><td>−1.23</td><td>−1.23</td></tr>
+    <tr><td colspan="3"><b>네 경우의 평균</b></td><td><b>−0.73</b></td><td><b>−0.51</b></td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>$z$와 $-z$는 같은 두 점을 차례만 바꾸어 비교하므로 어림이 같다. 그래서 다음 그림에서 한 번의 어림을 나타낸 가는 화살표는 둘뿐이다.</p>
+
+<figure id="fig-directions">
+  <svg class="plot" viewBox="0 0 340 398" width="422" height="493" role="img" aria-labelledby="fig-directions-title">
+  <title id="fig-directions-title">가로축은 사는 기준, 세로축은 파는 기준이다. 점 (8,12)에서 한 번의 어림은 (−1.23, −1.23)이나 (−0.22, 0.22)이고, 네 경우의 평균은 (−0.73, −0.51)이다. 하나씩 잰 기울기 (−0.69, −0.51)과 거의 겹친다.</title>
+  <path d="M322 143L318 138M315 133L313 131M318 138L315 133M313 131L308 124M308 123L303 117M308 124L308 123M303 117L302 110M302 110L302 103M302 103L302 96M302 96L302 89M302 89L302 82M302 82L302 75M302 75L302 68M302 68L302 61M302 61L302 54M302 54L302 47M302 47L302 40M302 40L302 32M302 32L302 25M302 25L302 18" class="line muted" style="stroke-width:1;opacity:.6"/>
+  <path d="M322 233L320 230M320 230L317 223M315 218L313 216M317 223L315 218M313 216L310 208M308 204L306 201M310 208L308 204M306 201L304 194M304 194L301 187M300 187L297 180M301 187L300 187M297 180L294 173M293 172L290 166M294 173L293 172M286 159L286 159M290 166L286 159M286 159L282 152M279 148L277 145M282 152L279 148M277 145L272 138M272 138L267 131M272 138L272 138M265 129L261 124M267 131L265 129M258 121L255 117M261 124L258 121M255 117L253 110M253 110L253 103M253 103L253 96M253 96L253 89M253 89L253 82M253 82L253 75M253 75L253 68M253 68L253 61M253 61L253 54M253 54L253 47M253 47L253 40M253 40L253 32M253 32L253 25M253 25L253 18" class="line muted" style="stroke-width:1;opacity:.6"/>
+  <path d="M298 300L297 293M297 293L296 286M296 286L295 279M295 279L294 272M293 271L292 265M294 272L293 271M292 265L290 258M290 258L288 251M286 247L285 244M288 251L286 247M285 244L282 237M279 230L279 230M282 237L279 230M279 230L276 223M272 216L272 216M276 223L272 216M272 216L267 208M265 205L263 201M267 208L265 205M263 201L259 194M258 192L256 187M259 194L258 192M256 187L252 180M251 180L247 173M252 180L251 180M244 169L242 166M247 173L244 169M237 160L237 159M242 166L237 160M237 159L231 152M230 151L225 145M231 152L230 151M223 143L219 138M225 145L223 143M216 135L213 131M219 138L216 135M209 127L206 124M213 131L209 127M202 120L198 117M206 124L202 120M198 117L196 110M196 110L196 103M196 103L196 96M196 96L196 89M196 89L196 82M196 82L196 75M196 75L196 68M196 68L196 61M196 61L196 54M196 54L196 47M196 47L196 40M196 40L196 32M196 32L196 25M196 25L196 18" class="line muted" style="stroke-width:1;opacity:.6"/>
+  <path d="M260 300L259 293M258 291L257 286M259 293L258 291M257 286L255 279M255 279L253 272M251 266L251 265M253 272L251 266M251 265L248 258M248 258L245 251M244 249L242 244M245 251L244 249M242 244L238 237M237 236L233 230M238 237L237 236M230 225L228 223M233 230L230 225M228 223L223 216M223 215L218 208M223 216L223 215M216 206L213 201M218 208L216 206M209 195L209 194M213 201L209 195M209 194L204 187M202 184L199 180M204 187L202 184M195 175L194 173M199 180L195 175M194 173L188 166M188 166L181 159M188 166L188 166M181 159L174 152M181 159L181 159M167 146L166 145M174 152L167 146M174 152L174 152M160 140L157 138M166 145L160 140M153 135L146 131M157 138L153 135M139 126L135 124M146 131L139 126M146 131L146 131M124 117L124 117M132 122L124 117M135 124L132 122M124 117L121 110M121 110L121 103M121 103L121 96M121 96L121 89M121 89L121 82M121 82L121 75M121 75L121 68M121 68L121 61M121 61L121 54M121 54L121 47M121 47L121 40M121 40L121 32M121 32L121 25M121 25L121 18" class="line muted" style="stroke-width:1;opacity:.6"/>
+  <path d="M216 295L215 293M218 300L216 295M215 293L213 286M213 286L211 279M209 273L208 272M211 279L209 273M208 272L205 265M205 265L202 258M202 257L198 251M202 258L202 257M195 245L194 244M198 251L195 245M194 244L189 237M188 235L184 230M189 237L188 235M181 226L178 223M184 230L181 226M174 218L171 216M178 223L174 218M167 212L163 208M171 216L167 212M160 206L155 201M163 208L160 206M153 199L148 194M155 201L153 199M146 192L140 187M148 194L146 192M139 186L133 180M140 187L139 186M132 179L125 173M133 180L132 179M117 167L117 166M124 173L117 167M125 173L124 173M110 162L107 159M117 166L110 162M96 153L96 152M103 157L96 153M107 159L103 157M89 149L82 145M96 152L89 149M68 139L66 138M75 142L68 139M82 145L75 142M82 145L82 145M47 132L43 131M54 134L47 132M61 136L54 134M66 138L61 136M43 131L40 131" class="line muted" style="stroke-width:1;opacity:.6"/>
+  <path d="M172 300L169 293M167 289L165 286M169 293L167 289M165 286L162 279M160 276L157 272M162 279L160 276M153 265L152 265M157 272L153 265M152 265L147 258M146 256L140 251M147 258L146 256M139 249L134 244M140 251L139 249M132 241L127 237M134 244L132 241M124 234L120 230M127 237L124 234M117 228L111 223M120 230L117 228M103 217L101 216M110 222L103 217M111 223L110 222M89 209L88 208M96 213L89 209M101 216L96 213M75 202L73 201M82 206L75 202M88 208L82 206M61 196L58 194M68 199L61 196M73 201L68 199M47 191L40 190M54 193L47 191M58 194L54 193" class="line muted" style="stroke-width:1;opacity:.6"/>
+  <path d="M110 295L109 293M114 300L110 295M103 286L103 286M109 293L103 286M103 286L97 279M96 278L90 272M97 279L96 278M82 266L81 265M89 271L82 266M90 272L89 271M75 261L69 258M81 265L75 261M47 251L40 251M54 252L47 251M61 254L54 252M68 257L61 254M69 258L68 257" class="line muted" style="stroke-width:1;opacity:.6"/>
+  <text x="296.5" y="41.5" class="label muted" text-anchor="end" style="font-size:12.5px">4</text>
+  <text x="303.5" y="289.0" class="label muted" text-anchor="start" style="font-size:12.5px">5</text>
+  <text x="219.0" y="289.0" class="label muted" text-anchor="start" style="font-size:12.5px">6</text>
+  <text x="113.4" y="289.0" class="label muted" text-anchor="start" style="font-size:12.5px">7</text>
+  <rect x="40.0" y="18.4" width="281.6" height="281.6" class="grid" style="fill:none"/>
+  <text x="92.8" y="316.0" class="label muted" text-anchor="middle" style="font-size:12.5px">7</text>
+  <text x="180.8" y="316.0" class="label muted" text-anchor="middle" style="font-size:12.5px">8</text>
+  <text x="268.8" y="316.0" class="label muted" text-anchor="middle" style="font-size:12.5px">9</text>
+  <text x="34.0" y="251.2" class="label muted" text-anchor="end" style="font-size:12.5px">11</text>
+  <text x="34.0" y="163.2" class="label muted" text-anchor="end" style="font-size:12.5px">12</text>
+  <text x="34.0" y="75.2" class="label muted" text-anchor="end" style="font-size:12.5px">13</text>
+  <text x="321.6" y="332.0" class="label muted" text-anchor="end" style="font-size:12.5px">사는 기준</text>
+  <text x="4.0" y="13.0" class="label muted" text-anchor="start" style="font-size:12.5px">파는 기준</text>
+  <circle cx="268.8" cy="71.2" r="4" class="dot hollow"/>
+  <text x="270.8" y="88.2" class="label " text-anchor="middle" style="font-size:12.5px">4.352</text>
+  <circle cx="92.8" cy="247.2" r="4" class="dot hollow"/>
+  <text x="101.8" y="259.2" class="label " text-anchor="start" style="font-size:12.5px">6.817</text>
+  <circle cx="268.8" cy="247.2" r="4" class="dot hollow"/>
+  <text x="261.8" y="238.2" class="label " text-anchor="middle" style="font-size:12.5px">5.216</text>
+  <circle cx="92.8" cy="71.2" r="4" class="dot hollow"/>
+  <text x="88.8" y="62.2" class="label " text-anchor="middle" style="font-size:12.5px">5.654</text>
+  <path d="M180.8 159.2L119.7 204.4M119.7 204.4L128.6 203.2M119.7 204.4L123.5 196.2" class="line curve" style="stroke-width:9;opacity:.28"/>
+  <path d="M180.8 159.2L72.4 267.6M72.4 267.6L81.0 265.1M72.4 267.6L74.9 259.0" class="line muted" style="stroke-width:1.6"/>
+  <path d="M180.8 159.2L161.5 139.9M161.5 139.9L164.1 148.6M161.5 139.9L170.2 142.5" class="line muted" style="stroke-width:1.6"/>
+  <path d="M180.8 159.2L116.9 203.8M116.9 203.8L125.9 202.8M116.9 203.8L121.0 195.7" class="line curve" style="stroke-width:2.6"/>
+  <circle cx="180.8" cy="159.2" r="4.5" class="dot curve"/>
+  <text x="189.8" y="163.2" class="label " text-anchor="start" style="font-size:12.5px">(8, 12)</text>
+  <line x1="8.0" y1="346.0" x2="36.0" y2="346.0" class="line muted"/>
+  <text x="44.0" y="350.0" class="label " text-anchor="start" style="font-size:12.5px">한 번의 어림 두 가지</text>
+  <line x1="8.0" y1="366.0" x2="36.0" y2="366.0" class="line curve" style="stroke-width:2.6"/>
+  <text x="44.0" y="370.0" class="label " text-anchor="start" style="font-size:12.5px">네 경우의 평균</text>
+  <line x1="8.0" y1="386.0" x2="36.0" y2="386.0" class="line curve" style="stroke-width:9;opacity:.28"/>
+  <text x="44.0" y="390.0" class="label " text-anchor="start" style="font-size:12.5px">하나씩 흔들어 잰 기울기</text>
+  </svg>
+  <figcaption><b>한 번의 어림은 하나씩 잰 기울기와 방향이 다르지만, 네 경우의 평균은 거의 겹친다.</b> 화살표는 두 기준의 어림 $(G_1,G_2)$를 $(8,12)$에서부터 그린 것이다. 빈 점 옆의 수는 그 자리의 정확한 평균이고, 가는 곡선은 정확한 평균이 같은 점을 이은 것이다. 왼쪽 아래로 갈수록 평균이 크다.</figcaption>
+</figure>
+
+<p>한 번의 어림은 틀릴 수 있다. 하나씩 흔들어 잰 기울기는 사는 기준이 −0.69, 파는 기준이 −0.51이다. 그런데 ${z=(1,-1)}$이면 파는 기준의 어림은 0.22로 부호까지 다르다. 네 경우를 평균하면 −0.73과 −0.51이 되어 하나씩 잰 값과 거의 같다. 우연일까?</p>
+
+<h2 id="average">21개여도 기댓값에서는 없어진다</h2>
+
+<p>한 수의 어림에 다른 수의 영향이 얼마나 섞이는지 식으로 적어 보자. 먼저 수가 둘이고, $\theta$ 가까이에서 $F$의 그래프가 평면이라고 하자. 표본 오차는 없다고 본다. $\theta+\delta z$에서 $\theta-\delta z$를 빼면 두 수의 차는 $2\delta z_1$과 $2\delta z_2$다. 평면에서는 수마다 (기울기)×(바뀐 양)을 구해 더하면 결과의 차가 된다.</p>
+
+$$2\delta\left(\frac{\partial F}{\partial\theta_1}z_1+\frac{\partial F}{\partial\theta_2}z_2\right)$$
+
+<p>이것을 $2\delta z_1$로 나누면 첫째 수의 어림이 된다.</p>
+
+$$G_1=\frac{\partial F}{\partial\theta_1}+\frac{\partial F}{\partial\theta_2}\cdot\frac{z_2}{z_1}$$
+
+<p>앞의 항이 알고 싶은 기울기이고, 뒤의 항이 둘째 수의 영향이다. 표의 네 경우에서 $\frac{z_2}{z_1}$는 차례로 1, −1, −1, 1이다. 네 경우의 확률이 모두 $\frac14$이므로 평균은 0이다. <b>그래프가 평면이면 둘째 수의 영향은 한 번의 어림에는 남지만 기댓값에서는 없어진다.</b> 표에서 평균이 하나씩 잰 값과 거의 같았던 것은 우연이 아니다. 조금 다른 것은 $F$의 그래프가 정확한 평면은 아니기 때문이다.</p>
+
+<p>수가 21개이면 다른 수의 영향이 20개 섞인다.</p>
+
+$$G_i=\frac{\partial F}{\partial\theta_i}+\sum_{j\ne i}\frac{\partial F}{\partial\theta_j}\cdot\frac{z_j}{z_i}$$
+
+<p>20개 가운데 하나만 보자. $j$째 수의 영향에는 $\frac{z_j}{z_i}$가 곱해져 있다. 수마다 동전을 독립으로 던졌으므로, $z_i$와 $z_j$만 보면 앞의 표처럼 네 경우가 같은 확률로 나온다. 그래서 $\frac{z_j}{z_i}$의 기댓값은 0이다. 나머지 19개에서도 $j$만 바뀔 뿐 $z_i$와 $z_j$의 네 경우는 그대로다. <a href="203-linearity-of-expectation.html#thm-linearity">합의 기댓값은 기댓값의 합</a>이므로 20개를 더한 것의 기댓값도 0이다. 따라서 그래프가 평면이면 ${E(G_i)=\frac{\partial F}{\partial\theta_i}}$다.</p>
+
+<p>21개의 기준에서 확인하자. 시각마다 사는 기준을 모두 7, 파는 기준을 모두 10으로 두고 $z$를 300번 뽑았다. 이번에도 정확한 평균으로 계산해 표본 오차는 없다. 점선은 $2^{21}$가지 $z$를 모두 넣어 구한 어림의 기댓값이다. 폭이 1이고 실제 $F$의 그래프는 평면이 아니어서, 이 값은 기울기와 조금 다르다.</p>
+
+<figure id="fig-average">
+  <svg class="plot" viewBox="0 0 340 386" width="422" height="479" role="img" aria-labelledby="fig-average-title">
+  <title id="fig-average-title">z를 300번 뽑아 구한 어림. 시각 0의 사는 기준에서는 평균이 기댓값 0.42에, 시각 10의 사는 기준에서는 기댓값 −0.53에 가까워진다.</title>
+  <text x="4.0" y="14.0" class="label " text-anchor="start" style="font-size:12.5px">시각 0의 사는 기준</text>
+  <line x1="30.0" y1="164.0" x2="326.0" y2="164.0" class="grid"/>
+  <line x1="30.0" y1="130.0" x2="326.0" y2="130.0" class="grid"/>
+  <line x1="30.0" y1="96.0" x2="326.0" y2="96.0" class="grid"/>
+  <line x1="30.0" y1="62.0" x2="326.0" y2="62.0" class="grid"/>
+  <line x1="30.0" y1="28.0" x2="326.0" y2="28.0" class="grid"/>
+  <text x="24.0" y="168.0" class="label muted" text-anchor="end" style="font-size:12.5px">−4</text>
+  <text x="24.0" y="134.0" class="label muted" text-anchor="end" style="font-size:12.5px">−2</text>
+  <text x="24.0" y="100.0" class="label muted" text-anchor="end" style="font-size:12.5px">0</text>
+  <text x="24.0" y="66.0" class="label muted" text-anchor="end" style="font-size:12.5px">2</text>
+  <text x="24.0" y="32.0" class="label muted" text-anchor="end" style="font-size:12.5px">4</text>
+  <text x="31.0" y="180.0" class="label muted" text-anchor="middle" style="font-size:12.5px">1</text>
+  <text x="128.0" y="180.0" class="label muted" text-anchor="middle" style="font-size:12.5px">100</text>
+  <text x="226.0" y="180.0" class="label muted" text-anchor="middle" style="font-size:12.5px">200</text>
+  <text x="324.0" y="180.0" class="label muted" text-anchor="middle" style="font-size:12.5px">300</text>
+  <path d="M31 115.2h0M32 91.6h0M33 95.2h0M34 94.5h0M35 67.4h0M36 119.9h0M37 101.5h0M38 88.7h0M39 114.5h0M40 75.9h0M41 83.5h0M42 92.9h0M43 77.1h0M44 35.3h0M45 82.1h0M46 51.4h0M47 71.8h0M48 94.1h0M49 98.2h0M50 69.3h0M51 61.2h0M52 91.1h0M53 67.8h0M54 70.2h0M54 89.1h0M55 127.2h0M56 103.1h0M57 108.9h0M58 85.5h0M59 120.3h0M60 96.8h0M61 96.7h0M62 103.0h0M63 82.6h0M64 100.8h0M65 89.7h0M66 103.1h0M67 107.8h0M68 79.4h0M69 66.3h0M70 76.6h0M71 63.6h0M72 86.0h0M73 91.2h0M74 116.0h0M75 92.4h0M76 98.8h0M77 92.8h0M78 73.1h0M79 73.4h0M80 109.3h0M81 85.9h0M82 87.6h0M83 91.1h0M84 99.4h0M85 101.8h0M86 72.4h0M87 69.8h0M88 63.5h0M89 67.7h0M90 102.9h0M91 90.3h0M92 108.4h0M93 111.6h0M94 97.9h0M95 81.0h0M96 91.8h0M97 114.2h0M98 79.1h0M99 103.6h0M100 104.4h0M101 82.8h0M102 73.2h0M103 123.2h0M104 92.2h0M104 92.3h0M105 113.3h0M106 76.0h0M107 72.4h0M108 93.1h0M109 86.2h0M110 98.4h0M111 82.5h0M112 92.7h0M113 50.2h0M114 117.7h0M115 74.6h0M116 87.8h0M117 70.2h0M118 111.3h0M119 95.0h0M120 88.0h0M121 49.8h0M122 84.8h0M123 91.8h0M124 92.2h0M125 94.7h0M126 87.0h0M127 79.1h0M128 83.5h0M129 107.2h0M130 78.6h0M131 93.0h0M132 70.6h0M133 78.0h0M134 82.0h0M135 101.0h0M136 73.6h0M137 58.0h0M138 84.6h0M139 69.8h0M140 96.6h0M141 95.3h0M142 66.0h0M143 91.3h0M144 78.6h0M145 92.7h0M146 102.9h0M147 83.9h0M148 91.4h0M149 109.7h0M150 94.8h0M151 97.8h0M152 82.4h0M152 66.0h0M153 80.1h0M154 69.5h0M155 73.8h0M156 71.8h0M157 105.5h0M158 55.9h0M159 80.2h0M160 94.1h0M161 76.0h0M162 84.6h0M163 83.0h0M164 104.1h0M165 97.9h0M166 89.1h0M167 74.8h0M168 100.8h0M169 81.0h0M170 84.1h0M171 102.7h0M172 109.1h0M173 71.3h0M174 71.6h0M175 90.4h0M176 87.8h0M177 86.6h0M178 81.9h0M179 137.0h0M180 77.9h0M181 58.0h0M182 90.3h0M183 100.6h0M184 97.0h0M185 110.5h0M186 112.2h0M187 78.8h0M188 117.5h0M189 72.4h0M190 83.6h0M191 78.3h0M192 89.7h0M193 107.5h0M194 112.9h0M195 92.2h0M196 114.6h0M197 95.5h0M198 97.7h0M199 72.7h0M200 109.5h0M201 109.0h0M202 64.6h0M202 69.4h0M203 99.3h0M204 101.6h0M205 91.3h0M206 81.4h0M207 94.7h0M208 83.2h0M209 84.9h0M210 73.8h0M211 118.8h0M212 114.1h0M213 65.3h0M214 65.0h0M215 79.5h0M216 100.6h0M217 91.0h0M218 89.2h0M219 73.3h0M220 96.1h0M221 69.9h0M222 95.1h0M223 109.9h0M224 99.6h0M225 86.5h0M226 89.8h0M227 64.2h0M228 108.9h0M229 116.1h0M230 94.4h0M231 96.7h0M232 97.7h0M233 110.5h0M234 107.0h0M235 115.5h0M236 79.8h0M237 74.8h0M238 100.9h0M239 94.8h0M240 111.5h0M241 74.2h0M242 120.8h0M243 92.2h0M244 93.1h0M245 100.3h0M246 97.9h0M247 99.0h0M248 120.7h0M249 63.6h0M250 69.9h0M250 103.9h0M251 61.0h0M252 99.1h0M253 98.6h0M254 84.6h0M255 116.9h0M256 81.1h0M257 98.4h0M258 86.8h0M259 114.0h0M260 90.6h0M261 92.8h0M262 89.0h0M263 62.2h0M264 49.8h0M265 74.2h0M266 72.4h0M267 78.0h0M268 109.2h0M269 103.7h0M270 55.0h0M271 118.4h0M272 70.0h0M273 100.1h0M274 82.6h0M275 91.9h0M276 81.6h0M277 93.1h0M278 74.3h0M279 86.8h0M280 84.2h0M281 96.5h0M282 74.0h0M283 101.0h0M284 70.6h0M285 94.1h0M286 72.7h0M287 84.0h0M288 79.5h0M289 79.4h0M290 87.7h0M291 79.2h0M292 94.1h0M293 130.5h0M294 129.2h0M295 96.7h0M296 85.2h0M297 94.3h0M298 110.2h0M299 80.0h0M300 118.0h0M300 104.4h0M301 53.9h0M302 92.6h0M303 65.9h0M304 101.0h0M305 56.8h0M306 92.8h0M307 54.6h0M308 83.0h0M309 105.0h0M310 78.4h0M311 99.1h0M312 109.7h0M313 111.1h0M314 82.2h0M315 97.2h0M316 72.0h0M317 82.7h0M318 80.5h0M319 101.9h0M320 101.1h0M321 68.4h0M322 61.1h0M323 106.8h0M324 76.7h0" class="line muted" style="stroke-width:3.6;opacity:.42"/>
+  <polyline points="31.0,115.2 32.0,103.4 32.9,100.7 33.9,99.2 34.9,92.8 35.9,97.3 36.9,97.9 37.8,96.8 38.8,98.7 39.8,96.5 40.8,95.3 41.8,95.1 42.7,93.7 43.7,89.5 44.7,89.0 45.7,86.7 46.7,85.8 47.6,86.3 48.6,86.9 49.6,86.0 50.6,84.8 51.6,85.1 52.5,84.4 53.5,83.8 54.5,84.0 55.5,85.6 56.5,86.3 57.4,87.1 58.4,87.0 59.4,88.2 60.4,88.4 61.4,88.7 62.3,89.1 63.3,88.9 64.3,89.3 65.3,89.3 66.3,89.7 67.2,90.1 68.2,89.9 69.2,89.3 70.2,89.0 71.2,88.4 72.1,88.3 73.1,88.4 74.1,89.0 75.1,89.1 76.1,89.3 77.0,89.3 78.0,89.0 79.0,88.7 80.0,89.1 81.0,89.0 81.9,89.0 82.9,89.0 83.9,89.2 84.9,89.5 85.9,89.2 86.8,88.8 87.8,88.4 88.8,88.1 89.8,88.3 90.8,88.3 91.7,88.6 92.7,89.0 93.7,89.1 94.7,89.0 95.7,89.1 96.6,89.4 97.6,89.3 98.6,89.5 99.6,89.7 100.6,89.6 101.5,89.4 102.5,89.8 103.5,89.9 104.5,89.9 105.5,90.2 106.4,90.0 107.4,89.8 108.4,89.8 109.4,89.8 110.4,89.9 111.3,89.8 112.3,89.8 113.3,89.4 114.3,89.7 115.3,89.5 116.2,89.5 117.2,89.3 118.2,89.5 119.2,89.6 120.2,89.6 121.1,89.2 122.1,89.1 123.1,89.1 124.1,89.2 125.1,89.2 126.0,89.2 127.0,89.1 128.0,89.0 129.0,89.2 130.0,89.1 130.9,89.2 131.9,89.0 132.9,88.9 133.9,88.8 134.9,88.9 135.8,88.8 136.8,88.5 137.8,88.5 138.8,88.3 139.8,88.4 140.7,88.4 141.7,88.2 142.7,88.3 143.7,88.2 144.7,88.2 145.6,88.3 146.6,88.3 147.6,88.3 148.6,88.5 149.6,88.6 150.5,88.6 151.5,88.6 152.5,88.4 153.5,88.3 154.5,88.2 155.4,88.1 156.4,87.9 157.4,88.1 158.4,87.8 159.4,87.8 160.3,87.8 161.3,87.7 162.3,87.7 163.3,87.7 164.3,87.8 165.2,87.9 166.2,87.9 167.2,87.8 168.2,87.9 169.2,87.8 170.1,87.8 171.1,87.9 172.1,88.1 173.1,87.9 174.1,87.8 175.0,87.8 176.0,87.8 177.0,87.8 178.0,87.8 179.0,88.1 179.9,88.1 180.9,87.9 181.9,87.9 182.9,88.0 183.9,88.0 184.8,88.2 185.8,88.3 186.8,88.2 187.8,88.4 188.8,88.3 189.7,88.3 190.7,88.2 191.7,88.3 192.7,88.4 193.7,88.5 194.6,88.5 195.6,88.7 196.6,88.7 197.6,88.8 198.6,88.7 199.5,88.8 200.5,88.9 201.5,88.8 202.5,88.7 203.5,88.7 204.4,88.8 205.4,88.8 206.4,88.8 207.4,88.8 208.4,88.8 209.3,88.8 210.3,88.7 211.3,88.8 212.3,89.0 213.3,88.9 214.2,88.7 215.2,88.7 216.2,88.7 217.2,88.8 218.2,88.8 219.1,88.7 220.1,88.7 221.1,88.6 222.1,88.6 223.1,88.8 224.0,88.8 225.0,88.8 226.0,88.8 227.0,88.7 228.0,88.8 228.9,88.9 229.9,88.9 230.9,89.0 231.9,89.0 232.9,89.1 233.8,89.2 234.8,89.3 235.8,89.3 236.8,89.2 237.8,89.3 238.7,89.3 239.7,89.4 240.7,89.3 241.7,89.5 242.7,89.5 243.6,89.5 244.6,89.6 245.6,89.6 246.6,89.6 247.6,89.8 248.5,89.7 249.5,89.6 250.5,89.6 251.5,89.5 252.5,89.6 253.4,89.6 254.4,89.6 255.4,89.7 256.4,89.7 257.4,89.7 258.3,89.7 259.3,89.8 260.3,89.8 261.3,89.8 262.3,89.8 263.2,89.7 264.2,89.5 265.2,89.5 266.2,89.4 267.2,89.3 268.1,89.4 269.1,89.5 270.1,89.3 271.1,89.5 272.1,89.4 273.0,89.4 274.0,89.4 275.0,89.4 276.0,89.4 277.0,89.4 277.9,89.3 278.9,89.3 279.9,89.3 280.9,89.3 281.9,89.3 282.8,89.3 283.8,89.2 284.8,89.3 285.8,89.2 286.8,89.2 287.7,89.1 288.7,89.1 289.7,89.1 290.7,89.1 291.7,89.1 292.6,89.2 293.6,89.4 294.6,89.4 295.6,89.4 296.6,89.4 297.5,89.5 298.5,89.4 299.5,89.6 300.5,89.6 301.5,89.5 302.4,89.5 303.4,89.4 304.4,89.4 305.4,89.3 306.4,89.3 307.3,89.2 308.3,89.2 309.3,89.3 310.3,89.2 311.3,89.2 312.2,89.3 313.2,89.4 314.2,89.4 315.2,89.4 316.2,89.3 317.1,89.3 318.1,89.3 319.1,89.3 320.1,89.4 321.1,89.3 322.0,89.2 323.0,89.3 324.0,89.2" class="line curve"/>
+  <line x1="30.0" y1="88.8" x2="326.0" y2="88.8" class="line muted dashed"/>
+  <text x="4.0" y="196.0" class="label " text-anchor="start" style="font-size:12.5px">시각 10의 사는 기준</text>
+  <line x1="30.0" y1="346.0" x2="326.0" y2="346.0" class="grid"/>
+  <line x1="30.0" y1="312.0" x2="326.0" y2="312.0" class="grid"/>
+  <line x1="30.0" y1="278.0" x2="326.0" y2="278.0" class="grid"/>
+  <line x1="30.0" y1="244.0" x2="326.0" y2="244.0" class="grid"/>
+  <line x1="30.0" y1="210.0" x2="326.0" y2="210.0" class="grid"/>
+  <text x="24.0" y="350.0" class="label muted" text-anchor="end" style="font-size:12.5px">−4</text>
+  <text x="24.0" y="316.0" class="label muted" text-anchor="end" style="font-size:12.5px">−2</text>
+  <text x="24.0" y="282.0" class="label muted" text-anchor="end" style="font-size:12.5px">0</text>
+  <text x="24.0" y="248.0" class="label muted" text-anchor="end" style="font-size:12.5px">2</text>
+  <text x="24.0" y="214.0" class="label muted" text-anchor="end" style="font-size:12.5px">4</text>
+  <text x="31.0" y="362.0" class="label muted" text-anchor="middle" style="font-size:12.5px">1</text>
+  <text x="128.0" y="362.0" class="label muted" text-anchor="middle" style="font-size:12.5px">100</text>
+  <text x="226.0" y="362.0" class="label muted" text-anchor="middle" style="font-size:12.5px">200</text>
+  <text x="324.0" y="362.0" class="label muted" text-anchor="middle" style="font-size:12.5px">300</text>
+  <text x="326.0" y="379.0" class="label muted" text-anchor="end" style="font-size:12.5px">되풀이한 횟수</text>
+  <path d="M31 297.2h0M32 273.6h0M33 278.8h0M34 279.5h0M35 306.6h0M36 301.9h0M37 283.5h0M38 270.7h0M39 296.5h0M40 298.1h0M41 265.5h0M42 281.1h0M43 296.9h0M44 338.7h0M45 264.1h0M46 322.6h0M47 253.8h0M48 276.1h0M49 280.2h0M50 304.7h0M51 312.8h0M52 282.9h0M53 306.2h0M54 303.8h0M54 271.1h0M55 309.2h0M56 285.1h0M57 290.9h0M58 288.5h0M59 302.3h0M60 278.8h0M61 277.3h0M62 285.0h0M63 291.4h0M64 273.2h0M65 284.3h0M66 285.1h0M67 289.8h0M68 261.4h0M69 307.7h0M70 297.4h0M71 310.4h0M72 268.0h0M73 282.8h0M74 298.0h0M75 281.6h0M76 275.2h0M77 281.2h0M78 300.9h0M79 300.6h0M80 291.3h0M81 267.9h0M82 286.4h0M83 273.1h0M84 281.4h0M85 283.8h0M86 301.6h0M87 251.8h0M88 310.5h0M89 306.3h0M90 271.1h0M91 283.7h0M92 290.4h0M93 293.6h0M94 279.9h0M95 293.0h0M96 273.8h0M97 296.2h0M98 294.9h0M99 285.6h0M100 286.4h0M101 291.2h0M102 255.2h0M103 305.2h0M104 274.2h0M104 274.3h0M105 295.3h0M106 298.0h0M107 301.6h0M108 275.1h0M109 287.8h0M110 280.4h0M111 291.5h0M112 274.7h0M113 323.8h0M114 299.7h0M115 299.4h0M116 269.8h0M117 252.2h0M118 262.7h0M119 279.0h0M120 270.0h0M121 324.2h0M122 289.2h0M123 282.2h0M124 274.2h0M125 279.3h0M126 269.0h0M127 294.9h0M128 290.5h0M129 289.2h0M130 295.4h0M131 281.0h0M132 303.4h0M133 260.0h0M134 292.0h0M135 283.0h0M136 300.4h0M137 316.0h0M138 266.6h0M139 304.2h0M140 278.6h0M141 277.3h0M142 308.0h0M143 282.7h0M144 295.4h0M145 281.3h0M146 284.9h0M147 290.1h0M148 273.4h0M149 264.3h0M150 279.2h0M151 279.8h0M152 291.6h0M152 248.0h0M153 293.9h0M154 304.5h0M155 300.2h0M156 302.2h0M157 287.5h0M158 318.1h0M159 293.8h0M160 276.1h0M161 298.0h0M162 266.6h0M163 291.0h0M164 286.1h0M165 279.9h0M166 271.1h0M167 299.2h0M168 282.8h0M169 293.0h0M170 266.1h0M171 284.7h0M172 264.9h0M173 302.6h0M174 302.4h0M175 283.6h0M176 269.8h0M177 268.6h0M178 292.1h0M179 319.0h0M180 259.9h0M181 316.0h0M182 283.7h0M183 282.6h0M184 279.0h0M185 292.5h0M186 294.1h0M187 295.2h0M188 299.5h0M189 301.6h0M190 290.4h0M191 260.3h0M192 271.7h0M193 266.5h0M194 261.1h0M195 281.8h0M196 296.6h0M197 278.5h0M198 279.7h0M199 301.3h0M200 291.5h0M201 291.0h0M202 309.4h0M202 304.6h0M203 274.7h0M204 272.4h0M205 282.7h0M206 292.6h0M207 279.3h0M208 265.2h0M209 289.1h0M210 300.2h0M211 300.8h0M212 296.1h0M213 308.7h0M214 309.0h0M215 294.5h0M216 273.4h0M217 283.0h0M218 284.8h0M219 300.7h0M220 277.9h0M221 304.1h0M222 277.1h0M223 291.9h0M224 281.6h0M225 287.5h0M226 284.2h0M227 309.8h0M228 290.9h0M229 298.1h0M230 276.4h0M231 278.7h0M232 276.3h0M233 292.5h0M234 289.0h0M235 297.6h0M236 261.9h0M237 299.2h0M238 282.9h0M239 276.8h0M240 293.5h0M241 299.8h0M242 302.8h0M243 281.8h0M244 275.1h0M245 273.7h0M246 279.9h0M247 275.0h0M248 302.7h0M249 310.4h0M250 304.1h0M250 285.9h0M251 313.0h0M252 274.9h0M253 280.6h0M254 266.6h0M255 298.9h0M256 292.9h0M257 280.4h0M258 268.8h0M259 260.0h0M260 272.6h0M261 274.8h0M262 271.0h0M263 311.8h0M264 324.2h0M265 299.8h0M266 301.6h0M267 260.0h0M268 291.2h0M269 270.3h0M270 319.0h0M271 300.4h0M272 252.0h0M273 282.1h0M274 264.6h0M275 273.9h0M276 292.4h0M277 275.1h0M278 256.3h0M279 268.8h0M280 266.2h0M281 277.5h0M282 300.0h0M283 273.0h0M284 252.6h0M285 279.9h0M286 301.3h0M287 266.0h0M288 294.5h0M289 294.6h0M290 286.3h0M291 294.8h0M292 279.9h0M293 312.5h0M294 311.2h0M295 278.7h0M296 267.2h0M297 279.7h0M298 292.2h0M299 294.0h0M300 300.0h0M300 269.6h0M301 320.1h0M302 274.6h0M303 308.1h0M304 283.0h0M305 317.2h0M306 274.8h0M307 319.4h0M308 291.0h0M309 287.0h0M310 295.6h0M311 281.1h0M312 291.7h0M313 293.1h0M314 264.2h0M315 279.2h0M316 302.0h0M317 264.7h0M318 293.5h0M319 283.9h0M320 283.1h0M321 305.6h0M322 312.9h0M323 288.8h0M324 297.3h0" class="line muted" style="stroke-width:3.6;opacity:.42"/>
+  <polyline points="31.0,297.2 32.0,285.4 32.9,283.2 33.9,282.3 34.9,287.1 35.9,289.6 36.9,288.7 37.8,286.5 38.8,287.6 39.8,288.6 40.8,286.5 41.8,286.1 42.7,286.9 43.7,290.6 44.7,288.9 45.7,291.0 46.7,288.8 47.6,288.1 48.6,287.7 49.6,288.5 50.6,289.7 51.6,289.4 52.5,290.1 53.5,290.7 54.5,289.9 55.5,290.6 56.5,290.4 57.4,290.4 58.4,290.4 59.4,290.8 60.4,290.4 61.4,290.0 62.3,289.8 63.3,289.9 64.3,289.4 65.3,289.2 66.3,289.1 67.2,289.2 68.2,288.4 69.2,288.9 70.2,289.1 71.2,289.6 72.1,289.1 73.1,289.0 74.1,289.2 75.1,289.0 76.1,288.7 77.0,288.6 78.0,288.8 79.0,289.1 80.0,289.1 81.0,288.7 81.9,288.7 82.9,288.4 83.9,288.2 84.9,288.2 85.9,288.4 86.8,287.8 87.8,288.1 88.8,288.5 89.8,288.2 90.8,288.1 91.7,288.1 92.7,288.2 93.7,288.1 94.7,288.2 95.7,287.9 96.6,288.1 97.6,288.2 98.6,288.1 99.6,288.1 100.6,288.2 101.5,287.7 102.5,287.9 103.5,287.8 104.5,287.6 105.5,287.7 106.4,287.8 107.4,288.0 108.4,287.8 109.4,287.8 110.4,287.7 111.3,287.8 112.3,287.6 113.3,288.0 114.3,288.2 115.3,288.3 116.2,288.1 117.2,287.7 118.2,287.4 119.2,287.3 120.2,287.1 121.1,287.5 122.1,287.6 123.1,287.5 124.1,287.4 125.1,287.3 126.0,287.1 127.0,287.2 128.0,287.2 129.0,287.2 130.0,287.3 130.9,287.2 131.9,287.4 132.9,287.1 133.9,287.2 134.9,287.1 135.8,287.3 136.8,287.5 137.8,287.3 138.8,287.5 139.8,287.4 140.7,287.3 141.7,287.5 142.7,287.5 143.7,287.5 144.7,287.5 145.6,287.5 146.6,287.5 147.6,287.4 148.6,287.2 149.6,287.1 150.5,287.0 151.5,287.1 152.5,286.8 153.5,286.8 154.5,287.0 155.4,287.1 156.4,287.2 157.4,287.2 158.4,287.4 159.4,287.5 160.3,287.4 161.3,287.5 162.3,287.3 163.3,287.3 164.3,287.3 165.2,287.3 166.2,287.2 167.2,287.3 168.2,287.2 169.2,287.3 170.1,287.1 171.1,287.1 172.1,286.9 173.1,287.0 174.1,287.2 175.0,287.1 176.0,287.0 177.0,286.9 178.0,286.9 179.0,287.1 179.9,287.0 180.9,287.1 181.9,287.1 182.9,287.1 183.9,287.0 184.8,287.1 185.8,287.1 186.8,287.2 187.8,287.3 188.8,287.3 189.7,287.4 190.7,287.2 191.7,287.1 192.7,287.0 193.7,286.8 194.6,286.8 195.6,286.8 196.6,286.8 197.6,286.8 198.6,286.8 199.5,286.9 200.5,286.9 201.5,287.0 202.5,287.1 203.5,287.1 204.4,287.0 205.4,286.9 206.4,287.0 207.4,286.9 208.4,286.8 209.3,286.8 210.3,286.9 211.3,287.0 212.3,287.0 213.3,287.1 214.2,287.3 215.2,287.3 216.2,287.2 217.2,287.2 218.2,287.2 219.1,287.3 220.1,287.2 221.1,287.3 222.1,287.2 223.1,287.3 224.0,287.2 225.0,287.2 226.0,287.2 227.0,287.3 228.0,287.4 228.9,287.4 229.9,287.4 230.9,287.3 231.9,287.3 232.9,287.3 233.8,287.3 234.8,287.3 235.8,287.2 236.8,287.3 237.8,287.3 238.7,287.2 239.7,287.2 240.7,287.3 241.7,287.4 242.7,287.3 243.6,287.3 244.6,287.2 245.6,287.2 246.6,287.1 247.6,287.2 248.5,287.3 249.5,287.4 250.5,287.4 251.5,287.5 252.5,287.4 253.4,287.4 254.4,287.3 255.4,287.4 256.4,287.4 257.4,287.4 258.3,287.3 259.3,287.2 260.3,287.1 261.3,287.0 262.3,287.0 263.2,287.1 264.2,287.2 265.2,287.3 266.2,287.3 267.2,287.2 268.1,287.3 269.1,287.2 270.1,287.3 271.1,287.4 272.1,287.2 273.0,287.2 274.0,287.1 275.0,287.1 276.0,287.1 277.0,287.0 277.9,286.9 278.9,286.8 279.9,286.8 280.9,286.7 281.9,286.8 282.8,286.7 283.8,286.6 284.8,286.6 285.8,286.6 286.8,286.5 287.7,286.6 288.7,286.6 289.7,286.6 290.7,286.6 291.7,286.6 292.6,286.7 293.6,286.8 294.6,286.8 295.6,286.7 296.6,286.7 297.5,286.7 298.5,286.7 299.5,286.8 300.5,286.7 301.5,286.8 302.4,286.8 303.4,286.9 304.4,286.8 305.4,286.9 306.4,286.9 307.3,287.0 308.3,287.0 309.3,287.0 310.3,287.1 311.3,287.0 312.2,287.1 313.2,287.1 314.2,287.0 315.2,287.0 316.2,287.0 317.1,286.9 318.1,287.0 319.1,287.0 320.1,286.9 321.1,287.0 322.0,287.1 323.0,287.1 324.0,287.1" class="line curve"/>
+  <line x1="30.0" y1="287.1" x2="326.0" y2="287.1" class="line muted dashed"/>
+  </svg>
+  <figcaption><b>점은 흩어져 있지만 평균은 기댓값에 가까워진다.</b> 점은 한 번의 어림, 실선은 그때까지의 평균이다. 점선은 폭이 1일 때 어림의 기댓값으로 위가 0.42, 아래가 −0.53이다.</figcaption>
+</figure>
+
+<p>점이 흩어진 것은 다른 수의 영향 때문이다. 부호가 기댓값과 반대인 점도 많다. 어림을 모아 평균하면 ${t=0}$에서는 양수, ${t=10}$에서는 음수가 된다. 이 두 자리에서는 실제 기울기의 부호도 같다. 그러므로 ${t=0}$의 사는 기준은 올리고 ${t=10}$의 사는 기준은 내려야 한다.</p>
+
+<p>폭을 0에 가깝게 하면 흔드는 범위가 좁아지고, 그 안의 그래프는 평면에 가까워진다. 그래서 다음이 성립한다.</p>
+
+<div class="box theorem" id="formula-average">
+  <p class="box-label">공식 · 함께 흔들어 구한 어림의 기댓값</p>
+  <p>$F$는 $\theta=(\theta_1,\ldots,\theta_n)$에서 <a href="126-multivariable-derivative.html#def-differentiability">differentiable</a>이고, 어느 점에서 실행해도 $\hat F$의 기댓값은 그 점에서의 $F$와 같다. $z_1,\ldots,z_n$은 서로 독립이고 각각 확률 $\frac12$로 1 또는 −1이다. 실행에 쓰는 날은 $z$와 독립으로 만든다.</p>
+  <ul>
+    <li>$\displaystyle\lim_{\delta\to0}E(G_i)=\frac{\partial F}{\partial\theta_i}$<br>폭을 0에 가깝게 하면 $i$째 어림의 기댓값은 $i$째 기울기에 가까워진다.</li>
+    <li>$\theta$ 가까이의 한 범위에서 $F$의 그래프가 평면이고, 나올 수 있는 모든 $z$에서 $\theta+\delta z$와 $\theta-\delta z$가 그 범위에 있다고 하자. 그러면 폭이 0에 가깝지 않아도 $E(G_i)=\dfrac{\partial F}{\partial\theta_i}$다.</li>
+  </ul>
+</div>
+
+<div class="box proof" id="proof-average">
+  <p class="box-label">증명 · 어림의 기댓값이 기울기에 수렴한다</p>
+  <details><summary>증명 보기</summary>
+    <p>$z$를 하나 정하고 극한을 구한 다음, 나올 수 있는 모든 $z$의 결과를 평균한다.</p>
+    <ol>
+      <li><b>표본 오차를 없앤다.</b> $z$를 정했을 때 $\hat F(\theta+\delta z)$와 $\hat F(\theta-\delta z)$의 기댓값은 $F(\theta+\delta z)$와 $F(\theta-\delta z)$다. 날을 $z$와 독립으로 만들었기 때문이다. 두 번에 같은 날을 써도 차의 기댓값은 기댓값의 차다. 따라서 $z$를 정했을 때 $G_i$의 기댓값은 다음과 같다.
+        $$\frac{F(\theta+\delta z)-F(\theta-\delta z)}{2\delta z_i}$$</li>
+      <li><b>폭을 0에 가깝게 한다.</b> $F$가 $\theta$에서 differentiable이므로 다음과 같이 적을 수 있다.
+        $$\begin{aligned}&F(\theta\pm\delta z)\\&=F(\theta)\pm\delta\sum_j\frac{\partial F}{\partial\theta_j}z_j+r_\pm\end{aligned}$$
+        $r_+$와 $r_-$는 오차이고, $\delta$가 0에 가까워질 때 $\frac{r_+}{\delta}$와 $\frac{r_-}{\delta}$는 0에 수렴한다. 두 식을 빼면 $F(\theta)$가 없어진다. $2\delta z_i$로 나누면 오차에서 나온 항은 0에 수렴하므로, 1번의 값은 다음에 수렴한다.
+        $$\sum_{j=1}^n\frac{\partial F}{\partial\theta_j}\cdot\frac{z_j}{z_i}$$</li>
+      <li><b>모든 $z$의 결과를 평균한다.</b> <a href="277-conditional-expectation.html#thm-total">law of total expectation</a>에 따라 $E(G_i)$는 모든 $z$에서 구한 1번의 값을 평균한 것이다. $z$는 $2^n$가지뿐이고 확률이 모두 같다. 유한 개의 평균이므로 하나하나의 극한을 평균하면 $E(G_i)$의 극한이 된다. ${j\ne i}$인 항은 $\frac{z_j}{z_i}$의 평균이 0이어서 없어지고, ${j=i}$인 항 $\frac{\partial F}{\partial\theta_i}$만 남는다.</li>
+    </ol>
+    <p>$F$의 그래프가 평면인 범위에서는 2번의 오차가 0이므로 극한을 구하지 않아도 등식이 성립한다. $F$가 이차식일 때도 등식이 성립한다. $F(\theta+\delta z)$와 $F(\theta-\delta z)$를 전개하면 $\delta^2$이 곱해진 항은 양쪽에서 같다. 두 값을 빼면 이 항은 없어지고 $\delta$에 비례하는 항만 남는다.</p>
+    <p>이 battery의 $F$는 자리에 따라 differentiable이 아닐 수 있다. 기준이 3.5나 6.5처럼 가격의 확률밀도함수가 끊기는 값일 때와, 같은 시각의 두 기준이 같을 때다. 이 장에서 어림한 $(8,12)$와, 시각마다의 기준을 모두 7과 10으로 둔 자리는 여기에 들지 않는다.</p>
+  </details>
+</div>
+
+<p>이 battery에서 폭을 1로 정해 두면, 많이 되풀이해 평균해도 기울기와의 차이가 남는다. 앞의 그림에서 ${t=0}$의 점선은 0.42이지만 기울기는 0.47이다. ${t=10}$에서는 −0.53과 −0.58이다. 이 출발점에서는 21개 모두 차이가 0.05를 넘지 않는다.</p>
+
+<p>흔들 때 1과 −1만 쓰는 까닭도 식에 있다. 어림을 구할 때 $z_i$로 나누므로 $z_i$가 0에 가까우면 어림이 아주 커진다. 1과 −1로 나누면 크기가 바뀌지 않는다.</p>
+
+<h2 id="move">어림한 방향으로 움직인다</h2>
+
+<p>기댓값을 알려고 $2^{21}$가지 $z$를 모두 시험할 필요는 없다. <a href="808-stochastic-gradient-descent.html#def-sgd">stochastic gradient descent</a>에서도 자료 하나로 어림한 gradient로 바로 움직였다. 한 번의 어림은 부정확하다. 다른 수의 영향은 올리는 쪽일 때도 있고 내리는 쪽일 때도 있다. 그래서 조금씩 여러 번 움직이면 일부가 상쇄된다. 여기서도 $z$를 한 번 뽑을 때마다 바로 움직인다.</p>
+
+<div class="box definition" id="def-spsa">
+  <p class="box-label">정의 · simultaneous perturbation stochastic approximation(SPSA)</p>
+  <p>$F(\theta)$를 크게 하는 수 $\theta=(\theta_1,\ldots,\theta_n)$을 찾으려고 한다. 폭 $\delta$와 step size $\eta_k$는 양수로 정해 둔다. $k$는 지금까지 움직인 횟수이고 0부터 센다. 다음을 되풀이하는 방법을 <b>SPSA</b>라고 한다.</p>
+  <ol>
+    <li>$z_1,\ldots,z_n$을 서로 독립으로 뽑는다. 각각 확률 $\frac12$로 1 또는 −1이다.</li>
+    <li>$\theta+\delta z$와 $\theta-\delta z$에서 한 번씩 실행한다.</li>
+    <li>모든 $i$에서 어림 $G_i=\dfrac{\hat F(\theta+\delta z)-\hat F(\theta-\delta z)}{2\delta z_i}$를 구한다.</li>
+    <li>$\theta$를 $\theta+\eta_kG$로 바꾼다. $G$는 $G_1,\ldots,G_n$을 묶은 벡터다.</li>
+  </ol>
+</div>
+
+<p>이름은 하는 일을 그대로 적은 것이다. simultaneous perturbation은 모두 함께 조금 바꾼다는 뜻이고, <a href="808-stochastic-gradient-descent.html#def-stochastic-approximation">stochastic approximation</a>은 정확한 값 대신 한 번의 어림으로 조금씩 고쳐 가는 방법이다. <a href="808-stochastic-gradient-descent.html#def-sgd">stochastic gradient descent</a> 장에서는 함수를 작게 하려고 어림한 gradient를 뺐다. 여기서는 $F$를 크게 하므로 더한다.</p>
+
+<p>battery에 써 보자. 앞 장에서 찾은 7과 10에서 출발한다. 폭은 ${\delta=1}$, step size는 ${\eta_k=\frac{15}{k+60}}$로 정한다. 처음 뽑은 $z$로 두 번 실행해 각각 8.37과 6.65를 얻었다. 차를 ${2\delta=2}$로 나누면 0.86이므로, 21개의 어림은 모두 0.86이거나 −0.86이다. ${\eta_0=\frac{15}{60}=\frac14}$을 곱해 약 0.215씩 옮긴다. ${t=0}$의 사는 기준은 기울기가 0.47이어서 올려야 하는데, 이때는 7에서 약 6.79로 내려갔다. 다른 수의 영향이 섞였기 때문이다. 그래도 21개를 함께 옮긴 규칙의 정확한 평균은 7.30에서 7.51로 커졌다.</p>
+
+<p>이렇게 420번 움직인다. 움직일 때마다 100일을 새로 만든다. 이 battery에서는 두 가지를 더 정해야 한다.</p>
+
+<ul>
+  <li>가격은 3.5와 52.5 사이다. 움직인 기준이 이 범위를 벗어나면 가까운 끝값으로 되돌린다.</li>
+  <li>기준을 따로 고치다 보면 사는 기준이 파는 기준보다 높아질 수 있다. 가격이 두 조건에 모두 맞으면 산다. 가득 차 있으면 살 수 없으므로 판다.</li>
+</ul>
+
+<p>막대를 움직이기 전에 짐작해 보자. 아침과 저녁에 두 기준은 어떻게 달라질까?</p>
+
+<figure class="interactive" id="fig-climb">
+  <div class="plot-host" id="climb-plot"></div>
+  <div class="readout" id="climb-readout" aria-live="polite"><div>실행한 횟수 <b id="climb-runs">0</b></div><div>정확한 평균 <b id="climb-mean">7.30</b></div></div>
+  <div class="controls">
+    <div class="control"><label for="climb-k">움직인 횟수 <b id="climb-k-value">0</b></label><input type="range" id="climb-k" min="0" max="9" step="1" value="0"></div>
+  </div>
+  <figcaption><b>막대를 움직이면 시각마다의 두 기준이 바뀐다.</b> 채운 점이 파는 기준, 빈 점이 사는 기준이다. 점선은 출발한 7과 10이다. 움직인 횟수는 0, 1, 2, 5, 10, 20, 50, 100, 200, 420이다. 움직일 때는 100일의 평균만 쓰고, 막대 위에 적은 정확한 평균은 결과를 확인하려고 따로 계산했다.</figcaption>
+</figure>
+
+<p>저녁의 두 기준은 오르내리다가 출발할 때보다 낮아졌다. 420번 움직인 뒤 사는 기준은 ${t=0}$에서 9.5, ${t=10}$에서 3.6이다. 파는 기준은 ${t=1}$에서 12.6, ${t=10}$에서 5.6이다. 아침에는 팔 시간이 많이 남아 있어 조금 비싸도 사 두고, 저녁에는 남은 전기를 싸게라도 판다. 정확한 평균은 7.30에서 12.68로 커졌다.</p>
+
+<p>${t=10}$의 사는 기준은 앞에서 구한 5.01보다 더 낮은 3.6이다. 5.01은 battery가 비어 있을 때의 계산이다. 이미 1이 남아 있으면 ${t=11}$에는 그것만 팔 수 있어, 더 산 전기는 버리게 된다. 이 규칙은 남은 양과 관계없이 같은 기준을 쓰므로 기준이 더 낮아진다.</p>
+
+<figure id="fig-progress">
+  <svg class="plot" viewBox="0 0 340 372" width="422" height="461" role="img" aria-labelledby="fig-progress-title">
+  <title id="fig-progress-title">난수를 바꾸어 여섯 번 되풀이한 기록. 정확한 평균은 모두 7.30에서 시작해 420번 움직인 뒤 12.65에서 12.76 사이가 된다. 도중에 작아진 때도 있다.</title>
+  <text x="4.0" y="14.0" class="label " text-anchor="start" style="font-size:12.5px">420번까지</text>
+  <line x1="30.0" y1="152.0" x2="326.0" y2="152.0" class="grid"/>
+  <line x1="30.0" y1="110.0" x2="326.0" y2="110.0" class="grid"/>
+  <line x1="30.0" y1="68.0" x2="326.0" y2="68.0" class="grid"/>
+  <line x1="30.0" y1="26.0" x2="326.0" y2="26.0" class="grid"/>
+  <text x="24.0" y="156.0" class="label muted" text-anchor="end" style="font-size:12.5px">7</text>
+  <text x="24.0" y="114.0" class="label muted" text-anchor="end" style="font-size:12.5px">9</text>
+  <text x="24.0" y="72.0" class="label muted" text-anchor="end" style="font-size:12.5px">11</text>
+  <text x="24.0" y="30.0" class="label muted" text-anchor="end" style="font-size:12.5px">13</text>
+  <text x="30.0" y="168.0" class="label muted" text-anchor="middle" style="font-size:12.5px">0</text>
+  <text x="100.5" y="168.0" class="label muted" text-anchor="middle" style="font-size:12.5px">100</text>
+  <text x="171.0" y="168.0" class="label muted" text-anchor="middle" style="font-size:12.5px">200</text>
+  <text x="241.4" y="168.0" class="label muted" text-anchor="middle" style="font-size:12.5px">300</text>
+  <text x="326.0" y="168.0" class="label muted" text-anchor="middle" style="font-size:12.5px">420</text>
+  <polyline points="30.0,145.7 32.1,134.8 34.2,129.7 36.3,114.6 38.5,108.0 40.6,107.7 42.7,107.6 44.8,99.1 46.9,88.2 49.0,83.0 51.1,82.4 53.3,81.2 55.4,79.1 57.5,75.8 59.6,73.8 61.7,70.7 63.8,72.1 65.9,71.5 68.1,70.2 70.2,68.7 72.3,65.8 74.4,65.5 76.5,66.3 78.6,63.7 80.7,63.5 82.9,63.6 85.0,62.3 87.1,62.1 89.2,60.9 91.3,59.5 93.4,59.3 95.5,55.2 97.7,54.2 99.8,52.7 101.9,52.3 104.0,50.5 106.1,50.4 108.2,49.9 110.3,50.4 112.5,48.9 114.6,48.6 116.7,47.8 118.8,47.2 120.9,46.8 123.0,46.5 125.1,46.2 127.3,46.0 129.4,44.1 131.5,44.1 133.6,43.4 135.7,43.1 137.8,42.9 139.9,42.4 142.1,42.8 144.2,42.0 146.3,41.9 148.4,41.2 150.5,40.3 152.6,40.2 154.7,40.7 156.9,40.6 159.0,39.3 161.1,39.3 163.2,39.3 165.3,39.7 167.4,39.5 169.5,39.6 171.7,39.1 173.8,39.0 175.9,39.1 178.0,39.1 180.1,38.4 182.2,38.1 184.3,38.1 186.5,38.0 188.6,38.3 190.7,38.2 192.8,38.3 194.9,38.2 197.0,37.7 199.1,37.8 201.3,37.6 203.4,37.5 205.5,37.2 207.6,37.3 209.7,37.3 211.8,37.2 213.9,37.8 216.1,37.8 218.2,37.6 220.3,37.1 222.4,37.2 224.5,36.8 226.6,36.9 228.7,36.7 230.9,36.9 233.0,36.2 235.1,36.7 237.2,36.6 239.3,36.3 241.4,35.9 243.5,35.9 245.7,35.8 247.8,35.4 249.9,35.2 252.0,34.9 254.1,34.9 256.2,34.9 258.3,34.7 260.5,35.0 262.6,35.1 264.7,34.7 266.8,34.7 268.9,34.7 271.0,34.7 273.1,34.7 275.3,34.5 277.4,34.4 279.5,34.2 281.6,34.2 283.7,34.0 285.8,33.4 287.9,33.5 290.1,33.5 292.2,33.4 294.3,33.4 296.4,33.0 298.5,32.9 300.6,32.7 302.7,32.7 304.9,32.8 307.0,32.8 309.1,32.6 311.2,32.6 313.3,32.4 315.4,32.4 317.5,32.3 319.7,32.4 321.8,32.3 323.9,32.6 326.0,32.5" class="line muted" style="stroke-width:1;opacity:.6"/>
+  <polyline points="30.0,145.7 32.1,140.9 34.2,131.9 36.3,126.4 38.5,124.9 40.6,122.8 42.7,116.9 44.8,102.8 46.9,96.4 49.0,94.5 51.1,90.9 53.3,83.3 55.4,74.6 57.5,69.8 59.6,68.1 61.7,68.9 63.8,70.2 65.9,68.1 68.1,66.0 70.2,59.9 72.3,59.8 74.4,59.4 76.5,59.3 78.6,57.2 80.7,52.7 82.9,52.8 85.0,52.5 87.1,51.9 89.2,49.1 91.3,49.4 93.4,47.6 95.5,47.2 97.7,46.3 99.8,46.9 101.9,46.0 104.0,45.6 106.1,44.8 108.2,45.0 110.3,44.5 112.5,44.5 114.6,44.5 116.7,44.7 118.8,44.2 120.9,43.8 123.0,44.9 125.1,45.0 127.3,43.8 129.4,44.9 131.5,43.7 133.6,43.5 135.7,44.4 137.8,43.2 139.9,43.6 142.1,41.8 144.2,41.4 146.3,40.9 148.4,40.3 150.5,40.2 152.6,40.2 154.7,40.5 156.9,40.2 159.0,40.1 161.1,39.4 163.2,39.8 165.3,39.5 167.4,39.3 169.5,39.6 171.7,39.4 173.8,39.2 175.9,39.0 178.0,39.0 180.1,38.8 182.2,38.6 184.3,39.1 186.5,39.0 188.6,38.9 190.7,38.9 192.8,39.2 194.9,39.0 197.0,38.9 199.1,38.7 201.3,38.2 203.4,37.8 205.5,37.6 207.6,37.2 209.7,37.6 211.8,37.6 213.9,37.6 216.1,37.5 218.2,37.0 220.3,36.2 222.4,36.1 224.5,36.0 226.6,36.0 228.7,36.1 230.9,35.6 233.0,35.2 235.1,35.2 237.2,35.3 239.3,35.5 241.4,35.1 243.5,35.2 245.7,35.1 247.8,34.6 249.9,34.7 252.0,34.9 254.1,35.0 256.2,34.3 258.3,34.3 260.5,34.1 262.6,33.9 264.7,33.8 266.8,33.9 268.9,33.8 271.0,33.8 273.1,33.8 275.3,33.9 277.4,33.6 279.5,33.6 281.6,33.5 283.7,33.8 285.8,33.9 287.9,33.7 290.1,33.7 292.2,33.7 294.3,33.7 296.4,33.6 298.5,33.4 300.6,33.5 302.7,33.5 304.9,33.5 307.0,33.1 309.1,33.2 311.2,33.1 313.3,33.0 315.4,32.9 317.5,32.9 319.7,33.0 321.8,32.8 323.9,32.7 326.0,32.9" class="line muted" style="stroke-width:1;opacity:.6"/>
+  <polyline points="30.0,145.7 32.1,142.5 34.2,139.0 36.3,113.0 38.5,98.2 40.6,93.1 42.7,87.6 44.8,73.3 46.9,66.7 49.0,65.0 51.1,65.1 53.3,61.0 55.4,58.1 57.5,57.9 59.6,57.8 61.7,56.1 63.8,53.7 65.9,51.8 68.1,54.9 70.2,55.4 72.3,55.0 74.4,53.2 76.5,51.6 78.6,51.6 80.7,51.1 82.9,50.7 85.0,50.4 87.1,48.5 89.2,48.2 91.3,47.7 93.4,47.3 95.5,46.9 97.7,47.2 99.8,47.3 101.9,47.0 104.0,47.4 106.1,46.1 108.2,46.6 110.3,46.6 112.5,46.8 114.6,46.4 116.7,46.3 118.8,46.9 120.9,45.2 123.0,45.2 125.1,44.7 127.3,44.2 129.4,44.6 131.5,43.5 133.6,43.5 135.7,43.5 137.8,42.4 139.9,42.4 142.1,42.3 144.2,42.2 146.3,42.0 148.4,40.8 150.5,40.7 152.6,40.8 154.7,40.7 156.9,40.7 159.0,40.7 161.1,40.0 163.2,40.0 165.3,40.0 167.4,40.0 169.5,40.0 171.7,39.5 173.8,39.4 175.9,39.4 178.0,39.4 180.1,39.6 182.2,39.2 184.3,39.0 186.5,39.6 188.6,39.7 190.7,40.0 192.8,39.7 194.9,39.5 197.0,39.5 199.1,39.8 201.3,39.4 203.4,39.2 205.5,39.0 207.6,39.1 209.7,38.7 211.8,38.3 213.9,37.9 216.1,38.0 218.2,38.0 220.3,37.5 222.4,37.6 224.5,36.8 226.6,37.0 228.7,37.1 230.9,37.2 233.0,36.8 235.1,36.4 237.2,36.2 239.3,35.7 241.4,35.8 243.5,35.4 245.7,35.4 247.8,34.9 249.9,34.7 252.0,34.7 254.1,34.7 256.2,34.5 258.3,34.5 260.5,34.5 262.6,34.6 264.7,34.7 266.8,34.6 268.9,34.3 271.0,34.1 273.1,34.0 275.3,34.0 277.4,33.7 279.5,33.5 281.6,33.3 283.7,33.3 285.8,33.5 287.9,33.7 290.1,33.5 292.2,33.4 294.3,33.3 296.4,33.3 298.5,33.3 300.6,33.6 302.7,33.6 304.9,33.7 307.0,33.7 309.1,33.8 311.2,33.7 313.3,33.7 315.4,33.6 317.5,33.6 319.7,33.4 321.8,33.4 323.9,33.4 326.0,33.4" class="line muted" style="stroke-width:1;opacity:.6"/>
+  <polyline points="30.0,145.7 32.1,140.9 34.2,120.2 36.3,96.2 38.5,93.5 40.6,89.9 42.7,89.7 44.8,86.8 46.9,84.9 49.0,84.4 51.1,81.3 53.3,71.2 55.4,73.0 57.5,71.7 59.6,70.1 61.7,69.2 63.8,66.9 65.9,65.7 68.1,61.7 70.2,59.2 72.3,57.3 74.4,57.8 76.5,55.9 78.6,56.2 80.7,53.7 82.9,53.1 85.0,51.6 87.1,50.0 89.2,49.5 91.3,48.8 93.4,45.3 95.5,45.4 97.7,43.9 99.8,44.1 101.9,44.0 104.0,44.1 106.1,44.2 108.2,43.2 110.3,42.8 112.5,41.1 114.6,40.2 116.7,39.7 118.8,40.1 120.9,40.0 123.0,40.9 125.1,40.9 127.3,40.5 129.4,40.1 131.5,40.0 133.6,39.8 135.7,39.9 137.8,39.9 139.9,39.3 142.1,38.9 144.2,38.5 146.3,38.3 148.4,38.2 150.5,37.9 152.6,38.1 154.7,37.6 156.9,37.1 159.0,36.9 161.1,37.0 163.2,37.1 165.3,36.9 167.4,37.4 169.5,37.1 171.7,36.6 173.8,36.6 175.9,35.9 178.0,35.5 180.1,35.4 182.2,34.8 184.3,34.5 186.5,34.5 188.6,34.6 190.7,34.6 192.8,34.7 194.9,34.9 197.0,35.0 199.1,34.4 201.3,33.7 203.4,33.7 205.5,33.5 207.6,33.1 209.7,33.1 211.8,33.2 213.9,33.2 216.1,32.9 218.2,32.9 220.3,32.7 222.4,32.8 224.5,32.8 226.6,32.7 228.7,32.9 230.9,32.5 233.0,32.5 235.1,32.6 237.2,32.5 239.3,32.0 241.4,32.2 243.5,32.3 245.7,32.2 247.8,32.3 249.9,32.3 252.0,32.2 254.1,32.3 256.2,32.4 258.3,32.3 260.5,32.1 262.6,32.2 264.7,32.1 266.8,31.9 268.9,32.3 271.0,32.1 273.1,32.0 275.3,32.0 277.4,31.9 279.5,31.8 281.6,31.8 283.7,31.7 285.8,31.7 287.9,31.8 290.1,31.6 292.2,31.7 294.3,31.5 296.4,31.3 298.5,31.2 300.6,31.3 302.7,31.3 304.9,31.2 307.0,31.3 309.1,31.3 311.2,31.3 313.3,31.2 315.4,31.2 317.5,31.2 319.7,31.2 321.8,31.2 323.9,31.1 326.0,31.1" class="line muted" style="stroke-width:1;opacity:.6"/>
+  <polyline points="30.0,145.7 32.1,134.1 34.2,131.9 36.3,121.9 38.5,122.1 40.6,110.2 42.7,105.1 44.8,99.9 46.9,88.4 49.0,81.8 51.1,78.1 53.3,77.8 55.4,75.7 57.5,72.6 59.6,67.7 61.7,68.0 63.8,66.2 65.9,68.8 68.1,66.4 70.2,65.7 72.3,64.8 74.4,64.5 76.5,63.8 78.6,61.7 80.7,59.5 82.9,59.3 85.0,57.0 87.1,56.2 89.2,52.6 91.3,51.7 93.4,51.7 95.5,50.5 97.7,50.9 99.8,50.1 101.9,49.7 104.0,48.3 106.1,48.5 108.2,48.3 110.3,47.3 112.5,47.3 114.6,46.7 116.7,45.9 118.8,45.2 120.9,45.8 123.0,45.8 125.1,45.8 127.3,44.2 129.4,44.4 131.5,43.9 133.6,43.4 135.7,42.4 137.8,42.2 139.9,42.0 142.1,41.8 144.2,41.7 146.3,41.7 148.4,41.8 150.5,41.5 152.6,41.1 154.7,41.0 156.9,40.8 159.0,40.8 161.1,40.9 163.2,41.0 165.3,40.8 167.4,40.7 169.5,40.2 171.7,39.8 173.8,39.5 175.9,39.5 178.0,39.3 180.1,39.2 182.2,39.1 184.3,39.0 186.5,39.2 188.6,39.2 190.7,38.6 192.8,38.5 194.9,38.2 197.0,38.2 199.1,38.2 201.3,38.0 203.4,37.7 205.5,37.8 207.6,37.2 209.7,36.9 211.8,36.5 213.9,36.1 216.1,36.1 218.2,35.9 220.3,35.9 222.4,35.6 224.5,35.6 226.6,35.6 228.7,35.6 230.9,35.3 233.0,35.3 235.1,35.5 237.2,35.5 239.3,35.4 241.4,35.5 243.5,35.3 245.7,34.6 247.8,34.4 249.9,34.4 252.0,34.5 254.1,34.2 256.2,34.0 258.3,34.1 260.5,34.0 262.6,33.6 264.7,33.7 266.8,33.9 268.9,33.8 271.0,33.7 273.1,33.6 275.3,33.8 277.4,33.6 279.5,33.6 281.6,33.5 283.7,33.6 285.8,33.6 287.9,33.6 290.1,33.3 292.2,33.3 294.3,33.6 296.4,33.5 298.5,33.5 300.6,33.5 302.7,33.5 304.9,33.5 307.0,33.7 309.1,33.6 311.2,33.6 313.3,33.5 315.4,33.4 317.5,33.3 319.7,33.4 321.8,33.3 323.9,33.4 326.0,33.5" class="line muted" style="stroke-width:1;opacity:.6"/>
+  <polyline points="30.0,145.7 32.1,136.2 34.2,120.2 36.3,118.8 38.5,118.5 40.6,108.5 42.7,102.1 44.8,95.6 46.9,81.1 49.0,70.1 51.1,68.5 53.3,68.6 55.4,69.2 57.5,65.7 59.6,63.6 61.7,62.8 63.8,62.0 65.9,58.7 68.1,56.7 70.2,53.8 72.3,50.8 74.4,49.9 76.5,49.1 78.6,48.2 80.7,48.2 82.9,48.1 85.0,48.4 87.1,48.3 89.2,46.5 91.3,46.6 93.4,46.4 95.5,46.3 97.7,44.9 99.8,44.4 101.9,43.7 104.0,43.3 106.1,44.4 108.2,44.2 110.3,43.3 112.5,43.4 114.6,44.2 116.7,43.0 118.8,42.9 120.9,42.4 123.0,42.1 125.1,42.4 127.3,42.3 129.4,42.0 131.5,41.8 133.6,40.8 135.7,40.8 137.8,40.2 139.9,40.2 142.1,39.9 144.2,41.2 146.3,41.0 148.4,40.1 150.5,40.4 152.6,39.7 154.7,39.5 156.9,40.2 159.0,40.1 161.1,39.8 163.2,39.9 165.3,39.9 167.4,39.4 169.5,39.0 171.7,39.2 173.8,39.1 175.9,38.8 178.0,38.6 180.1,38.3 182.2,37.9 184.3,38.0 186.5,37.4 188.6,37.4 190.7,37.0 192.8,36.6 194.9,36.6 197.0,36.7 199.1,36.7 201.3,36.6 203.4,36.4 205.5,36.4 207.6,36.4 209.7,36.2 211.8,36.5 213.9,36.6 216.1,36.7 218.2,36.4 220.3,35.9 222.4,35.8 224.5,35.8 226.6,35.7 228.7,35.4 230.9,35.3 233.0,35.4 235.1,35.3 237.2,35.2 239.3,34.9 241.4,35.1 243.5,34.8 245.7,34.5 247.8,34.7 249.9,34.9 252.0,34.5 254.1,34.6 256.2,34.8 258.3,34.9 260.5,34.5 262.6,34.3 264.7,34.4 266.8,34.4 268.9,34.4 271.0,34.3 273.1,34.3 275.3,34.2 277.4,34.1 279.5,34.0 281.6,33.9 283.7,33.8 285.8,33.7 287.9,33.6 290.1,33.5 292.2,33.4 294.3,33.4 296.4,33.4 298.5,33.2 300.6,33.0 302.7,33.1 304.9,33.0 307.0,33.1 309.1,33.0 311.2,33.1 313.3,33.1 315.4,33.2 317.5,33.1 319.7,32.9 321.8,32.9 323.9,32.7 326.0,32.7" class="line curve"/>
+  <text x="4.0" y="194.0" class="label " text-anchor="start" style="font-size:12.5px">처음 60번</text>
+  <line x1="30.0" y1="332.0" x2="326.0" y2="332.0" class="grid"/>
+  <line x1="30.0" y1="290.0" x2="326.0" y2="290.0" class="grid"/>
+  <line x1="30.0" y1="248.0" x2="326.0" y2="248.0" class="grid"/>
+  <line x1="30.0" y1="206.0" x2="326.0" y2="206.0" class="grid"/>
+  <text x="24.0" y="336.0" class="label muted" text-anchor="end" style="font-size:12.5px">7</text>
+  <text x="24.0" y="294.0" class="label muted" text-anchor="end" style="font-size:12.5px">9</text>
+  <text x="24.0" y="252.0" class="label muted" text-anchor="end" style="font-size:12.5px">11</text>
+  <text x="24.0" y="210.0" class="label muted" text-anchor="end" style="font-size:12.5px">13</text>
+  <text x="30.0" y="348.0" class="label muted" text-anchor="middle" style="font-size:12.5px">0</text>
+  <text x="79.3" y="348.0" class="label muted" text-anchor="middle" style="font-size:12.5px">10</text>
+  <text x="128.7" y="348.0" class="label muted" text-anchor="middle" style="font-size:12.5px">20</text>
+  <text x="178.0" y="348.0" class="label muted" text-anchor="middle" style="font-size:12.5px">30</text>
+  <text x="227.3" y="348.0" class="label muted" text-anchor="middle" style="font-size:12.5px">40</text>
+  <text x="276.7" y="348.0" class="label muted" text-anchor="middle" style="font-size:12.5px">50</text>
+  <text x="326.0" y="348.0" class="label muted" text-anchor="middle" style="font-size:12.5px">60</text>
+  <text x="326.0" y="365.0" class="label muted" text-anchor="end" style="font-size:12.5px">움직인 횟수</text>
+  <polyline points="30.0,325.7 34.9,324.5 39.9,315.0 44.8,314.8 49.7,310.1 54.7,309.7 59.6,309.7 64.5,307.0 69.5,297.1 74.4,294.6 79.3,293.3 84.3,291.2 89.2,288.0 94.1,288.8 99.1,287.8 104.0,287.7 108.9,287.1 113.9,287.2 118.8,287.6 123.7,283.3 128.7,281.2 133.6,279.1 138.5,269.6 143.5,269.6 148.4,268.2 153.3,266.8 158.3,262.5 163.2,263.0 168.1,262.4 173.1,262.3 178.0,262.4 182.9,262.9 187.9,262.9 192.8,261.2 197.7,261.2 202.7,260.2 207.6,259.1 212.5,256.2 217.5,255.7 222.4,255.8 227.3,255.2 232.3,254.3 237.2,253.8 242.1,252.4 247.1,250.8 252.0,250.7 256.9,250.7 261.9,252.2 266.8,252.1 271.7,251.4 276.7,251.5 281.6,251.5 286.5,251.8 291.5,251.8 296.4,250.2 301.3,249.1 306.3,249.1 311.2,248.7 316.1,247.5 321.1,246.8 326.0,245.8" class="line muted" style="stroke-width:1;opacity:.6"/>
+  <polyline points="30.0,325.7 34.9,321.3 39.9,321.0 44.8,320.9 49.7,315.9 54.7,315.3 59.6,311.9 64.5,311.8 69.5,306.8 74.4,306.4 79.3,306.4 84.3,306.3 89.2,304.9 94.1,304.0 99.1,304.5 104.0,302.8 108.9,302.1 113.9,298.4 118.8,296.9 123.7,291.6 128.7,286.6 133.6,282.8 138.5,280.9 143.5,280.8 148.4,276.4 153.3,276.0 158.3,275.8 163.2,274.5 168.1,272.3 173.1,272.4 178.0,270.9 182.9,270.6 187.9,263.2 192.8,263.3 197.7,259.9 202.7,258.6 207.6,254.6 212.5,254.6 217.5,253.5 222.4,249.8 227.3,250.3 232.3,249.6 237.2,248.1 242.1,248.1 247.1,248.4 252.0,248.9 256.9,248.4 261.9,248.3 266.8,250.2 271.7,248.4 276.7,248.1 281.6,248.1 286.5,247.8 291.5,248.2 296.4,246.0 301.3,244.5 306.3,242.9 311.2,239.9 316.1,239.1 321.1,239.8 326.0,239.8" class="line muted" style="stroke-width:1;opacity:.6"/>
+  <polyline points="30.0,325.7 34.9,324.4 39.9,324.4 44.8,322.5 49.7,322.3 54.7,322.9 59.6,319.0 64.5,306.5 69.5,297.5 74.4,293.0 79.3,290.7 84.3,288.4 89.2,278.2 94.1,273.0 99.1,271.9 104.0,273.1 108.9,269.9 113.9,268.6 118.8,267.6 123.7,268.3 128.7,256.9 133.6,253.3 138.5,253.4 143.5,252.2 148.4,246.7 153.3,245.1 158.3,245.1 163.2,245.0 168.1,244.9 173.1,245.5 178.0,245.1 182.9,243.5 187.9,241.6 192.8,241.0 197.7,241.3 202.7,239.4 207.6,238.1 212.5,237.0 217.5,237.7 222.4,237.9 227.3,237.8 232.3,237.8 237.2,237.8 242.1,235.8 247.1,236.1 252.0,236.1 256.9,236.7 261.9,236.9 266.8,233.7 271.7,233.6 276.7,233.3 281.6,231.8 286.5,233.9 291.5,234.7 296.4,234.9 301.3,234.2 306.3,235.3 311.2,235.4 316.1,235.3 321.1,235.0 326.0,235.0" class="line muted" style="stroke-width:1;opacity:.6"/>
+  <polyline points="30.0,325.7 34.9,324.0 39.9,320.9 44.8,320.9 49.7,300.6 54.7,300.6 59.6,300.2 64.5,276.5 69.5,277.0 74.4,276.2 79.3,275.3 84.3,275.2 89.2,273.5 94.1,272.3 99.1,272.2 104.0,269.9 108.9,270.3 113.9,269.8 118.8,269.7 123.7,268.8 128.7,269.0 133.6,266.8 138.5,266.9 143.5,265.2 148.4,264.9 153.3,265.1 158.3,264.3 163.2,264.4 168.1,261.3 173.1,261.3 178.0,261.3 182.9,261.6 187.9,254.5 192.8,251.2 197.7,250.8 202.7,253.2 207.6,253.0 212.5,253.3 217.5,251.9 222.4,251.7 227.3,251.7 232.3,251.7 237.2,250.1 242.1,249.9 247.1,249.7 252.0,249.2 256.9,249.2 261.9,249.1 266.8,246.9 271.7,246.9 276.7,246.0 281.6,245.7 286.5,245.7 291.5,243.2 296.4,241.7 301.3,241.4 306.3,240.0 311.2,239.2 316.1,239.0 321.1,237.5 326.0,237.3" class="line muted" style="stroke-width:1;opacity:.6"/>
+  <polyline points="30.0,325.7 34.9,326.0 39.9,325.2 44.8,314.1 49.7,313.8 54.7,313.8 59.6,311.9 64.5,309.8 69.5,308.5 74.4,301.9 79.3,301.9 84.3,301.8 89.2,302.1 94.1,299.5 99.1,292.1 104.0,290.2 108.9,285.7 113.9,285.7 118.8,285.1 123.7,285.1 128.7,280.4 133.6,279.9 138.5,275.0 143.5,269.6 148.4,268.4 153.3,264.8 158.3,264.8 163.2,261.8 168.1,261.1 173.1,260.6 178.0,258.1 182.9,257.7 187.9,257.7 192.8,257.8 197.7,256.0 202.7,256.4 207.6,255.7 212.5,253.7 217.5,253.6 222.4,252.6 227.3,252.7 232.3,252.2 237.2,247.7 242.1,248.0 247.1,248.0 252.0,248.0 256.9,246.7 261.9,246.7 266.8,246.2 271.7,247.2 276.7,247.9 281.6,248.8 286.5,249.1 291.5,248.7 296.4,246.4 301.3,246.3 306.3,245.3 311.2,245.7 316.1,245.8 321.1,246.0 326.0,244.8" class="line muted" style="stroke-width:1;opacity:.6"/>
+  <polyline points="30.0,325.7 34.9,321.4 39.9,320.5 44.8,316.2 49.7,316.2 54.7,313.0 59.6,300.2 64.5,298.5 69.5,298.5 74.4,298.8 79.3,299.3 84.3,298.7 89.2,298.5 94.1,297.9 99.1,297.7 104.0,288.5 108.9,287.8 113.9,282.1 118.8,282.1 123.7,281.5 128.7,280.0 133.6,275.6 138.5,274.2 143.5,274.2 148.4,261.1 153.3,260.8 158.3,261.3 163.2,250.1 168.1,250.3 173.1,249.6 178.0,248.5 182.9,248.5 187.9,249.0 192.8,248.6 197.7,249.5 202.7,250.1 207.6,249.2 212.5,247.5 217.5,245.8 222.4,245.7 227.3,243.4 232.3,243.8 237.2,243.6 242.1,243.3 247.1,242.8 252.0,242.8 256.9,242.8 261.9,243.1 266.8,242.0 271.7,238.9 276.7,238.8 281.6,238.7 286.5,237.7 291.5,237.9 296.4,236.7 301.3,236.3 306.3,235.0 311.2,233.8 316.1,232.2 321.1,231.0 326.0,230.8" class="line curve"/>
+  </svg>
+  <figcaption><b>여섯 기록 모두 커졌다. 조금씩 작아진 때도 있다.</b> 세로축은 정확한 평균이다. 굵은 선은 앞의 조작 그림과 같은 기록이고, 가는 선은 난수를 바꾸어 되풀이한 다섯 기록이다.</figcaption>
+</figure>
+
+<p>움직일 때마다 좋아지지는 않는다. 굵은 선의 기록에서는 420번 가운데 154번 정확한 평균이 작아졌다. 작아진 폭은 대부분 그림에서 알아보기 어려울 만큼 작다. 다른 수의 영향과 표본 오차 때문에 방향이 틀릴 때가 있고, 방향이 맞아도 너무 멀리 옮길 수 있다. 그래도 여섯 기록 모두 7.30에서 12.6 이상으로 커졌다.</p>
+
+<p>이 결과는 증명이 아니라 모의실험으로 얻은 것이다. ${\eta_k=\frac{15}{k+60}}$는 <a href="808-stochastic-gradient-descent.html#def-robbins-monro">Robbins–Monro conditions</a>를 만족하지만, <a href="808-stochastic-gradient-descent.html#thm-decrease">줄어드는 step size의 정리</a>를 여기에 쓸 수는 없다. 그 정리에서는 작게 하려는 함수가 strongly convex여야 하고, 어림한 gradient의 기댓값이 gradient와 같아야 한다. 여기서 작게 하려는 함수는 $-F$다. 가격은 12.5와 13.5 사이에서 나오지 않으므로, 파는 기준을 이 사이에서 바꾸어도 $F$가 그대로다. 이렇게 평평한 곳이 있는 함수는 strongly convex가 아니다. 또 폭을 1로 정해 두어 어림의 기댓값이 gradient와 조금 다르다.</p>
+
+<h2 id="same-runs">하나씩 고치면 안 되나</h2>
+
+<p>수 하나씩 재는 방법도 같은 횟수만큼 실행하면 좋은 수를 찾지 않을까? 세 방법을 모두 7과 10에서 시작해 840번씩 실행해 보자.</p>
+
+<ul>
+  <li><b>함께.</b> 두 번 실행할 때마다 21개를 모두 고친다. 앞에서 쓴 SPSA다.</li>
+  <li><b>모두 잰 뒤.</b> 하나씩 흔들어 21개의 기울기를 다 잰 다음 한꺼번에 고친다. 42번마다 한 번 움직인다.</li>
+  <li><b>차례로.</b> 수 하나를 흔들어 두 번 실행하고 그 수만 바로 고친다. 다음 수로 넘어가고, 21개를 다 고치면 처음 수부터 되풀이한다.</li>
+</ul>
+
+<p>step size는 방법마다 후보를 열 가지씩 시험해 따로 정했고, 비교할 때는 그때 쓰지 않은 난수로 새로 실행했다.</p>
+
+<figure id="fig-runs">
+  <svg class="plot" viewBox="0 0 340 402" width="422" height="498" role="img" aria-labelledby="fig-runs-title">
+  <title id="fig-runs-title">세 방법으로 840번씩 실행한 결과. 42번 실행한 뒤의 평균은 ‘함께’ 약 10, ‘모두 잰 뒤’ 약 10, ‘차례로’ 약 11이고, 840번 뒤에는 모두 약 12.7이다.</title>
+  <line x1="8.0" y1="10.0" x2="32.0" y2="10.0" class="line curve" style="stroke-width:3"/>
+  <text x="38.0" y="14.0" class="label " text-anchor="start" style="font-size:12.5px">함께</text>
+  <line x1="90.0" y1="10.0" x2="114.0" y2="10.0" class="line muted"/>
+  <circle cx="102.0" cy="10.0" r="3.4" class="dot curve"/>
+  <text x="120.0" y="14.0" class="label " text-anchor="start" style="font-size:12.5px">모두 잰 뒤</text>
+  <line x1="206.0" y1="10.0" x2="230.0" y2="10.0" class="line muted" style="stroke-width:1.6"/>
+  <text x="236.0" y="14.0" class="label " text-anchor="start" style="font-size:12.5px">차례로</text>
+  <text x="4.0" y="42.0" class="label " text-anchor="start" style="font-size:12.5px">840번까지</text>
+  <line x1="30.0" y1="180.0" x2="326.0" y2="180.0" class="grid"/>
+  <line x1="30.0" y1="138.0" x2="326.0" y2="138.0" class="grid"/>
+  <line x1="30.0" y1="96.0" x2="326.0" y2="96.0" class="grid"/>
+  <line x1="30.0" y1="54.0" x2="326.0" y2="54.0" class="grid"/>
+  <text x="24.0" y="184.0" class="label muted" text-anchor="end" style="font-size:12.5px">7</text>
+  <text x="24.0" y="142.0" class="label muted" text-anchor="end" style="font-size:12.5px">9</text>
+  <text x="24.0" y="100.0" class="label muted" text-anchor="end" style="font-size:12.5px">11</text>
+  <text x="24.0" y="58.0" class="label muted" text-anchor="end" style="font-size:12.5px">13</text>
+  <text x="30.0" y="196.0" class="label muted" text-anchor="middle" style="font-size:12.5px">0</text>
+  <text x="104.0" y="196.0" class="label muted" text-anchor="middle" style="font-size:12.5px">210</text>
+  <text x="178.0" y="196.0" class="label muted" text-anchor="middle" style="font-size:12.5px">420</text>
+  <text x="252.0" y="196.0" class="label muted" text-anchor="middle" style="font-size:12.5px">630</text>
+  <text x="326.0" y="196.0" class="label muted" text-anchor="middle" style="font-size:12.5px">840</text>
+  <polyline points="30.0,173.7 30.7,164.6 31.4,161.7 32.1,162.4 32.8,162.8 33.5,163.5 34.2,164.0 34.9,164.0 35.6,162.0 36.3,156.2 37.0,140.8 37.8,116.4 38.5,113.6 39.2,112.1 39.9,111.4 40.6,111.2 41.3,111.5 42.0,111.6 42.7,110.6 43.4,106.9 44.1,101.9 44.8,95.2 45.5,94.8 46.2,94.5 46.9,93.9 47.6,93.8 48.3,94.2 49.0,94.3 49.7,94.5 50.4,94.3 51.1,92.6 51.8,91.1 52.6,90.6 53.3,89.1 54.0,88.4 54.7,88.0 55.4,87.9 56.1,87.8 56.8,88.0 57.5,87.9 58.2,87.2 58.9,84.7 59.6,81.0 60.3,80.9 61.0,81.0 61.7,80.9 62.4,80.8 63.1,80.5 63.8,80.6 64.5,80.5 65.2,80.6 65.9,80.3 66.6,79.9 67.4,79.9 68.1,79.5 68.8,79.0 69.5,78.8 70.2,78.6 70.9,78.2 71.6,78.0 72.3,78.0 73.0,77.9 73.7,76.8 74.4,74.7 75.8,74.4 79.3,73.9 82.9,73.5 86.4,73.0 89.9,71.5 93.4,71.2 97.0,71.1 100.5,70.6 104.0,69.2 107.5,69.1 111.0,68.8 114.6,68.6 118.1,68.0 121.6,67.1 125.1,66.9 128.7,66.3 132.2,66.1 135.7,65.2 139.2,64.9 142.8,64.8 146.3,64.5 149.8,63.8 153.3,63.5 156.9,63.3 160.4,63.3 163.9,63.0 167.4,62.9 171.0,62.7 174.5,62.5 178.0,62.3 181.5,62.2 185.0,62.0 188.6,62.0 192.1,61.8 195.6,61.8 199.1,61.6 202.7,61.5 206.2,61.3 209.7,61.2 213.2,61.2 216.8,61.1 220.3,61.1 223.8,61.0 227.3,61.0 230.9,61.0 234.4,61.0 237.9,60.8 241.4,60.7 245.0,60.6 248.5,60.5 252.0,60.4 255.5,60.4 259.0,60.5 262.6,60.4 266.1,60.3 269.6,60.1 273.1,60.1 276.7,60.0 280.2,60.1 283.7,60.0 287.2,59.9 290.8,59.8 294.3,59.7 297.8,59.6 301.3,59.5 304.9,59.6 308.4,59.5 311.9,59.5 315.4,59.4 319.0,59.3 322.5,59.2 326.0,59.3" class="line muted" style="stroke-width:1.6"/>
+  <polyline points="30.0,173.7 44.8,173.7 44.8,118.1 59.6,118.1 59.6,93.7 74.4,93.7 74.4,79.9 89.2,79.9 89.2,73.8 104.0,73.8 104.0,70.0 118.8,70.0 118.8,67.6 133.6,67.6 133.6,65.6 148.4,65.6 148.4,64.0 163.2,64.0 163.2,63.1 178.0,63.1 178.0,62.3 192.8,62.3 192.8,61.8 207.6,61.8 207.6,61.3 222.4,61.3 222.4,61.3 237.2,61.3 237.2,60.9 252.0,60.9 252.0,60.7 266.8,60.7 266.8,60.4 281.6,60.4 281.6,60.2 296.4,60.2 296.4,60.0 311.2,60.0 311.2,59.8 326.0,59.8 326.0,59.7" class="line muted"/>
+  <polyline points="30.0,173.7 30.7,168.2 31.4,164.7 32.1,159.8 32.8,155.7 33.5,151.6 34.2,148.9 34.9,147.0 35.6,145.2 36.3,142.0 37.0,139.4 37.8,136.8 38.5,134.7 39.2,132.7 39.9,131.5 40.6,129.1 41.3,127.6 42.0,124.5 42.7,123.3 43.4,121.7 44.1,120.0 44.8,118.3 45.5,116.3 46.2,114.9 46.9,113.4 47.6,111.7 48.3,111.0 49.0,109.7 49.7,108.9 50.4,107.4 51.1,106.9 51.8,106.4 52.6,105.5 53.3,104.8 54.0,104.0 54.7,103.2 55.4,102.7 56.1,102.1 56.8,101.5 57.5,100.6 58.2,99.6 58.9,98.6 59.6,97.8 60.3,97.1 61.0,96.6 61.7,95.9 62.4,95.5 63.1,95.0 63.8,94.2 64.5,93.7 65.2,93.0 65.9,92.5 66.6,91.6 67.4,91.2 68.1,90.8 68.8,90.2 69.5,89.5 70.2,89.0 70.9,88.4 71.6,88.1 72.3,87.7 73.0,87.2 73.7,86.8 74.4,86.4 75.8,85.6 79.3,83.4 82.9,81.4 86.4,80.2 89.9,78.6 93.4,77.3 97.0,76.3 100.5,75.0 104.0,74.3 107.5,73.3 111.0,72.5 114.6,71.9 118.1,71.5 121.6,70.8 125.1,70.1 128.7,69.7 132.2,69.3 135.7,68.9 139.2,68.4 142.8,67.9 146.3,67.7 149.8,67.4 153.3,67.0 156.9,66.7 160.4,66.3 163.9,66.2 167.4,65.9 171.0,65.7 174.5,65.5 178.0,65.2 181.5,65.0 185.0,64.8 188.6,64.7 192.1,64.5 195.6,64.4 199.1,64.1 202.7,64.0 206.2,63.9 209.7,63.7 213.2,63.6 216.8,63.6 220.3,63.5 223.8,63.4 227.3,63.3 230.9,63.1 234.4,63.1 237.9,62.9 241.4,62.8 245.0,62.7 248.5,62.6 252.0,62.4 255.5,62.4 259.0,62.3 262.6,62.2 266.1,62.1 269.6,62.0 273.1,61.9 276.7,61.9 280.2,61.8 283.7,61.7 287.2,61.6 290.8,61.5 294.3,61.4 297.8,61.4 301.3,61.3 304.9,61.3 308.4,61.2 311.9,61.1 315.4,61.0 319.0,61.0 322.5,60.9 326.0,60.9" class="line curve" style="stroke-width:3"/>
+  <circle cx="30.0" cy="173.7" r="3.4" class="dot curve"/>
+  <circle cx="44.8" cy="118.1" r="3.4" class="dot curve"/>
+  <circle cx="59.6" cy="93.7" r="3.4" class="dot curve"/>
+  <circle cx="74.4" cy="79.9" r="3.4" class="dot curve"/>
+  <circle cx="89.2" cy="73.8" r="3.4" class="dot curve"/>
+  <circle cx="104.0" cy="70.0" r="3.4" class="dot curve"/>
+  <circle cx="118.8" cy="67.6" r="3.4" class="dot curve"/>
+  <circle cx="133.6" cy="65.6" r="3.4" class="dot curve"/>
+  <circle cx="148.4" cy="64.0" r="3.4" class="dot curve"/>
+  <circle cx="163.2" cy="63.1" r="3.4" class="dot curve"/>
+  <circle cx="178.0" cy="62.3" r="3.4" class="dot curve"/>
+  <circle cx="192.8" cy="61.8" r="3.4" class="dot curve"/>
+  <circle cx="207.6" cy="61.3" r="3.4" class="dot curve"/>
+  <circle cx="222.4" cy="61.3" r="3.4" class="dot curve"/>
+  <circle cx="237.2" cy="60.9" r="3.4" class="dot curve"/>
+  <circle cx="252.0" cy="60.7" r="3.4" class="dot curve"/>
+  <circle cx="266.8" cy="60.4" r="3.4" class="dot curve"/>
+  <circle cx="281.6" cy="60.2" r="3.4" class="dot curve"/>
+  <circle cx="296.4" cy="60.0" r="3.4" class="dot curve"/>
+  <circle cx="311.2" cy="59.8" r="3.4" class="dot curve"/>
+  <circle cx="326.0" cy="59.7" r="3.4" class="dot curve"/>
+  <text x="4.0" y="224.0" class="label " text-anchor="start" style="font-size:12.5px">처음 126번</text>
+  <line x1="30.0" y1="362.0" x2="326.0" y2="362.0" class="grid"/>
+  <line x1="30.0" y1="320.0" x2="326.0" y2="320.0" class="grid"/>
+  <line x1="30.0" y1="278.0" x2="326.0" y2="278.0" class="grid"/>
+  <line x1="30.0" y1="236.0" x2="326.0" y2="236.0" class="grid"/>
+  <text x="24.0" y="366.0" class="label muted" text-anchor="end" style="font-size:12.5px">7</text>
+  <text x="24.0" y="324.0" class="label muted" text-anchor="end" style="font-size:12.5px">9</text>
+  <text x="24.0" y="282.0" class="label muted" text-anchor="end" style="font-size:12.5px">11</text>
+  <text x="24.0" y="240.0" class="label muted" text-anchor="end" style="font-size:12.5px">13</text>
+  <text x="30.0" y="378.0" class="label muted" text-anchor="middle" style="font-size:12.5px">0</text>
+  <text x="128.7" y="378.0" class="label muted" text-anchor="middle" style="font-size:12.5px">42</text>
+  <text x="227.3" y="378.0" class="label muted" text-anchor="middle" style="font-size:12.5px">84</text>
+  <text x="326.0" y="378.0" class="label muted" text-anchor="middle" style="font-size:12.5px">126</text>
+  <text x="326.0" y="395.0" class="label muted" text-anchor="end" style="font-size:12.5px">실행한 횟수</text>
+  <polyline points="30.0,355.7 34.7,346.6 39.4,343.7 44.1,344.4 48.8,344.8 53.5,345.5 58.2,346.0 62.9,346.0 67.6,344.0 72.3,338.2 77.0,322.8 81.7,298.4 86.4,295.6 91.1,294.1 95.8,293.4 100.5,293.2 105.2,293.5 109.9,293.6 114.6,292.6 119.3,288.9 124.0,283.9 128.7,277.2 133.4,276.8 138.1,276.5 142.8,275.9 147.5,275.8 152.2,276.2 156.9,276.3 161.6,276.5 166.3,276.3 171.0,274.6 175.7,273.1 180.3,272.6 185.0,271.1 189.7,270.4 194.4,270.0 199.1,269.9 203.8,269.8 208.5,270.0 213.2,269.9 217.9,269.2 222.6,266.7 227.3,263.0 232.0,262.9 236.7,263.0 241.4,262.9 246.1,262.8 250.8,262.5 255.5,262.6 260.2,262.5 264.9,262.6 269.6,262.3 274.3,261.9 279.0,261.9 283.7,261.5 288.4,261.0 293.1,260.8 297.8,260.6 302.5,260.2 307.2,260.0 311.9,260.0 316.6,259.9 321.3,258.8 326.0,256.7" class="line muted" style="stroke-width:1.6"/>
+  <polyline points="30.0,355.7 128.7,355.7 128.7,300.1 227.3,300.1 227.3,275.7 326.0,275.7 326.0,261.9" class="line muted"/>
+  <polyline points="30.0,355.7 34.7,350.2 39.4,346.7 44.1,341.8 48.8,337.7 53.5,333.6 58.2,330.9 62.9,329.0 67.6,327.2 72.3,324.0 77.0,321.4 81.7,318.8 86.4,316.7 91.1,314.7 95.8,313.5 100.5,311.1 105.2,309.6 109.9,306.5 114.6,305.3 119.3,303.7 124.0,302.0 128.7,300.3 133.4,298.3 138.1,296.9 142.8,295.4 147.5,293.7 152.2,293.0 156.9,291.6 161.6,290.9 166.3,289.4 171.0,288.9 175.7,288.4 180.3,287.5 185.0,286.8 189.7,286.0 194.4,285.2 199.1,284.7 203.8,284.1 208.5,283.5 213.2,282.6 217.9,281.6 222.6,280.6 227.3,279.8 232.0,279.1 236.7,278.6 241.4,277.9 246.1,277.5 250.8,277.0 255.5,276.2 260.2,275.7 264.9,275.0 269.6,274.5 274.3,273.6 279.0,273.2 283.7,272.8 288.4,272.2 293.1,271.5 297.8,271.0 302.5,270.4 307.2,270.1 311.9,269.7 316.6,269.2 321.3,268.8 326.0,268.4" class="line curve" style="stroke-width:3"/>
+  <circle cx="30.0" cy="355.7" r="3.4" class="dot curve"/>
+  <circle cx="128.7" cy="300.1" r="3.4" class="dot curve"/>
+  <circle cx="227.3" cy="275.7" r="3.4" class="dot curve"/>
+  <circle cx="326.0" cy="261.9" r="3.4" class="dot curve"/>
+  </svg>
+  <figcaption><b>840번 실행한 뒤에는 세 방법이 비슷하다.</b> 세로축은 정확한 평균이다. 방법마다 난수를 바꾸어 40번 되풀이해 평균했다. ‘모두 잰 뒤’의 점은 움직인 때다.</figcaption>
+</figure>
+
+<p><b>이 battery와 이렇게 정한 step size에서는 SPSA가 하나씩 고치는 방법보다 낫지 않았다.</b> 840번 실행한 뒤의 정확한 평균을 여러 기록에서 평균하면 세 방법 모두 약 12.7이다. 중간에는 차이가 있다. ‘모두 잰 뒤’는 42번을 실행할 때까지 움직이지 못한다. ‘차례로’는 처음부터 움직이고, 42번 실행했을 때는 약 11로 ‘함께’의 약 10보다 크다.</p>
+
+<p>함께 흔들면 21개를 모두 고치는 데 두 번이면 되는데 왜 더 빠르지 않을까? ‘함께’의 어림에는 표본 오차에 더해 다른 수 20개의 영향까지 섞여 있다. step size가 크면 이런 오차와 영향 때문에 잘못된 쪽으로도 멀리 옮긴다. 그래서 두 번마다 움직일 수 있어도 한 번에 조금씩만 옮겨야 한다. 시험한 후보에서도 ‘함께’에는 작은 step size가 알맞았다. 여기에 ‘모두 잰 뒤’의 큰 step size를 쓰면 840번 뒤의 평균이 약 11.7로 낮아졌다. 반대로 스무 번만 움직이는 ‘모두 잰 뒤’에 ‘함께’의 작은 step size를 쓰면 약 10.6으로 낮아졌다.</p>
+
+<p>그러므로 SPSA의 특징은 더 좋은 답을 찾는 것이 아니라 <b>수가 몇 개이든 두 번의 실행으로 모든 수를 고친다</b>는 것이다. 그 대신 한 번의 어림에는 다른 수의 영향이 섞인다. 어느 방법이 나은지는 문제에 따라 다를 수 있다. 여기서는 battery 하나만 시험했다.</p>
+
+<h2 id="answer">처음 질문에 답한다</h2>
+
+<p>420번 움직여 얻은 규칙의 평균을 <a href="1006-policy-function-approximation.html#fresh">새 날에서 다시 재자</a>. 고치는 데 쓰지 않은 10,000일을 만들어 두 규칙을 같은 날에서 실행했다.</p>
+
+<div class="table-wrap" id="table-fresh">
+<table>
+  <caption>새 10,000일에서 잰 평균. 받은 합에는 95% 신뢰구간을 함께 적었다.</caption>
+  <thead><tr><th scope="col">규칙</th><th scope="col">하루에 받은 합</th><th scope="col">하루에 버린 전기의 양</th></tr></thead>
+  <tbody>
+    <tr><td>하루 내내 7과 10</td><td>${7.16\pm0.39}$</td><td>0.81</td></tr>
+    <tr><td>시각마다 고친 21개</td><td>${12.38\pm0.38}$</td><td>0.16</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>같은 날에서 잰 차이는 ${5.22\pm0.21}$이다. 저녁에 덜 사고 남은 것을 더 팔아, 버리는 전기도 줄었다.</p>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">질문의 답</p>
+  <p>모든 조합을 시험하는 대신, 지금의 수를 조금 바꾸어 실행하고 <b>더 받은 쪽으로 조금씩 고쳐 간다.</b> SPSA는 이렇게 한다.</p>
+  <ol>
+    <li>수마다 서로 독립으로, 1과 −1을 같은 확률로 뽑는다. 이 방향으로 모든 수를 함께 흔들어 한 번, 반대 방향으로 흔들어 한 번 실행한다.</li>
+    <li>두 결과의 차로 기울기를 어림해 모든 수를 조금 옮긴다. 1과 −1로 흔들었으므로, 두 결과가 다르면 모든 수를 더 받은 쪽으로 옮기게 된다.</li>
+    <li>방향을 새로 뽑아 되풀이한다. 끝나면 새 날에서 다시 잰다.</li>
+  </ol>
+  <p>한 번의 어림에는 다른 수의 영향이 섞여 있다. $F$가 differentiable인 자리에서 폭을 0에 가깝게 하면, 이 영향은 기댓값에서 없어지고 어림의 기댓값은 gradient에 수렴한다. 폭을 정해 두면 기댓값이 gradient와 다를 수 있다. 이 battery에서 21개를 이렇게 고친 기록 하나에서는 하루에 받는 합의 정확한 평균이 7.30에서 12.68로 커졌다. 가장 좋은 수를 찾는다는 보장은 없다.</p>
+</div>
+
+<p>실제로 12.68이 가장 큰 값은 아니다. 이 battery는 작아서, 정확한 평균을 계산하며 21개를 고쳐 볼 수 있다. 무작위로 정한 32곳에서 출발해 그렇게 찾은 가장 큰 값은 13.38이다. 21개의 기준으로 적을 수 없는 policy까지 모두 비교하면 가장 큰 평균은 <a href="1006-policy-function-approximation.html#answer">15.66</a>이다.</p>
+
+<details id="how-computed"><summary>이 장의 수를 구한 방법</summary>
+  <p>정확한 평균은 앞 장처럼 마지막 시각부터 거꾸로 계산했다. 모의실험에 쓴 난수의 seed는 다음과 같다.</p>
+  <ul>
+    <li>움직인 기록: 굵은 선과 조작 그림은 1007, 가는 선은 1008부터 1012까지.</li>
+    <li>$z$를 300번 뽑은 그림: 1007</li>
+    <li>폭과 표준편차: 3201부터 3203까지, 폭마다 4,000번.</li>
+    <li>step size를 정할 때: 1201부터 1240까지. 방법마다 아래의 후보 열 가지 가운데 840번 뒤의 평균이 가장 큰 것으로 정했다. ‘함께’는 $\frac{15}{k+60}$, ‘모두 잰 뒤’는 $\frac{60}{k+20}$, ‘차례로’는 $\frac{30}{k+5}$이다. ‘차례로’에서 $k$는 21개를 모두 고친 횟수다.</li>
+    <li>세 방법을 비교할 때: 1301부터 1340까지. 1401부터 1440까지로 다시 해도 840번 뒤의 평균은 모두 약 12.7이다.</li>
+    <li>step size를 맞바꿀 때: 2001부터 2400까지. 본문의 약 11.7과 약 10.6은 난수를 바꾸어 400번 되풀이해 평균한 값이다.</li>
+    <li>새 10,000일: 9006. 앞 장에서 쓴 것과 같은 날이다.</li>
+  </ul>
+  <p>비교할 두 실행에는 같은 100일을 쓰고, 다음 두 실행에는 100일을 새로 만든다. ‘함께’에서는 $z$를 먼저 뽑고 100일을 만든다.</p>
+  <p>step size의 후보는 다음과 같다.</p>
+  <ul>
+    <li>세 방법 모두: $\frac{4}{k+5}$, $\frac{8}{k+5}$, $\frac{15}{k+5}$, $\frac{8}{k+20}$, $\frac{15}{k+20}$, $\frac{30}{k+20}$, $\frac{60}{k+20}$</li>
+    <li>‘함께’에만: $\frac{4}{k+20}$, $\frac{15}{k+60}$, $\frac{30}{k+60}$</li>
+    <li>‘모두 잰 뒤’와 ‘차례로’: $\frac{30}{k+5}$, $\frac{60}{k+5}$, $\frac{60}{k+60}$</li>
+  </ul>
+</details>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="box-uses">
+  <p class="box-label">실행 한 번이 오래 걸리는 모의실험</p>
+  <ul>
+    <li><b>공장이나 도로의 컴퓨터 모형.</b> 정할 수가 100개이고 한 번 실행하는 데 세 시간이 걸린다고 하자. 한 번에 하나씩 실행하면서 수마다 기울기를 재면, 100개를 한 번씩 고치는 데 200번 실행해야 해서 25일이 걸린다. 함께 흔들면 두 번만 실행해 여섯 시간 만에 100개를 모두 고친다. 다만 한 번의 어림이 부정확하므로 조금씩 여러 번 움직여야 한다.</li>
+  </ul>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>지금까지는 state를 넣으면 결정이 바로 나오는 규칙을 썼다. battery에서는 살지, 팔지, 그대로 둘지만 정하면 되었다. 기사 수백 명에게 짐 수백 개를 나누는 일은 다르다. 기사와 짐의 짝마다 맡길지 말지를 정해야 하고, 한 기사가 맡은 짐은 다른 기사가 맡을 수 없다. 이런 결정은 기준 몇 개로 된 규칙으로 적기 어렵다. <b>그때는 고쳐 갈 수를 어디에 넣어야 할까?</b> <a href="1008-cost-function-approximation.html">cost function approximation</a> 장에서 다룬다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li>수가 많아 모든 조합을 시험할 수 없으면, 지금의 수를 <a href="#slope">조금 바꾸어 실행해 보고</a> 고칠 방향을 어림한다.</li>
+    <li><a href="#def-spsa">SPSA</a>는 수마다 1이나 −1을 뽑아 모든 수를 함께 흔든다. 뽑은 방향으로 한 번, 반대 방향으로 한 번 실행하고, 더 받은 쪽으로 모든 수를 옮긴다.</li>
+    <li>한 번의 어림은 부호까지 틀릴 수 있다. 흔드는 방향은 수마다 독립으로, 1과 −1을 같은 확률로 뽑는다. $F$가 differentiable인 자리에서 폭을 0에 가깝게 하면 다른 수의 영향은 <a href="#average">기댓값에서 없어지고</a>, <a href="#formula-average">어림의 기댓값은 gradient에 수렴한다</a>. 폭을 정해 두면 기댓값이 gradient와 다를 수 있다.</li>
+    <li>이 battery에서 방법마다 step size를 정해 <a href="#same-runs">같은 횟수를 실행하면</a>, SPSA가 하나씩 고치는 방법보다 낫지 않았다. SPSA의 특징은 수가 몇 개이든 두 번 실행해 모두 고친다는 것이다.</li>
+    <li>움직일 때마다 좋아지지는 않고, 가장 좋은 수를 찾는다는 보장도 없다. 얻은 규칙의 평균은 새 날에서 다시 잰다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-move">
+  <p class="box-label">질문 1</p>
+  <p>${\theta=(6,12)}$, ${\delta=1}$이고 ${z=(1,-1)}$을 뽑았다. 두 번 실행해 $(7,11)$에서 6.9, $(5,13)$에서 5.3을 얻었다고 하자. $G_1$과 $G_2$는 얼마인가? step size가 0.5이면 $\theta$를 어디로 옮기는가?</p>
+  <details><summary>답 보기</summary>
+    <p>두 결과의 차는 ${6.9-5.3=1.6}$이다. ${G_1=\frac{1.6}{2\cdot1}=0.8}$이고 ${G_2=\frac{1.6}{2\cdot(-1)}=-0.8}$이다.</p>
+    <p>${6+0.5\cdot0.8=6.4}$, ${12-0.5\cdot0.8=11.6}$이므로 $(6.4,11.6)$으로 옮긴다. 더 받은 $(7,11)$ 쪽이다.</p>
+    <p>막혔다면 <a href="#together">모두 함께 흔든다</a>와 <a href="#move">어림한 방향으로 움직인다</a>를 다시 읽어 보자.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-average">
+  <p class="box-label">질문 2</p>
+  <p>${F(\theta)=3\theta_1-2\theta_2}$이고 표본 오차는 없다. ${\delta=1}$일 때 $z$의 네 경우에서 어림 $(G_1,G_2)$를 구해 보자. gradient와 같은 것이 있는가? 네 어림의 평균은 얼마인가?</p>
+  <details><summary>답 보기</summary>
+    <p>결과의 차를 2로 나누면 ${3z_1-2z_2}$다. 이것을 $z_1$과 $z_2$로 각각 나누면 $G_1$과 $G_2$다. ${z=(1,1)}$이면 1이므로 어림은 $(1,1)$이고, ${z=(1,-1)}$이면 5이므로 $(5,-5)$다. $(-1,-1)$과 $(-1,1)$에서도 차례로 $(1,1)$과 $(5,-5)$다.</p>
+    <p>gradient는 $(3,-2)$다. 네 어림 가운데 이것과 같은 것은 없다. 두 어림이 두 번씩 나오므로 네 어림의 평균은 ${\left(\frac{1+5}2,\frac{1-5}2\right)=(3,-2)}$로 gradient와 같다.</p>
+    <p>막혔다면 <a href="#average">21개여도 기댓값에서는 없어진다</a>를 다시 읽어 보자.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-independent">
+  <p class="box-label">질문 3</p>
+  <p>한 친구가 동전을 한 번만 던져 앞면이면 모든 수를 올리고 뒷면이면 모든 수를 내렸다. 친구는 “$z_1$도 $z_2$도 1과 −1이 확률 $\frac12$로 나오니, 여러 번 되풀이해 평균하면 gradient가 나온다”라고 말했다. 질문 2의 $F$에서 이 말이 맞는지 확인해 보자.</p>
+  <details><summary>답 보기</summary>
+    <p>맞지 않다. $z$는 $(1,1)$이나 $(-1,-1)$만 나온다. 두 경우의 어림은 모두 $(1,1)$이므로, 아무리 되풀이해 평균해도 $(1,1)$이다. gradient $(3,-2)$가 나오지 않는다.</p>
+    <p>$z_1$과 $z_2$가 늘 같아서 $\frac{z_2}{z_1}$가 언제나 1이고, 다른 수의 영향이 없어지지 않기 때문이다. 이 장에서는 수마다 서로 독립으로 뽑아 이 비율의 기댓값을 0으로 만들었다.</p>
+    <p>막혔다면 <a href="#average">21개여도 기댓값에서는 없어진다</a>를 다시 읽어 보자.</p>
+  </details>
+</div>
+
+<!-- BODY:END -->
 
 </article>
 </main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  // 움직인 횟수 k마다 사는 기준 b(시각 0~10), 파는 기준 s(시각 1~10), 정확한 평균 F
+  var data = [{"k":0,"b":[7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0],"s":[10.0,10.0,10.0,10.0,10.0,10.0,10.0,10.0,10.0,10.0],"F":7.29956},
+    {"k":1,"b":[6.785,6.785,7.215,7.215,7.215,7.215,6.785,6.785,6.785,7.215,6.785],"s":[10.215,10.215,9.785,10.215,9.785,9.785,9.785,9.785,9.785,9.785],"F":7.506301},
+    {"k":2,"b":[6.855,6.715,7.145,7.145,7.285,7.145,6.855,6.715,6.715,7.145,6.855],"s":[10.285,10.285,9.855,10.285,9.715,9.715,9.715,9.715,9.715,9.855],"F":7.549464},
+    {"k":5,"b":[7.38,6.7,7.141,7.13,7.289,7.141,6.87,6.719,6.171,7.13,6.312],"s":[10.81,9.761,9.331,10.289,9.711,10.258,10.239,10.258,10.258,9.851],"F":7.902592},
+    {"k":10,"b":[7.765,7.126,7.328,7.794,7.34,6.995,7.255,6.333,5.508,5.989,6.697],"s":[10.718,8.859,8.429,9.626,8.292,10.207,9.854,9.357,9.316,9.228],"F":8.55496},
+    {"k":20,"b":[8.657,7.755,7.787,8.898,6.753,6.296,7.666,7.134,4.673,5.498,5.531],"s":[10.257,8.209,8.273,10.004,8.26,9.534,9.21,8.684,9.156,8.816],"F":9.473608},
+    {"k":50,"b":[8.823,7.891,9.024,9.11,7.049,7.154,6.583,6.297,4.332,3.61,4.546],"s":[10.569,9.944,9.137,10.429,9.268,8.949,8.505,8.705,7.865,6.822],"F":11.437017},
+    {"k":100,"b":[9.617,8.117,8.056,9.201,7.025,7.74,6.661,6.516,3.709,3.727,3.823],"s":[11.603,10.632,9.333,10.47,10.354,9.243,8.45,9.02,7.174,5.649],"F":12.120177},
+    {"k":200,"b":[9.363,8.174,8.097,8.947,7.118,7.141,7.522,6.396,4.206,3.692,3.5],"s":[11.438,11.225,9.689,10.326,10.376,9.735,9.034,8.434,7.349,5.522],"F":12.370902},
+    {"k":420,"b":[9.512,8.801,8.105,8.505,7.113,7.288,7.259,6.08,4.711,3.583,3.636],"s":[12.611,11.836,10.622,11.059,11.111,9.45,9.312,8.558,6.861,5.583],"F":12.67891}];
+  var slider = document.getElementById('climb-k');
+  function current() { return data[Number(slider.value)]; }
+  var plot = Plot.create(document.getElementById('climb-plot'), {
+    x: [-0.4, 11], y: [2, 14], xTicks: [0, 2, 4, 6, 8, 10], yTicks: [2, 4, 6, 8, 10, 12, 14],
+    xLabel: '시각', yLabel: '기준', aspect: 0.8, maxWidth: 520,
+    label: '시각마다 둔 사는 기준과 파는 기준'
+  }, function (fig) {
+    var d = current(), i;
+    fig.line([0, 7], [10, 7], { cls: 'muted dashed' });
+    fig.line([1, 10], [10, 10], { cls: 'muted dashed' });
+    for (i = 0; i < 10; i += 1) fig.line([i, d.b[i]], [i + 1, d.b[i + 1]], { cls: 'accent' });
+    for (i = 0; i < 9; i += 1) fig.line([i + 1, d.s[i]], [i + 2, d.s[i + 1]], { cls: 'warm' });
+    d.b.forEach(function (v, t) { fig.point([t, v], { cls: 'hollow' }); });
+    d.s.forEach(function (v, t) { fig.point([t + 1, v], { cls: 'warm' }); });
+    fig.line([0.3, 4.3], [1.1, 4.3], { cls: 'warm' });
+    fig.text([1.1, 4.3], '파는 기준', { dx: 7, dy: 5, cls: 'warm', anchor: 'start' });
+    fig.line([0.3, 3], [1.1, 3], { cls: 'accent' });
+    fig.text([1.1, 3], '사는 기준', { dx: 7, dy: 5, cls: 'accent', anchor: 'start' });
+  });
+  function update() {
+    var d = current();
+    document.getElementById('climb-k-value').textContent = d.k;
+    document.getElementById('climb-runs').textContent = 2 * d.k;
+    document.getElementById('climb-mean').textContent = (d.F + 1e-9).toFixed(2);
+    slider.setAttribute('aria-valuetext', d.k + '번 움직임');
+    plot.redraw();
+  }
+  slider.addEventListener('input', update);
+  update();
+});
+</script>
 </body>
 </html>
