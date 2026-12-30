@@ -9,9 +9,9 @@
   }[Book.lang];
   var descriptions = 0;
 
-  function catalog(index) {
+  /* courses: 과목 목록(Book.loadCatalog()). 있으면 안내 창에 장의 대표 과목을 '분야 · 과목'으로 적는다. */
+  function catalog(index, courses) {
     var byId = new Map(index.pages.map(function (page) { return [page.id, page]; }));
-    var parts = new Map(index.parts.map(function (part) { return [part.id, part.title]; }));
     var chapters = index.pages.filter(function (page) { return page.kind === 'chapter'; });
     chapters.sort(function (a, b) { return a.order - b.order; });
     var numbers = new Map();
@@ -26,20 +26,20 @@
 
     function courseOf(page) {
       var chapter = page.kind === 'supplement' ? byId.get(page.parent) : page;
-      return index.courses.find(function (course) {
-        return chapter.order >= course.first_order && chapter.order <= course.last_order;
-      });
+      return courses && chapter ? courses.primary(chapter) : null;
     }
 
     return {
       byId: byId,
       chapters: chapters,
-      courses: index.courses,
       numbers: numbers,
       following: following,
       courseOf: courseOf,
       details: function (page) {
-        return [courseOf(page)?.title, parts.get(page.part), page.status === 'planned' ? Book.statusLabel.planned : '']
+        var course = courseOf(page);
+        // 분야와 과목의 이름이 같으면(선형대수 · 선형대수) 한 번만 적는다.
+        var area = course && course.area.title !== course.title ? course.area.title : '';
+        return [area, course ? course.title : '', page.status === 'planned' ? Book.statusLabel.planned : '']
           .filter(Boolean).join(' · ');
       }
     };

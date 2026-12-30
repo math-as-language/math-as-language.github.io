@@ -51,16 +51,26 @@
       },
       settings: '읽기 설정',
       nav: '책 전체',
-      map: '지도',
+      map: '과목',
+      study: '내 학습',
       cover: '표지',
-      contents: '차례',
-      closeContents: '차례 닫기',
-      contentsLoading: '차례를 불러오는 중입니다.',
-      contentsFailed: '차례를 불러오지 못했습니다.',
+      contents: '목록',
+      closeContents: '목록 닫기',
+      contentsLoading: '목록을 불러오는 중입니다.',
+      contentsFailed: '목록을 불러오지 못했습니다.',
+      allCourses: '전체 과목',
+      manageStudy: '학습 관리',
+      planBar: '내 학습 {n} / {total}',
+      planPrev: '학습 순서의 이전 장',
+      planNext: '학습 순서의 다음 장',
+      pathHere: '이 장까지의 학습 경로',
+      onMap: '과목 지도에서 보기',
+      skipSchool: '학교 과정 제외',
       contentsKey: '표시의 뜻',
       skip: '본문으로 바로 가기',
       reader: { read: '읽음', current: '읽는 중', open: '지금 읽을 수 있음', later: '먼저 읽을 장이 남음', planned: '준비 중' },
       other: { lang: 'en', label: 'English', short: 'EN' },
+      language: '언어',
       supplement: '보충',
       exercises: '연습문제',
       answers: '정답',
@@ -80,8 +90,8 @@
       prevChapter: '이전 장',
       nextChapter: '다음 장',
       fullMap: '지도 전체에서 보기',
-      chapterContents: '이 장의 차례',
-      supplementContents: '이 보충의 차례',
+      chapterContents: '이 장의 목차',
+      supplementContents: '이 보충의 목차',
       toTop: '맨 위로',
       headingLink: '이 소제목의 주소',
       courseProgress: '본문이 있는 장 {total}개 가운데 {read}개를 읽었습니다.',
@@ -113,16 +123,26 @@
       },
       settings: 'Settings',
       nav: 'Whole book',
-      map: 'Map',
+      map: 'Courses',
+      study: 'My study',
       cover: 'Cover',
-      contents: 'Contents',
-      closeContents: 'Close contents',
-      contentsLoading: 'Loading the contents.',
-      contentsFailed: 'Could not load the contents.',
+      contents: 'Browse',
+      closeContents: 'Close the list',
+      contentsLoading: 'Loading the list.',
+      contentsFailed: 'Could not load the list.',
+      allCourses: 'All courses',
+      manageStudy: 'Manage study plans',
+      planBar: 'My study {n} / {total}',
+      planPrev: 'Previous in your plan',
+      planNext: 'Next in your plan',
+      pathHere: 'Learning path to this chapter',
+      onMap: 'See on the course map',
+      skipSchool: 'Leave out school chapters',
       contentsKey: 'Status marks',
       skip: 'Skip to content',
       reader: { read: 'Read', current: 'Reading', open: 'Ready to read', later: 'Read earlier chapters first', planned: 'In preparation' },
       other: { lang: 'ko', label: '한국어', short: 'KO' },
+      language: 'Language',
       supplement: 'Supplement',
       exercises: 'Exercises',
       answers: 'Answers',
@@ -188,9 +208,10 @@
 
   /* book.css와 같은 폭에서 본문 옆에 차례를 둔다. */
   var WIDE_CONTENTS = window.matchMedia('(min-width: 1120px)');
-  var onMap = PATH === EDITION + 'map.html';
-  var contentsPref = onMap ? 'contents.map' : 'contents.shown';
-  var contentsShown = store.get(contentsPref, !onMap);
+  /* 지도와 내 학습 페이지는 화면에 과목 목록이 따로 있어 왼쪽 목록을 두지 않는다. */
+  var standalone = PATH === EDITION + 'map.html' || PATH === EDITION + 'study.html';
+  var contentsPref = 'contents.shown';
+  var contentsShown = !standalone && store.get(contentsPref, true);
 
   function applyContentsPref() {
     document.documentElement.setAttribute('data-contents', contentsShown ? 'shown' : 'hidden');
@@ -393,17 +414,39 @@
     var byId = {};
     index.pages.forEach(function (p) { byId[p.id] = p; });
     var states = {};
+    // 준비 중인 선행 장은 읽을 수 없으므로 건너뛰되, 그 장의 선행 장은 읽어야 한다.
+    // A -> B(준비 중) -> C에서 A를 읽지 않았으면 C는 아직 읽을 수 없다.
+    var done = {};
+    function satisfied(id) {
+      if (progress.read[id]) return true;
+      if (byId[id].status !== 'planned') return false;
+      if (!(id in done)) {
+        done[id] = false;
+        done[id] = byId[id].requires_pages.every(satisfied);
+      }
+      return done[id];
+    }
     index.pages.forEach(function (p) {
       if (p.status === 'planned') { states[p.id] = 'planned'; return; }
       if (progress.read[p.id]) { states[p.id] = 'read'; return; }
       if (progress.current === p.id) { states[p.id] = 'current'; return; }
       var needs = p.kind === 'supplement' ? [p.parent] : p.requires_pages;
-      var ready = needs.every(function (id) {
-        return progress.read[id] || byId[id].status === 'planned';
-      });
+      var ready = needs.every(satisfied);
       states[p.id] = ready ? 'open' : 'later';
     });
     return states;
+  }
+
+  /* 과목 목록과 학습 계획(library.js)을 불러온다. 불러온 뒤에는 Book.loadCatalog와 Book.plans를 쓸 수 있다. */
+  var libraryPromise = null;
+  function ready() {
+    if (!libraryPromise) libraryPromise = loadScript(ROOT + 'assets/js/library.js');
+    return libraryPromise;
+  }
+
+  function pageMap(index) {
+    if (!index.byId) index.byId = new Map(index.pages.map(function (p) { return [p.id, p]; }));
+    return index.byId;
   }
 
   /* ---------- 화면 조각 ---------- */
@@ -456,6 +499,11 @@
       });
       panel.appendChild(group);
     });
+    // 좁은 휴대폰 화면에서는 상단 바에서 언어 링크를 빼고 여기에 둔다(book.css).
+    panel.appendChild(h('div', { class: 'settings-group is-language' }, [
+      h('span', { class: 'settings-label', text: TEXT.language }),
+      h('a', { class: 'lang-switch', href: otherLanguageUrl(), hreflang: TEXT.other.lang, lang: TEXT.other.lang, text: TEXT.other.label })
+    ]));
     var toggle = h('button', {
       type: 'button', class: 'settings-toggle', 'aria-expanded': 'false',
       'aria-controls': panel.id, 'aria-haspopup': 'dialog'
@@ -514,11 +562,12 @@
   }
 
   function contentsPageLink(page, number, state) {
-    return makeContentsLink(page.path, { class: 'contents-link', 'data-id': page.id, 'data-state': state }, [
+    // 목록에는 제목의 앞부분만 한 줄로 보이고, 부제까지의 전체 제목은 마우스를 올리면 보인다.
+    return makeContentsLink(page.path, { class: 'contents-link', 'data-id': page.id, 'data-state': state, title: page.title }, [
       page.parent ? null : h('span', { class: 'contents-number', text: String(number) }),
       h('span', { class: 'contents-label' }, [
         page.kind === 'supplement' ? h('span', { class: 'contents-supplement-label', text: TEXT.supplement }) : null,
-        h('span', { class: 'contents-title', text: page.title }),
+        h('span', { class: 'contents-title', text: page.kind === 'chapter' ? shortTitle(page) : page.title }),
         h('span', { class: 'contents-state visually-hidden', text: TEXT.reader[state] })
       ]),
       statusMark(state, true)
@@ -536,7 +585,8 @@
     var nav = h('nav', { 'aria-label': TEXT.contents, class: 'contents-nav' }, [
       h('div', { class: 'contents-home' }, [
         makeContentsLink(EDITION + 'index.html', { text: TEXT.cover }),
-        makeContentsLink(EDITION + 'map.html', { text: TEXT.map })
+        makeContentsLink(EDITION + 'map.html', { text: TEXT.map }),
+        makeContentsLink(EDITION + 'study.html', { text: TEXT.study })
       ]),
       courses, key
     ]);
@@ -552,13 +602,22 @@
     var drawer = h('dialog', { class: 'contents-drawer', id: 'contents-drawer', 'aria-labelledby': 'contents-title' });
     main.before(drawer);
 
+    /* 목록 위에 붙어 있는 분야와 과목 줄의 높이. 그 아래로 가려지지 않게 장을 보인다. */
+    function stickyHeight(el) {
+      var total = 0;
+      for (var body = el.closest('.contents-fold-body'); body; body = body.parentElement.closest('.contents-fold-body')) {
+        var toggle = body.previousElementSibling;
+        if (toggle && toggle.classList.contains('contents-course-toggle')) total += toggle.offsetHeight;
+      }
+      return total;
+    }
+
     function revealCurrent() {
       var current = nav.querySelector('[aria-current="page"]');
       if (!current || !current.getClientRects().length) return;
       var bounds = nav.getBoundingClientRect();
       var row = current.getBoundingClientRect();
-      var course = current.closest('.contents-course');
-      var headingHeight = course ? course.querySelector('h3').offsetHeight : 0;
+      var headingHeight = stickyHeight(current);
       if (row.top < bounds.top + headingHeight + 8 || row.bottom > bounds.bottom - 8) {
         nav.scrollTop += row.top - bounds.top - (nav.clientHeight + headingHeight - row.height) / 2;
       }
@@ -570,8 +629,7 @@
       if (!el || !el.getClientRects().length) return;
       var bounds = nav.getBoundingClientRect();
       var row = el.getBoundingClientRect();
-      var course = el.closest('.contents-course');
-      var top = bounds.top + (course ? course.querySelector('h3').offsetHeight : 0) + 4;
+      var top = bounds.top + stickyHeight(el) + 4;
       if (row.top < top) nav.scrollTop -= top - row.top;
       else if (row.bottom > bounds.bottom - 4) nav.scrollTop += row.bottom - bounds.bottom + 4;
     }
@@ -659,7 +717,7 @@
     WIDE_CONTENTS.addEventListener('change', placePanel);
     placePanel();
 
-    /* 읽기 상태가 바뀌면 차례의 표시와 과정마다 읽은 장 수를 다시 칠한다. */
+    /* 읽기 상태가 바뀌면 목록의 표시와 과목마다 읽은 장 수를 다시 칠한다. */
     var filled = null;
     function paintProgress() {
       if (!filled) return;
@@ -672,14 +730,13 @@
         link.querySelector('.status-mark').replaceWith(statusMark(state, true));
         link.querySelector('.contents-state').textContent = TEXT.reader[state];
       });
-      filled.rows.forEach(function (row) {
-        var written = row.chapters.filter(function (p) { return p.status !== 'planned'; });
-        var done = written.filter(function (p) { return read[p.id]; }).length;
-        var sentence = TEXT.courseProgress.replace('{total}', written.length).replace('{read}', done);
+      var byId = pageMap(filled.index);
+      filled.counts.forEach(function (row) {
+        var written = row.ids.filter(function (id) { return byId.get(id).status !== 'planned'; });
+        var done = written.filter(function (id) { return read[id]; }).length;
         row.count.hidden = !written.length;
         row.count.textContent = done + '/' + written.length;
-        row.count.title = sentence;
-        row.sentence.textContent = written.length ? ', ' + sentence : '';
+        row.count.title = TEXT.courseProgress.replace('{total}', written.length).replace('{read}', done);
       });
     }
     window.addEventListener('book:progress', paintProgress);
@@ -687,62 +744,90 @@
       if (e.key === 'mathbook.progress') paintProgress();
     });
 
+    /* 접었다 펴는 줄. 안의 목록은 처음 펼 때 만든다(장이 천 개가 넘는다). */
+    function fold(title, className, open, extra, build) {
+      var body = h('div', { class: 'contents-fold-body', hidden: '' });
+      var button = h('button', { class: 'contents-course-toggle ' + className, type: 'button', 'aria-expanded': 'false' }, [
+        h('span', { text: title }), extra, icon('m7 10 5 5 5-5', 'control-icon')
+      ]);
+      function setOpen(value) {
+        if (value && !body.firstChild) build(body);
+        body.hidden = !value;
+        button.setAttribute('aria-expanded', String(value));
+      }
+      button.addEventListener('click', function () {
+        setOpen(body.hidden);
+        paintProgress();
+      });
+      setOpen(open);
+      return [button, body];
+    }
+
     return {
-      fill: function (index, page) {
-        var byId = {};
-        index.pages.forEach(function (p) { byId[p.id] = p; });
-        var current = page && (page.parent ? byId[page.parent] : page);
+      fill: function (index, page, catalog) {
+        var byId = pageMap(index);
+        var current = page && (page.parent ? byId.get(page.parent) : page);
         var states = readerStates(index);
         var chapters = index.pages.filter(function (p) { return p.kind === 'chapter'; });
         chapters.sort(function (a, b) { return a.order - b.order; });
+        var numbers = new Map(chapters.map(function (p, i) { return [p.id, i + 1]; }));
+        var counts = [];
+        filled = { index: index, counts: counts };
 
-        courses.replaceChildren();
-        var rows = [];
-        index.courses.forEach(function (course, i) {
-          function includes(p) { return p.order >= course.first_order && p.order <= course.last_order; }
-          var items = [];
-          chapters.forEach(function (p, j) {
-            if (!includes(p)) return;
-            var item = h('li', {}, [contentsPageLink(p, j + 1, states[p.id])]);
-            var below = p.supplements.map(function (id) { return contentsPageLink(byId[id], null, states[id]); });
+        function chapterList(ids) {
+          return h('ol', { class: 'contents-list', role: 'list' }, ids.map(function (id) {
+            var p = byId.get(id);
+            var item = h('li', {}, [contentsPageLink(p, numbers.get(id), states[id])]);
+            if (p !== current) return item;
+            var below = p.supplements.map(function (x) { return contentsPageLink(byId.get(x), null, states[x]); });
             // 연습문제와 정답은 지금 그 페이지를 볼 때만 딸린 장 아래에 보인다.
-            if (isPractice(page) && current === p) below.push(contentsPageLink(page, null, 'current'));
+            if (isPractice(page)) below.push(contentsPageLink(page, null, 'current'));
             if (below.length) {
               item.appendChild(h('ul', { class: 'contents-supplements' }, below.map(function (link) { return h('li', {}, [link]); })));
             }
-            items.push(item);
-          });
-          var list = h('ol', { class: 'contents-list', id: 'contents-' + course.id, role: 'list' }, items);
-          var count = h('span', { class: 'contents-progress', 'aria-hidden': 'true', hidden: '' });
-          var sentence = h('span', { class: 'visually-hidden' });
-          var button = h('button', { class: 'contents-course-toggle', type: 'button', 'aria-controls': list.id }, [
-            h('span', { text: course.title }), sentence, count, icon('m7 10 5 5 5-5', 'control-icon')
-          ]);
-          rows.push({ chapters: chapters.filter(includes), count: count, sentence: sentence });
-          function setOpen(open) {
-            button.setAttribute('aria-expanded', String(open));
-            list.hidden = !open;
-          }
-          var here = current && includes(current);
-          var coursePref = 'contents.course.' + course.id;
-          setOpen(Boolean(here || store.get(coursePref, !current && i === 0)));
-          button.addEventListener('click', function () {
-            var open = list.hidden;
-            setOpen(open);
-            store.set(coursePref, open);
-          });
-          courses.appendChild(h('section', { class: 'contents-course' }, [h('h3', {}, [button]), list]));
+            return item;
+          }));
+        }
+        function counter(ids) {
+          var count = h('span', { class: 'contents-progress', hidden: '' });
+          counts.push({ ids: ids, count: count });
+          return count;
+        }
+
+        courses.replaceChildren();
+        var plan = window.Book.plans.active();
+        var planIds = plan ? window.Book.plans.chapters(index, catalog, plan) : [];
+        var inPlan = Boolean(current) && planIds.indexOf(current.id) >= 0;
+        if (planIds.length) {
+          courses.appendChild(h('section', { class: 'contents-course contents-study' }, [
+            h('p', { class: 'contents-kicker', text: TEXT.study })
+          ].concat(fold(window.Book.plans.name(index, catalog, plan), '', inPlan || !current, counter(planIds), function (body) {
+            body.appendChild(chapterList(planIds));
+            body.appendChild(h('a', { class: 'contents-more', href: HOME + 'study.html', text: TEXT.manageStudy }));
+          }))));
+        }
+        var here = current ? catalog.primary(current) : null;
+        courses.appendChild(h('p', { class: 'contents-kicker', text: TEXT.allCourses }));
+        catalog.areas.forEach(function (area) {
+          var open = Boolean(here) && !inPlan && here.area === area;
+          courses.appendChild(h('section', { class: 'contents-course' }, fold(area.title, 'is-area', open, null, function (body) {
+            area.courses.forEach(function (course) {
+              var mine = here === course && !inPlan;
+              fold(course.title, 'is-subject', mine, counter(course.chapters), function (inner) {
+                inner.appendChild(chapterList(course.chapters));
+              }).forEach(function (el) { body.appendChild(el); });
+            });
+          })));
         });
         key.hidden = false;
-        filled = { index: index, rows: rows };
         paintProgress();
         revealCurrent();
         if (document.fonts) document.fonts.ready.then(revealCurrent);
       },
       showSections: function (items, label) {
-        var current = nav.querySelector('.contents-link[aria-current="page"]');
-        if (!current) return;
-        current.after(h('ol', { class: 'contents-sections', role: 'list', 'aria-label': label }, items));
+        var link = nav.querySelector('.contents-link[aria-current="page"]');
+        if (!link) return;
+        link.after(h('ol', { class: 'contents-sections', role: 'list', 'aria-label': label }, items));
         revealCurrent();
       },
       revealItem: revealItem,
@@ -1216,7 +1301,8 @@
       h('div', { class: 'topbar-start' }, [contentsToggle, h('a', { class: 'brand', href: HOME + 'index.html', text: TEXT.book })]),
       h('nav', { class: 'topnav', 'aria-label': TEXT.nav }, [
         buildSearch(),
-        h('a', onMap ? { href: HOME + 'map.html', 'aria-current': 'page', text: TEXT.map } : { href: HOME + 'map.html', text: TEXT.map }),
+        makeContentsLink(EDITION + 'map.html', { class: 'nav-map', text: TEXT.map }),
+        makeContentsLink(EDITION + 'study.html', { class: 'nav-study', text: TEXT.study }),
         buildSettings(),
         // 휴대폰에서는 짧은 이름(EN, KO)을 보이고, 화면 읽기 도구는 긴 이름을 읽는다.
         h('a', { class: 'lang-switch', href: otherLanguageUrl(), hreflang: TEXT.other.lang, lang: TEXT.other.lang }, [
@@ -1270,19 +1356,17 @@
   }
 
   /* 본문 페이지(장, 보충, 연습문제, 정답)에 색인에서 온 정보를 붙인다. */
-  function decoratePage(index, page) {
+  function decoratePage(index, page, catalog) {
     var article = document.querySelector('article');
     var head = article.querySelector('.chapter-head');
     var byId = {};
     index.pages.forEach(function (p) { byId[p.id] = p; });
     var part = index.parts.filter(function (x) { return x.id === page.part; })[0];
-    var course = (index.courses || []).filter(function (c) {
-      return page.order != null && page.order >= c.first_order && page.order <= c.last_order;
-    })[0];
+    var course = page.order != null ? catalog.primary(page.parent ? byId[page.parent] : page) : null;
 
     var eyebrow = h('p', { class: 'eyebrow' }, [
       h('span', { text: (part ? part.title : '') + (page.parent ? ' · ' + TEXT[page.kind] : '') }),
-      course ? h('span', { class: 'course', title: TEXT.readerOf + course.reader, text: course.title }) : null,
+      course ? h('a', { class: 'course', href: HOME + 'map.html?course=' + course.id, text: course.title }) : null,
       page.status !== 'published'
         ? h('span', { class: 'status status-' + page.status, text: STATUS_LABEL[page.status] })
         : null
@@ -1305,6 +1389,20 @@
         box.appendChild(h('a', { class: 'chip chip-' + cls, href: pageUrl(dep), text: dep.title + note }));
       });
       head.appendChild(box);
+    }
+
+    var plan = window.Book.plans.active();
+    var planIds = plan ? window.Book.plans.chapters(index, catalog, plan) : [];
+    var place = planIds.indexOf(page.id);
+    if (page.kind === 'chapter') {
+      head.appendChild(h('p', { class: 'chapter-actions' }, [
+        place >= 0 ? h('a', { class: 'plan-bar', href: HOME + 'study.html' }, [
+          h('strong', { text: TEXT.planBar.replace('{n}', place + 1).replace('{total}', planIds.length) }),
+          h('span', { text: window.Book.plans.name(index, catalog, plan) })
+        ]) : null,
+        page.requires_pages.length ? h('a', { href: HOME + 'map.html?path=' + page.id, text: TEXT.pathHere }) : null,
+        h('a', { href: HOME + 'map.html#' + page.id, text: TEXT.onMap })
+      ]));
     }
 
     var foot = h('footer', { class: 'chapter-foot' });
@@ -1333,10 +1431,10 @@
 
     var center = page.kind === 'supplement' ? byId[page.parent] : page;
     var mapHost = h('div', { class: 'foot-map' });
-    foot.appendChild(h('nav', { class: 'foot-nav', 'aria-label': TEXT.goNext }, [mapHost, footLine(index, page, center)]));
+    foot.appendChild(h('nav', { class: 'foot-nav', 'aria-label': TEXT.goNext }, [mapHost, footLine(index, page, center, catalog)]));
     article.appendChild(foot);
     mapNodes().then(function (nodes) {
-      footMap = drawFootMap(nodes, index, page, center, mapHost);
+      footMap = drawFootMap(nodes, index, page, center, mapHost, catalog);
     }).catch(function (err) {
       console.warn('장 끝의 지도를 그리지 못했습니다.', err);
     });
@@ -1362,14 +1460,17 @@
     ]);
   }
 
-  /* 지도 아래의 한 줄: 차례 순서의 이전 장과 다음 장, 지도 전체로 가는 링크. */
-  function footLine(index, page, center) {
+  /* 지도 아래의 한 줄: 이전 장과 다음 장, 과목 지도로 가는 링크.
+     내 학습에 든 장이면 학습 순서를, 아니면 대표 과목의 순서를 따른다. */
+  function footLine(index, page, center, catalog) {
+    var byId = pageMap(index);
     var chapters = index.pages.filter(function (p) { return p.kind === 'chapter'; });
     chapters.sort(function (a, b) { return a.order - b.order; });
+    var numbers = new Map(chapters.map(function (p, i) { return [p.id, i + 1]; }));
     function link(kind, target, side) {
       var planned = target.status === 'planned';
       var el = footLink(side, pageUrl(target), kind, [
-        h('span', { class: 'foot-line-number', text: String(chapters.indexOf(target) + 1) }),
+        h('span', { class: 'foot-line-number', text: String(numbers.get(target.id)) }),
         ' ' + shortTitle(target),
         planned ? statusMark('planned') : null,
         planned ? h('span', { class: 'visually-hidden', text: STATUS_LABEL.planned }) : null
@@ -1382,9 +1483,16 @@
     if (page.kind === 'supplement') {
       items.push(link(TEXT.backToChapter, center, 'prev'));
     } else {
-      var i = chapters.indexOf(page);
-      if (i > 0) items.push(link(TEXT.prevChapter, chapters[i - 1], 'prev'));
-      if (i < chapters.length - 1) items.push(link(TEXT.nextChapter, chapters[i + 1], 'next'));
+      var plan = window.Book.plans.active();
+      var sequence = plan ? window.Book.plans.chapters(index, catalog, plan) : [];
+      var inPlan = sequence.indexOf(page.id) >= 0;
+      if (!inPlan) {
+        var course = catalog.primary(page);
+        sequence = course ? course.chapters.filter(function (id) { return byId.has(id); }) : chapters.map(function (p) { return p.id; });
+      }
+      var i = sequence.indexOf(page.id);
+      if (i > 0) items.push(link(inPlan ? TEXT.planPrev : TEXT.prevChapter, byId.get(sequence[i - 1]), 'prev'));
+      if (i >= 0 && i < sequence.length - 1) items.push(link(inPlan ? TEXT.planNext : TEXT.nextChapter, byId.get(sequence[i + 1]), 'next'));
     }
     items.push(h('a', { class: 'foot-line-link is-map', href: HOME + 'map.html#' + encodeURIComponent(center.id), text: TEXT.fullMap }));
     return h('p', { class: 'foot-line' }, items);
@@ -1408,9 +1516,9 @@
 
   /* 장 끝의 지도. 가운데에 지금 장, 한쪽에 먼저 읽으면 좋은 장, 다른 쪽에 이 장이 여는 장을 두고 화살표로 잇는다.
    * 넓은 화면에서는 세 부분을 나란히, 좁은 화면에서는 위에서 아래로 놓는다(book.css). */
-  function drawFootMap(nodes, index, page, center, host) {
+  function drawFootMap(nodes, index, page, center, host, courses) {
     var SVG = 'http://www.w3.org/2000/svg';
-    var data = nodes.catalog(index);
+    var data = nodes.catalog(index, courses);
     var popup = nodes.popup(data);
     var states = readerStates(index);
     var all = [];
@@ -1683,13 +1791,16 @@
     ]);
     buildTopbar(toggle, main);
     var contents = buildContents(toggle, main);
+    if (standalone) toggle.hidden = true;
     var mathDone = renderMath();
-    loadIndex().then(function (index) {
+    Promise.all([loadIndex(), ready().then(function () { return window.Book.loadCatalog(); })]).then(function (loaded) {
+      var index = loaded[0], catalog = loaded[1];
       var page = index.pages.find(function (p) { return p.path === PATH; }) || practicePage(index);
       if (page && document.querySelector('article .chapter-head')) {
-        decoratePage(index, page);
+        decoratePage(index, page, catalog);
       }
-      contents.fill(index, page);
+      if (standalone) return;
+      contents.fill(index, page, catalog);
       if (page) buildPageContents(page, contents);
     }).catch(function (err) {
       contents.fail();
@@ -1711,12 +1822,14 @@
     loadIndex: loadIndex,
     getProgress: getProgress,
     readerStates: readerStates,
+    setRead: setRead,
     readerLabel: TEXT.reader,
     statusLabel: STATUS_LABEL,
     statusMark: statusMark,
     store: store,
     h: h,
-    pageUrl: pageUrl
+    pageUrl: pageUrl,
+    ready: ready
   };
 
   document.addEventListener('DOMContentLoaded', init);

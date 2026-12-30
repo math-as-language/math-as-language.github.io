@@ -7,6 +7,7 @@
 <meta name="description" content="Math from middle school through graduate school, explored slowly, the way you read a book. Each idea starts from the problem that gave rise to it.">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
+<script src="../assets/js/cover.js" defer></script>
 <link rel="canonical" href="https://math-as-language.github.io/en/">
 <link rel="alternate" hreflang="ko" href="https://math-as-language.github.io/">
 <link rel="alternate" hreflang="en" href="https://math-as-language.github.io/en/">
@@ -34,13 +35,15 @@
   <p class="lead">This book does not follow the textbook order. For each idea, it follows the problem people ran into, what made it hard, and how they tried to solve it. You read it slowly, the way you read a book.</p>
 
   <div class="cover-actions">
-    <a class="button primary" id="continue" href="map.html">See the map</a>
+    <a class="button primary" id="continue" href="map.html">Choose a course</a>
+    <a class="button" id="cover-map" href="map.html" hidden>Choose a course</a>
   </div>
+  <a class="cover-plan" id="cover-plan" href="study.html" hidden></a>
 
   <section class="cover-courses" aria-labelledby="cover-courses-title">
     <h2 id="cover-courses-title">Courses</h2>
-    <p id="cover-status">The book is being written course by course, starting with middle school, and it goes as far as graduate school.</p>
-    <ol class="course-list" id="course-list" role="list"></ol>
+    <p id="cover-status">The book is being written course by course, starting with school mathematics.</p>
+    <ul class="cover-areas" id="cover-areas" role="list"></ul>
   </section>
 
   <h2>The English edition</h2>
@@ -51,64 +54,16 @@
 
   <p><b>Each chapter has one question.</b> It does not start from a definition. It starts from a question that the words we have so far cannot answer. It shows where the familiar explanations get stuck, and then how people made a new way of saying it. Finally, it looks at what the new expression lets us say, and where it is used.</p>
 
-  <p><b>It is written in plain words,</b> for people meeting these ideas for the first time. The book has four courses: middle school, high school, university, and graduate school. If you have finished elementary school math, you can start with the middle school course.</p>
+  <p><b>It is written in plain words,</b> for people meeting these ideas for the first time. The chapters are grouped into courses. School chapters follow the usual US school courses, and later chapters follow the courses universities commonly teach. If you have finished elementary school math, you can start with Pre-Algebra.</p>
 
   <p><b>Chapters and supplements are separate.</b> The chapters tell a complete story on their own. Rigorous definitions and proofs are in supplement pages. A chapter links to a supplement at the exact place where it is needed, and you can skip the supplements.</p>
 
-  <p><b>There is a map.</b> The whole book is a graph that grows from a single root. The <a href="map.html">map</a> shows what to read before a chapter, and how far you have come. The chapters you have read are recorded in this browser.</p>
+  <p><b>There is a course map.</b> The whole book is a graph that grows from a single root. Choose a course on the <a href="map.html">course map</a> to see its chapters and the chapters from outside it that you need first. Press a chapter to gather only the chapters needed to reach it, and save that path. <a href="study.html">My study</a> keeps what you saved and takes you through it in order. What you read and save is recorded only in this browser.</p>
 
   <p><small>© 2026 Math as language. Anyone may share the text and figures unchanged for non-commercial purposes, with credit (<a href="https://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a>). All rights to the code are reserved.</small></p>
 
 </div>
 </main>
 
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-  Book.loadIndex().then(function (index) {
-    var chapters = index.pages.filter(function (p) { return p.kind === 'chapter'; });
-    var written = chapters.filter(function (p) { return p.status !== 'planned'; });
-    var states = Book.readerStates(index);
-    var progress = Book.getProgress();
-    document.getElementById('cover-status').textContent += ' Of the ' + chapters.length + ' planned chapters, ' +
-      written.length + (written.length === 1 ? ' is' : ' are') + ' ready to read in English.';
-
-    // 과정마다 읽을 사람과 장 수를 보이고, 그 과정에서 아직 읽지 않은 첫 장으로 보낸다.
-    var list = document.getElementById('course-list');
-    index.courses.forEach(function (c) {
-      var own = chapters.filter(function (p) { return p.order >= c.first_order && p.order <= c.last_order; });
-      if (!own.length) return;
-      var ready = own.filter(function (p) { return p.status !== 'planned'; });
-      var read = ready.filter(function (p) { return progress.read[p.id]; }).length;
-      var count = ready.length === own.length ? own.length + ' chapters, all ready to read'
-        : ready.length ? ready.length + ' of ' + own.length + ' chapters ready to read'
-        : own.length + ' chapters, all in preparation';
-      var target = ready.filter(function (p) { return !progress.read[p.id]; })[0] || ready[0];
-      var item = Book.h(target ? 'a' : 'div', target ? { class: 'course-item', href: Book.pageUrl(target) } : { class: 'course-item is-planned' }, [
-        Book.h('span', { class: 'course-name', text: c.title }),
-        Book.h('span', { class: 'course-reader', text: 'For ' + c.reader }),
-        Book.h('span', { class: 'course-meta' }, [
-          Book.h('span', { text: count }),
-          read ? Book.h('span', { text: read + ' read' }) : null,
-          target ? Book.h('span', { text: (read ? 'Next · ' : 'First chapter · ') + target.title.split(':')[0] }) : null
-        ])
-      ]);
-      list.appendChild(Book.h('li', {}, [item]));
-    });
-
-    // 영어로 읽을 수 있는 장이 생기면, 마지막으로 펼친 장이나 지금 읽을 수 있는 첫 장으로 보내는 단추를 앞에 둔다.
-    var current = written.filter(function (p) { return p.id === progress.current; })[0];
-    var next = current || written.filter(function (p) { return states[p.id] === 'open'; })[0] || written[0];
-    if (next) {
-      var link = document.getElementById('continue');
-      var mapButton = link.cloneNode(true);
-      mapButton.removeAttribute('id');
-      mapButton.className = 'button';
-      link.parentNode.appendChild(mapButton);
-      link.href = Book.pageUrl(next);
-      link.textContent = (current ? 'Continue · ' : 'Start reading · ') + next.title.split(':')[0];
-    }
-  });
-});
-</script>
 </body>
 </html>

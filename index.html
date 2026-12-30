@@ -9,6 +9,7 @@
 <meta name="description" content="중학교에서 대학원까지, 책 읽듯이 천천히 탐험하는 수학. 개념마다 왜 생겼는지부터 따라간다.">
 <link rel="stylesheet" href="assets/css/book.css">
 <script src="assets/js/book.js"></script>
+<script src="assets/js/cover.js" defer></script>
 <link rel="canonical" href="https://math-as-language.github.io/">
 <link rel="alternate" hreflang="ko" href="https://math-as-language.github.io/">
 <link rel="alternate" hreflang="en" href="https://math-as-language.github.io/en/">
@@ -37,73 +38,30 @@
 
   <div class="cover-actions">
     <a class="button primary" id="continue" href="chapters/001-definitions.html">읽기 시작</a>
-    <a class="button" href="map.html">지도 보기</a>
+    <a class="button" id="cover-map" href="map.html">과목 고르기</a>
   </div>
+  <a class="cover-plan" id="cover-plan" href="study.html" hidden></a>
 
   <section class="cover-courses" aria-labelledby="cover-courses-title">
-    <h2 id="cover-courses-title">과정</h2>
-    <p id="cover-status">지금은 중학 과정부터 과정 순서로 쓰고 있고, 대학원 과정까지 간다.</p>
-    <ol class="course-list" id="course-list" role="list"></ol>
+    <h2 id="cover-courses-title">과목</h2>
+    <p id="cover-status">지금은 중학교 과목부터 차례로 쓰고 있다.</p>
+    <ul class="cover-areas" id="cover-areas" role="list"></ul>
   </section>
 
   <h2>이 책을 읽는 법</h2>
 
   <p><b>장마다 질문이 하나 있다.</b> 정의에서 시작하지 않는다. 지금까지의 말로는 답할 수 없는 질문에서 시작해서, 익숙한 설명이 어디서 막히는지 보고, 사람들이 새 표현을 어떻게 만들었는지에 이른다. 그리고 그 표현이 생겨서 무엇을 말할 수 있게 되었는지, 어디에 쓰이는지를 본다.</p>
 
-  <p><b>쉬운 말로 쓴다.</b> 처음 배우는 사람을 위해 쓴다. 중학, 고교, 대학, 대학원의 네 과정으로 나뉘고, 초등학교 수학을 마쳤으면 중학 과정부터 읽을 수 있다.</p>
+  <p><b>쉬운 말로 쓴다.</b> 처음 배우는 사람을 위해 쓴다. 장은 과목으로 묶여 있다. 중학교와 고등학교의 장은 교육과정의 학기와 과목으로, 그 뒤의 장은 대학에서 흔히 나누는 과목으로 묶었다. 초등학교 수학을 마쳤으면 중학교 1학년 1학기부터 읽을 수 있다.</p>
 
   <p><b>본문과 보충이 나뉘어 있다.</b> 본문은 그것만 읽어도 이야기가 이어진다. 엄밀한 정의와 증명은 보충 페이지에 있고, 본문에서 그것이 필요해지는 바로 그 자리에 가는 길이 있다. 보충은 건너뛰어도 된다.</p>
 
-  <p><b>지도가 있다.</b> 책 전체는 뿌리 하나에서 자라는 그래프다. 어떤 장을 읽으려면 무엇을 먼저 읽으면 좋은지, 지금 어디까지 왔는지를 <a href="map.html">지도</a>에서 본다. 읽은 장은 이 브라우저에 기록된다.</p>
+  <p><b>과목 지도가 있다.</b> 책 전체는 뿌리 하나에서 자라는 그래프다. <a href="map.html">과목 지도</a>에서 과목을 고르면 그 과목의 장과, 과목 밖에서 먼저 읽어야 할 장이 보인다. 어떤 장을 누르면 그 장까지 가는 데 필요한 장만 모아 학습 경로로 담을 수 있다. 담은 학습은 <a href="study.html">내 학습</a>에서 순서대로 이어 읽는다. 읽은 장과 담은 학습은 이 브라우저에만 기록된다.</p>
 
   <p><small>© 2026 Math as language. 글과 그림은 출처를 밝히면 누구나 비영리 목적으로 고치지 않은 그대로 나눌 수 있다(<a href="https://creativecommons.org/licenses/by-nc-nd/4.0/deed.ko">CC BY-NC-ND 4.0</a>). 코드는 모든 권리를 유보한다.</small></p>
 
 </div>
 </main>
 
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-  Book.loadIndex().then(function (index) {
-    var chapters = index.pages.filter(function (p) { return p.kind === 'chapter'; });
-    var written = chapters.filter(function (p) { return p.status !== 'planned'; });
-    var states = Book.readerStates(index);
-    var progress = Book.getProgress();
-    document.getElementById('cover-status').textContent += ' 계획한 ' + chapters.length + '장 가운데 지금 ' +
-      written.length + '장을 읽을 수 있다.';
-
-    // 과정마다 읽을 사람과 장 수를 보이고, 그 과정에서 아직 읽지 않은 첫 장으로 보낸다.
-    var list = document.getElementById('course-list');
-    index.courses.forEach(function (c) {
-      var own = chapters.filter(function (p) { return p.order >= c.first_order && p.order <= c.last_order; });
-      if (!own.length) return;
-      var ready = own.filter(function (p) { return p.status !== 'planned'; });
-      var read = ready.filter(function (p) { return progress.read[p.id]; }).length;
-      var count = ready.length === own.length ? own.length + '장, 모두 읽을 수 있음'
-        : ready.length ? own.length + '장 가운데 ' + ready.length + '장을 읽을 수 있음'
-        : own.length + '장, 모두 준비 중';
-      var target = ready.filter(function (p) { return !progress.read[p.id]; })[0] || ready[0];
-      var item = Book.h(target ? 'a' : 'div', target ? { class: 'course-item', href: Book.pageUrl(target) } : { class: 'course-item is-planned' }, [
-        Book.h('span', { class: 'course-name', text: c.title }),
-        Book.h('span', { class: 'course-reader', text: c.reader }),
-        Book.h('span', { class: 'course-meta' }, [
-          Book.h('span', { text: count }),
-          read ? Book.h('span', { text: read + '장 읽음' }) : null,
-          target ? Book.h('span', { text: (read ? '다음 장 · ' : '첫 장 · ') + target.title.split(':')[0] }) : null
-        ])
-      ]);
-      list.appendChild(Book.h('li', {}, [item]));
-    });
-
-    // 마지막으로 펼친 장이 있으면 거기로, 없으면 지금 읽을 수 있는 첫 장으로 보낸다.
-    var current = written.filter(function (p) { return p.id === progress.current; })[0];
-    var next = current || written.filter(function (p) { return states[p.id] === 'open'; })[0] || written[0];
-    if (next) {
-      var link = document.getElementById('continue');
-      link.href = Book.pageUrl(next);
-      link.textContent = (current ? '이어 읽기 · ' : '읽기 시작 · ') + next.title.split(':')[0];
-    }
-  });
-});
-</script>
 </body>
 </html>
