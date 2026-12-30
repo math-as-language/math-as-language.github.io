@@ -3,20 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>sample average approximation · 수학이라는 언어</title>
+<title>sample average approximation: 뽑은 표본으로 세우는 계획 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="optimization">
 <meta name="book:order" content="4050">
-<meta name="book:summary" content="일어날 수 있는 경우가 너무 많으면, 뽑은 표본 몇 개로 풀어도 되나?">
+<meta name="book:summary" content="일어날 수 있는 경우가 너무 많아 그 가운데 일부만 뽑아 풀면, 그 답을 얼마나 믿을 수 있을까?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+.fit-table table { width: 100%; max-width: 480px; }
+.fit-table th, .fit-table td { padding-inline: 4px; text-align: center; }
+/* 조작 그림: 막대를 움직여도 자리가 바뀌지 않게 칸의 폭을 고정한다 */
+#grow-table { width: 100%; max-width: 460px; margin: 0 auto; table-layout: fixed; }
+#grow-table th, #grow-table td { padding-inline: 2px; text-align: center; white-space: normal; }
+#grow-n-value { display: inline-block; min-width: 1.9em; text-align: right; }
+#fig-grow .button-row { justify-content: center; }
+#proof-finite li + li, #proof-interval li + li { margin-top: .5em; }
+@media (max-width: 340px) {
+  #def-saa .katex-display { font-size: .8em; }
+  #formula-trust .katex-display { font-size: .74em; }
+  #table-names th, #table-names td { padding-inline: 4px; }
+}
+</style>
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="일어날 수 있는 경우가 너무 많으면, 뽑은 표본 몇 개로 풀어도 되나?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="일어날 수 있는 경우가 너무 많아 그 가운데 일부만 뽑아 풀면, 그 답을 얼마나 믿을 수 있을까?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/752-sample-average-approximation.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="sample average approximation">
-<meta property="og:description" content="일어날 수 있는 경우가 너무 많으면, 뽑은 표본 몇 개로 풀어도 되나?">
+<meta property="og:title" content="sample average approximation: 뽑은 표본으로 세우는 계획">
+<meta property="og:description" content="일어날 수 있는 경우가 너무 많아 그 가운데 일부만 뽑아 풀면, 그 답을 얼마나 믿을 수 있을까?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/752-sample-average-approximation.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +48,1055 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>sample average approximation</h1>
-  <p class="lead">일어날 수 있는 경우가 너무 많으면, 뽑은 표본 몇 개로 풀어도 되나?</p>
+  <h1>sample average approximation: 뽑은 표본으로 세우는 계획</h1>
+  <p class="lead">일어날 수 있는 경우가 너무 많아 그 가운데 일부만 뽑아 풀면, 그 답을 얼마나 믿을 수 있을까?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">경우를 모두 적을 수 없다</h2>
+
+<p><a href="745-optimization-under-uncertainty.html#problem">Two-stage stochastic programming 장</a>의 두 도시 A와 B에 다시 물건을 보낸다. 내일 수요를 본 뒤에는 한 도시에서 남는 물건을 다른 도시로 옮기거나, 모자란 도시에서 물건을 살 수 있다. 옮기면 1톤에 3, 사면 1톤에 20이 든다. 비용은 모두 만 원 단위로 적는다.</p>
+
+<p>A에는 30톤을 보내기로 이미 정했다. B로 보낼 양은 20톤부터 50톤까지 1톤 단위로 정한다. 이번에는 도시마다 여러 행사가 열릴 수 있다. 그래서 내일 각 도시의 수요는 10톤부터 50톤까지의 정수 41가지 가운데 하나다.</p>
+
+<figure id="fig-cells">
+  <svg class="plot" viewBox="0 0 340 267" width="422" height="332" role="img" aria-labelledby="fig-cells-title">
+  <title id="fig-cells-title">가로축은 A의 수요, 세로축은 B의 수요이고 둘 다 10톤부터 50톤까지다. 왼쪽 격자에는 1,681칸이 모두 찼고, 오른쪽 격자에는 뽑은 20칸만 찼다.</title>
+  <defs><pattern id="cells-dots" x="28" y="44" width="3.4" height="3.4" patternUnits="userSpaceOnUse"><rect x=".4" y=".4" width="2.6" height="2.6" style="fill:var(--muted)"/></pattern></defs>
+  <text x="97.7" y="16" class="label" text-anchor="middle" style="font-size:14px">두 도시의 모든 경우</text>
+  <text x="97.7" y="35" class="label muted" text-anchor="middle" style="font-size:13.5px">1,681가지</text>
+  <rect x="28" y="44" width="139.4" height="139.4" style="fill:url(#cells-dots);stroke:none"/>
+  <rect x="28" y="44" width="139.4" height="139.4" style="fill:none;stroke:var(--muted);stroke-width:1"/>
+  <text x="29.7" y="198.4" class="label muted" text-anchor="middle" style="font-size:12.5px">10</text>
+  <text x="97.7" y="198.4" class="label muted" text-anchor="middle" style="font-size:12.5px">30</text>
+  <text x="165.7" y="198.4" class="label muted" text-anchor="middle" style="font-size:12.5px">50</text>
+  <text x="97.7" y="215.4" class="label muted" text-anchor="middle" style="font-size:13px">A의 수요 (톤)</text>
+  <text x="263.7" y="16" class="label" text-anchor="middle" style="font-size:14px">뽑은 20가지</text>
+  <text x="263.7" y="35" class="label muted" text-anchor="middle" style="font-size:13.5px">나머지는 보지 않는다</text>
+  <rect x="305.9" y="172.9" width="4" height="4" style="fill:var(--accent);stroke:none"/>
+  <rect x="265.1" y="94.7" width="4" height="4" style="fill:var(--accent);stroke:none"/>
+  <rect x="210.7" y="125.3" width="4" height="4" style="fill:var(--accent);stroke:none"/>
+  <rect x="224.3" y="115.1" width="4" height="4" style="fill:var(--accent);stroke:none"/>
+  <rect x="275.3" y="162.7" width="4" height="4" style="fill:var(--accent);stroke:none"/>
+  <rect x="265.1" y="81.1" width="4" height="4" style="fill:var(--accent);stroke:none"/>
+  <rect x="295.7" y="142.3" width="4" height="4" style="fill:var(--accent);stroke:none"/>
+  <rect x="197.1" y="91.3" width="4" height="4" style="fill:var(--accent);stroke:none"/>
+  <rect x="220.9" y="115.1" width="4" height="4" style="fill:var(--accent);stroke:none"/>
+  <rect x="261.7" y="176.3" width="4" height="4" style="fill:var(--accent);stroke:none"/>
+  <rect x="231.1" y="91.3" width="4" height="4" style="fill:var(--accent);stroke:none"/>
+  <rect x="295.7" y="94.7" width="4" height="4" style="fill:var(--accent);stroke:none"/>
+  <rect x="302.5" y="135.5" width="4" height="4" style="fill:var(--accent);stroke:none"/>
+  <rect x="312.7" y="57.3" width="4" height="4" style="fill:var(--accent);stroke:none"/>
+  <rect x="288.9" y="43.7" width="4" height="4" style="fill:var(--accent);stroke:none"/>
+  <rect x="220.9" y="155.9" width="4" height="4" style="fill:var(--accent);stroke:none"/>
+  <rect x="282.1" y="115.1" width="4" height="4" style="fill:var(--accent);stroke:none"/>
+  <rect x="254.9" y="135.5" width="4" height="4" style="fill:var(--accent);stroke:none"/>
+  <rect x="207.3" y="159.3" width="4" height="4" style="fill:var(--accent);stroke:none"/>
+  <rect x="258.3" y="125.3" width="4" height="4" style="fill:var(--accent);stroke:none"/>
+  <rect x="194" y="44" width="139.4" height="139.4" style="fill:none;stroke:var(--muted);stroke-width:1"/>
+  <text x="195.7" y="198.4" class="label muted" text-anchor="middle" style="font-size:12.5px">10</text>
+  <text x="263.7" y="198.4" class="label muted" text-anchor="middle" style="font-size:12.5px">30</text>
+  <text x="331.7" y="198.4" class="label muted" text-anchor="middle" style="font-size:12.5px">50</text>
+  <text x="263.7" y="215.4" class="label muted" text-anchor="middle" style="font-size:13px">A의 수요 (톤)</text>
+  <text x="24" y="185.7" class="label muted" text-anchor="end" style="font-size:12.5px">10</text>
+  <text x="24" y="117.7" class="label muted" text-anchor="end" style="font-size:12.5px">30</text>
+  <text x="24" y="49.7" class="label muted" text-anchor="end" style="font-size:12.5px">50</text>
+  <text transform="translate(188 113.7) rotate(-90)" class="label muted" text-anchor="middle" style="font-size:13px">B의 수요 (톤)</text>
+  <text x="97.7" y="239.4" class="label" text-anchor="middle" style="font-size:13.5px">모두 더해 정한 계획</text>
+  <text x="263.7" y="239.4" class="label accent" text-anchor="middle" style="font-size:13.5px">20가지로 정한 계획</text>
+  <text x="263.7" y="258.4" class="label accent" text-anchor="middle" style="font-size:13.5px">믿을 수 있을까?</text>
+  </svg>
+  <figcaption><b>한 칸이 내일 일어날 수 있는 경우 하나다.</b> 가로는 A의 수요, 세로는 B의 수요다. 초록색 칸은 1,681가지 가운데 컴퓨터로 뽑은 20가지다.</figcaption>
+</figure>
+
+<p>41가지의 확률은 모두 같고 두 도시의 수요는 서로 독립이라고 하자. 이 확률은 B로 보내는 양에 따라 달라지지 않는다. 앞에서는 경우가 둘이었지만, 이번에는 $41\cdot41=1681$가지다. 이 확률분포는 이 장에서 예로 정한 것이다.</p>
+
+<div class="box attempt" id="attempt-all">
+  <p class="box-label">시도 · 경우를 모두 적는다</p>
+  <p>경우마다 확률이 $\frac1{1681}$이다. <a href="745-optimization-under-uncertainty.html#general">경우마다 내일의 변수를 넷씩 두면</a> 내일의 변수는 $4\cdot1681$개다. 오늘의 변수 하나를 더하면 모두 6,725개다. 컴퓨터로 이 문제를 풀 수 있다. B로 39톤을 보낼 때 평균 비용이 약 509.4로 가장 작다. 평균 수요에 맞춰 30톤을 보내면 약 526.8이 든다.</p>
+  <p>이제 도시를 늘려 보자. 도시마다 수요가 41가지이고 서로 독립이면, 도시가 하나 늘 때마다 경우의 수가 41배가 된다.</p>
+  <div class="table-wrap fit-table" id="table-cities">
+  <table>
+    <thead><tr><th scope="col">도시의 수</th><th scope="col">경우의 수</th></tr></thead>
+    <tbody>
+      <tr><td>2</td><td>1,681</td></tr>
+      <tr><td>3</td><td>68,921</td></tr>
+      <tr><td>10</td><td>약 $1.3\times10^{16}$</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="verdict"><b>막힌 곳.</b> 도시가 열이면 모든 수요 조합을 하나씩 더하는 방법으로는 계획 하나의 평균 비용에만 $41^{10}$번 계산해야 한다. 1초에 10억 번씩 계산해도 다섯 달이 넘게 걸린다. 경우마다 변수를 두고 문제로 적는 일은 더 어렵다.</p>
+</div>
+
+<p>모든 경우를 따질 수 없으면 일부만 뽑아 볼 수 있다. <a href="298-monte-carlo-methods.html#sample">Monte Carlo method 장</a>에서는 몇 해만 뽑아 확률 하나를 구했다. 이번에는 뽑은 경우로 <b>가장 좋은 계획</b>을 정하려고 한다.</p>
+
+<p class="question">일어날 수 있는 경우가 너무 많아 그 가운데 일부만 뽑아 풀면, 그 답을 얼마나 믿을 수 있을까?</p>
+
+<p>두 도시에서는 1,681가지를 모두 계산해 구한 답을 안다. 그래서 일부만 뽑아 푸는 방법을 두 도시에 먼저 써 보면, 그 답이 얼마나 좋은지 확인할 수 있다.</p>
+
+<h2 id="sample">몇 날의 수요만 뽑아 푼다</h2>
+
+<h3 id="four-days">네 날로 풀어 본다</h3>
+
+<p>컴퓨터로 내일의 수요를 서로 독립으로 네 번 뽑았다. 한 번 뽑은 두 도시의 수요를 하루라고 하면 우리가 뽑은 네 날은 다음과 같다. 맨 오른쪽 칸은 B로 26톤을 보냈을 때 그날 드는 비용이다.</p>
+
+<div class="table-wrap fit-table" id="table-four">
+<table>
+  <thead><tr><th scope="col">뽑은 날</th><th scope="col">A의 수요</th><th scope="col">B의 수요</th><th scope="col">26톤의 비용</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">첫째 날</th><td>43톤</td><td>12톤</td><td>395</td></tr>
+    <tr><th scope="row">둘째 날</th><td>31톤</td><td>35톤</td><td>556</td></tr>
+    <tr><th scope="row">셋째 날</th><td>15톤</td><td>26톤</td><td>356</td></tr>
+    <tr><th scope="row">넷째 날</th><td>19톤</td><td>29톤</td><td>365</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>비용은 이렇게 구한다. A로 30톤, B로 $x$톤을 보내는 운임은 <a href="745-optimization-under-uncertainty.html#freight">two-stage stochastic programming 장</a>에서 구한 식으로 $7\cdot30+6x-10=200+6x$다. $x$가 20 이상 50 이하이므로 이 식을 쓸 수 있다. 26톤이면 운임은 356이다.</p>
+
+<ul>
+  <li>첫째 날에는 A에 13톤이 모자라고 B에 14톤이 남는다. 13톤을 옮기면 되므로 $356+3\cdot13=395$가 든다.</li>
+  <li>둘째 날에는 A에 1톤, B에 9톤이 모자란다. 옮길 물건이 없어 10톤을 사므로 $356+20\cdot10=556$이 든다.</li>
+</ul>
+
+<p>네 날의 비용을 모두 더하고 4로 나누면 평균은 418이다.</p>
+
+$$\frac{395+556+356+365}4=418$$
+
+<p>같은 네 날로 모든 계획의 평균을 구해 비교하자.</p>
+
+<figure id="fig-four">
+  <svg class="plot" viewBox="0 0 340 348" width="422" height="432" role="img" aria-labelledby="fig-four-title">
+  <title id="fig-four-title">위는 네 날의 하루 비용을 B로 보내는 양에 따라 그린 네 꺾은선이다. 26톤에서 첫째 날부터 395, 556, 356, 365다. 아래는 네 비용의 평균이고 26톤에서 418로 가장 작다.</title>
+  <text x="8" y="14" class="label" text-anchor="start" style="font-size:14px">하루의 비용</text>
+  <line x1="44" y1="141.6" x2="326" y2="141.6" class="line muted" style="stroke:var(--rule);stroke-width:1"/>
+  <text x="38" y="145.6" class="label muted" text-anchor="end" style="font-size:12.5px">400</text>
+  <line x1="44" y1="98.6" x2="326" y2="98.6" class="line muted" style="stroke:var(--rule);stroke-width:1"/>
+  <text x="38" y="102.6" class="label muted" text-anchor="end" style="font-size:12.5px">500</text>
+  <line x1="44" y1="55.6" x2="326" y2="55.6" class="line muted" style="stroke:var(--rule);stroke-width:1"/>
+  <text x="38" y="59.6" class="label muted" text-anchor="end" style="font-size:12.5px">600</text>
+  <line x1="100.4" y1="28" x2="100.4" y2="304" class="line muted dashed"/>
+  <path d="M44 122.7 L53.4 127.4 L62.8 132.1 L72.2 136.9 L81.6 141.6 L91 146.3 L100.4 143.8 L109.8 141.2 L119.2 138.6 L128.6 136 L138 133.4 L147.4 130.8 L156.8 128.3 L166.2 125.7 L175.6 123.1 L185 120.5 L194.4 118 L203.8 115.4 L213.2 112.8 L222.6 110.2 L232 107.6 L241.4 105 L250.8 102.5 L260.2 99.9 L269.6 97.3 L279 94.7 L288.4 92.2 L297.8 89.6 L307.2 87 L316.6 84.4 L326 81.8" class="line muted" style="stroke-width:1.8"/>
+  <path d="M44 38.4 L53.4 44.4 L62.8 50.4 L72.2 56.5 L81.6 62.5 L91 68.5 L100.4 74.5 L109.8 80.5 L119.2 86.6 L128.6 92.6 L138 98.6 L147.4 104.6 L156.8 110.6 L166.2 116.7 L175.6 122.7 L185 128.7 L194.4 133.4 L203.8 130.8 L213.2 128.3 L222.6 125.7 L232 123.1 L241.4 120.5 L250.8 118 L260.2 115.4 L269.6 112.8 L279 110.2 L288.4 107.6 L297.8 105 L307.2 102.5 L316.6 99.9 L326 97.3" class="line muted" style="stroke-width:1.8"/>
+  <path d="M44 168.3 L53.4 167 L62.8 165.7 L72.2 164.4 L81.6 163.1 L91 161.8 L100.4 160.5 L109.8 157.9 L119.2 155.4 L128.6 152.8 L138 150.2 L147.4 147.6 L156.8 145 L166.2 142.5 L175.6 139.9 L185 137.3 L194.4 134.7 L203.8 132.1 L213.2 129.6 L222.6 127 L232 124.4 L241.4 121.8 L250.8 119.2 L260.2 116.7 L269.6 114.1 L279 111.5 L288.4 108.9 L297.8 106.3 L307.2 103.8 L316.6 101.2 L326 98.6" class="line muted" style="stroke-width:1.8"/>
+  <path d="M44 164.4 L53.4 163.1 L62.8 161.8 L72.2 160.5 L81.6 159.2 L91 157.9 L100.4 156.7 L109.8 155.4 L119.2 154.1 L128.6 152.8 L138 150.2 L147.4 147.6 L156.8 145 L166.2 142.5 L175.6 139.9 L185 137.3 L194.4 134.7 L203.8 132.1 L213.2 129.6 L222.6 127 L232 124.4 L241.4 121.8 L250.8 119.2 L260.2 116.7 L269.6 114.1 L279 111.5 L288.4 108.9 L297.8 106.3 L307.2 103.8 L316.6 101.2 L326 98.6" class="line muted" style="stroke-width:1.8"/>
+  <circle cx="100.4" cy="143.8" r="4" class="dot curve"/>
+  <circle cx="100.4" cy="74.5" r="4" class="dot curve"/>
+  <circle cx="100.4" cy="160.5" r="4" class="dot curve"/>
+  <circle cx="100.4" cy="156.7" r="4" class="dot curve"/>
+  <text x="108.4" y="65.1" class="label" text-anchor="start" style="font-size:13.5px">둘째 날</text>
+  <text x="50" y="114.9" class="label" text-anchor="start" style="font-size:13.5px">첫째 날</text>
+  <text x="128.6" y="171.3" class="label" text-anchor="start" style="font-size:13.5px">셋째 날과 넷째 날</text>
+  <text x="8" y="202" class="label accent" text-anchor="start" style="font-size:14px">네 날의 평균</text>
+  <line x1="44" y1="304" x2="326" y2="304" class="line muted" style="stroke:var(--rule);stroke-width:1"/>
+  <text x="38" y="308" class="label muted" text-anchor="end" style="font-size:12.5px">400</text>
+  <line x1="44" y1="266.5" x2="326" y2="266.5" class="line muted" style="stroke:var(--rule);stroke-width:1"/>
+  <text x="38" y="270.5" class="label muted" text-anchor="end" style="font-size:12.5px">450</text>
+  <line x1="44" y1="229" x2="326" y2="229" class="line muted" style="stroke:var(--rule);stroke-width:1"/>
+  <text x="38" y="233" class="label muted" text-anchor="end" style="font-size:12.5px">500</text>
+  <path d="M44 272.3 L53.4 275.9 L62.8 279.4 L72.2 283 L81.6 286.6 L91 290.1 L100.4 290.5 L109.8 290.3 L119.2 290.1 L128.6 289.9 L138 289.2 L147.4 288.4 L156.8 287.7 L166.2 286.9 L175.6 286.2 L185 285.4 L194.4 284.1 L203.8 279.6 L213.2 275.1 L222.6 270.6 L232 266.1 L241.4 261.6 L250.8 257.1 L260.2 252.6 L269.6 248.1 L279 243.6 L288.4 239.1 L297.8 234.6 L307.2 230.1 L316.6 225.6 L326 221.1" class="line accent"/>
+  <circle cx="100.4" cy="290.5" r="5" class="dot accent"/>
+  <text x="106.4" y="276.5" class="label accent" text-anchor="start" style="font-size:14px">26톤에서 418</text>
+  <text x="44" y="322" class="label muted" text-anchor="middle" style="font-size:12.5px">20</text>
+  <text x="138" y="322" class="label muted" text-anchor="middle" style="font-size:12.5px">30</text>
+  <text x="232" y="322" class="label muted" text-anchor="middle" style="font-size:12.5px">40</text>
+  <text x="326" y="322" class="label muted" text-anchor="middle" style="font-size:12.5px">50</text>
+  <text x="326" y="342" class="label muted" text-anchor="end" style="font-size:13px">B로 보내는 양 (톤)</text>
+  </svg>
+  <figcaption><b>네 날의 비용과 그 평균.</b> 위의 네 꺾은선이 하루씩의 비용이고, 아래 초록색 꺾은선이 네 비용의 평균이다. 세로 점선은 평균이 가장 작은 26톤이다.</figcaption>
+</figure>
+
+<p>네 날의 평균은 26톤에서 가장 작다. 확률이 $\frac14$인 경우가 넷뿐이라고 보고 <a href="745-optimization-under-uncertainty.html#formula-two-stage">같은 장의 문제</a>를 푼 것과 같다. 경우가 1,681가지에서 넷으로 줄었다.</p>
+
+<p>그러나 이 답은 좋지 않다. 1,681가지를 모두 계산해 구한 26톤의 평균 비용은 약 546.6이다. 네 날에서 구한 418보다 훨씬 크고, 30톤을 보낼 때의 약 526.8보다도 크다. 네 날은 너무 적었다.</p>
+
+<h3 id="names">표본에서 구한 비용과 참 평균 비용</h3>
+
+<p>26톤이라는 한 계획에 비용이 여럿 나왔다. 첫째 날의 비용은 395, 네 날의 평균은 418, 모든 경우의 평균은 약 546.6이다. 셋을 다른 기호로 적자.</p>
+
+<p>두 도시의 수요를 $D$로 쓴다. $D$는 $(43,12)$처럼 A의 수요와 B의 수요를 묶은 쌍이다. B로 $x$톤을 보내고 수요가 $D$일 때 그날 드는 비용을 $F(x,D)$로 쓰고 '에프 엑스 디'라고 읽는다. <a href="744-newsvendor-problem.html">newsvendor problem 장</a>에서는 $F$가 cumulative distribution function이었지만, 이 장의 $F$는 비용이다.</p>
+
+$$\begin{aligned}F(x,D)=200&+6x\\&+3\cdot(\text{옮긴 양})\\&+20\cdot(\text{산 양})\end{aligned}$$
+
+<p>계획을 정하거나 비용을 구하려고 뽑은 수요를 모두 모은 것을 표본이라고 한다. 앞의 네 날이 표본 하나다. 모든 경우의 평균은 $F(x,D)$의 <a href="047-random-variables.html#def-expectation">기댓값</a>이다. $f(x)=E(F(x,D))$로 쓰고, 표본에서 구한 평균과 구별하려고 <b>참 평균 비용</b>이라고 하자.</p>
+
+<div class="box definition" id="def-saa">
+  <p class="box-label">정의 · sample average approximation</p>
+  <p>계획 $x$를 정한 뒤 $D$가 나오면 비용 $F(x,D)$가 든다. $D$의 분포는 $x$에 따라 달라지지 않는다. $D$와 같은 분포에서 서로 독립으로 $D_1,\ldots,D_N$을 뽑는다. 참 평균 비용 $f(x)$ 대신 다음 표본평균을 가장 작게 하는 $x$를 찾는 방법을 <b>sample average approximation</b>이라고 한다.</p>
+  $$\hat f_N(x)=\frac{F(x,D_1)+\cdots+F(x,D_N)}N$$
+  <p>$N$은 뽑은 수요의 수이고 <b>표본의 크기</b>라고 한다. $\hat f_N(x)$는 '에프 햇 엔 엑스'라고 읽는다.</p>
+</div>
+
+<p>글자 위의 햇은 <a href="048-sampling.html#sample-proportion">표본비율 $\hat p$</a>에서처럼 표본에서 구했다는 표시다. $\hat f_N(x)$를 가장 작게 하는 계획은 $\hat x_N$으로 쓰고 '엑스 햇 엔'이라고 읽는다.</p>
+
+<div class="table-wrap" id="table-names">
+<table class="explain">
+  <thead><tr><th scope="col">기호</th><th scope="col">뜻</th><th scope="col">네 날의 예</th></tr></thead>
+  <tbody>
+    <tr><td class="nowrap">$F(x,D_1)$</td><td>계획 $x$에서 첫째 날에 드는 비용</td><td>$F(26,D_1)$은 395</td></tr>
+    <tr><td class="nowrap">$\hat f_N(x)$</td><td>계획 $x$의 비용을 크기가 $N$인 표본에서 구해 평균 낸 값</td><td>$\hat f_4(26)$은 418</td></tr>
+    <tr><td class="nowrap">$\hat x_N$</td><td>크기가 $N$인 표본으로 정한 계획</td><td>$\hat x_4$는 26</td></tr>
+    <tr><td class="nowrap">$f(x)$</td><td>계획 $x$의 참 평균 비용</td><td>$f(26)$은 약 546.6</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>이 방법을 쓸 때 지킬 것이 둘 있다.</p>
+
+<ul>
+  <li><b>한 번 뽑은 표본을 모든 계획에 똑같이 쓴다.</b> 계획마다 표본을 새로 뽑지 않는다. 그래야 확률이 $\frac1N$인 경우 $N$가지의 문제가 된다.</li>
+  <li><b>내일과 같은 분포에서 뽑아야 한다.</b> 분포를 식으로 몰라도 지난날의 수요 기록을 표본으로 쓸 수 있다. 다만 기록한 수요가 내일의 수요와 같은 분포에서 서로 독립으로 나왔다고 볼 수 있어야 한다.</li>
+</ul>
+
+<h2 id="varies">표본이 다르면 답도 달라질 수 있다</h2>
+
+<p>참 평균 비용이 가장 작은 계획을 $x^*$로 쓰고 '엑스 스타'라고 읽는다. 두 도시에서 $x^*$는 39톤이고 $f(x^*)$는 약 509.4다. $x^*$는 정해진 수이지만 $\hat x_N$은 표본을 새로 뽑으면 달라질 수 있다. $\hat f_N(x)$가 가장 작은 계획이 여럿일 때는 그 가운데 가장 적은 양을 $\hat x_N$으로 정하자.</p>
+
+<p>정한 계획의 비용도 둘로 나누어 적는다. 네 날의 예에서 $\hat f_4(\hat x_4)=418$은 계획을 정한 네 날에서 구한 비용이다. $f(\hat x_4)$는 그 계획의 참 평균 비용이고 약 546.6이다.</p>
+
+<h3 id="one-sample">한 표본을 키워 본다</h3>
+
+<p>뽑는 날을 늘리면 표본에서 구한 비용의 곡선이 참 평균 비용의 곡선에 가까워질 것이다. 그런데 40일쯤 뽑았을 때 곡선의 <b>높이</b>가 비슷해질까, <b>가장 낮은 곳이 몇 톤인지</b>가 비슷해질까? 짐작해 본 뒤 손잡이를 움직여 보자. 표본 1을 다 본 다음에는 표본 2와 표본 3도 살펴보자.</p>
+
+<figure class="interactive" id="fig-grow">
+  <div class="plot-host" id="grow-plot"></div>
+  <table id="grow-table">
+    <thead><tr><th scope="col">표본으로 정한<br>계획 $\hat x_N$</th><th scope="col">표본에서 구한<br>비용 $\hat f_N(\hat x_N)$</th><th scope="col">참 평균 비용<br>$f(\hat x_N)$</th></tr></thead>
+    <tbody><tr><td><b id="grow-x">25</b>톤</td><td id="grow-v">407.2</td><td id="grow-f">552.7</td></tr></tbody>
+  </table>
+  <div class="controls">
+    <div class="control"><label for="grow-n">표본의 크기 $N$ <b id="grow-n-value">5</b></label><input type="range" id="grow-n" min="0" max="7" step="1" value="0" aria-valuetext="5일"></div>
+    <div class="button-row" id="grow-samples">
+      <button type="button" class="tap" data-sample="0" aria-pressed="true">표본 1</button>
+      <button type="button" class="tap" data-sample="1" aria-pressed="false">표본 2</button>
+      <button type="button" class="tap" data-sample="2" aria-pressed="false">표본 3</button>
+    </div>
+  </div>
+  <figcaption><b>참 평균 비용의 곡선과 표본에서 구한 비용의 곡선.</b> 초록색이 표본에서 구한 것이다. 점은 두 곡선에서 가장 낮은 곳이다. 뽑는 날을 두 배로 늘릴 때 이미 뽑은 날은 그대로 두고 새 날을 더한다.</figcaption>
+</figure>
+
+<p>우리가 뽑은 세 표본에서 모두, 40일을 뽑았을 때 가장 낮은 곳은 39톤에서 3톤 넘게 떨어져 있지 않다. 그러나 곡선의 높이는 아직 많이 다르다.</p>
+
+<div class="table-wrap fit-table" id="table-forty">
+<table>
+  <thead><tr><th scope="col">$N=40$</th><th scope="col">두 곡선의<br>가장 큰 차</th><th scope="col">$\hat x_{40}$</th><th scope="col">$f(\hat x_{40})-f(x^*)$</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">표본 1</th><td>40.8</td><td>36톤</td><td>1.9</td></tr>
+    <tr><th scope="row">표본 2</th><td>45.9</td><td>37톤</td><td>0.8</td></tr>
+    <tr><th scope="row">표본 3</th><td>31.3</td><td>38톤</td><td>0.2</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>높이가 30 넘게 다른데도 정한 계획은 가장 좋은 계획보다 2도 비싸지 않다. 표본마다 모든 계획의 비용을 같은 40일로 구했다. 표본에서 구한 비용과 참 평균 비용의 차를 오차라고 하자. 이 세 표본에서는 1톤 차이 나는 두 계획의 오차가 3 넘게 다르지 않아서, 두 비용을 비교할 때 오차가 대부분 상쇄된다. 게다가 39톤 근처에서는 참 평균 비용의 곡선이 완만하다.</p>
+
+<p>뽑는 날을 늘릴 때마다 두 곡선이 더 가까워지는 것은 아니다. 표본 1에서 두 곡선의 가장 큰 차는 160일일 때 2.9인데 320일일 때는 7.5다.</p>
+
+<h3 id="every-sample">표본을 새로 뽑을 때마다 나오는 답</h3>
+
+<p>세 표본에서만 운이 좋았던 것은 아닐까? 두 도시에서는 $\hat x_N$이 어떤 양이 될 확률을 정확히 구할 수 있다. B로 1톤을 더 보내면 운임이 6 늘고, 내일의 비용은 수요에 따라 20, 17, 3, 0만큼 준다. 그래서 하루의 비용은 14 줄거나, 11 줄거나, 3 늘거나, 6 는다. 어느 날에나 보내는 양을 늘려 가면 네 변화는 여기 적은 차례로만 나온다.</p>
+
+<p>그러므로 $x$톤에서 1톤을 늘려도 $N$일의 비용의 합이 줄지 않는 첫 $x$가 $\hat x_N$이고, 끝까지 줄면 50톤이다. 이번에는 $x$를 하나 정해 두자. 네 변화가 며칠씩 나와야 이 합이 줄지 않는지 찾아 그 확률을 모두 더하면, $\hat x_N$이 $x$ 이하일 확률을 얻는다. 여기서 $x-1$ 이하일 확률을 빼면 $\hat x_N$이 $x$일 확률이다.</p>
+
+<figure id="fig-spread">
+  <svg class="plot" viewBox="0 0 340 440" width="422" height="546" role="img" aria-labelledby="fig-spread-title">
+  <title id="fig-spread-title">맨 위는 참 평균 비용의 곡선이고 39톤에서 509.4로 가장 작다. 아래 세 그림은 5일, 20일, 80일을 뽑을 때 정한 계획이 각 양일 확률의 막대다. 33톤부터 46톤까지일 확률은 차례로 0.511, 0.858, 0.996이다.</title>
+  <rect x="161.6" y="24" width="128.8" height="374" style="fill:var(--muted);fill-opacity:.16;stroke:none"/>
+  <text x="8" y="14" class="label" text-anchor="start" style="font-size:14px">참 평균 비용</text>
+  <line x1="42" y1="102.7" x2="327" y2="102.7" class="line muted" style="stroke:var(--rule);stroke-width:1"/>
+  <text x="37" y="106.7" class="label muted" text-anchor="end" style="font-size:12.5px">520</text>
+  <line x1="42" y1="72.1" x2="327" y2="72.1" class="line muted" style="stroke:var(--rule);stroke-width:1"/>
+  <text x="37" y="76.1" class="label muted" text-anchor="end" style="font-size:12.5px">550</text>
+  <line x1="42" y1="41.5" x2="327" y2="41.5" class="line muted" style="stroke:var(--rule);stroke-width:1"/>
+  <text x="37" y="45.5" class="label muted" text-anchor="end" style="font-size:12.5px">580</text>
+  <path d="M46.6 31.8 L55.8 40.1 L65 48 L74.2 55.6 L83.4 62.7 L92.6 69.3 L101.8 75.5 L111 81.3 L120.2 86.6 L129.4 91.4 L138.6 95.7 L147.8 99.6 L157 102.9 L166.2 105.8 L175.4 108.2 L184.6 110.1 L193.8 111.6 L203 112.7 L212.2 113.3 L221.4 113.5 L230.6 113.4 L239.8 112.8 L249 111.8 L258.2 110.5 L267.4 108.8 L276.6 106.7 L285.8 104.3 L295 101.6 L304.2 98.6 L313.4 95.2 L322.6 91.5" class="line curve"/>
+  <circle cx="221.4" cy="113.5" r="4.5" class="dot curve"/>
+  <text x="221.4" y="99.5" class="label" text-anchor="middle" style="font-size:13.5px">39톤, 509.4</text>
+  <text x="8" y="142" class="label accent" text-anchor="start" style="font-size:14px">5일을 뽑으면</text>
+  <text x="308" y="142" class="label" text-anchor="end" style="font-size:13.5px">회색 안일 확률 0.511</text>
+  <rect x="42.9" y="176.7" width="7.4" height="13.3" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="52.1" y="186.5" width="7.4" height="3.5" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="61.3" y="185.7" width="7.4" height="4.3" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="70.5" y="184.9" width="7.4" height="5.1" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="79.7" y="184" width="7.4" height="6" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="88.9" y="182.9" width="7.4" height="7.1" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="98.1" y="181.7" width="7.4" height="8.3" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="107.3" y="180.4" width="7.4" height="9.6" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="116.5" y="178.9" width="7.4" height="11.1" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="125.7" y="177.3" width="7.4" height="12.7" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="134.9" y="175.7" width="7.4" height="14.3" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="144.1" y="174.7" width="7.4" height="15.3" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="153.3" y="173.8" width="7.4" height="16.2" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="162.5" y="173" width="7.4" height="17" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="171.7" y="172.4" width="7.4" height="17.6" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="180.9" y="172" width="7.4" height="18" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="190.1" y="171.7" width="7.4" height="18.3" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="199.3" y="171.5" width="7.4" height="18.5" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="208.5" y="171.5" width="7.4" height="18.5" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="217.7" y="171.7" width="7.4" height="18.3" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="226.9" y="171.9" width="7.4" height="18.1" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="236.1" y="172.4" width="7.4" height="17.6" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="245.3" y="172.9" width="7.4" height="17.1" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="254.5" y="173.5" width="7.4" height="16.5" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="263.7" y="174.3" width="7.4" height="15.7" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="272.9" y="175.1" width="7.4" height="14.9" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="282.1" y="176" width="7.4" height="14" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="291.3" y="176.9" width="7.4" height="13.1" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="300.5" y="177.9" width="7.4" height="12.1" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="309.7" y="178.9" width="7.4" height="11.1" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="318.9" y="123.2" width="7.4" height="66.8" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <line x1="42" y1="190" x2="327" y2="190" class="line muted" style="stroke-width:1.2"/>
+  <text x="8" y="212" class="label accent" text-anchor="start" style="font-size:14px">20일을 뽑으면</text>
+  <text x="308" y="212" class="label" text-anchor="end" style="font-size:13.5px">회색 안일 확률 0.858</text>
+  <rect x="88.9" y="271.6" width="7.4" height="0.4" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="98.1" y="271.2" width="7.4" height="0.8" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="107.3" y="270.5" width="7.4" height="1.5" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="116.5" y="269.4" width="7.4" height="2.6" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="125.7" y="267.5" width="7.4" height="4.5" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="134.9" y="264.8" width="7.4" height="7.2" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="144.1" y="261.3" width="7.4" height="10.7" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="153.3" y="257" width="7.4" height="15" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="162.5" y="252.1" width="7.4" height="19.9" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="171.7" y="246.8" width="7.4" height="25.2" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="180.9" y="241.7" width="7.4" height="30.3" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="190.1" y="237.2" width="7.4" height="34.8" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="199.3" y="233.9" width="7.4" height="38.1" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="208.5" y="232.1" width="7.4" height="39.9" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="217.7" y="232.1" width="7.4" height="39.9" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="226.9" y="233.9" width="7.4" height="38.1" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="236.1" y="237.3" width="7.4" height="34.7" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="245.3" y="241.8" width="7.4" height="30.2" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="254.5" y="246.9" width="7.4" height="25.1" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="263.7" y="251.9" width="7.4" height="20.1" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="272.9" y="256.6" width="7.4" height="15.4" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="282.1" y="260.4" width="7.4" height="11.6" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="291.3" y="263.5" width="7.4" height="8.5" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="300.5" y="265.8" width="7.4" height="6.2" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="309.7" y="267.4" width="7.4" height="4.6" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="318.9" y="267.6" width="7.4" height="4.4" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <line x1="42" y1="272" x2="327" y2="272" class="line muted" style="stroke-width:1.2"/>
+  <text x="8" y="294" class="label accent" text-anchor="start" style="font-size:14px">80일을 뽑으면</text>
+  <text x="308" y="294" class="label" text-anchor="end" style="font-size:13.5px">회색 안일 확률 0.996</text>
+  <rect x="153.3" y="396.9" width="7.4" height="1.1" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="162.5" y="394.5" width="7.4" height="3.5" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="171.7" y="388.8" width="7.4" height="9.2" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="180.9" y="377.9" width="7.4" height="20.1" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="190.1" y="361.4" width="7.4" height="36.6" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="199.3" y="342.2" width="7.4" height="55.8" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="208.5" y="326.4" width="7.4" height="71.6" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="217.7" y="320.6" width="7.4" height="77.4" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="226.9" y="327.2" width="7.4" height="70.8" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="236.1" y="343.2" width="7.4" height="54.8" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="245.3" y="362.2" width="7.4" height="35.8" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="254.5" y="378.5" width="7.4" height="19.5" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="263.7" y="389.1" width="7.4" height="8.9" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="272.9" y="394.7" width="7.4" height="3.3" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <rect x="282.1" y="397" width="7.4" height="1" style="fill:var(--accent);fill-opacity:.75;stroke:none"/>
+  <line x1="42" y1="398" x2="327" y2="398" class="line muted" style="stroke-width:1.2"/>
+  <text x="46.6" y="414" class="label muted" text-anchor="middle" style="font-size:12.5px">20</text>
+  <text x="138.6" y="414" class="label muted" text-anchor="middle" style="font-size:12.5px">30</text>
+  <text x="230.6" y="414" class="label muted" text-anchor="middle" style="font-size:12.5px">40</text>
+  <text x="322.6" y="414" class="label muted" text-anchor="middle" style="font-size:12.5px">50</text>
+  <text x="327" y="434" class="label muted" text-anchor="end" style="font-size:13px">B로 보내는 양 (톤)</text>
+  </svg>
+  <figcaption><b>5일, 20일, 80일로 늘리면 비용이 최솟값에 가까운 계획으로 정해질 확률이 커진다.</b> 막대의 높이는 그 양이 $\hat x_N$이 될 확률이고, 세 그림의 축척은 같다. 너무 낮아 보이지 않는 막대는 그리지 않았다. 회색으로 칠한 33톤부터 46톤까지는 참 평균 비용이 $f(x^*)+10$보다 작은 양이다.</figcaption>
+</figure>
+
+<p>5일을 뽑으면 답은 20톤부터 50톤까지 넓게 흩어진다. 양 끝의 막대가 옆보다 높은 까닭은 20톤보다 적거나 50톤보다 많은 양은 살피지 않기로 했기 때문이다. 80일을 뽑으면 $f(\hat x_{80})$이 $f(x^*)+10$보다 작을 확률이 약 0.996이다.</p>
+
+<p>그래도 $\hat x_{80}$이 정확히 39톤일 확률은 약 0.16이다. 39톤과 40톤은 참 평균 비용이 약 0.18밖에 다르지 않아서, 어느 쪽이 싼지 80일로는 알기 어렵다. 그 대신 40톤으로 정해도 0.18만 더 든다. 그래서 답이 얼마나 좋은지는 $\hat x_N$이 39톤인지가 아니라 $f(\hat x_N)$이 $f(x^*)$보다 얼마나 큰지로 판단하자.</p>
+
+<h2 id="why">모든 계획에서 함께 가까우면 된다</h2>
+
+<h3 id="after-sample">표본을 본 뒤에 정한 계획</h3>
+
+<p>표본을 뽑기 전에 39톤으로 정해 두었다면 표본에서 구한 비용이 왜 참 평균 비용에 가까워지는지는 이미 안다. $\hat f_N(39)$는 서로 독립이고 분포가 같은 비용 $N$개의 평균이므로, <a href="282-law-of-large-numbers.html#thm-weak-law">weak law of large numbers</a>에 따라 $f(39)$로 converge in probability한다.</p>
+
+<p>그러나 $\hat x_N$은 표본을 본 뒤에 정하고, 우연히 비용이 낮게 나온 계획일수록 $\hat x_N$이 되기 쉽다. 어느 계획이 될지 미리 알 수도 없다. 그래서 31가지 계획에서 표본에서 구한 비용이 <b>모두 함께</b> 참 평균 비용에 가까운지 살펴야 한다. <a href="297-union-bound.html#problem">union bound 장</a>에서 가장 나은 화면을 정할 때와 같은 생각이다.</p>
+
+<h3 id="band">오차의 두 배보다 작다</h3>
+
+<p>모든 계획 $x$에서 $\hat f_N(x)$와 $f(x)$의 차가 $\varepsilon$보다 작다고 하자. 그러면 $f(\hat x_N)$은 $f(x^*)$보다 얼마나 클 수 있을까? 가장 좋은 계획의 참 평균 비용에서 시작해 세 번 비교한다.</p>
+
+<figure id="fig-band">
+  <svg class="plot" viewBox="0 0 340 282" width="422" height="350" role="img" aria-labelledby="fig-band-title">
+  <title id="fig-band-title">참 평균 비용의 곡선에서 위아래로 ε만큼의 띠 안에 표본에서 구한 비용의 곡선이 있다. 가장 좋은 계획의 참 평균 비용에서 ε보다 적게 올라가 표본에서 구한 비용에 이르고, 거기서 같거나 낮은 곳이 표본으로 정한 계획의 비용을 표본에서 구한 값이다. 다시 ε보다 적게 올라가면 그 계획의 참 평균 비용이다.</title>
+  <path d="M30 108.6 L32 109.2 L34 109.9 L36 110.5 L38 111.1 L40 111.7 L42 112.3 L44 112.9 L46 113.4 L48 113.9 L50 114.4 L52 114.9 L54 115.4 L56 115.9 L58 116.3 L60 116.8 L62 117.2 L64 117.6 L66 117.9 L68 118.3 L70 118.6 L72 119 L74 119.3 L76 119.6 L78 119.8 L80 120.1 L82 120.4 L84 120.6 L86 120.8 L88 121 L90 121.2 L92 121.3 L94 121.5 L96 121.6 L98 121.7 L100 121.8 L102 121.9 L104 121.9 L106 122 L108 122 L110 122 L112 122 L114 122 L116 121.9 L118 121.9 L120 121.8 L122 121.7 L124 121.6 L126 121.5 L128 121.3 L130 121.2 L132 121 L134 120.8 L136 120.6 L138 120.4 L140 120.1 L142 119.8 L144 119.6 L146 119.3 L148 119 L150 118.6 L152 118.3 L154 117.9 L156 117.6 L158 117.2 L160 116.8 L162 116.3 L164 115.9 L166 115.4 L168 114.9 L170 114.4 L172 113.9 L174 113.4 L176 112.9 L178 112.3 L180 111.7 L182 111.1 L184 110.5 L186 109.9 L188 109.2 L190 108.6 L192 107.9 L194 107.2 L196 106.5 L198 105.7 L200 105 L202 104.2 L204 103.4 L206 102.6 L208 101.8 L210 101 L212 100.2 L214 99.3 L216 98.4 L218 97.5 L220 96.6 L222 95.7 L224 94.7 L226 93.7 L228 92.8 L230 91.8 L232 90.7 L234 89.7 L236 88.7 L238 87.6 L240 86.5 L242 85.4 L244 84.3 L246 83.2 L248 82 L250 80.8 L252 79.7 L254 78.5 L256 77.2 L258 76 L260 74.8 L262 73.5 L264 72.2 L266 70.9 L268 69.6 L270 68.2 L272 66.9 L274 65.5 L276 64.1 L278 62.7 L280 61.3 L282 59.9 L284 58.4 L286 57 L288 55.5 L290 54 L292 52.4 L294 50.9 L296 49.3 L298 47.8 L300 46.2 L302 44.6 L304 43 L306 41.3 L308 39.7 L310 38 L312 36.3 L314 34.6 L316 32.9 L318 31.1 L318 119.1 L316 120.9 L314 122.6 L312 124.3 L310 126 L308 127.7 L306 129.3 L304 131 L302 132.6 L300 134.2 L298 135.8 L296 137.3 L294 138.9 L292 140.4 L290 142 L288 143.5 L286 145 L284 146.4 L282 147.9 L280 149.3 L278 150.7 L276 152.1 L274 153.5 L272 154.9 L270 156.2 L268 157.6 L266 158.9 L264 160.2 L262 161.5 L260 162.8 L258 164 L256 165.2 L254 166.5 L252 167.7 L250 168.8 L248 170 L246 171.2 L244 172.3 L242 173.4 L240 174.5 L238 175.6 L236 176.7 L234 177.7 L232 178.7 L230 179.8 L228 180.8 L226 181.7 L224 182.7 L222 183.7 L220 184.6 L218 185.5 L216 186.4 L214 187.3 L212 188.2 L210 189 L208 189.8 L206 190.6 L204 191.4 L202 192.2 L200 193 L198 193.7 L196 194.5 L194 195.2 L192 195.9 L190 196.6 L188 197.2 L186 197.9 L184 198.5 L182 199.1 L180 199.7 L178 200.3 L176 200.9 L174 201.4 L172 201.9 L170 202.4 L168 202.9 L166 203.4 L164 203.9 L162 204.3 L160 204.8 L158 205.2 L156 205.6 L154 205.9 L152 206.3 L150 206.6 L148 207 L146 207.3 L144 207.6 L142 207.8 L140 208.1 L138 208.4 L136 208.6 L134 208.8 L132 209 L130 209.2 L128 209.3 L126 209.5 L124 209.6 L122 209.7 L120 209.8 L118 209.9 L116 209.9 L114 210 L112 210 L110 210 L108 210 L106 210 L104 209.9 L102 209.9 L100 209.8 L98 209.7 L96 209.6 L94 209.5 L92 209.3 L90 209.2 L88 209 L86 208.8 L84 208.6 L82 208.4 L80 208.1 L78 207.8 L76 207.6 L74 207.3 L72 207 L70 206.6 L68 206.3 L66 205.9 L64 205.6 L62 205.2 L60 204.8 L58 204.3 L56 203.9 L54 203.4 L52 202.9 L50 202.4 L48 201.9 L46 201.4 L44 200.9 L42 200.3 L40 199.7 L38 199.1 L36 198.5 L34 197.9 L32 197.2 L30 196.6 Z" style="fill:var(--muted);fill-opacity:.16;stroke:none"/>
+  <path d="M30 152.6 L32 153.2 L34 153.9 L36 154.5 L38 155.1 L40 155.7 L42 156.3 L44 156.9 L46 157.4 L48 157.9 L50 158.4 L52 158.9 L54 159.4 L56 159.9 L58 160.3 L60 160.8 L62 161.2 L64 161.6 L66 161.9 L68 162.3 L70 162.6 L72 163 L74 163.3 L76 163.6 L78 163.8 L80 164.1 L82 164.4 L84 164.6 L86 164.8 L88 165 L90 165.2 L92 165.3 L94 165.5 L96 165.6 L98 165.7 L100 165.8 L102 165.9 L104 165.9 L106 166 L108 166 L110 166 L112 166 L114 166 L116 165.9 L118 165.9 L120 165.8 L122 165.7 L124 165.6 L126 165.5 L128 165.3 L130 165.2 L132 165 L134 164.8 L136 164.6 L138 164.4 L140 164.1 L142 163.8 L144 163.6 L146 163.3 L148 163 L150 162.6 L152 162.3 L154 161.9 L156 161.6 L158 161.2 L160 160.8 L162 160.3 L164 159.9 L166 159.4 L168 158.9 L170 158.4 L172 157.9 L174 157.4 L176 156.9 L178 156.3 L180 155.7 L182 155.1 L184 154.5 L186 153.9 L188 153.2 L190 152.6 L192 151.9 L194 151.2 L196 150.5 L198 149.7 L200 149 L202 148.2 L204 147.4 L206 146.6 L208 145.8 L210 145 L212 144.2 L214 143.3 L216 142.4 L218 141.5 L220 140.6 L222 139.7 L224 138.7 L226 137.7 L228 136.8 L230 135.8 L232 134.7 L234 133.7 L236 132.7 L238 131.6 L240 130.5 L242 129.4 L244 128.3 L246 127.2 L248 126 L250 124.8 L252 123.7 L254 122.5 L256 121.2 L258 120 L260 118.8 L262 117.5 L264 116.2 L266 114.9 L268 113.6 L270 112.2 L272 110.9 L274 109.5 L276 108.1 L278 106.7 L280 105.3 L282 103.9 L284 102.4 L286 101 L288 99.5 L290 98 L292 96.4 L294 94.9 L296 93.3 L298 91.8 L300 90.2 L302 88.6 L304 87 L306 85.3 L308 83.7 L310 82 L312 80.3 L314 78.6 L316 76.9 L318 75.1" class="line curve"/>
+  <path d="M30 116.6 L32 117.2 L34 117.9 L36 118.5 L38 119.1 L40 119.7 L42 120.3 L44 120.9 L46 121.4 L48 121.9 L50 122.4 L52 122.9 L54 123.4 L56 123.9 L58 124.3 L60 124.8 L62 125.2 L64 125.6 L66 125.9 L68 126.3 L70 126.6 L72 127 L74 127.3 L76 127.6 L78 127.8 L80 128.1 L82 128.4 L84 128.6 L86 128.8 L88 129 L90 129.2 L92 129.3 L94 129.5 L96 129.6 L98 129.7 L100 129.8 L102 129.9 L104 129.9 L106 130 L108 130 L110 130 L112 130.1 L114 130.2 L116 130.5 L118 130.9 L120 131.4 L122 132 L124 132.7 L126 133.5 L128 134.4 L130 135.4 L132 136.5 L134 137.7 L136 138.9 L138 140.3 L140 141.7 L142 143.1 L144 144.6 L146 146.2 L148 147.8 L150 149.5 L152 151.2 L154 152.9 L156 154.6 L158 156.3 L160 158.1 L162 159.8 L164 161.5 L166 163.2 L168 164.8 L170 166.5 L172 168 L174 169.5 L176 171 L178 172.4 L180 173.7 L182 174.9 L184 176.1 L186 177.1 L188 178.1 L190 178.9 L192 179.7 L194 180.3 L196 180.8 L198 181.2 L200 181.4 L202 181.5 L204 181.5 L206 181.3 L208 181 L210 180.6 L212 180 L214 179.3 L216 178.4 L218 177.5 L220 176.6 L222 175.7 L224 174.7 L226 173.7 L228 172.8 L230 171.8 L232 170.7 L234 169.7 L236 168.7 L238 167.6 L240 166.5 L242 165.4 L244 164.3 L246 163.2 L248 162 L250 160.8 L252 159.7 L254 158.5 L256 157.2 L258 156 L260 154.8 L262 153.5 L264 152.2 L266 150.9 L268 149.6 L270 148.2 L272 146.9 L274 145.5 L276 144.1 L278 142.7 L280 141.3 L282 139.9 L284 138.4 L286 137 L288 135.5 L290 134 L292 132.4 L294 130.9 L296 129.3 L298 127.8 L300 126.2 L302 124.6 L304 123 L306 121.3 L308 119.7 L310 118 L312 116.3 L314 114.6 L316 112.9 L318 111.1" class="line accent"/>
+  <line x1="110" y1="166" x2="228" y2="166" class="line muted dashed"/>
+  <line x1="110" y1="161" x2="110" y2="141" class="line curve" style="stroke-width:1.8"/>
+  <path d="M106 142 L110 135 L114 142 Z" style="fill:var(--ink);stroke:none"/>
+  <line x1="202" y1="176.5" x2="202" y2="159.2" class="line curve" style="stroke-width:1.8"/>
+  <path d="M198 160.2 L202 153.2 L206 160.2 Z" style="fill:var(--ink);stroke:none"/>
+  <line x1="116" y1="130" x2="202" y2="130" class="line accent dashed" style="stroke-width:1.4"/>
+  <line x1="188" y1="130" x2="188" y2="174.5" class="line accent" style="stroke-width:1.8"/>
+  <path d="M184 173.5 L188 180.5 L192 173.5 Z" style="fill:var(--accent);stroke:none"/>
+  <circle cx="110" cy="166" r="5" class="dot curve"/>
+  <circle cx="110" cy="130" r="5" class="dot accent"/>
+  <circle cx="202" cy="181.5" r="5" class="dot accent"/>
+  <circle cx="202" cy="148.2" r="5" class="dot curve"/>
+  <text x="102" y="150" class="label" text-anchor="end" style="font-size:13.5px">① ε 미만</text>
+  <text x="210" y="198.5" class="label" text-anchor="start" style="font-size:13.5px">③ ε 미만</text>
+  <text x="192" y="198.5" class="label accent" text-anchor="end" style="font-size:13.5px">② 같거나 낮다</text>
+  <line x1="110" y1="172" x2="110" y2="240" class="line muted dashed"/>
+  <line x1="202" y1="209.5" x2="202" y2="240" class="line muted dashed"/>
+  <text x="110" y="256" class="label" text-anchor="middle" style="font-size:13.5px">가장 좋은 계획</text>
+  <text x="218" y="256" class="label accent" text-anchor="middle" style="font-size:13.5px">표본으로 정한 계획</text>
+  <line x1="10" y1="12" x2="32" y2="12" class="line curve"/>
+  <text x="38" y="17" class="label" text-anchor="start" style="font-size:13px">참 평균 비용</text>
+  <line x1="148" y1="12" x2="170" y2="12" class="line accent"/>
+  <text x="176" y="17" class="label accent" text-anchor="start" style="font-size:13px">표본에서 구한 비용</text>
+  <text x="330" y="278" class="label muted" text-anchor="end" style="font-size:13px">B로 보내는 양</text>
+  </svg>
+  <figcaption><b>모든 계획의 오차가 $\varepsilon$보다 작으면 정한 계획과 가장 좋은 계획의 참 평균 비용의 차는 $2\varepsilon$보다 작다.</b> 회색 띠는 참 평균 비용과의 차가 $\varepsilon$보다 작은 범위다. 초록색 곡선과 점은 표본에서 구한 비용이고, 나머지 곡선과 점은 참 평균 비용이다. 예로 그린 곡선이다.</figcaption>
+</figure>
+
+<ol id="band-steps">
+  <li>가장 좋은 계획의 비용을 표본에서 구하면 참 평균 비용보다 $\varepsilon$ 이상 클 수 없다.<br>$\hat f_N(x^*)&lt;f(x^*)+\varepsilon$</li>
+  <li>$\hat x_N$은 표본에서 구한 비용이 가장 작은 계획이다.<br>$\hat f_N(\hat x_N)\le\hat f_N(x^*)$</li>
+  <li>그 계획의 참 평균 비용도 표본에서 구한 비용보다 $\varepsilon$ 이상 클 수 없다.<br>$f(\hat x_N)&lt;\hat f_N(\hat x_N)+\varepsilon$</li>
+</ol>
+
+<p>셋을 이으면 $f(\hat x_N)&lt;f(x^*)+2\varepsilon$이다. 이제 표본을 키울 때 모든 계획의 오차가 $\varepsilon$보다 작을 확률이 1에 가까워지는지 보면 된다.</p>
+
+<div class="box theorem" id="thm-finite">
+  <p class="box-label">정리 · 계획이 유한개이면 정한 계획의 비용이 최솟값에 가까워진다</p>
+  <p>계획은 $M$개다. $D_1,\ldots,D_N$은 $D$와 같은 분포에서 서로 독립으로 뽑고, 그 분포는 계획에 따라 달라지지 않는다. 어느 계획에서나 비용 $F(x,D)$의 분산이 유한하다. 그러면 어떤 양수 $\varepsilon$을 정해도 $N$이 한없이 커질 때 다음이 성립한다.</p>
+  <ul>
+    <li>$P\left(f(\hat x_N)\ge f(x^*)+2\varepsilon\right)$은 0에 수렴한다. 정한 계획이 가장 좋은 계획보다 $2\varepsilon$ 이상 비쌀 확률이다.</li>
+    <li>$\hat f_N(\hat x_N)$은 $f(x^*)$로 converge in probability한다.</li>
+    <li>$\hat x_N$이 가장 좋은 계획 가운데 하나일 확률은 1에 수렴한다.</li>
+  </ul>
+</div>
+
+<div class="box proof" id="proof-finite">
+  <p class="box-label">증명 · 벗어난 계획이 하나라도 있을 확률이 0에 수렴한다</p>
+  <p>모든 계획의 오차가 $\varepsilon$보다 작으면 되므로, 오차가 $\varepsilon$ 이상인 계획이 하나라도 있을 확률이 0에 수렴한다는 것을 보인다. 계획 하나씩 확률의 상계를 구한 뒤 모두 더한다.</p>
+  <ol>
+    <li><b>계획 하나의 오차가 $\varepsilon$ 이상일 확률은 0에 수렴한다.</b>
+      <ul>
+        <li>계획을 $x_1,\ldots,x_M$이라 하고, $F(x_j,D)$의 분산을 $\sigma_j^2$이라고 하자.</li>
+        <li>$x_j$를 정해 두면 $N$개의 비용 $F(x_j,D_i)$는 서로 독립이고, 평균은 모두 $f(x_j)$, 분산은 모두 $\sigma_j^2$이다.</li>
+        <li><a href="282-law-of-large-numbers.html#thm-weak-law">weak law of large numbers</a>에 따라 다음이 성립한다.
+          $$\begin{aligned}&P\left(|\hat f_N(x_j)-f(x_j)|\ge\varepsilon\right)\\&\quad\le\frac{\sigma_j^2}{N\varepsilon^2}\end{aligned}$$</li>
+      </ul>
+    </li>
+    <li><b>$M$개 가운데 하나라도 오차가 $\varepsilon$ 이상일 확률도 0에 수렴한다.</b>
+      <ul>
+        <li><a href="297-union-bound.html#thm-union-bound">union bound</a>에 따라 이 확률은 1단계의 상계를 모두 더한 다음 값 이하다.
+          $$\frac{\sigma_1^2+\cdots+\sigma_M^2}{N\varepsilon^2}$$</li>
+        <li>같은 표본을 모든 계획에 썼으므로 계획마다의 평균은 서로 독립이 아닐 수 있다. union bound에는 독립이 필요 없다.</li>
+        <li>분자는 유한한 수 $M$개의 합이라서 유한하고, $N$이 커져도 그대로다. 그러므로 이 값은 0에 수렴한다.</li>
+      </ul>
+    </li>
+    <li><b>$f(\hat x_N)$과 $\hat f_N(\hat x_N)$은 모두 $f(x^*)$에 가까워진다.</b>
+      <ul>
+        <li>모든 계획의 오차가 $\varepsilon$보다 작은 표본에서는 <a href="#band-steps">앞에서 본 것처럼</a> $f(\hat x_N)&lt;f(x^*)+2\varepsilon$이다. 이런 표본이 나올 확률이 1에 수렴하므로 첫째 결론을 얻는다.</li>
+        <li>같은 표본에서 $\hat f_N(\hat x_N)\le\hat f_N(x^*)$이고 $\hat f_N(x^*)&lt;f(x^*)+\varepsilon$이다. 또 $\hat f_N(\hat x_N)&gt;f(\hat x_N)-\varepsilon$이고 $f(\hat x_N)\ge f(x^*)$이다. 그러므로 $\hat f_N(\hat x_N)$과 $f(x^*)$의 차는 $\varepsilon$보다 작다. 둘째 결론이다.</li>
+      </ul>
+    </li>
+    <li><b>$\hat x_N$이 가장 좋은 계획 가운데 하나일 확률은 1에 수렴한다.</b>
+      <ul>
+        <li>모든 계획의 참 평균 비용이 같으면 어느 계획이나 가장 좋으므로 이 확률은 언제나 1이다.</li>
+        <li>그렇지 않으면 가장 좋은 계획이 아닌 것만 모아, 그 가운데 가장 작은 참 평균 비용을 찾는다. 이 값에서 $f(x^*)$를 뺀 차는 양수다. $\varepsilon$을 이 차의 절반으로 정한다.</li>
+        <li>그러면 가장 좋은 계획이 아닌 것은 모두 참 평균 비용이 $f(x^*)$보다 $2\varepsilon$ 이상 크다. 첫째 결론에 따라 $\hat x_N$이 이런 계획일 확률은 0에 수렴한다.</li>
+      </ul>
+    </li>
+  </ol>
+  <p><b>이 증명이 뜻하는 것.</b> 계획이 유한개라는 조건은 2단계와 4단계에서 썼다. 계획이 끝없이 많으면, 2단계처럼 계획마다 하나씩 더한 상계가 유한하지 않을 수 있다. 4단계에서는 가장 좋은 계획과 참 평균 비용의 차가 얼마든지 작은 계획이 있을 수 있다. 그래서 이 증명을 그대로 쓸 수 없다.</p>
+</div>
+
+<h3 id="how-many">며칠을 뽑으면 충분한가</h3>
+
+<p>두 도시에서 정한 계획이 가장 좋은 계획보다 20 이상 비쌀 확률을 0.05 이하로 하고 싶다. $2\varepsilon=20$이므로 $\varepsilon=10$이다. 31가지 계획 가운데 하나라도 오차가 10 이상일 확률의 상계 $\delta$를 0.05로 정하면 된다.</p>
+
+<p>먼저 증명에서 얻은 상계 $\frac{\sigma_1^2+\cdots+\sigma_M^2}{N\varepsilon^2}$을 쓰자. 31가지 계획의 분산을 모두 더하면 약 856,299다. 이 수를 $0.05\cdot10^2=5$로 나누면 약 171,259.8이므로 171,260일을 뽑으면 충분하다. 분산을 계획마다 더했으므로 계획이 많아지면 이 수도 커진다.</p>
+
+<p>하루의 비용이 어떤 범위에 있는지 알면 더 작은 표본으로도 충분하다는 것을 보일 수 있다. 가장 싼 날의 비용은 320이다. B로 20톤을 보내고 옮기지도 사지도 않은 날이다. 가장 비싼 날의 비용은 1,320이다. B로 20톤을 보냈는데 두 도시의 수요가 모두 50톤이라서 50톤을 산 날이다.</p>
+
+<p>비용이 언제나 $a$ 이상 $b$ 이하일 때 충분한 표본의 크기는 <a href="297-union-bound.html#formula-sample-size">union bound 장</a>의 공식으로 구한다. 그 장에서 '표본의 수'라고 부른 것이 여기의 표본의 크기다. 함께 살피는 평균의 개수는 계획의 수 $M$이다.</p>
+
+$$N\ge\frac{(b-a)^2}{2\varepsilon^2}\ln\frac{2M}\delta$$
+
+<p>$a=320$, $b=1320$, $\varepsilon=10$, $M=31$, $\delta=0.05$를 대입하면 우변은 $5000\ln1240\approx35614.3$이다. 그러므로 <b>35,615일을 뽑으면 충분하다.</b> 그러나 꼭 필요한 수는 아니다. <a href="#every-sample">앞에서처럼</a> 확률을 정확히 구하면, 16일만 뽑아도 $f(\hat x_{16})$이 $f(x^*)+20$보다 작을 확률이 약 0.952다. 이 공식을 얻을 때는 이웃한 두 계획의 비용이 하루에 조금만 다르다는 정보를 쓰지 않았다.</p>
+
+<h3 id="no-scenarios">식에 경우의 수가 없다</h3>
+
+<p>방금 쓴 공식에 어떤 수가 들어가는지 보자.</p>
+
+<div class="table-wrap" id="table-counts">
+<table class="explain">
+  <thead><tr><th scope="col">수</th><th scope="col">두 도시</th><th scope="col">공식에서</th></tr></thead>
+  <tbody>
+    <tr><td>계획의 수 $M$</td><td class="nowrap">31</td><td>$\ln$ 안에 있다</td></tr>
+    <tr><td>비용의 범위 $b-a$</td><td class="nowrap">1,000</td><td>제곱해서 곱한다</td></tr>
+    <tr><td>경우의 수</td><td class="nowrap">1,681</td><td>들어가지 않는다</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>두 도시에서는 경우가 1,681가지뿐이므로 모두 더하는 편이 낫다. 그러나 경우가 $10^{16}$가지여도 비용의 범위와 계획의 수가 같으면 35,615일로 충분하다. 도시가 늘면 비용의 범위가 커지고 계획도 많아질 수 있어서, 공식으로 구한 표본의 크기도 커질 수 있다. 그래도 허용할 오차와 확률을 정해 두면 이 크기는 비용의 범위와 계획의 수로 정해진다. 경우를 모두 적지 않아도 된다.</p>
+
+<div class="box theorem" id="formula-saa">
+  <p class="box-label">공식 · 표본으로 정한 계획의 비용</p>
+  <p>$D_1,\ldots,D_N$은 $D$와 같은 분포에서 서로 독립으로 뽑는다. 이 분포는 계획에 따라 달라지지 않는다. 계획은 $M$개이고, $\varepsilon$과 $\delta$는 양수다.</p>
+  <ul>
+    <li>모든 계획 $x$에서 $|\hat f_N(x)-f(x)|&lt;\varepsilon$이면<br>$f(\hat x_N)&lt;f(x^*)+2\varepsilon$<br>어느 계획의 비용이나 오차가 $\varepsilon$보다 작으면, 정한 계획이 가장 좋은 계획보다 $2\varepsilon$ 이상 비쌀 수 없다.</li>
+    <li>비용이 언제나 $a$ 이상 $b$ 이하이고 $a&lt;b$라고 하자. $N$이 $\dfrac{(b-a)^2}{2\varepsilon^2}\ln\dfrac{2M}\delta$ 이상이면<br>$P\left(f(\hat x_N)\ge f(x^*)+2\varepsilon\right)\le\delta$<br>표본이 이만큼 크면, 정한 계획이 가장 좋은 계획보다 $2\varepsilon$ 이상 비쌀 확률은 $\delta$ 이하다. 충분한 수이고, 꼭 필요한 수는 아니다.</li>
+  </ul>
+</div>
+
+<h2 id="many-plans">계획이 끝없이 많으면</h2>
+
+<p>이제 물건의 양을 소수점 아래까지 재자. 수요도, B로 보내는 양 $x$도 실수다. 그러면 20과 50 사이의 계획이 끝없이 많다. 그래도 계획 하나하나에서는 law of large numbers가 성립한다. 그것으로 충분할까?</p>
+
+<h3 id="coins">계획 하나하나에서는 맞아도 답은 틀릴 수 있다</h3>
+
+<p>계획마다 비용이 서로 관계없이 정해지는 예를 보자. 계획은 0, 1, 2, …로 끝없이 많다. 계획 0은 날마다 비용이 $\frac14$이다. 다른 계획에는 동전이 하나씩 있고, 날마다 모든 동전을 서로 독립으로 새로 던진다. 앞면이 나온 동전의 계획은 그날 비용이 0이고, 뒷면이 나온 동전의 계획은 1이다. 동전이 있는 계획의 참 평균 비용은 모두 $\frac12$이므로 가장 좋은 계획은 계획 0이다.</p>
+
+<figure id="fig-coins">
+  <svg class="plot" viewBox="0 0 340 230" width="422" height="285" role="img" aria-labelledby="fig-coins-title">
+  <title id="fig-coins-title">계획 0부터 16까지 네 날의 비용을 적은 표. 계획 0은 날마다 4분의 1이다. 동전이 있는 열여섯 계획 가운데 계획 9만 네 날 모두 0이다.</title>
+  <text x="8" y="15" class="label" text-anchor="start" style="font-size:13.5px">계획</text>
+  <text x="52.5" y="34" class="label" text-anchor="middle" style="font-size:12px">0</text>
+  <rect x="44" y="44" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="52.5" y="61" class="label" text-anchor="middle" style="font-size:13px">¼</text>
+  <rect x="44" y="69" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="52.5" y="86" class="label" text-anchor="middle" style="font-size:13px">¼</text>
+  <rect x="44" y="94" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="52.5" y="111" class="label" text-anchor="middle" style="font-size:13px">¼</text>
+  <rect x="44" y="119" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="52.5" y="136" class="label" text-anchor="middle" style="font-size:13px">¼</text>
+  <text x="52.5" y="168" class="label accent" text-anchor="middle" style="font-size:13.5px">¼</text>
+  <text x="69.5" y="34" class="label muted" text-anchor="middle" style="font-size:12px">1</text>
+  <rect x="61" y="44" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="69.5" y="61" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="61" y="69" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="69.5" y="86" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <rect x="61" y="94" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="69.5" y="111" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <rect x="61" y="119" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="69.5" y="136" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <text x="69.5" y="168" class="label accent" text-anchor="middle" style="font-size:13.5px">½</text>
+  <text x="86.5" y="34" class="label muted" text-anchor="middle" style="font-size:12px">2</text>
+  <rect x="78" y="44" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="86.5" y="61" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <rect x="78" y="69" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="86.5" y="86" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="78" y="94" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="86.5" y="111" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <rect x="78" y="119" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="86.5" y="136" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <text x="86.5" y="168" class="label accent" text-anchor="middle" style="font-size:13.5px">¾</text>
+  <text x="103.5" y="34" class="label muted" text-anchor="middle" style="font-size:12px">3</text>
+  <rect x="95" y="44" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="103.5" y="61" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="95" y="69" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="103.5" y="86" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <rect x="95" y="94" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="103.5" y="111" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="95" y="119" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="103.5" y="136" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <text x="103.5" y="168" class="label accent" text-anchor="middle" style="font-size:13.5px">½</text>
+  <text x="120.5" y="34" class="label muted" text-anchor="middle" style="font-size:12px">4</text>
+  <rect x="112" y="44" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="120.5" y="61" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <rect x="112" y="69" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="120.5" y="86" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <rect x="112" y="94" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="120.5" y="111" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="112" y="119" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="120.5" y="136" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <text x="120.5" y="168" class="label accent" text-anchor="middle" style="font-size:13.5px">½</text>
+  <text x="137.5" y="34" class="label muted" text-anchor="middle" style="font-size:12px">5</text>
+  <rect x="129" y="44" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="137.5" y="61" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="129" y="69" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="137.5" y="86" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="129" y="94" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="137.5" y="111" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <rect x="129" y="119" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="137.5" y="136" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <text x="137.5" y="168" class="label accent" text-anchor="middle" style="font-size:13.5px">¼</text>
+  <text x="154.5" y="34" class="label muted" text-anchor="middle" style="font-size:12px">6</text>
+  <rect x="146" y="44" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="154.5" y="61" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="146" y="69" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="154.5" y="86" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <rect x="146" y="94" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="154.5" y="111" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <rect x="146" y="119" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="154.5" y="136" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <text x="154.5" y="168" class="label accent" text-anchor="middle" style="font-size:13.5px">¾</text>
+  <text x="171.5" y="34" class="label muted" text-anchor="middle" style="font-size:12px">7</text>
+  <rect x="163" y="44" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="171.5" y="61" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <rect x="163" y="69" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="171.5" y="86" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="163" y="94" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="171.5" y="111" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="163" y="119" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="171.5" y="136" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <text x="171.5" y="168" class="label accent" text-anchor="middle" style="font-size:13.5px">½</text>
+  <text x="188.5" y="34" class="label muted" text-anchor="middle" style="font-size:12px">8</text>
+  <rect x="180" y="44" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="188.5" y="61" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <rect x="180" y="69" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="188.5" y="86" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <rect x="180" y="94" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="188.5" y="111" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="180" y="119" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="188.5" y="136" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <text x="188.5" y="168" class="label accent" text-anchor="middle" style="font-size:13.5px">¾</text>
+  <text x="205.5" y="34" class="label muted" text-anchor="middle" style="font-size:12px">9</text>
+  <rect x="197" y="44" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="205.5" y="61" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="197" y="69" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="205.5" y="86" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="197" y="94" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="205.5" y="111" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="197" y="119" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="205.5" y="136" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <text x="205.5" y="168" class="label accent" text-anchor="middle" style="font-size:13.5px">0</text>
+  <text x="222.5" y="34" class="label muted" text-anchor="middle" style="font-size:12px">10</text>
+  <rect x="214" y="44" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="222.5" y="61" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <rect x="214" y="69" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="222.5" y="86" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="214" y="94" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="222.5" y="111" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <rect x="214" y="119" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="222.5" y="136" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <text x="222.5" y="168" class="label accent" text-anchor="middle" style="font-size:13.5px">½</text>
+  <text x="239.5" y="34" class="label muted" text-anchor="middle" style="font-size:12px">11</text>
+  <rect x="231" y="44" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="239.5" y="61" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="231" y="69" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="239.5" y="86" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <rect x="231" y="94" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="239.5" y="111" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="231" y="119" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="239.5" y="136" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <text x="239.5" y="168" class="label accent" text-anchor="middle" style="font-size:13.5px">¼</text>
+  <text x="256.5" y="34" class="label muted" text-anchor="middle" style="font-size:12px">12</text>
+  <rect x="248" y="44" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="256.5" y="61" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <rect x="248" y="69" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="256.5" y="86" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <rect x="248" y="94" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="256.5" y="111" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <rect x="248" y="119" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="256.5" y="136" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <text x="256.5" y="168" class="label accent" text-anchor="middle" style="font-size:13.5px">¾</text>
+  <text x="273.5" y="34" class="label muted" text-anchor="middle" style="font-size:12px">13</text>
+  <rect x="265" y="44" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="273.5" y="61" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="265" y="69" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="273.5" y="86" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="265" y="94" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="273.5" y="111" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <rect x="265" y="119" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="273.5" y="136" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <text x="273.5" y="168" class="label accent" text-anchor="middle" style="font-size:13.5px">½</text>
+  <text x="290.5" y="34" class="label muted" text-anchor="middle" style="font-size:12px">14</text>
+  <rect x="282" y="44" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="290.5" y="61" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <rect x="282" y="69" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="290.5" y="86" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="282" y="94" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="290.5" y="111" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="282" y="119" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="290.5" y="136" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <text x="290.5" y="168" class="label accent" text-anchor="middle" style="font-size:13.5px">¼</text>
+  <text x="307.5" y="34" class="label muted" text-anchor="middle" style="font-size:12px">15</text>
+  <rect x="299" y="44" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="307.5" y="61" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="299" y="69" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="307.5" y="86" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="299" y="94" width="17" height="25" style="fill:var(--muted);fill-opacity:0;stroke:var(--rule)"/>
+  <text x="307.5" y="111" class="label" text-anchor="middle" style="font-size:13px">0</text>
+  <rect x="299" y="119" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="307.5" y="136" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <text x="307.5" y="168" class="label accent" text-anchor="middle" style="font-size:13.5px">¼</text>
+  <text x="324.5" y="34" class="label muted" text-anchor="middle" style="font-size:12px">16</text>
+  <rect x="316" y="44" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="324.5" y="61" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <rect x="316" y="69" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="324.5" y="86" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <rect x="316" y="94" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="324.5" y="111" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <rect x="316" y="119" width="17" height="25" style="fill:var(--muted);fill-opacity:.16;stroke:var(--rule)"/>
+  <text x="324.5" y="136" class="label" text-anchor="middle" style="font-size:13px">1</text>
+  <text x="324.5" y="168" class="label accent" text-anchor="middle" style="font-size:13.5px">1</text>
+  <text x="39" y="61" class="label muted" text-anchor="end" style="font-size:13px">첫날</text>
+  <text x="39" y="86" class="label muted" text-anchor="end" style="font-size:13px">둘째</text>
+  <text x="39" y="111" class="label muted" text-anchor="end" style="font-size:13px">셋째</text>
+  <text x="39" y="136" class="label muted" text-anchor="end" style="font-size:13px">넷째</text>
+  <text x="39" y="168" class="label accent" text-anchor="end" style="font-size:13.5px">평균</text>
+  <rect x="196" y="24" width="19" height="154" rx="3" style="fill:none;stroke:var(--accent);stroke-width:2.4"/>
+  <text x="205.5" y="200" class="label accent" text-anchor="middle" style="font-size:13.5px">계획 9: 네 날의 평균 0, 참 평균 비용 ½</text>
+  <text x="205.5" y="220" class="label" text-anchor="middle" style="font-size:13.5px">계획 0: 네 날의 평균 ¼, 참 평균 비용 ¼</text>
+  </svg>
+  <figcaption><b>네 날 모두 앞면이 나온 동전이 하나 있다.</b> 칸의 수는 그날의 비용이다. 표본만 보면 테두리를 두른 계획이 계획 0보다 싸다. 계획 16까지만 적은, 예로 만든 표다.</figcaption>
+</figure>
+
+<p>동전 하나가 $N$일 모두 앞면일 확률은 $\left(\frac12\right)^N$으로 작다. 그러나 처음 $M$개의 동전 가운데 그런 동전이 하나라도 있을 확률은 다음과 같다. $M$을 늘리면 이 확률도 커진다.</p>
+
+$$1-\left(1-\left(\tfrac12\right)^N\right)^M$$
+
+<div class="table-wrap fit-table" id="table-coins">
+<table>
+  <thead><tr><th scope="col">표본의 크기<br>$N$</th><th scope="col">동전의 수<br>$M$</th><th scope="col">모두 앞면인 동전이<br>있을 확률</th></tr></thead>
+  <tbody>
+    <tr><td>4</td><td>16</td><td>0.64</td></tr>
+    <tr><td>20</td><td>16</td><td>0.00002</td></tr>
+    <tr><td>20</td><td>1000만</td><td>0.9999</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>$M$을 정해 두고 표본을 키우면 이 확률은 <a href="#thm-finite">앞의 정리</a>대로 0에 수렴한다. 그러나 이 예에는 동전이 끝없이 많다. 모두 앞면인 동전이 어딘가에 있을 확률은 처음 $M$개에 있을 확률 이상이고, 뒤의 확률은 $M$을 늘리면 1에 얼마든지 가까워진다. 그러므로 $N$이 아무리 커도 그런 동전이 있을 확률은 1이다. 그러면 표본에서 구한 최솟값은 0이고, 비용이 0으로 나온 동전 계획 가운데 하나로 정하게 된다. 그 계획의 참 평균 비용은 $\frac12$이다.</p>
+
+<h3 id="between">양을 조금 바꾸면 비용도 조금만 바뀔 때</h3>
+
+<p>동전의 예에서는 동전이 있는 한 계획의 비용을 알아도 다른 계획의 비용을 알 수 없었다. 두 도시는 다르다. B로 1톤을 더 보내면 운임이 6 는다. 내일의 비용은 늘지 않고, 많아야 20만큼 준다. 그래서 하루의 비용은 1톤에 많아야 6 늘거나 14 준다. 30톤의 비용을 알면 30.1톤의 비용은 그 값과 1.4 넘게 다르지 않다.</p>
+
+<p>그러므로 20톤과 50톤 사이에 촘촘한 눈금을 유한개만 정하고, 눈금에서 비용의 오차가 함께 작은지 보면 된다. 눈금 사이의 양에서도 오차가 크게 달라질 수 없다.</p>
+
+<figure id="fig-between">
+  <svg class="plot" viewBox="0 0 340 264" width="422" height="328" role="img" aria-labelledby="fig-between-title">
+  <title id="fig-between-title">이웃한 두 눈금 사이의 양 x에서 표본에서 구한 비용과 참 평균 비용을 비교한다. 표본에서 구한 비용을 따라 눈금까지 가는 동안 ε의 4분의 1 이하, 눈금에서의 오차는 ε의 2분의 1 미만, 참 평균 비용을 따라 x로 돌아오는 동안 ε의 4분의 1 이하가 바뀐다.</title>
+  <path d="M26 78 L326 39 L326 183 L26 222 Z" style="fill:var(--muted);fill-opacity:.16;stroke:none"/>
+  <line x1="96" y1="20" x2="96" y2="236" class="line muted dashed"/>
+  <line x1="226" y1="20" x2="226" y2="236" class="line muted dashed"/>
+  <path d="M26 150 L326 111" class="line curve"/>
+  <path d="M26 119 L96 109.9 L326 58.1" class="line accent"/>
+  <line x1="96" y1="113.9" x2="96" y2="130.9" class="line curve" style="stroke-width:1.8"/>
+  <path d="M92 129.9 L96 136.9 L100 129.9 Z" style="fill:var(--ink);stroke:none"/>
+  <line x1="172" y1="92.8" x2="172" y2="131" class="line warm" style="stroke-width:3"/>
+  <circle cx="96" cy="140.9" r="4.5" class="dot curve"/>
+  <circle cx="96" cy="109.9" r="4.5" class="dot accent"/>
+  <circle cx="172" cy="131" r="4.5" class="dot curve"/>
+  <circle cx="172" cy="92.8" r="4.5" class="dot accent"/>
+  <text x="88" y="130.4" class="label" text-anchor="end" style="font-size:13.5px">② ε/2 미만</text>
+  <text x="134" y="78.8" class="label accent" text-anchor="middle" style="font-size:13.5px">① ε/4 이하</text>
+  <text x="136" y="160.9" class="label" text-anchor="middle" style="font-size:13.5px">③ ε/4 이하</text>
+  <text x="180" y="116.9" class="label warm" text-anchor="start" style="font-size:13.5px">ε 미만</text>
+  <text x="96" y="254" class="label" text-anchor="middle" style="font-size:13.5px">눈금</text>
+  <text x="226" y="254" class="label" text-anchor="middle" style="font-size:13.5px">다음 눈금</text>
+  <text x="172" y="254" class="label" text-anchor="middle" style="font-size:15px"><tspan style="font-style:italic">x</tspan></text>
+  <text x="326" y="74.2" class="label accent" text-anchor="end" style="font-size:13px">표본</text>
+  <text x="326" y="129" class="label" text-anchor="end" style="font-size:13px">참값</text>
+  </svg>
+  <figcaption><b>눈금에서 오차가 작으면 눈금 사이에서도 작다.</b> 초록색 선은 표본에서 구한 비용, 다른 선은 참 평균 비용이고, 회색은 오차가 $\varepsilon$보다 작은 범위다. ①과 ③은 $x$에서 왼쪽 눈금까지 가는 동안 두 비용이 각각 바뀌는 크기이고, ②는 눈금에서의 오차다. 예로 그린 그림이고, 증명에서는 이웃한 눈금의 간격을 더 좁게 잡는다.</figcaption>
+</figure>
+
+<p>그림처럼 눈금을 정하면 눈금 사이의 양 $x$에서도 오차는 $\frac\varepsilon4+\frac\varepsilon2+\frac\varepsilon4=\varepsilon$보다 작다. 눈금은 유한개이므로 눈금에서는 앞의 증명을 쓸 수 있다. 그래서 다음 정리가 성립한다. $x'$은 $x$와 다를 수 있는 또 하나의 양이고 '엑스 프라임'이라고 읽는다.</p>
+
+<div class="box theorem" id="thm-interval">
+  <p class="box-label">정리 · 닫힌구간에서 양을 정할 때</p>
+  <p>계획 $x$는 닫힌구간 $[p,q]$의 실수다. $D_1,\ldots,D_N$은 $D$와 같은 분포에서 서로 독립으로 뽑고, 그 분포는 $x$에 따라 달라지지 않는다. 어느 $x$에서나 $F(x,D)$의 분산이 유한하다. 또 어떤 양수 $L$이 있어서, 구간의 모든 $x$, $x'$에서 $D$가 어떤 값이든 다음이 성립한다.</p>
+  $$|F(x,D)-F(x',D)|\le L|x-x'|$$
+  <p>그러면 $f$와 $\hat f_N$에 최솟값이 있고, 어떤 양수 $\varepsilon$을 정해도 $N$이 한없이 커질 때 다음이 성립한다.</p>
+  <ul>
+    <li>$P\left(f(\hat x_N)\ge f(x^*)+2\varepsilon\right)$은 0에 수렴한다.</li>
+    <li>$\hat f_N(\hat x_N)$은 $f(x^*)$로 converge in probability한다.</li>
+  </ul>
+</div>
+
+<p>조건의 부등식은 '양을 바꿀 때 비용이 바뀌는 크기는 양을 바꾼 크기의 $L$배 이하다'라고 읽는다. 두 도시에서는 $p=20$, $q=50$, $L=14$다.</p>
+
+<div class="box proof" id="proof-interval">
+  <p class="box-label">증명 · 유한개의 눈금에서 구간 전체로</p>
+  <details>
+    <summary>증명 보기</summary>
+    <p>끝없이 많은 양에 union bound를 바로 쓸 수 없다. 그래서 유한개의 눈금에서 오차가 함께 작을 확률을 먼저 구하고, $L$이 있는 부등식으로 눈금 사이의 오차를 구한다.</p>
+    <ol>
+      <li><b>$f$와 $\hat f_N$은 연속이고 최솟값이 있다.</b>
+        <ul>
+          <li>뽑은 수요 $D_i$마다 조건의 부등식이 성립하므로, 평균 낸 값에서도 $|\hat f_N(x)-\hat f_N(x')|\le L|x-x'|$이다.</li>
+          <li>기댓값에서도 성립한다. $F(x,D)-F(x',D)$가 언제나 $-L|x-x'|$ 이상 $L|x-x'|$ 이하이므로 그 기댓값 $f(x)-f(x')$도 이 범위에 있다.</li>
+          <li>$x'$이 $x$에 가까워지면 우변이 0에 가까워지므로 두 함수는 연속이다. <a href="050-continuity.html#thm-extreme">닫힌구간에서 연속인 함수에는 최솟값이 있다</a>.</li>
+        </ul>
+      </li>
+      <li><b>유한개의 눈금에서 오차가 모두 $\frac\varepsilon2$보다 작을 확률은 1에 수렴한다.</b>
+        <ul>
+          <li>두 끝점 $p$, $q$를 넣어 이웃한 눈금 사이의 거리가 $\frac\varepsilon{4L}$ 이하가 되도록 눈금을 정한다. 구간의 길이가 유한하므로 유한개면 된다.</li>
+          <li>눈금만 계획으로 보고 <a href="#proof-finite">앞의 증명</a>의 1단계와 2단계에서 $\varepsilon$ 자리에 $\frac\varepsilon2$을 대입한다.</li>
+        </ul>
+      </li>
+      <li><b>이런 표본에서는 구간의 모든 $x$에서 오차가 $\varepsilon$보다 작다.</b>
+        <ul>
+          <li>$x$에서 거리가 $\frac\varepsilon{4L}$ 이하인 눈금을 하나 잡아 $g$라고 하자.</li>
+          <li>$\hat f_N(x)$와 $\hat f_N(g)$의 차는 $\frac\varepsilon4$ 이하이고, $f(g)$와 $f(x)$의 차도 $\frac\varepsilon4$ 이하다. 눈금에서의 오차는 $\frac\varepsilon2$보다 작다. 셋을 더하면 $|\hat f_N(x)-f(x)|&lt;\varepsilon$이다.</li>
+          <li>모든 계획의 오차가 $\varepsilon$보다 작으므로 <a href="#proof-finite">앞의 증명</a>의 3단계를 그대로 쓸 수 있다. 두 결론을 얻는다.</li>
+        </ul>
+      </li>
+    </ol>
+    <p><b>이 증명이 뜻하는 것.</b> 구간의 길이가 유한하다는 조건과 $L$은 2단계에서 눈금을 유한개로 정할 때 함께 썼다. 동전의 예에서는 동전이 있는 한 계획의 비용을 알아도 다른 계획의 비용을 알 수 없으므로, 3단계처럼 몇몇 계획의 오차로 나머지 계획의 오차를 구할 수 없다.</p>
+  </details>
+</div>
+
+<h2 id="trust">정한 계획의 비용은 새 표본으로 다시 구한다</h2>
+
+<h3 id="same-sample">정하는 데 쓴 표본에서는 싸 보인다</h3>
+
+<p>표본이 커지면 참 평균 비용이 최솟값에 가까운 계획이 나올 확률이 1에 가까워진다. 그러면 그 계획의 비용도 표본에서 구한 대로일까? <a href="#fig-grow">표본 1</a>의 처음 20일로 정한 계획은 35톤이고, 표본에서 구한 비용 $\hat f_{20}(35)$는 482.05다. 그러나 35톤의 참 평균 비용은 약 512.7이다.</p>
+
+<p>$\hat f_N(\hat x_N)$은 계획을 정한 바로 그 표본으로 그 계획의 비용을 구한 값이고, 표본을 새로 뽑으면 $\hat x_N$도 달라질 수 있다. 어느 표본에서나 $\hat f_N(\hat x_N)$은 같은 표본에서 구한 $x^*$의 비용 이하다. 그래서 $\hat f_N(\hat x_N)$의 기댓값도 $x^*$의 비용의 기댓값 이하다.</p>
+
+<div class="box theorem" id="thm-bias">
+  <p class="box-label">정리 · 표본에서 구한 최솟값의 기댓값은 $f(x^*)$ 이하다</p>
+  <p>$D_1,\ldots,D_N$은 각각 $D$와 같은 분포를 따르고, 이 분포는 $x$에 따라 달라지지 않는다. $f(x)$가 가장 작은 계획 $x^*$가 있다. 또 표본마다 $\hat f_N$의 최솟값 $\hat f_N(\hat x_N)$이 있고 그 기댓값이 유한하다. 그러면 다음이 성립한다.</p>
+  $$E\left(\hat f_N(\hat x_N)\right)\le f(x^*)$$
+</div>
+
+<p id="proof-bias"><b>증명.</b> $x^*$는 정해진 계획이므로 $E(F(x^*,D_i))=f(x^*)$가 $i=1,\ldots,N$에서 모두 성립한다. 이 $N$개를 더해 $N$으로 나누면 $E(\hat f_N(x^*))=f(x^*)$다. 표본이 무엇이든 $\hat f_N(\hat x_N)\le\hat f_N(x^*)$이므로 기댓값도 $E(\hat f_N(\hat x_N))\le E(\hat f_N(x^*))=f(x^*)$이다. 합의 기댓값이 기댓값의 합과 같다는 성질만 썼으므로 $D_1,\ldots,D_N$이 서로 독립이 아니어도 된다.</p>
+
+<p>두 도시에서는 이 기댓값을 정확히 구할 수 있다. 정한 계획의 참 평균 비용 $f(\hat x_N)$도 표본을 새로 뽑으면 달라질 수 있으므로 그 기댓값 $E(f(\hat x_N))$을 함께 그려 보자.</p>
+
+<figure id="fig-bias">
+  <div class="plot-host" id="bias-plot"></div>
+  <figcaption><b>표본에서 구한 최솟값의 평균은 $f(x^*)$보다 작고, 정한 계획의 참 평균 비용의 평균은 $f(x^*)$보다 크다.</b> 두 도시에서 표본의 크기가 다섯 가지일 때 구한 것이다. 가로 선은 $f(x^*)$이고 약 509.4다. 아래의 초록색 점이 $E(\hat f_N(\hat x_N))$, 위의 점이 $E(f(\hat x_N))$이다.</figcaption>
+</figure>
+
+<p>5일을 뽑으면 두 값의 차가 약 32.9다. 표본에서는 평균 약 491.3이 들 것처럼 보이는데, 그렇게 정한 계획에는 평균 약 524.3이 든다. 80일을 뽑으면 차는 약 2.3이다.</p>
+
+<p>정리와 그림에서는 기댓값을 비교했다. 표본 하나에서 구한 최솟값은 $f(x^*)$보다 클 수도 있다. 표본 1에서 320일을 쓰면 $\hat f_{320}(\hat x_{320})$은 약 511.88이다.</p>
+
+<h3 id="fresh">계획을 정한 뒤에 새로 뽑는다</h3>
+
+<p>35톤으로 정한 다음, 35톤의 비용을 구할 표본을 새로 뽑자. 35톤은 새 표본에서 싸게 나왔기 때문에 정한 계획이 아니다. 그러므로 정해진 계획 하나의 평균 비용을 추정하는 문제가 되고, <a href="298-monte-carlo-methods.html#formula-interval">뽑은 값으로 만든 95% 신뢰구간</a>을 쓸 수 있다. 10,000일의 수요를 새로 뽑아 구한 신뢰구간은 다음과 같다.</p>
+
+$$f(35):\quad511.43\pm3.00$$
+
+<p>다른 계획과 비교하지 않고 35톤의 비용만 구하면 되므로, 계획을 정할 때보다 훨씬 큰 표본을 쓸 수 있다.</p>
+
+<h3 id="gap">가장 좋은 계획보다 얼마나 비쌀 수 있나</h3>
+
+<p>도시가 열이면 모든 수요 조합을 더하는 방법으로 $f(x^*)$를 구하기 어렵다. 그래도 앞의 정리에서 $E(\hat f_N(\hat x_N))$이 $f(x^*)$의 하계이므로 정한 계획이 가장 좋은 계획보다 비싼 만큼은 다음 값을 넘지 않는다.</p>
+
+$$\begin{aligned}&f(35)-f(x^*)\\&\quad\le f(35)-E\left(\hat f_{20}(\hat x_{20})\right)\end{aligned}$$
+
+<p>$E(\hat f_{20}(\hat x_{20}))$도 평균이므로 여러 번 뽑아 추정한다. 20일을 새로 뽑아 문제를 풀고 최솟값을 적는 일을 서로 독립으로 100번 했다. 이 최솟값 100개로 만든 95% 신뢰구간은 $505.72\pm5.43$이다.</p>
+
+<figure id="fig-gap">
+  <svg class="plot" viewBox="0 0 340 240" width="422" height="298" role="img" aria-labelledby="fig-gap-title">
+  <title id="fig-gap-title">수직선 위의 두 구간. 위는 20일로 구한 최솟값의 평균을 추정한 것으로 500.29부터 511.14까지, 아래는 35톤의 참 평균 비용을 추정한 것으로 508.43부터 514.43까지다. 위 구간의 아래끝과 아래 구간의 위끝의 차는 14.2 이하다. 점선은 가장 좋은 계획의 참 평균 비용 509.4와 35톤의 참 평균 비용 512.7이다.</title>
+  <rect x="45.9" y="62" width="252.1" height="112" style="fill:var(--muted);fill-opacity:.16;stroke:none"/>
+  <line x1="207.8" y1="44" x2="207.8" y2="180" class="line curve dashed" style="stroke-width:1.6"/>
+  <line x1="267.6" y1="44" x2="267.6" y2="180" class="line curve dashed" style="stroke-width:1.6"/>
+  <text x="203.8" y="36" class="label" text-anchor="middle" style="font-size:13.5px">가장 좋은 계획 509.4</text>
+  <text x="273.6" y="16" class="label" text-anchor="middle" style="font-size:13.5px">35톤 계획 512.7</text>
+  <line x1="267.6" y1="22" x2="267.6" y2="44" class="line curve dashed" style="stroke-width:1.6"/>
+  <line x1="45.9" y1="92" x2="239.4" y2="92" class="line accent" style="stroke-width:3"/>
+  <line x1="45.9" y1="86" x2="45.9" y2="98" class="line accent"/>
+  <line x1="239.4" y1="86" x2="239.4" y2="98" class="line accent"/>
+  <circle cx="142.6" cy="92" r="5" class="dot accent"/>
+  <line x1="191" y1="142" x2="298" y2="142" class="line accent" style="stroke-width:3"/>
+  <line x1="191" y1="136" x2="191" y2="148" class="line accent"/>
+  <line x1="298" y1="136" x2="298" y2="148" class="line accent"/>
+  <circle cx="244.5" cy="142" r="5" class="dot accent"/>
+  <text x="47.9" y="112" class="label accent" text-anchor="start" style="font-size:13px">20일로 구한 최솟값</text>
+  <text x="183" y="147" class="label accent" text-anchor="end" style="font-size:13px">35톤의 비용</text>
+  <path d="M45.9 186 V194 H298 V186" class="line muted"/>
+  <text x="172" y="212" class="label" text-anchor="middle" style="font-size:14px">두 끝의 차 14.2 이하</text>
+  <text x="45.9" y="232" class="label accent" text-anchor="middle" style="font-size:13.5px">500.29</text>
+  <text x="298" y="232" class="label accent" text-anchor="middle" style="font-size:13.5px">514.43</text>
+  </svg>
+  <figcaption><b>위 구간의 아래끝과 아래 구간의 위끝만 쓴다.</b> 위의 구간은 20일로 구한 최솟값의 평균을, 아래의 구간은 35톤의 참 평균 비용을 추정한 것이다. 점선은 두 도시에서 1,681가지를 모두 계산해 구한 $f(x^*)$와 $f(35)$다.</figcaption>
+</figure>
+
+<p>$f(35)$가 514.43 이하이고 $E(\hat f_{20}(\hat x_{20}))$이 500.29 이상이면, 35톤은 가장 좋은 계획보다 14.2 넘게 비쌀 수 없다. 14.2는 반올림하기 전 두 끝의 차 약 14.142를 소수 첫째 자리로 올린 수다. 반올림하기 전의 값으로 구한 실제 차는 약 3.4다. 도시가 열이어도 이런 상계는 같은 방법으로 구할 수 있다.</p>
+
+<p>이 방법은 얼마나 자주 맞을까? 두 구간은 <a href="298-monte-carlo-methods.html#formula-interval">Monte Carlo method 장</a>에서처럼 표본평균의 분포를 정규분포로 어림하고 양쪽에 같은 확률을 남겨 만들었다. 평균 낸 값이 충분히 많으면 참값이 위끝보다 클 확률과 아래끝보다 작을 확률은 각각 약 0.025다. 두 구간에서 한쪽 끝씩만 썼으므로, <a href="297-union-bound.html#thm-union-bound">union bound</a>에 따라 두 부등식 가운데 하나라도 틀릴 확률은 약 0.05 이하다. 그래서 이 방법으로 구한 상계가 맞을 확률은 약 95% 이상이다. <a href="298-monte-carlo-methods.html#meaning">방법을 되풀이할 때의 확률</a>이고, 이번에 얻은 14.2가 맞을 확률이라는 뜻은 아니다.</p>
+
+<div class="box theorem" id="formula-trust">
+  <p class="box-label">공식 · 정한 계획과 가장 좋은 계획의 비용 차</p>
+  <p>$x^*$와 $\hat x_N$이 있고 $E(\hat f_N(\hat x_N))$이 유한하다. 수요는 모두 $D$와 같은 분포에서 서로 독립으로 뽑고, 이 분포는 계획에 따라 달라지지 않는다.</p>
+  <ul>
+    <li>$E\left(\hat f_N(\hat x_N)\right)\le f(x^*)\le f(\hat x_N)$<br>표본에서 구한 최솟값의 기댓값은 가장 좋은 계획의 참 평균 비용 이하이고, 정한 계획의 참 평균 비용은 그 이상이다.</li>
+    <li>계획을 정한 뒤 새 표본으로 $f(\hat x_N)$의 95% 신뢰구간을 구한다. 또 크기가 $N$인 표본을 여러 번 새로 뽑아 문제를 풀고 $E(\hat f_N(\hat x_N))$의 95% 신뢰구간을 구한다. 두 구간 모두 평균 낸 값의 분산이 유한하고 0보다 크며, 값이 충분히 많고, 정규분포로 어림해 양쪽에 같은 확률을 남긴 것이라고 하자. 그러면 약 95% 이상의 확률로 다음이 성립한다.
+      $$\begin{aligned}&f(\hat x_N)-f(x^*)\\&\ \le\bigl(f(\hat x_N)\text{의 구간의 위끝}\bigr)\\&\quad-\bigl(E(\hat f_N(\hat x_N))\text{의 구간의 아래끝}\bigr)\end{aligned}$$</li>
+  </ul>
+</div>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">질문의 답</p>
+  <p><b>표본이 커지면 가장 좋은 계획과 비용이 거의 같은 계획이 나올 확률이 1에 가까워진다. 그러나 그 표본에서 구한 비용은 그대로 믿지 말고 새 표본으로 다시 구해야 한다.</b></p>
+  <p>첫 문장에는 조건이 있다. 수요는 원래 분포에서 서로 독립으로 뽑고, 비용의 분산은 유한해야 한다. 분포는 계획에 따라 바뀌지 않아야 한다. 계획은 유한개이면 된다. 계획이 끝없이 많아도, 닫힌구간에서 양을 정하고 비용이 바뀌는 크기가 양을 바꾼 크기의 일정한 배수를 넘지 않으면 된다.</p>
+  <p>표본에서 구한 최솟값은 평균으로 보면 가장 좋은 계획의 참 평균 비용 이하다. 새 표본으로 문제를 여러 번 풀어 그 평균을 추정한다. 정한 계획의 비용도 새 표본으로 추정해 이 값과 비교한다. 그러면 정한 계획이 가장 좋은 계획보다 얼마나 비쌀 수 있는지도 추정할 수 있다.</p>
+</div>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="uses-box">
+  <p class="box-label">병원마다 보내 둘 혈액</p>
+  <p>혈액원은 다음 주에 혈액이 얼마나 들어오고 얼마나 필요할지 알기 전에 병원마다 보낼 양을 정한다. 혈액은 혈액형, 채혈한 뒤 몇 주가 지났는지, 얼렸는지에 따라 96가지로 나눌 수 있다. 96가지마다 들어올 양을 모르고 여덟 혈액형마다 필요한 양도 모르므로, 확률변수가 104개다. 모든 경우를 적을 수 없어서, 다음 주에 일어날 수 있는 경우를 이를테면 100가지 뽑아 문제 하나로 푼다.</p>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<ul>
+  <li>이 장에서는 내일과 같은 분포에서 표본을 뽑았다. 그 분포 자체가 틀렸을 수 있으면 무엇에 대비해 정해야 할까? <a href="1154-distributionally-robust-optimization.html">distributionally robust optimization</a> 장에서 다룬다.</li>
+  <li>수요를 보고 조정하는 일이 내일 한 번으로 끝나지 않고 날마다 이어지면, 뽑을 경우를 어떻게 만들어야 할까? <a href="1042-direct-lookahead-policies.html">direct lookahead policy</a> 장에서 다룬다.</li>
+  <li>동전의 예와 두 도시 사이에는 다른 문제도 많다. 계획이 끝없이 많을 때 모든 계획의 표본평균이 함께 참 평균에 가까워지는 조건을 더 넓게 알 수 있을까? <a href="1283-uniform-law-of-large-numbers.html">uniform convergence</a> 장에서 다룬다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li><a href="#def-saa">sample average approximation</a>에서는 뽑은 수요 $N$개를 확률이 $\frac1N$인 경우 $N$가지로 보고 문제를 푼다. 한 번 뽑은 표본을 모든 계획에 똑같이 쓴다.</li>
+    <li>모든 계획에서 표본으로 구한 비용의 오차가 $\varepsilon$보다 작으면, 정한 계획은 가장 좋은 계획보다 <a href="#band">$2\varepsilon$ 이상 비쌀 수 없다</a>.</li>
+    <li>계획이 유한개이고 비용의 범위를 알면 <a href="#how-many">충분한 표본의 크기</a>를 공식으로 구한다. 허용할 오차와 확률을 정해 두면 이 크기는 비용의 범위와 계획의 수로 정해지고, 경우의 수는 들어가지 않는다.</li>
+    <li>계획이 끝없이 많으면 계획 하나하나에서 표본평균이 참 평균에 가까워지는 것만으로는 <a href="#coins">충분하지 않다</a>.</li>
+    <li>계획을 정하는 데 쓴 표본에서 그 계획의 비용을 구하면 <a href="#thm-bias">평균으로 보아 가장 좋은 계획의 참 평균 비용 이하</a>다. 계획을 정한 뒤 <a href="#fresh">새로 뽑은 표본</a>으로 비용을 구한다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-tenth">
+  <p class="box-label">질문 1</p>
+  <p>본문의 두 도시에서 B로 보낼 양을 0.1톤 단위로 정하기로 했다. 20톤부터 50톤까지 301가지다. 하루의 비용은 여전히 320 이상 1,320 이하다. 정한 계획이 301가지 가운데 가장 좋은 계획보다 20 이상 비쌀 확률을 0.05 이하로 하려면, <a href="#formula-saa">공식</a>으로 구할 때 며칠을 뽑으면 충분할까? 31가지일 때의 35,615일과 비교하자.</p>
+  <details><summary>답 보기</summary>
+    <p>46,980일이면 충분하다. $M=301$이고 나머지는 그대로다.</p>
+    $$5000\ln\frac{2\cdot301}{0.05}\approx46979.9$$
+    <p>계획의 수는 약 10배가 되었는데 충분한 표본의 크기는 약 1.3배다. 계획의 수가 $\ln$ 안에 있기 때문이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-record">
+  <p class="box-label">질문 2</p>
+  <p>도시 B에서 축제가 열린 30일의 수요를 적어 두었다. 이 기록을 표본으로 삼아, 축제가 없는 평일에 보낼 양을 정했다. 계획은 20톤부터 50톤까지 1톤 단위다. 축제가 열린 날의 기록을 300일로 늘리면 평일의 계획이 더 좋아질까?</p>
+  <details><summary>답 보기</summary>
+    <p>그렇다고 할 수 없다. 축제 날의 수요가 서로 독립이고 분포가 같다면, 기록을 늘릴수록 <b>축제 날의</b> 평균 비용이 가장 작은 양 가운데 하나로 정할 확률이 1에 가까워진다. 평일의 수요가 축제 날과 다른 분포를 따르면 그 양이 평일에도 좋을 까닭이 없다. 기록을 늘려도 다른 분포에서 뽑아 생긴 문제는 없어지지 않는다. 평일의 수요와 같은 분포에서 나온 기록이 필요하다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-four">
+  <p class="box-label">틀린 문장 고치기</p>
+  <p>다음 설명에서 틀린 곳을 찾아 고치자.</p>
+  <p>"네 날의 수요를 뽑아 풀었더니 26톤이 가장 좋았고 네 날의 평균 비용은 418이었다. 그러니 앞으로 26톤씩 보내면 하루 평균 418이 든다."</p>
+  <details><summary>답 보기</summary>
+    <p>418은 26톤을 정하는 데 쓴 네 날의 평균이다. 이 네 날에서 비용이 가장 작아서 26톤으로 정했으므로, 앞으로 드는 평균 비용이 이만큼이라고 볼 수 없다. 두 도시에서 모든 경우를 더해 구한 26톤의 참 평균 비용은 약 546.6이다.</p>
+    <p>이렇게 고친다. "네 날로 정한 계획은 26톤이고, 그 네 날의 평균 비용은 418이었다. 앞으로 드는 평균 비용은 수요를 새로 뽑아 26톤의 비용을 구해 추정한다."</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  /* 참 평균 비용. 20톤부터 50톤까지 1,681가지의 비용의 합 */
+  var TOTAL = [991035,977286,964204,951806,940109,929130,918886,909394,900671,892734,885600,879286,873775,869050,865094,861890,859421,857670,856620,856254,856555,857506,859090,861290,864089,867470,871416,875910,880935,886474,892510];
+  /* 미리 뽑은 세 표본(Python random의 seed 752, 753, 754)에서 표본의 크기마다 구한 비용의 합 */
+  var SIZES = [5, 10, 20, 40, 80, 160, 320, 640];
+  var SUMS = [[[2101,2088,2075,2062,2049,2036,2040,2047,2054,2061,2071,2081,2091,2101,2111,2121,2134,2164,2194,2224,2254,2284,2314,2344,2374,2404,2434,2464,2494,2524,2554],
+    [4396,4367,4341,4315,4289,4263,4254,4248,4242,4236,4236,4236,4253,4270,4287,4304,4324,4364,4404,4444,4487,4547,4607,4667,4727,4787,4847,4907,4967,5027,5087],
+    [10572,10443,10334,10225,10122,10019,9950,9887,9841,9795,9758,9721,9701,9681,9661,9641,9661,9704,9747,9790,9836,9899,9962,10025,10088,10151,10231,10314,10397,10480,10563],
+    [21949,21637,21348,21059,20793,20527,20298,20075,19872,19740,19617,19494,19405,19316,19227,19144,19138,19178,19218,19258,19324,19444,19584,19724,19864,20007,20167,20333,20499,20668,20837],
+    [46844,46243,45682,45121,44586,44051,43556,43070,42604,42226,41877,41528,41236,40978,40720,40477,40337,40263,40192,40175,40187,40287,40450,40616,40788,40986,41218,41456,41734,42035,42359],
+    [93875,92622,91503,90427,89485,88546,87667,86803,85965,85241,84614,84027,83512,83034,82616,82233,81990,81847,81747,81721,81733,81876,82105,82377,82658,83008,83407,83832,84297,84811,85348],
+    [191060,188341,185762,183266,180973,178726,176628,174582,172718,171144,169727,168467,167364,166424,165681,165010,164534,164193,163938,163820,163800,163952,164259,164638,165080,165668,166374,167138,168048,169050,170155],
+    [384639,379153,373890,368844,364172,359635,355379,351286,347481,344124,341144,338549,336246,334218,332493,330966,329800,329023,328466,328166,328104,328331,328822,329523,330370,331540,332935,334520,336309,338316,340521]],
+    [[2394,2364,2334,2304,2291,2278,2265,2269,2273,2277,2281,2285,2289,2293,2297,2301,2305,2309,2313,2317,2324,2334,2344,2354,2364,2377,2407,2437,2467,2497,2527],
+    [4487,4444,4401,4375,4366,4357,4348,4359,4370,4381,4392,4403,4414,4425,4436,4447,4458,4469,4480,4511,4545,4582,4619,4656,4693,4733,4790,4847,4907,4967,5027],
+    [9794,9671,9582,9510,9458,9406,9354,9325,9296,9267,9238,9209,9180,9151,9142,9133,9124,9118,9129,9177,9234,9294,9354,9414,9474,9571,9685,9799,9916,10033,10153],
+    [21745,21425,21139,20904,20689,20477,20265,20076,19907,19755,19603,19451,19299,19170,19078,19003,18931,18879,18881,18923,18994,19085,19179,19293,19410,19567,19761,19958,20175,20392,20615],
+    [45464,44912,44400,43942,43504,43072,42649,42283,41940,41620,41300,40997,40728,40499,40307,40138,39992,39869,39817,39808,39848,39948,40068,40231,40400,40643,40926,41218,41533,41851,42178],
+    [97664,96377,95156,93992,92888,91802,90765,89831,88923,88047,87205,86440,85744,85156,84639,84168,83737,83335,83038,82824,82662,82671,82717,82872,83059,83340,83687,84072,84532,85018,85536],
+    [193874,191127,188554,186121,183828,181636,179573,177713,175959,174314,172763,171380,170152,169058,168175,167381,166698,166147,165727,165444,165273,165325,165489,165854,166291,166837,167515,168254,169094,169972,170959],
+    [374991,369649,364658,359896,355490,351357,347434,343784,340474,337342,334512,332095,330030,328173,326741,325487,324532,323917,323539,323416,323574,324092,324791,325834,327047,328503,330188,332063,334094,336249,338568]],
+    [[2263,2253,2243,2233,2223,2213,2203,2193,2183,2173,2163,2153,2143,2150,2157,2164,2171,2178,2185,2209,2233,2257,2284,2311,2338,2365,2392,2419,2446,2473,2500],
+    [4429,4389,4349,4309,4286,4263,4240,4217,4211,4205,4199,4193,4187,4215,4243,4271,4299,4330,4364,4415,4469,4523,4580,4637,4694,4751,4808,4865,4922,4979,5036],
+    [9838,9729,9620,9511,9419,9327,9238,9152,9106,9060,9014,8971,8928,8939,8950,8961,8972,8986,9003,9054,9111,9168,9245,9339,9433,9550,9667,9784,9901,10018,10135],
+    [22331,22065,21805,21562,21336,21110,20887,20667,20507,20350,20216,20085,19971,19928,19885,19842,19799,19759,19742,19759,19782,19805,19851,19948,20045,20171,20297,20426,20595,20764,20950],
+    [46983,46339,45721,45126,44554,43982,43456,42936,42496,42102,41748,41414,41120,40906,40698,40510,40348,40243,40181,40156,40143,40147,40191,40306,40441,40625,40846,41070,41354,41638,41976],
+    [91789,90610,89474,88387,87363,86345,85376,84487,83715,83043,82474,81962,81530,81181,80875,80615,80418,80321,80284,80350,80448,80566,80730,80971,81252,81594,81976,82412,82937,83485,84107],
+    [185117,182641,180242,177962,175771,173626,171570,169742,168080,166561,165282,164202,163296,162527,161926,161442,161053,160799,160702,160757,160947,161234,161582,162056,162721,163501,164381,165352,166441,167588,168838],
+    [370442,365327,360427,355806,351386,347112,343070,339374,336021,332983,330387,328215,326351,324804,323512,322514,321734,321172,320913,320933,321268,321834,322635,323682,325055,326655,328427,330387,332613,334932,337449]]];
+  var truth = TOTAL.map(function (v) { return v / 1681; });
+  var input = document.getElementById('grow-n');
+  var buttons = Array.prototype.slice.call(document.querySelectorAll('#grow-samples button'));
+  var sample = 0;
+  function show(v, digits) { return (v + 1e-9).toFixed(digits); }
+  function least(list) {
+    var best = 0;
+    list.forEach(function (v, i) { if (v < list[best]) best = i; });
+    return best;
+  }
+  function state() {
+    var k = Number(input.value), sums = SUMS[sample][k], i = least(sums);
+    return { n: SIZES[k], means: sums.map(function (v) { return v / SIZES[k]; }), i: i };
+  }
+  function describe(s) {
+    return '표본 ' + (sample + 1) + '에서 ' + s.n + '일. 표본에서 구한 비용은 ' + (20 + s.i) + '톤에서 ' + show(s.means[s.i], 1) + '로 가장 작고, 그 양의 참 평균 비용은 ' + show(truth[s.i], 1) + '다. 참 평균 비용은 39톤에서 509.4로 가장 작다.';
+  }
+  function broken(fig, list, cls) {
+    for (var i = 1; i < list.length; i++) fig.line([19 + i, list[i - 1]], [20 + i, list[i]], { cls: cls });
+  }
+  var grow = Plot.create(document.getElementById('grow-plot'), {
+    x: [18, 52], y: [395, 620], aspect: 0.68, maxWidth: 460,
+    xTicks: [20, 25, 30, 35, 40, 45, 50], yTicks: [400, 450, 500, 550, 600],
+    xLabel: 'B로 보내는 양 (톤)', yLabel: '비용', pad: { l: 42, r: 12, t: 12, b: 42 }, label: describe(state())
+  }, function (fig) {
+    var s = state();
+    fig.line([39, 395], [39, truth[19]], { cls: 'muted dashed' });
+    fig.line([20 + s.i, 395], [20 + s.i, s.means[s.i]], { cls: 'accent dashed' });
+    broken(fig, truth, 'curve');
+    broken(fig, s.means, 'accent');
+    fig.point([39, truth[19]], { cls: 'curve', r: 5.5 });
+    fig.point([20 + s.i, s.means[s.i]], { cls: 'accent', r: 5.5 });
+  });
+  function update() {
+    var s = state();
+    document.getElementById('grow-n-value').textContent = s.n;
+    input.setAttribute('aria-valuetext', s.n + '일');
+    document.getElementById('grow-x').textContent = 20 + s.i;
+    document.getElementById('grow-v').textContent = show(s.means[s.i], 1);
+    document.getElementById('grow-f').textContent = show(truth[s.i], 1);
+    document.querySelector('#grow-plot svg').setAttribute('aria-label', describe(s));
+    grow.redraw();
+  }
+  input.addEventListener('input', update);
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () {
+      sample = Number(b.getAttribute('data-sample'));
+      buttons.forEach(function (c) { c.setAttribute('aria-pressed', c === b ? 'true' : 'false'); });
+      update();
+    });
+  });
+
+  /* 두 기댓값. 표본의 모든 조합을 따져 구한 값이다 */
+  var ROWS = [[5, '491.3', '524.3'], [10, '500.7', '517.1'], [20, '504.9', '513.7'], [40, '507.1', '511.6'], [80, '508.2', '510.5']];
+  Plot.create(document.getElementById('bias-plot'), {
+    x: [0.4, 5.6], y: [480, 536], aspect: 0.78, maxWidth: 460,
+    xTicks: [1, 2, 3, 4, 5], xFormat: function (v) { return String(ROWS[v - 1][0]); }, yTicks: [490, 500, 510, 520],
+    xLabel: '표본의 크기 N', yLabel: '비용', pad: { l: 42, r: 12, t: 12, b: 42 },
+    label: '표본의 크기가 5, 10, 20, 40, 80일 때 표본에서 구한 최솟값의 기댓값은 ' + ROWS.map(function (r) { return r[1]; }).join(', ') + '이고, 정한 계획의 참 평균 비용의 기댓값은 ' + ROWS.map(function (r) { return r[2]; }).join(', ') + '이다. 가로 선은 509.4다.'
+  }, function (fig) {
+    fig.line([0.4, truth[19]], [5.6, truth[19]], { cls: 'muted dashed' });
+    fig.text([0.4, truth[19]], '509.4', { dx: 6, dy: -7, cls: 'muted' });
+    ROWS.forEach(function (r, i) {
+      if (i) {
+        fig.line([i, ROWS[i - 1][1]], [i + 1, r[1]], { cls: 'accent' });
+        fig.line([i, ROWS[i - 1][2]], [i + 1, r[2]], { cls: 'curve' });
+      }
+    });
+    ROWS.forEach(function (r, i) {
+      fig.point([i + 1, r[1]], { cls: 'accent', r: 5 });
+      fig.point([i + 1, r[2]], { cls: 'curve', r: 5 });
+      fig.text([i + 1, r[1]], r[1], { anchor: 'middle', dx: i ? 12 : 0, dy: 20, cls: 'accent' });
+      fig.text([i + 1, r[2]], r[2], { anchor: 'middle', dx: i ? 10 : 0, dy: -11 });
+    });
+  });
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
