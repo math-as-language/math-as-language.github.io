@@ -3,20 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>convex resource allocation · 수학이라는 언어</title>
+<title>convex resource allocation: 하나 더 둘 때의 value로 나누는 방법 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="reinforcement-learning">
 <meta name="book:order" content="5455">
-<meta name="book:summary" content="자원이 수백 곳에 흩어져 있을 때, 배치 하나하나의 value를 배우지 않고도 앞날을 생각해 나눌 수 있나?">
+<meta name="book:summary" content="창고가 많으면 물건을 나누어 두는 방법이 너무 많아, 방법마다 value를 적을 수 없다. 그래도 앞으로의 수요를 생각해 나눌 수 있을까?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+/* 좁은 화면에서도 한눈에 들어오는 표, 단계가 바뀌어도 움직이지 않는 조작 그림의 자리 */
+#table-one-ton th, #table-one-ton td, #table-measure th, #table-measure td, #table-depends th, #table-depends td, #table-together th, #table-together td, #table-weeks th, #table-weeks td { padding-inline: 7px; }
+@media (max-width: 400px) { #table-measure th, #table-measure td, #table-weeks th, #table-weeks td, #table-together th, #table-together td { padding-inline: 4px; font-size: 13px; } }
+#fig-learn .controls { grid-template-columns: repeat(2, auto); justify-content: center; gap: 10px 28px; }
+.learn-choice { display: grid; gap: 4px; justify-items: center; }
+#learn-plot svg { display: block; margin-inline: auto; }
+#learn-phase, #learn-note { max-width: 440px; margin: .9em auto .4em; text-align: center; font-family: var(--sans); font-size: 15px; min-height: 3.7em; }
+#learn-note { margin: .5em auto; min-height: 5.4em; }
+#learn-go { justify-content: center; }
+#learn-next { min-width: 11.5em; }
+</style>
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="자원이 수백 곳에 흩어져 있을 때, 배치 하나하나의 value를 배우지 않고도 앞날을 생각해 나눌 수 있나?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="창고가 많으면 물건을 나누어 두는 방법이 너무 많아, 방법마다 value를 적을 수 없다. 그래도 앞으로의 수요를 생각해 나눌 수 있을까?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/1035-convex-resource-allocation.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="convex resource allocation">
-<meta property="og:description" content="자원이 수백 곳에 흩어져 있을 때, 배치 하나하나의 value를 배우지 않고도 앞날을 생각해 나눌 수 있나?">
+<meta property="og:title" content="convex resource allocation: 하나 더 둘 때의 value로 나누는 방법">
+<meta property="og:description" content="창고가 많으면 물건을 나누어 두는 방법이 너무 많아, 방법마다 value를 적을 수 없다. 그래도 앞으로의 수요를 생각해 나눌 수 있을까?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/1035-convex-resource-allocation.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +45,971 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>convex resource allocation</h1>
-  <p class="lead">자원이 수백 곳에 흩어져 있을 때, 배치 하나하나의 value를 배우지 않고도 앞날을 생각해 나눌 수 있나?</p>
+  <h1>convex resource allocation: 하나 더 둘 때의 value로 나누는 방법</h1>
+  <p class="lead">창고가 많으면 물건을 나누어 두는 방법이 너무 많아, 방법마다 value를 적을 수 없다. 그래도 앞으로의 수요를 생각해 나눌 수 있을까?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">창고 백 곳에 나누어 둔다</h2>
+
+<p>공장에서 창고 백 곳으로 물건을 보낸다. 창고마다 0톤부터 50톤까지 1톤 단위로 둘 수 있다. 창고마다의 수요는 트럭이 도착한 뒤에야 알게 된다. 물건이 모자라면 다른 창고에서 옮겨 오거나 비싼 값에 산다. 오늘 창고마다 몇 톤씩 두어야 할까?</p>
+
+<figure id="fig-opening">
+<svg class="plot" viewBox="0 0 340 338" width="422" height="420" role="img" aria-labelledby="fig-opening-title">
+<title id="fig-opening-title">공장에서 창고 백 곳에 물건을 나누어 둔다. 창고마다 둔 양이 다른 배치 하나가 앞에 있고, 뒤에 다른 배치들이 겹쳐 있다. 내일의 수요는 아직 모른다.</title>
+<rect x="118" y="4" width="104" height="30" rx="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.8"/>
+<text x="170" y="24" class="label " text-anchor="middle" style="font-size:15px">공장</text>
+<line x1="170" y1="36" x2="170" y2="54" class="line curve" style="stroke-width:2.2"/><polygon points="170.0,60.0 165.8,52.0 174.2,52.0" style="fill:var(--ink)"/>
+<text x="180" y="53" class="label " text-anchor="start" style="font-size:13px">오늘 나누어 둔다</text>
+<rect x="44" y="87" width="236" height="176" rx="4" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+<rect x="36" y="80" width="236" height="176" rx="4" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+<rect x="28" y="73" width="236" height="176" rx="4" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+<rect x="20" y="66" width="236" height="176" rx="4" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.8"/>
+<rect x="25" y="70" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="30.5" y="70.6" width="10" height="14.4" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="47.6" y="70" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="53.1" y="72.7" width="10" height="12.3" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="70.2" y="70" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="75.7" y="70" width="10" height="15" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="92.8" y="70" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="98.3" y="76.6" width="10" height="8.4" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="115.4" y="70" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="120.9" y="82.6" width="10" height="2.4" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="138" y="70" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="143.5" y="80.2" width="10" height="4.8" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="160.6" y="70" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="166.1" y="82" width="10" height="3" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="183.2" y="70" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="188.7" y="83.8" width="10" height="1.2" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="205.8" y="70" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="211.3" y="84.1" width="10" height="0.9" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="228.4" y="70" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="233.9" y="77.8" width="10" height="7.2" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="25" y="87" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="30.5" y="101.7" width="10" height="0.3" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="47.6" y="87" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="53.1" y="92.4" width="10" height="9.6" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="70.2" y="87" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="75.7" y="88.8" width="10" height="13.2" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="92.8" y="87" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="98.3" y="97.8" width="10" height="4.2" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="115.4" y="87" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="120.9" y="97.2" width="10" height="4.8" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="138" y="87" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="143.5" y="97.5" width="10" height="4.5" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="160.6" y="87" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="183.2" y="87" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="188.7" y="95.7" width="10" height="6.3" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="205.8" y="87" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="211.3" y="94.5" width="10" height="7.5" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="228.4" y="87" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="233.9" y="96.3" width="10" height="5.7" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="25" y="104" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="30.5" y="104" width="10" height="15" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="47.6" y="104" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="53.1" y="107.9" width="10" height="11.1" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="70.2" y="104" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="75.7" y="112.7" width="10" height="6.3" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="92.8" y="104" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="98.3" y="114.5" width="10" height="4.5" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="115.4" y="104" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="120.9" y="106.4" width="10" height="12.6" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="138" y="104" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="143.5" y="116" width="10" height="3" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="160.6" y="104" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="166.1" y="111.8" width="10" height="7.2" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="183.2" y="104" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="188.7" y="104.3" width="10" height="14.7" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="205.8" y="104" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="211.3" y="111.8" width="10" height="7.2" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="228.4" y="104" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="233.9" y="109.7" width="10" height="9.3" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="25" y="121" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="30.5" y="135.1" width="10" height="0.9" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="47.6" y="121" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="53.1" y="133.3" width="10" height="2.7" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="70.2" y="121" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="75.7" y="125.5" width="10" height="10.5" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="92.8" y="121" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="98.3" y="121.9" width="10" height="14.1" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="115.4" y="121" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="120.9" y="124.6" width="10" height="11.4" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="138" y="121" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="143.5" y="130.3" width="10" height="5.7" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="160.6" y="121" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="166.1" y="135.7" width="10" height="0.3" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="183.2" y="121" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="188.7" y="132.4" width="10" height="3.6" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="205.8" y="121" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="228.4" y="121" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="233.9" y="133.6" width="10" height="2.4" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="25" y="138" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="30.5" y="151.5" width="10" height="1.5" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="47.6" y="138" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="53.1" y="141.3" width="10" height="11.7" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="70.2" y="138" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="75.7" y="138.9" width="10" height="14.1" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="92.8" y="138" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="98.3" y="139.2" width="10" height="13.8" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="115.4" y="138" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="120.9" y="139.5" width="10" height="13.5" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="138" y="138" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="143.5" y="146.7" width="10" height="6.3" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="160.6" y="138" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="166.1" y="144" width="10" height="9" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="183.2" y="138" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="188.7" y="148.8" width="10" height="4.2" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="205.8" y="138" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="211.3" y="142.8" width="10" height="10.2" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="228.4" y="138" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="233.9" y="142.2" width="10" height="10.8" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="25" y="155" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="30.5" y="162.5" width="10" height="7.5" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="47.6" y="155" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="53.1" y="164.9" width="10" height="5.1" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="70.2" y="155" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="75.7" y="167" width="10" height="3" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="92.8" y="155" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="98.3" y="163.4" width="10" height="6.6" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="115.4" y="155" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="120.9" y="162.2" width="10" height="7.8" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="138" y="155" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="143.5" y="166.7" width="10" height="3.3" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="160.6" y="155" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="166.1" y="169.1" width="10" height="0.9" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="183.2" y="155" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="188.7" y="169.1" width="10" height="0.9" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="205.8" y="155" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="211.3" y="155.9" width="10" height="14.1" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="228.4" y="155" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="233.9" y="165.2" width="10" height="4.8" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="25" y="172" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="30.5" y="186.1" width="10" height="0.9" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="47.6" y="172" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="53.1" y="184.6" width="10" height="2.4" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="70.2" y="172" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="75.7" y="179.8" width="10" height="7.2" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="92.8" y="172" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="98.3" y="182.2" width="10" height="4.8" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="115.4" y="172" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="120.9" y="178.6" width="10" height="8.4" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="138" y="172" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="143.5" y="184.9" width="10" height="2.1" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="160.6" y="172" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="166.1" y="174.7" width="10" height="12.3" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="183.2" y="172" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="205.8" y="172" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="211.3" y="184.6" width="10" height="2.4" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="228.4" y="172" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="233.9" y="180.7" width="10" height="6.3" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="25" y="189" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="30.5" y="189.6" width="10" height="14.4" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="47.6" y="189" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="53.1" y="201" width="10" height="3" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="70.2" y="189" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="75.7" y="198.9" width="10" height="5.1" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="92.8" y="189" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="98.3" y="201" width="10" height="3" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="115.4" y="189" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="120.9" y="200.7" width="10" height="3.3" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="138" y="189" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="143.5" y="200.4" width="10" height="3.6" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="160.6" y="189" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="166.1" y="203.7" width="10" height="0.3" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="183.2" y="189" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="188.7" y="202.5" width="10" height="1.5" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="205.8" y="189" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="211.3" y="202.8" width="10" height="1.2" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="228.4" y="189" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="233.9" y="198.3" width="10" height="5.7" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="25" y="206" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="30.5" y="216.8" width="10" height="4.2" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="47.6" y="206" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="53.1" y="209.6" width="10" height="11.4" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="70.2" y="206" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="75.7" y="218.6" width="10" height="2.4" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="92.8" y="206" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="98.3" y="212.6" width="10" height="8.4" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="115.4" y="206" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="120.9" y="214.7" width="10" height="6.3" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="138" y="206" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="143.5" y="214.7" width="10" height="6.3" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="160.6" y="206" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="166.1" y="210.8" width="10" height="10.2" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="183.2" y="206" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="188.7" y="209.3" width="10" height="11.7" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="205.8" y="206" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="211.3" y="220.1" width="10" height="0.9" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="228.4" y="206" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="233.9" y="213.2" width="10" height="7.8" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="25" y="223" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="30.5" y="224.8" width="10" height="13.2" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="47.6" y="223" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="53.1" y="233.5" width="10" height="4.5" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="70.2" y="223" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="75.7" y="227.2" width="10" height="10.8" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="92.8" y="223" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="98.3" y="228.1" width="10" height="9.9" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="115.4" y="223" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="120.9" y="229.6" width="10" height="8.4" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="138" y="223" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="143.5" y="226.6" width="10" height="11.4" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="160.6" y="223" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="166.1" y="237.1" width="10" height="0.9" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="183.2" y="223" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="188.7" y="237.7" width="10" height="0.3" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="205.8" y="223" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="211.3" y="232.6" width="10" height="5.4" style="fill:var(--accent);fill-opacity:1"/>
+<rect x="228.4" y="223" width="21" height="15" style="fill:var(--muted);fill-opacity:.13"/>
+<rect x="233.9" y="230.8" width="10" height="7.2" style="fill:var(--accent);fill-opacity:1"/>
+<text x="312" y="128" class="label " text-anchor="middle" style="font-size:13px">배치는</text>
+<text x="312" y="145" class="label " text-anchor="middle" style="font-size:13px">모두</text>
+<text x="312" y="166" class="label warm" text-anchor="middle" style="font-size:17px">51<tspan dy="-6" style="font-size:11px">100</tspan></text>
+<text x="312" y="184" class="label " text-anchor="middle" style="font-size:13px">가지</text>
+<line x1="138" y1="268" x2="138" y2="288" class="line muted" style="stroke-width:1.8;stroke-dasharray:4 4"/><polygon points="138.0,294.0 133.8,286.0 142.2,286.0" style="fill:var(--muted)"/>
+<text x="150" y="285" class="label muted" text-anchor="start" style="font-size:13px">내일</text>
+<rect x="20" y="298" width="236" height="34" rx="5" style="fill:var(--paper);stroke:var(--warm);stroke-width:1.8;stroke-dasharray:5 4"/>
+<text x="138" y="320" class="label warm" text-anchor="middle" style="font-size:14px">창고마다의 수요: 아직 모른다</text>
+</svg>
+<figcaption><b>창고 백 곳에 둘 양을 모두 정한 것이 배치 하나다.</b> 칸 하나가 창고 하나이고, 막대의 높이는 그 창고에 둔 양이다. 뒤에 겹친 종이는 다른 배치다.</figcaption>
+</figure>
+
+<p>창고 백 곳의 양을 모두 정한 것을 <b>배치</b>라고 부르자. 창고마다 0톤부터 50톤까지 51가지이므로 배치는 ${51^{100}\approx5.7\times10^{170}}$가지다. 공장에 있는 양의 한도는 생각하지 않고 센 수다.</p>
+
+<p><a href="1034-post-decision-state.html#def-post-decision-state">Post-decision state</a> 장에서는 결정한 뒤, 새 정보가 오기 전의 state마다 value를 적었다. 이 문제에서는 트럭이 도착한 뒤, 수요를 보기 전의 배치가 그 state다. 배치마다 value를 하나씩 적을 수는 없다.</p>
+
+<p><b>문제 하나로 적어 풀면 되지 않을까?</b> <a href="745-optimization-under-uncertainty.html#one-problem">Two-stage stochastic programming</a> 장에서는 오늘 보낼 양과 내일 할 일을 linear program 하나에 적었다. 일어날 수 있는 경우가 적으면 창고가 백 곳이어도 그렇게 풀면 된다. 하지만 경우 하나마다 사는 양 100개와 옮기는 양 ${100\cdot99=9900}$개, 모두 10,000개의 변수가 생긴다. 창고마다 수요가 두 가지이고 서로 독립이면 경우는 ${2^{100}\approx1.3\times10^{30}}$가지다. 경우를 모두 넣은 linear program은 다 적을 수 없다. <a href="752-sample-average-approximation.html">경우를 몇 개만 뽑아 푸는 방법</a>도 있지만, 여러 주로 이어지면 경우가 주마다 다시 갈라진다.</p>
+
+<p class="question">창고가 많으면 물건을 나누어 두는 방법이 너무 많아, 방법마다 value를 적을 수 없다. 그래도 앞으로의 수요를 생각해 나눌 수 있을까?</p>
+
+<h2 id="one-ton">배치 대신 1톤을 본다</h2>
+
+<p>백 곳은 손으로 계산할 수 없으니 두 곳으로 방법을 익히자. 창고마다 값을 적는 방법은 백 곳이어도 같다. <a href="745-optimization-under-uncertainty.html#problem">Two-stage stochastic programming</a> 장의 두 도시에 창고가 하나씩 있다고 하고, 창고 A와 B라고 부르겠다. 비용은 모두 만 원 단위다.</p>
+
+<ul>
+<li><b>오늘의 운임.</b> A에 $x_A$톤, B에 $x_B$톤을 두면 ${7x_A+6x_B-10}$이다. 1톤을 더 보내는 운임은 A가 7, B가 6이다.</li>
+<li><b>둘 수 있는 양.</b> 창고마다 50톤까지, 두 창고를 합해 50톤 이상 90톤 이하로 둔다. 운임의 식은 <a href="745-optimization-under-uncertainty.html#freight">이 범위</a>에서 맞는다.</li>
+<li><b>내일의 수요.</b> 경우 1에서는 A가 50톤, B가 20톤이고, 경우 2에서는 A가 10톤, B가 40톤이다. 확률은 $\frac12$씩이다.</li>
+<li><b>내일 할 일.</b> 물건이 모자라면 다른 창고에서 1톤에 3을 들여 옮겨 오거나, 1톤에 20을 주고 산다. 남은 물건에는 비용이 들지 않는다.</li>
+</ul>
+
+<p>내일 드는 비용은 경우마다 가장 작게 한 다음, 확률로 평균한다. 오늘의 운임에 이 평균을 더한 것을 <b>평균 비용</b>이라고 하자. A에 30톤, B에 40톤을 둔 배치는 $(30,40)$으로 적는다. 이 배치의 평균 비용 470이 <a href="745-optimization-under-uncertainty.html#proof-470">가장 작다</a>.</p>
+
+<p>이제 배치 전체의 비용 대신 1톤이 줄이는 비용을 보자. $(30,30)$에서 창고 한 곳에 1톤을 더 둔다.</p>
+
+<div class="table-wrap" id="table-one-ton">
+<table>
+<caption>$(30,30)$에서 1톤을 더 둘 때 내일 줄어드는 비용</caption>
+<thead><tr><th scope="col">1톤을<br>더 두는 곳</th><th scope="col">경우 1</th><th scope="col">경우 2</th><th scope="col">평균</th><th scope="col">1톤의<br>운임</th></tr></thead>
+<tbody>
+<tr><th scope="row">A</th><td>20</td><td>0</td><td>10</td><td>7</td></tr>
+<tr><th scope="row">B</th><td>17</td><td>3</td><td>10</td><td>6</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>A에 1톤을 더 두면 경우 1에서 살 물건이 1톤 줄어 20을 아낀다. 경우 2에서는 A에 이미 물건이 남아 아끼는 것이 없다. B의 17과 3은 <a href="745-optimization-under-uncertainty.html#value-of-ton">Two-stage stochastic programming</a> 장에서 구한 수다. 어느 창고든 줄어드는 비용의 평균 10이 운임보다 크므로, 그 창고에 1톤을 더 보내면 평균 비용이 줄어든다.</p>
+
+<div class="box definition" id="def-ton-value">
+<p class="box-label">정의 · $n$째 1톤의 값</p>
+<p>다른 창고의 양은 그대로 두고, 한 창고에 ${n-1}$톤이 있을 때와 $n$톤이 있을 때 <b>앞으로 드는 비용의 평균</b>을 각각 구한다. 앞의 것에서 뒤의 것을 뺀 수를 그 창고의 <b>$n$째 1톤의 값</b>이라고 한다. 영어로는 marginal value라고 한다.</p>
+<p>앞으로 드는 비용은 트럭이 도착한 뒤에 드는 비용이고, 경우마다 가장 작게 한 것이다. <b>오늘의 운임은 들어 있지 않다.</b></p>
+</div>
+
+<p>$(30,30)$에서 A에 더 둔 1톤은 A의 31째 1톤이고, 그 값은 10이다. 30째 1톤의 값은 A에서 1톤을 덜 둘 때 늘어나는 비용의 평균이다. 남은 물건에는 비용이 들지 않으므로, 1톤이 늘어 앞으로의 비용이 커지는 일은 없다. 그래서 1톤의 값은 0 이상이다.</p>
+
+<p>창고마다 첫째부터 50째까지 1톤의 값을 적으면, 창고가 백 곳이어도 적을 값은 ${100\cdot50=5000}$개다.</p>
+
+<figure id="fig-count">
+<svg class="plot" viewBox="0 0 340 202" width="422" height="251" role="img" aria-labelledby="fig-count-title">
+<title id="fig-count-title">왼쪽은 배치마다 value를 하나씩 적는 표로 51의 100제곱 줄이다. 오른쪽은 창고 백 곳마다 1째부터 50째까지 1톤의 값을 적는 표로 5000칸이다.</title>
+<text x="80" y="18" class="label " text-anchor="middle" style="font-size:14px">배치마다 적는 표</text>
+<text x="254" y="18" class="label " text-anchor="middle" style="font-size:14px">창고마다 적는 표</text>
+<rect x="8" y="34" width="112" height="23" style="fill:var(--paper);fill-opacity:1;stroke:var(--muted);stroke-width:1"/>
+<rect x="120" y="34" width="32" height="23" style="fill:var(--paper);fill-opacity:1;stroke:var(--muted);stroke-width:1"/>
+<text x="64" y="50" class="label " text-anchor="middle" style="font-size:12px">0, 0, …, 0, 0</text>
+<text x="136" y="50" class="label warm" text-anchor="middle" style="font-size:14px">?</text>
+<rect x="8" y="61" width="112" height="23" style="fill:var(--paper);fill-opacity:1;stroke:var(--muted);stroke-width:1"/>
+<rect x="120" y="61" width="32" height="23" style="fill:var(--paper);fill-opacity:1;stroke:var(--muted);stroke-width:1"/>
+<text x="64" y="77" class="label " text-anchor="middle" style="font-size:12px">0, 0, …, 0, 1</text>
+<text x="136" y="77" class="label warm" text-anchor="middle" style="font-size:14px">?</text>
+<rect x="8" y="88" width="112" height="23" style="fill:var(--paper);fill-opacity:1;stroke:var(--muted);stroke-width:1"/>
+<rect x="120" y="88" width="32" height="23" style="fill:var(--paper);fill-opacity:1;stroke:var(--muted);stroke-width:1"/>
+<text x="64" y="104" class="label " text-anchor="middle" style="font-size:12px">0, 0, …, 0, 2</text>
+<text x="136" y="104" class="label warm" text-anchor="middle" style="font-size:14px">?</text>
+<text x="80" y="133" class="label muted" text-anchor="middle" style="font-size:17px">⋮</text>
+<rect x="8" y="142" width="112" height="23" style="fill:var(--paper);fill-opacity:1;stroke:var(--muted);stroke-width:1"/>
+<rect x="120" y="142" width="32" height="23" style="fill:var(--paper);fill-opacity:1;stroke:var(--muted);stroke-width:1"/>
+<text x="64" y="158" class="label " text-anchor="middle" style="font-size:12px">50, 50, …, 50, 50</text>
+<text x="136" y="158" class="label warm" text-anchor="middle" style="font-size:14px">?</text>
+<text x="80" y="192" class="label warm" text-anchor="middle" style="font-size:17px">51<tspan dy="-6" style="font-size:11px">100</tspan><tspan dy="6">줄</tspan></text>
+<text x="224" y="46" class="label muted" text-anchor="middle" style="font-size:12px">1</text>
+<text x="250" y="46" class="label muted" text-anchor="middle" style="font-size:12px">2</text>
+<text x="276" y="46" class="label muted" text-anchor="middle" style="font-size:12px">3</text>
+<text x="316" y="46" class="label muted" text-anchor="middle" style="font-size:12px">100</text>
+<text x="296" y="46" class="label muted" text-anchor="middle" style="font-size:13px">…</text>
+<text x="205" y="67" class="label muted" text-anchor="end" style="font-size:12px">1째</text>
+<rect x="212" y="52" width="24" height="20" style="fill:var(--accent);fill-opacity:0.22;stroke:var(--accent);stroke-width:1"/>
+<rect x="238" y="52" width="24" height="20" style="fill:var(--accent);fill-opacity:0.22;stroke:var(--accent);stroke-width:1"/>
+<rect x="264" y="52" width="24" height="20" style="fill:var(--accent);fill-opacity:0.22;stroke:var(--accent);stroke-width:1"/>
+<rect x="304" y="52" width="24" height="20" style="fill:var(--accent);fill-opacity:0.22;stroke:var(--accent);stroke-width:1"/>
+<text x="205" y="90" class="label muted" text-anchor="end" style="font-size:12px">2째</text>
+<rect x="212" y="75" width="24" height="20" style="fill:var(--accent);fill-opacity:0.22;stroke:var(--accent);stroke-width:1"/>
+<rect x="238" y="75" width="24" height="20" style="fill:var(--accent);fill-opacity:0.22;stroke:var(--accent);stroke-width:1"/>
+<rect x="264" y="75" width="24" height="20" style="fill:var(--accent);fill-opacity:0.22;stroke:var(--accent);stroke-width:1"/>
+<rect x="304" y="75" width="24" height="20" style="fill:var(--accent);fill-opacity:0.22;stroke:var(--accent);stroke-width:1"/>
+<text x="205" y="113" class="label muted" text-anchor="end" style="font-size:12px">3째</text>
+<rect x="212" y="98" width="24" height="20" style="fill:var(--accent);fill-opacity:0.22;stroke:var(--accent);stroke-width:1"/>
+<rect x="238" y="98" width="24" height="20" style="fill:var(--accent);fill-opacity:0.22;stroke:var(--accent);stroke-width:1"/>
+<rect x="264" y="98" width="24" height="20" style="fill:var(--accent);fill-opacity:0.22;stroke:var(--accent);stroke-width:1"/>
+<rect x="304" y="98" width="24" height="20" style="fill:var(--accent);fill-opacity:0.22;stroke:var(--accent);stroke-width:1"/>
+<text x="205" y="136" class="label muted" text-anchor="end" style="font-size:12px">⋮</text>
+<text x="224" y="137" class="label muted" text-anchor="middle" style="font-size:13px">⋮</text>
+<text x="250" y="137" class="label muted" text-anchor="middle" style="font-size:13px">⋮</text>
+<text x="276" y="137" class="label muted" text-anchor="middle" style="font-size:13px">⋮</text>
+<text x="316" y="137" class="label muted" text-anchor="middle" style="font-size:13px">⋮</text>
+<text x="205" y="159" class="label muted" text-anchor="end" style="font-size:12px">50째</text>
+<rect x="212" y="144" width="24" height="20" style="fill:var(--accent);fill-opacity:0.22;stroke:var(--accent);stroke-width:1"/>
+<rect x="238" y="144" width="24" height="20" style="fill:var(--accent);fill-opacity:0.22;stroke:var(--accent);stroke-width:1"/>
+<rect x="264" y="144" width="24" height="20" style="fill:var(--accent);fill-opacity:0.22;stroke:var(--accent);stroke-width:1"/>
+<rect x="304" y="144" width="24" height="20" style="fill:var(--accent);fill-opacity:0.22;stroke:var(--accent);stroke-width:1"/>
+<text x="254" y="192" class="label accent" text-anchor="middle" style="font-size:15px">100 · 50 = 5000칸</text>
+<line x1="166" y1="10" x2="166" y2="196" class="line muted" style="stroke-width:1"/>
+</svg>
+<figcaption><b>배치마다 적으면 $51^{100}$줄이지만, 창고마다 1톤씩 적으면 5000칸이다.</b> 왼쪽은 한 줄이 배치 하나이고, 오른쪽은 한 세로줄이 창고 하나다.</figcaption>
+</figure>
+
+<p>다만 정의에서 고정한 다른 창고의 양이 달라지면 1톤의 값도 달라질 수 있다. 이 문제는 <a href="#depends">뒤에서</a> 다룬다.</p>
+
+<p>앞 장의 $V_t^x$와는 부호를 맞추어야 한다. 앞 장에서는 앞으로 받을 contribution의 합을 크게 했고 여기서는 비용을 작게 한다. 비용에 $-1$을 곱한 것을 받을 contribution으로 보면, 1톤을 더 두어 <b>줄어드는 비용</b>은 $V_t^x$가 <b>늘어나는 양</b>과 같다. 이 장에서는 언제나 줄어드는 비용으로 적는다.</p>
+
+<h2 id="decreasing">많이 둘수록 1톤의 값은 커지지 않는다</h2>
+
+<p>한 창고에 물건을 많이 둘수록 1톤의 값은 어떻게 달라질까? B에 40톤을 두고 A의 양만 바꾸어 보자.</p>
+
+<figure id="fig-curve">
+<div class="plot-host" id="curve-plot"></div>
+<figcaption><b>오른쪽으로 갈수록 선이 덜 가파르다.</b> B에 40톤이 있을 때 내일 드는 비용의 평균이다. 선 옆의 수는 그 구간에서 1톤의 값이다.</figcaption>
+</figure>
+
+<p>A에 0, 10, 20, 30, 40, 50톤을 두면 내일 드는 비용의 평균은 430, 230, 130, 30, 15, 0이다. A가 0톤이면 합이 40톤이라 오늘 둘 수 있는 양은 아니지만, 내일 드는 비용은 계산할 수 있다.</p>
+
+<p>A의 50톤을 10톤씩 다섯 묶음으로 나누자. 첫 묶음이 200을 줄이므로 1톤의 값은 20이고, 그다음 묶음부터는 1톤의 값이 10, 10, 1.5, 1.5다. 묶음 안에서는 1톤마다 값이 같다. 1톤이 줄이는 비용은 어느 창고의 모자란 양이 다 채워지거나 남는 양이 다 쓰일 때만 바뀐다. 수요와 B의 양이 모두 10의 배수이므로, 그때 A의 양도 10의 배수다.</p>
+
+<p>이 예에서는 값이 그대로이거나 작아지기만 한다. 다음 조건을 만족하는 문제에서는 언제나 그렇다.</p>
+
+<div class="box theorem" id="thm-decreasing">
+<p class="box-label">성질 · 많이 둘수록 1톤의 값은 커지지 않는다</p>
+<ul>
+<li>앞으로 일어날 수 있는 경우는 유한 개이고, 그 확률은 배치에 따라 달라지지 않는다.</li>
+<li>경우마다 드는 비용은 linear program의 최솟값이다. 배치는 이 문제의 한도에만 들어간다. 한도는 ${50-x_A}$처럼 배치의 양을 더하거나 뺀 일차식이거나, 배치와 상관없는 수다.</li>
+<li>어느 배치에서나 경우마다 최솟값이 있다.</li>
+</ul>
+<p>그러면 다른 창고의 양이 그대로일 때, 한 창고의 ${n+1}$째 1톤의 값은 $n$째 1톤의 값보다 크지 않다.</p>
+</div>
+
+<p>까닭은 세 단계로 알 수 있다.</p>
+
+<ol>
+<li><b>경우마다 가장 작은 비용은 배치의 <a href="145-convexity.html#def-convexity">convex function</a>이다.</b> <a href="154-sensitivity-analysis.html#value-function">Sensitivity analysis</a> 장에서 보았듯이, 최소화 문제의 최적값은 한도의 convex function이다. 한도가 배치의 일차식이므로 두 배치를 어떤 비율로 섞으면 한도도 같은 비율로 섞인다. 그래서 모든 창고의 양을 모은 배치의 함수로 보아도 convex다.</li>
+<li><b>확률로 평균해도 convex다.</b> 경우 $k$에서 드는 가장 작은 비용을 <a href="745-optimization-under-uncertainty.html#general">Two-stage stochastic programming</a> 장의 기호대로 $V_k(x)$로 쓰자. $x$와 $x'$은 배치이고 ${0\le\lambda\le1}$이다. 1단계에서 다음이 성립한다.
+$$\begin{aligned}&amp;V_k\bigl((1-\lambda)x+\lambda x'\bigr)\\&amp;\;\le(1-\lambda)V_k(x)+\lambda V_k(x')\end{aligned}$$
+경우 $k$의 확률은 배치에 따라 달라지지 않고 0 이상이다. 그래서 확률을 양변에 곱해 모든 경우를 더해도 부등호의 방향은 그대로다.</li>
+<li><b>그래서 1톤의 값은 커지지 않는다.</b> 다른 창고의 양을 고정하자. $n$은 ${n-1}$과 ${n+1}$의 가운데이므로, 2단계에서 얻은 평균의 부등식에 ${\lambda=\frac12}$을 넣는다.
+$$\begin{aligned}&amp;(n\text{톤일 때})\\&amp;\;\le\tfrac12(n-1\text{톤일 때})\\&amp;\quad\;+\tfrac12(n+1\text{톤일 때})\end{aligned}$$
+괄호는 그 창고에 그만큼 있을 때 앞으로 드는 비용의 평균이다. 양변에 2를 곱하고 항을 옮기면 다음과 같다.
+$$\begin{aligned}&amp;(n-1\text{톤일 때})-(n\text{톤일 때})\\&amp;\;\ge(n\text{톤일 때})-(n+1\text{톤일 때})\end{aligned}$$
+좌변은 $n$째, 우변은 ${n+1}$째 1톤의 값이다.</li>
+</ol>
+
+<p>두 창고의 문제는 이 조건을 만족한다. 예를 들어 경우 1에서 A에 필요한 양은 ${50-x_A}$톤이다. 모자라면 언제나 살 수 있고 비용이 0 이상이므로 최솟값도 있다. 오늘의 운임은 배치의 일차식이라, 여기에 앞으로 드는 비용의 평균을 더한 평균 비용도 convex다.</p>
+
+<div class="box definition" id="def-convex-resource-allocation">
+<p class="box-label">정의 · convex resource allocation</p>
+<p>한정된 자원을 여러 곳에 나누는 문제에서, 오늘의 비용에 앞으로 드는 비용의 평균을 더한 것이 나눈 양의 convex function이면 <b>convex resource allocation</b> 문제라고 한다. 이익을 크게 하는 문제로 적으면 이익은 concave function이지만, 이름은 그대로 쓴다.</p>
+</div>
+
+<h2 id="stairs">옮길 수 없으면 창고마다 따로 적는다</h2>
+
+<p>1톤의 값을 모두 안다면 배치를 어떻게 정할까? <b>잠시 더 쉬운 문제를 풀자. 창고끼리 물건을 옮길 수 없고, 모자라면 사기만 한다.</b></p>
+
+<p>그러면 내일 드는 비용은 A에서 모자란 양의 20배와 B에서 모자란 양의 20배를 더한 것이다. A의 1톤이 줄이는 비용은 B에 몇 톤이 있든 같다. A의 첫 10톤은 두 경우에 모두 쓰이므로 1톤의 값이 20이다. 그 뒤의 40톤은 경우 1에만 쓰이므로 ${\frac12\cdot20=10}$이다. B의 첫 20톤은 두 경우에 모두 쓰이고, 다음 20톤은 경우 2에만 쓰이고, 마지막 10톤은 쓰이지 않는다.</p>
+
+<figure id="fig-stairs">
+<svg class="plot" viewBox="0 0 340 260" width="422" height="323" role="img" aria-labelledby="fig-stairs-title">
+<title id="fig-stairs-title">옮길 수 없을 때 1톤의 값. 창고 A는 10째까지 20, 50째까지 10이고 운임은 7이다. 창고 B는 20째까지 20, 40째까지 10, 50째까지 0이고 운임은 6이다. A는 50톤, B는 40톤이 운임보다 높다.</title>
+<text x="97" y="20" class="label " text-anchor="middle" style="font-size:15px">창고 A</text>
+<rect x="30" y="46" width="26.8" height="126" style="fill:var(--accent);fill-opacity:0.8"/>
+<text x="43.4" y="40" class="label " text-anchor="middle" style="font-size:14px">20</text>
+<rect x="56.8" y="109" width="107.2" height="63" style="fill:var(--accent);fill-opacity:0.8"/>
+<text x="110.4" y="103" class="label " text-anchor="middle" style="font-size:14px">10</text>
+<line x1="30" y1="172" x2="164" y2="172" class="line curve" style="stroke-width:1.3"/>
+<line x1="30" y1="172" x2="30" y2="176" class="line muted" style="stroke-width:1"/>
+<text x="30" y="190" class="label muted" text-anchor="middle" style="font-size:12px">0</text>
+<line x1="56.8" y1="172" x2="56.8" y2="176" class="line muted" style="stroke-width:1"/>
+<text x="56.8" y="190" class="label muted" text-anchor="middle" style="font-size:12px">10</text>
+<line x1="83.6" y1="172" x2="83.6" y2="176" class="line muted" style="stroke-width:1"/>
+<text x="83.6" y="190" class="label muted" text-anchor="middle" style="font-size:12px">20</text>
+<line x1="110.4" y1="172" x2="110.4" y2="176" class="line muted" style="stroke-width:1"/>
+<text x="110.4" y="190" class="label muted" text-anchor="middle" style="font-size:12px">30</text>
+<line x1="137.2" y1="172" x2="137.2" y2="176" class="line muted" style="stroke-width:1"/>
+<text x="137.2" y="190" class="label muted" text-anchor="middle" style="font-size:12px">40</text>
+<line x1="164" y1="172" x2="164" y2="176" class="line muted" style="stroke-width:1"/>
+<text x="164" y="190" class="label muted" text-anchor="middle" style="font-size:12px">50</text>
+<line x1="24" y1="127.9" x2="168" y2="127.9" class="line warm" style="stroke-width:2.4;stroke-dasharray:6 4"/>
+<text x="97" y="230" class="label accent" text-anchor="middle" style="font-size:14px">50톤을 보낸다</text>
+<text x="97" y="210" class="label muted" text-anchor="middle" style="font-size:12px">몇째 1톤인가</text>
+<text x="21" y="132.9" class="label warm" text-anchor="end" style="font-size:14px">7</text>
+<text x="261" y="20" class="label " text-anchor="middle" style="font-size:15px">창고 B</text>
+<rect x="194" y="46" width="53.6" height="126" style="fill:var(--accent);fill-opacity:0.8"/>
+<text x="220.8" y="40" class="label " text-anchor="middle" style="font-size:14px">20</text>
+<rect x="247.6" y="109" width="53.6" height="63" style="fill:var(--accent);fill-opacity:0.8"/>
+<text x="274.4" y="103" class="label " text-anchor="middle" style="font-size:14px">10</text>
+<text x="314.6" y="166" class="label " text-anchor="middle" style="font-size:14px">0</text>
+<line x1="194" y1="172" x2="328" y2="172" class="line curve" style="stroke-width:1.3"/>
+<line x1="194" y1="172" x2="194" y2="176" class="line muted" style="stroke-width:1"/>
+<text x="194" y="190" class="label muted" text-anchor="middle" style="font-size:12px">0</text>
+<line x1="220.8" y1="172" x2="220.8" y2="176" class="line muted" style="stroke-width:1"/>
+<text x="220.8" y="190" class="label muted" text-anchor="middle" style="font-size:12px">10</text>
+<line x1="247.6" y1="172" x2="247.6" y2="176" class="line muted" style="stroke-width:1"/>
+<text x="247.6" y="190" class="label muted" text-anchor="middle" style="font-size:12px">20</text>
+<line x1="274.4" y1="172" x2="274.4" y2="176" class="line muted" style="stroke-width:1"/>
+<text x="274.4" y="190" class="label muted" text-anchor="middle" style="font-size:12px">30</text>
+<line x1="301.2" y1="172" x2="301.2" y2="176" class="line muted" style="stroke-width:1"/>
+<text x="301.2" y="190" class="label muted" text-anchor="middle" style="font-size:12px">40</text>
+<line x1="328" y1="172" x2="328" y2="176" class="line muted" style="stroke-width:1"/>
+<text x="328" y="190" class="label muted" text-anchor="middle" style="font-size:12px">50</text>
+<line x1="188" y1="134.2" x2="332" y2="134.2" class="line warm" style="stroke-width:2.4;stroke-dasharray:6 4"/>
+<text x="261" y="230" class="label accent" text-anchor="middle" style="font-size:14px">40톤을 보낸다</text>
+<text x="261" y="210" class="label muted" text-anchor="middle" style="font-size:12px">몇째 1톤인가</text>
+<text x="185" y="139.2" class="label warm" text-anchor="end" style="font-size:14px">6</text>
+<text x="170" y="253" class="label warm" text-anchor="middle" style="font-size:13px">점선: 1톤의 운임</text>
+</svg>
+<figcaption><b>이 문제에서는 값이 운임보다 큰 톤만 보낸다.</b> 창고끼리 옮길 수 없을 때 1톤의 값이다. 칠한 부분이 보낼 물건이다.</figcaption>
+</figure>
+
+<p>A에서는 50톤 모두 값이 운임 7보다 크고, B에서는 40톤까지 운임 6보다 크다. 합이 90톤이므로 둘 수 있는 양의 범위 안에 있다. 그래서 $(50,40)$이 가장 싸고, 평균 비용은 580이다. <a href="745-optimization-under-uncertainty.html#city-by-city">Two-stage stochastic programming</a> 장에서 두 도시의 양을 따로 계산해 얻은 답과 같다. 배치를 하나씩 비교하지 않고 창고마다 계단 하나만 보았다.</p>
+
+<div class="box definition" id="def-separable-value">
+<p class="box-label">정의 · 창고마다 따로 적어 둔 값으로 계산하는 비용</p>
+<p>창고마다 1톤의 값을 첫째부터 차례로 적어 두고, 앞으로 드는 비용의 평균을 다음과 같이 계산한다.</p>
+$$\begin{aligned}&amp;\text{상수}\\&amp;-(\text{A의 }x_A\text{째까지 값의 합})\\&amp;-(\text{B의 }x_B\text{째까지 값의 합})\end{aligned}$$
+<p>창고 하나의 양만으로 정해지는 함수들을 더한 꼴이므로 <a href="687-piecewise-linear-objectives.html#def-separable">separable function</a>이고, 더한 함수마다 그래프가 꺾은선이다. 그래서 <b>separable piecewise linear function</b>이라고 한다.</p>
+</div>
+
+<p>상수는 창고에 아무것도 두지 않을 때 내일 드는 비용의 평균이다. 여기서는 ${\frac12(20\cdot70+20\cdot50)=1200}$이다. 모든 배치에 똑같이 더하므로, 어느 배치가 가장 싼지는 달라지지 않는다. <b>옮길 수 없는 이 문제에서는 이 식의 값이 내일 드는 비용의 평균과 정확히 같다.</b></p>
+
+<h2 id="linear-program">운임과 함께 linear program으로 푼다</h2>
+
+<p>창고가 백 곳이고 공장의 물건이 모자라면, 어느 창고에 먼저 보낼지도 함께 정해야 한다. 그래서 계단을 linear program에 넣는다. <a href="687-piecewise-linear-objectives.html#split">Piecewise linear objective</a> 장에서처럼 양을 구간으로 나누자. A에 둔 양 가운데 첫 10톤 구간에 들어가는 양을 $s_{A1}$, 그 뒤 40톤 구간에 들어가는 양을 $s_{A2}$로 쓴다. $s_{A1}$은 '에스 에이 일'이라고 읽는다. B는 20톤, 20톤, 10톤의 세 구간으로 나눈다.</p>
+
+$$\begin{aligned}&amp;\text{minimize}\\&amp;\quad7x_A+6x_B-10\\&amp;\quad-(20s_{A1}+10s_{A2})\\&amp;\quad-(20s_{B1}+10s_{B2}+0\,s_{B3})\\[4pt]&amp;\text{subject to}\\&amp;\quad x_A=s_{A1}+s_{A2}\\&amp;\quad x_B=s_{B1}+s_{B2}+s_{B3}\\&amp;\quad50\le x_A+x_B\le90\\&amp;\quad0\le s_{A1}\le10,\;\;0\le s_{A2}\le40\\&amp;\quad0\le s_{B1}\le20,\;\;0\le s_{B2}\le20\\&amp;\quad0\le s_{B3}\le10\end{aligned}$$
+
+<p>괄호로 묶은 두 식이 내일 줄어드는 비용이다. 상수 1200은 적지 않았다. 답은 ${x_A=50}$, ${x_B=40}$이고 이때 식의 값은 $-620$이다. 1200을 더하면 앞에서 구한 580이다.</p>
+
+<p>이 식에는 앞 구간부터 채우라는 조건이 없다. 그래서 앞 구간부터 채울 때와 최솟값이 같은지 확인해야 한다. 줄어드는 비용을 이익으로 보면 <a href="687-piecewise-linear-objectives.html#formula-split">양을 나누어 적는 공식</a>을 쓸 수 있다. 확인할 조건은 둘이다.</p>
+
+<ul>
+<li>뒤 구간의 값이 앞 구간의 값보다 크지 않다. <a href="#thm-decreasing">많이 둘수록 값이 커지지 않는다</a>는 성질이 여기에 쓰인다.</li>
+<li>나눈 양 $s_{A1},\ldots,s_{B3}$을 다른 constraint에 쓰지 않는다. 합의 범위는 $x_A$와 $x_B$로 적었다.</li>
+</ul>
+
+<p><b>답은 1톤 단위로 나올까?</b> 1톤을 보내면 그 1톤의 값에서 운임을 뺀 만큼 비용이 줄어든다. 값에서 운임을 뺀 수가 큰 톤부터 한 톤씩 채우자. 뒤 톤의 값이 앞 톤의 값보다 크지 않으므로, 창고마다 앞의 톤부터 채울 수 있다. 50톤은 두어야 하므로 합이 50톤이 될 때까지는 이 수가 음수여도 채운다. 그 뒤에는 이 수가 양수인 동안만 90톤까지 채운다. 이렇게 채운 배치가 가장 싸다. 창고마다의 한도와 합의 한도가 모두 정수 톤이므로 정수 톤에서 끝난다. 이 수가 같은 톤이 있으면 소수 톤으로 섞은 배치도 똑같이 쌀 수 있지만, 정수 톤인 답도 언제나 있다. 다른 constraint가 더 있으면 정수가 아닌 답이 나올 수 있다.</p>
+
+<p>창고가 백 곳이어도 구간은 창고마다 많아야 50개다. <b>내일 일어날 수 있는 경우가 많아져도 이 문제의 크기는 그대로다.</b></p>
+
+<h2 id="learn">값을 모르면 나누고, 구하고, 고친다</h2>
+
+<p>이 문제를 풀려면 1톤의 값을 알아야 한다. 모르면 배치를 하나 정해 놓고 구하면 된다. 여기서도 아직 창고끼리 옮길 수 없다. 이번에는 값을 모른다고 하고, 창고마다 10톤 묶음 다섯 개에 1톤의 값을 하나씩 적는다. 처음에는 모두 0으로 적고 다음을 되풀이한다.</p>
+
+<ol>
+<li><b>배치를 정한다.</b> 10톤 묶음 하나를 구간 하나로 삼고, 지금 적힌 값으로 앞의 linear program을 풀어 가장 싼 배치를 구한다.</li>
+<li><b>값을 구한다.</b> 이 배치에서 창고마다 1톤을 더 둘 때 내일 줄어드는 비용과, 1톤을 덜 둘 때 내일 늘어나는 비용을 구한다. 50톤이 있으면 덜 둘 때만, 0톤이면 더 둘 때만 구한다.</li>
+<li><b>값을 적는다.</b> 1톤을 더 둘 때의 값은 다음에 채울 묶음에, 1톤을 덜 둘 때의 값은 마지막으로 채운 묶음에 적는다.</li>
+</ol>
+
+<p>경우가 둘뿐이므로 두 경우에서 구한 값의 평균을 그대로 적는다. 바로 앞과 같은 배치가 나오면 멈춘다. 배치가 같으면 구한 값도 바로 앞과 같아서, 적힌 값이 더 바뀌지 않기 때문이다. 이 예에서 나오는 배치는 모두 10의 배수다.</p>
+
+<p><b>첫째 배치.</b> 값이 모두 0이면 운임만 비교한다. 두 창고를 합해 50톤은 두어야 하므로, 운임이 싼 B에 모두 두는 $(0,50)$이 가장 싸다. 여기서 A에 1톤을 더 두면 두 경우 모두 살 물건이 줄어 20을 아낀다. 그래서 A의 첫째 묶음에 20을 적는다. B에서는 1톤을 덜 두어도 모자라지 않으므로, B의 다섯째 묶음은 0 그대로다.</p>
+
+<p><b>둘째 배치.</b> A의 첫째 묶음에 적힌 20은 운임 7보다 크다. 그래서 A에 10톤을 두고, 50톤을 채울 나머지 40톤은 B에 둔다. $(10,40)$에서 다시 구한다.</p>
+
+<div class="table-wrap" id="table-measure">
+<table>
+<caption>$(10,40)$에서 1톤이 바꾸는 내일의 비용(옮길 수 없을 때)</caption>
+<thead><tr><th scope="col">바꾸는 1톤</th><th scope="col">경우 1</th><th scope="col">경우 2</th><th scope="col">평균</th><th scope="col">적을 묶음</th></tr></thead>
+<tbody>
+<tr><th scope="row">A에 더</th><td>20</td><td>0</td><td>10</td><td>A의 둘째</td></tr>
+<tr><th scope="row">A에서 덜</th><td>20</td><td>20</td><td>20</td><td>A의 첫째</td></tr>
+<tr><th scope="row">B에 더</th><td>0</td><td>0</td><td>0</td><td>B의 다섯째</td></tr>
+<tr><th scope="row">B에서 덜</th><td>0</td><td>20</td><td>10</td><td>B의 넷째</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="leveling">순서가 어긋나면 맞춘다</h3>
+
+<p>B에 적힌 값은 이제 0, 0, 0, <b>10</b>, 0이다. 넷째 묶음의 값이 앞의 세 묶음보다 크다. 이대로 linear program에 넣으면 B에 10톤만 둘 때도 앞의 세 묶음을 비우고 넷째 묶음을 채운다. 31째부터 40째까지의 값을 첫 10톤의 값으로 쓰게 된다. <a href="687-piecewise-linear-objectives.html#limits">Piecewise linear objective</a> 장의 많이 만들수록 싸지는 비용에서도 이렇게 뒤 구간을 먼저 채워 틀린 답이 나왔다.</p>
+
+<p>10은 방금 구한 값이고, 앞의 세 0은 구하지 않은 값이다. 앞 묶음의 값은 뒤 묶음의 값보다 작을 수 없으므로 세 0을 10으로 올린다.</p>
+
+<div class="box definition" id="def-leveling">
+<p class="box-label">정의 · leveling algorithm</p>
+<p>한 창고의 값 하나를 고친 뒤, 고친 값은 그대로 두고 나머지를 다음과 같이 맞추는 방법을 <b>leveling algorithm</b>이라고 한다.</p>
+<ul>
+<li>앞의 값 가운데 고친 값보다 작은 것은 고친 값으로 올린다.</li>
+<li>뒤의 값 가운데 고친 값보다 큰 것은 고친 값으로 내린다.</li>
+</ul>
+</div>
+
+<p>B의 값은 10, 10, 10, 10, 0이 된다. 고치기 전에 순서가 맞았으면 맞춘 뒤에도 맞는다. 앞의 값은 모두 고친 값 이상, 뒤의 값은 모두 고친 값 이하가 되고, 앞의 값끼리의 순서와 뒤의 값끼리의 순서는 그대로이기 때문이다.</p>
+
+<p>이렇게 되풀이하면 A의 양이 10톤씩 늘어 $(50,40)$에서 멈춘다. <a href="#stairs">앞에서 구한</a> 가장 싼 배치다. 적힌 값이 모두 맞는 것은 아니다. B의 첫 두 묶음은 20이어야 하는데 10으로 적혀 있다. 그래도 운임 6보다 크다는 것은 맞으므로, 맞는 값으로 풀 때와 같은 배치가 나온다.</p>
+
+<p><b>경우가 아주 많으면 하나만 뽑아 구한다.</b> 뽑은 경우에 따라 값이 다르므로, 적힌 값을 구한 값으로 바로 바꾸지 않고, 차이에 <a href="1009-multi-armed-bandits.html#formula-update">step size</a>를 곱한 만큼만 구한 값 쪽으로 옮긴다. 같은 배치에서도 구한 값이 달라지므로, 바로 앞과 같은 배치가 나와도 멈추지 않는다.</p>
+
+<p>하나만 뽑아 구할 때도 순서가 어긋날 수 있다. 네 묶음의 값이 20, 14, 9, 4로 적힌 다른 창고가 있고 step size는 $\frac12$이라고 하자. 다음 두 예는 모두 이 네 값에서 따로 시작한다.</p>
+
+<ul>
+<li>셋째가 23으로 나오면 ${\frac{9+23}2=16}$을 적는다. 앞의 14가 16보다 작으므로 16으로 올린다.</li>
+<li>둘째가 2로 나오면 ${\frac{14+2}2=8}$을 적는다. 뒤의 9가 8보다 크므로 8로 내린다.</li>
+</ul>
+
+<figure id="fig-leveling">
+<svg class="plot" viewBox="0 0 340 282" width="422" height="350" role="img" aria-labelledby="fig-leveling-title">
+<title id="fig-leveling-title">위: 20, 14, 9, 4에서 셋째를 16으로 고치면 순서가 어긋나고, 둘째 14를 16으로 올리면 20, 16, 16, 4가 된다. 아래: 둘째를 8로 고치면 어긋나고, 셋째 9를 8로 내리면 20, 8, 8, 4가 된다.</title>
+<text x="62" y="16" class="label " text-anchor="middle" style="font-size:13px">적혀 있던 값</text>
+<text x="170" y="16" class="label " text-anchor="middle" style="font-size:13px">고친 뒤</text>
+<text x="278" y="16" class="label " text-anchor="middle" style="font-size:13px">순서를 맞춘 뒤</text>
+<rect x="14" y="50" width="21" height="72" style="fill:var(--muted);fill-opacity:0.4"/>
+<text x="24.5" y="45" class="label " text-anchor="middle" style="font-size:13px">20</text>
+<rect x="39" y="71.6" width="21" height="50.4" style="fill:var(--muted);fill-opacity:0.4"/>
+<text x="49.5" y="66.6" class="label " text-anchor="middle" style="font-size:13px">14</text>
+<rect x="64" y="89.6" width="21" height="32.4" style="fill:var(--muted);fill-opacity:0.4"/>
+<text x="74.5" y="84.6" class="label " text-anchor="middle" style="font-size:13px">9</text>
+<rect x="89" y="107.6" width="21" height="14.4" style="fill:var(--muted);fill-opacity:0.4"/>
+<text x="99.5" y="102.6" class="label " text-anchor="middle" style="font-size:13px">4</text>
+<line x1="11" y1="122" x2="114" y2="122" class="line curve" style="stroke-width:1.2"/>
+<rect x="122" y="50" width="21" height="72" style="fill:var(--muted);fill-opacity:0.4"/>
+<text x="132.5" y="45" class="label " text-anchor="middle" style="font-size:13px">20</text>
+<rect x="147" y="71.6" width="21" height="50.4" style="fill:var(--muted);fill-opacity:0.4"/>
+<text x="157.5" y="66.6" class="label " text-anchor="middle" style="font-size:13px">14</text>
+<rect x="172" y="64.4" width="21" height="57.6" style="fill:var(--accent);fill-opacity:0.85"/>
+<text x="182.5" y="59.4" class="label accent" text-anchor="middle" style="font-size:13px">16</text>
+<rect x="197" y="107.6" width="21" height="14.4" style="fill:var(--muted);fill-opacity:0.4"/>
+<text x="207.5" y="102.6" class="label " text-anchor="middle" style="font-size:13px">4</text>
+<line x1="119" y1="122" x2="222" y2="122" class="line curve" style="stroke-width:1.2"/>
+<rect x="230" y="50" width="21" height="72" style="fill:var(--muted);fill-opacity:0.4"/>
+<text x="240.5" y="45" class="label " text-anchor="middle" style="font-size:13px">20</text>
+<rect x="255" y="64.4" width="21" height="57.6" style="fill:var(--warm);fill-opacity:.3;stroke:var(--warm);stroke-width:1.6;stroke-dasharray:4 3"/>
+<text x="265.5" y="59.4" class="label warm" text-anchor="middle" style="font-size:13px">16</text>
+<rect x="280" y="64.4" width="21" height="57.6" style="fill:var(--accent);fill-opacity:0.85"/>
+<text x="290.5" y="59.4" class="label accent" text-anchor="middle" style="font-size:13px">16</text>
+<rect x="305" y="107.6" width="21" height="14.4" style="fill:var(--muted);fill-opacity:0.4"/>
+<text x="315.5" y="102.6" class="label " text-anchor="middle" style="font-size:13px">4</text>
+<line x1="227" y1="122" x2="330" y2="122" class="line curve" style="stroke-width:1.2"/>
+<text x="278" y="140" class="label warm" text-anchor="middle" style="font-size:12.5px">앞의 14를 올린다</text>
+<text x="170" y="140" class="label muted" text-anchor="middle" style="font-size:12.5px">순서가 어긋났다</text>
+<rect x="14" y="184" width="21" height="72" style="fill:var(--muted);fill-opacity:0.4"/>
+<text x="24.5" y="179" class="label " text-anchor="middle" style="font-size:13px">20</text>
+<rect x="39" y="205.6" width="21" height="50.4" style="fill:var(--muted);fill-opacity:0.4"/>
+<text x="49.5" y="200.6" class="label " text-anchor="middle" style="font-size:13px">14</text>
+<rect x="64" y="223.6" width="21" height="32.4" style="fill:var(--muted);fill-opacity:0.4"/>
+<text x="74.5" y="218.6" class="label " text-anchor="middle" style="font-size:13px">9</text>
+<rect x="89" y="241.6" width="21" height="14.4" style="fill:var(--muted);fill-opacity:0.4"/>
+<text x="99.5" y="236.6" class="label " text-anchor="middle" style="font-size:13px">4</text>
+<line x1="11" y1="256" x2="114" y2="256" class="line curve" style="stroke-width:1.2"/>
+<rect x="122" y="184" width="21" height="72" style="fill:var(--muted);fill-opacity:0.4"/>
+<text x="132.5" y="179" class="label " text-anchor="middle" style="font-size:13px">20</text>
+<rect x="147" y="227.2" width="21" height="28.8" style="fill:var(--accent);fill-opacity:0.85"/>
+<text x="157.5" y="222.2" class="label accent" text-anchor="middle" style="font-size:13px">8</text>
+<rect x="172" y="223.6" width="21" height="32.4" style="fill:var(--muted);fill-opacity:0.4"/>
+<text x="182.5" y="218.6" class="label " text-anchor="middle" style="font-size:13px">9</text>
+<rect x="197" y="241.6" width="21" height="14.4" style="fill:var(--muted);fill-opacity:0.4"/>
+<text x="207.5" y="236.6" class="label " text-anchor="middle" style="font-size:13px">4</text>
+<line x1="119" y1="256" x2="222" y2="256" class="line curve" style="stroke-width:1.2"/>
+<rect x="230" y="184" width="21" height="72" style="fill:var(--muted);fill-opacity:0.4"/>
+<text x="240.5" y="179" class="label " text-anchor="middle" style="font-size:13px">20</text>
+<rect x="255" y="227.2" width="21" height="28.8" style="fill:var(--accent);fill-opacity:0.85"/>
+<text x="265.5" y="222.2" class="label accent" text-anchor="middle" style="font-size:13px">8</text>
+<rect x="280" y="227.2" width="21" height="28.8" style="fill:var(--warm);fill-opacity:.3;stroke:var(--warm);stroke-width:1.6;stroke-dasharray:4 3"/>
+<text x="290.5" y="222.2" class="label warm" text-anchor="middle" style="font-size:13px">8</text>
+<rect x="305" y="241.6" width="21" height="14.4" style="fill:var(--muted);fill-opacity:0.4"/>
+<text x="315.5" y="236.6" class="label " text-anchor="middle" style="font-size:13px">4</text>
+<line x1="227" y1="256" x2="330" y2="256" class="line curve" style="stroke-width:1.2"/>
+<text x="278" y="274" class="label warm" text-anchor="middle" style="font-size:12.5px">뒤의 9를 내린다</text>
+<text x="170" y="274" class="label muted" text-anchor="middle" style="font-size:12.5px">순서가 어긋났다</text>
+<line x1="8" y1="150" x2="332" y2="150" class="line muted" style="stroke-width:.8"/>
+</svg>
+<figcaption><b>고친 값에 나머지를 맞춘다.</b> 초록색 막대가 고친 값이고, 점선 테두리의 막대가 순서를 맞추려고 바꾼 값이다. 두 줄은 서로 다른 예다.</figcaption>
+</figure>
+
+<h2 id="depends">옮길 수 있으면 다른 창고도 보아야 한다</h2>
+
+<p><b>이제 창고끼리 1톤에 3을 들여 옮길 수 있는 처음 문제로 돌아가자.</b> 이때도 창고마다 값을 따로 적으면 될까? A의 31째 1톤의 값을 B의 양을 바꾸어 구해 보자.</p>
+
+<div class="table-wrap" id="table-depends">
+<table>
+<caption>A의 31째 1톤이 내일 줄이는 비용(옮길 수 있을 때)</caption>
+<thead><tr><th scope="col">B에 둔 양</th><th scope="col">경우 1</th><th scope="col">경우 2</th><th scope="col">평균</th></tr></thead>
+<tbody>
+<tr><th scope="row">30톤</th><td>20</td><td>0</td><td>10</td></tr>
+<tr><th scope="row">40톤</th><td>3</td><td>0</td><td>1.5</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>차이는 경우 1에서 생긴다. A에 30톤이 있으면 20톤이 모자란다.</p>
+
+<figure id="fig-depends">
+<svg class="plot" viewBox="0 0 340 228" width="422" height="283" role="img" aria-labelledby="fig-depends-title">
+<title id="fig-depends-title">경우 1에서 창고 A의 수요 50톤을 채우는 방법. A에 30톤이 있고 20톤이 모자란다. B에 30톤이 있으면 10톤을 옮기고 10톤을 산다. B에 40톤이 있으면 20톤을 모두 옮긴다.</title>
+<text x="88" y="18" class="label " text-anchor="middle" style="font-size:15px">B에 30톤</text>
+<rect x="28" y="92" width="58" height="84" style="fill:var(--muted);fill-opacity:0.3"/>
+<text x="57" y="139" class="label " text-anchor="middle" style="font-size:13px">둔 30톤</text>
+<rect x="28" y="64" width="58" height="28" style="fill:var(--accent);fill-opacity:0.22;stroke:var(--accent);stroke-width:1.4"/>
+<text x="93" y="83" class="label accent" text-anchor="start" style="font-size:13px">옮긴 10톤</text>
+<rect x="28" y="36" width="58" height="28" style="fill:var(--warm);fill-opacity:0.3;stroke:var(--warm);stroke-width:1.4"/>
+<text x="93" y="55" class="label warm" text-anchor="start" style="font-size:13px">산 10톤</text>
+<line x1="22" y1="176" x2="146" y2="176" class="line curve" style="stroke-width:1.2"/>
+<text x="88" y="200" class="label " text-anchor="middle" style="font-size:13px">1톤이 더 있으면</text>
+<text x="88" y="219" class="label warm" text-anchor="middle" style="font-size:13px">살 1톤이 줄어 20 감소</text>
+<text x="252" y="18" class="label " text-anchor="middle" style="font-size:15px">B에 40톤</text>
+<rect x="192" y="92" width="58" height="84" style="fill:var(--muted);fill-opacity:0.3"/>
+<text x="221" y="139" class="label " text-anchor="middle" style="font-size:13px">둔 30톤</text>
+<rect x="192" y="36" width="58" height="56" style="fill:var(--accent);fill-opacity:0.22;stroke:var(--accent);stroke-width:1.4"/>
+<text x="257" y="69" class="label accent" text-anchor="start" style="font-size:13px">옮긴 20톤</text>
+<line x1="186" y1="176" x2="310" y2="176" class="line curve" style="stroke-width:1.2"/>
+<text x="252" y="200" class="label " text-anchor="middle" style="font-size:13px">1톤이 더 있으면</text>
+<text x="252" y="219" class="label accent" text-anchor="middle" style="font-size:13px">옮길 1톤이 줄어 3 감소</text>
+</svg>
+<figcaption><b>같은 A의 1톤이 B의 양에 따라 다른 비용을 줄인다.</b> 경우 1에서 A의 수요 50톤을 채우는 방법이다.</figcaption>
+</figure>
+
+<p>A의 값이 B의 양에 따라 다르므로, A의 계단 하나와 B의 계단 하나로 모든 배치의 비용을 맞출 수 없다. 옮길 수 없는 문제에서 정확했던 <a href="#def-separable-value">식</a>이 이 문제에서는 근사다. 그래도 비용은 여전히 convex다. <b>비용이 convex라는 것과 창고마다의 비용을 더한 꼴로 쓸 수 있다는 것은 다른 말이다.</b> Convex이면 한 창고 안에서 많이 둘수록 1톤의 값이 커지지 않는다. 창고마다의 비용을 더한 꼴로 쓸 수 있으면, 맞는 값을 창고마다 따로 적어 비용을 정확히 계산할 수 있다.</p>
+
+<p>식이 근사여도 앞의 방법으로 1톤의 값을 구해서 고칠 수는 있다. 다른 창고의 양을 지금 배치 그대로 두고 구하면 된다. 옮길 수 있을 때 가장 싼 배치는 $(30,40)$이다. <b>모든 값을 0으로 적고 시작하면 $(30,40)$에서 멈출까? 20으로 적고 시작하면 어떨까?</b> 짐작한 뒤 한 단계씩 눌러 보자.</p>
+
+<figure class="interactive" id="fig-learn">
+<div class="controls" style="margin-top:0">
+<div class="learn-choice" role="group" aria-label="창고끼리 옮길 수 있나"><span>옮길 수</span><div class="button-row" id="learn-move"><button type="button" class="tap" data-v="0" aria-pressed="false">없다</button><button type="button" class="tap" data-v="1" aria-pressed="true">있다</button></div></div>
+<div class="learn-choice" role="group" aria-label="처음에 적는 값"><span>처음 값</span><div class="button-row" id="learn-init"><button type="button" class="tap" data-v="0" aria-pressed="true">0</button><button type="button" class="tap" data-v="20" aria-pressed="false">20</button></div></div>
+</div>
+<p id="learn-phase" aria-live="polite"></p>
+<div id="learn-plot"></div>
+<div class="readout" id="learn-readout" aria-live="polite"><div>배치 (A, B)<br><b id="learn-at"></b></div><div>이 배치의 평균 비용<br><b id="learn-cost"></b></div></div>
+<p id="learn-note" aria-live="polite"></p>
+<div class="button-row" id="learn-go"><button type="button" class="tap" id="learn-next">다음</button><button type="button" class="tap" id="learn-reset">처음으로</button></div>
+<figcaption><b>한 번 누를 때마다 배치를 정하거나, 값을 구해서 고친다.</b> 막대는 10톤 묶음에 적힌 1톤의 값이고 점선은 운임이다. 아래의 칠한 칸은 물건을 둔 묶음이다. 두 창고를 합해 50톤 이상 90톤 이하로 두어야 하므로, 값이 운임보다 낮은 묶음을 채우거나 높은 묶음을 비울 때도 있다.</figcaption>
+</figure>
+
+<p>옮길 수 있고 처음 값이 0이면 $(0,50)$, $(10,50)$을 거쳐 $(20,50)$에서 멈춘다. 평균 비용은 475로, 가장 작은 470보다 5 크다. 처음 값이 20이면 $(40,50)$을 거쳐 가장 싼 $(30,40)$에서 멈춘다. 옮길 수 없는 문제에서는 처음 값이 0이든 20이든 가장 싼 $(50,40)$에서 멈춘다.</p>
+
+<h2 id="together">함께 바꾸어야 싸질 때</h2>
+
+<p>$(20,50)$에서 왜 더 싼 배치로 가지 못했을까? 1톤씩 바꾸어 보자.</p>
+
+<div class="table-wrap" id="table-together">
+<table>
+<caption>$(20,50)$에서 1톤을 바꿀 때 달라지는 비용(옮길 수 있을 때)</caption>
+<thead><tr><th scope="col">바꾸는 양</th><th scope="col">운임</th><th scope="col">내일 드는<br>비용의 평균</th><th scope="col">평균 비용</th></tr></thead>
+<tbody>
+<tr><th scope="row">A에 1톤 더</th><td>+7</td><td>−1.5</td><td>+5.5</td></tr>
+<tr><th scope="row">B에서 1톤 덜</th><td>−6</td><td>+8.5</td><td>+2.5</td></tr>
+<tr><th scope="row">둘을 함께</th><td>+1</td><td>−1.5</td><td><b>−0.5</b></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>A만 늘려도, B만 줄여도 비싸진다. 창고마다 따로 적어 둔 값으로 계산하면, 둘을 함께 바꿀 때 평균 비용이 ${5.5+2.5=8}$ 늘어난다. 실제로는 0.5 줄어든다.</p>
+
+<figure id="fig-together">
+<svg class="plot" viewBox="0 0 340 280" width="422" height="348" role="img" aria-labelledby="fig-together-title">
+<title id="fig-together-title">B에 둔 1톤을 A에 두는 것으로 바꾼다. 경우 1에서는 운임이 1 늘고 옮기는 비용 3이 없어져 2 줄어든다. 경우 2에서는 운임만 1 늘어난다. 평균은 0.5 줄어든다.</title>
+<rect x="4" y="4" width="162" height="244" rx="6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+<text x="85" y="24" class="label " text-anchor="middle" style="font-size:15px">경우 1</text>
+<text x="14" y="50" class="label muted" text-anchor="start" style="font-size:13px">B에 두면</text>
+<rect x="10" y="62" width="34" height="24" rx="4" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.4"/>
+<text x="27" y="79" class="label " text-anchor="middle" style="font-size:13px">공장</text>
+<rect x="71" y="62" width="34" height="24" rx="4" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.4"/>
+<text x="88" y="79" class="label " text-anchor="middle" style="font-size:13px">B</text>
+<rect x="125" y="62" width="34" height="24" rx="4" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.4"/>
+<text x="142" y="79" class="label " text-anchor="middle" style="font-size:13px">A</text>
+<line x1="45" y1="74" x2="64" y2="74" class="line curve" style="stroke-width:2.2"/><polygon points="70.0,74.0 62.0,78.2 62.0,69.8" style="fill:var(--ink)"/>
+<text x="57" y="100" class="label " text-anchor="middle" style="font-size:12.5px">운임 6</text>
+<line x1="106" y1="74" x2="118" y2="74" class="line warm" style="stroke-width:2.2"/><polygon points="124.0,74.0 116.0,78.2 116.0,69.8" style="fill:var(--warm)"/>
+<text x="116" y="100" class="label warm" text-anchor="middle" style="font-size:12.5px">옮김 3</text>
+<text x="14" y="128" class="label accent" text-anchor="start" style="font-size:13px">A에 두면</text>
+<rect x="10" y="140" width="34" height="24" rx="4" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.4"/>
+<text x="27" y="157" class="label " text-anchor="middle" style="font-size:13px">공장</text>
+<rect x="71" y="140" width="34" height="24" rx="4" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.4"/>
+<text x="88" y="157" class="label " text-anchor="middle" style="font-size:13px">A</text>
+<line x1="45" y1="152" x2="64" y2="152" class="line curve" style="stroke-width:2.2"/><polygon points="70.0,152.0 62.0,156.2 62.0,147.8" style="fill:var(--ink)"/>
+<text x="57" y="178" class="label " text-anchor="middle" style="font-size:12.5px">운임 7</text>
+<text x="111" y="157" class="label muted" text-anchor="start" style="font-size:13px">쓴다</text>
+<line x1="14" y1="196" x2="156" y2="196" class="line muted" style="stroke-width:.8"/>
+<text x="85" y="215" class="label " text-anchor="middle" style="font-size:13px">운임 +1, 옮김 −3</text>
+<text x="85" y="237" class="label accent" text-anchor="middle" style="font-size:17px">−2</text>
+<rect x="174" y="4" width="162" height="244" rx="6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+<text x="255" y="24" class="label " text-anchor="middle" style="font-size:15px">경우 2</text>
+<text x="184" y="50" class="label muted" text-anchor="start" style="font-size:13px">B에 두면</text>
+<rect x="180" y="62" width="34" height="24" rx="4" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.4"/>
+<text x="197" y="79" class="label " text-anchor="middle" style="font-size:13px">공장</text>
+<rect x="241" y="62" width="34" height="24" rx="4" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.4"/>
+<text x="258" y="79" class="label " text-anchor="middle" style="font-size:13px">B</text>
+<line x1="215" y1="74" x2="234" y2="74" class="line curve" style="stroke-width:2.2"/><polygon points="240.0,74.0 232.0,78.2 232.0,69.8" style="fill:var(--ink)"/>
+<text x="227" y="100" class="label " text-anchor="middle" style="font-size:12.5px">운임 6</text>
+<text x="281" y="79" class="label muted" text-anchor="start" style="font-size:13px">남는다</text>
+<text x="184" y="128" class="label accent" text-anchor="start" style="font-size:13px">A에 두면</text>
+<rect x="180" y="140" width="34" height="24" rx="4" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.4"/>
+<text x="197" y="157" class="label " text-anchor="middle" style="font-size:13px">공장</text>
+<rect x="241" y="140" width="34" height="24" rx="4" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.4"/>
+<text x="258" y="157" class="label " text-anchor="middle" style="font-size:13px">A</text>
+<line x1="215" y1="152" x2="234" y2="152" class="line curve" style="stroke-width:2.2"/><polygon points="240.0,152.0 232.0,156.2 232.0,147.8" style="fill:var(--ink)"/>
+<text x="227" y="178" class="label " text-anchor="middle" style="font-size:12.5px">운임 7</text>
+<text x="281" y="157" class="label muted" text-anchor="start" style="font-size:13px">남는다</text>
+<line x1="184" y1="196" x2="326" y2="196" class="line muted" style="stroke-width:.8"/>
+<text x="255" y="215" class="label " text-anchor="middle" style="font-size:13px">운임 +1, 옮김 0</text>
+<text x="255" y="237" class="label warm" text-anchor="middle" style="font-size:17px">+1</text>
+<text x="170" y="270" class="label accent" text-anchor="middle" style="font-size:15px">두 경우의 평균: −0.5</text>
+</svg>
+<figcaption><b>B에 둘 1톤을 처음부터 A에 두면 경우 1에서 옮기는 비용이 없어진다.</b> 경우 2에서는 어느 창고에 두어도 남는 물건이다.</figcaption>
+</figure>
+
+<p>$(20,50)$이면 경우 1에서 B에 남는 30톤을 모두 A로 옮긴다. 그 가운데 1톤을 처음부터 A에 두면 운임이 1 늘고 옮기는 비용 3이 없어진다. 경우 2에서는 운임만 1 늘어난다. 그래서 평균 비용이 0.5 줄어든다. 10톤을 이렇게 바꾸면 5가 줄어 $(30,40)$의 470이 된다.</p>
+
+<p><b>한 창고의 양만 바꾸어서는 싸지지 않아도, 가장 싼 배치가 아닐 수 있다.</b> 창고마다 따로 적어 둔 값으로는 두 창고의 양을 함께 바꿀 때의 비용을 알 수 없기 때문이다.</p>
+
+<p>그러면 가끔 일부러 <a href="1009-multi-armed-bandits.html">다른 배치도 시험해</a> 보아야 할까? 옮길 수 없을 때는 그러지 않고 0에서 시작해도 가장 싼 배치에서 멈추었다. Powell은 자원이 한 종류인 배분 문제에서 separable piecewise linear 근사를 쓰면, 지금 가장 좋아 보이는 배치만 따라가도 잘 된다고 적었다. Powell이 든 까닭은 value를 근사한 함수의 concave한 모양이 틀린 value를 맞는 쪽으로 밀어 준다는 것이다. 비용으로 적으면 convex한 모양이다. 그러나 $(20,50)$에서 보았듯이 가장 싼 배치에 이른다는 보장은 없다.</p>
+
+<h2 id="duals">백 곳의 값을 한 번에 구한다</h2>
+
+<p>창고가 백 곳이면 값을 구하는 일도 많다. 경우 하나에서 창고마다 1톤씩 더하고 빼려면, 내일의 linear program을 많게는 200번 더 풀어야 한다. 지금 배치에서 한 번만 풀고 백 곳의 값을 모두 얻을 수는 없을까?</p>
+
+<p>Linear program을 풀면 창고마다의 dual variable이 함께 나온다. 내일의 문제에는 A에서 모자란 양을 채우라는 조건이 있다. 이 조건의 한도는 수요에서 둔 양을 뺀 수이고, 경우 1에서는 ${50-x_A}$다. 물건을 늘리면 한도는 그만큼 줄어든다. 그래서 비용 그래프가 꺾이는 곳이 아니면, 이 한도의 <a href="154-sensitivity-analysis.html#def-shadow-price">shadow price</a>인 dual variable은 물건을 조금 늘릴 때 <b>1톤에 얼마씩 비용이 줄어드는지</b>를 나타낸다. 이 예에서는 배치가 정수 톤이고 비용도 정수 톤에서만 꺾인다. 그래서 꺾이는 곳이 아니면 1톤을 더 둘 때 줄어드는 비용도 이 수와 같다.</p>
+
+<p>$(30,30)$에서 A와 B의 dual variable은 경우 1에 20과 17, 경우 2에 0과 3이다. <a href="#table-one-ton">1톤씩 더해 구한 표</a>의 수와 같다.</p>
+
+<p><b>꺾이는 곳에서는 dual variable이 하나로 정해지지 않을 수 있다.</b> $(30,40)$의 경우 1에서 A에 1톤을 더 두면 비용이 3 줄고, 1톤을 덜 두면 20 늘어난다. 이때 A의 dual variable은 3부터 20까지 어느 수든 될 수 있다. 경우 2에서는 0이므로, 평균은 1.5부터 10까지 어느 수든 될 수 있다.</p>
+
+<p>10은 운임 7보다 커서, 1톤을 더 둘 때의 값으로 쓰면 A의 양을 늘리게 된다. 1.5는 7보다 작아서, 1톤을 덜 둘 때의 값으로 쓰면 A의 양을 줄이게 된다. 가장 싼 배치는 $(30,40)$인데도 그렇다. 그래서 이 장의 계산에서는 1톤을 실제로 더하고 빼서 구했다.</p>
+
+<h2 id="weeks">여러 주로 이어질 때</h2>
+
+<p>지금까지는 내일이면 끝나는 문제였다. 남은 물건을 다음 주에 쓸 수 있으면 어떻게 할까? 창고마다 <b>결정한 뒤의 1톤의 값</b>을 주마다 따로 적어 둔다. 이번 주의 linear program에는 이번 주의 비용을 적고, 다음 주부터 드는 비용은 <b>이번 주에</b> 결정한 뒤의 1톤의 값으로 넣는다. 그리고 이번 주를 시작할 때 1톤이 더 있거나 덜 있으면 이 문제의 비용이 얼마나 달라지는지 구한다. 지난주에 결정한 뒤 창고에 있던 물건이 이번 주를 시작할 때의 물건이다. 그래서 이렇게 구한 수로 <b>지난주에</b> 결정한 뒤의 1톤의 값을 고친다.</p>
+
+<p>창고 하나로 해 보자. 이번 주의 수요는 2톤이고, 모자라면 1톤에 20을 주고 산다. 이번 주에는 공장에서 새로 보내지 않고, 남은 물건은 다음 주로 넘긴다. 이번 주에 결정한 뒤 남은 물건의 값은 첫째 1톤이 12, 둘째 1톤이 5로 적혀 있다.</p>
+
+<div class="table-wrap" id="table-weeks">
+<table>
+<caption>이번 주를 시작할 때 창고에 있는 1톤의 값</caption>
+<thead><tr><th scope="col">몇째 1톤</th><th scope="col">첫째</th><th scope="col">둘째</th><th scope="col">셋째</th><th scope="col">넷째</th></tr></thead>
+<tbody>
+<tr><th scope="row">쓰는 때</th><td>이번 주</td><td>이번 주</td><td>다음 주</td><td>다음 주</td></tr>
+<tr><th scope="row">값</th><td>20</td><td>20</td><td>12</td><td>5</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>지난주에 결정한 뒤 창고에 3톤이 있으면, 1톤을 덜 둘 때의 값은 12이고 더 둘 때의 값은 5다. 이 두 수로 지난주에 결정한 뒤의 셋째와 넷째 1톤의 값을 고친다. 이번 주의 비용만 보았다면 둘 다 0이었을 것이다.</p>
+
+<p><a href="1034-post-decision-state.html#learn">Post-decision state</a> 장에서는 다음 시각의 contribution과 그 뒤의 value를 더한 가장 큰 합이 $V_t^x$를 추정하는 target이었다. 여기서는 1톤이 더 있을 때 이번 주부터 드는 비용이 줄어드는 양이, 지난주에 결정한 뒤의 1톤의 값을 추정하는 target이다.</p>
+
+<p>이 예에서는 다음 주로 넘긴 물건의 값이 순서를 지키면, 넘기는 양의 비용을 linear program에 넣을 수 있다. 시작할 때 있는 물건의 양은 한도에만 들어간다. 그래서 <a href="#thm-decreasing">많이 둘수록 값이 커지지 않는다는 성질</a>에 따라, 이번 주에 구한 값도 순서를 지킨다.</p>
+
+<h2 id="answer">처음 질문에 답한다</h2>
+
+<div class="box key" id="key-answer">
+<p class="box-label">질문의 답</p>
+<p><b>나눌 수 있다. 배치마다 value를 적는 대신, 창고마다 1톤을 더 둘 때 앞으로 드는 비용이 얼마나 줄어드는지를 적는다.</b> 앞으로 드는 비용의 평균이 배치의 convex function이면, 다른 창고의 양이 그대로일 때 이 값은 많이 둘수록 커지지 않는다. 오늘의 비용이 일차식이고, 조건은 이 장처럼 창고마다의 한도와 합의 한도뿐이며, 한도는 모두 정수 톤이라고 하자. 그러면 이 순서를 지켜 적어 둔 값으로 linear program을 풀어 1톤 단위의 배치를 정할 수 있다.</p>
+<p>앞으로 드는 비용을 창고마다의 비용을 더한 꼴로 쓸 수 있고 적어 둔 값이 맞으면 이 계산은 정확하다. 창고끼리 옮길 수 있으면 근사일 수 있고, 그때는 구해서 고친 값으로 정한 배치가 <a href="#together">가장 싸지 않을 수도</a> 있다.</p>
+</div>
+
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="uses-box">
+<p class="box-label">고장 나기 전에 둘 곳을 정한다</p>
+<ul>
+<li><b>전력회사의 예비 부품.</b> 값이 비싸고 주문해서 받는 데 1년 넘게 걸리는 부품이 있다. 그래서 어디에 몇 개를 둘지 고장이 나기 전에 정한다. 고장이 나면 쓸 수 있는 것 가운데 가장 가까운 부품을 가져온다.</li>
+</ul>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<ul>
+<li>여러 창고의 양을 함께 바꿀 때의 비용까지 근사에 담으려면 어떻게 할까? <a href="747-benders-decomposition.html">Benders decomposition</a> 장에서 다룰 예정이다.</li>
+<li>지금까지 배운 방법 가운데 어느 것을 쓸지는 어떻게 정할까? <a href="1044-choosing-a-policy-class.html">Choosing the policy class</a> 장에서 다룰 예정이다.</li>
+<li>이 방법은 많이 둘수록 1톤의 값이 커지지 않는다는 성질을 썼다. Value에 이런 성질이 없으면 어떻게 할까? <b>Value를 거치지 않고, 겪은 일만 보고 policy를 바로 고칠 수 있을까?</b> <a href="1036-policy-gradient-methods.html">Policy gradient methods</a> 장에서 다룬다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+<p class="box-label">이 장에서 기억할 것</p>
+<ul>
+<li><a href="#def-ton-value">$n$째 1톤의 값</a>은 다른 창고의 양을 그대로 두고 한 창고의 양을 ${n-1}$톤에서 $n$톤으로 늘릴 때, 앞으로 드는 비용의 평균이 줄어드는 양이다. 오늘의 운임은 들어 있지 않다.</li>
+<li><a href="#thm-decreasing">성질의 조건</a>을 만족하면 이 값은 많이 둘수록 커지지 않는다. 오늘의 비용이 일차식이고, 조건은 창고마다의 한도와 합의 한도뿐이며, 한도는 모두 정수 톤이라고 하자. 그러면 이 순서를 지켜 적어 둔 값으로 <a href="#linear-program">linear program</a>을 풀어 1톤 단위의 배치를 정할 수 있다.</li>
+<li>고친 값 때문에 순서가 어긋나면 <a href="#def-leveling">leveling algorithm</a>으로 맞춘다. 고친 값은 그대로 두고, 앞의 더 작은 값은 그 값으로 올리고 뒤의 더 큰 값은 그 값으로 내린다.</li>
+<li>비용이 convex여도 창고마다의 비용을 더한 꼴로 쓸 수 없을 때가 있다. 그러면 창고마다 따로 적어 둔 값으로는 <a href="#table-together">여러 창고의 양을 함께 바꾸어야 나오는 더 싼 배치</a>를 놓칠 수 있다.</li>
+<li>꺾이는 곳의 <a href="#duals">dual variable</a>은 1톤을 더 둘 때의 값일 수도, 덜 둘 때의 값일 수도, 그 사이의 수일 수도 있다.</li>
+</ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-leveling">
+<p class="box-label">질문 1</p>
+<p>창고 하나에 4톤까지 둘 수 있다. 1톤의 값은 첫째부터 18, 15, 11, 6으로 적혀 있고 운임은 1톤에 10이다. 둘째 1톤의 값을 다시 재니 3이 나왔다. Step size $\frac12$로 고치고 순서를 맞춘 네 값을 구해 보자. 이 값으로 정하면 몇 톤을 보낼까?</p>
+<details><summary>답 보기</summary>
+<p>둘째 값은 ${\frac{15+3}2=9}$가 된다. 뒤의 11은 9보다 크므로 9로 내린다. 앞의 18과 맨 뒤의 6은 그대로다. 네 값은 18, 9, 9, 6이고, 운임 10보다 큰 것은 첫째뿐이므로 <b>1톤</b>을 보낸다.</p>
+<p>순서를 맞추지 않으면 18, 9, 11, 6에서 10보다 큰 값이 둘이라 2톤이 나온다. 9를 뒤의 11에 맞추어 올리면 18, 11, 11, 6이 되어 3톤이 나온다. 그대로 두어야 하는 것은 방금 고친 값이다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-probability">
+<p class="box-label">질문 2</p>
+<p>창고끼리 옮길 수 있는 문제에서 배치가 $(30,30)$이다. 경우 1의 확률이 $\frac14$, 경우 2의 확률이 $\frac34$으로 바뀌었다. <a href="#table-one-ton">1톤을 더 둘 때의 표</a>를 써서, 1톤을 더 보내면 평균 비용이 줄어드는 창고를 찾아보자.</p>
+<details><summary>답 보기</summary>
+<p>경우마다 줄어드는 비용은 그대로이고 평균만 달라진다.</p>
+<ul>
+<li>A: ${\frac14\cdot20+\frac34\cdot0=5}$. 운임 7보다 작으므로 평균 비용이 2 늘어난다.</li>
+<li>B: ${\frac14\cdot17+\frac34\cdot3=6.5}$. 운임 6보다 크므로 평균 비용이 0.5 줄어든다.</li>
+</ul>
+<p>답은 <b>B뿐</b>이다. 확률을 $\frac12$씩으로 두면 둘 다 10이 되어 A에도 보내게 된다. 경우 1만 보면 20과 17이라 A가 더 나아 보인다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-claims">
+<p class="box-label">질문 3 · 틀린 문장 고치기</p>
+<p>다음 세 문장은 모두 틀렸다. 바르게 고쳐 보자.</p>
+<ol>
+<li>어느 창고에서든 1톤을 더하거나 빼서 싸지지 않으면 가장 싼 배치다.</li>
+<li>앞으로 드는 비용의 평균이 convex이면 창고마다 따로 적어 둔 값으로 비용을 정확히 계산할 수 있다.</li>
+<li>Linear program을 풀어 나온 dual variable은 언제나 1톤을 더 둘 때의 값이다.</li>
+</ol>
+<details><summary>답 보기</summary>
+<ol>
+<li>두 창고의 양을 함께 바꾸면 싸질 수 있다. 옮길 수 있는 문제의 $(20,50)$이 그렇다.</li>
+<li>비용을 창고마다의 비용을 더한 꼴로 쓸 수 있고 적어 둔 값도 맞아야 정확하다. 옮길 수 있는 두 창고의 비용은 convex이지만 그렇게 쓸 수 없다.</li>
+<li>꺾이는 곳에서는 1톤을 덜 둘 때의 값이나 그 사이의 수일 수도 있다.</li>
+</ol>
+</details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var byId = function (id) { return document.getElementById(id); };
+
+  /* B에 40톤이 있을 때 A의 양과 내일 드는 비용의 평균. 점을 차례로 그대로 잇는다 */
+  var CURVE = [[0, 430], [10, 230], [20, 130], [30, 30], [40, 15], [50, 0]];
+  Plot.create(byId('curve-plot'), {
+    x: [0, 50], y: [0, 450], aspect: 0.7, maxWidth: 480, pad: { l: 44, r: 18, t: 32, b: 46 },
+    xTicks: [0, 10, 20, 30, 40, 50], yTicks: [0, 100, 200, 300, 400],
+    label: 'B에 40톤이 있을 때 A에 0, 10, 20, 30, 40, 50톤을 두면 내일 드는 비용의 평균은 430, 230, 130, 30, 15, 0이다. 구간마다 1톤의 값은 20, 10, 10, 1.5, 1.5다.'
+  }, function (fig) {
+    CURVE.slice(1).forEach(function (q, i) {
+      var p = CURVE[i];
+      fig.line(p, q, { cls: 'curve' });
+      fig.text([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], String((p[1] - q[1]) / 10), { dx: 8, dy: -8, cls: 'accent' });
+    });
+    CURVE.forEach(function (p) { fig.point(p, { cls: 'curve', r: 4 }); });
+    fig.text([0, 450], '내일 드는 비용의 평균', { dx: -34, dy: -14, cls: 'muted' });
+    fig.text([50, 0], 'A에 둔 양(톤)', { dy: 39, anchor: 'end', cls: 'muted' });
+  });
+
+  /* 배우는 그림. 두 경우의 수요, 운임, 사는 비용 20, 옮기는 비용 3으로 그 자리에서 계산한다 */
+  var DEMAND = [[50, 20], [10, 40]], FREIGHT = [7, 6];
+  function tomorrow(x, move) {
+    return DEMAND.reduce(function (sum, d) {
+      var need = [d[0] - x[0], d[1] - x[1]];
+      var lack = Math.max(need[0], 0) + Math.max(need[1], 0), left = Math.max(-need[0], 0) + Math.max(-need[1], 0);
+      var moved = move ? Math.min(lack, left) : 0;
+      return sum + (3 * moved + 20 * (lack - moved)) / 2;
+    }, 0);
+  }
+  function total(x, move) { return 7 * x[0] + 6 * x[1] - 10 + tomorrow(x, move); }
+  function cheapest(v) {
+    var best = null;
+    for (var a = 0; a <= 5; a++) for (var b = 0; b <= 5; b++) {
+      if (a + b < 5 || a + b > 9) continue;
+      var c = 7 * a + 6 * b;
+      for (var i = 0; i < a; i++) c -= v[0][i];
+      for (i = 0; i < b; i++) c -= v[1][i];
+      if (!best || c < best.c) best = { c: c, x: [10 * a, 10 * b] };
+    }
+    return best.x;
+  }
+  /* 적힌 값을 하나 고치고 순서를 맞춘다 */
+  function level(list, at, value) {
+    return list.map(function (z, i) { return i === at ? value : i < at ? Math.max(z, value) : Math.min(z, value); });
+  }
+  function run(move, init) {
+    var v = [0, 1].map(function () { return [init, init, init, init, init]; }), out = [], last = '';
+    for (;;) {
+      var x = cheapest(v), same = String(x) === last;
+      out.push({ set: true, x: x, v: v, cost: total(x, move), stop: same });
+      if (same) return out;
+      last = String(x);
+      var next = v.slice(), seen = [];
+      [0, 1].forEach(function (w) {
+        [1, -1].forEach(function (s) {
+          var y = x.slice(); y[w] += s;
+          if (y[w] > 50 || y[w] < 0) return;
+          var value = Math.abs(tomorrow(y, move) - tomorrow(x, move)), at = x[w] / 10 - (s < 0 ? 1 : 0);
+          next[w] = level(next[w], at, value);
+          seen.push({ w: w, at: at, s: s, value: value });
+        });
+      });
+      out.push({ set: false, x: x, v: next, old: v, seen: seen, cost: total(x, move) });
+      v = next;
+    }
+  }
+  var move = 1, init = 0, step = 0, frames = [];
+  function draw() {
+    var f = frames[step], svg = '', changed = false, Y0 = 154, SC = 5.4;
+    function text(x, y, s, cls, size, anchor) { return '<text x="' + x + '" y="' + y + '" class="label ' + (cls || '') + '" text-anchor="' + (anchor || 'middle') + '" style="font-size:' + (size || 13) + 'px">' + s + '</text>'; }
+    [0, 1].forEach(function (w) {
+      var left = 26 + 164 * w;
+      svg += text(left + 70, 16, '창고 ' + 'AB'[w], '', 15);
+      f.v[w].forEach(function (value, i) {
+        var x = left + 28 * i, h = value * SC, filled = i < f.x[w] / 10;
+        var measured = !f.set && f.seen.some(function (m) { return m.w === w && m.at === i; });
+        var moved = !f.set && !measured && f.old[w][i] !== value;
+        if (moved) changed = true;
+        var style = measured ? 'fill:var(--warm);fill-opacity:.75' : moved ? 'fill:var(--warm);fill-opacity:.2;stroke:var(--warm);stroke-width:1.6;stroke-dasharray:4 3' : f.set && filled ? 'fill:var(--accent);fill-opacity:.8' : 'fill:var(--muted);fill-opacity:.35';
+        if (h) svg += '<rect x="' + x + '" y="' + (Y0 - h).toFixed(1) + '" width="24" height="' + h.toFixed(1) + '" style="' + style + '"/>';
+        svg += text(x + 12, (Y0 - h - 5).toFixed(1), String(value), measured || moved ? 'warm' : '', 13);
+        svg += '<rect x="' + x + '" y="' + (Y0 + 8) + '" width="24" height="13" rx="2" style="stroke:var(' + (filled ? '--accent' : '--muted') + ');stroke-width:1;fill:' + (filled ? 'var(--accent)' : 'var(--paper)') + ';fill-opacity:' + (filled ? .8 : 1) + '"/>';
+      });
+      svg += '<line x1="' + (left - 3) + '" y1="' + Y0 + '" x2="' + (left + 139) + '" y2="' + Y0 + '" class="line curve" style="stroke-width:1.2"/>';
+      var fy = Y0 - FREIGHT[w] * SC;
+      svg += '<line x1="' + (left - 6) + '" y1="' + fy + '" x2="' + (left + 142) + '" y2="' + fy + '" class="line curve" style="stroke-width:1.8;stroke-dasharray:6 4"/>' + text(left - 9, fy + 5, FREIGHT[w], '', 13, 'end');
+      svg += text(left + 70, Y0 + 40, f.x[w] + '톤', 'accent', 14);
+    });
+    var name = '적힌 1톤의 값은 A가 ' + f.v[0].join(', ') + ', B가 ' + f.v[1].join(', ') + '이다. 배치는 A에 ' + f.x[0] + '톤, B에 ' + f.x[1] + '톤이다.';
+    byId('learn-plot').innerHTML = '<svg class="plot" viewBox="0 0 340 202" width="440" height="261" role="img" aria-label="' + name + '">' + svg + '</svg>';
+    byId('learn-phase').innerHTML = f.set ? '<b>배치를 정했다.</b> 막대는 정할 때 쓴 값이다.' : '<b>값을 구해서 고쳤다.</b> 막대는 고친 값이고, 다음 배치는 아직 정하지 않았다.';
+    byId('learn-at').textContent = '(' + f.x[0] + ', ' + f.x[1] + ')';
+    byId('learn-cost').textContent = String(f.cost);
+    byId('learn-note').textContent = f.stop ? '바로 앞과 같은 배치가 나왔다. 여기서 멈춘다.' : f.set ? '다음에는 이 배치에서 1톤씩 더하고 빼서 값을 구한다.' : '구한 값(진한 막대): ' + f.seen.map(function (m) { return 'AB'[m.w] + (m.s > 0 ? '에 더 ' : '에서 덜 ') + m.value; }).join(', ') + '.' + (changed ? ' 점선 테두리는 순서를 맞춘 값이다.' : '');
+    byId('learn-next').disabled = !!f.stop;
+    byId('learn-next').textContent = f.stop ? '멈췄다' : f.set ? '다음: 값을 구한다' : '다음: 배치를 정한다';
+    [['learn-move', move], ['learn-init', init]].forEach(function (g) {
+      byId(g[0]).querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.v === g[1])); });
+    });
+  }
+  function start() { frames = run(move, init); step = 0; draw(); }
+  byId('learn-move').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { move = +b.dataset.v; start(); } });
+  byId('learn-init').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { init = +b.dataset.v; start(); } });
+  byId('learn-next').addEventListener('click', function () { if (step < frames.length - 1) { step++; draw(); } });
+  byId('learn-reset').addEventListener('click', function () { step = 0; draw(); });
+  start();
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
