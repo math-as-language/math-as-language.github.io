@@ -3,20 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>maximization bias와 double Q-learning · 수학이라는 언어</title>
+<title>double Q-learning: action을 정하는 추정값과 target에 쓰는 추정값을 나누는 방법 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="reinforcement-learning">
 <meta name="book:order" content="5415">
-<meta name="book:summary" content="추정값들의 max로 target을 세우면 value가 왜 부풀려지고, 어떻게 막나?">
+<meta name="book:summary" content="추정값에는 우연한 오차가 있다. 추정값 가운데 가장 큰 것을 가장 좋은 action의 value로 삼으면, 평균해서 맞을까?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+/* 단추와 수가 바뀌어도 자리가 움직이지 않게 하고, 좁은 화면에서도 표가 한눈에 들어오게 한다 */
+#repeat-buttons { display: grid; grid-template-columns: repeat(3, 1fr); max-width: 420px; width: 100%; margin-inline: auto; }
+#repeat-buttons button { padding-inline: 2px; white-space: nowrap; }
+@media (max-width: 400px) { #repeat-buttons { gap: 6px; } #repeat-buttons button { font-size: 13.5px; } }
+@media (max-width: 340px) { #repeat-buttons button { font-size: 12.5px; } }
+#repeat-max { color: var(--warm); }
+#repeat-plot { margin-top: 10px; }
+#repeat-plot svg { display: block; margin-inline: auto; }
+#repeat-readout { display: grid; grid-template-columns: 1fr 1.2fr 1.5fr; gap: 4px 8px; max-width: 460px; margin-inline: auto; text-align: center; }
+#table-n th, #table-n td, #table-error th, #table-error td, #check-target th, #check-target td { padding-inline: 8px; }
+</style>
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="추정값들의 max로 target을 세우면 value가 왜 부풀려지고, 어떻게 막나?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="추정값에는 우연한 오차가 있다. 추정값 가운데 가장 큰 것을 가장 좋은 action의 value로 삼으면, 평균해서 맞을까?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/1027-double-q-learning.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="maximization bias와 double Q-learning">
-<meta property="og:description" content="추정값들의 max로 target을 세우면 value가 왜 부풀려지고, 어떻게 막나?">
+<meta property="og:title" content="double Q-learning: action을 정하는 추정값과 target에 쓰는 추정값을 나누는 방법">
+<meta property="og:description" content="추정값에는 우연한 오차가 있다. 추정값 가운데 가장 큰 것을 가장 좋은 action의 value로 삼으면, 평균해서 맞을까?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/1027-double-q-learning.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +45,634 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>maximization bias와 double Q-learning</h1>
-  <p class="lead">추정값들의 max로 target을 세우면 value가 왜 부풀려지고, 어떻게 막나?</p>
+  <h1>double Q-learning: action을 정하는 추정값과 target에 쓰는 추정값을 나누는 방법</h1>
+  <p class="lead">추정값에는 우연한 오차가 있다. 추정값 가운데 가장 큰 것을 가장 좋은 action의 value로 삼으면, 평균해서 맞을까?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">가장 큰 추정값을 믿어도 될까</h2>
+
+<p><a href="1025-q-learning.html#def-q-learning">Q-learning</a>의 target에는 다음 state의 추정값 가운데 가장 큰 것이 들어간다. 그 수를 다음 state에서 가장 좋은 action의 value로 삼는 것이다. 그런데 추정값에는 우연한 오차가 있다. 이 문제만 보려고 state 하나를 떼어 놓자.</p>
+
+<p>이 state에는 action이 열 개 있다. 어느 action이든 결과로 받는 수는 평균이 0이고 분산이 1인 <a href="048-sampling.html#def-normal">정규분포</a>를 따르며, 결과는 모두 서로 독립이다. 이 평균이 action의 참값이다. 참값은 모두 0이지만 우리는 모른다고 하자. 그래서 action마다 열 번씩 해 보고, <a href="1009-multi-armed-bandits.html#greedy">결과의 표본평균</a>을 추정값으로 쓴다.</p>
+
+<figure id="fig-opening">
+<svg class="plot" viewBox="0 0 340 240" width="422" height="298" role="img" aria-labelledby="fig-opening-title">
+<title id="fig-opening-title">Action 열 개의 표본평균은 차례로 −0.17, 0.27, 0.19, 0.01, 0.52, 0.37, −0.18, 0.00, 0.74, −0.32이다. 참값은 모두 0이고, 가장 큰 것은 action 9의 0.74다.</title>
+<line x1="40" y1="190" x2="334" y2="190" class="line muted" style="stroke-width:0.4"/>
+<line x1="40" y1="94" x2="334" y2="94" class="line muted" style="stroke-width:0.4"/>
+<line x1="40" y1="46" x2="334" y2="46" class="line muted" style="stroke-width:0.4"/>
+<line x1="40" y1="142" x2="334" y2="142" class="line curve" style="stroke-width:1.4;stroke-dasharray:5 4"/>
+<text x="34" y="194" class="label muted" text-anchor="end" style="font-size:12.5px">−0.4</text>
+<text x="34" y="146" class="label muted" text-anchor="end" style="font-size:12.5px">0</text>
+<text x="34" y="98" class="label muted" text-anchor="end" style="font-size:12.5px">0.4</text>
+<text x="34" y="50" class="label muted" text-anchor="end" style="font-size:12.5px">0.8</text>
+<line x1="54" y1="142" x2="54" y2="162.923" class="line muted" style="stroke-width:1"/>
+<line x1="84" y1="142" x2="84" y2="109.906" class="line muted" style="stroke-width:1"/>
+<line x1="114" y1="142" x2="114" y2="118.697" class="line muted" style="stroke-width:1"/>
+<line x1="144" y1="142" x2="144" y2="141.376" class="line muted" style="stroke-width:1"/>
+<line x1="174" y1="142" x2="174" y2="79.0372" class="line muted" style="stroke-width:1"/>
+<line x1="204" y1="142" x2="204" y2="97.9044" class="line muted" style="stroke-width:1"/>
+<line x1="234" y1="142" x2="234" y2="163.569" class="line muted" style="stroke-width:1"/>
+<line x1="264" y1="142" x2="264" y2="142.381" class="line muted" style="stroke-width:1"/>
+<line x1="294" y1="142" x2="294" y2="53.0738" class="line muted" style="stroke-width:1"/>
+<line x1="324" y1="142" x2="324" y2="180.453" class="line muted" style="stroke-width:1"/>
+<circle cx="54.0" cy="162.9" r="4.4" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="84.0" cy="109.9" r="4.4" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="114.0" cy="118.7" r="4.4" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="144.0" cy="141.4" r="4.4" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="174.0" cy="79.0" r="4.4" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="204.0" cy="97.9" r="4.4" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="234.0" cy="163.6" r="4.4" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="264.0" cy="142.4" r="4.4" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="294.0" cy="53.1" r="4.4" style="fill:var(--warm);stroke:var(--warm);stroke-width:1.6"/>
+<circle cx="324.0" cy="180.5" r="4.4" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="294.0" cy="53.1" r="8.5" style="fill:none;stroke:var(--warm);stroke-width:1.8"/>
+<text x="280" y="62.0738" class="label warm" text-anchor="end" style="font-size:13.5px">가장 큰 표본평균 0.74</text>
+<text x="144" y="163" class="label " text-anchor="middle" style="font-size:12.5px">점선: 참값 0</text>
+<text x="54" y="216" class="label muted" text-anchor="middle" style="font-size:12.5px">1</text>
+<text x="84" y="216" class="label muted" text-anchor="middle" style="font-size:12.5px">2</text>
+<text x="114" y="216" class="label muted" text-anchor="middle" style="font-size:12.5px">3</text>
+<text x="144" y="216" class="label muted" text-anchor="middle" style="font-size:12.5px">4</text>
+<text x="174" y="216" class="label muted" text-anchor="middle" style="font-size:12.5px">5</text>
+<text x="204" y="216" class="label muted" text-anchor="middle" style="font-size:12.5px">6</text>
+<text x="234" y="216" class="label muted" text-anchor="middle" style="font-size:12.5px">7</text>
+<text x="264" y="216" class="label muted" text-anchor="middle" style="font-size:12.5px">8</text>
+<text x="294" y="216" class="label muted" text-anchor="middle" style="font-size:12.5px">9</text>
+<text x="324" y="216" class="label muted" text-anchor="middle" style="font-size:12.5px">10</text>
+<text x="334" y="235" class="label muted" text-anchor="end" style="font-size:12.5px">action</text>
+</svg>
+<figcaption><b>참값은 모두 0인데 가장 큰 표본평균은 0.74다.</b> 점 하나가 action 하나를 열 번 해 본 결과의 평균이다.</figcaption>
+</figure>
+
+<p>Action 9의 0.74를 가장 좋은 action의 value로 삼으면 0.74만큼 틀린다. 이번에만 우연히 크게 나왔을까? 여러 번 되풀이해 평균하면 0이 될까?</p>
+
+<p class="question">추정값에는 우연한 오차가 있다. 추정값 가운데 가장 큰 것을 가장 좋은 action의 value로 삼으면, 평균해서 맞을까?</p>
+
+<h2 id="why">결과를 보고 가장 큰 것을 쓰면</h2>
+
+<p>표본평균 하나하나는 평균해서 맞다. Action 1의 표본평균은 0보다 클 때도 작을 때도 있지만 기댓값은 참값 0이다. 이렇게 기댓값에서 참값을 뺀 수가 0이면 <a href="317-point-estimation.html#def-unbiased">치우침이 없다</a>고 한다. 그러면 열 개 가운데 가장 큰 것에도 치우침이 없을까?</p>
+
+<p>가장 좋은 action 하나를 <b>결과를 보기 전에</b> 정해 두자. 여기서는 참값이 모두 같으므로 어느 것이든 된다. Action 1로 하자. 열 번씩 해 보는 일을 여덟 번 되풀이하고, 그때마다 가장 큰 표본평균에서 action 1의 표본평균을 뺐다.</p>
+
+<figure id="fig-gap">
+<svg class="plot" viewBox="0 0 340 232" width="422" height="288" role="img" aria-labelledby="fig-gap-title">
+<title id="fig-gap-title">여덟 번의 기록에서 가장 큰 표본평균에서 action 1의 표본평균을 뺀 차이는 0.92, 0.37, 0.57, 0.66, 0.71, 0.16, 0.41, 0.05다. 모두 0보다 크다.</title>
+<line x1="120" y1="22" x2="120" y2="226" class="line curve" style="stroke-width:1.2;stroke-dasharray:5 4"/>
+<text x="120" y="16" class="label " text-anchor="middle" style="font-size:12.5px">참값 0</text>
+<text x="334" y="16" class="label warm" text-anchor="end" style="font-size:12.5px">차이</text>
+<line x1="90.3594" y1="38" x2="245.979" y2="38" class="line warm" style="stroke-width:3"/>
+<circle cx="90.4" cy="38.0" r="4.4" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="246.0" cy="38.0" r="4.6" style="fill:var(--warm);stroke:var(--warm);stroke-width:1.6"/>
+<text x="334" y="42" class="label warm" text-anchor="end" style="font-size:13px">0.92</text>
+<line x1="150.338" y1="63" x2="213.113" y2="63" class="line warm" style="stroke-width:3"/>
+<circle cx="150.3" cy="63.0" r="4.4" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="213.1" cy="63.0" r="4.6" style="fill:var(--warm);stroke:var(--warm);stroke-width:1.6"/>
+<text x="334" y="67" class="label warm" text-anchor="end" style="font-size:13px">0.37</text>
+<line x1="104.616" y1="88" x2="201.094" y2="88" class="line warm" style="stroke-width:3"/>
+<circle cx="104.6" cy="88.0" r="4.4" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="201.1" cy="88.0" r="4.6" style="fill:var(--warm);stroke:var(--warm);stroke-width:1.6"/>
+<text x="334" y="92" class="label warm" text-anchor="end" style="font-size:13px">0.57</text>
+<line x1="50.7668" y1="113" x2="163.573" y2="113" class="line warm" style="stroke-width:3"/>
+<circle cx="50.8" cy="113.0" r="4.4" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="163.6" cy="113.0" r="4.6" style="fill:var(--warm);stroke:var(--warm);stroke-width:1.6"/>
+<text x="334" y="117" class="label warm" text-anchor="end" style="font-size:13px">0.66</text>
+<line x1="147.32" y1="138" x2="268.529" y2="138" class="line warm" style="stroke-width:3"/>
+<circle cx="147.3" cy="138.0" r="4.4" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="268.5" cy="138.0" r="4.6" style="fill:var(--warm);stroke:var(--warm);stroke-width:1.6"/>
+<text x="334" y="142" class="label warm" text-anchor="end" style="font-size:13px">0.71</text>
+<line x1="165.436" y1="163" x2="192.975" y2="163" class="line warm" style="stroke-width:3"/>
+<circle cx="165.4" cy="163.0" r="4.4" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="193.0" cy="163.0" r="4.6" style="fill:var(--warm);stroke:var(--warm);stroke-width:1.6"/>
+<text x="334" y="167" class="label warm" text-anchor="end" style="font-size:13px">0.16</text>
+<line x1="151.481" y1="188" x2="221.16" y2="188" class="line warm" style="stroke-width:3"/>
+<circle cx="151.5" cy="188.0" r="4.4" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="221.2" cy="188.0" r="4.6" style="fill:var(--warm);stroke:var(--warm);stroke-width:1.6"/>
+<text x="334" y="192" class="label warm" text-anchor="end" style="font-size:13px">0.41</text>
+<line x1="166.222" y1="213" x2="175.275" y2="213" class="line warm" style="stroke-width:3"/>
+<circle cx="166.2" cy="213.0" r="4.4" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="175.3" cy="213.0" r="4.6" style="fill:var(--warm);stroke:var(--warm);stroke-width:1.6"/>
+<text x="334" y="217" class="label warm" text-anchor="end" style="font-size:13px">0.05</text>
+<text x="8" y="42" class="label " text-anchor="start" style="font-size:12.5px">처음</text>
+</svg>
+<figcaption><b>가장 큰 표본평균은 action 1의 표본평균보다 작을 수 없다.</b> 한 줄이 기록 하나이고, 맨 위가 처음 그림의 기록이다. 빈 점은 action 1, 칠한 점은 열 개 가운데 가장 큰 것이다. 오른쪽의 수는 칠한 점에서 빈 점을 뺀 차이를 반올림한 것이다.</figcaption>
+</figure>
+
+<p>Action 1이 가장 크면 이 차이는 0이고, 다른 action이 우연히 더 크게 나오면 양수다. 이 예에서는 양수가 나올 수 있으므로 차이의 기댓값도 0보다 크다. 가장 큰 표본평균은 action 1의 표본평균에 이 차이를 더한 수이고, action 1의 표본평균은 기댓값이 0이다. 그래서 <b>가장 큰 표본평균의 기댓값은 이 차이의 기댓값과 같고, 참값 0보다 크다.</b></p>
+
+<p>차이가 음수일 수 없다는 것은 정규분포가 아니어도 맞다. 그래서 다음 정리가 성립한다.</p>
+
+<div class="box theorem" id="thm-max">
+<p class="box-label">정리 · 가장 큰 추정값의 기댓값</p>
+<p>Action이 유한 개다. Action $a$의 추정값을 $X_a$로 쓰고, 모든 $X_a$에 유한한 기댓값이 있다고 하자. 그러면 다음이 성립한다.</p>
+$$E\bigl(\max_a X_a\bigr)\ge\max_a E(X_a)$$
+<p>추정값마다 치우침이 없으면 $E(X_a)$는 $a$의 참값이고, 우변은 가장 큰 참값, 즉 가장 좋은 action의 value다.</p>
+</div>
+
+<div class="box proof" id="proof-max">
+<p class="box-label">증명 · 가장 큰 것은 어느 하나보다 작지 않다</p>
+<p>어느 action $a$에서나 가장 큰 추정값은 $X_a$ 이상이다. 기댓값을 구하면, 가장 큰 추정값의 기댓값은 $E(X_a)$ 이상이다. 모든 $a$에서 그러므로 $E(X_a)$가 가장 큰 $a$에서도 그렇다. 가장 큰 추정값의 절댓값은 모든 $|X_a|$의 합을 넘지 않으므로, 가장 큰 추정값의 기댓값도 유한하다.</p>
+<p><b>이 증명이 뜻하는 것.</b> 추정값 하나하나가 평균해서 맞아도, 결과를 보고 그 가운데 가장 큰 것을 쓰면 평균해서 맞는다는 보장이 없다. 이때 기댓값이 가장 큰 참값과 다르다면 언제나 큰 쪽이다.</p>
+</div>
+
+<p>증명에서 쓰지 않았으므로, 추정값들이 서로 독립일 필요는 없다. 부등식의 양변이 같을 때도 있다. 예를 들어 우연한 오차가 없어 추정값이 언제나 참값과 같으면 양변이 같다.</p>
+
+<div class="box definition" id="def-bias">
+<p class="box-label">정의 · maximization bias</p>
+<p><a href="#thm-max">앞의 정리</a>에서 좌변에서 우변을 뺀 수를 <b>maximization bias</b>라고 한다.</p>
+$$E\bigl(\max_a X_a\bigr)-\max_a E(X_a)$$
+<p>추정값마다 치우침이 없으면, 가장 큰 추정값의 기댓값이 가장 큰 참값을 넘는 만큼이다. 0일 수도 있다.</p>
+</div>
+
+<p>처음 예에서는 참값이 모두 0이므로, 가장 큰 표본평균의 기댓값이 곧 maximization bias다. 얼마일까? 결과가 서로 독립이고 평균이 0인 정규분포를 따르므로, $n$번씩 해 본 표본평균 열 개는 한 번씩 해 본 결과 열 개에 $\frac1{\sqrt n}$을 곱한 것과 분포가 같다. 그래서 가장 큰 표본평균의 기댓값도 한 번씩 해 볼 때의 $\frac1{\sqrt n}$배다. 한 번씩 해 볼 때의 기댓값은 <a href="275-order-statistics.html#thm-order-cdf">가장 큰 값의 분포</a>에서 적분으로 구하면 약 1.54다.</p>
+
+<div class="table-wrap" id="table-n">
+<table>
+<caption>처음 예에서 가장 큰 표본평균의 기댓값 (참값 0)</caption>
+<thead><tr><th scope="col">해 본<br>횟수 $n$</th><th scope="col">1</th><th scope="col">10</th><th scope="col">100</th><th scope="col">1,000</th></tr></thead>
+<tbody><tr><th scope="row">기댓값</th><td>1.54</td><td>0.49</td><td>0.15</td><td>0.05</td></tr></tbody>
+</table>
+</div>
+
+<p>많이 해 볼수록 치우침이 줄지만, 이 예에서는 몇 번을 해 보아도 0보다 크다.</p>
+
+<h2 id="split">정하는 결과와 읽는 결과를 나눈다</h2>
+
+<p>0.74를 얻을 때 같은 열 번의 결과로 두 가지 일을 했다. 표본평균을 비교해 action 하나를 <b>정했고</b>, 그 action의 값을 <b>읽었다</b>. Action 9로 정한 것은 우연히 표본평균이 가장 컸기 때문인데, 읽은 값에도 그 우연이 그대로 들어 있다.</p>
+
+<p>그러면 action을 정할 때 쓰지 않은 결과에서 값을 읽으면 어떨까? 열 번의 결과를 앞의 다섯 번과 뒤의 다섯 번으로 나누자. 앞의 다섯 번으로 action을 정하고, 뒤의 다섯 번에서 그 action의 표본평균을 읽는다.</p>
+
+<figure id="fig-split">
+<svg class="plot" viewBox="0 0 340 306" width="422" height="380" role="img" aria-labelledby="fig-split-title">
+<title id="fig-split-title">앞의 다섯 번에서는 action 6의 표본평균이 0.55로 가장 크다. 뒤의 다섯 번에서 action 6의 표본평균은 0.19다.</title>
+<text x="40" y="17" class="label " text-anchor="start" style="font-size:13.5px">앞의 다섯 번</text>
+<line x1="40" y1="78" x2="334" y2="78" class="line curve" style="stroke-width:1.2;stroke-dasharray:5 4"/>
+<text x="34" y="82" class="label muted" text-anchor="end" style="font-size:12.5px">0</text>
+<line x1="54" y1="78" x2="54" y2="53.5884" class="line muted" style="stroke-width:1"/>
+<line x1="84" y1="78" x2="84" y2="92.8181" class="line muted" style="stroke-width:1"/>
+<line x1="114" y1="78" x2="114" y2="58.0914" class="line muted" style="stroke-width:1"/>
+<line x1="144" y1="78" x2="144" y2="77.0614" class="line muted" style="stroke-width:1"/>
+<line x1="174" y1="78" x2="174" y2="62.0041" class="line muted" style="stroke-width:1"/>
+<line x1="204" y1="78" x2="204" y2="49.4637" class="line muted" style="stroke-width:1"/>
+<line x1="234" y1="78" x2="234" y2="84.023" class="line muted" style="stroke-width:1"/>
+<line x1="264" y1="78" x2="264" y2="87.19" class="line muted" style="stroke-width:1"/>
+<line x1="294" y1="78" x2="294" y2="54.9279" class="line muted" style="stroke-width:1"/>
+<line x1="324" y1="78" x2="324" y2="73.4399" class="line muted" style="stroke-width:1"/>
+<circle cx="54.0" cy="53.6" r="4.2" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="84.0" cy="92.8" r="4.2" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="114.0" cy="58.1" r="4.2" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="144.0" cy="77.1" r="4.2" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="174.0" cy="62.0" r="4.2" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="204.0" cy="49.5" r="4.2" style="fill:var(--accent);stroke:var(--accent);stroke-width:1.6"/>
+<circle cx="234.0" cy="84.0" r="4.2" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="264.0" cy="87.2" r="4.2" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="294.0" cy="54.9" r="4.2" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="324.0" cy="73.4" r="4.2" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<text x="40" y="157" class="label " text-anchor="start" style="font-size:13.5px">뒤의 다섯 번</text>
+<line x1="40" y1="218" x2="334" y2="218" class="line curve" style="stroke-width:1.2;stroke-dasharray:5 4"/>
+<text x="34" y="222" class="label muted" text-anchor="end" style="font-size:12.5px">0</text>
+<line x1="54" y1="218" x2="54" y2="260.545" class="line muted" style="stroke-width:1"/>
+<line x1="84" y1="218" x2="84" y2="175.367" class="line muted" style="stroke-width:1"/>
+<line x1="114" y1="218" x2="114" y2="217.713" class="line muted" style="stroke-width:1"/>
+<line x1="144" y1="218" x2="144" y2="218.398" class="line muted" style="stroke-width:1"/>
+<line x1="174" y1="218" x2="174" y2="179.428" class="line muted" style="stroke-width:1"/>
+<line x1="204" y1="218" x2="204" y2="208.32" class="line muted" style="stroke-width:1"/>
+<line x1="234" y1="218" x2="234" y2="230.671" class="line muted" style="stroke-width:1"/>
+<line x1="264" y1="218" x2="264" y2="209.14" class="line muted" style="stroke-width:1"/>
+<line x1="294" y1="218" x2="294" y2="164.003" class="line muted" style="stroke-width:1"/>
+<line x1="324" y1="218" x2="324" y2="255.886" class="line muted" style="stroke-width:1"/>
+<circle cx="54.0" cy="260.5" r="4.2" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="84.0" cy="175.4" r="4.2" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="114.0" cy="217.7" r="4.2" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="144.0" cy="218.4" r="4.2" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="174.0" cy="179.4" r="4.2" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="204.0" cy="208.3" r="4.2" style="fill:var(--accent);stroke:var(--accent);stroke-width:1.6"/>
+<circle cx="234.0" cy="230.7" r="4.2" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="264.0" cy="209.1" r="4.2" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="294.0" cy="164.0" r="4.2" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="324.0" cy="255.9" r="4.2" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.6"/>
+<circle cx="204.0" cy="49.5" r="8.5" style="fill:none;stroke:var(--accent);stroke-width:1.8"/>
+<circle cx="204.0" cy="208.3" r="8.5" style="fill:none;stroke:var(--accent);stroke-width:1.8"/>
+<text x="204" y="36.4637" class="label accent" text-anchor="middle" style="font-size:13px">0.55로 가장 크다</text>
+<line x1="204" y1="90" x2="204" y2="192.32" class="line accent" style="stroke-width:1.8"/><polygon points="204.0,197.3 200.0,190.3 208.0,190.3" style="fill:var(--accent)"/>
+<text x="195" y="138" class="label accent" text-anchor="end" style="font-size:13px">같은 action 6을 읽는다</text>
+<text x="217" y="212.32" class="label accent" text-anchor="start" style="font-size:13.5px">0.19</text>
+<text x="54" y="282" class="label muted" text-anchor="middle" style="font-size:12.5px">1</text>
+<text x="84" y="282" class="label muted" text-anchor="middle" style="font-size:12.5px">2</text>
+<text x="114" y="282" class="label muted" text-anchor="middle" style="font-size:12.5px">3</text>
+<text x="144" y="282" class="label muted" text-anchor="middle" style="font-size:12.5px">4</text>
+<text x="174" y="282" class="label muted" text-anchor="middle" style="font-size:12.5px">5</text>
+<text x="204" y="282" class="label muted" text-anchor="middle" style="font-size:12.5px">6</text>
+<text x="234" y="282" class="label muted" text-anchor="middle" style="font-size:12.5px">7</text>
+<text x="264" y="282" class="label muted" text-anchor="middle" style="font-size:12.5px">8</text>
+<text x="294" y="282" class="label muted" text-anchor="middle" style="font-size:12.5px">9</text>
+<text x="324" y="282" class="label muted" text-anchor="middle" style="font-size:12.5px">10</text>
+<text x="334" y="301" class="label muted" text-anchor="end" style="font-size:12.5px">action</text>
+</svg>
+<figcaption><b>앞의 다섯 번으로 action 6을 정하고, 뒤의 다섯 번에서 action 6의 0.19를 읽는다.</b> 처음 그림의 기록을 둘로 나누었다. 뒤의 다섯 번에서는 action 9가 더 크지만, 이미 action 6으로 정했으므로 쓰지 않는다.</figcaption>
+</figure>
+
+<p>0.19도 0은 아니다. 기록 하나로는 치우침을 알 수 없으므로 여러 번 되풀이해 평균하자. 가장 큰 표본평균의 평균은 0.49에 가까워진다. <b>나누어 읽은 값의 평균은 어디에 가까워질까?</b> 짐작한 뒤 되풀이를 늘려 보자.</p>
+
+<figure class="interactive" id="fig-repeat">
+<div class="controls" style="margin-top:0"><div class="button-row" id="repeat-buttons"><button type="button" class="tap" data-k="1">처음 기록</button><button type="button" class="tap" data-k="+">한 번 더</button><button type="button" class="tap" data-k="10">모두 10번</button><button type="button" class="tap" data-k="100">모두 100번</button><button type="button" class="tap" data-k="1000">모두 1,000번</button><button type="button" class="tap" data-k="10000">모두 10,000번</button></div></div>
+<div id="repeat-plot"></div>
+<div class="readout" id="repeat-readout" aria-live="polite"><div>되풀이<br><b id="repeat-k"></b></div><div>가장 큰 것의<br>평균 <b id="repeat-max"></b></div><div>나누어 읽은 값의<br>평균 <b id="repeat-split"></b></div></div>
+<figcaption><b>두 세모가 어디로 가는지 보자.</b> 세모는 지금까지의 평균, 점선은 참값 0이다. 되풀이할 때마다 action 열 개를 열 번씩 새로 해 본다. 값은 0.1 간격으로 묶었고, 가장 진한 점이 마지막 값이다. 30번이 넘으면 막대로 비율을 나타낸다.</figcaption>
+</figure>
+
+<p>10,000번 되풀이하면 나누어 읽은 값의 평균은 0.00이다. 하나하나는 여전히 0보다 크거나 작다. 그러나 앞의 다섯 번에서 어떤 action이 우연히 크게 나왔더라도, 그 우연은 뒤의 다섯 번에 들어 있지 않으므로 읽은 값이 큰 쪽으로 치우치지 않는다. 참값이 서로 다를 때도 쓸 수 있게 정리로 적자.</p>
+
+<div class="box theorem" id="thm-split">
+<p class="box-label">정리 · 나누어 읽은 값의 기댓값</p>
+<p>Action이 유한 개이고, action $a$의 참값은 $q(a)$다. 결과를 두 묶음으로 나누어, 첫 묶음에서 구한 $a$의 추정값을 $X_a$, 둘째 묶음에서 구한 추정값을 $Y_a$로 쓴다. 다음을 가정한다.</p>
+<ul>
+<li>첫 묶음의 추정값 전체와 둘째 묶음의 추정값 전체는 서로 독립이다.</li>
+<li>둘째 묶음의 추정값에는 치우침이 없다. 즉 모든 $a$에서 ${E(Y_a)=q(a)}$다.</li>
+<li>$X_a$가 가장 큰 action을 $A$라 한다. 그런 action이 여럿이면, 두 묶음을 합친 전체와 독립인 난수로 그 가운데 하나를 정한다.</li>
+</ul>
+<p>둘째 묶음에서 읽은 $A$의 추정값을 $Y_A$로 쓴다. ${A=a}$이면 $Y_A$는 $Y_a$다. 그러면 다음이 성립한다.</p>
+<ul>
+<li><b>$Y_A$는 정한 action의 참값을 추정할 때 치우침이 없다.</b> 즉 ${P(A=a)\gt0}$인 $a$마다 다음과 같다.
+$$E(Y_A\mid A=a)=q(a)$$</li>
+<li><b>$Y_A$의 기댓값은 가장 큰 참값을 넘지 않는다.</b>
+$$\begin{aligned}E(Y_A)&amp;=\sum_a P(A=a)\,q(a)\\&amp;\le\max_a q(a)\end{aligned}$$</li>
+</ul>
+</div>
+
+<div class="box proof" id="proof-split">
+<p class="box-label">증명 · 정한 action마다 나누어 평균한다</p>
+<details>
+<summary>기댓값이 가장 큰 참값을 넘지 않는 까닭 보기</summary>
+<p>정한 action을 하나로 고정하면 읽는 추정값도 하나로 정해진다. 그때의 기댓값을 먼저 구하고, 그 action으로 정할 확률로 평균한다.</p>
+<ol>
+<li><b>$a$로 정했을 때 읽은 값의 기댓값은 $q(a)$다.</b>
+<ul>
+<li>$A$는 첫 묶음과 난수만으로 정해진다. 이 둘을 합친 것은 둘째 묶음과 독립이므로 $A$는 $Y_a$와 독립이다.</li>
+<li>그래서 ${A=a}$라는 것을 알아도, 읽은 값 $Y_a$의 기댓값은 $q(a)$ 그대로다.</li>
+</ul></li>
+<li><b>읽은 값의 기댓값은 각 action의 참값을 그 action으로 정할 확률로 평균한 수다.</b>
+<ul>
+<li>$|Y_A|$는 모든 $|Y_a|$의 합을 넘지 않으므로 기댓값이 유한하다.</li>
+<li><a href="277-conditional-expectation.html#thm-total">Law of total expectation</a>에 따라, 1단계의 기댓값 $q(a)$에 확률 $P(A=a)$를 곱해 더한다.</li>
+</ul></li>
+<li><b>이 평균은 가장 큰 참값을 넘지 않는다.</b>
+<ul>
+<li>평균하는 $q(a)$는 모두 가장 큰 참값 이하이고, 곱하는 확률은 모두 더하면 1이다.</li>
+</ul></li>
+</ol>
+<p><b>이 증명이 뜻하는 것.</b> 결과를 보고 action을 정했더라도, 그 결과와 독립이고 치우침이 없는 새 추정값을 읽으면 정한 action의 value를 평균해서 맞게 추정한다. 훈련 자료로 규칙을 정하고 <a href="889-generalization.html#test">시험 자료</a>로 그 규칙이 틀릴 확률을 어림하는 것도 같은 방법이다.</p>
+</details>
+</div>
+
+<h3 id="miss">나누어도 틀릴 수 있다</h3>
+
+<p>처음 예에서는 어느 action으로 정해도 참값이 0이므로 기댓값이 꼭 맞았다. 이번에는 action 1의 참값만 0.5이고 나머지 아홉은 0이라고 하자. 앞의 다섯 번을 보고 action 1로 정할 확률은, 적분으로 구하면 약 0.38이다. 그때 읽은 값의 기댓값은 0.5이고, 다른 action으로 정하면 0이다. 그래서 나누어 읽은 값의 기댓값은 약 ${0.38\cdot0.5=0.19}$로, 가장 큰 참값 0.5보다 작다. <b>이번에는 작은 쪽으로 치우친다.</b></p>
+
+<div class="table-wrap" id="table-error">
+<table>
+<caption>Action마다 열 번씩 해 볼 때의 기댓값과 오차</caption>
+<thead><tr><th scope="col" rowspan="2">참값</th><th scope="colgroup" colspan="2">가장 큰<br>표본평균</th><th scope="colgroup" colspan="2">나누어<br>읽은 값</th></tr><tr><th scope="col">기댓값</th><th scope="col">오차</th><th scope="col">기댓값</th><th scope="col">오차</th></tr></thead>
+<tbody>
+<tr><th scope="row">모두 0</th><td>0.49</td><td>0.52</td><td>0</td><td>0.45</td></tr>
+<tr><th scope="row">하나만 0.5</th><td>0.63</td><td>0.26</td><td>0.19</td><td>0.60</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>표의 오차는 추정값과 가장 큰 참값의 차이를 제곱해 기댓값을 구한 뒤, 제곱근을 구한 것이다. 하나만 0.5일 때는 나눈 쪽의 오차가 더 크다. 나누면 다섯 번만 보고 정하므로 action 1을 놓칠 확률이 커지고, 다섯 번으로 읽은 표본평균은 더 흩어진다. <b>나누어 읽은 값이 언제나 더 정확한 것은 아니다.</b></p>
+
+<h2 id="double">표를 둘 두고 고친다</h2>
+
+<p>이제 Q-learning으로 돌아가자. 표본평균에 해당하는 것은 표에 적힌 추정값 $Q(s,a)$다. Q-learning에서도 한 표로 두 가지 일을 한다. 다음 state에서 추정값이 가장 큰 action을 정하고, 같은 표에서 그 값을 읽는다. 그러니 <b>표를 둘 두고, 한 표로 정하고 다른 표에서 읽자.</b></p>
+
+<p>다만 Q-learning에서는 결과를 모아 두지 않고 한 걸음 겪을 때마다 추정값을 고친다. 그래서 결과를 반으로 나누는 대신, 걸음마다 동전을 던져 두 표 가운데 하나만 고친다. 그러면 한 걸음의 결과로 직접 고치는 표는 하나다.</p>
+
+<p>두 표의 추정값을 $Q_1(s,a)$, $Q_2(s,a)$로 쓰고 ‘큐 원 에스 에이’, ‘큐 투 에스 에이’라고 읽는다. 아래첨자는 시각이 아니라 몇 번째 표인지를 나타낸다. <a href="1025-q-learning.html#one-step">정비사를 부르는 기계</a>에서 한 걸음을 겪고 추정값을 고쳐 보자. 없음, 한 명, 두 명은 부르는 정비사의 수다. 정상인 날 부르지 않아 9를 받았고 이튿날 고장이 났다. ${\gamma=0.8}$이고 step size는 0.1이다.</p>
+
+<figure id="fig-tables">
+<div class="small-multiples two"><div><p class="cell-title">앞면: Q₁을 고친다</p>
+<svg class="plot" viewBox="0 0 340 216" width="422" height="268" role="img" aria-labelledby="fig-tables-head-title">
+<title id="fig-tables-head-title">앞면. Q₁에서 6이 가장 큰 한 명으로 정하고, Q₂에서 한 명의 2를 읽는다. Target은 10.6이고 Q₁의 20이 19.06이 된다.</title>
+<text x="76" y="40" class="label muted" text-anchor="middle" style="font-size:12.5px">정상,</text>
+<text x="76" y="56" class="label muted" text-anchor="middle" style="font-size:12.5px">없음</text>
+<text x="170" y="40" class="label muted" text-anchor="middle" style="font-size:12.5px">고장,</text>
+<text x="170" y="56" class="label muted" text-anchor="middle" style="font-size:12.5px">없음</text>
+<text x="220" y="40" class="label muted" text-anchor="middle" style="font-size:12.5px">고장,</text>
+<text x="220" y="56" class="label muted" text-anchor="middle" style="font-size:12.5px">한 명</text>
+<text x="270" y="40" class="label muted" text-anchor="middle" style="font-size:12.5px">고장,</text>
+<text x="270" y="56" class="label muted" text-anchor="middle" style="font-size:12.5px">두 명</text>
+<text x="6" y="89" class="label " text-anchor="start" style="font-size:15px">Q₁</text>
+<rect x="34" y="70" width="84" height="28" rx="5" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:1.8"/>
+<text x="76" y="89" class="label warm" text-anchor="middle" style="font-size:13px">20 → 19.06</text>
+<rect x="148" y="70" width="44" height="28" rx="5" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="170" y="89" class="label " text-anchor="middle" style="font-size:14px">−2</text>
+<rect x="198" y="70" width="44" height="28" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:1.9"/>
+<text x="220" y="89" class="label accent" text-anchor="middle" style="font-size:14px">6</text>
+<rect x="248" y="70" width="44" height="28" rx="5" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="270" y="89" class="label " text-anchor="middle" style="font-size:14px">4</text>
+<text x="6" y="183" class="label " text-anchor="start" style="font-size:15px">Q₂</text>
+<rect x="34" y="164" width="84" height="28" rx="5" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="76" y="183" class="label " text-anchor="middle" style="font-size:13px">18</text>
+<rect x="148" y="164" width="44" height="28" rx="5" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="170" y="183" class="label " text-anchor="middle" style="font-size:14px">1</text>
+<rect x="198" y="164" width="44" height="28" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:1.9"/>
+<text x="220" y="183" class="label accent" text-anchor="middle" style="font-size:14px">2</text>
+<rect x="248" y="164" width="44" height="28" rx="5" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="270" y="183" class="label " text-anchor="middle" style="font-size:14px">5</text>
+<text x="220" y="20" class="label accent" text-anchor="middle" style="font-size:13px">① 정한다</text>
+<line x1="228" y1="98" x2="228" y2="158" class="line accent" style="stroke-width:1.8"/><polygon points="228.0,163.0 224.0,156.0 232.0,156.0" style="fill:var(--accent)"/>
+<text x="235" y="135" class="label accent" text-anchor="start" style="font-size:13px">② 읽는다</text>
+<line x1="210" y1="164" x2="144.709" y2="140.682" class="line accent" style="stroke-width:1.8"/><polygon points="140.0,139.0 147.9,137.6 145.2,145.1" style="fill:var(--accent)"/>
+<text x="30" y="136" class="label " text-anchor="start" style="font-size:13px">9 + 0.8·2 = 10.6</text>
+<line x1="50" y1="121" x2="50" y2="104" class="line warm" style="stroke-width:1.8"/><polygon points="50.0,99.0 54.0,106.0 46.0,106.0" style="fill:var(--warm)"/>
+<text x="58" y="115" class="label warm" text-anchor="start" style="font-size:12.5px">③ 고친다</text>
+</svg>
+</div><div><p class="cell-title">뒷면: Q₂를 고친다</p>
+<svg class="plot" viewBox="0 0 340 216" width="422" height="268" role="img" aria-labelledby="fig-tables-tail-title">
+<title id="fig-tables-tail-title">뒷면. Q₂에서 5가 가장 큰 두 명으로 정하고, Q₁에서 두 명의 4를 읽는다. Target은 12.2이고 Q₂의 18이 17.42가 된다.</title>
+<text x="76" y="40" class="label muted" text-anchor="middle" style="font-size:12.5px">정상,</text>
+<text x="76" y="56" class="label muted" text-anchor="middle" style="font-size:12.5px">없음</text>
+<text x="170" y="40" class="label muted" text-anchor="middle" style="font-size:12.5px">고장,</text>
+<text x="170" y="56" class="label muted" text-anchor="middle" style="font-size:12.5px">없음</text>
+<text x="220" y="40" class="label muted" text-anchor="middle" style="font-size:12.5px">고장,</text>
+<text x="220" y="56" class="label muted" text-anchor="middle" style="font-size:12.5px">한 명</text>
+<text x="270" y="40" class="label muted" text-anchor="middle" style="font-size:12.5px">고장,</text>
+<text x="270" y="56" class="label muted" text-anchor="middle" style="font-size:12.5px">두 명</text>
+<text x="6" y="89" class="label " text-anchor="start" style="font-size:15px">Q₁</text>
+<rect x="34" y="70" width="84" height="28" rx="5" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="76" y="89" class="label " text-anchor="middle" style="font-size:13px">20</text>
+<rect x="148" y="70" width="44" height="28" rx="5" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="170" y="89" class="label " text-anchor="middle" style="font-size:14px">−2</text>
+<rect x="198" y="70" width="44" height="28" rx="5" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="220" y="89" class="label " text-anchor="middle" style="font-size:14px">6</text>
+<rect x="248" y="70" width="44" height="28" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:1.9"/>
+<text x="270" y="89" class="label accent" text-anchor="middle" style="font-size:14px">4</text>
+<text x="6" y="183" class="label " text-anchor="start" style="font-size:15px">Q₂</text>
+<rect x="34" y="164" width="84" height="28" rx="5" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:1.8"/>
+<text x="76" y="183" class="label warm" text-anchor="middle" style="font-size:13px">18 → 17.42</text>
+<rect x="148" y="164" width="44" height="28" rx="5" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="170" y="183" class="label " text-anchor="middle" style="font-size:14px">1</text>
+<rect x="198" y="164" width="44" height="28" rx="5" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="220" y="183" class="label " text-anchor="middle" style="font-size:14px">2</text>
+<rect x="248" y="164" width="44" height="28" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:1.9"/>
+<text x="270" y="183" class="label accent" text-anchor="middle" style="font-size:14px">5</text>
+<text x="270" y="210" class="label accent" text-anchor="middle" style="font-size:13px">① 정한다</text>
+<line x1="278" y1="164" x2="278" y2="104" class="line accent" style="stroke-width:1.8"/><polygon points="278.0,99.0 282.0,106.0 274.0,106.0" style="fill:var(--accent)"/>
+<text x="285" y="135" class="label accent" text-anchor="start" style="font-size:13px">② 읽는다</text>
+<line x1="260" y1="98" x2="144.878" y2="123.902" class="line accent" style="stroke-width:1.8"/><polygon points="140.0,125.0 146.0,119.6 147.7,127.4" style="fill:var(--accent)"/>
+<text x="30" y="136" class="label " text-anchor="start" style="font-size:13px">9 + 0.8·4 = 12.2</text>
+<line x1="50" y1="142" x2="50" y2="158" class="line warm" style="stroke-width:1.8"/><polygon points="50.0,163.0 46.0,156.0 54.0,156.0" style="fill:var(--warm)"/>
+<text x="58" y="156" class="label warm" text-anchor="start" style="font-size:12.5px">③ 고친다</text>
+</svg>
+</div></div>
+<figcaption><b>고칠 표에서 action을 정하고, 그 action의 값은 다른 표에서 읽는다.</b> 왼쪽 칸은 방금 겪은 state와 action의 추정값이고, 오른쪽 세 칸은 다음 state인 고장의 추정값이다.</figcaption>
+</figure>
+
+<p>앞면일 때를 따라가 보자. $Q_1$에서 고장의 추정값은 ‘한 명’이 6으로 가장 크므로 ‘한 명’으로 정한다. 그러나 6은 쓰지 않고, $Q_2$에서 ‘한 명’의 추정값 2를 읽는다. Target은 ${9+0.8\cdot2=10.6}$이고, $Q_1$의 20은 ${20+0.1\cdot(10.6-20)=19.06}$이 된다. $Q_1$만 쓰는 Q-learning이라면 6을 읽어 target이 13.8이다.</p>
+
+<div class="box definition" id="def-double">
+<p class="box-label">정의 · double Q-learning</p>
+<p>State와 action의 쌍마다 $Q_1(s,a)$와 $Q_2(s,a)$에 아무 수나 하나씩 적어 둔다. 둘 다 $q_*(s,a)$의 추정값이고, 종료의 추정값은 언제나 0이다. 걸음 ${t=0,1,2,\ldots}$마다 다음 일을 하는 방법을 <b>double Q-learning</b>이라고 한다. $\alpha$는 step size다.</p>
+<ol>
+<li>지금 state $S_t$에서 할 action $A_t$를 정한다. 두 표에서 배운 것을 모두 쓰려고 두 추정값의 합 ${Q_1(S_t,a)+Q_2(S_t,a)}$를 보고 <a href="1009-multi-armed-bandits.html#def-epsilon-greedy">$\varepsilon$-greedy policy</a>처럼 시험을 섞어 정한다.</li>
+<li>$A_t$를 하고, reward $R_{t+1}$과 다음 state $S_{t+1}$을 얻는다.</li>
+<li>공정한 동전을 던진다. 앞면이면 $Q_1$을 고친다.
+<ul>
+<li>$Q_1(S_{t+1},a)$가 가장 큰 action을 정한다. 여럿이면 그 가운데 하나를 같은 확률로 정한다.</li>
+<li>$Q_2$에서 $S_{t+1}$과 그 action의 추정값을 읽는다. 이 수를 $\gamma$배 해 $R_{t+1}$에 더한 것이 target이다.</li>
+<li>$Q_1(S_t,A_t)$에, target에서 $Q_1(S_t,A_t)$를 뺀 수의 $\alpha$배를 더한다.</li>
+</ul></li>
+<li>뒷면이면 3에서 $Q_1$과 $Q_2$를 서로 바꾸어 $Q_2$를 고친다.</li>
+</ol>
+<p>$S_{t+1}$이 종료이면 어느 면이든 target은 $R_{t+1}$뿐이고, episode가 끝난다.</p>
+</div>
+
+<p>앞면일 때의 3을 식 하나로 쓰면 다음과 같다. <a href="1009-multi-armed-bandits.html#def-greedy">$\operatorname{argmax}$</a>는 3에서 정한 action 하나다.</p>
+
+$$\begin{aligned}&amp;Q_1(S_t,A_t)\leftarrow Q_1(S_t,A_t)\\&amp;\quad+\alpha\,\bigl(R_{t+1}\\&amp;\qquad\quad+\gamma Q_2(S_{t+1},\\&amp;\qquad\qquad\ \operatorname*{argmax}_{a}Q_1(S_{t+1},a))\\&amp;\qquad\quad-Q_1(S_t,A_t)\bigr)\end{aligned}$$
+
+<p id="not-independent">다만 <a href="#thm-split">나누어 읽은 값의 정리</a>를 여기에 그대로 쓸 수는 없다. 한 표에서 읽은 수가 다른 표의 target에 들어가고, 실제로 할 action도 두 표를 함께 보고 정한다. 그래서 두 표가 서로 독립이라고 할 수 없다. 배우는 도중의 추정값에 치우침이 없다고 할 수도 없다. 그러면 표를 나눈 효과가 있을까?</p>
+
+<h2 id="example">나쁜 쪽으로 얼마나 자주 갈까</h2>
+
+<p>Sutton과 Barto의 강화학습 교과서에 나오는 예로 두 방법을 비교하자. 첫째 state에서 오른쪽으로 가면 0을 받고 끝난다. 왼쪽으로 가면 0을 받고 둘째 state로 간다. 둘째 state에서는 어느 action을 하든 평균이 −0.1이고 분산이 1인 정규분포를 따르는 reward를 받고 끝난다. 여기서는 둘째 state의 action을 열 개로 정했다. 할인하지 않는다.</p>
+
+<figure id="fig-mdp">
+<svg class="plot" viewBox="0 0 340 164" width="422" height="204" role="img" aria-labelledby="fig-mdp-title">
+<title id="fig-mdp-title">첫째 state에서 시작한다. 오른쪽으로 가면 0을 받고 끝난다. 왼쪽으로 가면 0을 받고 둘째 state로 간다. 둘째 state에서는 action 열 개 가운데 어느 것을 하든 평균이 −0.1인 reward를 받고 끝난다.</title>
+<rect x="4" y="63" width="42" height="34" rx="5" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1.6"/><text x="25" y="85" class="label muted" text-anchor="middle" style="font-size:13px">종료</text>
+<rect x="128" y="63" width="56" height="34" rx="5" class="line curve" style="fill:var(--paper);fill-opacity:1;stroke-width:1.6"/><text x="156" y="85" class="label " text-anchor="middle" style="font-size:13px">둘째</text>
+<rect x="216" y="63" width="56" height="34" rx="5" class="line curve" style="fill:var(--paper);fill-opacity:1;stroke-width:1.6"/><text x="244" y="85" class="label " text-anchor="middle" style="font-size:13px">첫째</text>
+<rect x="294" y="63" width="42" height="34" rx="5" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1.6"/><text x="315" y="85" class="label muted" text-anchor="middle" style="font-size:13px">종료</text>
+<path d="M128 80 C 100 -1, 74 -1, 47 80" class="line muted" style="stroke-width:1;fill:none"/>
+<path d="M128 80 C 100 17, 74 17, 47 80" class="line muted" style="stroke-width:1;fill:none"/>
+<path d="M128 80 C 100 35, 74 35, 47 80" class="line muted" style="stroke-width:1;fill:none"/>
+<path d="M128 80 C 100 53, 74 53, 47 80" class="line muted" style="stroke-width:1;fill:none"/>
+<path d="M128 80 C 100 71, 74 71, 47 80" class="line muted" style="stroke-width:1;fill:none"/>
+<path d="M128 80 C 100 89, 74 89, 47 80" class="line muted" style="stroke-width:1;fill:none"/>
+<path d="M128 80 C 100 107, 74 107, 47 80" class="line muted" style="stroke-width:1;fill:none"/>
+<path d="M128 80 C 100 125, 74 125, 47 80" class="line muted" style="stroke-width:1;fill:none"/>
+<path d="M128 80 C 100 143, 74 143, 47 80" class="line muted" style="stroke-width:1;fill:none"/>
+<path d="M128 80 C 100 161, 74 161, 47 80" class="line muted" style="stroke-width:1;fill:none"/>
+<line x1="216" y1="80" x2="190" y2="80" class="line curve" style="stroke-width:1.8"/><polygon points="185.0,80.0 192.0,76.0 192.0,84.0" style="fill:var(--ink)"/>
+<line x1="272" y1="80" x2="288" y2="80" class="line curve" style="stroke-width:1.8"/><polygon points="293.0,80.0 286.0,84.0 286.0,76.0" style="fill:var(--ink)"/>
+<text x="200" y="56" class="label " text-anchor="middle" style="font-size:13px">왼쪽</text>
+<text x="200" y="114" class="label accent" text-anchor="middle" style="font-size:14px">0</text>
+<text x="283" y="56" class="label " text-anchor="middle" style="font-size:13px">오른쪽</text>
+<text x="283" y="114" class="label accent" text-anchor="middle" style="font-size:14px">0</text>
+<text x="244" y="136" class="label muted" text-anchor="middle" style="font-size:12.5px">여기서 시작</text>
+<text x="88" y="12" class="label " text-anchor="middle" style="font-size:13px">action 열 개</text>
+<text x="88" y="156" class="label accent" text-anchor="middle" style="font-size:13px">reward는 평균 −0.1</text>
+</svg>
+<figcaption><b>왼쪽으로 가면 평균 0.1을 잃으므로 오른쪽이 낫다.</b> 화살표 아래의 0은 받는 reward다.</figcaption>
+</figure>
+
+<p>추정값은 모두 0에서 시작하고 step size는 0.1이다. ${\varepsilon=0.1}$로 시험하고, 추정값이 가장 큰 action이 여럿이면 그 가운데 하나를 같은 확률로 정한다. 어느 쪽이 좋은지 알아도 시험하느라 5%는 왼쪽으로 간다.</p>
+
+<figure id="fig-compare">
+<div class="plot-host" id="compare-plot"></div>
+<figcaption><b>이 설정에서는 Q-learning이 double Q-learning보다 왼쪽으로 훨씬 자주 간다.</b> 두 곡선은 episode마다 왼쪽으로 간 비율이고, 점선은 5%다. 두 방법으로 episode를 300번 겪는 모의실험을 200,000번씩 되풀이했다.</figcaption>
+</figure>
+
+<p>Q-learning에서는 20번째 episode에 약 94%가 왼쪽으로 가고, 300번째에도 약 12%가 간다. Double Q-learning에서는 처음의 50%에서 줄어 300번째에 약 7%다.</p>
+
+<p>Q-learning은 왜 왼쪽으로 갈까? 처음에는 둘째 state에서 몇 번만 해 본 action도 있어, 우연히 0을 넘는 추정값이 있기 쉽다. Q-learning에서는 둘째 state의 추정값 가운데 가장 큰 것을 빌려 왼쪽의 추정값을 고친다. 그래서 50번째 episode 직전에 왼쪽의 추정값은 평균 약 0.10이다. 참값은 −0.1인데, 0에서 시작해 오히려 커졌다. 오른쪽의 추정값은 언제나 0이므로 왼쪽이 더 좋아 보인다. 같은 때 double Q-learning에서 왼쪽의 두 추정값은 평균 약 0.00이다.</p>
+
+<h2 id="converge">치우침이 있어도 수렴할 수 있다</h2>
+
+<p>그러면 Q-learning의 추정값은 끝까지 틀릴까? 꼭 그렇지는 않다. 배우는 도중에 maximization bias가 생겨도, <a href="1025-q-learning.html#thm-q-convergence">수렴 정리</a>의 조건을 만족하면 Q-learning의 추정값은 확률 1로 $q_*$에 수렴한다. <a href="#table-n">앞의 표</a>에서도 많이 해 볼수록 치우침이 0에 가까워졌다.</p>
+
+<p id="double-convergence">Double Q-learning에도 비슷한 정리가 있다. 위의 <a href="1025-q-learning.html#thm-q-convergence">수렴 정리</a>에서 추정값을 고치는 방법만 double Q-learning으로 바꾸고, 모든 쌍을 끝없이 고친다는 조건과 step size의 조건은 두 표에서 각각 만족한다고 하자. van Hasselt의 논문에 있는 나머지 조건 하나까지 만족하면, 확률 1로 두 표가 모두 $q_*$에 수렴한다. 이 정리는 증명하지 않고 받아들인다.</p>
+
+<aside class="margin-note">나머지 조건은 문제가 ergodic하다는 것이다(van Hasselt, 2010). 이 장에서는 그 뜻을 다루지 않는다.</aside>
+
+<p>앞의 예에서는 할인하지 않고 step size도 고정했으므로 두 정리를 쓸 수 없다.</p>
+
+<h2 id="answer">답</h2>
+
+<div class="box key" id="key-answer">
+<p class="box-label">질문의 답</p>
+<p><b>맞지 않을 수 있다. 추정값마다 치우침이 없어도, 그 가운데 가장 큰 것의 기댓값은 가장 좋은 action의 value보다 크거나 같다.</b> 참값이 모두 0인 action 열 개를 열 번씩 해 본 예에서는 0이 아니라 약 0.49였다. 같은 결과로 action을 정하고 그 값까지 읽었기 때문이다.</p>
+<p>결과를 서로 독립인 두 묶음으로 나누어, 한 묶음으로 action을 정하고 다른 묶음에서 그 값을 읽을 수 있다. 읽는 묶음의 추정값에 치우침이 없으면, 읽은 값의 기댓값은 가장 좋은 action의 value를 넘지 않는다. 대신 더 작을 수 있고, 언제나 더 정확한 것도 아니다.</p>
+<p>Double Q-learning에서는 한 표로 action을 정하고 다른 표에서 값을 읽는다. 두 표가 서로 독립이라고 할 수 없으므로, 앞의 보장을 그대로 쓸 수 없다.</p>
+</div>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="uses-box">
+<p class="box-label">표 대신 neural network로 추정할 때</p>
+<ul>
+<li><b>Double DQN.</b> Deep Q-network에서도 다음 state의 가장 큰 추정값을 target에 쓴다. 이때 action을 정하는 추정값과 값을 읽는 추정값을 나눈 방법이 double DQN이다. <a href="1032-deep-q-network.html">Deep Q-network</a> 장에서 다룰 예정이다.</li>
+<li><b>TD3.</b> 두 추정값을 따로 배우고, 그 가운데 작은 것을 target에 쓴다. 큰 쪽으로의 치우침을 줄이려는 것이다. <a href="1334-deterministic-policy-gradient.html">Deterministic policy gradient</a> 장에서 다룰 예정이다.</li>
+</ul>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<ul>
+<li>두 방법 모두 겪은 한 걸음으로 추정값을 한 번 고치고 그 걸음을 다시 쓰지 않았다. 실제로 한 걸음 겪는 데 시간이나 돈이 많이 든다면 아깝다. <b>겪은 일을 되풀이해 쓰면, 더 적게 겪고도 좋은 policy를 찾을 수 있을까?</b> <a href="1028-model-based-reinforcement-learning.html">Dyna</a> 장에서 다룰 예정이다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+<p class="box-label">이 장에서 기억할 것</p>
+<ul>
+<li>추정값마다 치우침이 없어도, 그 가운데 가장 큰 것의 기댓값은 <a href="#thm-max">가장 큰 참값보다 크거나 같다</a>. 넘는 만큼이 <a href="#def-bias">maximization bias</a>이고, 0일 수도 있다.</li>
+<li>두 묶음이 서로 독립이고 읽는 묶음의 추정값에 치우침이 없으면, 나누어 읽은 값은 <a href="#thm-split">정한 action의 참값을 추정할 때 치우침이 없다</a>. 가장 큰 참값을 추정할 때는 작은 쪽으로 치우칠 수 있고, 나누지 않을 때보다 <a href="#table-error">오차가 더 클 수도 있다</a>.</li>
+<li><a href="#def-double">Double Q-learning</a>에서는 걸음마다 동전을 던져 한 표만 고친다. 고칠 표에서 다음 state의 추정값이 가장 큰 action을 정하고, 다른 표에서 그 action의 추정값을 읽어 target에 쓴다.</li>
+<li>두 표가 <a href="#not-independent">서로 독립이라고 할 수 없어</a>, 나누어 읽은 값의 정리를 쓸 수 없다.</li>
+<li>배우는 도중에는 maximization bias가 생길 수 있다. 그래도 <a href="#converge">수렴 정리의 조건</a>을 만족하면 Q-learning의 추정값은 확률 1로 $q_*$에 수렴한다.</li>
+</ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-target">
+<p class="box-label">질문 1</p>
+<p>정비사를 부르는 기계에서 두 표의 추정값이 다음과 같다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col"></th><th scope="col">정상,<br>없음</th><th scope="col">고장,<br>없음</th><th scope="col">고장,<br>한 명</th><th scope="col">고장,<br>두 명</th></tr></thead>
+<tbody><tr><th scope="row">$Q_1$</th><td>20</td><td>2</td><td>9</td><td>8</td></tr><tr><th scope="row">$Q_2$</th><td>16</td><td>10</td><td>5</td><td>7</td></tr></tbody>
+</table></div>
+<p>정상인 날 부르지 않아 9를 받았고 이튿날 고장이 났다. 동전은 앞면이 나왔다. ${\gamma=0.8}$이고 step size는 0.1이다. 어느 표의 어느 추정값을 얼마로 고치는가?</p>
+<details><summary>답 보기</summary>
+<p>앞면이므로 $Q_1$의 ‘정상, 없음’을 고친다. $Q_1$에서 고장의 추정값이 가장 큰 action은 ‘한 명’이다. $Q_2$에서 ‘한 명’의 추정값은 5이므로, target과 새 추정값은 다음과 같다.</p>
+$$\begin{aligned}9+0.8\cdot5&amp;=13\\20+0.1\cdot(13-20)&amp;=19.3\end{aligned}$$
+<p>$Q_2$는 고치지 않는다. $Q_1$의 9를 그대로 읽으면 Q-learning이고, $Q_2$에서 가장 큰 10을 읽으면 $Q_1$로 정한 action의 값이 아니다. 두 표의 합은 실제로 할 action을 정할 때만 본다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-split">
+<p class="box-label">질문 2</p>
+<p>두 action의 참값은 2와 1이다. 첫 묶음으로 정하면 확률 0.7로 참값이 2인 action이 된다. 첫 묶음과 독립인 둘째 묶음에서 그 action의 값을 읽는다. 둘째 묶음의 추정값에는 치우침이 없다. 읽은 값의 기댓값은 얼마인가? 가장 큰 참값에서는 얼마나 치우쳤는가?</p>
+<details><summary>답 보기</summary>
+<p>각 action의 참값을 그 action으로 정할 확률로 평균하면 ${0.7\cdot2+0.3\cdot1=1.7}$이다. 가장 큰 참값 2에서 ${1.7-2=-0.3}$만큼, 즉 작은 쪽으로 0.3만큼 치우쳤다. 정한 action의 참값을 추정할 때는 치우침이 없지만, 확률 0.3으로 가장 좋은 action을 놓치기 때문이다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-claim">
+<p class="box-label">질문 3 · 틀린 문장 고치기</p>
+<p>다음 세 문장은 모두 틀렸다. 고쳐라.</p>
+<ol>
+<li>추정값마다 치우침이 없으면, 그 가운데 가장 큰 것도 가장 큰 참값을 추정할 때 치우침이 없다.</li>
+<li>결과를 둘로 나누어 정하고 읽으면, 나누지 않을 때보다 언제나 가장 큰 참값에 더 가까운 값을 얻는다.</li>
+<li>Maximization bias가 있으므로 Q-learning의 추정값은 $q_*$에 수렴할 수 없다.</li>
+</ol>
+<details><summary>답 보기</summary>
+<ol>
+<li>추정값마다 치우침이 없어도, 가장 큰 추정값의 기댓값은 가장 큰 참값보다 크거나 같다. 처음 예에서는 약 0.49만큼 컸다.</li>
+<li>더 멀 수도 있다. 참값 하나만 0.5인 예에서는 나누었을 때 오차가 0.26에서 0.60으로 커졌다.</li>
+<li>수렴할 수 있다. 수렴 정리의 조건을 만족하면 확률 1로 $q_*$에 수렴한다. Maximization bias는 배우는 도중에 생길 수 있다.</li>
+</ol>
+</details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var byId = function (id) { return document.getElementById(id); };
+  var num = function (v) { var s = (Math.abs(v) + 1e-9).toFixed(2); return (v < 0 && s !== '0.00' ? '−' : '') + s; };
+
+  /* 되풀이할 때마다 action 열 개를 열 번씩 새로 해 본다. 난수의 차례가 정해져 있어 되풀이 수가 같으면 수도 같다 */
+  var seed = 1027, MAX = [], READ = [], k = 1;
+  function uniform() {
+    seed = (seed + 0x6D2B79F5) | 0;
+    var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  function normal() { var u = uniform(), v = uniform(); return Math.sqrt(-2 * Math.log(1 - u)) * Math.cos(2 * Math.PI * v); }
+  function record() {
+    var most = -Infinity, first = -Infinity, read = 0;
+    for (var a = 0; a < 10; a++) {
+      var x = 0, y = 0, i;
+      for (i = 0; i < 5; i++) x += normal();
+      for (i = 0; i < 5; i++) y += normal();
+      most = Math.max(most, (x + y) / 10);
+      if (x > first) { first = x; read = y / 5; }
+    }
+    MAX.push(most); READ.push(read);
+  }
+  var X = function (v) { return 170 + v * 80; };
+  function panel(all, y0, name, color, out) {
+    var d = all.slice(0, k), bins = {}, mean = d.reduce(function (s, v) { return s + v; }, 0) / k;
+    d.forEach(function (v, i) {
+      var b = Math.max(-21, Math.min(20, Math.floor(v * 10)));
+      bins[b] = (bins[b] || 0) + 1;
+      if (k <= 30) out.push('<circle cx="' + X((b + 0.5) / 10).toFixed(1) + '" cy="' + (y0 - 5 - (bins[b] - 1) * 8).toFixed(1) + '" r="3.8" style="fill:var(--' + color + ');fill-opacity:' + (i === k - 1 ? 1 : 0.4) + '"/>');
+    });
+    if (k > 30) Object.keys(bins).forEach(function (b) {
+      var h = bins[b] / k * 240;
+      out.push('<rect x="' + (X(b / 10) + 0.5).toFixed(1) + '" y="' + (y0 - h).toFixed(1) + '" width="7" height="' + h.toFixed(1) + '" style="fill:var(--' + color + ');fill-opacity:.55"/>');
+    });
+    out.push('<line x1="4" y1="' + y0 + '" x2="336" y2="' + y0 + '" class="line muted" style="stroke-width:1"/>');
+    out.push('<polygon points="' + [X(mean), y0 + 2, X(mean) - 6, y0 + 13, X(mean) + 6, y0 + 13].map(function (v) { return v.toFixed(1); }).join(' ') + '" style="fill:var(--' + color + ')"/>');
+    out.push('<text x="10" y="' + (y0 - 74) + '" class="label ' + color + '" style="font-size:13px">' + name + '</text>');
+    return mean;
+  }
+  function draw() {
+    while (MAX.length < k) record();
+    var out = ['<line x1="170" y1="14" x2="170" y2="218" class="line curve" style="stroke-width:1.2;stroke-dasharray:5 4"/>'];
+    var m = panel(MAX, 96, '가장 큰 표본평균', 'warm', out), r = panel(READ, 204, '나누어 읽은 값', 'accent', out);
+    [-1.5, -1, -0.5, 0, 0.5, 1, 1.5].forEach(function (v) { out.push('<text x="' + X(v) + '" y="234" class="label muted" text-anchor="middle" style="font-size:12.5px">' + String(v).replace('-', '−') + '</text>'); });
+    byId('repeat-plot').innerHTML = '<svg class="plot" viewBox="0 0 340 240" width="480" height="339" role="img" aria-label="' + k + '번 되풀이했다. 가장 큰 표본평균의 평균은 ' + num(m) + ', 나누어 읽은 값의 평균은 ' + num(r) + '이다.">' + out.join('') + '</svg>';
+    byId('repeat-k').textContent = k.toLocaleString('en-US') + '번';
+    byId('repeat-max').textContent = num(m);
+    byId('repeat-split').textContent = num(r);
+    byId('repeat-buttons').querySelector('[data-k="+"]').disabled = k >= 10000;
+  }
+  byId('repeat-buttons').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    k = b.dataset.k === '+' ? Math.min(10000, k + 1) : Number(b.dataset.k);
+    draw();
+  });
+  draw();
+
+  /* Episode 1~300에서 왼쪽으로 간 비율(%). 방법마다 200,000번의 평균 */
+  var Q = [49.9,50,55.1,61.7,68.1,73.5,78.1,81.8,84.8,87.1,88.9,90.2,91.3,92.2,92.7,93.2,93.6,93.8,93.9,94,93.9,93.9,93.8,93.5,93.5,93.3,93,92.7,92.4,92,91.8,91.4,91.1,90.7,90.4,89.9,89.5,89,88.5,88,87.6,87,86.6,86.1,85.4,85,84.4,83.7,83.1,82.6,81.8,81.2,80.5,79.8,79.1,78.5,77.8,77.1,76.4,75.7,74.8,74.2,73.3,72.6,71.9,71,70.3,69.5,68.8,67.9,67.3,66.4,65.6,64.8,64.1,63.2,62.5,61.8,61.1,60.3,59.5,58.7,57.9,57.2,56.4,55.6,54.9,54.2,53.6,52.8,52,51.3,50.7,50,49.3,48.8,48,47.3,46.7,46,45.5,44.8,44.1,43.5,42.9,42.3,41.8,41,40.5,40,39.4,38.8,38.4,37.9,37.2,36.7,36.4,35.9,35.3,34.9,34.4,34,33.4,33,32.5,32,31.7,31.3,30.9,30.4,30,29.6,29.3,28.9,28.5,28.1,27.8,27.4,27.1,26.8,26.5,26.1,25.8,25.5,25.2,24.9,24.6,24.4,24.1,23.8,23.6,23.2,22.9,22.7,22.4,22.3,22,21.8,21.6,21.3,21.1,21,20.7,20.5,20.2,20.1,20,19.7,19.6,19.2,19.2,19,18.9,18.7,18.5,18.3,18.4,18.1,18,17.8,17.6,17.5,17.3,17.3,17.2,17,17,16.8,16.7,16.5,16.3,16.2,16.2,16.2,16,15.8,15.8,15.8,15.7,15.6,15.5,15.4,15.3,15.2,15.2,15.1,15,15,14.9,14.8,14.8,14.7,14.6,14.5,14.5,14.3,14.4,14.3,14.2,14.2,14.1,14.1,14,13.9,13.8,13.9,13.8,13.8,13.8,13.7,13.6,13.6,13.5,13.4,13.4,13.3,13.4,13.4,13.4,13.3,13.3,13.3,13.2,13.2,13.2,13.2,13,13.1,13,13,13,13,13,13,12.8,12.9,12.8,12.8,12.8,12.7,12.8,12.8,12.6,12.7,12.5,12.7,12.5,12.4,12.5,12.4,12.5,12.5,12.4,12.3,12.3,12.3,12.3,12.3,12.4,12.3,12.4,12.4,12.3,12.2,12.2,12.3,12.2,12.1,12.2,12.2,12.1,12.1,12.1,12,12.1,12,12,12,12,12], D = [49.9,50.1,49.9,50.2,49.9,49.6,48.9,48,46.7,45.1,43.4,41.6,39.8,37.9,36.1,34.5,32.9,31.4,30.1,28.7,27.7,26.5,25.5,24.5,23.7,23,22.4,21.7,21,20.6,19.9,19.4,18.9,18.6,18.2,17.8,17.4,17,16.7,16.3,16.1,15.8,15.5,15.3,15.1,14.8,14.5,14.3,14.1,13.9,13.8,13.6,13.4,13.1,13,12.8,12.7,12.6,12.5,12.3,12.1,12,11.9,11.7,11.7,11.5,11.3,11.4,11.2,11.1,11.1,10.9,10.9,10.7,10.7,10.7,10.5,10.4,10.3,10.3,10.2,10.1,10.1,10.1,10,9.9,9.9,9.9,9.8,9.8,9.6,9.7,9.6,9.6,9.7,9.6,9.4,9.4,9.3,9.3,9.2,9.2,9.3,9.2,9.2,9.1,9,9.1,9,9,8.9,8.9,8.9,9,8.9,8.8,8.8,8.8,8.7,8.7,8.7,8.7,8.7,8.6,8.6,8.6,8.6,8.5,8.6,8.6,8.5,8.4,8.5,8.4,8.4,8.4,8.4,8.4,8.4,8.3,8.3,8.4,8.2,8.2,8.3,8.3,8.2,8.2,8.2,8.2,8.2,8.2,8.1,8.1,8.2,8.1,8,8.1,8,8.1,8.1,8,8,8,8,7.9,8,7.9,7.9,7.9,7.9,8,7.8,7.8,7.8,7.8,7.8,7.8,7.8,7.6,7.8,7.7,7.6,7.7,7.7,7.8,7.7,7.7,7.7,7.7,7.6,7.6,7.6,7.5,7.5,7.6,7.5,7.5,7.6,7.5,7.6,7.5,7.6,7.5,7.5,7.5,7.5,7.5,7.5,7.5,7.4,7.4,7.4,7.4,7.4,7.4,7.4,7.4,7.5,7.5,7.3,7.4,7.4,7.4,7.3,7.4,7.3,7.3,7.2,7.3,7.3,7.3,7.3,7.2,7.2,7.2,7.2,7.3,7.2,7.1,7.1,7.2,7.2,7.2,7.1,7.1,7,7,7,7,7.1,7.1,7,7,7,7.1,7,7.1,7.1,7.1,7,7.1,7,7,7,7,7.1,7,7,7,7,6.9,7,7,6.9,7,7,6.9,7,7,7,6.9,6.9,6.9,7,6.9,6.8,6.8,6.9,6.9,6.8,6.9,6.8,6.8,6.8,6.8,6.8,6.8,6.8,6.9];
+  Plot.create(byId('compare-plot'), {
+    x: [0, 300], y: [0, 100], aspect: 0.7, maxWidth: 480, pad: { l: 50, r: 14, t: 28, b: 46 },
+    xTicks: [0, 100, 200, 300], yTicks: [0, 25, 50, 75, 100], yFormat: function (v) { return v + '%'; },
+    label: '왼쪽으로 간 비율. Q-learning은 50%에서 20번째 episode의 약 94%까지 커졌다가 300번째에 약 12%로 줄고, double Q-learning은 50%에서 줄어 300번째에 약 7%다.'
+  }, function (fig) {
+    fig.line([0, 5], [300, 5], { cls: 'curve dashed' }).style.strokeWidth = 1.2;
+    [[Q, 'warm'], [D, 'accent']].forEach(function (g) {
+      /* fig.curve는 구간을 160개로 다시 나누므로, 300개의 자료를 그대로 잇도록 선의 좌표를 바꾼다 */
+      fig.curve(function () { return 0; }, { cls: g[1] }).setAttribute('d', g[0].map(function (v, i) { return (i ? 'L' : 'M') + fig.sx(i + 1).toFixed(1) + ' ' + fig.sy(v).toFixed(1); }).join(''));
+    });
+    fig.text([92, 52], 'Q-learning', { dx: 8, dy: 0, anchor: 'start', cls: 'warm' });
+    fig.text([32, 34], 'double', { dx: 4, dy: 0, anchor: 'start', cls: 'accent' });
+    fig.text([32, 34], 'Q-learning', { dx: 4, dy: 17, anchor: 'start', cls: 'accent' });
+    fig.text([0, 100], '왼쪽으로 간 비율', { dx: -40, dy: -14, anchor: 'start', cls: 'muted' });
+    fig.text([300, 0], 'episode', { dy: 39, anchor: 'end', cls: 'muted' });
+  });
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
