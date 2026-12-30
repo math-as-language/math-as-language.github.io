@@ -3,20 +3,37 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>value function approximation · 수학이라는 언어</title>
+<title>value function approximation: feature로 계산하는 식으로 value를 추정하는 방법 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="reinforcement-learning">
 <meta name="book:order" content="5430">
-<meta name="book:summary" content="state가 너무 많아 table에 다 적을 수 없을 때, 본 적 없는 state의 value를 어떻게 말하나?">
+<meta name="book:summary" content="State가 너무 많아 value를 하나하나 따로 추정할 수 없다. 한 번도 겪지 않은 state의 value를 어떻게 추정할까?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+/* 표의 수를 가운데에 놓고, 조작 그림의 수가 바뀌어도 단추가 움직이지 않게 한다 */
+#table-best th, #table-best td, #table-learn th, #table-learn td, #one-readout th, #one-readout td { padding-inline: 8px; text-align: center; }
+#table-best caption, #table-learn caption { caption-side: top; margin: 0 0 .6em; }
+#table-best tbody th, #one-readout tbody th { border-bottom: 1px solid var(--rule); }
+#one-readout { max-width: 480px; margin: 10px auto; }
+#one-readout table { width: 100%; table-layout: fixed; margin: 0; font-variant-numeric: tabular-nums; }
+#fig-one-step .cell-title { margin: 2px 0 0; font-family: var(--sans); font-size: 14px; font-weight: 600; text-align: center; color: var(--ink-soft); }
+#one-buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+#one-buttons .tap { padding-inline: 2px; font-size: 13.5px; white-space: nowrap; }
+#one-readout th, #one-readout td { padding-block: 4px; }
+.one-count { margin-left: 1em; }
+.color-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 16px; margin: 0 auto 6px; padding: 0; list-style: none; color: var(--ink-soft); font-size: .88em; }
+.color-key li { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.color-key i { width: 14px; height: 14px; border-radius: 2px; }
+</style>
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="state가 너무 많아 table에 다 적을 수 없을 때, 본 적 없는 state의 value를 어떻게 말하나?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="State가 너무 많아 value를 하나하나 따로 추정할 수 없다. 한 번도 겪지 않은 state의 value를 어떻게 추정할까?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/1030-value-function-approximation.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="value function approximation">
-<meta property="og:description" content="state가 너무 많아 table에 다 적을 수 없을 때, 본 적 없는 state의 value를 어떻게 말하나?">
+<meta property="og:title" content="value function approximation: feature로 계산하는 식으로 value를 추정하는 방법">
+<meta property="og:description" content="State가 너무 많아 value를 하나하나 따로 추정할 수 없다. 한 번도 겪지 않은 state의 value를 어떻게 추정할까?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/1030-value-function-approximation.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +49,681 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>value function approximation</h1>
-  <p class="lead">state가 너무 많아 table에 다 적을 수 없을 때, 본 적 없는 state의 value를 어떻게 말하나?</p>
+  <h1>value function approximation: feature로 계산하는 식으로 value를 추정하는 방법</h1>
+  <p class="lead">State가 너무 많아 value를 하나하나 따로 추정할 수 없다. 한 번도 겪지 않은 state의 value를 어떻게 추정할까?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">이번 episode 열 개의 기록에는 칸이 절반 넘게 비어 있다</h2>
+
+<p><a href="1020-monte-carlo-prediction.html">Monte Carlo prediction</a>에서는 점수 차가 다섯뿐이었다. 그래서 점수 차마다 return을 모아 평균할 수 있었다. State가 1000개이면 어떨까?</p>
+
+<p>칸 1000개가 한 줄로 있고, 500번 칸에서 시작한다. 정해 둔 policy를 따르면 걸음마다 왼쪽이나 오른쪽을 확률 $\frac12$로 정한다고 하자. 거리는 방향과 독립으로 1칸부터 100칸까지에서 확률 $\frac1{100}$로 하나를 뽑아, 그만큼 옮겨 간다. 번호가 1000보다 커지면 오른쪽으로 나가 끝나고 reward 1을 받는다. 1보다 작아지면 왼쪽으로 나가 끝나고 0을 받는다. 다른 reward는 모두 0이고 할인하지 않는다.</p>
+
+<p>칸 번호가 state다. <a href="1016-bellman-equation.html#def-value-function">Value</a> $v_\pi(s)$는 $s$번 칸에서 시작해 오른쪽으로 나갈 확률이다. 추정하는 사람은 옮기는 규칙을 모르고, 겪은 episode의 기록만 본다. 아래는 컴퓨터로 만든 episode 10개의 기록이다.</p>
+
+<figure id="fig-opening">
+<svg class="plot" viewBox="0 0 340 256" width="422" height="317" role="img" aria-labelledby="fig-opening-title">
+<title id="fig-opening-title">칸 1000개를 100칸씩 열 줄로 놓았다. Episode 10개를 겪는 동안 지난 칸은 위 줄부터 3, 9, 19, 28, 48, 77, 76, 69, 50, 29개다. 나머지 592칸은 한 번도 지나지 않았다. 시작하는 500번 칸은 다섯째 줄의 오른쪽 끝이다.</title>
+<text x="4" y="14" class="label muted" text-anchor="start" style="font-size:13px">칸</text>
+<text x="336" y="14" class="label muted" text-anchor="end" style="font-size:13px">지난 칸</text>
+<rect x="66" y="24" width="220" height="15" style="fill:var(--muted);fill-opacity:0.13"/>
+<path d="M83.6 24h2.2v15h-2.2zM180.4 24h2.2v15h-2.2zM211.2 24h2.2v15h-2.2z" style="fill:var(--accent)"/>
+<text x="60" y="36" class="label muted" text-anchor="end" style="font-size:12.5px">1~</text>
+<text x="336" y="36" class="label " text-anchor="end" style="font-size:13px">3</text>
+<rect x="66" y="47" width="220" height="15" style="fill:var(--muted);fill-opacity:0.13"/>
+<path d="M123.2 47h2.2v15h-2.2zM129.8 47h2.2v15h-2.2zM143 47h2.2v15h-2.2zM187 47h2.2v15h-2.2zM224.4 47h2.2v15h-2.2zM231 47h2.2v15h-2.2zM242 47h2.2v15h-2.2zM270.6 47h4.4v15h-4.4z" style="fill:var(--accent)"/>
+<text x="60" y="59" class="label muted" text-anchor="end" style="font-size:12.5px">101~</text>
+<text x="336" y="59" class="label " text-anchor="end" style="font-size:13px">9</text>
+<rect x="66" y="70" width="220" height="15" style="fill:var(--muted);fill-opacity:0.13"/>
+<path d="M66 70h2.2v15h-2.2zM72.6 70h2.2v15h-2.2zM92.4 70h2.2v15h-2.2zM105.6 70h2.2v15h-2.2zM116.6 70h2.2v15h-2.2zM140.8 70h2.2v15h-2.2zM162.8 70h2.2v15h-2.2zM167.2 70h2.2v15h-2.2zM191.4 70h2.2v15h-2.2zM195.8 70h2.2v15h-2.2zM200.2 70h2.2v15h-2.2zM213.4 70h2.2v15h-2.2zM222.2 70h2.2v15h-2.2zM246.4 70h4.4v15h-4.4zM257.4 70h2.2v15h-2.2zM261.8 70h4.4v15h-4.4zM270.6 70h2.2v15h-2.2z" style="fill:var(--accent)"/>
+<text x="60" y="82" class="label muted" text-anchor="end" style="font-size:12.5px">201~</text>
+<text x="336" y="82" class="label " text-anchor="end" style="font-size:13px">19</text>
+<rect x="66" y="93" width="220" height="15" style="fill:var(--muted);fill-opacity:0.13"/>
+<path d="M77 93h2.2v15h-2.2zM85.8 93h4.4v15h-4.4zM94.6 93h2.2v15h-2.2zM107.8 93h2.2v15h-2.2zM114.4 93h2.2v15h-2.2zM149.6 93h2.2v15h-2.2zM156.2 93h2.2v15h-2.2zM171.6 93h2.2v15h-2.2zM182.6 93h4.4v15h-4.4zM189.2 93h2.2v15h-2.2zM200.2 93h4.4v15h-4.4zM209 93h2.2v15h-2.2zM215.6 93h4.4v15h-4.4zM222.2 93h2.2v15h-2.2zM228.8 93h6.6v15h-6.6zM237.6 93h2.2v15h-2.2zM242 93h2.2v15h-2.2zM248.6 93h4.4v15h-4.4zM257.4 93h4.4v15h-4.4zM275 93h2.2v15h-2.2z" style="fill:var(--accent)"/>
+<text x="60" y="105" class="label muted" text-anchor="end" style="font-size:12.5px">301~</text>
+<text x="336" y="105" class="label " text-anchor="end" style="font-size:13px">28</text>
+<rect x="66" y="116" width="220" height="15" style="fill:var(--muted);fill-opacity:0.13"/>
+<path d="M66 116h4.4v15h-4.4zM72.6 116h2.2v15h-2.2zM79.2 116h2.2v15h-2.2zM96.8 116h6.6v15h-6.6zM107.8 116h2.2v15h-2.2zM114.4 116h4.4v15h-4.4zM123.2 116h2.2v15h-2.2zM127.6 116h2.2v15h-2.2zM134.2 116h2.2v15h-2.2zM143 116h2.2v15h-2.2zM149.6 116h4.4v15h-4.4zM158.4 116h2.2v15h-2.2zM162.8 116h11v15h-11zM178.2 116h2.2v15h-2.2zM182.6 116h2.2v15h-2.2zM189.2 116h4.4v15h-4.4zM198 116h4.4v15h-4.4zM209 116h4.4v15h-4.4zM233.2 116h15.4v15h-15.4zM250.8 116h4.4v15h-4.4zM257.4 116h4.4v15h-4.4zM264 116h4.4v15h-4.4zM270.6 116h4.4v15h-4.4zM279.4 116h6.6v15h-6.6z" style="fill:var(--accent)"/>
+<text x="60" y="128" class="label muted" text-anchor="end" style="font-size:12.5px">401~</text>
+<text x="336" y="128" class="label " text-anchor="end" style="font-size:13px">48</text>
+<rect x="66" y="139" width="220" height="15" style="fill:var(--muted);fill-opacity:0.13"/>
+<path d="M68.2 139h4.4v15h-4.4zM74.8 139h2.2v15h-2.2zM79.2 139h15.4v15h-15.4zM96.8 139h13.2v15h-13.2zM116.6 139h6.6v15h-6.6zM127.6 139h6.6v15h-6.6zM138.6 139h2.2v15h-2.2zM143 139h11v15h-11zM156.2 139h6.6v15h-6.6zM167.2 139h4.4v15h-4.4zM173.8 139h4.4v15h-4.4zM180.4 139h6.6v15h-6.6zM189.2 139h8.8v15h-8.8zM200.2 139h13.2v15h-13.2zM217.8 139h28.6v15h-28.6zM250.8 139h35.2v15h-35.2z" style="fill:var(--accent)"/>
+<text x="60" y="151" class="label muted" text-anchor="end" style="font-size:12.5px">501~</text>
+<text x="336" y="151" class="label " text-anchor="end" style="font-size:13px">77</text>
+<rect x="66" y="162" width="220" height="15" style="fill:var(--muted);fill-opacity:0.13"/>
+<path d="M66 162h11v15h-11zM79.2 162h6.6v15h-6.6zM88 162h13.2v15h-13.2zM103.4 162h4.4v15h-4.4zM110 162h17.6v15h-17.6zM129.8 162h4.4v15h-4.4zM136.4 162h4.4v15h-4.4zM143 162h2.2v15h-2.2zM151.8 162h28.6v15h-28.6zM182.6 162h2.2v15h-2.2zM187 162h2.2v15h-2.2zM193.6 162h2.2v15h-2.2zM198 162h8.8v15h-8.8zM209 162h6.6v15h-6.6zM220 162h26.4v15h-26.4zM248.6 162h2.2v15h-2.2zM253 162h8.8v15h-8.8zM264 162h4.4v15h-4.4zM270.6 162h8.8v15h-8.8zM281.6 162h2.2v15h-2.2z" style="fill:var(--accent)"/>
+<text x="60" y="174" class="label muted" text-anchor="end" style="font-size:12.5px">601~</text>
+<text x="336" y="174" class="label " text-anchor="end" style="font-size:13px">76</text>
+<rect x="66" y="185" width="220" height="15" style="fill:var(--muted);fill-opacity:0.13"/>
+<path d="M68.2 185h8.8v15h-8.8zM79.2 185h2.2v15h-2.2zM83.6 185h6.6v15h-6.6zM92.4 185h8.8v15h-8.8zM105.6 185h2.2v15h-2.2zM110 185h22v15h-22zM134.2 185h4.4v15h-4.4zM145.2 185h2.2v15h-2.2zM149.6 185h22v15h-22zM180.4 185h4.4v15h-4.4zM187 185h17.6v15h-17.6zM206.8 185h13.2v15h-13.2zM222.2 185h2.2v15h-2.2zM226.6 185h2.2v15h-2.2zM231 185h4.4v15h-4.4zM237.6 185h2.2v15h-2.2zM242 185h4.4v15h-4.4zM248.6 185h2.2v15h-2.2zM255.2 185h2.2v15h-2.2zM261.8 185h4.4v15h-4.4zM270.6 185h6.6v15h-6.6zM279.4 185h6.6v15h-6.6z" style="fill:var(--accent)"/>
+<text x="60" y="197" class="label muted" text-anchor="end" style="font-size:12.5px">701~</text>
+<text x="336" y="197" class="label " text-anchor="end" style="font-size:13px">69</text>
+<rect x="66" y="208" width="220" height="15" style="fill:var(--muted);fill-opacity:0.13"/>
+<path d="M66 208h4.4v15h-4.4zM72.6 208h8.8v15h-8.8zM88 208h6.6v15h-6.6zM96.8 208h4.4v15h-4.4zM103.4 208h11v15h-11zM116.6 208h2.2v15h-2.2zM121 208h2.2v15h-2.2zM125.4 208h2.2v15h-2.2zM132 208h4.4v15h-4.4zM140.8 208h2.2v15h-2.2zM145.2 208h2.2v15h-2.2zM151.8 208h2.2v15h-2.2zM156.2 208h8.8v15h-8.8zM167.2 208h2.2v15h-2.2zM171.6 208h2.2v15h-2.2zM176 208h4.4v15h-4.4zM184.8 208h4.4v15h-4.4zM193.6 208h2.2v15h-2.2zM198 208h2.2v15h-2.2zM202.4 208h2.2v15h-2.2zM206.8 208h4.4v15h-4.4zM217.8 208h4.4v15h-4.4zM235.4 208h6.6v15h-6.6zM246.4 208h8.8v15h-8.8zM259.6 208h2.2v15h-2.2zM270.6 208h2.2v15h-2.2z" style="fill:var(--accent)"/>
+<text x="60" y="220" class="label muted" text-anchor="end" style="font-size:12.5px">801~</text>
+<text x="336" y="220" class="label " text-anchor="end" style="font-size:13px">50</text>
+<rect x="66" y="231" width="220" height="15" style="fill:var(--muted);fill-opacity:0.13"/>
+<path d="M66 231h2.2v15h-2.2zM72.6 231h2.2v15h-2.2zM77 231h4.4v15h-4.4zM83.6 231h2.2v15h-2.2zM90.2 231h2.2v15h-2.2zM94.6 231h2.2v15h-2.2zM103.4 231h4.4v15h-4.4zM114.4 231h2.2v15h-2.2zM121 231h4.4v15h-4.4zM134.2 231h2.2v15h-2.2zM143 231h2.2v15h-2.2zM151.8 231h2.2v15h-2.2zM162.8 231h2.2v15h-2.2zM173.8 231h2.2v15h-2.2zM182.6 231h2.2v15h-2.2zM191.4 231h8.8v15h-8.8zM206.8 231h4.4v15h-4.4zM213.4 231h2.2v15h-2.2zM235.4 231h2.2v15h-2.2zM239.8 231h2.2v15h-2.2zM259.6 231h2.2v15h-2.2zM281.6 231h2.2v15h-2.2z" style="fill:var(--accent)"/>
+<text x="60" y="243" class="label muted" text-anchor="end" style="font-size:12.5px">901~</text>
+<text x="336" y="243" class="label " text-anchor="end" style="font-size:13px">29</text>
+<path d="M279.9 138l5 -6l5 6z" style="fill:var(--warm)"/>
+</svg>
+<figcaption><b>Episode 10개를 겪는 동안 592칸은 한 번도 지나지 않았다.</b> 한 줄이 100칸이다. 색을 칠한 곳이 지난 칸이고, 오른쪽의 수는 줄마다 지난 칸의 수다. 작은 세모가 시작하는 500번 칸이다.</figcaption>
+</figure>
+
+<p>State마다 따로 평균하면, 지나지 않은 칸에는 평균할 return이 없다. 한 번도 겪지 않은 state다. 규칙으로 계산하면 episode 10개를 겪을 때 이런 칸은 평균 약 495칸이다. 100개를 겪어도 평균 약 26칸이 남는다. 실제 문제에는 state가 이보다 훨씬 많다.</p>
+
+<p class="question">State가 너무 많아 value를 하나하나 따로 추정할 수 없다. 한 번도 겪지 않은 state의 value를 어떻게 추정할까?</p>
+
+<h2 id="groups">이웃한 칸을 묶어 본다</h2>
+
+<p>501번 칸의 value가 500번 칸과 크게 다를 것 같지는 않다. 그래서 이웃한 칸의 return을 함께 써 보자.</p>
+
+<div class="box attempt" id="attempt-groups">
+<p class="box-label">시도 · 100칸씩 묶는다</p>
+<p>1번부터 100번까지를 한 묶음으로 하고, 이렇게 열 묶음을 만든다. 묶음 안의 칸에서 나온 return을 모두 모아 평균하고, 그 묶음의 모든 칸에 같은 추정값을 쓴다. 앞의 기록에서는 묶음마다 지난 칸이 있으므로 모든 칸에 추정값이 생긴다.</p>
+<p class="verdict"><b>막힌 곳.</b> 묶음 안의 칸은 value가 달라도 추정값이 모두 같다. Episode를 아무리 많이 겪어도 그렇다.</p>
+</div>
+
+<p>얼마나 다른지 참값과 비교해 보자. 참값은 옮기는 규칙으로 연립방정식을 세워 구했다. 아래 그림의 굵은 계단은 episode를 끝없이 겪으며 묶음마다 return을 평균할 때, 그 평균이 확률 1로 가까워지는 값이다.</p>
+
+<figure id="fig-groups">
+<div class="plot-host" id="groups-plot"></div>
+<figcaption><b>묶으면 추정값은 계단이 된다.</b> 가는 곡선이 참값이고, 두 점은 1번 칸과 100번 칸의 참값이다.</figcaption>
+</figure>
+
+<p>1번 칸의 참값은 약 0.039이고 100번 칸의 참값은 약 0.123이다. 그런데 두 칸의 추정값은 모두 약 0.085에 가까워진다. 이렇게 state를 몇 묶음으로 나누고 한 묶음의 state에 같은 추정값을 쓰는 방법을 <b>state aggregation</b>이라고 한다.</p>
+
+<p>묶음을 작게 하면 계단 한 단의 폭이 줄어든다. 그러면 한 번도 지나지 않은 묶음이 다시 생길 수 있다. 묶음 안에서도 추정값이 조금씩 달라지게 할 수는 없을까?</p>
+
+<h2 id="features">칸을 수 몇 개로 나타낸다</h2>
+
+<p>칸 번호를 그대로 쓰면 된다. 가령 $s$번 칸의 추정값을 ${0.2+0.5\cdot\frac s{1000}}$로 정해 보자. 100번 칸은 0.25, 600번 칸은 0.5다. 정한 수는 0.2와 0.5 둘뿐인데 1000칸 모두에 추정값이 생긴다. 한 번도 지나지 않은 칸에도 생긴다.</p>
+
+<p>이 식에서 칸마다 다른 것은 $\frac s{1000}$이다. 여기에 언제나 1인 수를 하나 덧붙여, $s$번 칸을 두 수 $1$과 $\frac s{1000}$로 나타내자. 추정에 쓰려고 state에서 계산한 이런 수를 <b>feature</b>라고 한다. <a href="907-perceptron.html">Perceptron</a>에서 쓴 말과 같다. 추정값은 0.2와 0.5에 이 두 feature를 각각 곱해 더한 것이다.</p>
+
+<div class="box definition" id="def-vfa">
+<p class="box-label">정의 · value function approximation</p>
+<p>State마다 추정값을 따로 두지 않고, parameter가 있는 식 하나로 모든 state의 value를 추정하는 방법을 <b>value function approximation</b>이라고 한다. Parameter를 늘어놓은 열벡터를 $w$, 그 식으로 계산한 $v_\pi(s)$의 추정값을 $V(s,w)$로 쓴다. $V(s,w)$는 ‘브이 에스 더블유’라고 읽는다. 종료의 추정값은 $w$와 상관없이 0이다.</p>
+<p>State $s$의 feature $n$개를 모은 열벡터를 ${x(s)=(x_1(s),\ldots,x_n(s))^T}$로 쓰고 ‘엑스 에스’라고 읽는다. ${w=(w_1,\ldots,w_n)^T}$의 각 성분에 같은 자리의 feature를 곱해 모두 더한 식으로 추정하는 것을 <b>linear approximation</b>이라고 한다.</p>
+$$\begin{aligned}V(s,w)&amp;=w_1x_1(s)+\cdots\\&amp;\quad+w_nx_n(s)\\&amp;=w^Tx(s)\end{aligned}$$
+</div>
+
+<p>방금의 식은 ${w=(0.2,0.5)^T}$, ${x(s)=(1,\frac s{1000})^T}$인 경우다. 앞으로 이 feature로 만든 식을 직선이라고 부르자. 곡선을 접선으로 바꾸는 <a href="055-linear-approximation.html">linear approximation</a>과는 이름만 같다. 여기서는 $w$의 일차식이라는 뜻이다. Feature가 state의 일차식일 필요는 없다. 추정값이 $w$의 일차식이면, 뒤에서처럼 연립방정식을 풀어 $w$를 구할 수 있다.</p>
+
+<p>그래서 앞의 두 방법도 같은 식으로 쓸 수 있다. 묶음마다 feature를 하나씩 두고, 칸이 그 묶음에 있으면 1, 아니면 0으로 정한다. 그러면 $w$의 성분 열 개가 열 묶음의 추정값이다. 칸마다 feature를 하나씩 두고 그 칸에서만 1로 정하면, $w$의 성분 1000개가 칸마다의 추정값이다. 앞 장들에서 state마다 $V(s)$를 따로 둔 것과 같다.</p>
+
+<figure id="fig-features">
+<svg class="plot" viewBox="0 0 340 236" width="422" height="293" role="img" aria-labelledby="fig-features-title">
+<title id="fig-features-title">280번 칸을 수로 적는 세 가지 방법. 칸마다 하나씩 두면 280번째 수만 1이다. 묶음마다 하나씩 두면 셋째 수만 1이다. 직선에서는 1과 0.28이다. 280번 칸의 추정값에 쓰는 w의 성분 가운데 하나만 바꾸면 차례로 칸 1개, 100개, 1000개의 추정값이 바뀐다.</title>
+<text x="8" y="16" class="label " text-anchor="start" style="font-size:14px">칸마다 하나</text>
+<text x="118" y="16" class="label accent" text-anchor="start" style="font-size:12.5px">280번째 수만 1이고 나머지 999개는 0</text>
+<rect x="8" y="28" width="324" height="18" style="fill:var(--muted);fill-opacity:0.15"/>
+<rect x="98.396" y="28" width="2.5" height="18" style="fill:var(--accent);fill-opacity:0.8"/>
+<text x="332" y="63" class="label muted" text-anchor="end" style="font-size:12.5px">칸 하나</text>
+<text x="8" y="98" class="label " text-anchor="start" style="font-size:14px">묶음마다 하나</text>
+<text x="118" y="98" class="label accent" text-anchor="start" style="font-size:12.5px">셋째 수만 1이고 나머지 9개는 0</text>
+<rect x="8" y="110" width="324" height="18" style="fill:var(--muted);fill-opacity:0.15"/>
+<rect x="72.8" y="110" width="32.4" height="18" style="fill:var(--accent);fill-opacity:0.8"/>
+<text x="332" y="145" class="label muted" text-anchor="end" style="font-size:12.5px">칸 100개</text>
+<text x="8" y="180" class="label " text-anchor="start" style="font-size:14px">직선</text>
+<text x="118" y="180" class="label accent" text-anchor="start" style="font-size:12.5px">1과 0.28</text>
+<rect x="8" y="192" width="324" height="18" style="fill:var(--muted);fill-opacity:0.15"/>
+<rect x="8" y="192" width="324" height="18" style="fill:var(--accent);fill-opacity:0.8"/>
+<text x="332" y="227" class="label muted" text-anchor="end" style="font-size:12.5px">칸 1000개</text>
+<text x="8" y="227" class="label muted" text-anchor="start" style="font-size:12.5px">1번 칸</text>
+</svg>
+<figcaption><b>280번 칸을 나타내는 세 가지 방법.</b> 오른쪽 위에 280번 칸의 feature를 적었다. 띠는 1번부터 1000번까지의 칸이다. $w$에서 이 칸의 추정값에 쓰는 성분 가운데 하나만 바꾸면, 색을 칠한 칸의 추정값이 함께 바뀐다.</figcaption>
+</figure>
+
+<p>함께 바뀌는 칸이 많을수록 지나지 않은 칸에도 추정값이 생기기 쉽다. 그 대신 칸마다 추정값을 따로 정할 수는 없다. 묶음에서는 한 묶음의 추정값이 모두 같고, 직선에서는 서로 다른 두 칸의 추정값을 정하면 나머지 칸도 모두 정해진다. 두 칸의 feature가 같으면 추정값도 언제나 같다. 그런데 두 칸의 value가 다르면 적어도 한 칸의 추정값은 참값과 다르다. 묶음에서 1번 칸과 100번 칸이 그랬다.</p>
+
+<p>식의 꼴은 정했다. 이제 기록으로 $w$를 정해야 한다.</p>
+
+<h2 id="least-squares">모은 return에 맞춘다</h2>
+
+<p>알고 싶은 것은 $v_\pi(s)$이지만, 기록에는 return만 있다. 그러니 지난 칸마다 추정값이 그때의 return에 가까워지게 $w$를 정하자. 한 걸음마다 ‘이 칸에 있었고, 그때부터 끝까지의 return은 이것이었다’를 하나씩 적는다.</p>
+
+<p><a href="1020-monte-carlo-prediction.html">Monte Carlo prediction</a> 장에서는 한 episode에서 처음 나온 때만 적었다. 여기서는 같은 칸이 다시 나와도 나올 때마다 적는다. 어느 시각에 그 칸에 있든, 그때부터 받을 return의 기댓값은 똑같이 $v_\pi(s)$이기 때문이다. 왜 똑같은지는 <a href="#proof-direction">뒤의 증명</a>에서 확인한다.</p>
+
+<p>적은 것을 행렬로 옮기자. 걸음마다 feature를 행으로 쌓은 행렬을 $A$, 그때의 return을 같은 순서로 쌓은 벡터를 $b$라고 하자. <a href="089-orthogonality.html#def-least-squares">Least squares</a>에서 쓴 글자다. 거기서 구하던 벡터 $x$의 자리에 여기서는 $w$가 온다. 이 장의 $x(s)$는 feature이고, $x(s)^T$가 $A$의 행이다. 이 장에서 $A$는 action이 아니다.</p>
+
+<figure id="fig-rows">
+<svg class="plot" viewBox="0 0 340 226" width="422" height="280" role="img" aria-labelledby="fig-rows-title">
+<title id="fig-rows-title">걸음마다 행 하나를 만든다. 500번 칸에서 return 1이면 A의 행은 1과 0.500이고 b의 성분은 1이다. 531번, 483번 칸도 return이 1이다. 다른 episode의 500번, 477번 칸은 return이 0이다.</title>
+<text x="42" y="16" class="label " text-anchor="middle" style="font-size:13px">한 걸음</text>
+<text x="166" y="16" class="label " text-anchor="middle" style="font-size:14px">A</text>
+<text x="288" y="16" class="label " text-anchor="middle" style="font-size:14px">b</text>
+<text x="8" y="40" class="label muted" text-anchor="start" style="font-size:12.5px">칸</text>
+<text x="76" y="40" class="label muted" text-anchor="end" style="font-size:12.5px">return</text>
+<text x="140" y="40" class="label muted" text-anchor="middle" style="font-size:12.5px">1</text>
+<text x="192" y="40" class="label muted" text-anchor="middle" style="font-size:12.5px">칸/1000</text>
+<text x="288" y="40" class="label muted" text-anchor="middle" style="font-size:12.5px">return</text>
+<text x="8" y="64" class="label " text-anchor="start" style="font-size:13px">500</text>
+<text x="68" y="64" class="label accent" text-anchor="middle" style="font-size:13px">1</text>
+<line x1="84" y1="60" x2="107" y2="60" class="line muted" style="stroke-width:1.8"/><polygon points="112,60 104,55.5 104,64.5" style="fill:var(--muted)"/>
+<text x="140" y="64" class="label " text-anchor="middle" style="font-size:13px">1</text>
+<text x="192" y="64" class="label " text-anchor="middle" style="font-size:13px">0.500</text>
+<text x="288" y="64" class="label accent" text-anchor="middle" style="font-size:13px">1</text>
+<text x="8" y="88" class="label " text-anchor="start" style="font-size:13px">531</text>
+<text x="68" y="88" class="label accent" text-anchor="middle" style="font-size:13px">1</text>
+<line x1="84" y1="84" x2="107" y2="84" class="line muted" style="stroke-width:1.8"/><polygon points="112,84 104,79.5 104,88.5" style="fill:var(--muted)"/>
+<text x="140" y="88" class="label " text-anchor="middle" style="font-size:13px">1</text>
+<text x="192" y="88" class="label " text-anchor="middle" style="font-size:13px">0.531</text>
+<text x="288" y="88" class="label accent" text-anchor="middle" style="font-size:13px">1</text>
+<text x="8" y="112" class="label " text-anchor="start" style="font-size:13px">483</text>
+<text x="68" y="112" class="label accent" text-anchor="middle" style="font-size:13px">1</text>
+<line x1="84" y1="108" x2="107" y2="108" class="line muted" style="stroke-width:1.8"/><polygon points="112,108 104,103.5 104,112.5" style="fill:var(--muted)"/>
+<text x="140" y="112" class="label " text-anchor="middle" style="font-size:13px">1</text>
+<text x="192" y="112" class="label " text-anchor="middle" style="font-size:13px">0.483</text>
+<text x="288" y="112" class="label accent" text-anchor="middle" style="font-size:13px">1</text>
+<text x="20" y="136" class="label muted" text-anchor="middle" style="font-size:14px">⋮</text>
+<text x="68" y="136" class="label muted" text-anchor="middle" style="font-size:14px">⋮</text>
+<text x="140" y="136" class="label muted" text-anchor="middle" style="font-size:14px">⋮</text>
+<text x="192" y="136" class="label muted" text-anchor="middle" style="font-size:14px">⋮</text>
+<text x="288" y="136" class="label muted" text-anchor="middle" style="font-size:14px">⋮</text>
+<text x="8" y="160" class="label " text-anchor="start" style="font-size:13px">500</text>
+<text x="68" y="160" class="label warm" text-anchor="middle" style="font-size:13px">0</text>
+<line x1="84" y1="156" x2="107" y2="156" class="line muted" style="stroke-width:1.8"/><polygon points="112,156 104,151.5 104,160.5" style="fill:var(--muted)"/>
+<text x="140" y="160" class="label " text-anchor="middle" style="font-size:13px">1</text>
+<text x="192" y="160" class="label " text-anchor="middle" style="font-size:13px">0.500</text>
+<text x="288" y="160" class="label warm" text-anchor="middle" style="font-size:13px">0</text>
+<text x="8" y="184" class="label " text-anchor="start" style="font-size:13px">477</text>
+<text x="68" y="184" class="label warm" text-anchor="middle" style="font-size:13px">0</text>
+<line x1="84" y1="180" x2="107" y2="180" class="line muted" style="stroke-width:1.8"/><polygon points="112,180 104,175.5 104,184.5" style="fill:var(--muted)"/>
+<text x="140" y="184" class="label " text-anchor="middle" style="font-size:13px">1</text>
+<text x="192" y="184" class="label " text-anchor="middle" style="font-size:13px">0.477</text>
+<text x="288" y="184" class="label warm" text-anchor="middle" style="font-size:13px">0</text>
+<text x="20" y="208" class="label muted" text-anchor="middle" style="font-size:14px">⋮</text>
+<text x="68" y="208" class="label muted" text-anchor="middle" style="font-size:14px">⋮</text>
+<text x="140" y="208" class="label muted" text-anchor="middle" style="font-size:14px">⋮</text>
+<text x="192" y="208" class="label muted" text-anchor="middle" style="font-size:14px">⋮</text>
+<text x="288" y="208" class="label muted" text-anchor="middle" style="font-size:14px">⋮</text>
+<path d="M128 50h-6V218h6" class="line curve" style="stroke-width:1.5"/>
+<path d="M216 50h6V218h-6" class="line curve" style="stroke-width:1.5"/>
+<path d="M268 50h-6V218h6" class="line curve" style="stroke-width:1.5"/>
+<path d="M308 50h6V218h-6" class="line curve" style="stroke-width:1.5"/>
+</svg>
+<figcaption><b>한 걸음이 행 하나다.</b> 직선의 feature를 쓴 경우다. 오른쪽으로 끝난 첫 episode의 처음 세 걸음과 왼쪽으로 끝난 넷째 episode의 처음 두 걸음을 적었다.</figcaption>
+</figure>
+
+<p>${Aw=b}$를 꼭 맞추는 $w$는 없다. 500번 칸에서 return이 1인 행과 0인 행이 모두 있기 때문이다. 그래서 차이의 제곱을 모두 더한 $\lVert b-Aw\rVert^2$이 가장 작아지게 정한다. 이런 $w$는 normal equations ${A^TA\,w=A^Tb}$의 해다.</p>
+
+<p>앞의 기록을 episode 100개까지 늘리면 모두 9186걸음이다. 직선에서는 식이 둘이다. 각 수를 소수 셋째 자리까지 쓰면 다음과 같다.</p>
+
+$$\begin{aligned}9186\,w_1+4688.372\,w_2&amp;=4285\\4688.372\,w_1+2783.500\,w_2&amp;=2596.154\end{aligned}$$
+
+<p>풀면 ${w_1\approx-0.068}$, ${w_2\approx1.047}$이다. 묶음의 feature로 풀면 묶음마다 return을 평균한 수가 나온다. 둘을 한 그림에 그리자.</p>
+
+<figure id="fig-fit">
+<ul class="color-key">
+<li><i style="background:var(--ink)"></i>참값</li>
+<li><i style="background:var(--accent)"></i>직선</li>
+<li><i style="background:var(--warm)"></i>계단</li>
+</ul>
+<div class="plot-host" id="fit-plot"></div>
+<figcaption><b>Return은 0과 1뿐이지만, 맞춘 식은 대부분 그 사이를 지난다.</b> Episode 100개의 기록이다. 높이 1과 0의 띠는 나온 return이다. 10칸씩 세어 많이 나온 곳을 진하게 칠했고, 100번 이상은 모두 가장 진하다. 맨 아래의 짧은 선 35개는 한 번도 지나지 않은 칸이다.</figcaption>
+</figure>
+
+<p>이 기록에서 한 번도 지나지 않은 1000번 칸을 보자. 참값은 약 0.961인데, 추정값은 직선이 약 0.979, 계단이 약 0.934다. 2번 칸도 지나지 않았다. 참값은 약 0.040인데 직선의 추정값은 약 −0.066이다. 확률인데 0보다 작다. 직선은 66번 칸부터 0과 1 사이에 있다.</p>
+
+<p>직선이 이만큼 맞는 것은 이 문제의 참값이 거의 직선이기 때문이다. Value가 크게 휘는 문제라면 episode를 많이 겪어도 직선은 잘 맞지 않는다.</p>
+
+<h3 id="one-answer">답이 하나로 정해지는 때</h3>
+
+<p>$A$의 열이 linearly independent이면 $\lVert b-Aw\rVert^2$을 가장 작게 하는 $w$는 <a href="089-orthogonality.html#thm-unique-ls">하나로 정해진다</a>. 직선에서 $A$의 첫째 열은 모두 1이다. 서로 다른 칸을 둘 이상 지나면 둘째 열은 첫째 열의 상수배가 아니므로 이 조건이 성립한다.</p>
+
+<p>칸마다 feature를 하나씩 두면 어떨까? 한 번도 지나지 않은 칸의 열은 모두 0이다. 그 칸에 해당하는 $w$의 성분은 어떤 수여도 제곱의 합이 같으므로, 기록만으로는 정할 수 없다. 처음에 본 빈칸이 여기서는 0뿐인 열로 나타난다.</p>
+
+<p>묶음에서는 같은 묶음의 칸들이, 직선에서는 모든 칸이 $w$의 같은 성분을 함께 쓴다. 묶음에서는 그 묶음의 칸을 하나라도 지나면 같은 묶음의 지나지 않은 칸도 추정할 수 있다. 직선에서는 서로 다른 칸을 둘 이상 지나면 모든 칸의 추정값이 정해진다.</p>
+
+<p>그런데 방금 구한 식은 모든 칸을 똑같이 중요하게 맞춘 것일까?</p>
+
+<h2 id="weight">자주 지나는 칸에 더 맞춘다</h2>
+
+<p>모든 칸을 똑같이 맞추지는 않는다. Episode 100개의 기록에서 500번 칸은 115번 나왔고 2번 칸은 한 번도 나오지 않았다. 500번 칸의 추정값이 틀리면 제곱 오차가 115번 더해지지만, 2번 칸은 얼마나 틀려도 더해지는 것이 없다.</p>
+
+<p>500번 칸의 행 115개만 모아 보자. Return은 56번이 1이고 59번이 0이므로 표본평균은 $\frac{56}{115}$이다. 이 칸의 추정값 $V(500,w)$를 여기서만 $V$로 줄여 쓰자. 제곱 오차의 합은 이렇게 나뉜다.</p>
+
+$$\begin{aligned}&amp;56\,(1-V)^2+59\,(0-V)^2\\[4pt]&amp;=115\left(\frac{56}{115}-V\right)^2+\frac{56\cdot59}{115}\end{aligned}$$
+
+<p>전개하면 양변이 모두 ${115V^2-112V+56}$이다. 마지막 항에는 $V$가 없다. 그러므로 $w$를 정할 때는 앞 항만 중요하다. 다른 칸에서도, return이 0과 1이 아니어도 이렇게 나뉜다. 제곱을 전개하면 return과 표본평균의 차이에 비례하는 항이 나오는데, 이 차이를 모두 더하면 0이기 때문이다. <b>Least squares는 칸마다의 표본평균에 식을 맞추고, 그 칸이 나온 횟수를 가중치로 쓴다.</b> 그래서 return이 0과 1뿐이어도 식은 그 사이를 지날 수 있다.</p>
+
+<p>이 기록에서 500번 칸이 나온 비율은 $\frac{115}{9186}$, 약 0.0125다. 칸마다의 앞 항을 모두 더해 전체 걸음 수로 나누면, 가중치가 나온 횟수에서 이런 비율로 바뀐다.</p>
+
+<p>서로 독립인 episode를 끝없이 겪으면 이 비율과 표본평균은 무엇에 가까워질까? Episode마다 그 칸에 있는 걸음 수, 전체 걸음 수, 그 칸에서 나온 return의 합을 구하자. 세 수를 각각 평균하면, <a href="282-law-of-large-numbers.html#one-path">strong law of large numbers</a>에 따라 확률 1로 기댓값에 가까워진다.</p>
+
+<p>그 칸에 있는 걸음 수의 평균을 전체 걸음 수의 평균으로 나누면 앞의 비율이다. 그래서 비율은 확률 1로 두 기댓값의 비에 가까워진다. 이 비를 $\mu(s)$로 쓰자. 지날 수 있는 칸은 확률 1로 언젠가 지나므로, 그 뒤로는 return의 합의 평균을 그 칸에 있는 걸음 수의 평균으로 나눌 수 있다. 나눈 값이 표본평균이다. 표본평균은 확률 1로 $v_\pi(s)$에 가까워진다. 앞의 식에서 비율을 $\mu(s)$로, 표본평균을 $v_\pi(s)$로 바꾸면 작게 하려는 양이 나온다.</p>
+
+<div class="box definition" id="def-objective">
+<p class="box-label">정의 · 걸음의 비율로 가중치를 준 제곱 오차</p>
+<p>끝나는 문제에서 정해 둔 policy $\pi$를 따른다. 첫 state는 종료가 아니고 언제나 같은 분포에서 뽑으며, 걸음 수의 기댓값은 유한하다. Episode 하나에서 state $s$에 있는 걸음 수의 기댓값을 전체 걸음 수의 기댓값으로 나눈 것을 $\mu(s)$로 쓰고 ‘뮤 에스’라고 읽는다. 같은 state가 다시 나오면 다시 세고, 문제에 할인이 있어도 할인하지 않고 센다. 종료는 세지 않는다. 나머지 모든 state의 $\mu(s)$를 더하면 1이다.</p>
+$$\begin{aligned}J(w)&amp;=\frac12\sum_s\mu(s)\\&amp;\quad\cdot\bigl(v_\pi(s)-V(s,w)\bigr)^2\end{aligned}$$
+<p>State마다 value와 추정값의 차이를 제곱하고, $\mu(s)$를 곱해 모두 더한 뒤 반으로 나눈다.</p>
+</div>
+
+<aside class="margin-note">끝나지 않는 문제에서는 흔히 $\mu(s)$ 자리에 <a href="386-stationary-distribution.html#def-stationary-distribution">stationary distribution</a>을 쓴다.</aside>
+
+<p>$\frac12$은 뒤에서 미분할 때 나오는 2를 없애려고 붙였다. 붙여도 $J(w)$를 가장 작게 하는 $w$는 같다. 오차의 크기를 볼 때는 2를 다시 곱하고 근호를 씌운 $\sqrt{2J(w)}$를 쓰자. 이 장의 $\mu(s)$는 평균을 나타내는 $\mu$와 뜻이 다르다.</p>
+
+<figure id="fig-mu">
+<div class="plot-host" id="mu-plot"></div>
+<figcaption><b>가운데 칸에 큰 가중치를 준다.</b> 옮기는 규칙으로 계산한 $\mu(s)$를 100칸씩 묶어 더했다. 500번 칸에서 시작하므로 가운데를 자주 지나고, 그 칸이 든 묶음의 비율이 가장 크다.</figcaption>
+</figure>
+
+<p>앞의 계단에서 첫 묶음이 가까워지는 값은 약 0.085였다. 1번부터 100번까지의 참값을 그냥 평균하면 약 0.077이다. 두 수가 다른 까닭도 $\mu(s)$에 있다. 100번 칸을 1번 칸의 세 배쯤 자주 지나므로, 가중치를 주어 평균하면 100번 쪽의 큰 값에 가까워진다.</p>
+
+<p>$J(w)$를 가장 작게 하는 $w$를 연립방정식으로 구하면, 식의 꼴 때문에 피할 수 없는 오차를 알 수 있다.</p>
+
+<div class="table-wrap" id="table-best">
+<table>
+<caption>$J(w)$를 가장 작게 했을 때의 오차</caption>
+<thead><tr><th scope="col">추정하는 식</th><th scope="col">$w$의 성분 수</th><th scope="col">$\sqrt{2J(w)}$</th></tr></thead>
+<tbody>
+<tr><th scope="row">묶음 열 개</th><td>10</td><td>약 0.027</td></tr>
+<tr><th scope="row">직선</th><td>2</td><td>약 0.0007</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>성분이 둘뿐인 직선의 오차가 더 작다. 언제나 그런 것은 아니다. 이 문제의 참값이 거의 직선이기 때문이다. 계산해 보면, $J(w)$를 가장 작게 하는 직선과 참값의 차이는 모든 칸에서 0.010보다 작다.</p>
+
+<details id="why-straight"><summary>직선이 이 문제의 안쪽 칸에 잘 맞는 까닭</summary>
+<p>왼쪽과 오른쪽으로 같은 거리만큼 옮겨 갈 확률이 같고, 101번부터 900번까지의 칸에서는 한 걸음에 나갈 수 없다. 그래서 이 칸들에서는 어떤 직선이든 지금 칸의 값이 다음 칸의 값의 기댓값과 같다. <a href="1016-bellman-equation.html#undiscounted">할인하지 않을 때의 Bellman equation</a>을 만족한다.</p>
+</details>
+
+<p>지금까지는 기록을 모은 뒤 연립방정식을 풀었다. $w$의 성분이 수백만 개이거나, 식이 $w$의 일차식이 아니면 어떻게 $J(w)$를 줄일까?</p>
+
+<h2 id="gradient">겪으며 조금씩 고친다</h2>
+
+<p>$w$의 성분이 $n$개이면 normal equations는 식도 미지수도 $n$개다. $n$이 크면 풀기 어렵고, 일차식이 아니면 이 방정식을 쓸 수도 없다. 그래서 한 걸음의 return을 볼 때마다 $w$를 조금씩 고치자.</p>
+
+<p>이런 방법은 <a href="808-stochastic-gradient-descent.html#def-sgd">stochastic gradient descent</a>에서 보았다. 지금은 자료 하나가 시각 $t$에 지난 칸 $S_t$와 그때부터의 return $G_t$다. 직선처럼 $w$의 일차식이면, 이 하나의 오차 ${\frac12(G_t-w^Tx(S_t))^2}$을 $w$로 미분한 gradient는 다음과 같다.</p>
+
+$$-\bigl(G_t-w^Tx(S_t)\bigr)\,x(S_t)$$
+
+<p>이 gradient에 step size $\alpha$를 곱해 $w$에서 뺀다. Return에서 추정값을 뺀 차이에 step size와 feature를 곱해, 지금 $w$에 더하는 것이다.</p>
+
+<div class="box definition" id="def-gradient-mc">
+<p class="box-label">정의 · gradient Monte Carlo</p>
+<p>정해 둔 policy $\pi$를 따른 episode가 끝날 때마다, 그 episode의 시각 ${t=0,1,2,\ldots}$에서 차례로 $w$를 고친다. $\alpha$는 양수인 step size이고, 고친 $w$를 바로 다음 시각의 계산에 쓴다.</p>
+$$\begin{aligned}w\leftarrow w&amp;+\alpha\,\bigl(G_t-V(S_t,w)\bigr)\\&amp;\quad\cdot\nabla_wV(S_t,w)\end{aligned}$$
+<p>$\nabla_wV(S_t,w)$는 state는 그대로 두고 $w$로 미분한 gradient다. 식이 $w$의 일차식이 아니어도 제곱 오차를 미분하면 이 꼴이 나온다. Linear approximation이면 $x(S_t)$와 같으므로 식이 다음과 같다.</p>
+$$w\leftarrow w+\alpha\,\bigl(G_t-w^Tx(S_t)\bigr)\,x(S_t)$$
+</div>
+
+<p>한 걸음을 계산해 보자. ${w=(0.2,0.5)^T}$이고 step size는 0.1이다. 600번 칸을 지났고 return은 1이다. 추정값은 ${0.2+0.5\cdot0.6=0.5}$이므로 차이도 0.5다.</p>
+
+$$\begin{pmatrix}0.2\\0.5\end{pmatrix}+0.1\cdot0.5\begin{pmatrix}1\\0.6\end{pmatrix}=\begin{pmatrix}0.25\\0.53\end{pmatrix}$$
+
+<p>600번 칸의 추정값은 0.5에서 0.568이 된다. 지나지 않은 900번 칸의 추정값은 어떻게 될까? 또 처음의 $w$에서 return이 0이면 어떻게 될까? 먼저 짐작한 뒤 아래에서 고쳐 보자. 두 번째 물음은 ‘처음으로’를 누른 뒤 해 본다.</p>
+
+<figure class="interactive" id="fig-one-step">
+<p class="cell-title">칸마다 따로 둔 추정값</p>
+<div class="plot-host" id="own-plot"></div>
+<p class="cell-title">직선의 추정값</p>
+<div class="plot-host" id="line-plot"></div>
+<div class="table-wrap" id="one-readout" aria-live="polite"><table>
+<thead><tr><th scope="col">추정값</th><th scope="col" id="one-last">고친 칸</th><th scope="col">100번</th><th scope="col">900번</th></tr></thead>
+<tbody>
+<tr><th scope="row">칸마다</th><td id="own-now">–</td><td id="own-100">0.250</td><td id="own-900">0.650</td></tr>
+<tr><th scope="row">직선</th><td id="line-now">–</td><td id="line-100">0.250</td><td id="line-900">0.650</td></tr>
+</tbody></table></div>
+<div class="controls">
+<div class="control"><label for="one-cell">지난 칸 <b id="one-cell-value">600</b>번 <span class="one-count">고친 횟수 <b id="one-times">0</b></span></label><input type="range" id="one-cell" min="1" max="1000" step="1" value="600"></div>
+<div class="button-row" id="one-buttons"><button type="button" class="tap" data-return="0" aria-pressed="false">return 0</button><button type="button" class="tap" data-return="1" aria-pressed="true">return 1</button><button type="button" class="tap" id="one-apply">고치기</button><button type="button" class="tap" id="one-reset">처음으로</button></div>
+</div>
+<figcaption><b>한 칸의 return으로 고칠 때 두 방법의 차이.</b> 빈 점은 이번에 고칠 칸의 지금 추정값이고, 찬 점은 앞서 고친 칸의 추정값이다. 짧은 가로선은 정한 return이다. 두 방법 모두 ${w=(0.2,0.5)^T}$의 직선에서 시작하고 step size는 0.1이다. 아래의 끊어진 선은 고치기 바로 앞의 직선이다. 그림의 세로 범위를 벗어난 값은 표에만 적는다.</figcaption>
+</figure>
+
+<p>칸마다 따로 두면 지난 칸의 추정값만 바뀌고, 직선은 전체가 움직인다. 600번 칸에서 return 1을 한 번 받으면, 지나지 않은 900번 칸의 추정값도 0.65에서 0.727이 된다. 100번 칸도 0.25에서 0.303으로 커진다. 그런데 100번 칸의 참값은 약 0.123이므로, 이 칸은 참값에서 더 멀어졌다. 한 걸음에 모든 칸이 좋아지지는 않는다. 처음의 $w$에서 600번 칸의 return이 0이면 900번 칸은 0.65에서 0.573으로 작아진다.</p>
+
+<p>칸마다 feature를 하나씩 두면 지난 칸에 해당하는 $w$의 성분만 바뀐다. 이때 고치는 식은 <a href="1020-monte-carlo-prediction.html#formula-update">Monte Carlo prediction</a> 장에서 episode가 끝날 때마다 고친 식과 같은 모양이다. 한 episode에 같은 칸이 많아야 한 번 나오고, 처음 추정값과 step size도 같으면 결과도 같다.</p>
+
+<h2 id="direction">평균하면 $J(w)$를 줄이는 방향이다</h2>
+
+<p>한 걸음만 고치면 우연히 지난 칸과 return에 따라 추정값이 참값에서 더 멀어질 수 있다. 그래도 평균하면 <a href="#def-objective">$J(w)$</a>를 줄이는 방향일까? 평균한 방향을 보려고, 여기서는 한 episode 동안 $w$를 고정하자. 시각마다 고칠 양을 구해 두었다가 episode가 끝나면 모두 더한다.</p>
+
+<div class="box theorem" id="thm-direction">
+<p class="box-label">정리 · 고칠 양의 합의 기댓값</p>
+<p>State와 action이 유한 개인 Markov decision process에서, 지금 state만 보고 action을 정하며 시각에 따라 바뀌지 않는 policy $\pi$를 따른다. Reward의 절댓값은 정해진 수를 넘지 않고, 할인율 $\gamma$는 ${0\le\gamma\le1}$이다. $\pi$를 따르면 어느 state에서 시작해도 종료에 갈 수 있다. 첫 state는 종료가 아니며 정해 둔 분포에서 뽑는다.</p>
+<p>State마다 $V(s,w)$는 $w$로 미분가능하고, ${\alpha&gt;0}$이다. 한 episode 동안 $w$를 고정하고, 끝날 때까지의 걸음 수를 $T$라고 하자. 전치를 뜻하는 $w^T$의 $T$와는 다르다. 그러면 다음이 성립한다.</p>
+$$\begin{aligned}&amp;E\Biggl(\sum_{t=0}^{T-1}\alpha\,\bigl(G_t-V(S_t,w)\bigr)\\&amp;\qquad\qquad\cdot\nabla_wV(S_t,w)\Biggr)\\[4pt]&amp;=-\alpha\,E(T)\,\nabla J(w)\end{aligned}$$
+</div>
+
+<p>$\alpha\,E(T)$는 양수다. 그러므로 ${\nabla J(w)\ne0}$이면 평균해서 고치는 방향은 $J(w)$의 gradient의 반대 방향이다. 그런데도 고치는 식에는 $v_\pi$를 넣지 않았고, 자주 지나는 state에 가중치를 따로 주지도 않았다. 증명은 건너뛰어도 된다.</p>
+
+<div class="box proof" id="proof-direction">
+<p class="box-label">증명 · 시각마다 더한 것을 state마다 모은다</p>
+<details>
+<summary>고칠 양의 합의 기댓값 구하기</summary>
+<p>시각의 차례로 더한 항을 state마다 다시 모으면 $\mu(s)$가 나온다. $\alpha$는 마지막에 곱하고, 아래 세 단계에서는 $\alpha$를 곱하기 전의 양을 ‘고칠 양’이라고 하자.</p>
+<figure id="fig-regroup">
+<svg class="plot" viewBox="0 0 340 168" width="422" height="208" role="img" aria-labelledby="fig-regroup-title">
+<title id="fig-regroup-title">다섯 시각에 state 가, 나, 가, 다, 나에 있었다. 시각의 차례로 더한 다섯 항을 state마다 모으면 가가 2번, 나가 2번, 다가 1번이다.</title>
+<text x="8" y="16" class="label " text-anchor="start" style="font-size:13.5px">시각의 차례로 더한다</text>
+<rect x="26" y="42" width="40" height="28" style="fill:var(--accent);fill-opacity:0.28"/>
+<text x="46" y="61" class="label " text-anchor="middle" style="font-size:14px">가</text>
+<text x="46" y="36" class="label muted" text-anchor="middle" style="font-size:13.5px">0</text>
+<text x="77" y="61" class="label muted" text-anchor="middle" style="font-size:14px">+</text>
+<rect x="88" y="42" width="40" height="28" style="fill:var(--warm);fill-opacity:0.28"/>
+<text x="108" y="61" class="label " text-anchor="middle" style="font-size:14px">나</text>
+<text x="108" y="36" class="label muted" text-anchor="middle" style="font-size:13.5px">1</text>
+<text x="139" y="61" class="label muted" text-anchor="middle" style="font-size:14px">+</text>
+<rect x="150" y="42" width="40" height="28" style="fill:var(--accent);fill-opacity:0.28"/>
+<text x="170" y="61" class="label " text-anchor="middle" style="font-size:14px">가</text>
+<text x="170" y="36" class="label muted" text-anchor="middle" style="font-size:13.5px">2</text>
+<text x="201" y="61" class="label muted" text-anchor="middle" style="font-size:14px">+</text>
+<rect x="212" y="42" width="40" height="28" style="fill:var(--muted);fill-opacity:0.28"/>
+<text x="232" y="61" class="label " text-anchor="middle" style="font-size:14px">다</text>
+<text x="232" y="36" class="label muted" text-anchor="middle" style="font-size:13.5px">3</text>
+<text x="263" y="61" class="label muted" text-anchor="middle" style="font-size:14px">+</text>
+<rect x="274" y="42" width="40" height="28" style="fill:var(--warm);fill-opacity:0.28"/>
+<text x="294" y="61" class="label " text-anchor="middle" style="font-size:14px">나</text>
+<text x="294" y="36" class="label muted" text-anchor="middle" style="font-size:13.5px">4</text>
+<text x="8" y="102" class="label " text-anchor="start" style="font-size:13.5px">state마다 모아 더한다</text>
+<rect x="26" y="114" width="40" height="28" style="fill:var(--accent);fill-opacity:0.28"/>
+<text x="46" y="133" class="label " text-anchor="middle" style="font-size:14px">가</text>
+<rect x="68" y="114" width="40" height="28" style="fill:var(--accent);fill-opacity:0.28"/>
+<text x="88" y="133" class="label " text-anchor="middle" style="font-size:14px">가</text>
+<text x="67" y="160" class="label muted" text-anchor="middle" style="font-size:13.5px">2번</text>
+<text x="120" y="133" class="label muted" text-anchor="middle" style="font-size:14px">+</text>
+<rect x="132" y="114" width="40" height="28" style="fill:var(--warm);fill-opacity:0.28"/>
+<text x="152" y="133" class="label " text-anchor="middle" style="font-size:14px">나</text>
+<rect x="174" y="114" width="40" height="28" style="fill:var(--warm);fill-opacity:0.28"/>
+<text x="194" y="133" class="label " text-anchor="middle" style="font-size:14px">나</text>
+<text x="173" y="160" class="label muted" text-anchor="middle" style="font-size:13.5px">2번</text>
+<text x="226" y="133" class="label muted" text-anchor="middle" style="font-size:14px">+</text>
+<rect x="238" y="114" width="40" height="28" style="fill:var(--muted);fill-opacity:0.28"/>
+<text x="258" y="133" class="label " text-anchor="middle" style="font-size:14px">다</text>
+<text x="258" y="160" class="label muted" text-anchor="middle" style="font-size:13.5px">1번</text>
+</svg>
+<figcaption><b>더하는 차례만 바꾼다.</b> State 가, 나, 다가 있는 문제의 예다. 위의 수는 시각이다.</figcaption>
+</figure>
+<ol>
+<li><details><summary><b>시각 $t$에 $s$에 있을 때 고칠 양이 전체 기댓값에 더하는 양은, 고칠 양의 return을 $v_\pi(s)$로 바꾸고 $P(S_t=s)$를 곱한 것이다.</b></summary>
+<ul>
+<li>$s$는 종료가 아닌 state다. ${P(S_t=s)&gt;0}$인 때를 먼저 보자. $t$까지의 기록을 알고 ${S_t=s}$라고 하면, 그 뒤의 기록이 나올 확률은 $s$에서 시작할 때와 같다. <a href="1020-monte-carlo-prediction.html#proof-first-visit">Monte Carlo prediction</a> 장의 증명에서 둘째 단계와 셋째 단계는 $s$가 처음 나왔다는 것을 쓰지 않으므로, 다시 나온 때에도 맞다.</li>
+<li>그래서 ${S_t=s}$라는 조건에서 $G_t$의 기댓값은 $v_\pi(s)$다. $w$를 고정했으므로 $V(s,w)$와 $\nabla_wV(s,w)$는 정해진 값이고, 같은 조건에서 고칠 양의 기댓값은 다음과 같다.
+$$\begin{aligned}&amp;\bigl(v_\pi(s)-V(s,w)\bigr)\\&amp;\ \cdot\nabla_wV(s,w)\end{aligned}$$</li>
+<li><a href="277-conditional-expectation.html#thm-total">Law of total expectation</a>에 따라, ${S_t=s}$일 때만 고칠 양을 쓰고 아니면 0으로 둔 것의 기댓값은 이 식에 $P(S_t=s)$를 곱한 것이다.</li>
+<li>${P(S_t=s)=0}$이면 이렇게 둔 것은 확률 1로 0이다. 기댓값도 0이라 결론은 같다.</li>
+</ul></details></li>
+<li><details><summary><b>걸음 수가 우연히 정해져도, 시각마다 구한 기댓값을 모두 더하면 된다.</b></summary>
+<ul>
+<li>처음 $m$걸음에서 고칠 양은 유한 개이므로, 합의 기댓값은 기댓값의 합이다. 이미 끝났으면 0을 더한다.</li>
+<li>Reward의 절댓값이 $c$ 이하라고 하자. $0\le\gamma\le1$이므로 ${\lvert G_t\rvert\le cT}$다.</li>
+<li>State는 유한 개다. $\lvert V(s,w)\rvert$ 가운데 가장 큰 수를 $q$, $\nabla_wV(s,w)$의 성분의 절댓값 가운데 가장 큰 수를 $d$라고 하자. $m$걸음 뒤에 고칠 양을 모두 더하면, 성분의 절댓값은 ${T\le m}$일 때 0이고 ${T&gt;m}$일 때 ${T(cT+q)d}$ 이하다.</li>
+<li><a href="390-absorbing-markov-chains.html#thm-absorbing">걸음 수의 기댓값은 유한하고</a>, <a href="1020-monte-carlo-prediction.html#converge">걸음 수의 제곱의 기댓값도 유한하다</a>. 그래서 ${T&gt;m}$일 때만 ${T(cT+q)d}$를 쓰고 아니면 0으로 둔 것의 기댓값은 $m$을 늘리면 0에 수렴한다. $T$의 값마다 나누어 더한 수렴하는 급수에서 앞의 $m$개를 뺀 나머지이기 때문이다.</li>
+<li>$m$을 한없이 늘리면, 전체의 기댓값은 시각마다의 기댓값을 모두 더한 것이다.</li>
+</ul></details></li>
+<li><details><summary><b>State마다 모으면 $-E(T)\,\nabla J(w)$다.</b></summary>
+<ul>
+<li>1단계의 결과를 모든 state와 모든 시각에서 더하고 state마다 모으면, $s$마다 $\sum_tP(S_t=s)$가 곱해진다. 이 합은 $s$에 있는 걸음 수의 기댓값이다.</li>
+<li>$\mu(s)$의 정의에 따라 이 기댓값은 $E(T)\,\mu(s)$다. 그러므로 $\alpha$를 곱하기 전의 합의 기댓값은 다음과 같다.
+$$\begin{aligned}&amp;E(T)\sum_s\mu(s)\\&amp;\ \cdot\bigl(v_\pi(s)-V(s,w)\bigr)\\&amp;\ \cdot\nabla_wV(s,w)\end{aligned}$$</li>
+<li>$J(w)$는 유한 개의 항을 더한 것이므로 하나씩 미분할 수 있다. 제곱을 미분하면 2가 나와 $\frac12$과 약분되고, $-V(s,w)$를 미분하면 음의 부호가 붙는다.
+$$\begin{aligned}&amp;\nabla J(w)=-\sum_s\mu(s)\\&amp;\ \cdot\bigl(v_\pi(s)-V(s,w)\bigr)\\&amp;\ \cdot\nabla_wV(s,w)\end{aligned}$$</li>
+<li>두 식을 비교하고 $\alpha$를 곱하면 정리의 식이다.</li>
+</ul></details></li>
+</ol>
+<p><b>이 증명이 뜻하는 것.</b> 참값 $v_\pi$를 몰라도 $J(w)$를 줄이는 방향을 어림할 수 있다. 시각 $t$에 $s$에 있을 때 그때부터 받는 return은 하나하나 달라도, 그 기댓값은 $v_\pi(s)$이기 때문이다. 가중치 $\mu(s)$도 따로 계산할 필요가 없다. 자주 지나는 state의 항은 그만큼 여러 번 더해진다. 다만 한 episode 동안 $w$를 고정하고, 추정하려는 policy로 겪을 때의 이야기다. 이때 고칠 양의 합의 기댓값은 $\nabla J(w)$의 반대 방향이고, ${\nabla J(w)=0}$이면 0이다.</p>
+</details>
+</div>
+
+<h3 id="immediate">걸음마다 바로 고치면</h3>
+
+<p>Gradient Monte Carlo는 $w$를 고정하지 않고 걸음마다 바로 고친다. 결과가 $w$를 고정하고 한꺼번에 더했을 때와 꼭 같지는 않다. Feature가 언제나 1 하나뿐이고 ${w=0}$, ${\alpha=0.5}$라고 하자. 한 episode에서 return 1을 두 번 받으면, 고정하고 더할 때는 ${0.5+0.5=1}$이 된다. 바로 고치면 0.5가 된 다음 0.75가 된다. 한 episode의 기록과 처음 $w$를 정해 두면, 일차식에서는 step size가 0에 가까워질수록 두 결과의 차이도 0에 가까워진다. $w$가 한 episode 동안 조금만 바뀌기 때문이다.</p>
+
+<p>Step size를 줄여 가며 episode를 끝없이 겪으면 $w$는 어디로 갈까? <a href="808-stochastic-gradient-descent.html#thm-decrease">Stochastic gradient descent</a> 장의 정리는 쓸 수 없다. 그 정리에서는 자료를 매번 독립으로 뽑는데, 같은 episode의 서로 다른 걸음에서 얻은 자료는 일반적으로 독립이 아니다. 또 어림한 gradient의 분산이 $w$에 따라 한없이 커질 수 있다. 그래서 다음은 증명하지 않고 받아들인다.</p>
+
+<div class="box theorem" id="thm-convergence">
+<p class="box-label">정리 · linear approximation에서의 수렴</p>
+<p><a href="#thm-direction">고칠 양의 합의 기댓값</a> 정리에서 문제와 policy에 둔 조건이 성립하고 ${V(s,w)=w^Tx(s)}$다. 서로 독립인 episode를 끝없이 겪으며, 첫 state는 언제나 같은 분포에서 뽑는다. ${\mu(s)&gt;0}$인 state마다 $x(s)^T$를 행으로 쌓으면, 이 행렬의 열은 linearly independent다. $k$번째 episode에서는 미리 정해 둔 step size $\alpha_k$ 하나를 계속 쓴다. 수열 $\alpha_k$는 <a href="808-stochastic-gradient-descent.html#def-robbins-monro">Robbins–Monro conditions</a>를 만족한다.</p>
+<p>그러면 확률 1로 $w$는 $J(w)$를 가장 작게 하는 하나뿐인 벡터에 수렴한다. 걸음마다 바로 고쳐도, episode가 끝난 뒤 한꺼번에 고쳐도 같은 벡터에 수렴한다.</p>
+</div>
+
+<p>$w$의 일차식이 아니면 $J(w)$가 가장 작은 곳으로 간다고 말할 수 없다.</p>
+
+<p>앞의 기록을 episode 10000개까지 늘려 gradient Monte Carlo로 직선을 고쳐 보자. ${w=(0,0)^T}$에서 시작했고, step size는 첫 episode에서 $\frac{0.5}{100}$, 그다음부터 $\frac{0.5}{101}$, $\frac{0.5}{102}$, …로 줄였다.</p>
+
+<figure id="fig-learn">
+<div class="plot-host" id="learn-plot"></div>
+<figcaption><b>Episode 10000개를 이어 겪은 기록 하나에서 직선이 움직인 모습.</b> 양 끝이 조금 휜 선이 참값이다. 나머지에는 그때까지 겪은 episode의 수를 적었다.</figcaption>
+</figure>
+
+<div class="table-wrap" id="table-learn">
+<table>
+<caption>겪은 episode의 수와 직선의 오차 $\sqrt{2J(w)}$</caption>
+<thead><tr><th scope="col">Episode</th><th scope="col">$w_1$</th><th scope="col">$w_2$</th><th scope="col">오차</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>0</td><td>0</td><td>0.539</td></tr>
+<tr><td>1</td><td>0.343</td><td>0.209</td><td>0.166</td></tr>
+<tr><td>10</td><td>0.669</td><td>0.425</td><td>0.397</td></tr>
+<tr><td>100</td><td>0.138</td><td>0.538</td><td>0.127</td></tr>
+<tr><td>1000</td><td>−0.074</td><td>0.870</td><td>0.140</td></tr>
+<tr><td>10000</td><td>0.055</td><td>0.928</td><td>0.020</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>첫 episode는 362번부터 932번까지의 칸만 지나고 오른쪽으로 나갔다. 그런데 지나지 않은 1번 칸의 추정값도 0에서 약 0.343으로 커졌다. 참값은 약 0.039다. Episode 1개 뒤보다 10개 뒤의 오차가 크고, 100개 뒤보다 1000개 뒤의 오차가 조금 크다. 이 기록에서는 처음 10개 가운데 8개가 오른쪽으로 끝났다. 이렇게 우연히 한쪽 결과가 많이 나오면 직선도 그쪽으로 움직이므로, episode를 늘릴 때마다 오차가 줄지는 않는다.</p>
+
+<p>같은 episode 100개의 기록에서 least squares로 구한 직선의 오차는 약 0.049다. 이 기록에서는 gradient Monte Carlo보다 작다. 이 예처럼 $w$의 성분이 둘뿐이면 한꺼번에 푸는 편이 쉽다.</p>
+
+<h2 id="answer">답</h2>
+
+<div class="box key" id="key-answer">
+<p class="box-label">질문의 답</p>
+<p>State마다 feature를 정하고, parameter $w$가 있는 식 하나로 모든 state의 value를 추정한다. 겪은 state의 return에 맞게 $w$를 정한다. 겪지 않은 state의 추정값도 같은 $w$로 계산한다. 그 계산에 쓰는 $w$의 성분이 기록으로 정해져 있으면 그 state의 value도 추정할 수 있다. 식이 value의 모양을 잘 나타내지 못하거나 기록이 적으면, 추정값이 참값과 많이 다를 수 있다.</p>
+<p>Linear approximation이면 모은 return으로 least squares를 풀어 $w$를 정할 수 있다. 자주 나온 state에 큰 가중치가 붙는다. Gradient Monte Carlo로 episode를 겪으며 $w$를 조금씩 고칠 수도 있다.</p>
+</div>
+
+<p>1000칸의 예에서 한 번도 지나지 않은 1000번 칸을, episode 100개의 기록에 least squares로 맞춘 직선으로 추정하면 약 0.979였다. 참값은 약 0.961이다.</p>
+
+<p>식이 꼭 $w$의 일차식일 필요는 없다. Neural network로 value를 추정하는 방법은 <a href="1032-deep-q-network.html">Deep Q-network</a> 장에서 다룬다.</p>
+
+<p><a href="1005-policy-classes.html#vfa">Classes of policies</a> 장의 VFA(value function approximation)는 이름이 같지만, 추정한 value를 써서 action을 정하는 policy의 한 종류다.</p>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>이 장의 1000칸 예에서는 어느 쪽으로 나가는지 보아야 return을 안다. 그래서 episode가 끝난 뒤에야 $w$를 고친다. <a href="1021-temporal-difference-learning.html#def-td-learning">TD target</a>을 return 자리에 넣으면 한 걸음마다 고칠 수 있다. 그런데 TD target에는 다음 state의 추정값이 들어가므로, target도 $w$에 따라 바뀐다. 이때는 $w$를 어느 방향으로 고쳐야 할까? <a href="1031-semi-gradient-td.html">Semi-gradient TD</a> 장에서 다룬다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+<p class="box-label">이 장에서 기억할 것</p>
+<ul>
+<li><a href="#def-vfa">Value function approximation</a>은 parameter $w$가 있는 식 하나로 모든 state의 value를 추정한다. Linear approximation은 ${V(s,w)=w^Tx(s)}$다.</li>
+<li>겪지 않은 state의 추정값도 겪은 state의 return에 맞춘 $w$로 계산한다. 그 계산에 쓰는 $w$의 성분이 <a href="#one-answer">기록으로 정해져 있으면</a> 그 state의 value도 추정할 수 있다. 추정값이 언제나 정확한 것은 아니다.</li>
+<li>State마다 따로 둔 추정값과 state aggregation도 <a href="#fig-features">feature를 정하기에 따라</a> linear approximation이 된다. Feature가 같은 state의 추정값은 언제나 같으므로, 그 state들의 value가 다르면 적어도 한 state에서는 추정값이 참값과 다르다.</li>
+<li>Linear approximation에서는 <a href="#least-squares">least squares</a>로 $w$를 정할 수 있다. Feature 행렬의 열이 linearly independent이면 $w$는 하나다.</li>
+<li><a href="#def-objective">$J(w)$</a>는 state마다 제곱 오차에 $\mu(s)$를 곱해 더한 뒤 반으로 나눈 것이다. $\mu(s)$는 $s$에 있는 걸음 수의 기댓값을 전체 걸음 수의 기댓값으로 나눈 것이고, 할인하지 않고 센다. 첫 state는 종료가 아니고 걸음 수의 기댓값은 유한해야 한다.</li>
+<li><a href="#def-gradient-mc">Gradient Monte Carlo</a>는 $w$에 step size $\alpha$, 차이 ${G_t-V(S_t,w)}$, gradient $\nabla_wV(S_t,w)$의 곱을 더한다. 한 episode 동안 $w$를 고정하면 고칠 양의 합의 기댓값이 ${-\alpha\,E(T)\,\nabla J(w)}$임을 <a href="#thm-direction">증명</a>했다. <a href="#thm-convergence">수렴 정리</a>는 증명 없이 받아들였다.</li>
+</ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-update">
+<p class="box-label">질문 1</p>
+<p>직선의 추정값에서 ${w=(0.25,0.53)^T}$, ${\alpha=0.1}$이다. 200번 칸을 지났고 그때의 return은 0이다. 새 $w$는 얼마인가? 지나지 않은 900번 칸의 추정값은 얼마에서 얼마로 바뀌는가?</p>
+<details><summary>답 보기</summary>
+<p>200번 칸의 추정값은 ${0.25+0.53\cdot0.2=0.356}$이고, 차이는 ${0-0.356=-0.356}$이다.</p>
+$$\begin{aligned}&amp;\begin{pmatrix}0.25\\0.53\end{pmatrix}-0.0356\begin{pmatrix}1\\0.2\end{pmatrix}\\[4pt]&amp;=\begin{pmatrix}0.2144\\0.52288\end{pmatrix}\end{aligned}$$
+<p>900번 칸의 추정값은 0.727에서 약 0.685로 작아진다. 900번 칸도 같은 $w$로 계산하므로, 200번 칸을 지나고 $w$를 고치면 함께 바뀐다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-distance">
+<p class="box-label">질문 2</p>
+<p>1000칸의 예에서 feature를 1과, 가운데에서 떨어진 거리를 1000으로 나눈 $\frac{\lvert s-500.5\rvert}{1000}$로 정했다. Episode를 많이 겪으면 1번 칸과 1000번 칸의 추정값이 모두 참값에 가까워질 수 있을까?</p>
+<details><summary>답 보기</summary>
+<p>그럴 수 없다. 두 칸은 가운데에서 떨어진 거리가 499.5로 같으므로 feature가 같고, 추정값도 언제나 같다. 그런데 참값은 약 0.04와 0.96이다.</p>
+<p>이 feature로 $J(w)$를 가장 작게 하면 두 칸의 추정값이 모두 약 0.50이고, 오차 $\sqrt{2J(w)}$는 약 0.20이다. 기록이 모자란 것이 아니라 feature가 왼쪽과 오른쪽을 구별하지 못하는 것이다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-linear">
+<p class="box-label">질문 3 · 틀린 문장 고치기</p>
+<p>‘State aggregation의 추정값은 계단 모양이므로 linear approximation이 아니다.’ 어디가 틀렸는가?</p>
+<details><summary>답 보기</summary>
+<p>Linear approximation은 추정값이 $w$의 일차식이라는 뜻이다. 추정값이 칸 번호의 일차식일 필요는 없다.</p>
+<p>묶음마다 feature를 하나씩 두고, 칸이 그 묶음에 있으면 1, 아니면 0으로 정하자. 그러면 추정값은 $w^Tx(s)$이므로 linear approximation이다. 칸 번호를 가로축에 놓고 그리면 계단이 될 뿐이다.</p>
+</details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var byId = function (id) { return document.getElementById(id); };
+  /* 칸 번호와 참값. 연립방정식을 풀어 구했다. */
+  var TRUE = [[1, 0.03902], [25, 0.05517], [50, 0.07482], [75, 0.09739], [100, 0.12291], [125, 0.14581], [150, 0.16918], [175, 0.19288], [200, 0.21653], [225, 0.24006], [250, 0.26365], [275, 0.28725], [300, 0.31083], [325, 0.33442], [350, 0.358], [375, 0.38159], [400, 0.40518], [425, 0.42877], [450, 0.45235], [475, 0.47594], [500, 0.49953], [525, 0.52312], [550, 0.5467], [575, 0.57029], [600, 0.59388], [625, 0.61746], [650, 0.64105], [675, 0.66464], [700, 0.68823], [725, 0.71181], [750, 0.73541], [775, 0.759], [800, 0.78253], [825, 0.80617], [850, 0.82987], [875, 0.85327], [900, 0.87601], [925, 0.90165], [950, 0.92434], [975, 0.9441], [1000, 0.96098]];
+  var GROUP = [0.085, 0.1742, 0.2669, 0.3605, 0.4567, 0.5464, 0.6396, 0.7331, 0.8258, 0.915], FIT_GROUP = [0.029, 0.1017, 0.2248, 0.2627, 0.4149, 0.5095, 0.6083, 0.6954, 0.8419, 0.9339], SHARE = [0.0291, 0.0641, 0.0996, 0.1349, 0.1787, 0.1666, 0.1346, 0.0994, 0.0639, 0.0291];
+  var UP = [0, 0, 0, 1, 1, 0, 0, 3, 1, 0, 6, 5, 3, 6, 3, 5, 6, 5, 8, 7, 6, 6, 16, 17, 18, 23, 25, 23, 23, 30, 19, 22, 22, 21, 32, 42, 33, 40, 36, 37, 38, 61, 52, 63, 66, 52, 67, 60, 77, 117, 81, 89, 75, 79, 80, 120, 96, 99, 103, 94, 98, 73, 94, 96, 92, 66, 85, 95, 76, 76, 59, 76, 62, 62, 74, 63, 66, 56, 53, 43, 57, 60, 64, 54, 43, 33, 47, 36, 41, 39, 33, 26, 36, 29, 26, 16, 23, 15, 11, 11], DOWN = [11, 13, 15, 14, 20, 14, 26, 22, 35, 31, 31, 56, 35, 48, 46, 56, 54, 58, 40, 53, 62, 68, 59, 62, 63, 60, 66, 64, 65, 76, 69, 82, 75, 89, 91, 82, 90, 101, 86, 88, 92, 88, 77, 76, 82, 90, 82, 99, 88, 147, 101, 80, 100, 87, 88, 93, 98, 81, 78, 76, 72, 69, 60, 61, 64, 45, 58, 39, 41, 39, 48, 42, 29, 32, 25, 24, 20, 15, 24, 10, 13, 10, 19, 11, 5, 7, 9, 4, 3, 8, 2, 7, 0, 2, 1, 2, 0, 1, 1, 0], EMPTY = [2, 3, 4, 5, 7, 8, 14, 15, 16, 17, 18, 25, 26, 27, 29, 33, 38, 40, 41, 44, 54, 55, 60, 72, 80, 109, 970, 986, 987, 990, 991, 994, 995, 997, 1000];
+  var TICKS = [1, 250, 500, 750, 1000];
+  var decimal = function (x, n) { var s = (Math.abs(x) + 1e-9).toFixed(n); return (x < 0 && Number(s) !== 0 ? '−' : '') + s; };
+  function broken(fig, points, cls, width) {
+    for (var i = 1; i < points.length; i++) fig.line(points[i - 1], points[i], { cls: cls }).style.strokeWidth = width;
+  }
+  function stairs(fig, values, cls, width) {
+    values.forEach(function (v, i) { fig.line([i * 100 + 1, v], [i * 100 + 100, v], { cls: cls }).style.strokeWidth = width; });
+  }
+  /* 가로축보다 아래까지 그리는 그림에서는 칸 번호를 맨 아래에 쓴다. */
+  function cellNumbers(fig, bottom, top) {
+    TICKS.forEach(function (s) {
+      fig.line([s, bottom], [s, top], { cls: 'grid' }).setAttribute('class', 'grid');
+      fig.text([s, bottom], String(s), { dy: 18, anchor: 'middle' }).setAttribute('class', 'tick');
+    });
+  }
+  function axes(fig, y) {
+    fig.text([1, y], '추정값', { dx: -36, dy: -13, cls: 'muted' });
+  }
+  var base = { x: [1, 1000], aspect: 0.72, maxWidth: 480, pad: { l: 40, r: 18, t: 28, b: 46 }, xTicks: TICKS, yTicks: [0, 0.25, 0.5, 0.75, 1] };
+  function make(id, extra, draw) { return Plot.create(byId(id), Object.assign({}, base, extra), draw); }
+
+  make('groups-plot', { y: [0, 1], label: '참값은 1번 칸의 약 0.04에서 1000번 칸의 약 0.96까지 거의 곧게 올라간다. 묶음의 값은 100칸마다 한 단씩 올라가는 계단이다.' }, function (fig) {
+    broken(fig, TRUE, 'curve', 1.8);
+    stairs(fig, GROUP, 'accent', 3.4);
+    fig.point([1, 0.03902], { cls: 'curve', r: 5 });
+    fig.point([100, 0.12291], { cls: 'curve', r: 5 });
+    fig.text([1, 1], 'value', { dx: -36, dy: -13, cls: 'muted' });
+    fig.text([1000, 0], '칸', { dy: 39, anchor: 'end', cls: 'muted' });
+  });
+
+  make('fit-plot', { y: [-0.16, 1.1], aspect: 0.86, xTicks: [], label: 'episode 100개의 기록에 맞춘 계단과 직선. 나온 return은 높이 0과 1에만 있다. 계단은 그 사이에 있고, 직선도 66번 칸부터 그 사이에 있다.' }, function (fig) {
+    cellNumbers(fig, -0.16, 1.1);
+    [[UP, 1], [DOWN, 0]].forEach(function (one) {
+      one[0].forEach(function (n, i) {
+        if (!n) return;
+        var r = fig.rect([i * 10 + 1, one[1] - 0.025], [Math.min(i * 10 + 11, 1000), one[1] + 0.025], { cls: '' });
+        r.style.fill = 'var(--ink-soft)';
+        r.style.stroke = 'none'; r.style.fillOpacity = Math.min(1, n / 100);
+      });
+    });
+    broken(fig, TRUE, 'curve', 1.6);
+    stairs(fig, FIT_GROUP, 'warm', 2.6);
+    fig.line([1, -0.06707], [1000, 0.97931], { cls: 'accent' }).style.strokeWidth = 3;
+    EMPTY.forEach(function (s) { fig.line([s, -0.16], [s, -0.11], { cls: 'curve' }).style.strokeWidth = 1.2; });
+    fig.text([1, 1], 'return 1', { dx: 6, dy: 22, cls: 'muted' });
+    fig.text([1000, 0], 'return 0', { dx: -4, dy: -13, anchor: 'end', cls: 'muted' });
+    axes(fig, 1.1);
+    fig.text([1000, -0.16], '칸', { dy: 39, anchor: 'end', cls: 'muted' });
+  });
+
+  make('mu-plot', { x: [0, 10], y: [0, 0.2], aspect: 0.6, xTicks: [], yTicks: [0, 0.05, 0.1, 0.15, 0.2], label: '100칸 묶음마다 걸음의 비율. 왼쪽부터 ' + SHARE.join(', ') + '이다.' }, function (fig) {
+    SHARE.forEach(function (v, i) {
+      fig.rect([i + 0.12, 0], [i + 0.88, v], { cls: 'fill-accent' });
+      if (i === 3 || i === 4 || i === 9) fig.text([i + 0.5, v], decimal(v, 3), { dy: -7, anchor: 'middle', cls: '' });
+    });
+    ['1~100', '', '', '', '401~500', '', '', '', '', '901~1000'].forEach(function (s, i) { if (s) fig.text([i + (i === 9 ? 1 : 0.5), 0], s, { dy: 19, anchor: i === 9 ? 'end' : 'middle', cls: 'muted' }); });
+    fig.text([0, 0.2], '걸음의 비율', { dx: -36, dy: -13, cls: 'muted' });
+    fig.text([10, 0], '칸', { dy: 39, anchor: 'end', cls: 'muted' });
+  });
+
+  /* 칸 하나의 return으로 고친다. 두 방법 모두 0.2 + 0.5 × 칸/1000에서 시작하고 step size는 0.1이다. */
+  var w, cells, times, last, before;
+  function restart() {
+    w = [0.2, 0.5]; times = 0; last = null; before = null; cells = {};
+  }
+  var line = function (p, s) { return p[0] + p[1] * s / 1000; };
+  var own = function (s) { return s in cells ? cells[s] : line([0.2, 0.5], s); };
+  var chosen = 1;
+  restart();
+  var oneY = { y: [-0.25, 1.25], aspect: 0.42, xTicks: [], pad: { l: 40, r: 18, t: 22, b: 24 }, yTicks: [0, 0.5, 1] };
+  /* 고치기 전에 지난 칸의 지금 추정값과 그때의 return을 표시한다. */
+  function mark(fig, value) {
+    var s = Number(byId('one-cell').value);
+    fig.line([Math.max(1, s - 22), chosen], [Math.min(1000, s + 22), chosen], { cls: 'warm' }).style.strokeWidth = 3;
+    var ring = fig.point([s, value(s)], { cls: 'warm', r: 5 });
+    ring.style.fill = 'none'; ring.style.stroke = 'var(--warm)'; ring.style.strokeWidth = 2;
+    fig.text([1, 1.25], '추정값', { dx: -36, dy: -9, cls: 'muted' });
+    fig.text([1, -0.25], '칸', { dx: -26, dy: 18, cls: 'muted' });
+  }
+  var separate = make('own-plot', Object.assign({ label: '칸마다 따로 둔 추정값. 지난 칸의 점만 움직인다.' }, oneY), function (fig) {
+    cellNumbers(fig, -0.25, 1.25);
+    fig.line([1, line([0.2, 0.5], 1)], [1000, 0.7], { cls: 'curve' }).style.strokeWidth = 2.4;
+    Object.keys(cells).forEach(function (s) {
+      s = Number(s);
+      fig.line([s, line([0.2, 0.5], s)], [s, cells[s]], { cls: 'accent' }).style.strokeWidth = 1.4;
+      fig.point([s, cells[s]], { cls: s === last ? 'accent' : 'curve', r: s === last ? 6 : 4 });
+    });
+    mark(fig, own);
+  });
+  var together = make('line-plot', Object.assign({ label: '직선의 추정값. 고칠 때마다 선 전체가 움직인다.' }, oneY), function (fig) {
+    cellNumbers(fig, -0.25, 1.25);
+    if (before) fig.line([1, line(before, 1)], [1000, line(before, 1000)], { cls: 'muted dashed' });
+    fig.line([1, line(w, 1)], [1000, line(w, 1000)], { cls: 'accent' }).style.strokeWidth = 3;
+    if (last) fig.point([last, line(w, last)], { cls: 'accent', r: 6 });
+    mark(fig, function (s) { return line(w, s); });
+  });
+  function show() {
+    var s = Number(byId('one-cell').value);
+    byId('one-cell-value').textContent = s;
+    byId('one-times').textContent = times;
+    byId('own-900').textContent = decimal(own(900), 3);
+    byId('line-900').textContent = decimal(line(w, 900), 3);
+    byId('own-100').textContent = decimal(own(100), 3);
+    byId('line-100').textContent = decimal(line(w, 100), 3);
+    byId('own-now').textContent = last ? decimal(own(last), 3) : '–';
+    byId('line-now').textContent = last ? decimal(line(w, last), 3) : '–';
+    byId('one-last').textContent = last ? last + '번' : '고친 칸';
+    Array.prototype.forEach.call(document.querySelectorAll('#fig-one-step [data-return]'), function (b) { b.setAttribute('aria-pressed', String(Number(b.dataset.return) === chosen)); });
+    separate.redraw(); together.redraw();
+  }
+  byId('one-cell').value = 600;
+  byId('one-cell').addEventListener('input', show);
+  Array.prototype.forEach.call(document.querySelectorAll('#fig-one-step [data-return]'), function (b) { b.addEventListener('click', function () { chosen = Number(b.dataset.return); show(); }); });
+  byId('one-apply').addEventListener('click', function () {
+    var s = Number(byId('one-cell').value), gap = chosen - line(w, s);
+    cells[s] = own(s) + 0.1 * (chosen - own(s));
+    before = w.slice();
+    w = [w[0] + 0.1 * gap, w[1] + 0.1 * gap * s / 1000];
+    last = s; times += 1; show();
+  });
+  byId('one-reset').addEventListener('click', function () { restart(); byId('one-cell').value = 600; chosen = 1; show(); });
+  show();
+
+  /* 기록 하나에서 episode마다 step size를 줄이며 고친 w. 앞의 수는 겪은 episode의 수다. */
+  var LEARN = [[0, 0, 0], [1, 0.34296, 0.209], [100, 0.13843, 0.53821], [10000, 0.05485, 0.92845]];
+  make('learn-plot', { y: [0, 1], label: '참값과, episode를 0개, 1개, 100개, 10000개 겪은 뒤의 직선. 10000개 뒤의 직선은 참값과 가깝다.' }, function (fig) {
+    broken(fig, TRUE, 'curve', 1.8);
+    LEARN.forEach(function (one, i) {
+      var l = fig.line([1, line(one.slice(1), 1)], [1000, line(one.slice(1), 1000)], { cls: i === 3 ? 'accent' : 'warm' });
+      l.style.strokeWidth = i === 3 ? 3.2 : 2;
+      if (i < 3) l.style.strokeDasharray = ['1 5', '7 5', ''][i];
+    });
+    [['0개', 0, -8], ['100개', 0.6767, -8]].forEach(function (one) { fig.text([1000, one[1]], one[0], { dy: one[2], dx: -2, anchor: 'end', cls: 'warm' }); });
+    fig.text([30, 0.35], '1개', { dy: -8, cls: 'warm' });
+    fig.text([700, 0.76], '10000개', { dy: -8, anchor: 'end', cls: 'accent' });
+    axes(fig, 1);
+    fig.text([1000, 0], '칸', { dy: 39, anchor: 'end', cls: 'muted' });
+  });
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
