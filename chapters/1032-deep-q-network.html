@@ -3,20 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>deep Q-network · 수학이라는 언어</title>
+<title>deep Q-network: 겪은 걸음을 모아 두고 target을 잠시 고정해 배우는 방법 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="reinforcement-learning">
 <meta name="book:order" content="5440">
-<meta name="book:summary" content="neural network로 Q-learning을 하면 왜 학습이 흔들리고, 무엇으로 가라앉히나?">
+<meta name="book:summary" content="Q-learning의 추정값을 neural network로 계산한다. 걸음마다 바로 고치면 학습이 흔들리거나 무너질 수 있다. 무엇을 바꾸어야 더 안정되게 배울까?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+/* 그림 위의 색 안내와 가운데 맞춘 표 */
+.color-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 16px; margin: 0 auto 6px; padding: 0; list-style: none; color: var(--ink-soft); font-size: .88em; }
+.color-key li { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.color-key i { width: 22px; height: 0; border-top: 3px solid var(--accent); }
+.color-key i.warm { border-color: var(--warm); }
+.color-key i.dash { border-top-style: dashed; }
+.color-key i.dot { width: 11px; height: 11px; border: 0; border-radius: 50%; background: var(--accent); }
+.color-key i.square { width: 11px; height: 11px; border: 0; background: var(--warm); }
+.color-key i.band { height: 11px; border: 0; background: var(--accent); opacity: .22; }
+.even th, .even td { padding-inline: 9px; text-align: center; white-space: normal; }
+.even caption { caption-side: top; margin: 0 0 .6em; }
+.even tbody th { border-bottom: 1px solid var(--rule); }
+@media (max-width: 420px) { .even th, .even td { padding-inline: 4px; font-size: 14px; } }
+#interval-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+#interval-buttons .tap { padding-inline: 4px; }
+</style>
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="neural network로 Q-learning을 하면 왜 학습이 흔들리고, 무엇으로 가라앉히나?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="Q-learning의 추정값을 neural network로 계산한다. 걸음마다 바로 고치면 학습이 흔들리거나 무너질 수 있다. 무엇을 바꾸어야 더 안정되게 배울까?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/1032-deep-q-network.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="deep Q-network">
-<meta property="og:description" content="neural network로 Q-learning을 하면 왜 학습이 흔들리고, 무엇으로 가라앉히나?">
+<meta property="og:title" content="deep Q-network: 겪은 걸음을 모아 두고 target을 잠시 고정해 배우는 방법">
+<meta property="og:description" content="Q-learning의 추정값을 neural network로 계산한다. 걸음마다 바로 고치면 학습이 흔들리거나 무너질 수 있다. 무엇을 바꾸어야 더 안정되게 배울까?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/1032-deep-q-network.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +50,733 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>deep Q-network</h1>
-  <p class="lead">neural network로 Q-learning을 하면 왜 학습이 흔들리고, 무엇으로 가라앉히나?</p>
+  <h1>deep Q-network: 겪은 걸음을 모아 두고 target을 잠시 고정해 배우는 방법</h1>
+  <p class="lead">Q-learning의 추정값을 neural network로 계산한다. 걸음마다 바로 고치면 학습이 흔들리거나 무너질 수 있다. 무엇을 바꾸어야 더 안정되게 배울까?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">표 대신 neural network로 Q-learning을 하면</h2>
+
+<p><a href="1025-q-learning.html#def-q-learning">Q-learning</a>에서는 state와 action의 쌍마다 추정값을 표에 따로 적었다. State가 너무 많으면 표를 만들 수 없다. 그래서 <a href="1031-semi-gradient-td.html#sarsa">semi-gradient TD</a> 장에서처럼, parameter $w$가 있는 식 $Q(s,a,w)$로 추정값을 계산하자. 이번에는 그 식으로 <a href="954-neural-networks.html#def-neural-network">neural network</a>를 쓴다.</p>
+
+<figure id="fig-network">
+<svg class="plot" viewBox="0 0 340 212" width="422" height="263" role="img" aria-labelledby="fig-network-title">
+<title id="fig-network-title">State s를 넣으면 hidden layer를 지나 왼쪽과 오른쪽의 추정값이 하나씩 나온다.</title>
+<rect x="6" y="82" width="66" height="36" rx="6" class="line curve" style="fill:var(--paper);fill-opacity:1;stroke-width:1.7"/>
+<text x="39" y="105" class="label " text-anchor="middle" style="font-size:13.5px">state s</text>
+<line x1="72" y1="100" x2="143" y2="30" class="line muted" style="stroke-width:0.9"/>
+<line x1="72" y1="100" x2="143" y2="65" class="line muted" style="stroke-width:0.9"/>
+<line x1="72" y1="100" x2="143" y2="100" class="line muted" style="stroke-width:0.9"/>
+<line x1="72" y1="100" x2="143" y2="135" class="line muted" style="stroke-width:0.9"/>
+<line x1="72" y1="100" x2="143" y2="170" class="line muted" style="stroke-width:0.9"/>
+<line x1="157" y1="30" x2="222" y2="62" class="line muted" style="stroke-width:0.9"/>
+<line x1="157" y1="30" x2="222" y2="138" class="line muted" style="stroke-width:0.9"/>
+<line x1="157" y1="65" x2="222" y2="62" class="line muted" style="stroke-width:0.9"/>
+<line x1="157" y1="65" x2="222" y2="138" class="line muted" style="stroke-width:0.9"/>
+<line x1="157" y1="100" x2="222" y2="62" class="line muted" style="stroke-width:0.9"/>
+<line x1="157" y1="100" x2="222" y2="138" class="line muted" style="stroke-width:0.9"/>
+<line x1="157" y1="135" x2="222" y2="62" class="line muted" style="stroke-width:0.9"/>
+<line x1="157" y1="135" x2="222" y2="138" class="line muted" style="stroke-width:0.9"/>
+<line x1="157" y1="170" x2="222" y2="62" class="line muted" style="stroke-width:0.9"/>
+<line x1="157" y1="170" x2="222" y2="138" class="line muted" style="stroke-width:0.9"/>
+<circle cx="150" cy="30" r="8" class="line curve" style="fill:var(--paper);stroke-width:1.5"/>
+<circle cx="150" cy="65" r="8" class="line curve" style="fill:var(--paper);stroke-width:1.5"/>
+<circle cx="150" cy="100" r="8" class="line curve" style="fill:var(--paper);stroke-width:1.5"/>
+<circle cx="150" cy="135" r="8" class="line curve" style="fill:var(--paper);stroke-width:1.5"/>
+<circle cx="150" cy="170" r="8" class="line curve" style="fill:var(--paper);stroke-width:1.5"/>
+<rect x="222" y="45" width="112" height="34" rx="6" class="line accent" style="fill:var(--accent);fill-opacity:0.1;stroke-width:1.7"/>
+<rect x="222" y="121" width="112" height="34" rx="6" class="line accent" style="fill:var(--accent);fill-opacity:0.1;stroke-width:1.7"/>
+<text x="278" y="67" class="label accent" text-anchor="middle" style="font-size:13.5px">Q(s, 왼쪽, w)</text>
+<text x="278" y="143" class="label accent" text-anchor="middle" style="font-size:13.5px">Q(s, 오른쪽, w)</text>
+<text x="150" y="202" class="label muted" text-anchor="middle" style="font-size:13.5px">hidden layer</text>
+<text x="278" y="202" class="label muted" text-anchor="middle" style="font-size:13.5px">action마다 수 하나</text>
+<text x="39" y="202" class="label muted" text-anchor="middle" style="font-size:13.5px">입력</text>
+</svg>
+<figcaption><b>State 하나를 넣으면 action마다 추정값이 하나씩 나온다.</b> 그림은 action이 왼쪽과 오른쪽 둘일 때다. $w$는 이 network의 모든 가중치와 상수를 모은 벡터다. 두 추정값은 hidden layer를 함께 쓴다.</figcaption>
+</figure>
+
+<p>고치는 식은 <a href="1031-semi-gradient-td.html#def-semi-gradient-sarsa">semi-gradient Sarsa</a>에서 target만 Q-learning의 것으로 바꾸면 된다. 받은 reward에 다음 state의 가장 큰 추정값을 $\gamma$배 해 더하고, 지금 state와 action의 추정값을 뺀다. 이 차이에 step size와 gradient를 곱해 $w$에 더한다. Gradient는 <a href="956-backpropagation.html">backpropagation</a>으로 구한다.</p>
+
+$$\begin{aligned}\delta_t&amp;=R_{t+1}+\gamma\max_{a'}Q(S_{t+1},a',w)\\&amp;\quad-Q(S_t,A_t,w)\\[4pt]w&amp;\leftarrow w+\alpha\,\delta_t\,\nabla_wQ(S_t,A_t,w)\end{aligned}$$
+
+<p>$S_{t+1}$이 종료이면 target은 $R_{t+1}$뿐이다. 이렇게 걸음마다 바로 고치면 될까? 표에서는 한 칸을 고쳐도 다른 칸은 그대로다. 여기서는 모든 추정값을 같은 $w$로 계산하므로, 한 추정값을 고치면 target도 달라질 수 있다.</p>
+
+<figure id="fig-opening">
+<ul class="color-key"><li><i class="dot"></i>추정값</li><li><i class="square"></i>target</li></ul>
+<svg class="plot" viewBox="0 0 340 264" width="422" height="328" role="img" aria-labelledby="fig-opening-title">
+<title id="fig-opening-title">왼쪽 표에서는 추정값이 0.1에서 0.13으로 오르고 target은 0.36 그대로다. 오른쪽 식에서는 추정값이 0.1에서 0.24로 오르는 동안 target도 0.36에서 0.78로 올라 차이가 커진다.</title>
+<text x="82" y="16" class="label " text-anchor="middle" style="font-size:13.5px">표에 따로 적으면</text>
+<text x="258" y="16" class="label " text-anchor="middle" style="font-size:13.5px">식 하나로 계산하면</text>
+<line x1="170" y1="6" x2="170" y2="262" class="line muted" style="stroke-width:0.8"/>
+<line x1="48" y1="195" x2="48" y2="155.8" class="line muted" style="stroke-width:1.3;stroke-dasharray:3 4"/>
+<line x1="116" y1="189.28" x2="116" y2="155.8" class="line muted" style="stroke-width:1.3;stroke-dasharray:3 4"/>
+<line x1="59" y1="146.8" x2="98.0" y2="146.8" class="line warm" style="stroke-width:1.8"/><polygon points="106,146.8 98.0,150.8 98.0,142.8" style="fill:var(--warm)"/>
+<line x1="59" y1="202" x2="98.0" y2="200.6" class="line accent" style="stroke-width:1.8"/><polygon points="106,200.28 98.2,204.6 97.9,196.6" style="fill:var(--accent)"/>
+<rect x="42" y="140.8" width="12" height="12" style="fill:var(--warm)"/>
+<rect x="110" y="140.8" width="12" height="12" style="fill:var(--warm)"/>
+<circle cx="48" cy="204" r="6" style="fill:var(--accent)"/>
+<circle cx="116" cy="198.28" r="6" style="fill:var(--accent)"/>
+<text x="37" y="151.8" class="label warm" text-anchor="end" style="font-size:13.5px">0.36</text>
+<text x="127" y="151.8" class="label warm" text-anchor="start" style="font-size:13.5px">0.36</text>
+<text x="37" y="209" class="label accent" text-anchor="end" style="font-size:13.5px">0.1</text>
+<text x="127" y="203.28" class="label accent" text-anchor="start" style="font-size:13.5px">0.13</text>
+<text x="48" y="254" class="label " text-anchor="middle" style="font-size:13.5px">고치기 전</text>
+<text x="116" y="254" class="label " text-anchor="middle" style="font-size:13.5px">고친 뒤</text>
+<line x1="224" y1="195" x2="224" y2="155.8" class="line muted" style="stroke-width:1.3;stroke-dasharray:3 4"/>
+<line x1="292" y1="163.76" x2="292" y2="63.928" class="line muted" style="stroke-width:1.3;stroke-dasharray:3 4"/>
+<line x1="235" y1="138.8" x2="277.7" y2="71.7" class="line warm" style="stroke-width:1.8"/><polygon points="282,64.928 281.1,73.8 274.3,69.5" style="fill:var(--warm)"/>
+<line x1="235" y1="202" x2="275.1" y2="178.8" class="line accent" style="stroke-width:1.8"/><polygon points="282,174.76 277.1,182.2 273.1,175.3" style="fill:var(--accent)"/>
+<rect x="218" y="140.8" width="12" height="12" style="fill:var(--warm)"/>
+<rect x="286" y="48.928" width="12" height="12" style="fill:var(--warm)"/>
+<circle cx="224" cy="204" r="6" style="fill:var(--accent)"/>
+<circle cx="292" cy="172.76" r="6" style="fill:var(--accent)"/>
+<text x="213" y="151.8" class="label warm" text-anchor="end" style="font-size:13.5px">0.36</text>
+<text x="303" y="59.928" class="label warm" text-anchor="start" style="font-size:13.5px">0.78</text>
+<text x="213" y="209" class="label accent" text-anchor="end" style="font-size:13.5px">0.1</text>
+<text x="303" y="177.76" class="label accent" text-anchor="start" style="font-size:13.5px">0.24</text>
+<text x="224" y="254" class="label " text-anchor="middle" style="font-size:13.5px">고치기 전</text>
+<text x="292" y="254" class="label " text-anchor="middle" style="font-size:13.5px">고친 뒤</text>
+</svg>
+<figcaption><b>Target 쪽으로 고쳤는데 target이 더 멀어질 수 있다.</b> 점선은 둘의 차이다. 왼쪽에서는 표의 한 칸만 고쳤고, target은 다른 칸으로 구했다. 오른쪽은 <a href="#moving">다음 절의 예</a>에서 둘째로 고치기 전과 뒤의 추정값과 target이다.</figcaption>
+</figure>
+
+<p>Q-learning의 <a href="1025-q-learning.html#thm-q-convergence">수렴 정리</a>에는 추정값을 쌍마다 따로 둔다는 조건이 있었다. 그래서 이 방법에는 그 정리를 쓸 수 없다.</p>
+
+<p class="question">Q-learning의 추정값을 neural network로 계산한다. 걸음마다 바로 고치면 학습이 흔들리거나 무너질 수 있다. 무엇을 바꾸어야 더 안정되게 배울까?</p>
+
+<h2 id="moving">고치면 target이 더 멀어지는 예</h2>
+
+<p>Target이 조금 움직이는 것이 왜 문제일까? 현상이 잘 보이도록 정한 예를 손으로 계산해 보자. Neural network가 아니라 state의 feature $(x_1,x_2)$로 만든 일차식 ${w_1x_1+w_2x_2}$로 추정하는데도 같은 일이 일어난다.</p>
+
+<p>State는 셋이고 state마다 할 수 있는 action이 하나뿐이라, 다음 state의 가장 큰 추정값은 곧 그 state의 추정값이다. ${\gamma=0.9}$이고, 겪은 걸음을 적은 기록은 둘이다. State 3의 feature는 $(0,4)$라서 추정값이 $4w_2$다.</p>
+
+<div class="table-wrap" id="table-records">
+<table class="even">
+<caption>두 기록</caption>
+<thead><tr><th scope="col"></th><th scope="col">기록 1</th><th scope="col">기록 2</th></tr></thead>
+<tbody>
+<tr><th scope="row">걸음</th><td>state 1에서 끝남</td><td>state 2에서 state 3으로</td></tr>
+<tr><th scope="row">떠난 state의<br>feature</th><td>$(0,1)$</td><td>$(1,1)$</td></tr>
+<tr><th scope="row">추정값</th><td>$w_2$</td><td>$w_1+w_2$</td></tr>
+<tr><th scope="row">reward</th><td>1</td><td>0</td></tr>
+<tr><th scope="row">다음 state의<br>추정값</th><td>없음</td><td>$4w_2$</td></tr>
+<tr><th scope="row">target</th><td>1</td><td>${0.9\cdot4w_2}$<br>${=3.6w_2}$</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>State 3을 떠나면 reward 4를 받고 끝나지만, 이 걸음은 아직 겪지 않았다. 정확한 value는 state 1에서 1, state 3에서 4, state 2에서 ${0.9\cdot4=3.6}$이다. ${w=(2.6,\,1)}$이면 세 추정값이 모두 맞는다. 이 $w$를 답이라고 하자.</p>
+
+<p>$(0,0)$에서 시작해, 두 기록에서 구한 고칠 양을 더해 한 번에 고친다. Step size는 0.1이다. 기록 1의 feature는 $(0,1)$이므로 $w_2$만, 기록 2의 feature는 $(1,1)$이므로 $w_1$과 $w_2$를 모두 고친다.</p>
+
+$$\begin{aligned}w_1\leftarrow w_1&amp;+0.1\,\{3.6w_2-(w_1+w_2)\}\\[4pt]w_2\leftarrow w_2&amp;+0.1\,\bigl[(1-w_2)\\&amp;\quad+\{3.6w_2-(w_1+w_2)\}\bigr]\end{aligned}$$
+
+<p>처음에는 두 추정값이 모두 0이다. Target에서 추정값을 뺀 차이는 기록 1에서 1, 기록 2에서 0이므로 $w$는 $(0,\,0.1)$이 된다. 이제 기록 2의 추정값은 0.1이고 target은 0.36이다. 한 번 더 고치면 $w_1$은 ${0.1\cdot0.26=0.026}$, $w_2$는 ${0.1+0.1\,(0.9+0.26)=0.216}$이 된다. 기록 2의 추정값은 ${0.026+0.216=0.242}$로 올랐는데, target은 ${3.6\cdot0.216=0.7776}$으로 더 올랐다. 차이가 0.26에서 약 0.54로 커졌다.</p>
+
+<p>$w_2$가 0.1 커지면 그것만으로 기록 2의 추정값은 0.1, target은 0.36 커지기 때문이다. $w_2$가 답의 $w_2$인 1을 넘은 뒤에도, 기록 2의 차이가 커서 $w_2$는 더 커진다. 계속 고치면 어떻게 될까?</p>
+
+<figure id="fig-diverge">
+<ul class="color-key"><li><i></i>기록 2의 추정값</li><li><i class="warm dash"></i>기록 2의 target</li></ul>
+<div class="plot-host" id="diverge-plot"></div>
+<figcaption><b>이 예에서는 추정값과 target이 함께 오르내리며 정확한 value 3.6에서 점점 멀어진다.</b> 60번 고칠 때까지 그렸다.</figcaption>
+</figure>
+
+<p>왜 다시 내려갈까? 추정값이 target에 가까워지면 기록 2의 차이는 작아진다. 그런데 $w_2$가 1보다 훨씬 커서, 기록 1이 $w_2$를 줄이는 양이 기록 2가 $w_2$를 키우는 양보다 많아진다. $w_2$가 줄면 target은 그 3.6배만큼 줄어 곧 추정값보다 작아진다. 이제 기록 2에서 구한 고칠 양도 $w_1$과 $w_2$를 줄이므로, 추정값은 3.6을 지나 훨씬 아래까지 내려간다.</p>
+
+<p>오르내리는 폭은 60번 뒤에도 계속 커져, 200번 고친 뒤 $w_2$는 약 −1243이다. <b>이 예에서는 step size를 아무리 작게 해도 $w$가 답에서 멀어진다.</b></p>
+
+<div class="box proof" id="proof-diverge">
+<p class="box-label">증명 · step size를 줄여도 발산한다</p>
+<details>
+<summary>답에서 멀어지는 까닭 보기</summary>
+<p>$w$가 답에서 떨어진 정도를 수 하나로 나타내고, 한 번 고칠 때마다 그 수가 1보다 큰 일정한 배수로 커지는 것을 보인다. $w$는 답 둘레를 돌면서 멀어지므로 보통의 거리는 늘 커지지만은 않는다. 그래서 거리 대신 알맞은 이차식을 쓴다.</p>
+<ol>
+<li><b>답과의 차이 $x$, $y$만으로 고치는 식을 쓸 수 있다.</b>
+<ul>
+<li>${w_1=2.6+x}$, ${w_2=1+y}$로 둔다. 기록 1의 차이는 ${1-w_2=-y}$다.</li>
+<li>기록 2의 차이 ${2.6w_2-w_1}$은 $2.6y-x$다.</li>
+<li>Step size를 $\alpha$라고 하면, 한 번 고친 뒤의 $x$, $y$는 다음과 같다.
+$$\begin{aligned}x'&amp;=x+\alpha\,(2.6y-x)\\y'&amp;=y+\alpha\,(1.6y-x)\end{aligned}$$</li>
+</ul></li>
+<li><b>이차식 ${q=x^2-2.6xy+2.6y^2}$은 답에서만 0이고 다른 곳에서는 양수다.</b>
+<ul>
+<li>계수 $-2.6$과 $2.6$은 한 번 고칠 때 $q$에 일정한 수가 곱해지도록 정했다. 정말 그런지는 3에서 확인한다.</li>
+<li>완전제곱으로 고치면 다음과 같다.
+$$\begin{aligned}q&amp;=(x-1.3y)^2\\&amp;\quad+0.91y^2\end{aligned}$$</li>
+<li>0이 되려면 ${y=0}$이고 ${x=0}$이어야 한다.</li>
+</ul></li>
+<li><b>한 번 고치면 $q$는 ${1+0.6\alpha+\alpha^2}$배가 된다.</b>
+<ul>
+<li>${u=2.6y-x}$, ${v=1.6y-x}$로 두면 ${x'=x+\alpha u}$, ${y'=y+\alpha v}$다. $x'$과 $y'$을 $q$의 식에 넣고 $\alpha$의 차수별로 정리한다.</li>
+<li>$\alpha$가 없는 항은 $q$ 그대로다.</li>
+<li>$\alpha$의 계수에 $u$, $v$를 넣어 정리하면 $0.6q$다.
+$$\begin{aligned}&amp;2xu-2.6(xv+yu)\\&amp;\quad+5.2yv\\&amp;=0.6x^2-1.56xy\\&amp;\quad+1.56y^2\end{aligned}$$</li>
+<li>$\alpha^2$의 계수는 ${u^2-2.6uv+2.6v^2}$이다. $u$, $v$를 넣어 정리하면 다시 $q$다.</li>
+<li>모두 더하면 ${(1+0.6\alpha+\alpha^2)\,q}$다.</li>
+</ul></li>
+<li><b>답이 아닌 곳에서 시작하면 $w$는 끝없이 멀어진다.</b>
+<ul>
+<li>처음에 ${q>0}$이다. ${\alpha>0}$이면 ${1+0.6\alpha+\alpha^2>1}$이므로, 고칠수록 $q$가 끝없이 커진다.</li>
+<li>${-2xy\le x^2+y^2}$이므로 ${-2.6xy\le1.3(x^2+y^2)}$이다. $q$에 넣으면 다음과 같다.
+$$\begin{aligned}q&amp;\le2.3x^2+3.9y^2\\&amp;\le4(x^2+y^2)\end{aligned}$$</li>
+<li>$q$가 끝없이 커지면 답까지의 거리 $\sqrt{x^2+y^2}$도 끝없이 커진다.</li>
+</ul></li>
+</ol>
+<p><b>이 증명이 뜻하는 것.</b> Step size를 줄이면 천천히 멀어질 뿐, 멀어지는 것은 그대로다. 이 두 기록의 고칠 양을 그대로 더하면서 target을 늘 새로 계산하면, 조금씩 고쳐도 답에 갈 수 없다. Step size가 아니라 다른 것을 바꾸어 보아야 한다.</p>
+</details>
+</div>
+
+<p>Semi-gradient TD의 <a href="1031-semi-gradient-td.html#thm-convergence">수렴 정리</a>와 어긋나는 것은 아니다. 그 정리에서는 정해 둔 policy로 겪은 episode의 모든 걸음으로 고친다. 여기에는 state 3에서 끝나는 걸음이 빠져 있다. 그 기록까지 넣어 세 기록의 고칠 양을 더하면, step size 0.1에서 target을 늘 새로 계산해도 $w$가 답으로 간다. 하지만 배우는 도중에는 어떤 걸음을 아직 겪지 않았거나 드물게만 겪을 수 있다. Neural network에서도 추정값과 target을 같은 $w$로 계산하므로, 이 예와 같은 일이 생길 수 있다. 기록은 그대로 두고 target을 계산하는 방법을 바꾸면 어떨까?</p>
+
+<h2 id="target-network">Target을 잠시 고정한다</h2>
+
+<p>고칠 때마다 target을 새로 계산하지 말고, 한동안 같은 수로 두자. 그러려면 target을 계산할 때 쓸 $w$를 따로 복사해 두면 된다. 복사해 둔 것을 <b>$w^-$</b>로 쓰고 ‘더블유 마이너스’라고 읽는다. $-w$나 $w$의 역수가 아니라 예전의 $w$다.</p>
+
+<p>앞의 예에서 $w^-$를 고정하면 두 target은 1과 $3.6w_2^-$로 정해진 수다. 그러면 연립방정식을 풀어 두 추정값을 target에 꼭 맞출 수 있다.</p>
+
+$$\begin{aligned}w_2&amp;=1\\w_1+w_2&amp;=3.6w_2^-\end{aligned}$$
+
+<p>맞춘 $w$를 $w^-$에 복사해 target을 새로 구하고, 다시 맞춘다.</p>
+
+<div class="table-wrap" id="table-two-rounds">
+<table class="even">
+<caption>Target을 고정해 끝까지 맞추고 복사하기</caption>
+<thead><tr><th scope="col"></th><th scope="col">$w^-$</th><th scope="col">두 target</th><th scope="col">맞춘 $w$</th></tr></thead>
+<tbody>
+<tr><th scope="row">첫째</th><td>$(0,\,0)$</td><td>1, 0</td><td>$(-1,\,1)$</td></tr>
+<tr><th scope="row">둘째</th><td>$(-1,\,1)$</td><td>1, 3.6</td><td>$(2.6,\,1)$</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><b>두 번 만에 답이 되었다.</b> 어디서 시작해도 그렇다. 처음 맞추면 $w_2$는 언제나 1이고, 그러면 두 번째 차례의 두 target은 1과 3.6이다.</p>
+
+<div class="box definition" id="def-target-network">
+<p class="box-label">정의 · target network</p>
+<p>배우는 network와 모양이 같고, target을 계산할 때만 쓰는 network를 <b>target network</b>라고 한다. 그 parameter가 $w^-$다. 처음에는 $w^-$를 $w$와 같게 둔다. $w$를 정해 둔 횟수만큼 고칠 때마다 그때의 $w$를 $w^-$에 복사하고, 그 사이에는 $w^-$를 고치지 않는다.</p>
+<p>시각 $t$에 겪은 걸음 하나의 TD error는 다음과 같다.</p>
+$$\begin{aligned}\delta_t&amp;=R_{t+1}+\gamma\max_{a'}Q(S_{t+1},a',w^-)\\&amp;\quad-Q(S_t,A_t,w)\end{aligned}$$
+<p>$S_{t+1}$이 종료이면 target은 $R_{t+1}$뿐이다.</p>
+</div>
+
+<p>$w^-$를 고정한 동안은 <b>target이 정해진 자료에 식을 맞추는 보통의 회귀와 같다.</b> 기록마다 target과 추정값의 차이를 제곱해 더하고 반으로 나눈 것이 줄일 양이다. 이 양의 gradient는 기록마다의 ${-\delta_t\,\nabla_wQ(S_t,A_t,w)}$를 모두 더한 것이다. $w$를 고칠 때는 부호가 반대인 ${\delta_t\,\nabla_wQ(S_t,A_t,w)}$에 step size를 곱해 더한다. 그래서 모든 기록에서 구한 것을 더해 한 번에 고치면, 줄일 양에 gradient descent를 한 번 한 것이 된다.</p>
+
+<p>Semi-gradient TD에서도 target을 정해진 수로 보았다. 하지만 미분할 때만 그랬고, 다음에 고칠 때는 새 $w$로 target을 다시 계산했다. 여기서는 $w$를 여러 번 고치는 동안 같은 기록의 target이 바뀌지 않는다.</p>
+
+<h3 id="how-often">얼마나 오래 고정할까</h3>
+
+<p>Neural network는 연립방정식을 풀어 한 번에 맞추기 어렵다. 그래서 target을 고정해 두고 조금씩 여러 번 고친 뒤 복사한다. 앞의 예에서 step size가 0.1이면 몇 번 고칠 때마다 복사하는 것이 좋을까? 더 자주 복사하면 답에 더 빨리 갈까? 짐작한 뒤 바꾸어 보자.</p>
+
+<figure class="interactive" id="fig-interval">
+<div class="plot-host" id="interval-plot"></div>
+<div class="readout" id="interval-readout"><span>600번 고친 뒤의 추정값 <b id="interval-last"></b></span><span>3.6과의 차이가 계속 0.1 이하인 때 <b id="interval-settle"></b></span></div>
+<div class="controls">
+<p style="margin:0">몇 번 고칠 때마다 복사할까?</p>
+<div class="button-row" id="interval-buttons"><button type="button" class="tap" data-n="1">1번</button><button type="button" class="tap" data-n="5">5번</button><button type="button" class="tap" data-n="10">10번</button><button type="button" class="tap" data-n="20">20번</button><button type="button" class="tap" data-n="50">50번</button><button type="button" class="tap" data-n="100">100번</button></div>
+</div>
+<figcaption><b>복사하는 간격을 바꾸며 기록 2의 추정값이 정확한 value 3.6으로 가는지 본다.</b> 가로는 $w$를 고친 횟수다. 세로는 −10부터 16까지만 그렸다. 세로줄처럼 보이는 곳은 추정값이 그림 밖까지 크게 오르내린 것이다. ‘1번’은 고칠 때마다 target을 새로 계산하는 것이다.</figcaption>
+</figure>
+
+<p>너무 자주 복사하면 여전히 발산한다. 이 예에서 step size가 0.1이면, 복사 간격이 1번부터 11번까지일 때는 모두 발산하고 12번부터 200번까지일 때는 모두 $w$가 답에 수렴한다.</p>
+
+<p>그렇다고 오래 고정할수록 좋은 것도 아니다. 100번마다 복사하면 처음 100번 동안 기록 2의 target이 0이어서, 추정값이 3.6 쪽으로 가지 못한다. 추정값과 3.6의 차이가 계속 0.1 이하인 것은 50번마다 복사하면 206번, 100번마다 복사하면 301번 고친 뒤부터다. 복사 간격이 아주 길면 첫 복사를 기다리는 동안 그만큼 늦어진다.</p>
+
+<h2 id="replay">이어진 걸음은 서로 비슷하다</h2>
+
+<p>지금까지는 기록 둘을 미리 정해 두고 되풀이해 썼다. 실제로는 걸음마다 기록이 하나씩 생긴다. 어느 기록으로 고칠까?</p>
+
+<p>방금 겪은 걸음으로 고치는 것이 가장 간단하다. <a href="1030-value-function-approximation.html#problem">Value function approximation</a> 장에서처럼 칸 1000개가 한 줄로 있다고 하자. 이번에는 왼쪽과 오른쪽 가운데 하나를 action으로 정하고, 1칸부터 30칸까지 가운데 하나를 같은 확률로 뽑아 그쪽으로 그만큼 간다. 한 걸음에 평균 15.5칸을 가므로, 이어진 걸음은 대개 가까운 칸에 있다.</p>
+
+<figure id="fig-steps">
+<div class="small-multiples two">
+<div><p class="cell-title">이어진 32걸음</p>
+<svg class="plot" viewBox="0 0 250 238" width="290" height="276" role="img" aria-labelledby="fig-steps-last-title">
+<title id="fig-steps-last-title">이어진 32걸음의 칸. 445번 칸에서 967번 칸까지 조금씩 옮겨 간다.</title>
+<line x1="30" y1="190" x2="230" y2="190" class="line muted" style="stroke-width:1"/>
+<line x1="30.2" y1="190" x2="30.2" y2="195" class="line muted" style="stroke-width:1"/>
+<text x="30.2" y="211" class="label muted" text-anchor="middle" style="font-size:13.5px">1</text>
+<line x1="130" y1="190" x2="130" y2="195" class="line muted" style="stroke-width:1"/>
+<text x="130" y="211" class="label muted" text-anchor="middle" style="font-size:13.5px">500</text>
+<line x1="230" y1="190" x2="230" y2="195" class="line muted" style="stroke-width:1"/>
+<text x="230" y="211" class="label muted" text-anchor="middle" style="font-size:13.5px">1000</text>
+<circle cx="119.0" cy="12.0" r="3.2" style="fill:var(--accent)"/>
+<circle cx="121.8" cy="17.4" r="3.2" style="fill:var(--accent)"/>
+<circle cx="126.2" cy="22.8" r="3.2" style="fill:var(--accent)"/>
+<circle cx="130.4" cy="28.2" r="3.2" style="fill:var(--accent)"/>
+<circle cx="132.8" cy="33.6" r="3.2" style="fill:var(--accent)"/>
+<circle cx="137.8" cy="39.0" r="3.2" style="fill:var(--accent)"/>
+<circle cx="142.6" cy="44.4" r="3.2" style="fill:var(--accent)"/>
+<circle cx="147.6" cy="49.8" r="3.2" style="fill:var(--accent)"/>
+<circle cx="152.8" cy="55.2" r="3.2" style="fill:var(--accent)"/>
+<circle cx="154.6" cy="60.6" r="3.2" style="fill:var(--accent)"/>
+<circle cx="159.0" cy="66.0" r="3.2" style="fill:var(--accent)"/>
+<circle cx="159.2" cy="71.4" r="3.2" style="fill:var(--accent)"/>
+<circle cx="162.8" cy="76.8" r="3.2" style="fill:var(--accent)"/>
+<circle cx="163.8" cy="82.2" r="3.2" style="fill:var(--accent)"/>
+<circle cx="168.8" cy="87.6" r="3.2" style="fill:var(--accent)"/>
+<circle cx="173.4" cy="93.0" r="3.2" style="fill:var(--accent)"/>
+<circle cx="179.4" cy="98.4" r="3.2" style="fill:var(--accent)"/>
+<circle cx="179.6" cy="103.8" r="3.2" style="fill:var(--accent)"/>
+<circle cx="184.8" cy="109.2" r="3.2" style="fill:var(--accent)"/>
+<circle cx="185.8" cy="114.6" r="3.2" style="fill:var(--accent)"/>
+<circle cx="187.0" cy="120.0" r="3.2" style="fill:var(--accent)"/>
+<circle cx="191.6" cy="125.4" r="3.2" style="fill:var(--accent)"/>
+<circle cx="194.0" cy="130.8" r="3.2" style="fill:var(--accent)"/>
+<circle cx="198.2" cy="136.2" r="3.2" style="fill:var(--accent)"/>
+<circle cx="198.4" cy="141.6" r="3.2" style="fill:var(--accent)"/>
+<circle cx="198.6" cy="147.0" r="3.2" style="fill:var(--accent)"/>
+<circle cx="201.6" cy="152.4" r="3.2" style="fill:var(--accent)"/>
+<circle cx="205.0" cy="157.8" r="3.2" style="fill:var(--accent)"/>
+<circle cx="210.6" cy="163.2" r="3.2" style="fill:var(--accent)"/>
+<circle cx="216.0" cy="168.6" r="3.2" style="fill:var(--accent)"/>
+<circle cx="221.0" cy="174.0" r="3.2" style="fill:var(--accent)"/>
+<circle cx="223.4" cy="179.4" r="3.2" style="fill:var(--accent)"/>
+<text x="130" y="230" class="label muted" text-anchor="middle" style="font-size:13.5px">칸</text>
+<line x1="14" y1="14" x2="14.0" y2="174.0" class="line muted" style="stroke-width:1.8"/><polygon points="14,182 10.0,174.0 18.0,174.0" style="fill:var(--muted)"/>
+</svg>
+</div>
+<div><p class="cell-title">무작위로 뽑은 32걸음</p>
+<svg class="plot" viewBox="0 0 250 238" width="290" height="276" role="img" aria-labelledby="fig-steps-random-title">
+<title id="fig-steps-random-title">무작위로 뽑은 32걸음의 칸. 22번 칸부터 962번 칸까지 뒤섞여 있다.</title>
+<line x1="30" y1="190" x2="230" y2="190" class="line muted" style="stroke-width:1"/>
+<line x1="30.2" y1="190" x2="30.2" y2="195" class="line muted" style="stroke-width:1"/>
+<text x="30.2" y="211" class="label muted" text-anchor="middle" style="font-size:13.5px">1</text>
+<line x1="130" y1="190" x2="130" y2="195" class="line muted" style="stroke-width:1"/>
+<text x="130" y="211" class="label muted" text-anchor="middle" style="font-size:13.5px">500</text>
+<line x1="230" y1="190" x2="230" y2="195" class="line muted" style="stroke-width:1"/>
+<text x="230" y="211" class="label muted" text-anchor="middle" style="font-size:13.5px">1000</text>
+<circle cx="186.0" cy="12.0" r="3.2" style="fill:var(--accent)"/>
+<circle cx="186.4" cy="17.4" r="3.2" style="fill:var(--accent)"/>
+<circle cx="182.4" cy="22.8" r="3.2" style="fill:var(--accent)"/>
+<circle cx="195.8" cy="28.2" r="3.2" style="fill:var(--accent)"/>
+<circle cx="197.6" cy="33.6" r="3.2" style="fill:var(--accent)"/>
+<circle cx="222.4" cy="39.0" r="3.2" style="fill:var(--accent)"/>
+<circle cx="206.8" cy="44.4" r="3.2" style="fill:var(--accent)"/>
+<circle cx="193.2" cy="49.8" r="3.2" style="fill:var(--accent)"/>
+<circle cx="147.6" cy="55.2" r="3.2" style="fill:var(--accent)"/>
+<circle cx="194.0" cy="60.6" r="3.2" style="fill:var(--accent)"/>
+<circle cx="160.4" cy="66.0" r="3.2" style="fill:var(--accent)"/>
+<circle cx="158.2" cy="71.4" r="3.2" style="fill:var(--accent)"/>
+<circle cx="34.4" cy="76.8" r="3.2" style="fill:var(--accent)"/>
+<circle cx="56.8" cy="82.2" r="3.2" style="fill:var(--accent)"/>
+<circle cx="208.8" cy="87.6" r="3.2" style="fill:var(--accent)"/>
+<circle cx="198.0" cy="93.0" r="3.2" style="fill:var(--accent)"/>
+<circle cx="180.8" cy="98.4" r="3.2" style="fill:var(--accent)"/>
+<circle cx="53.2" cy="103.8" r="3.2" style="fill:var(--accent)"/>
+<circle cx="213.2" cy="109.2" r="3.2" style="fill:var(--accent)"/>
+<circle cx="187.6" cy="114.6" r="3.2" style="fill:var(--accent)"/>
+<circle cx="194.2" cy="120.0" r="3.2" style="fill:var(--accent)"/>
+<circle cx="60.6" cy="125.4" r="3.2" style="fill:var(--accent)"/>
+<circle cx="61.6" cy="130.8" r="3.2" style="fill:var(--accent)"/>
+<circle cx="160.8" cy="136.2" r="3.2" style="fill:var(--accent)"/>
+<circle cx="48.0" cy="141.6" r="3.2" style="fill:var(--accent)"/>
+<circle cx="141.4" cy="147.0" r="3.2" style="fill:var(--accent)"/>
+<circle cx="161.2" cy="152.4" r="3.2" style="fill:var(--accent)"/>
+<circle cx="123.2" cy="157.8" r="3.2" style="fill:var(--accent)"/>
+<circle cx="211.4" cy="163.2" r="3.2" style="fill:var(--accent)"/>
+<circle cx="203.4" cy="168.6" r="3.2" style="fill:var(--accent)"/>
+<circle cx="140.6" cy="174.0" r="3.2" style="fill:var(--accent)"/>
+<circle cx="147.2" cy="179.4" r="3.2" style="fill:var(--accent)"/>
+<text x="130" y="230" class="label muted" text-anchor="middle" style="font-size:13.5px">칸</text>
+<line x1="14" y1="14" x2="14.0" y2="174.0" class="line muted" style="stroke-width:1.8"/><polygon points="14,182 10.0,174.0 18.0,174.0" style="fill:var(--muted)"/>
+</svg>
+</div>
+</div>
+<figcaption><b>이어서 쓰면 비슷한 칸이 잇달아 나오고, 뽑아서 쓰면 여러 칸이 섞인다.</b> 점 하나가 한 걸음이고, 가로가 그때의 칸이다. 왼쪽 끝의 화살표는 걸음을 쓰는 차례다. 둘 다 모의실험 한 번에서 겪은 4000걸음에서 나왔고, 왼쪽은 그 마지막 32걸음이다. 칸마다 정해 둔 action을 하되, 확률 0.1로는 두 action 가운데 하나를 무작위로 정했다. 끝나면 무작위로 뽑은 칸에서 다시 시작했다.</figcaption>
+</figure>
+
+<p>Neural network에서는 모든 칸의 추정값을 같은 가중치로 계산하므로, 900번 칸의 기록으로 고치면 100번 칸의 추정값도 바뀔 수 있다. 가까운 칸의 기록으로만 이어서 고치면, 그 칸들에는 맞고 다른 칸에서는 틀리는 쪽으로 치우치기 쉽다. 그러니 겪은 걸음을 바로 쓰고 버리지 말고, 모아 두고 뽑아 쓰자.</p>
+
+<div class="box definition" id="def-experience-replay">
+<p class="box-label">정의 · experience replay</p>
+<p>겪은 걸음을 모아 두고, 그 가운데 몇 개를 무작위로 뽑아 고치는 방법을 <b>experience replay</b>라고 한다. 모아 두는 곳을 <b>replay buffer</b>라고 한다. Buffer에는 한 걸음마다 state, action, reward, 다음 state와 그 걸음에서 끝났는지를 적는다. Buffer가 가득 차면 가장 오래된 기록부터 버린다.</p>
+</div>
+
+<p>좋은 점은 둘이다.</p>
+
+<ul>
+<li><b>같은 기록을 여러 번 쓸 수 있다.</b> <a href="1028-model-based-reinforcement-learning.html#def-dyna-q">Dyna</a>에서처럼 더 걷지 않고도 추정값을 더 고칠 수 있다. 다만 model은 만들지 않고, 겪은 걸음을 그대로 다시 쓴다.</li>
+<li><b>한 번 고칠 때 여러 곳의 걸음을 섞을 수 있다.</b> 비슷한 걸음만 이어서 배우는 일이 줄어든다.</li>
+</ul>
+
+<h3 id="old-policy">옛 policy의 기록을 써도 될까</h3>
+
+<p>Buffer에는 예전 $w$로 action을 정하던 때의 기록이 섞여 있다. 지금의 policy와 다르게 움직인 기록이다. 그래도 Q-learning에는 쓸 수 있다. State와 action이 정해지면 reward와 다음 state의 확률은 <a href="1025-q-learning.html#two-policies">어떤 policy로 움직였는지와 상관없다</a>. 그리고 Q-learning의 target에는 다음에 실제로 한 action이 들어가지 않는다. 기록에 적힌 다음 state를 지금의 target network에 넣어 가장 큰 추정값을 구하면 된다. <a href="1024-sarsa.html#def-sarsa">Sarsa</a>에서는 옛 policy로 정한 다음 action이 target에 들어가므로, 지금 policy의 value를 배우는 데 옛 기록을 그대로 쓸 수 없다.</p>
+
+<p>옛 기록이라서 달라지는 것도 있다. 어느 기록이 얼마나 많이 있는지는 그때의 policy에 따라 다르다. 한 번도 겪지 않은 state와 action의 쌍은 buffer에 없으므로 뽑을 수도 없다.</p>
+
+<h2 id="dqn">둘을 합친 deep Q-network</h2>
+
+<p>이제 바꿀 것 둘을 찾았다. 둘을 함께 쓰면 한 걸음마다 무엇을 어떤 차례로 할까?</p>
+
+<figure id="fig-dqn">
+<svg class="plot" viewBox="0 0 340 292" width="422" height="362" role="img" aria-labelledby="fig-dqn-title">
+<title id="fig-dqn-title">겪은 걸음을 replay buffer에 적는다. 뽑은 기록 B개를 두 network에 넣는다. Target network로 target을 계산해 배우는 network의 w만 고치고, 가끔 w를 w⁻에 복사한다. Action은 배우는 network로 정한다.</title>
+<rect x="6" y="10" width="138" height="38" rx="6" class="line curve" style="fill:var(--paper);fill-opacity:1;stroke-width:1.7"/>
+<text x="75" y="34" class="label " text-anchor="middle" style="font-size:13.5px">2 한 걸음을 겪는다</text>
+<line x1="60" y1="48" x2="60.0" y2="96.0" class="line curve" style="stroke-width:1.8"/><polygon points="60,104 56.0,96.0 64.0,96.0" style="fill:var(--ink)"/>
+<text x="68" y="82" class="label " text-anchor="start" style="font-size:13.5px">3 적는다</text>
+<rect x="6" y="104" width="122" height="178" rx="6" class="line curve" style="fill:var(--paper);fill-opacity:1;stroke-width:1.7"/>
+<text x="67" y="126" class="label " text-anchor="middle" style="font-size:13.5px">replay buffer</text>
+<rect x="18" y="140" width="98" height="10" rx="2" style="fill:var(--muted);fill-opacity:0.25;stroke:none;stroke-width:1.6"/>
+<rect x="18" y="157" width="98" height="10" rx="2" style="fill:var(--accent);fill-opacity:0.45;stroke:var(--ink);stroke-width:1.6"/>
+<rect x="18" y="174" width="98" height="10" rx="2" style="fill:var(--muted);fill-opacity:0.25;stroke:none;stroke-width:1.6"/>
+<rect x="18" y="191" width="98" height="10" rx="2" style="fill:var(--muted);fill-opacity:0.25;stroke:none;stroke-width:1.6"/>
+<rect x="18" y="208" width="98" height="10" rx="2" style="fill:var(--accent);fill-opacity:0.45;stroke:var(--ink);stroke-width:1.6"/>
+<rect x="18" y="225" width="98" height="10" rx="2" style="fill:var(--muted);fill-opacity:0.25;stroke:none;stroke-width:1.6"/>
+<rect x="18" y="242" width="98" height="10" rx="2" style="fill:var(--accent);fill-opacity:0.45;stroke:var(--ink);stroke-width:1.6"/>
+<rect x="18" y="259" width="98" height="10" rx="2" style="fill:var(--muted);fill-opacity:0.25;stroke:none;stroke-width:1.6"/>
+<rect x="214" y="104" width="120" height="56" rx="6" class="line accent" style="fill:var(--accent);fill-opacity:0.1;stroke-width:1.7"/>
+<text x="274" y="128" class="label " text-anchor="middle" style="font-size:13.5px">배우는 network</text>
+<text x="274" y="149" class="label accent" text-anchor="middle" style="font-size:13.5px">6 w를 고친다</text>
+<rect x="214" y="226" width="120" height="56" rx="6" class="line warm" style="fill:var(--warm);fill-opacity:0.1;stroke-width:1.7"/>
+<text x="274" y="250" class="label " text-anchor="middle" style="font-size:13.5px">target network</text>
+<text x="274" y="271" class="label warm" text-anchor="middle" style="font-size:15px">w⁻</text>
+<line x1="128" y1="132" x2="206.0" y2="132.0" class="line curve" style="stroke-width:1.8"/><polygon points="214,132 206.0,136.0 206.0,128.0" style="fill:var(--ink)"/>
+<line x1="128" y1="254" x2="206.0" y2="254.0" class="line curve" style="stroke-width:1.8"/><polygon points="214,254 206.0,258.0 206.0,250.0" style="fill:var(--ink)"/>
+<text x="171" y="185" class="label " text-anchor="middle" style="font-size:13.5px">4 뽑은 기록</text>
+<text x="171" y="203" class="label " text-anchor="middle" style="font-size:13.5px">B개</text>
+<line x1="238" y1="226" x2="238.0" y2="168.0" class="line warm" style="stroke-width:1.8"/><polygon points="238,160 242.0,168.0 234.0,168.0" style="fill:var(--warm)"/>
+<text x="244" y="198" class="label warm" text-anchor="start" style="font-size:13px">5 target</text>
+<line x1="312" y1="160" x2="312.0" y2="218.0" class="line accent" style="stroke-width:1.8;stroke-dasharray:5 4"/><polygon points="312,226 308.0,218.0 316.0,218.0" style="fill:var(--accent)"/>
+<text x="306" y="178" class="label accent" text-anchor="end" style="font-size:13px">7 복사</text>
+<line x1="274" y1="104" x2="153.0" y2="37.8" class="line accent" style="stroke-width:1.8"/><polygon points="146,34 154.9,34.3 151.1,41.3" style="fill:var(--accent)"/>
+<text x="224" y="64" class="label accent" text-anchor="start" style="font-size:13px">1 action을 정한다</text>
+</svg>
+<figcaption><b>기록을 모으는 곳, 배우는 network, target을 계산하는 network를 따로 둔다.</b> 번호는 아래 정의의 단계다. 뽑은 기록을 두 network에 모두 넣고, target network로 구한 target에 맞추어 배우는 network의 $w$만 고친다. Buffer의 줄 하나가 기록 하나이고, 테두리를 두른 줄이 이번에 뽑은 것이다. 실선 화살표는 한 걸음마다 하는 일이고, 점선 화살표는 가끔 하는 일이다.</figcaption>
+</figure>
+
+<div class="box definition" id="def-dqn">
+<p class="box-label">정의 · deep Q-network</p>
+<p>Neural network로 action value를 추정하고, experience replay와 target network를 함께 써서 Q-learning으로 배우는 방법을 <b>deep Q-network</b>, 줄여서 <b>DQN</b>이라고 한다. 한 번에 뽑을 기록의 수 $B$와 복사하는 간격을 먼저 정한다. $w$와 첫 state를 정하고, $w^-$를 $w$와 같게 둔다. Replay buffer를 비우고, 고친 횟수를 0으로 둔다. ${t=0,1,2,\ldots}$의 걸음마다 다음 일을 한다.</p>
+<ol>
+<li>$Q(S_t,a,w)$를 보고 <a href="1009-multi-armed-bandits.html#def-epsilon-greedy">$\varepsilon$-greedy policy</a>로 $A_t$를 정한다.</li>
+<li>$A_t$를 하고, $R_{t+1}$과 $S_{t+1}$을 얻는다.</li>
+<li>이 걸음을 buffer에 적는다. 이 걸음에서 끝났는지도 함께 적는다. Buffer가 가득 차 있으면 가장 오래된 기록을 버리고 적는다.</li>
+<li>Buffer의 기록이 $B$개보다 적으면 8로 간다. 아니면 기록 $B$개를 되돌려 놓으며 같은 확률로 뽑는다.</li>
+<li>뽑은 기록을 ${(S,A,R,S')}$로 쓴다. $S$는 지금 있는 $S_t$가 아니라 기록에 적힌 state다. 기록마다 target을 구한다. 끝난 걸음이면 $R$이고, 아니면 다음과 같다.
+$$R+\gamma\max_{a'}Q(S',a',w^-)$$</li>
+<li>기록마다 target에서 $Q(S,A,w)$를 뺀 수에 $\nabla_wQ(S,A,w)$를 곱한다. 이렇게 구한 $B$개를 평균하고 step size $\alpha$를 곱해 $w$에 더한다. 고친 횟수를 1 늘린다.</li>
+<li>고친 횟수가 정해 둔 간격의 배수이면 $w$를 $w^-$에 복사한다.</li>
+<li>지금 걸음에서 episode가 끝났으면 새로 시작하고, 아니면 $S_{t+1}$에서 이어 간다. $w$, $w^-$, buffer, 고친 횟수는 그대로 둔다.</li>
+</ol>
+</div>
+
+<p>뽑은 $B$개는 stochastic gradient descent의 <a href="808-stochastic-gradient-descent.html#minibatch">minibatch</a>다. 6에서 구한 평균은 줄일 양의 gradient와 부호가 반대다. 그래서 이 평균에 −1을 곱해 <a href="962-adaptive-learning-rates.html#def-adam">Adam</a>에 넣고 $w$를 고쳐도 된다.</p>
+
+<p>Action이 실수 구간처럼 연속적인 값이면 추정값을 하나씩 늘어놓고 가장 큰 것을 찾을 수 없다. 이런 문제는 <a href="1334-deterministic-policy-gradient.html">deterministic policy gradient</a> 장에서 다룰 예정이다. 가끔 복사하는 대신 고칠 때마다 $w^-$를 $w$ 쪽으로 조금씩 옮기는 방법도 그 장에서 다룰 예정이다.</p>
+
+<h2 id="compare">네 방법을 비교한다</h2>
+
+<p>둘 다 정말 도움이 될까? 칸 1000개의 문제에서 하나씩 빼 보자. 1000번 칸을 넘어 오른쪽으로 나가면 reward 1을, 1번 칸을 지나 왼쪽으로 나가면 reward 0.5를 받고 끝난다. 나머지 reward는 0이고 ${\gamma=0.97}$이다.</p>
+
+<p>Network에는 칸 번호만 넣는다. 8000걸음을 가며 한 걸음에 한 번씩, 기록 32개로 고친다. 기록으로는 바로 앞 32걸음을 그대로 쓰거나, 모은 기록에서 32개를 뽑는다. 두 쪽이 쓰는 기록의 수를 같게 한 것이다. Target은 늘 새로 계산하거나, 50번 고칠 때마다 복사하는 $w^-$로 계산한다.</p>
+
+<p>오차는 칸마다 가장 큰 추정값에서 정확한 value를 빼고, 제곱해 1000칸에서 평균한 뒤 제곱근을 구한 것이다. 뒤쪽 4000걸음에서는 200걸음마다, 모두 20번 구했다. 표의 중앙값은 실행 444번에서 구한 오차를 모두 모아 구했다.</p>
+
+<div class="table-wrap" id="table-compare">
+<table class="even">
+<caption>뒤쪽 4000걸음에서 구한 오차 (방법마다 444번 되풀이)</caption>
+<thead><tr><th scope="col">기록</th><th scope="col">target</th><th scope="col">오차의<br>중앙값</th><th scope="col">오차가 0.1을<br>넘은 적이<br>있는 실행</th></tr></thead>
+<tbody>
+<tr><th scope="row" rowspan="2">바로 앞<br>32걸음</th><td>늘 새로</td><td>약 0.54</td><td>약 99%</td></tr>
+<tr><td>50번마다</td><td>약 0.05</td><td>약 40%</td></tr>
+<tr><th scope="row" rowspan="2">모은 기록<br>에서 32개</th><td>늘 새로</td><td>약 0.02</td><td>약 40%</td></tr>
+<tr><td>50번마다</td><td>약 0.02</td><td>약 1%</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>첫 줄의 오차는 모든 칸을 0으로 추정할 때와 비슷하다. 이 설정에서 바로 앞 32걸음을 쓸 때는 target을 고정하면 오차의 중앙값이 크게 준다. 모은 기록을 쓸 때는 고정해도 중앙값이 거의 같다. 대신 오차가 0.1을 넘은 적이 있는 실행이 약 40%에서 약 1%로 준다.</p>
+
+<figure id="fig-compare">
+<ul class="color-key"><li><i></i>실행 100번의 중앙값</li><li><i class="band"></i>가운데 80%</li></ul>
+<div class="small-multiples two">
+<div><p class="cell-title">바로 앞 32걸음, 늘 새로</p><div class="plot-host" id="compare-0"></div></div>
+<div><p class="cell-title">바로 앞 32걸음, 50번마다</p><div class="plot-host" id="compare-1"></div></div>
+<div><p class="cell-title">모은 기록, 늘 새로</p><div class="plot-host" id="compare-2"></div></div>
+<div><p class="cell-title">모은 기록, 50번마다</p><div class="plot-host" id="compare-3"></div></div>
+</div>
+<figcaption><b>이 설정에서 기록과 target 가운데 아무것도 바꾸지 않으면 오차의 중앙값이 줄지 않는다.</b> 가로는 걸음 수, 세로는 오차다. 표의 444번 가운데 100번을 그렸다. 띠는 오차를 구할 때마다 오차가 작은 10%와 큰 10%를 뺀 범위다.</figcaption>
+</figure>
+
+<p>바로 앞 32걸음을 쓸 때도, 모은 기록에서 뽑을 때도 한 기록을 평균 32번쯤 쓴다. 그래서 기록을 더 여러 번 쓴 것으로는 두 쪽의 차이를 설명할 수 없다. 한 번 고칠 때 한쪽은 이어진 32걸음을, 다른 쪽은 여러 때의 걸음이 섞인 32개를 쓴다. 결과는 설정에 따라서도 다르다. Step size를 0.0003으로 줄이면 네 중앙값의 차이가 훨씬 작다. 모은 기록만 쓴 쪽이 둘 다 쓴 쪽보다 나은 설정도 있다.</p>
+
+<details id="settings">
+<summary>모의실험의 설정과 다른 설정의 결과</summary>
+<ul>
+<li><b>가장 좋은 action.</b> 오른쪽의 reward가 더 크지만 오른쪽 끝에서 멀수록 할인이 커진다. 직접 풀면 323번 칸까지는 왼쪽, 324번 칸부터는 오른쪽이 가장 좋다.</li>
+<li><b>Network.</b> 입력은 칸 번호에서 500.5를 빼고 499.5로 나눈 수다. ReLU 64개인 hidden layer 하나를 지나 추정값 둘이 나온다.</li>
+<li><b>처음 $w$.</b> Hidden layer의 가중치는 평균 0, 분산 2인 정규분포에서, 상수는 −1.4와 1.4 사이의 uniform distribution에서 뽑는다. 마지막 layer의 가중치는 평균 0, 분산 $\frac{0.02}{64}$인 정규분포에서 뽑고 상수는 0이다.</li>
+<li><b>움직이기.</b> ${\varepsilon=0.1}$이다. 500번 칸에서 시작하고, 끝나면 1000칸 가운데 하나를 같은 확률로 뽑아 다시 시작한다.</li>
+<li><b>고치기.</b> 32걸음째부터 걸음마다 Adam으로 한 번 고친다. Step size는 0.003이고, 나머지 수는 0.9, 0.999, $10^{-8}$이다. Buffer에는 8000걸음을 모두 담는다.</li>
+<li><b>Step size를 0.0003으로 줄이면</b> 오차의 중앙값은 표의 차례로 약 0.03, 0.03, 0.01, 0.01이다.</li>
+<li><b>모은 기록만 쓴 쪽이 나은 설정.</b> ${\gamma=0.9}$, 한 걸음에 1~100칸, step size 0.05의 stochastic gradient descent로 바꾸고 200번마다 복사했다. 나머지는 그대로 두었다. 난수를 바꾸어 36번씩 세 차례 되풀이했다. 오차의 중앙값은 모은 기록만 쓰면 0.013~0.015, 둘 다 쓰면 0.018~0.020이었다.</li>
+</ul>
+</details>
+
+<h2 id="no-guarantee">고정해도 발산할 수 있다</h2>
+
+<p>그러면 target을 고정하고 끝까지 맞추면 언제나 수렴할까? 그렇지 않다. 첫 state의 추정값이 $w$, 다음 state의 추정값이 $2w$인 식을 보자. 여기서 $w$는 수 하나다. Action은 하나씩이고, 첫 state에서 다음 state로 간 기록만 있다. Reward는 모두 0이므로 정확한 value는 0이고, ${w=0}$이면 두 추정값이 모두 맞는다.</p>
+
+<p>Target은 ${0+\gamma\cdot2w^-}$다. 첫 state의 추정값 $w$를 이 수에 꼭 맞추면 다음과 같다.</p>
+
+$$w=2\gamma w^-$$
+
+<p>앞의 예에서 target에 쓰는 $w_2$는 맞추면 언제나 1이었다. 여기서는 target에 쓰는 $w$를 맞춘 값이 $w^-$에 따라 달라진다. 복사하고 다시 맞출 때마다 $w$가 $2\gamma$배가 된다. ${\gamma=0.9}$이면 1.8배다.</p>
+
+<figure id="fig-double-growth">
+<svg class="plot" viewBox="0 0 340 268" width="422" height="333" role="img" aria-labelledby="fig-double-growth-title">
+<title id="fig-double-growth-title">첫 state의 추정값은 w, 다음 state의 추정값은 2w이고 reward는 0이다. 복사할 때마다 w가 1, 1.8, 3.24, 5.832로 커진다.</title>
+<rect x="56" y="8" width="76" height="44" rx="6" class="line curve" style="fill:var(--paper);fill-opacity:1;stroke-width:1.7"/>
+<text x="94" y="27" class="label " text-anchor="middle" style="font-size:13px">첫 state</text>
+<text x="94" y="45" class="label accent" text-anchor="middle" style="font-size:14px">w</text>
+<rect x="208" y="8" width="76" height="44" rx="6" class="line curve" style="fill:var(--paper);fill-opacity:1;stroke-width:1.7"/>
+<text x="246" y="27" class="label " text-anchor="middle" style="font-size:13px">다음 state</text>
+<text x="246" y="45" class="label accent" text-anchor="middle" style="font-size:14px">2w</text>
+<line x1="132" y1="30" x2="200.0" y2="30.0" class="line curve" style="stroke-width:1.8"/><polygon points="208,30 200.0,34.0 200.0,26.0" style="fill:var(--ink)"/>
+<text x="170" y="22" class="label " text-anchor="middle" style="font-size:13px">reward 0</text>
+<rect x="52" y="200.0" width="34" height="22.0" style="fill:var(--accent);fill-opacity:.55"/>
+<text x="69" y="193" class="label accent" text-anchor="middle" style="font-size:13.5px">1</text>
+<text x="69" y="241" class="label muted" text-anchor="middle" style="font-size:13.5px">0</text>
+<rect x="124" y="182.4" width="34" height="39.6" style="fill:var(--accent);fill-opacity:.55"/>
+<text x="141" y="175.4" class="label accent" text-anchor="middle" style="font-size:13.5px">1.8</text>
+<text x="141" y="241" class="label muted" text-anchor="middle" style="font-size:13.5px">1</text>
+<rect x="196" y="150.7" width="34" height="71.3" style="fill:var(--accent);fill-opacity:.55"/>
+<text x="213" y="143.72" class="label accent" text-anchor="middle" style="font-size:13.5px">3.24</text>
+<text x="213" y="241" class="label muted" text-anchor="middle" style="font-size:13.5px">2</text>
+<rect x="268" y="93.7" width="34" height="128.3" style="fill:var(--accent);fill-opacity:.55"/>
+<text x="285" y="86.696" class="label accent" text-anchor="middle" style="font-size:13.5px">5.832</text>
+<text x="285" y="241" class="label muted" text-anchor="middle" style="font-size:13.5px">3</text>
+<line x1="30" y1="222" x2="326" y2="222" class="line curve" style="stroke-width:1.4"/>
+<text x="24" y="227" class="label " text-anchor="end" style="font-size:13.5px">0</text>
+<text x="178" y="260" class="label muted" text-anchor="middle" style="font-size:13.5px">복사한 횟수</text>
+</svg>
+<figcaption><b>고정한 target에 꼭 맞추어도, 복사할 때마다 정확한 value 0에서 멀어진다.</b> ${\gamma=0.9}$이고 ${w=1}$에서 시작했다. 막대는 첫 state의 추정값 $w$다.</figcaption>
+</figure>
+
+<p>${\gamma>\frac12}$이고 $w$가 0이 아닌 곳에서 시작하면, 언제나 이렇게 $w$의 크기가 끝없이 커진다. <b>정확한 value를 나타낼 수 있는 식을 쓰고 target을 고정해도, 수렴한다는 보장은 없다.</b> 어떤 조건이 겹칠 때 발산할 수 있는지는 <a href="1322-deadly-triad.html">deadly triad</a> 장에서, 맞추기를 되풀이할 때의 오차는 <a href="1318-approximate-dynamic-programming.html">approximate value iteration</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="answer">답</h2>
+
+<div class="box key" id="key-answer">
+<p class="box-label">질문의 답</p>
+<p><b>고칠 때 쓰는 기록과 target을 계산하는 방법, 두 가지를 바꾼다.</b> 겪은 걸음을 모아 두고 그 가운데 몇 개를 무작위로 뽑아 고친다. Target은 $w$를 가끔만 복사해 오는 target network로 계산한다.</p>
+<p>그러면 기록을 여러 번 쓰면서 여러 곳의 걸음을 섞을 수 있고, 다음에 복사할 때까지 같은 기록의 target이 움직이지 않는다. 둘을 함께 쓰는 방법이 deep Q-network다.</p>
+<p>네 방법을 비교한 <a href="#table-compare">표</a>의 설정에서는 둘을 함께 쓸 때 오차가 0.1을 넘은 적이 있는 실행이 가장 적었다. 그러나 언제나 수렴한다는 보장은 없고, 설정에 따라서는 하나만 쓴 쪽이 나을 수도 있다.</p>
+</div>
+
+<h2 id="double">Action을 정하는 network와 값을 읽는 network</h2>
+
+<p>질문의 답은 나왔다. 이미 있는 두 network로 할 수 있는 일을 하나 더 보자. DQN의 target에서는 $w^-$로 추정값이 가장 큰 action을 정하고, 그 값도 $w^-$로 읽는다. 추정값 가운데 가장 큰 것을 쓰면 정확한 value보다 큰 쪽으로 치우치기 쉽다. 이 <a href="1027-double-q-learning.html#def-bias">maximization bias</a>가 여기서도 생길 수 있다. <a href="1027-double-q-learning.html#def-double">Double Q-learning</a>에서처럼 정하는 쪽과 읽는 쪽을 나누면 어떨까?</p>
+
+<div class="box definition" id="def-double-dqn">
+<p class="box-label">정의 · double DQN</p>
+<p>DQN에서 target만 다음과 같이 바꾼 방법을 <b>double DQN</b>이라고 한다. 뽑은 기록 ${(S,A,R,S')}$의 다음 state $S'$에서, 배우는 network의 추정값이 가장 큰 action을 정한다. 그 action의 값은 target network에서 읽는다.</p>
+$$\begin{aligned}R+\gamma\,Q\bigl(S',\,&amp;\operatorname*{argmax}_{a}Q(S',a,w),\\&amp;w^-\bigr)\end{aligned}$$
+<p>끝난 걸음이면 target은 $R$뿐이다.</p>
+</div>
+
+<figure id="fig-double">
+<div class="small-multiples two">
+<div><p class="cell-title">DQN</p>
+<svg class="plot" viewBox="0 0 256 184" width="300" height="216" role="img" aria-labelledby="fig-double-dqn-title">
+<title id="fig-double-dqn-title">DQN. w⁻로 구한 7과 5 가운데 큰 7을 쓴다. Target은 7.3이다.</title>
+<text x="118" y="20" class="label muted" text-anchor="middle" style="font-size:13.5px">첫째</text>
+<text x="190" y="20" class="label muted" text-anchor="middle" style="font-size:13.5px">둘째</text>
+<text x="34" y="53" class="label " text-anchor="middle" style="font-size:14px">w로</text>
+<rect x="94" y="30" width="48" height="34" rx="6" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1.7"/>
+<text x="118" y="53" class="label " text-anchor="middle" style="font-size:15px">4</text>
+<rect x="166" y="30" width="48" height="34" rx="6" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1.7"/>
+<text x="190" y="53" class="label " text-anchor="middle" style="font-size:15px">6</text>
+<text x="34" y="129" class="label " text-anchor="middle" style="font-size:14px">w⁻로</text>
+<rect x="94" y="106" width="48" height="34" rx="6" class="line accent" style="fill:var(--accent);fill-opacity:0.1;stroke-width:1.7"/>
+<text x="118" y="129" class="label accent" text-anchor="middle" style="font-size:15px">7</text>
+<rect x="166" y="106" width="48" height="34" rx="6" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1.7"/>
+<text x="190" y="129" class="label " text-anchor="middle" style="font-size:15px">5</text>
+<text x="118" y="92" class="label accent" text-anchor="middle" style="font-size:13px">정하고 읽는다</text>
+<text x="128" y="172" class="label " text-anchor="middle" style="font-size:14px">1 + 0.9·7 = 7.3</text>
+</svg>
+</div>
+<div><p class="cell-title">Double DQN</p>
+<svg class="plot" viewBox="0 0 256 184" width="300" height="216" role="img" aria-labelledby="fig-double-double-title">
+<title id="fig-double-double-title">Double DQN. w로 구한 4와 6 가운데 6이 큰 둘째 action으로 정하고, w⁻로 구한 그 action의 값 5를 읽는다. Target은 5.5다.</title>
+<text x="118" y="20" class="label muted" text-anchor="middle" style="font-size:13.5px">첫째</text>
+<text x="190" y="20" class="label muted" text-anchor="middle" style="font-size:13.5px">둘째</text>
+<text x="34" y="53" class="label " text-anchor="middle" style="font-size:14px">w로</text>
+<rect x="94" y="30" width="48" height="34" rx="6" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1.7"/>
+<text x="118" y="53" class="label " text-anchor="middle" style="font-size:15px">4</text>
+<rect x="166" y="30" width="48" height="34" rx="6" class="line accent" style="fill:var(--accent);fill-opacity:0.1;stroke-width:1.7"/>
+<text x="190" y="53" class="label accent" text-anchor="middle" style="font-size:15px">6</text>
+<text x="34" y="129" class="label " text-anchor="middle" style="font-size:14px">w⁻로</text>
+<rect x="94" y="106" width="48" height="34" rx="6" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1.7"/>
+<text x="118" y="129" class="label " text-anchor="middle" style="font-size:15px">7</text>
+<rect x="166" y="106" width="48" height="34" rx="6" class="line accent" style="fill:var(--accent);fill-opacity:0.1;stroke-width:1.7"/>
+<text x="190" y="129" class="label accent" text-anchor="middle" style="font-size:15px">5</text>
+<line x1="190" y1="64" x2="190.0" y2="98.0" class="line accent" style="stroke-width:1.8"/><polygon points="190,106 186.0,98.0 194.0,98.0" style="fill:var(--accent)"/>
+<text x="183" y="90" class="label accent" text-anchor="end" style="font-size:13px">① 정하고</text>
+<text x="197" y="90" class="label accent" text-anchor="start" style="font-size:13px">② 읽는다</text>
+<text x="128" y="172" class="label " text-anchor="middle" style="font-size:14px">1 + 0.9·5 = 5.5</text>
+</svg>
+</div>
+</div>
+<figcaption><b>DQN은 $w^-$로 action을 정하고 값도 읽지만, double DQN은 $w$로 action을 정하고 $w^-$로 값을 읽는다.</b> 네 칸은 다음 state에서 두 action의 추정값이다. Reward는 1이고 ${\gamma=0.9}$다. 맨 아래가 target이다.</figcaption>
+</figure>
+
+<p>$w^-$로 읽은 값은 $w^-$의 가장 큰 추정값보다 클 수 없다. 그래서 같은 기록에서 같은 $w$와 $w^-$로 구하면, double DQN의 target은 DQN의 target보다 크지 않다.</p>
+
+<p>Double Q-learning에서는 걸음마다 두 표 가운데 하나를 고쳤다. 여기서는 배우는 network만 고치고, 다른 하나는 예전 $w$의 복사본이다. 두 network의 추정값이 서로 독립이라는 보장이 없어 <a href="1027-double-q-learning.html#thm-split">나누어 읽은 값의 정리</a>를 바로 쓸 수 없다. Maximization bias를 줄이려는 방법이지만, <a href="1027-double-q-learning.html#miss">언제나 더 정확해지는 것은 아니다</a>.</p>
+
+<details id="dueling">
+<summary>더 알아보기: 추정값을 두 부분으로 나누는 network</summary>
+<p>Hidden layer 뒤를 두 갈래로 나누어, 한쪽에서는 state마다 수 하나를, 다른 쪽에서는 action마다 수 하나를 구할 수도 있다. 그런데 첫째 갈래의 수를 둘째 갈래의 각 수에 그대로 더하면, 5와 $(1,3)$에서도 7과 $(-1,1)$에서도 $Q$가 $(6,8)$이다. $Q$만으로는 두 갈래의 수가 하나로 정해지지 않는다.</p>
+<p>그래서 둘째 갈래의 각 수에서 그 평균을 뺀 뒤 첫째 갈래의 수를 더한다. 5와 $(1,3)$이면 둘째 갈래가 $(-1,1)$이 되어 $Q$는 $(4,6)$이고, 7과 $(-1,1)$이면 평균이 0이라 $Q$는 $(6,8)$이다. 이제 $Q$가 정해지면 첫째 갈래의 수와, 평균을 뺀 둘째 갈래의 수들도 하나로 정해진다. 이런 network의 모양을 <b>dueling network architecture</b>라고 한다.</p>
+<p>평균을 뺀 $(-1,1)$은 greedy policy의 <a href="1019-policy-iteration.html#def-advantage">advantage</a>가 아니다. $Q$가 $(4,6)$이면, 평균 5가 아니라 가장 큰 6을 빼야 그 advantage가 된다.</p>
+</details>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="uses-box">
+<p class="box-label">화면을 보고 게임 배우기</p>
+<p>Mnih 외(2015)는 게임 화면을 <a href="966-convolutional-neural-networks.html">convolutional neural network</a>(뒤에서 다룰 예정이다)로 읽는 DQN이 여러 게임을 배우게 했다. 벽돌을 깨는 게임 Breakout에서 experience replay와 target network를 둘 다 쓰면 316.8점, experience replay만 쓰면 240.7점, target network만 쓰면 10.2점, 둘 다 쓰지 않으면 3.2점이었다. 훈련하는 동안 여러 번 구한 평균 점수 가운데 가장 높은 것이다. 한 게임의 결과라서 다른 게임에서는 차이나 순위가 다를 수 있다.</p>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>이 장에서는 buffer의 기록을 모두 같은 확률로 뽑았다. 그러면 추정값이 target에 이미 잘 맞는 기록도, 많이 틀린 기록과 뽑힐 확률이 같다. <b>많이 틀린 기록을 더 자주 뽑으면 어떨까?</b> <a href="1033-prioritized-experience-replay.html">Prioritized experience replay</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+<p class="box-label">이 장에서 기억할 것</p>
+<ul>
+<li>모든 추정값을 같은 $w$로 계산하면, 한 추정값을 고칠 때 target도 달라질 수 있다. <a href="#moving">두 기록의 예</a>에서는 target을 늘 새로 계산하면 step size를 줄여도 발산했다.</li>
+<li><a href="#def-target-network">Target network</a>의 parameter $w^-$는 $w$를 가끔만 복사한 것이다. 복사하고 다음에 복사할 때까지는 target이 정해진 회귀와 같다.</li>
+<li><a href="#def-experience-replay">Experience replay</a>에서는 겪은 걸음을 replay buffer에 모아 두고 무작위로 뽑아 고친다. Q-learning의 target에는 다음에 실제로 한 action이 없어서 <a href="#old-policy">옛 policy의 기록</a>도 쓸 수 있다.</li>
+<li>Neural network로 추정하며 target network와 experience replay를 함께 쓰는 Q-learning이 <a href="#def-dqn">deep Q-network</a>다. 언제나 수렴한다는 보장은 없다. Target을 고정해 끝까지 맞추어도 <a href="#no-guarantee">발산하는 예</a>가 있다.</li>
+<li><a href="#def-double-dqn">Double DQN</a>에서는 target을 구할 때 $w$로 추정값이 가장 큰 다음 action을 정하고, $w^-$로 그 값을 읽는다.</li>
+</ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-target">
+<p class="box-label">질문 1</p>
+<p>${\gamma=0.9}$이고 action이 둘이다. Buffer에서 두 기록을 뽑았다. 다음 state를 두 network에 넣으면 아래의 추정값이 나온다.</p>
+<div class="table-wrap"><table class="even">
+<thead><tr><th scope="col"></th><th scope="col">reward</th><th scope="col">끝났나</th><th scope="col">$w$로</th><th scope="col">$w^-$로</th></tr></thead>
+<tbody><tr><th scope="row">가</th><td>2</td><td>아니요</td><td>$(5,\,8)$</td><td>$(7,\,4)$</td></tr><tr><th scope="row">나</th><td>10</td><td>예</td><td>$(2,\,6)$</td><td>$(3,\,1)$</td></tr></tbody>
+</table></div>
+<p>DQN의 target을 기록마다 구해 보자. 기록 가에서는 double DQN의 target도 구해 보자.</p>
+<details><summary>답 보기</summary>
+<p>기록 가에서 $w^-$로 구한 가장 큰 추정값은 7이므로, DQN의 target은 ${2+0.9\cdot7=8.3}$이다. $w$로 구한 8을 쓰면 target이 고정되지 않는다.</p>
+<p>기록 나는 끝난 걸음이므로 target은 10이다. 다음 state를 넣어 수가 나오더라도 더하지 않는다.</p>
+<p>Double DQN에서는 $w$로 구한 추정값이 큰 둘째 action을 정하고, $w^-$로 그 값 4를 읽는다. 기록 가의 target은 ${2+0.9\cdot4=5.6}$이다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-copy">
+<p class="box-label">질문 2</p>
+<p>${B=4}$이고, <a href="#def-dqn">DQN 정의</a>의 차례대로 한 걸음에 많아야 한 번 고친다. 다섯 번 고칠 때마다 복사한다. Buffer를 비우고 시작했다. 처음 복사하는 것은 몇 번째 걸음인가? 스무 걸음 동안 몇 번 복사하는가? 일곱 번째로 고칠 때의 $w^-$는 몇 번 고친 $w$인가?</p>
+<details><summary>답 보기</summary>
+<p>네 번째 걸음을 적으면 기록이 네 개가 되어 바로 처음 고친다. 다섯 번째로 고치는 것은 여덟 번째 걸음이므로, 이때 처음 복사한다.</p>
+<p>네 번째 걸음부터 스무 번째 걸음까지 17번 고친다. 고친 횟수가 5, 10, 15일 때 복사하므로 세 번이다. 8번째, 13번째, 18번째 걸음이다. 걸음의 수가 아니라 고친 횟수를 세어야 한다.</p>
+<p>일곱 번째로 고칠 때의 $w^-$는 마지막으로 복사한 것, 즉 다섯 번 고친 $w$다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-claims">
+<p class="box-label">질문 3 · 틀린 문장 고치기</p>
+<p>다음 두 문장은 모두 틀렸다. 까닭을 들어 고쳐 보자.</p>
+<ol>
+<li>Target network를 쓰면 추정값이 발산하지 않는다.</li>
+<li>옛 policy로 겪은 걸음은 지금 policy와 다르게 움직인 것이라 Q-learning에 쓸 수 없다.</li>
+</ol>
+<details><summary>답 보기</summary>
+<ol>
+<li>발산할 수도 있다. 추정값이 $w$와 $2w$인 <a href="#no-guarantee">예</a>에서는 ${\gamma=0.9}$이고 0이 아닌 $w$에서 시작하면, target을 고정해 끝까지 맞추어도 복사할 때마다 $w$가 1.8배가 된다.</li>
+<li>쓸 수 있다. State와 action이 정해지면 reward와 다음 state의 확률은 policy와 상관없고, target에는 다음에 실제로 한 action이 들어가지 않는다. 다만 어느 기록이 얼마나 많이 있는지는 옛 policy에 따라 다르다.</li>
+</ol>
+</details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var byId = function (id) { return document.getElementById(id); };
+  var minus = function (s) { return String(s).replace('-', '−'); };
+  var ALPHA = 0.1;
+
+  /* 두 기록의 예. every번 고칠 때마다 w를 복사한다. 고친 횟수마다 기록 2의 추정값과, 그때의 w로 구한 target을 적는다. */
+  function path(every, count) {
+    var w1 = 0, w2 = 0, copied = 0, out = [[0, 0]];
+    for (var k = 1; k <= count; k++) {
+      var first = 1 - w2, second = 3.6 * copied - (w1 + w2);
+      w1 += ALPHA * second;
+      w2 += ALPHA * (first + second);
+      if (k % every === 0) copied = w2;
+      out.push([w1 + w2, 3.6 * w2]);
+    }
+    return out;
+  }
+  function join(fig, points, cls, css) {
+    for (var i = 1; i < points.length; i++) fig.line(points[i - 1], points[i], { cls: cls }).style.cssText = css;
+  }
+
+  function bottom(fig, ticks, y) { ticks.forEach(function (x) { fig.text([x, y], String(x), { dy: 18, anchor: 'middle', cls: 'muted' }).style.fontSize = '12px'; }); }
+
+  var always = path(1, 60);
+  Plot.create(byId('diverge-plot'), { x: [0, 60], y: [-45, 25], aspect: 0.6, maxWidth: 500, pad: { l: 44, r: 34, t: 26, b: 46 }, xTicks: [0, 10, 20, 30, 40, 50, 60], yTicks: [-40, -20, 0, 20], xFormat: function () { return ''; }, yFormat: minus, label: '고친 횟수에 따른 기록 2의 추정값과 target. 둘 다 올랐다가 34번 뒤에 순서가 바뀌고, 60번에는 −28과 −42 가까이 내려간다.' }, function (fig) {
+    fig.line([0, 3.6], [60, 3.6], { cls: 'muted' }).style.strokeWidth = 1;
+    var mark = fig.text([60, 3.6], '3.6', { dx: 5, dy: 4, cls: 'muted' }); mark.style.fontSize = '12px';
+    for (var i = 0; i < 60; i++) if (i % 2 === 0) fig.line([i, always[i][1]], [i + 1.1, always[i][1] + 1.1 * (always[i + 1][1] - always[i][1])], { cls: 'warm' }).style.strokeWidth = 2.4;
+    join(fig, always.map(function (p, i) { return [i, p[0]]; }), 'accent', 'stroke-width:2.6');
+    fig.text([0, 25], '추정값, target', { dx: -36, dy: -11, cls: 'muted' });
+    bottom(fig, [0, 10, 20, 30, 40, 50, 60], -45);
+    fig.text([60, -45], '고친 횟수', { dy: 38, anchor: 'end', cls: 'muted' });
+  });
+
+  var every = 1, run = path(1, 600);
+  var interval = Plot.create(byId('interval-plot'), { x: [0, 600], y: [-10, 16], aspect: 0.58, maxWidth: 520, pad: { l: 38, r: 34, t: 26, b: 46 }, xTicks: [0, 100, 200, 300, 400, 500, 600], yTicks: [-10, -5, 0, 5, 10, 15], xFormat: function () { return ''; }, yFormat: minus, label: '고친 횟수에 따른 기록 2의 추정값' }, function (fig) {
+    fig.line([0, 3.6], [600, 3.6], { cls: 'muted' }).style.strokeWidth = 1;
+    var mark = fig.text([600, 3.6], '3.6', { dx: 5, dy: 4, cls: 'muted' }); mark.style.fontSize = '12px';
+    join(fig, run.map(function (p, i) { return [i, p[0]]; }), 'accent', 'stroke-width:2.2');
+    fig.text([0, 16], '추정값', { dx: -30, dy: -11, cls: 'muted' });
+    bottom(fig, [0, 100, 200, 300, 400, 500, 600], -10);
+    fig.text([600, -10], '고친 횟수', { dy: 38, anchor: 'end', cls: 'muted' });
+  });
+  function big(v) {
+    if (Math.abs(v) < 1000) return minus((v < 0 ? '-' : '') + (Math.abs(v) + 1e-9).toFixed(2));
+    return minus(Math.round(v).toLocaleString('en-US'));
+  }
+  function show() {
+    run = path(every, 600);
+    var far = -1;
+    run.forEach(function (p, i) { if (Math.abs(p[0] - 3.6) > 0.1) far = i; });
+    byId('interval-last').textContent = big(run[600][0]);
+    byId('interval-settle').textContent = far === 600 ? '600번까지 없음' : (far + 1) + '번 뒤부터';
+    Array.prototype.forEach.call(document.querySelectorAll('#interval-buttons [data-n]'), function (b) { b.setAttribute('aria-pressed', String(Number(b.dataset.n) === every)); });
+    interval.redraw();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#interval-buttons [data-n]'), function (b) { b.addEventListener('click', function () { every = Number(b.dataset.n); show(); }); });
+  show();
+
+  /* 방법마다 200걸음 간격으로 구한 오차의 중앙값, 10%, 90%. 실행 100번에서 구했다. */
+  var ERRORS = [[[0.278,0.355,0.435,0.523,0.516,0.525,0.521,0.534,0.536,0.537,0.538,0.542,0.543,0.542,0.542,0.54,0.54,0.541,0.545,0.541,0.539,0.545,0.548,0.549,0.549,0.554,0.554,0.545,0.556,0.551,0.554,0.55,0.55,0.544,0.545,0.54,0.551,0.548,0.548,0.553],[0.077,0.1,0.075,0.082,0.081,0.074,0.087,0.095,0.106,0.077,0.113,0.111,0.107,0.12,0.155,0.09,0.095,0.08,0.083,0.133,0.113,0.127,0.121,0.134,0.117,0.116,0.138,0.111,0.137,0.131,0.094,0.099,0.078,0.069,0.114,0.106,0.093,0.063,0.084,0.095],[0.631,0.592,0.616,0.637,0.628,0.646,0.635,0.629,0.639,0.636,0.636,0.636,0.659,0.649,0.654,0.656,0.639,0.651,0.682,0.633,0.656,0.658,0.7,0.71,0.7,0.701,0.695,0.697,0.699,0.676,0.691,0.688,0.692,0.684,0.68,0.675,0.675,0.662,0.667,0.658]],[[0.306,0.218,0.151,0.109,0.081,0.065,0.053,0.052,0.044,0.054,0.052,0.054,0.057,0.058,0.06,0.059,0.059,0.061,0.057,0.055,0.056,0.058,0.052,0.052,0.048,0.054,0.051,0.054,0.052,0.055,0.053,0.051,0.049,0.05,0.049,0.049,0.047,0.045,0.045,0.044],[0.173,0.11,0.071,0.05,0.041,0.035,0.03,0.026,0.027,0.027,0.026,0.026,0.03,0.028,0.03,0.027,0.031,0.029,0.027,0.031,0.029,0.033,0.026,0.033,0.028,0.027,0.027,0.024,0.025,0.027,0.023,0.027,0.027,0.025,0.028,0.026,0.026,0.023,0.026,0.028],[0.527,0.475,0.439,0.368,0.287,0.248,0.22,0.15,0.149,0.138,0.119,0.119,0.122,0.117,0.101,0.097,0.101,0.099,0.103,0.106,0.102,0.105,0.103,0.107,0.098,0.094,0.093,0.086,0.084,0.089,0.089,0.094,0.092,0.088,0.084,0.091,0.085,0.082,0.082,0.078]],[[0.184,0.078,0.051,0.045,0.036,0.039,0.038,0.032,0.035,0.036,0.03,0.026,0.024,0.028,0.03,0.027,0.025,0.028,0.027,0.028,0.024,0.027,0.022,0.022,0.025,0.027,0.022,0.023,0.025,0.021,0.025,0.024,0.021,0.021,0.019,0.016,0.018,0.018,0.017,0.02],[0.055,0.028,0.02,0.016,0.014,0.017,0.017,0.015,0.012,0.015,0.015,0.011,0.01,0.013,0.016,0.012,0.013,0.012,0.012,0.012,0.011,0.01,0.011,0.011,0.011,0.011,0.011,0.01,0.012,0.01,0.01,0.01,0.009,0.01,0.009,0.009,0.01,0.008,0.009,0.008],[0.511,0.43,0.261,0.122,0.114,0.105,0.146,0.17,0.093,0.098,0.078,0.087,0.083,0.082,0.072,0.066,0.065,0.064,0.081,0.061,0.07,0.074,0.066,0.073,0.066,0.065,0.054,0.049,0.053,0.05,0.049,0.059,0.046,0.048,0.042,0.046,0.047,0.047,0.038,0.038]],[[0.383,0.296,0.245,0.202,0.163,0.128,0.101,0.077,0.059,0.046,0.039,0.033,0.028,0.024,0.028,0.028,0.025,0.027,0.023,0.024,0.024,0.023,0.021,0.023,0.021,0.02,0.019,0.021,0.02,0.019,0.019,0.019,0.019,0.019,0.019,0.021,0.019,0.019,0.02,0.019],[0.298,0.24,0.188,0.152,0.115,0.086,0.068,0.051,0.038,0.028,0.024,0.02,0.017,0.015,0.015,0.014,0.014,0.013,0.012,0.013,0.013,0.012,0.012,0.013,0.01,0.011,0.012,0.012,0.01,0.012,0.01,0.011,0.011,0.011,0.011,0.012,0.011,0.011,0.009,0.01],[0.521,0.48,0.427,0.377,0.318,0.276,0.235,0.133,0.111,0.093,0.072,0.07,0.064,0.055,0.054,0.052,0.05,0.048,0.041,0.04,0.041,0.041,0.035,0.034,0.037,0.037,0.036,0.037,0.038,0.035,0.035,0.037,0.033,0.038,0.034,0.035,0.034,0.034,0.039,0.031]]];
+  ERRORS.forEach(function (one, m) {
+    Plot.create(byId('compare-' + m), { x: [0, 8000], y: [0, 0.8], aspect: 0.62, maxWidth: 330, pad: { l: 36, r: 18, t: 10, b: 28 }, xTicks: [0, 4000, 8000], yTicks: [0, 0.2, 0.4, 0.6, 0.8], label: '걸음 수에 따른 오차. 마지막에 중앙값은 ' + one[0][39] }, function (fig) {
+      for (var i = 1; i < 40; i++) {
+        var a = 200 * i, b = 200 * (i + 1), d = 'M' + [[a, one[1][i - 1]], [b, one[1][i]], [b, one[2][i]], [a, one[2][i - 1]]].map(function (p) { return fig.sx(p[0]).toFixed(1) + ' ' + fig.sy(p[1]).toFixed(1); }).join('L') + 'Z';
+        var r = fig.curve(function () { return 0; }, { cls: 'accent' });
+        r.setAttribute('d', d); r.style.cssText = 'stroke:none;fill:var(--accent);fill-opacity:.22';
+      }
+      join(fig, one[0].map(function (v, i) { return [200 * (i + 1), v]; }), 'accent', 'stroke-width:2.2');
+    });
+  });
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
