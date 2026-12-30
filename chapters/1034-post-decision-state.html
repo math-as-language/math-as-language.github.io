@@ -3,20 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>post-decision state · 수학이라는 언어</title>
+<title>post-decision state: 결정한 뒤, 새 정보가 오기 전의 state · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="reinforcement-learning">
 <meta name="book:order" content="5450">
-<meta name="book:summary" content="기댓값이 max 안에 들어 있고 state와 결정이 모두 클 때, value function을 어떻게 쓰나?">
+<meta name="book:summary" content="날마다 새로 온 정보까지 넣으면 state가 너무 많다. 그 state마다 value를 적지 않고도 앞날까지 보고 결정할 수 있을까?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+/* 선의 모양까지 보이는 색 안내, 좁은 화면에서도 한눈에 들어오는 표, 수가 바뀌어도 움직이지 않는 자리 */
+.line-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 16px; margin: 0 auto 6px; padding: 0; list-style: none; color: var(--ink-soft); font-size: .88em; }
+.line-key li { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+#table-last th, #table-last td, #table-values th, #table-values td, #table-count th, #table-count td, #table-adp th, #table-adp td { padding-inline: 8px; }
+@media (max-width: 340px) { #table-last th, #table-last td, #table-adp th, #table-adp td { padding-inline: 4px; font-size: 13px; } }
+#fit-readout { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 4px 8px; max-width: 400px; margin-inline: auto; text-align: right; }
+#fit-readout > div:nth-child(4n+1) { text-align: left; }
+#fit-readout .fit-head { color: var(--muted); }
+#fit-time { display: inline-block; min-width: 2.8em; }
+</style>
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="기댓값이 max 안에 들어 있고 state와 결정이 모두 클 때, value function을 어떻게 쓰나?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="날마다 새로 온 정보까지 넣으면 state가 너무 많다. 그 state마다 value를 적지 않고도 앞날까지 보고 결정할 수 있을까?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/1034-post-decision-state.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="post-decision state">
-<meta property="og:description" content="기댓값이 max 안에 들어 있고 state와 결정이 모두 클 때, value function을 어떻게 쓰나?">
+<meta property="og:title" content="post-decision state: 결정한 뒤, 새 정보가 오기 전의 state">
+<meta property="og:description" content="날마다 새로 온 정보까지 넣으면 state가 너무 많다. 그 state마다 value를 적지 않고도 앞날까지 보고 결정할 수 있을까?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/1034-post-decision-state.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +44,838 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>post-decision state</h1>
-  <p class="lead">기댓값이 max 안에 들어 있고 state와 결정이 모두 클 때, value function을 어떻게 쓰나?</p>
+  <h1>post-decision state: 결정한 뒤, 새 정보가 오기 전의 state</h1>
+  <p class="lead">날마다 새로 온 정보까지 넣으면 state가 너무 많다. 그 state마다 value를 적지 않고도 앞날까지 보고 결정할 수 있을까?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">이익이 큰 짐을 실을까</h2>
+
+<p>화물차 한 대로 도시 A, B, C 사이에서 짐을 나른다. 아침마다 지금 있는 도시에서 다른 도시로 갈 짐이 나온다. 짐 하나를 싣고 떠나면 다음 날 아침에 도착하고, 싣지 않으면 그 도시에서 쉰다. 지금은 둘째 아침이고 화물차는 A에 있다. 오늘은 B행 짐과 C행 짐이 모두 나왔다. B행 짐을 실으면 12만 원, C행 짐을 실으면 8만 원을 받는다. 남은 아침은 오늘과 내일, 두 번이다. 이익이 큰 B행을 실어야 할까?</p>
+
+<figure id="fig-opening">
+<svg class="plot" viewBox="0 0 340 304" width="422" height="377" role="img" aria-labelledby="fig-opening-title">
+<title id="fig-opening-title">둘째 아침에 A에서 B행을 실으면 12, C행을 실으면 8을 받는다. 어느 도시에 도착하든 마지막 아침의 짐은 네 경우 가운데 하나이고, 아직 모른다.</title>
+<rect x="92" y="8" width="156" height="46" rx="5" class="line curve" style="fill:var(--paper);fill-opacity:1;stroke-width:1.8"/>
+<text x="170" y="26" class="label " text-anchor="middle" style="font-size:13px">둘째 아침, 도시 A</text>
+<text x="170" y="45" class="label accent" text-anchor="middle" style="font-size:13.5px">B행 12 · C행 8</text>
+<line x1="147.5" y1="56" x2="83.9" y2="106.9" class="line accent" style="stroke-width:2"/><polygon points="80.0,110.0 83.4,102.2 88.4,108.4" style="fill:var(--accent)"/>
+<text x="66" y="86" class="label accent" text-anchor="middle" style="font-size:13px">12를 받는다</text>
+<rect x="35" y="113" width="90" height="30" rx="5" class="line curve" style="fill:var(--paper);fill-opacity:1;stroke-width:1.8"/>
+<text x="80" y="133" class="label " text-anchor="middle" style="font-size:14px">B에 도착</text>
+<line x1="80" y1="143" x2="80.0" y2="158.0" class="line muted" style="stroke-width:1.4;stroke-dasharray:4 4"/><polygon points="80.0,163.0 76.0,155.5 84.0,155.5" style="fill:var(--muted)"/>
+<rect x="35" y="166" width="90" height="23" rx="5" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1.2"/>
+<text x="80" y="182" class="label " text-anchor="middle" style="font-size:13px">짐 없음</text>
+<rect x="35" y="193" width="90" height="23" rx="5" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1.2"/>
+<text x="80" y="209" class="label " text-anchor="middle" style="font-size:13px">A행</text>
+<rect x="35" y="220" width="90" height="23" rx="5" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1.2"/>
+<text x="80" y="236" class="label " text-anchor="middle" style="font-size:13px">C행</text>
+<rect x="35" y="247" width="90" height="23" rx="5" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1.2"/>
+<text x="80" y="263" class="label " text-anchor="middle" style="font-size:13px">A행 · C행</text>
+<line x1="192.5" y1="56" x2="256.1" y2="106.9" class="line accent" style="stroke-width:2"/><polygon points="260.0,110.0 251.6,108.4 256.6,102.2" style="fill:var(--accent)"/>
+<text x="274" y="86" class="label accent" text-anchor="middle" style="font-size:13px">8을 받는다</text>
+<rect x="215" y="113" width="90" height="30" rx="5" class="line curve" style="fill:var(--paper);fill-opacity:1;stroke-width:1.8"/>
+<text x="260" y="133" class="label " text-anchor="middle" style="font-size:14px">C에 도착</text>
+<line x1="260" y1="143" x2="260.0" y2="158.0" class="line muted" style="stroke-width:1.4;stroke-dasharray:4 4"/><polygon points="260.0,163.0 256.0,155.5 264.0,155.5" style="fill:var(--muted)"/>
+<rect x="215" y="166" width="90" height="23" rx="5" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1.2"/>
+<text x="260" y="182" class="label " text-anchor="middle" style="font-size:13px">짐 없음</text>
+<rect x="215" y="193" width="90" height="23" rx="5" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1.2"/>
+<text x="260" y="209" class="label " text-anchor="middle" style="font-size:13px">A행</text>
+<rect x="215" y="220" width="90" height="23" rx="5" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1.2"/>
+<text x="260" y="236" class="label " text-anchor="middle" style="font-size:13px">B행</text>
+<rect x="215" y="247" width="90" height="23" rx="5" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1.2"/>
+<text x="260" y="263" class="label " text-anchor="middle" style="font-size:13px">A행 · B행</text>
+<text x="170" y="205" class="label muted" text-anchor="middle" style="font-size:12.5px">넷 가운데</text>
+<text x="170" y="222" class="label muted" text-anchor="middle" style="font-size:12.5px">어느 것일지</text>
+<text x="170" y="239" class="label muted" text-anchor="middle" style="font-size:12.5px">모른다</text>
+<text x="170" y="296" class="label " text-anchor="middle" style="font-size:13px">마지막 아침에 나올 짐</text>
+</svg>
+<figcaption><b>지금 받을 이익은 알지만, 도착한 도시에서 어떤 짐이 나올지는 모른다.</b> 초록색 화살표가 지금 할 수 있는 결정이다. ‘A행’은 A로 가는 짐이다.</figcaption>
+</figure>
+
+<p>규칙은 세 가지다.</p>
+
+<ul>
+<li>지금 있는 도시에서 다른 두 도시로 가는 짐은 각각 확률 $\frac12$로 나온다. 날마다, 짐마다 서로 독립이다.</li>
+<li>싣지 않은 짐은 그날 없어진다. 짐 없이 다른 도시로 가지는 않는다.</li>
+<li>아침은 모두 세 번이고, 첫 아침은 이미 지났다. 받은 이익은 할인하지 않고 더한다.</li>
+</ul>
+
+<p>길마다 받는 이익은 다음과 같다. 이 수는 예로 정한 것이고, 단위인 만 원은 이제부터 생략한다.</p>
+
+<figure id="fig-map">
+<svg class="plot" viewBox="0 0 340 228" width="422" height="283" role="img" aria-labelledby="fig-map-title">
+<title id="fig-map-title">A에서 B로 12, A에서 C로 8, B에서 A로 4, B에서 C로 4, C에서 A로 12, C에서 B로 16.</title>
+<line x1="159.41" y1="67.5508" x2="85.3" y2="173.2" class="line curve" style="stroke-width:1.6"/><polygon points="82.4,177.3 83.4,168.9 90.0,173.5" style="fill:var(--ink)"/>
+<text x="131.72" y="135.024" class="label accent" text-anchor="middle" style="font-size:15px">12</text>
+<line x1="72.5904" y1="170.449" x2="146.7" y2="64.8" class="line curve" style="stroke-width:1.6"/><polygon points="149.6,60.7 148.6,69.1 142.0,64.5" style="fill:var(--ink)"/>
+<text x="100.28" y="112.976" class="label accent" text-anchor="middle" style="font-size:15px">4</text>
+<line x1="190.415" y1="60.6607" x2="264.5" y2="166.4" class="line curve" style="stroke-width:1.6"/><polygon points="267.4,170.4 259.8,166.6 266.4,162.0" style="fill:var(--ink)"/>
+<text x="239.72" y="112.976" class="label accent" text-anchor="middle" style="font-size:15px">8</text>
+<line x1="257.585" y1="177.339" x2="183.5" y2="71.6" class="line curve" style="stroke-width:1.6"/><polygon points="180.6,67.6 188.2,71.4 181.6,76.0" style="fill:var(--ink)"/>
+<text x="208.28" y="135.024" class="label accent" text-anchor="middle" style="font-size:15px">12</text>
+<line x1="89" y1="190" x2="246.0" y2="190.0" class="line curve" style="stroke-width:1.6"/><polygon points="251.0,190.0 243.5,194.0 243.5,186.0" style="fill:var(--ink)"/>
+<text x="170" y="181.8" class="label accent" text-anchor="middle" style="font-size:15px">4</text>
+<line x1="251" y1="202" x2="94.0" y2="202.0" class="line curve" style="stroke-width:1.6"/><polygon points="89.0,202.0 96.5,198.0 96.5,206.0" style="fill:var(--ink)"/>
+<text x="170" y="220.2" class="label accent" text-anchor="middle" style="font-size:15px">16</text>
+<circle cx="170" cy="42" r="23" class="line curve" style="fill:var(--paper);stroke-width:1.8"/>
+<text x="170" y="48" class="label " text-anchor="middle" style="font-size:17px">A</text>
+<circle cx="62" cy="196" r="23" class="line curve" style="fill:var(--paper);stroke-width:1.8"/>
+<text x="62" y="202" class="label " text-anchor="middle" style="font-size:17px">B</text>
+<circle cx="278" cy="196" r="23" class="line curve" style="fill:var(--paper);stroke-width:1.8"/>
+<text x="278" y="202" class="label " text-anchor="middle" style="font-size:17px">C</text>
+</svg>
+<figcaption><b>짐을 실었을 때 받는 이익.</b> 화살표 옆의 수가 그 방향으로 가는 짐의 이익이다.</figcaption>
+</figure>
+
+<p>결정하려면 지금 있는 도시와 그날 나온 짐의 목록을 알아야 한다. 이 둘이 아침의 <a href="1003-sequential-decision-problems.html#def-state">state</a>다. 도시가 셋이고 도시마다 짐 목록이 네 가지이므로, 한 아침의 state는 ${3\cdot4=12}$가지다. 이만하면 <a href="1013-stochastic-dynamic-programming.html#def-backward-induction">backward induction</a>으로 state마다 value를 구할 수 있다.</p>
+
+<p>도시가 열하나로 늘면 어떨까? 갈 곳이 열이므로 짐 목록만 ${2^{10}=1024}$가지다. 한 아침의 state는 ${11\cdot1024=11{,}264}$가지다.</p>
+
+<p class="question">날마다 새로 온 정보까지 넣으면 state가 너무 많다. 그 state마다 value를 적지 않고도 앞날까지 보고 결정할 수 있을까?</p>
+
+<h2 id="last-morning">마지막 아침부터 계산한다</h2>
+
+<p>도시가 셋인 문제부터 풀어 보자. 모르는 것은 도착한 도시에서 내일 받을 이익이다.</p>
+
+<p>C에 도착했다고 하자. 내일은 마지막 아침이므로 그날의 이익만 비교하면 된다. 짐이 없으면 0, A행만 나오면 12, B행만 나오면 16을 받는다. 둘 다 나오면 큰 쪽인 16을 받는다. 네 경우의 확률은 모두 $\frac14$이므로 평균은 다음과 같다.</p>
+
+$$\frac{0+12+16+16}4=11$$
+
+<p>A와 B에서도 같은 방법으로 구한다.</p>
+
+<div class="table-wrap" id="table-last">
+<table>
+<caption>마지막 아침에 받을 이익과 그 평균</caption>
+<thead><tr><th scope="col">도시</th><th scope="col">짐<br>없음</th><th scope="colgroup" colspan="2">하나만 나옴</th><th scope="col">둘 다</th><th scope="col">평균</th></tr></thead>
+<tbody>
+<tr><th scope="row">A</th><td>0</td><td>B행 12</td><td>C행 8</td><td>12</td><td><b>8</b></td></tr>
+<tr><th scope="row">B</th><td>0</td><td>A행 4</td><td>C행 4</td><td>4</td><td><b>3</b></td></tr>
+<tr><th scope="row">C</th><td>0</td><td>A행 12</td><td>B행 16</td><td>16</td><td><b>11</b></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>이제 둘째 아침의 세 결정을 비교할 수 있다. 지금 받을 이익에 도착할 도시의 평균을 더한다.</p>
+
+<ul>
+<li>B행을 싣는다: ${12+3=15}$</li>
+<li>C행을 싣는다: ${8+11=19}$</li>
+<li>쉰다: ${0+8=8}$</li>
+</ul>
+
+<p><b>지금 받을 이익이 작은 C행을 싣는 것이 낫다.</b> 지금 4를 덜 받지만, 내일 받을 이익의 평균이 8 크다.</p>
+
+<p>그런데 C의 11을 구할 때 오늘 A에 어떤 짐이 나왔는지는 쓰지 않았다. B에서 C로 가도, C에서 하루 쉬어도 똑같이 11이다. 둘째 아침의 state는 12가지인데, 내일의 평균은 도착할 도시마다 하나씩 <b>세 수뿐이다.</b></p>
+
+<h2 id="after">결정한 뒤에는 도시만 남는다</h2>
+
+<p>이 세 수는 어느 때의 value일까? <a href="1003-sequential-decision-problems.html#timing">Sequential decision problem</a> 장처럼 첫 아침, 둘째 아침, 마지막 아침을 ${t=0,1,2}$로 쓰자. 마지막으로 결정하는 시각은 ${T=2}$다.</p>
+
+<p>둘째 아침에 C행을 싣기로 정한 바로 뒤를 보자. 화물차는 아직 A에 있다. 이익 8은 정해졌고, 내일 나올 짐은 아직 모른다. 이때부터 앞날을 계산하는 데 필요한 것은 C에 도착한다는 사실뿐이다.</p>
+
+<figure id="fig-merge">
+<svg class="plot" viewBox="0 0 340 384" width="422" height="477" role="img" aria-labelledby="fig-merge-title">
+<title id="fig-merge-title">둘째 아침의 state 12가지에서 결정 스물네 가지가 도시 A, B, C의 셋으로 모인다. 도시마다 마지막 아침의 네 가지 state로 다시 나뉜다. C로 모이는 결정은 여덟 가지다.</title>
+<text x="56" y="15" class="label " text-anchor="middle" style="font-size:13px">둘째 아침</text>
+<text x="56" y="32" class="label muted" text-anchor="middle" style="font-size:12.5px">state 12가지</text>
+<text x="176" y="15" class="label " text-anchor="middle" style="font-size:13px">결정한 뒤</text>
+<text x="176" y="32" class="label accent" text-anchor="middle" style="font-size:12.5px">state 3가지</text>
+<text x="286" y="15" class="label " text-anchor="middle" style="font-size:13px">마지막 아침</text>
+<text x="286" y="32" class="label muted" text-anchor="middle" style="font-size:12.5px">state 12가지</text>
+<line x1="100" y1="54" x2="157.0" y2="88.2" class="line muted" style="stroke-width:0.9"/>
+<line x1="195" y1="90" x2="244.0" y2="54.0" class="line muted" style="stroke-width:1;stroke-dasharray:4 4"/>
+<line x1="100" y1="78" x2="157.0" y2="89.4" class="line muted" style="stroke-width:0.9"/>
+<line x1="100" y1="78" x2="157.0" y2="192.0" class="line muted" style="stroke-width:0.9"/>
+<line x1="195" y1="90" x2="244.0" y2="78.0" class="line muted" style="stroke-width:1;stroke-dasharray:4 4"/>
+<line x1="100" y1="102" x2="157.0" y2="90.6" class="line muted" style="stroke-width:0.9"/>
+<line x1="195" y1="90" x2="244.0" y2="102.0" class="line muted" style="stroke-width:1;stroke-dasharray:4 4"/>
+<line x1="100" y1="126" x2="157.0" y2="91.8" class="line muted" style="stroke-width:0.9"/>
+<line x1="100" y1="126" x2="157.0" y2="194.4" class="line muted" style="stroke-width:0.9"/>
+<line x1="195" y1="90" x2="244.0" y2="126.0" class="line muted" style="stroke-width:1;stroke-dasharray:4 4"/>
+<line x1="100" y1="162" x2="157.0" y2="196.2" class="line muted" style="stroke-width:0.9"/>
+<line x1="195" y1="198" x2="244.0" y2="162.0" class="line muted" style="stroke-width:1;stroke-dasharray:4 4"/>
+<line x1="100" y1="186" x2="157.0" y2="197.4" class="line muted" style="stroke-width:0.9"/>
+<line x1="100" y1="186" x2="157.0" y2="94.8" class="line muted" style="stroke-width:0.9"/>
+<line x1="195" y1="198" x2="244.0" y2="186.0" class="line muted" style="stroke-width:1;stroke-dasharray:4 4"/>
+<line x1="100" y1="210" x2="157.0" y2="198.6" class="line muted" style="stroke-width:0.9"/>
+<line x1="195" y1="198" x2="244.0" y2="210.0" class="line muted" style="stroke-width:1;stroke-dasharray:4 4"/>
+<line x1="100" y1="234" x2="157.0" y2="199.8" class="line muted" style="stroke-width:0.9"/>
+<line x1="100" y1="234" x2="157.0" y2="97.2" class="line muted" style="stroke-width:0.9"/>
+<line x1="195" y1="198" x2="244.0" y2="234.0" class="line muted" style="stroke-width:1;stroke-dasharray:4 4"/>
+<line x1="100" y1="294" x2="157.0" y2="100.2" class="line muted" style="stroke-width:0.9"/>
+<line x1="100" y1="318" x2="157.0" y2="204.0" class="line muted" style="stroke-width:0.9"/>
+<line x1="100" y1="342" x2="157.0" y2="102.6" class="line muted" style="stroke-width:0.9"/>
+<line x1="100" y1="342" x2="157.0" y2="205.2" class="line muted" style="stroke-width:0.9"/>
+<line x1="100" y1="102" x2="157.0" y2="295.8" class="line accent" style="stroke-width:1.7"/>
+<line x1="100" y1="126" x2="157.0" y2="297.0" class="line accent" style="stroke-width:1.7"/>
+<line x1="100" y1="210" x2="157.0" y2="301.2" class="line accent" style="stroke-width:1.7"/>
+<line x1="100" y1="234" x2="157.0" y2="302.4" class="line accent" style="stroke-width:1.7"/>
+<line x1="100" y1="270" x2="157.0" y2="304.2" class="line accent" style="stroke-width:1.7"/>
+<line x1="195" y1="306" x2="244.0" y2="270.0" class="line accent" style="stroke-width:1.7;stroke-dasharray:4 4"/>
+<line x1="100" y1="294" x2="157.0" y2="305.4" class="line accent" style="stroke-width:1.7"/>
+<line x1="195" y1="306" x2="244.0" y2="294.0" class="line accent" style="stroke-width:1.7;stroke-dasharray:4 4"/>
+<line x1="100" y1="318" x2="157.0" y2="306.6" class="line accent" style="stroke-width:1.7"/>
+<line x1="195" y1="306" x2="244.0" y2="318.0" class="line accent" style="stroke-width:1.7;stroke-dasharray:4 4"/>
+<line x1="100" y1="342" x2="157.0" y2="307.8" class="line accent" style="stroke-width:1.7"/>
+<line x1="195" y1="306" x2="244.0" y2="342.0" class="line accent" style="stroke-width:1.7;stroke-dasharray:4 4"/>
+<rect x="24" y="44" width="76" height="20" rx="4" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="62" y="58.5" class="label " text-anchor="middle" style="font-size:12.5px">짐 없음</text>
+<rect x="244" y="44" width="76" height="20" rx="4" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="282" y="58.5" class="label " text-anchor="middle" style="font-size:12.5px">짐 없음</text>
+<rect x="24" y="68" width="76" height="20" rx="4" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="62" y="82.5" class="label " text-anchor="middle" style="font-size:12.5px">B행</text>
+<rect x="244" y="68" width="76" height="20" rx="4" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="282" y="82.5" class="label " text-anchor="middle" style="font-size:12.5px">B행</text>
+<rect x="24" y="92" width="76" height="20" rx="4" class="line accent" style="fill:var(--paper);fill-opacity:1;stroke-width:1.4"/>
+<text x="62" y="106.5" class="label " text-anchor="middle" style="font-size:12.5px">C행</text>
+<rect x="244" y="92" width="76" height="20" rx="4" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="282" y="106.5" class="label " text-anchor="middle" style="font-size:12.5px">C행</text>
+<rect x="24" y="116" width="76" height="20" rx="4" class="line accent" style="fill:var(--paper);fill-opacity:1;stroke-width:1.4"/>
+<text x="62" y="130.5" class="label " text-anchor="middle" style="font-size:12.5px">B행 · C행</text>
+<rect x="244" y="116" width="76" height="20" rx="4" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="282" y="130.5" class="label " text-anchor="middle" style="font-size:12.5px">B행 · C행</text>
+<rect x="24" y="152" width="76" height="20" rx="4" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="62" y="166.5" class="label " text-anchor="middle" style="font-size:12.5px">짐 없음</text>
+<rect x="244" y="152" width="76" height="20" rx="4" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="282" y="166.5" class="label " text-anchor="middle" style="font-size:12.5px">짐 없음</text>
+<rect x="24" y="176" width="76" height="20" rx="4" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="62" y="190.5" class="label " text-anchor="middle" style="font-size:12.5px">A행</text>
+<rect x="244" y="176" width="76" height="20" rx="4" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="282" y="190.5" class="label " text-anchor="middle" style="font-size:12.5px">A행</text>
+<rect x="24" y="200" width="76" height="20" rx="4" class="line accent" style="fill:var(--paper);fill-opacity:1;stroke-width:1.4"/>
+<text x="62" y="214.5" class="label " text-anchor="middle" style="font-size:12.5px">C행</text>
+<rect x="244" y="200" width="76" height="20" rx="4" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="282" y="214.5" class="label " text-anchor="middle" style="font-size:12.5px">C행</text>
+<rect x="24" y="224" width="76" height="20" rx="4" class="line accent" style="fill:var(--paper);fill-opacity:1;stroke-width:1.4"/>
+<text x="62" y="238.5" class="label " text-anchor="middle" style="font-size:12.5px">A행 · C행</text>
+<rect x="244" y="224" width="76" height="20" rx="4" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="282" y="238.5" class="label " text-anchor="middle" style="font-size:12.5px">A행 · C행</text>
+<rect x="24" y="260" width="76" height="20" rx="4" class="line accent" style="fill:var(--paper);fill-opacity:1;stroke-width:1.4"/>
+<text x="62" y="274.5" class="label " text-anchor="middle" style="font-size:12.5px">짐 없음</text>
+<rect x="244" y="260" width="76" height="20" rx="4" class="line accent" style="fill:var(--paper);fill-opacity:1;stroke-width:1.4"/>
+<text x="282" y="274.5" class="label " text-anchor="middle" style="font-size:12.5px">짐 없음</text>
+<rect x="24" y="284" width="76" height="20" rx="4" class="line accent" style="fill:var(--paper);fill-opacity:1;stroke-width:1.4"/>
+<text x="62" y="298.5" class="label " text-anchor="middle" style="font-size:12.5px">A행</text>
+<rect x="244" y="284" width="76" height="20" rx="4" class="line accent" style="fill:var(--paper);fill-opacity:1;stroke-width:1.4"/>
+<text x="282" y="298.5" class="label " text-anchor="middle" style="font-size:12.5px">A행</text>
+<rect x="24" y="308" width="76" height="20" rx="4" class="line accent" style="fill:var(--paper);fill-opacity:1;stroke-width:1.4"/>
+<text x="62" y="322.5" class="label " text-anchor="middle" style="font-size:12.5px">B행</text>
+<rect x="244" y="308" width="76" height="20" rx="4" class="line accent" style="fill:var(--paper);fill-opacity:1;stroke-width:1.4"/>
+<text x="282" y="322.5" class="label " text-anchor="middle" style="font-size:12.5px">B행</text>
+<rect x="24" y="332" width="76" height="20" rx="4" class="line accent" style="fill:var(--paper);fill-opacity:1;stroke-width:1.4"/>
+<text x="62" y="346.5" class="label " text-anchor="middle" style="font-size:12.5px">A행 · B행</text>
+<rect x="244" y="332" width="76" height="20" rx="4" class="line accent" style="fill:var(--paper);fill-opacity:1;stroke-width:1.4"/>
+<text x="282" y="346.5" class="label " text-anchor="middle" style="font-size:12.5px">A행 · B행</text>
+<text x="11" y="95" class="label " text-anchor="middle" style="font-size:16px">A</text>
+<text x="330" y="95" class="label " text-anchor="middle" style="font-size:16px">A</text>
+<circle cx="176" cy="90.0" r="19" class="line curve" style="fill:var(--paper);stroke-width:1.8"/>
+<text x="176" y="96" class="label " text-anchor="middle" style="font-size:17px">A</text>
+<text x="11" y="203" class="label " text-anchor="middle" style="font-size:16px">B</text>
+<text x="330" y="203" class="label " text-anchor="middle" style="font-size:16px">B</text>
+<circle cx="176" cy="198.0" r="19" class="line curve" style="fill:var(--paper);stroke-width:1.8"/>
+<text x="176" y="204" class="label " text-anchor="middle" style="font-size:17px">B</text>
+<text x="11" y="311" class="label " text-anchor="middle" style="font-size:16px">C</text>
+<text x="330" y="311" class="label " text-anchor="middle" style="font-size:16px">C</text>
+<circle cx="176" cy="306.0" r="19" class="line accent" style="fill:var(--paper);stroke-width:2.4"/>
+<text x="176" y="312" class="label accent" text-anchor="middle" style="font-size:17px">C</text>
+<text x="128" y="376" class="label " text-anchor="middle" style="font-size:13px">결정</text>
+<text x="222" y="376" class="label muted" text-anchor="middle" style="font-size:13px">새 짐</text>
+</svg>
+<figcaption><b>아침의 state 12가지가, 결정한 뒤에는 도착할 도시 셋이 된다.</b> 실선은 결정, 점선은 다음 아침의 새 짐이다. 쉬는 것까지 넣어 다음 아침을 C에서 맞는 결정은 여덟 가지다. 이 여덟 결정 뒤에 나올 짐의 확률은 모두 같다.</figcaption>
+</figure>
+
+<p>그러면 value를 아침의 state가 아니라 결정한 바로 뒤의 state에 적자. Value를 적는 자리를 칸이라고 하면, 한 아침에 12칸이 아니라 3칸이면 된다.</p>
+
+<div class="box definition" id="def-post-decision-state">
+<p class="box-label">정의 · post-decision state와 그 value</p>
+<p>시각 $t$에 $x_t$로 결정한 뒤, 새 정보 $W_{t+1}$이 오기 전의 state를 <b>post-decision state</b>라고 한다. $S_t^x$로 쓰고 ‘에스 티 엑스’라고 읽는다. ${t\lt T}$이면, $S_t$와 $x_t$에서 계산할 수 있는 것 가운데 다음에 어떤 state $S_{t+1}$이 어떤 확률로 나오는지 구하는 데 필요한 것을 모두 적는다. 그 밖의 정보도 함께 적을 수 있지만, 칸을 줄이려면 필요한 것만 적는다. 결정하기 직전의 $S_t$를 post-decision state와 구별할 때는 pre-decision state라고 한다.</p>
+<p>Post-decision state가 $S_t^x$일 때 <b>그 뒤에</b> 받을 <a href="1003-sequential-decision-problems.html#objective">contribution</a>의 합의 평균은 앞으로의 policy에 따라 달라진다. 그 가운데 가장 큰 값을 $V_t^x(S_t^x)$로 쓴다. $V_t^x$는 ‘브이 티 엑스’라고 읽는다. 시각 $t$에 결정하면서 받은 $C(S_t,x_t)$는 들어 있지 않다.</p>
+</div>
+
+<p>위첨자 $x$는 지수가 아니라 결정한 뒤라는 표시다. 화물차에서는 그날 받는 이익이 $C(S_t,x_t)$다. 둘째 아침 A에서 C행을 싣기로 정하면 ${S_1^x=\text{C}}$이고 ${V_1^x(\text{C})=11}$이다. 앞에서 구한 합 19에는 지금 받을 8이 들어 있지만, 11에는 들어 있지 않다.</p>
+
+<p>$S_1^x$는 내일의 state를 평균해서 예상한 것이 아니다. 결정한 바로 뒤의 실제 state이고, 아직 오지 않은 내일의 짐만 빠져 있다.</p>
+
+<p><a href="#table-last">앞의 표</a>에서 11은 마지막 아침의 짐을 보기 전, C에서 받을 이익의 평균이었다. 둘째 아침에 C로 가기로 정한 뒤부터 그때까지는 새로 알게 되는 것도, 받는 것도 없다. 그래서 11은 둘째 아침에 결정한 뒤의 value이기도 하다. A의 8과 B의 3도 마찬가지로 $V_1^x$의 값이다.</p>
+
+<h3 id="back">첫 아침으로 거슬러 간다</h3>
+
+<p>첫 아침에 결정하려면 $V_0^x$가 필요하다. 첫 아침에 A에서 쉬기로 정했다고 하자. 둘째 아침도 A에서 맞고, 그날의 짐은 다시 네 경우다. 경우마다 이익에 $V_1^x$를 더해 가장 큰 합을 찾은 다음, 네 수를 평균한다.</p>
+
+<figure id="fig-back">
+<svg class="plot" viewBox="0 0 340 224" width="422" height="278" role="img" aria-labelledby="fig-back-title">
+<title id="fig-back-title">둘째 아침 A에서 짐이 없으면 8, B행만 나오면 15, C행만 나오면 19, 둘 다 나오면 19가 가장 큰 합이다. 네 수의 평균은 15.25다.</title>
+<text x="41" y="16" class="label muted" text-anchor="middle" style="font-size:12.5px">A에 나온 짐</text>
+<text x="113" y="16" class="label muted" text-anchor="middle" style="font-size:12.5px">쉰다</text>
+<text x="177" y="16" class="label muted" text-anchor="middle" style="font-size:12.5px">B행</text>
+<text x="241" y="16" class="label muted" text-anchor="middle" style="font-size:12.5px">C행</text>
+<text x="309" y="16" class="label muted" text-anchor="middle" style="font-size:12.5px">가장 큰 합</text>
+<text x="41" y="48" class="label " text-anchor="middle" style="font-size:13px">짐 없음</text>
+<rect x="84" y="28" width="58" height="30" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:1.8"/>
+<text x="113" y="48" class="label accent" text-anchor="middle" style="font-size:13.5px">0+8</text>
+<text x="177" y="48" class="label muted" text-anchor="middle" style="font-size:13px">–</text>
+<text x="241" y="48" class="label muted" text-anchor="middle" style="font-size:13px">–</text>
+<text x="309" y="49" class="label accent" text-anchor="middle" style="font-size:16px">8</text>
+<text x="41" y="88" class="label " text-anchor="middle" style="font-size:13px">B행</text>
+<rect x="84" y="68" width="58" height="30" rx="5" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="113" y="88" class="label " text-anchor="middle" style="font-size:13.5px">0+8</text>
+<rect x="148" y="68" width="58" height="30" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:1.8"/>
+<text x="177" y="88" class="label accent" text-anchor="middle" style="font-size:13.5px">12+3</text>
+<text x="241" y="88" class="label muted" text-anchor="middle" style="font-size:13px">–</text>
+<text x="309" y="89" class="label accent" text-anchor="middle" style="font-size:16px">15</text>
+<text x="41" y="128" class="label " text-anchor="middle" style="font-size:13px">C행</text>
+<rect x="84" y="108" width="58" height="30" rx="5" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="113" y="128" class="label " text-anchor="middle" style="font-size:13.5px">0+8</text>
+<text x="177" y="128" class="label muted" text-anchor="middle" style="font-size:13px">–</text>
+<rect x="212" y="108" width="58" height="30" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:1.8"/>
+<text x="241" y="128" class="label accent" text-anchor="middle" style="font-size:13.5px">8+11</text>
+<text x="309" y="129" class="label accent" text-anchor="middle" style="font-size:16px">19</text>
+<text x="41" y="168" class="label " text-anchor="middle" style="font-size:13px">B행 · C행</text>
+<rect x="84" y="148" width="58" height="30" rx="5" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="113" y="168" class="label " text-anchor="middle" style="font-size:13.5px">0+8</text>
+<rect x="148" y="148" width="58" height="30" rx="5" class="line muted" style="fill:var(--paper);fill-opacity:1;stroke-width:1"/>
+<text x="177" y="168" class="label " text-anchor="middle" style="font-size:13.5px">12+3</text>
+<rect x="212" y="148" width="58" height="30" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:1.8"/>
+<text x="241" y="168" class="label accent" text-anchor="middle" style="font-size:13.5px">8+11</text>
+<text x="309" y="169" class="label accent" text-anchor="middle" style="font-size:16px">19</text>
+<line x1="290" y1="192" x2="328.0" y2="192.0" class="line accent" style="stroke-width:1.4"/>
+<text x="309" y="214" class="label accent" text-anchor="middle" style="font-size:16px">15.25</text>
+<text x="280" y="213" class="label " text-anchor="end" style="font-size:13px">네 수의 평균</text>
+</svg>
+<figcaption><b>둘째 아침의 네 경우에서 가장 큰 합을 찾아 평균한다.</b> 더하는 두 수 가운데 앞은 둘째 아침의 이익, 뒤는 도착할 도시의 $V_1^x$다. 짐이 없을 때도 쉬고 나서 마지막 아침에 받을 이익의 평균 8이 있다.</figcaption>
+</figure>
+
+<p>네 수의 평균 $\frac{61}4=15.25$가 $V_0^x(\text{A})$다. B에서는 네 경우의 가장 큰 합이 3, 12, 15, 15이고 C에서는 11, 20, 19, 20이다. 평균하면 표의 첫 줄이 된다.</p>
+
+<div class="table-wrap" id="table-values">
+<table>
+<caption>결정한 뒤에 도착할 도시마다의 value</caption>
+<thead><tr><th scope="col">결정한 때</th><th scope="col">A</th><th scope="col">B</th><th scope="col">C</th></tr></thead>
+<tbody>
+<tr><th scope="row">첫 아침 $V_0^x$</th><td>15.25</td><td>11.25</td><td>17.5</td></tr>
+<tr><th scope="row">둘째 아침 $V_1^x$</th><td>8</td><td>3</td><td>11</td></tr>
+<tr><th scope="row">마지막 아침 $V_2^x$</th><td>0</td><td>0</td><td>0</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>마지막 아침에 결정한 뒤에는 받을 것이 없으므로 모두 0이다. 이 표만 있으면 세 아침 모두, 그날의 짐을 본 뒤 이익에 표의 수를 더해 결정할 수 있다.</p>
+
+<h2 id="formula">결정하기와 평균하기를 두 식으로 나눈다</h2>
+
+<p>이렇게 결정하면 아침의 state마다 value를 모두 구했을 때와 같은 답이 나올까? 아침의 value는 $V_t(S_t)$로 쓴다. <a href="1013-stochastic-dynamic-programming.html#formula">Stochastic dynamic programming</a> 장에서처럼, 시각 $t$에 결정하기 전부터 끝까지 받을 contribution의 합의 평균 가운데 가장 큰 값을 뜻한다.</p>
+
+<figure id="fig-two-steps">
+<svg class="plot" viewBox="0 0 340 228" width="422" height="283" role="img" aria-labelledby="fig-two-steps-title">
+<title id="fig-two-steps-title">결정하기 전의 state에서 결정하면 이익을 받고 post-decision state가 된다. 새 짐이 오면 다음 아침의 state가 된다. 결정하기 전의 value는 지금 이익부터, 결정한 뒤의 value는 그 뒤부터 끝까지 센다.</title>
+<rect x="6" y="40" width="48" height="36" rx="5" class="line curve" style="fill:var(--paper);fill-opacity:1;stroke-width:2"/>
+<text x="21" y="63" class="label " text-anchor="start" style="font-size:17px"><tspan style="font-style:italic">S</tspan><tspan dy="5" style="font-size:11.56px;font-style:italic">t</tspan></text>
+<rect x="134" y="40" width="48" height="36" rx="5" class="line accent" style="fill:var(--paper);fill-opacity:1;stroke-width:2"/>
+<text x="149" y="63" class="label accent" text-anchor="start" style="font-size:17px"><tspan style="font-style:italic">S</tspan><tspan dy="5" style="font-size:11.56px;font-style:italic">t</tspan><tspan dy="-14" dx="-3" style="font-size:11.56px;font-style:italic">x</tspan></text>
+<rect x="256" y="40" width="56" height="36" rx="5" class="line curve" style="fill:var(--paper);fill-opacity:1;stroke-width:2"/>
+<text x="268" y="63" class="label " text-anchor="start" style="font-size:17px"><tspan style="font-style:italic">S</tspan><tspan dy="5" style="font-size:11.56px;font-style:italic">t+1</tspan></text>
+<line x1="56" y1="58" x2="126.0" y2="58.0" class="line warm" style="stroke-width:2.2"/><polygon points="131.0,58.0 123.5,62.0 123.5,54.0" style="fill:var(--warm)"/>
+<text x="93" y="34" class="label warm" text-anchor="middle" style="font-size:13px">결정한다</text>
+<text x="93" y="92" class="label warm" text-anchor="middle" style="font-size:12.5px">이익을 받는다</text>
+<line x1="184" y1="58" x2="248.0" y2="58.0" class="line muted" style="stroke-width:1.8;stroke-dasharray:4 4"/><polygon points="253.0,58.0 245.5,62.0 245.5,54.0" style="fill:var(--muted)"/>
+<text x="219" y="34" class="label muted" text-anchor="middle" style="font-size:13px">새 짐이 온다</text>
+<text x="219" y="92" class="label muted" text-anchor="middle" style="font-size:12.5px">확률로 평균</text>
+<line x1="30" y1="80" x2="30" y2="126" class="line muted" style="stroke-width:.9;stroke-dasharray:2 3"/>
+<line x1="30" y1="126" x2="329.0" y2="126.0" class="line curve" style="stroke-width:3"/><polygon points="334.0,126.0 326.5,130.0 326.5,122.0" style="fill:var(--ink)"/>
+<text x="36" y="117" class="label " text-anchor="start" style="font-size:16px"><tspan style="font-style:italic">V</tspan><tspan dy="5" style="font-size:10.88px;font-style:italic">t</tspan></text>
+<text x="60" y="117" class="label " text-anchor="start" style="font-size:12.5px">지금 이익부터</text>
+<line x1="158" y1="80" x2="158" y2="162" class="line muted" style="stroke-width:.9;stroke-dasharray:2 3"/>
+<line x1="158" y1="162" x2="329.0" y2="162.0" class="line accent" style="stroke-width:3"/><polygon points="334.0,162.0 326.5,166.0 326.5,158.0" style="fill:var(--accent)"/>
+<text x="164" y="153" class="label accent" text-anchor="start" style="font-size:16px"><tspan style="font-style:italic">V</tspan><tspan dy="5" style="font-size:10.88px;font-style:italic">t</tspan><tspan dy="-14" dx="-3" style="font-size:10.88px;font-style:italic">x</tspan></text>
+<text x="188" y="153" class="label accent" text-anchor="start" style="font-size:12.5px">결정한 뒤부터</text>
+<line x1="284" y1="80" x2="284" y2="198" class="line muted" style="stroke-width:.9;stroke-dasharray:2 3"/>
+<line x1="284" y1="198" x2="329.0" y2="198.0" class="line curve" style="stroke-width:3"/><polygon points="334.0,198.0 326.5,202.0 326.5,194.0" style="fill:var(--ink)"/>
+<text x="288" y="220" class="label " text-anchor="start" style="font-size:16px"><tspan style="font-style:italic">V</tspan><tspan dy="5" style="font-size:10.88px;font-style:italic">t+1</tspan></text>
+</svg>
+<figcaption><b>두 value는 이익을 더하기 시작하는 때가 다르다.</b> $V_t$에는 지금 받을 이익이 들어 있고 $V_t^x$에는 없다.</figcaption>
+</figure>
+
+<p>표를 채운 순서를 식으로 옮기자. 아래 정리의 첫째 식은 지금 받을 이익에 도착할 도시의 value를 더해 가장 큰 합을 찾는 계산이다. 둘째 식은 그 도시에서 맞을 다음 아침의 가장 큰 합을 경우마다 구해 평균하는 계산이다. 둘째 식의 $E$는 $S_t^x$를 알 때의 <a href="277-conditional-expectation.html#def-conditional-expectation">conditional expectation</a>이다.</p>
+
+<p>시각의 약속은 하나 다르다. <a href="1013-stochastic-dynamic-programming.html#formula">Stochastic dynamic programming</a> 장의 $T$는 끝난 시각이어서 $V_T$가 0이었다. 여기서는 $T$가 마지막으로 결정하는 시각이므로, 0인 것은 $V_T$가 아니라 $V_T^x$다.</p>
+
+<div class="box theorem" id="thm-two-steps">
+<p class="box-label">정리 · 결정하기와 평균하기를 두 식으로 나눈다</p>
+<p><a href="1013-stochastic-dynamic-programming.html#thm-optimal">Backward induction의 정리</a>에서처럼 state는 유한 개이고, contribution은 할인하지 않고 더하며, 지금의 state와 결정을 알면 지난 기록은 다음 state의 확률을 바꾸지 않는다. 결정하는 시각은 ${t=0,1,\ldots,T}$다. 그 정리와 다르거나 덧붙이는 조건은 다음과 같다.</p>
+<ul>
+<li>할 수 있는 결정은 시각 $t$와 $S_t$로 정해지고, 하나 이상이며 유한 개다.</li>
+<li>$C(S_t,x_t)$는 결정할 때 정해지는 수다. 시각 $T$에 결정한 뒤에는 받을 것이 없다.</li>
+<li>$S_t^x$는 $S_t$와 $x_t$로 정해진다. ${t\lt T}$일 때, 같은 시각에 $S_t^x$가 같으면 $S_t$와 $x_t$가 달라도 각 다음 state $S_{t+1}$이 나올 확률이 서로 같다.</li>
+</ul>
+<p><a href="#formula">$V_t$</a>와 <a href="#def-post-decision-state">$V_t^x$</a>는 앞에서 정한 두 value다. 그러면 ${V_T^x(S_T^x)=0}$이고 다음이 성립한다. $\max$는 할 수 있는 결정 가운데서 찾는다.</p>
+$$\begin{aligned}&amp;V_t(S_t)\\&amp;\;=\max_{x_t}\bigl\{C(S_t,x_t)+V_t^x(S_t^x)\bigr\}\\&amp;\qquad(0\le t\le T)\end{aligned}$$
+$$\begin{aligned}&amp;V_t^x(S_t^x)\\&amp;\;=E\bigl(V_{t+1}(S_{t+1})\mid S_t^x\bigr)\\&amp;\qquad(0\le t\lt T)\end{aligned}$$
+<p>둘째 식의 $E$는 문제에서 정한 $S_{t+1}$의 확률로 평균한 수다. 어떤 policy를 따를 때 $S_t^x$가 한 번도 나오지 않더라도, 그 칸의 value는 이 확률로 평균해 구한다.</p>
+<p>시각마다 첫째 식의 합이 가장 큰 결정을 하는 policy보다 contribution의 합의 평균이 큰 policy는 없다. 그런 결정이 여럿이면 어느 것으로 정해도 된다.</p>
+</div>
+
+<div class="box proof" id="proof-two-steps">
+<p class="box-label">증명 · 다음 state의 value의 평균은 결정한 뒤의 state만으로 정해진다</p>
+<details>
+<summary>두 식으로 나눌 수 있는 까닭 보기</summary>
+<p><a href="1013-stochastic-dynamic-programming.html#formula-backward">Stochastic dynamic programming</a> 장의 식에는 다음 state의 value를 평균한 항이 있다. 이 항이 $S_t^x$만으로 정해진다는 것을 보이면 식을 둘로 나눌 수 있다.</p>
+<ol>
+<li><b>그 장의 정리를 이 문제에 쓸 수 있다.</b>
+<ul>
+<li>시각까지 state에 적으면 확률이 시각마다 달라도 그 장의 문제가 된다. 할 수 있는 결정이 state마다 달라도 된다. 그 장의 증명에서 state마다 할 수 있는 결정만 비교하면 되기 때문이다.</li>
+<li>그 장의 끝난 시각은 여기서 ${T+1}$이고 ${V_{T+1}=0}$이다.</li>
+<li>$C(S_t,x_t)$는 정해진 수이므로 평균해도 그대로다. 그 장의 $r(s,a)$ 자리에 넣는다.</li>
+<li>그래서 시각 $t$의 state가 $s$이면 다음 식이 성립하고, 중괄호 안의 합이 가장 큰 결정을 하는 policy가 가장 좋다. 식의 전이확률은 state $s$에서 $x$로 결정했을 때의 확률이다.
+$$\begin{aligned}&amp;V_t(s)=\max_x\Bigl\{C(s,x)\\&amp;\;+\sum_{s'}P(S_{t+1}=s'\\&amp;\quad\;\mid S_t=s,x_t=x)\\&amp;\quad\;\cdot V_{t+1}(s')\Bigr\}\end{aligned}$$</li>
+</ul></li>
+<li><b>${t\lt T}$이면 이 식에서 더하는 평균은 $S_t^x$만으로 정해지고, 그 수가 $V_t^x(S_t^x)$다.</b>
+<ul>
+<li>Post-decision state가 $y$가 되는 $(s,x)$는 여럿일 수 있다. 셋째 조건에 따라 그 가운데 어느 $(s,x)$에서나 다음 state의 분포가 같다. 그래서 위 식에서 더하는 평균은 $y$마다 하나로 정해진다.</li>
+<li>$y$가 나올 확률이 양수이면 이 수가 조건부 평균 ${E(V_{t+1}(S_{t+1})\mid S_t^x=y)}$다. 확률이 0인 칸도 같은 분포로 평균해 값을 정한다. 정리의 $E$는 이 뜻이다.</li>
+<li>다음 state가 $s'$이면 그때부터 받을 contribution의 합의 평균은 어떤 policy에서도 $V_{t+1}(s')$ 이하다. 1단계의 policy는 모든 $s'$에서 이 값을 얻는다.</li>
+<li>다음 state의 확률로 평균을 내면, 시각 $t$에 결정한 뒤 받을 contribution의 합의 평균은 어떤 policy에서도 ${E(V_{t+1}(S_{t+1})\mid S_t^x=y)}$ 이하다. 1단계의 policy는 이 값을 얻는다. 그러므로 이 값이 정의에서 말한 $V_t^x(y)$다.</li>
+</ul></li>
+<li><b>이 수를 1단계의 식에 넣으면 두 식이 된다.</b>
+<ul>
+<li>${t\lt T}$이면 1단계의 식에서 더하는 평균을 $V_t^x(S_t^x)$로 바꾼다.</li>
+<li>${t=T}$이면 ${V_{T+1}=0}$이므로 더하는 평균이 0이다. 마지막 결정 뒤에는 받을 것이 없으므로 $V_T^x$도 0이다.</li>
+</ul></li>
+</ol>
+<p><b>이 증명이 뜻하는 것.</b> 앞날의 확률이 같으면 앞날의 가장 좋은 평균도 같다. 그래서 오늘이 서로 달랐더라도 결정한 뒤의 state가 같으면 수 하나를 함께 쓸 수 있다. 결정한 뒤의 state에 앞날의 확률을 정하는 데 필요한 것을 빠짐없이 적어야 하는 까닭도 여기에 있다.</p>
+</details>
+</div>
+
+<p>두 식을 합치면 $V_t^x$만으로 표를 채울 수 있다. ${t\lt T}$일 때 둘째 식의 $V_{t+1}$ 자리에 첫째 식을 넣는다.</p>
+
+$$\begin{aligned}&amp;V_t^x(S_t^x)=E\Bigl(\max_{x_{t+1}}\bigl\{\\&amp;\quad C(S_{t+1},x_{t+1})\\&amp;\quad+V_{t+1}^x(S_{t+1}^x)\bigr\}\,\Big|\,S_t^x\Bigr)\end{aligned}$$
+
+<p>첫 아침의 15.25도 이렇게 구했다. 다음 아침의 짐을 본 뒤에 결정하므로 $\max$가 평균 안에 있다. 이 식에는 $V_t$가 없으므로 아침의 state마다 value를 적어 둘 필요가 없다.</p>
+
+<p>평균이 없어진 것은 아니다. 갈 곳이 열이면 $V_t^x$를 구할 때 도시마다 짐 목록 1024가지의 가장 큰 합을 평균해야 한다. 대신 $V_t^x$를 <b>이미 구했다면</b> 결정할 때는 합만 비교한다.</p>
+
+<h3 id="enough">도시만으로 모자랄 때</h3>
+
+<p>언제나 도시만 적으면 될까? 규칙 하나를 바꾸어, 싣지 않은 짐이 다음 날까지 남는다고 하자. 둘째 아침 A에 B행이 나왔는데 싣지 않고 쉬면, 마지막 아침의 A에는 B행이 반드시 있다. C행이 나오더라도 이익은 B행이 더 크다. 그래서 마지막 아침에 받을 이익의 평균은 8이 아니라 12다.</p>
+
+<p>도착할 도시가 같아도 남은 짐에 따라 앞날이 다르다. 이때는 남은 짐의 목록도 $S_t^x$에 적어야 한다. 오늘 나온 짐에 따라 내일 짐이 나올 확률이 다를 때도, 그 확률을 정하는 데 필요한 것을 적는다. <b>앞날에 필요한 것이 많으면 칸이 줄지 않을 수도 있다.</b></p>
+
+<h2 id="pairs">State와 결정의 쌍마다 적으면</h2>
+
+<p><a href="1025-q-learning.html#def-q-learning">Q-learning</a>에서는 state와 action의 쌍마다 수를 적었다. 여기서도 쌍을 그대로 두어 ${S_t^x=(S_t,x_t)}$로 정하면 어떨까? 아무것도 빼지 않았으므로 정리의 조건을 만족한다. 하지만 칸이 오히려 는다.</p>
+
+<div class="table-wrap" id="table-count">
+<table>
+<caption>화물차 문제에서 한 아침의 칸의 수</caption>
+<thead><tr><th scope="col">Value를<br>적는 곳</th><th scope="col">도시<br>셋</th><th scope="col">도시<br>열하나</th></tr></thead>
+<tbody>
+<tr><th scope="row">결정하기 전의 state</th><td>12</td><td>11,264</td></tr>
+<tr><th scope="row">state와 결정의 쌍</th><td>24</td><td>67,584</td></tr>
+<tr><th scope="row">도착할 도시</th><td>3</td><td>11</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>짐이 $k$개 나오면 쉬는 것까지 ${k+1}$가지로 결정할 수 있다. 그래서 도시가 셋이면 도시마다 ${1+2+2+3=8}$가지이므로 쌍은 모두 24가지다.</p>
+
+<p><b>Q-learning에서 쌍마다 적는 $q_*$와 $V_t^x$는 무엇이 다를까?</b> $q_*$의 <a href="1025-q-learning.html#one-step">Bellman optimality equation</a>을 두 부분으로 나누어 보자.</p>
+
+$$\begin{aligned}&amp;q_*(s,a)=r(s,a)\\&amp;\;+\gamma\underbrace{\sum_{s'}p(s'\mid s,a)\max_{a'}q_*(s',a')}_{\text{쌍 }(s,a)\text{ 뒤의 value}}\end{aligned}$$
+
+<p>쌍을 post-decision state로 보면, 묶은 부분이 $V_t^x(S_t^x)$에 해당한다. 지금 받을 reward는 묶은 부분에 없고 $q_*(s,a)$에는 있다. 그래서 $q_*(s,a)$는 ${C(S_t,x_t)+V_t^x(S_t^x)}$에 해당한다. 이 장의 문제에서는 할인하지 않지만, 할인한다면 $V_t^x$ 앞에도 $\gamma$가 붙는다.</p>
+
+<p>쌍마다 $q_*$를 추정해 두면, 지금의 이익과 다음 state의 확률을 몰라도 가장 큰 수를 찾아 결정할 수 있다. $V_t^x$로 결정하려면, 그 전에 $C(S_t,x_t)$와 $S_t^x$를 계산할 수 있어야 한다.</p>
+
+<p id="learn"><b>$V_t^x$도 겪은 일로 추정할 수 있다.</b> 짐이 나올 확률을 모른다고 하자. 첫 아침에 C로 가기로 정했고, 둘째 아침 C에는 A행만 나왔다. $V_1^x$의 추정값이 A는 8, C는 11이면, 가장 큰 합은 A행을 싣는 ${12+8=20}$이다. 이 20은 합친 식에서 평균 안에 들어가는 값 가운데 하나다. 그래서 $V_0^x(\text{C})$를 추정하는 target이 된다. 추정값이 참값에 가까워지는 조건은 이 장에서 다루지 않는다.</p>
+
+<h2 id="battery">전기의 가격에서는 무엇을 남길까</h2>
+
+<p>화물차에서는 그날의 짐 목록을 통째로 뺄 수 있었다. 새로 온 정보의 일부가 앞날에 필요하면 어떻게 할까? <a href="1005-policy-classes.html#problem">Classes of policies</a> 장의 battery로 돌아가자. 전기를 3까지 담고, 한 시각에 1까지 사거나 판다. 결정하기 전의 state $(R_t,p_t)$는 남은 양 4가지와 가격 21가지로 한 시각에 <a href="1005-policy-classes.html#merge">84가지</a>다.</p>
+
+<p>가격은 두 곳에 쓰인다. 하나는 지금 받을 돈이고, 이 계산은 결정하면서 끝난다. 다른 하나는 다음 가격의 확률이다. 그런데 이 확률은 지금이 <a href="1004-uncertainty-modeling.html#def-regime">싼 시각인지 비싼 시각인지</a>만 알면 정해진다. 그러니 가격은 빼도 되지만, <b>싼 시각인지 비싼 시각인지는 남겨야 한다.</b></p>
+
+<figure id="fig-eight">
+<svg class="plot" viewBox="0 0 340 268" width="422" height="333" role="img" aria-labelledby="fig-eight-title">
+<title id="fig-eight-title">결정하기 전에는 남은 양 네 가지와 가격 스물한 가지로 84칸이다. 결정한 뒤에는 남은 양 네 가지와 싼 시각, 비싼 시각으로 8칸이다.</title>
+<text x="170" y="15" class="label " text-anchor="middle" style="font-size:13.5px">결정하기 전: 4 · 21 = 84가지</text>
+<text x="108.3" y="36" class="label accent" text-anchor="middle" style="font-size:12.5px">가격 4~12</text>
+<text x="255" y="36" class="label warm" text-anchor="middle" style="font-size:12.5px">가격 14~52</text>
+<text x="42" y="57" class="label " text-anchor="end" style="font-size:12.5px">0 남음</text>
+<rect x="48" y="45" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="61.4" y="45" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="74.8" y="45" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="88.2" y="45" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="101.6" y="45" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="115" y="45" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="128.4" y="45" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="141.8" y="45" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="155.2" y="45" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="174.6" y="45" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="188" y="45" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="201.4" y="45" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="214.8" y="45" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="228.2" y="45" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="241.6" y="45" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="255" y="45" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="268.4" y="45" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="281.8" y="45" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="295.2" y="45" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="308.6" y="45" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="322" y="45" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<text x="42" y="74" class="label " text-anchor="end" style="font-size:12.5px">1 남음</text>
+<rect x="48" y="62" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="61.4" y="62" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="74.8" y="62" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="88.2" y="62" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="101.6" y="62" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="115" y="62" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="128.4" y="62" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="141.8" y="62" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="155.2" y="62" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="174.6" y="62" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="188" y="62" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="201.4" y="62" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="214.8" y="62" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="228.2" y="62" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="241.6" y="62" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="255" y="62" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="268.4" y="62" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="281.8" y="62" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="295.2" y="62" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="308.6" y="62" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="322" y="62" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<text x="42" y="91" class="label " text-anchor="end" style="font-size:12.5px">2 남음</text>
+<rect x="48" y="79" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="61.4" y="79" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="74.8" y="79" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="88.2" y="79" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="101.6" y="79" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="115" y="79" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="128.4" y="79" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="141.8" y="79" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="155.2" y="79" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="174.6" y="79" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="188" y="79" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="201.4" y="79" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="214.8" y="79" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="228.2" y="79" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="241.6" y="79" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="255" y="79" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="268.4" y="79" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="281.8" y="79" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="295.2" y="79" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="308.6" y="79" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="322" y="79" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<text x="42" y="108" class="label " text-anchor="end" style="font-size:12.5px">3 남음</text>
+<rect x="48" y="96" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="61.4" y="96" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="74.8" y="96" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="88.2" y="96" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="101.6" y="96" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="115" y="96" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="128.4" y="96" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="141.8" y="96" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="155.2" y="96" width="11.8" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="174.6" y="96" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="188" y="96" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="201.4" y="96" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="214.8" y="96" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="228.2" y="96" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="241.6" y="96" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="255" y="96" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="268.4" y="96" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="281.8" y="96" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="295.2" y="96" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="308.6" y="96" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<rect x="322" y="96" width="11.8" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:0.8"/>
+<line x1="108.3" y1="118" x2="108.3" y2="141.0" class="line accent" style="stroke-width:2.2"/><polygon points="108.3,146.0 104.3,138.5 112.3,138.5" style="fill:var(--accent)"/>
+<line x1="255" y1="118" x2="255.0" y2="141.0" class="line warm" style="stroke-width:2.2"/><polygon points="255.0,146.0 251.0,138.5 259.0,138.5" style="fill:var(--warm)"/>
+<text x="170" y="137" class="label muted" text-anchor="middle" style="font-size:12.5px">결정</text>
+<text x="170" y="166" class="label " text-anchor="middle" style="font-size:13.5px">결정한 뒤: 4 · 2 = 8가지</text>
+<text x="107.5" y="187" class="label accent" text-anchor="middle" style="font-size:12.5px">싼 시각</text>
+<rect x="48" y="195" width="119" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:1.2"/>
+<rect x="48" y="212" width="119" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:1.2"/>
+<rect x="48" y="229" width="119" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:1.2"/>
+<rect x="48" y="246" width="119" height="15" rx="2" class="line accent" style="fill:var(--accent);fill-opacity:0.12;stroke-width:1.2"/>
+<text x="254.2" y="187" class="label warm" text-anchor="middle" style="font-size:12.5px">비싼 시각</text>
+<rect x="174.6" y="195" width="159.2" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:1.2"/>
+<rect x="174.6" y="212" width="159.2" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:1.2"/>
+<rect x="174.6" y="229" width="159.2" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:1.2"/>
+<rect x="174.6" y="246" width="159.2" height="15" rx="2" class="line warm" style="fill:var(--warm);fill-opacity:0.12;stroke-width:1.2"/>
+<text x="42" y="207" class="label " text-anchor="end" style="font-size:12.5px">0 남음</text>
+<text x="42" y="224" class="label " text-anchor="end" style="font-size:12.5px">1 남음</text>
+<text x="42" y="241" class="label " text-anchor="end" style="font-size:12.5px">2 남음</text>
+<text x="42" y="258" class="label " text-anchor="end" style="font-size:12.5px">3 남음</text>
+</svg>
+<figcaption><b>한 시각의 84칸이 8칸으로 준다.</b> 14 미만인 가격 아홉 가지가 싼 시각 하나로, 14 이상인 가격 열두 가지가 비싼 시각 하나로 묶인다. 남은 양은 결정에 따라 달라진다.</figcaption>
+</figure>
+
+<p>${t=5}$에 2가 남아 있고 가격이 10이라고 하자. 10은 싼 시각의 가격이다. 싼 시각에 결정한 뒤의 value $V_5^x$를 계산하면 남은 양이 1, 2, 3일 때 22.45, 31.85, 39.68이다. 팔면 ${10+22.45=32.45}$, 그대로 두면 31.85, 사면 ${-10+39.68=29.68}$이다. <a href="1005-policy-classes.html#together">Classes of policies</a> 장에서 구한 세 수와 같고, 파는 것이 가장 좋다.</p>
+
+<p>이런 battery가 열 곳에 있고, 남은 양과 가격이 곳마다 따로 정해진다고 하자. 모든 조합을 세면 한 시각의 칸은 ${84^{10}\approx1.7\times10^{19}}$개다. 다음 가격의 확률이 곳마다 그곳이 싼 시각인지 비싼 시각인지로만 정해지고, 열 곳의 가격이 서로 독립으로 움직이면, 결정한 뒤에는 ${8^{10}\approx1.1\times10^9}$개면 된다. 많이 줄었지만 아직 십억 개가 넘는다.</p>
+
+<h2 id="backward-adp">그래도 많으면 몇 칸만 계산한다</h2>
+
+<p>모든 칸을 계산할 수 없다면, 몇 칸만 계산하고 나머지는 식으로 추정하면 어떨까? 정확한 답과 비교할 수 있도록 battery 하나로 시험해 보자. 용량을 100, 한 시각에 사고파는 양을 15까지로 키우고 나머지는 그대로 둔다. 남은 양은 0부터 100까지의 정수다. 그러면 한 시각의 칸은 ${101\cdot2=202}$개다. 이 가운데 남은 양이 0, 50, 100인 6칸만 계산한다.</p>
+
+<p>마지막으로 결정하는 시각은 11이고 $V_{11}^x$는 모두 0이므로, ${t=10}$의 칸부터 계산한다. 싼 시각을 보자. 마지막 시각에는 남은 전기를 15까지 판다. <a href="1005-policy-classes.html#dla">다음 가격의 평균</a>은 약 9.012이므로, $V_{10}^x$는 남은 양이 0이면 0이고 50이나 100이면 약 ${9.012\cdot15\approx135.2}$다. 이 세 점에 맞출 식으로 세 가지를 시험하자. 남은 양은 $r$로 쓴다.</p>
+
+<ul>
+<li><b>직선</b> ${w_1+w_2r}$. 세 점을 모두 지날 수 없으므로, 세 점에서 계산한 값과 직선의 값의 차이를 제곱해 더한 수가 가장 작아지도록 $w_1$, $w_2$를 정한다. <a href="089-orthogonality.html#def-least-squares">Least squares</a>다.</li>
+<li><b>선분.</b> 이웃한 두 점을 선분으로 잇는다.</li>
+<li><b>이차식</b> ${w_1+w_2r+w_3r^2}$. 세 점의 남은 양이 서로 다르므로, 세 점을 모두 지나는 이차 이하의 식이 하나 있다.</li>
+</ul>
+
+<figure id="fig-kink">
+<ul class="line-key">
+<li><svg width="30" height="8" aria-hidden="true"><line x1="1" y1="4" x2="29" y2="4" style="stroke:var(--ink);stroke-width:2.4"/></svg>정확한 값</li>
+<li><svg width="30" height="8" aria-hidden="true"><line x1="1" y1="4" x2="29" y2="4" style="stroke:var(--muted);stroke-width:2.2;stroke-dasharray:2 4"/></svg>직선</li>
+<li><svg width="30" height="8" aria-hidden="true"><line x1="1" y1="4" x2="29" y2="4" style="stroke:var(--warm);stroke-width:2.2;stroke-dasharray:8 5"/></svg>선분</li>
+<li><svg width="30" height="8" aria-hidden="true"><line x1="1" y1="4" x2="29" y2="4" style="stroke:var(--accent);stroke-width:2.2;stroke-dasharray:14 4 2 4"/></svg>이차식</li>
+</ul>
+<div class="plot-host" id="kink-plot"></div>
+<figcaption><b>계산한 세 점이 같아도, 세 점 사이의 추정값은 식에 따라 다르다.</b> ${t=10}$, 싼 시각이다. 동그란 세 점은 직접 계산한 칸이고, 이 시각에는 정확한 값과 같다. 50부터 100까지는 선분이 정확한 값과 겹친다.</figcaption>
+</figure>
+
+<p>남은 양 15에서 정확한 값은 135.2인데, 세 식의 추정값은 약 41에서 55 사이다. 0과 50 사이에는 계산한 점이 없어서 세 식 모두 15에서 꺾이는 모양을 놓친다.</p>
+
+<p>이제 ${t=9}$의 6칸을 계산한다. ${t=9}$에 결정한 뒤 0이 남았다고 하자. ${t=10}$에는 가격을 보고 15까지 살 수 있다. 그래서 ${t=10}$에 결정한 뒤 남은 양이 1부터 15까지인 칸의 value도 필요하다. 이 칸들은 계산하지 않았으므로 식으로 구한 추정값을 쓴다. 6칸의 수를 얻으면 다시 식을 맞추고 ${t=8}$로 간다.</p>
+
+<div class="box definition" id="def-backward-adp">
+<p class="box-label">정의 · backward approximate dynamic programming</p>
+<p>마지막 시각부터 거꾸로 가며, 시각마다 몇 칸에서만 결정한 뒤의 value를 계산하고, 그 수에 맞춘 식으로 나머지 칸의 value를 추정하는 방법을 <b>backward approximate dynamic programming</b>이라고 한다. 한 시각 이전의 칸을 계산할 때는 이 추정값을 쓴다.</p>
+</div>
+
+<p><a href="1030-value-function-approximation.html#least-squares">Value function approximation</a> 장에서는 겪은 return에 식을 맞추었다. 여기서는 한 시각 뒤의 추정값으로 계산한 수에 맞춘다.</p>
+
+<h3 id="adp-check">한 시각씩 거슬러 가면</h3>
+
+<p>${t=10}$에서 계산한 세 점은 정확했다. 이차식으로 ${t=9,8,\ldots,0}$까지 거슬러 가면, <b>계산한 세 점은 정확한 값 위에 그대로 있을까?</b> 짐작한 뒤 손잡이를 옮겨 보자.</p>
+
+<figure class="interactive" id="fig-fit">
+<ul class="line-key">
+<li><svg width="30" height="8" aria-hidden="true"><line x1="1" y1="4" x2="29" y2="4" style="stroke:var(--ink);stroke-width:2.4"/></svg>정확한 값</li>
+<li><svg width="30" height="8" aria-hidden="true"><line x1="1" y1="4" x2="29" y2="4" style="stroke:var(--accent);stroke-width:2.2;stroke-dasharray:14 4 2 4"/></svg>이차식</li>
+</ul>
+<div class="plot-host" id="fit-plot"></div>
+<div class="readout" id="fit-readout" aria-live="polite">
+<div class="fit-head">남은 양</div><div class="fit-head">0</div><div class="fit-head">50</div><div class="fit-head">100</div>
+<div>계산한 점</div><div><b id="fit-p0"></b></div><div><b id="fit-p1"></b></div><div><b id="fit-p2"></b></div>
+<div>정확한 값</div><div id="fit-e0"></div><div id="fit-e1"></div><div id="fit-e2"></div>
+</div>
+<div class="controls"><div class="control"><label for="fit-step">시각 <b id="fit-time"></b></label><input type="range" id="fit-step" min="0" max="10" step="1" value="0"></div></div>
+<figcaption><b>손잡이를 오른쪽으로 옮기면 시각이 10에서 0까지 하나씩 줄어든다.</b> 싼 시각의 value다. 초록색 점이 그 시각에 계산한 세 칸이고, 이차식은 이 세 점을 지난다.</figcaption>
+</figure>
+
+<p>${t=9}$부터 벗어난다. 남은 양 0에서 정확한 값은 27.2인데 계산한 값은 약 0이다. ${t=10}$이 싼 시각이면, 그때 산 첫 1은 value를 약 9 늘린다. 그래서 가격이 9보다 싸면 사는 것이 이익이다. 그런데 이차식에서는 첫 1이 늘리는 양이 약 4밖에 안 되고, 그다음 1부터는 더 작다. 가장 싼 가격이 4이므로 사도 남는 것이 거의 없다.</p>
+<p>비싼 시각에는 이차식에서 첫 1이 가장 많이 늘리는데, 그 양이 약 7.6이다. 이때 가장 싼 가격은 14이므로 사지 않는다. 그래서 계산한 값이 약 0이다.</p>
+
+<p><b>한 시각의 오차가 그 이전 시각의 계산에 들어간다.</b> 오차가 언제나 커지는 것은 아니다. 남은 양 100에서는 계산한 값이 정확한 값보다 ${t=4}$에 약 117만큼 작다가 ${t=0}$에는 약 106만큼 작다.</p>
+
+<h3 id="adp-result">그 추정값으로 결정하면 얼마나 받을까</h3>
+
+<p>이런 추정값으로 결정해도 될까? 빈 battery로 ${t=0}$, 가격 7에서 시작하자. 시각마다 지금 받을 돈에 추정값을 더해, 합이 가장 큰 결정을 한다. 가장 큰 합이 여럿이면 가장 많이 파는 쪽으로 정한다. 이 policy로 결정해 실제로 받는 합의 평균은 정확한 확률로 계산했다.</p>
+
+<div class="table-wrap" id="table-adp">
+<table>
+<caption>추정한 value로 결정할 때, 추정한 합과 실제로 받는 합의 평균</caption>
+<thead><tr><th scope="col">맞춘 식</th><th scope="col">한 시각에<br>계산한 칸</th><th scope="col">추정값으로<br>계산한 합</th><th scope="col">실제로 받는<br>합의 평균</th></tr></thead>
+<tbody>
+<tr><th scope="row">직선</th><td>6</td><td>247.7</td><td>281.4</td></tr>
+<tr><th scope="row">선분</th><td>6</td><td>224.3</td><td>417.6</td></tr>
+<tr><th scope="row">이차식</th><td>6</td><td>371.4</td><td>457.7</td></tr>
+<tr><th scope="row">없음(모두 계산)</th><td>202</td><td>493.6</td><td>493.6</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>셋째 열은 ${t=0}$에서 지금 받을 돈에 추정한 $V_0^x$를 더한 합 가운데 가장 큰 것이다. 넷째 열은 끝까지 추정한 value로 결정했을 때 받을 합의 평균이다. 이차식에서는 371.4로 추정했지만 평균 457.7을 받는다. 맨 아래의 493.6은 가장 좋은 policy로 받는 합의 평균이다.</p>
+
+<p>위 그림의 싼 시각에서만 보아도 이차식의 추정값은 많게는 약 122 틀렸다. 그런데도 받는 합의 평균은 가장 좋은 policy로 받는 평균의 약 93%였다. 추정값이 많이 틀려도 결정은 좋을 수 있다. 결정은 합들의 차이로 정해지기 때문이다. 예를 들어 모든 칸의 추정값이 똑같이 100씩 작으면 비교하는 합도 모두 100씩 작아지므로, 결정은 바뀌지 않는다.</p>
+
+<p>그러나 추정한 value로 결정하는 policy는 <b>가장 좋지 않을 수도 있다.</b> 다른 문제에서는 셋 가운데 이차식이 가장 낫지 않을 수도 있다. 추정값의 오차에 따라 얼마나 덜 받을 수 있는지는 <a href="1318-approximate-dynamic-programming.html">approximate value iteration의 error bound</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="answer">처음 질문에 답한다</h2>
+
+<div class="box key" id="key-answer">
+<p class="box-label">질문의 답</p>
+<p><b>결정할 수 있다. 결정한 바로 뒤, 새 정보가 오기 전의 state마다 value를 적으면 된다.</b> 이 state에는 앞날의 확률을 정하는 데 필요한 것을 모두 적는다. 앞날에 필요 없는 정보를 빼면 칸이 줄 수 있다.</p>
+<p>이 value를 이미 구했다면, 결정할 때는 지금 받을 contribution에 더해 비교하기만 한다. 앞날의 평균은 value를 구할 때 계산한다.</p>
+<p>그래도 칸이 너무 많으면 몇 칸만 계산하고 나머지는 식으로 추정할 수 있다. 이때는 가장 좋은 결정이 아닐 수도 있다.</p>
+</div>
+
+<p>둘째 아침의 화물차는 이익이 8인 C행을 싣는다. 도착할 도시마다 적은 세 수만 있으면, 그날 어떤 짐이 나오든 지금 받을 이익에 그 수를 더해 결정할 수 있다.</p>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="uses-box">
+<p class="box-label">내가 둔 바로 뒤의 판</p>
+<ul>
+<li><b>게임.</b> 틱택토에서는 서로 다른 판에서 서로 다른 자리에 두어도 같은 판이 될 수 있다. 그래서 내가 둔 바로 뒤의 판마다 value를 적는다. 강화학습에서는 이런 state를 <b>afterstate</b>라고 한다.</li>
+</ul>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<ul>
+<li>창고가 백 곳이면 물건을 나누어 두는 결정도, 결정한 뒤의 재고도 백 곳의 수를 늘어놓은 벡터다. 가능한 재고 조합이 너무 많아 state마다 value를 적을 수 없다. <b>나누는 방법마다 value를 적지 않고도 앞으로의 수요를 생각해 나눌 수 있을까?</b> $V_t^x$를 식으로 추정하면, <a href="#thm-two-steps">첫째 식</a>에는 평균이 없으므로 최적화 문제로 풀 수 있는 경우가 있다. <a href="1035-convex-resource-allocation.html">Convex resource allocation</a> 장에서 다룰 예정이다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+<p class="box-label">이 장에서 기억할 것</p>
+<ul>
+<li><a href="#def-post-decision-state">Post-decision state</a> $S_t^x$는 결정한 뒤, 새 정보가 오기 전의 실제 state다. 마지막 시각이 아니면, 다음에 어떤 state가 어떤 확률로 나오는지 구하는 데 필요한 것을 모두 적는다.</li>
+<li>$V_t^x(S_t^x)$는 그 뒤에 받을 합의 평균 가운데 가장 큰 값이다. 평균은 앞으로의 policy에 따라 달라진다. 결정하면서 받은 $C(S_t,x_t)$는 들어 있지 않다.</li>
+<li><a href="#thm-two-steps">두 식</a> 가운데 첫째는 결정할 때 쓴다. $C(S_t,x_t)$에 $V_t^x(S_t^x)$를 더해 가장 큰 합을 찾는다. 둘째는 $V_t^x$를 구할 때 쓴다. 다음 시각의 가장 큰 합을 다음 state의 확률로 평균한다.</li>
+<li>앞날에 필요한 것이 많으면 <a href="#enough">칸이 줄지 않을 수도 있고</a>, state와 결정의 쌍마다 적으면 <a href="#table-count">더 늘 수 있다</a>.</li>
+<li><a href="#def-backward-adp">Backward approximate dynamic programming</a>에서는 시각마다 몇 칸만 계산하고 나머지는 식으로 추정한다. 추정값으로 계산한 합과, 그 추정값으로 결정해 <a href="#table-adp">실제로 받는 합의 평균</a>은 다를 수 있다.</li>
+</ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-first">
+<p class="box-label">질문 1</p>
+<p>이번에는 <b>첫</b> 아침이다. 화물차는 A에 있고 B행(이익 12)과 C행(이익 8)이 모두 나왔다. <a href="#table-values">도시마다의 value 표</a>를 써서 무엇을 할지 정하고, 그때의 합을 구해 보자.</p>
+<details><summary>답 보기</summary>
+<p>첫 아침에 결정한 뒤의 value이므로 $V_0^x$를 쓴다.</p>
+<ul>
+<li>B행을 싣는다: ${12+11.25=23.25}$</li>
+<li>C행을 싣는다: ${8+17.5=25.5}$</li>
+<li>쉰다: ${0+15.25=15.25}$</li>
+</ul>
+<p>C행을 싣고, 합은 25.5다. 25.5는 첫 아침부터 끝까지 받을 이익의 합의 평균이다. 19가 나왔다면 $V_1^x$를 쓴 것이다. 27.25가 나왔다면 도착할 도시가 아니라 지금 있는 A의 value를 더한 것이다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-average">
+<p class="box-label">질문 2</p>
+<p>첫 아침에만 새 도시 D로 가는 짐이 나왔다. 이익 9인 이 짐을 싣기로 정했다. D에서는 아침마다 A행(이익 7)과 C행(이익 6)이 각각 확률 $\frac12$로, 서로 독립으로 나온다. 다른 규칙과 이익은 그대로다. $V_1^x(\text{D})$와 $V_0^x(\text{D})$를 구해 보자.</p>
+<details><summary>답 보기</summary>
+<p>$V_1^x(\text{D})$는 마지막 아침에 D에서 받을 이익의 평균이다.</p>
+$$V_1^x(\text{D})=\frac{0+7+6+7}4=5$$
+<p>둘째 아침에 D에서 결정마다의 합은 다음과 같다.</p>
+<ul>
+<li>쉰다: ${0+5=5}$</li>
+<li>A행을 싣는다: ${7+8=15}$</li>
+<li>C행을 싣는다: ${6+11=17}$</li>
+</ul>
+<p>짐이 없으면 5, A행만 나오면 15, C행만 나오면 17, 둘 다 나오면 17이 가장 크다. 네 수를 평균한다.</p>
+$$\begin{aligned}V_0^x(\text{D})&amp;=\frac{5+15+17+17}4\\&amp;=13.5\end{aligned}$$
+<p>첫 아침에 받은 9는 넣지 않는다. 둘 다 나왔을 때 지금 받을 이익이 큰 A행을 실으면, 그 경우의 합은 15이고 네 수의 평균은 13으로 줄어든다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-claims">
+<p class="box-label">질문 3 · 틀린 문장 고치기</p>
+<p>다음 네 문장은 모두 틀렸다. 바르게 고쳐 보자.</p>
+<ol>
+<li>Post-decision state는 다음 아침의 state를 평균해서 예상한 것이다.</li>
+<li>$V_t^x$를 쓰면 앞날을 평균하는 계산이 필요 없다.</li>
+<li>싣지 않은 짐이 다음 날까지 남아도, 결정한 뒤에는 도착할 도시만 적으면 된다.</li>
+<li><a href="#table-adp">추정한 value로 결정할 때의 표</a>에서 이차식의 추정값으로 계산한 합이 371.4이므로, 그 추정값으로 결정해 실제로 받는 합의 평균도 371.4다.</li>
+</ol>
+<details><summary>답 보기</summary>
+<ol>
+<li>결정한 뒤, 새 정보가 오기 전의 실제 state다.</li>
+<li>$V_t^x$를 이미 구했다면 결정할 때는 평균하지 않아도 된다. 그러나 $V_t^x$를 구할 때 평균한다.</li>
+<li>남은 짐의 목록도 적어야 한다. 도착할 도시가 같아도 남은 짐에 따라 다음 아침의 짐이 다르다.</li>
+<li>실제로 받는 합의 평균은 457.7이다. 371.4는 추정한 value를 넣어 계산한 합이다.</li>
+</ol>
+</details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var byId = function (id) { return document.getElementById(id); };
+  var num = function (v) { return (Math.abs(v) + 1e-9).toFixed(1); };
+  /* 자료의 점을 차례로 그대로 잇는다. fig.curve는 구간을 160개로 다시 나누므로 쓰지 않는다 */
+  function join(fig, points, cls, dash) {
+    var path = fig.curve(function () { return 0; }, { cls: cls });
+    path.setAttribute('d', points.map(function (p, i) { return (i ? 'L' : 'M') + fig.sx(p[0]).toFixed(1) + ' ' + fig.sy(p[1]).toFixed(1); }).join(''));
+    if (dash) path.style.strokeDasharray = dash;
+    return path;
+  }
+  /* 남은 양 0, 50, 100에서 계산한 세 수를 지나는 이차식 */
+  function quad(p, r) { return p[0] * (r - 50) * (r - 100) / 5000 - p[1] * r * (r - 100) / 2500 + p[2] * r * (r - 50) / 5000; }
+  function overall(f) { var a = []; for (var r = 0; r <= 100; r++) a.push([r, f(r)]); return a; }
+
+  /* t=10, 싼 시각 */
+  var ONE = 73 / 81 * 10, TOP = 15 * ONE, LOW = [0, TOP, TOP];
+  Plot.create(byId('kink-plot'), {
+    x: [0, 100], y: [0, 180], aspect: 0.68, maxWidth: 480, pad: { l: 40, r: 16, t: 28, b: 46 },
+    xTicks: [0, 25, 50, 75, 100], yTicks: [0, 50, 100, 150],
+    label: '시각 10, 싼 시각에 남은 양마다의 value. 정확한 값은 15까지 커져 135.2가 된 뒤 그대로다. 남은 양 15에서 직선은 약 42.8, 선분은 약 40.6, 이차식은 약 55다.'
+  }, function (fig) {
+    join(fig, [[0, TOP / 6], [100, TOP * 7 / 6]], 'muted', '2 5').style.strokeWidth = 2.2;
+    join(fig, overall(function (r) { return ONE * Math.min(r, 15); }), 'curve');
+    join(fig, [[0, 0], [50, TOP], [100, TOP]], 'warm', '8 6');
+    join(fig, overall(function (r) { return quad(LOW, r); }), 'accent', '14 4 2 4');
+    LOW.forEach(function (v, i) { fig.point([50 * i, v], { cls: 'curve', r: 5.5 }); });
+    fig.text([0, 180], 'value', { dx: -30, dy: -12, cls: 'muted' });
+    fig.text([100, 0], '남은 양', { dy: 39, anchor: 'end', cls: 'muted' });
+  });
+
+  /* 싼 시각의 정확한 value. EXACT[t][r]은 시각 t에 결정한 뒤 r이 남았을 때다. POINTS[t]는 이차식으로 거꾸로 갈 때 계산한 세 칸이다 */
+  var EXACT = [
+    [421.11533,432.95061,444.7859,456.62118,468.45646,480.29174,492.12702,503.9623,515.79758,527.63287,539.46815,551.30343,563.13871,574.97399,586.80927,598.64456,609.13533,619.62611,630.11688,640.60766,651.09844,661.58921,672.07999,682.57076,693.06154,703.55232,714.04309,724.53387,735.02464,745.51542,756.0062,765.74673,775.48727,785.22781,794.96835,804.70889,814.44943,824.18997,833.9305,843.67104,853.41158,863.10963,872.80767,882.50572,892.20376,901.9018,910.77569,919.64957,928.52345,937.39733,946.27122,955.1451,964.01898,972.89286,981.76674,990.64063,999.44511,1008.2496,1017.05409,1025.85857,1034.66306,1043.04151,1051.41995,1059.7984,1068.17685,1076.55529,1084.93374,1093.31219,1101.69063,1110.06908,1118.44753,1126.53901,1134.63049,1142.72197,1150.81345,1158.90493,1166.48726,1174.06959,1181.65193,1189.23426,1196.81659,1204.39892,1211.98126,1219.56359,1227.14592,1234.72826,1241.7742,1248.82014,1255.86608,1262.91202,1269.95797,1276.79114,1283.62431,1290.45749,1297.29066,1304.12384,1310.95701,1317.79019,1324.62336,1331.45654,1338.28971],
+    [369.00858,380.58835,392.16812,403.74789,415.32766,426.90742,438.48719,450.06696,461.64673,473.2265,484.80627,496.38604,507.9658,519.54557,531.12534,542.70511,553.19589,563.68666,574.17744,584.66822,595.15899,605.64977,616.14054,626.63132,637.1221,647.61287,658.10365,668.59442,679.0852,689.57598,700.06675,709.53846,719.01016,728.48187,737.95357,747.42528,756.89698,766.36869,775.84039,785.3121,794.7838,804.25551,813.72721,823.19892,832.67062,842.14233,851.01621,859.89009,868.76397,877.63785,886.51174,895.38562,904.2595,913.13338,922.00727,930.88115,939.68563,948.49012,957.29461,966.09909,974.90358,982.94095,990.97832,999.01568,1007.05305,1015.09042,1023.12778,1031.16515,1039.20252,1047.23989,1055.27725,1063.18306,1071.08887,1078.99468,1086.90049,1094.8063,1102.38863,1109.97097,1117.5533,1125.13563,1132.71797,1140.3003,1147.88263,1155.46496,1163.0473,1170.62963,1177.67557,1184.72151,1191.76746,1198.8134,1205.85934,1212.47524,1219.09114,1225.70705,1232.32295,1238.93885,1245.55475,1252.17066,1258.78656,1265.40246,1272.01836],
+    [316.52293,328.1027,339.68247,351.26224,362.842,374.42177,386.00154,397.58131,409.16108,420.74085,432.32062,443.90038,455.48015,467.05992,478.63969,490.21946,500.38992,510.56039,520.73086,530.90132,541.07179,551.24225,561.41272,571.58319,581.75365,591.92412,602.09458,612.26505,622.43552,632.60598,642.77645,652.24815,661.71986,671.19156,680.66327,690.13497,699.60668,709.07838,718.55009,728.02179,737.4935,746.9652,756.43691,765.90861,775.38032,784.85202,793.36432,801.87662,810.38892,818.90121,827.41351,835.92581,844.43811,852.95041,861.46271,869.975,878.4873,886.9996,895.5119,904.0242,912.53649,920.57386,928.61123,936.6486,944.68596,952.72333,960.7607,968.79807,976.83543,984.8728,992.91017,1000.81598,1008.72179,1016.6276,1024.5334,1032.43921,1039.60186,1046.76452,1053.92717,1061.08982,1068.25247,1075.41512,1082.57777,1089.74042,1096.90307,1104.06572,1110.91314,1117.76056,1124.60798,1131.4554,1138.30283,1144.91873,1151.53463,1158.15053,1164.76644,1171.38234,1177.99824,1184.61414,1191.23005,1197.84595,1204.46185],
+    [267.71918,278.99449,290.26979,301.5451,312.82041,324.09572,335.37103,346.64634,357.92165,369.19696,380.47227,391.74758,403.02289,414.2982,425.5735,436.84881,447.01928,457.18975,467.36021,477.53068,487.70114,497.87161,508.04208,518.21254,528.38301,538.55347,548.72394,558.8944,569.06487,579.23534,589.4058,598.45493,607.50406,616.5532,625.60233,634.65146,643.70059,652.74972,661.79885,670.84798,679.89711,688.94624,697.99538,707.04451,716.09364,725.14277,733.65507,742.16736,750.67966,759.19196,767.70426,776.21656,784.72886,793.24115,801.75345,810.26575,818.77805,827.29035,835.80264,844.31494,852.82724,860.35431,867.88138,875.40844,882.93551,890.46258,897.98965,905.51671,913.04378,920.57085,928.09791,935.62498,943.15205,950.67912,958.20618,965.73325,972.8959,980.05855,987.2212,994.38385,1001.54651,1008.70916,1015.87181,1023.03446,1030.19711,1037.35976,1044.20718,1051.0546,1057.90202,1064.74944,1071.59686,1077.71207,1083.82728,1089.94248,1096.05769,1102.17289,1108.2881,1114.40331,1120.51851,1126.63372,1132.74893],
+    [218.37665,229.65196,240.92726,252.20257,263.47788,274.75319,286.0285,297.30381,308.57912,319.85443,331.12974,342.40505,353.68036,364.95567,376.23097,387.50628,397.27185,407.03741,416.80297,426.56853,436.33409,446.09965,455.86521,465.63077,475.39633,485.16189,494.92746,504.69302,514.45858,524.22414,533.9897,543.03883,552.08796,561.13709,570.18622,579.23535,588.28449,597.33362,606.38275,615.43188,624.48101,633.53014,642.57927,651.6284,660.67753,669.72666,677.66495,685.60323,693.54151,701.47979,709.41808,717.35636,725.29464,733.23292,741.1712,749.10949,757.04777,764.98605,772.92433,780.86261,788.8009,796.32796,803.85503,811.3821,818.90917,826.43623,833.9633,841.49037,849.01744,856.5445,864.07157,871.59864,879.12571,886.65277,894.17984,901.70691,908.07873,914.45056,920.82239,927.19421,933.56604,939.93787,946.3097,952.68152,959.05335,965.42518,971.797,978.16883,984.54066,990.91248,997.28431,1003.39952,1009.51472,1015.62993,1021.74514,1027.86034,1033.97555,1040.09075,1046.20596,1052.32117,1058.43637],
+    [174.15308,184.99238,195.83168,206.67098,217.51028,228.34958,239.18888,250.02818,260.86748,271.70678,282.54608,293.38538,304.22468,315.06398,325.90328,336.74258,346.50815,356.27371,366.03927,375.80483,385.57039,395.33595,405.10151,414.86707,424.63263,434.39819,444.16376,453.92932,463.69488,473.46044,483.226,491.68135,500.1367,508.59205,517.04739,525.50274,533.95809,542.41344,550.86879,559.32414,567.77949,576.23484,584.69018,593.14553,601.60088,610.05623,617.99451,625.93279,633.87108,641.80936,649.74764,657.68592,665.62421,673.56249,681.50077,689.43905,697.37733,705.31562,713.2539,721.19218,729.13046,735.8092,742.48795,749.16669,755.84543,762.52417,769.20291,775.88166,782.5604,789.23914,795.91788,802.59663,809.27537,815.95411,822.63285,829.31159,835.68342,842.05525,848.42707,854.7989,861.17073,867.54255,873.91438,880.28621,886.65804,893.02986,899.40169,905.77352,912.14534,918.51717,924.889,924.889,924.889,924.889,924.889,924.889,924.889,924.889,924.889,924.889,924.889],
+    [129.17235,140.01165,150.85095,161.69026,172.52956,183.36886,194.20816,205.04746,215.88676,226.72606,237.56536,248.40466,259.24396,270.08326,280.92256,291.76186,300.91435,310.06684,319.21933,328.37182,337.5243,346.67679,355.82928,364.98177,374.13426,383.28675,392.43924,401.59172,410.74421,419.8967,429.04919,437.50454,445.95989,454.41524,462.87059,471.32593,479.78128,488.23663,496.69198,505.14733,513.60268,522.05803,530.51338,538.96872,547.42407,555.87942,562.90651,569.9336,576.96068,583.98777,591.01486,598.04194,605.06903,612.09612,619.12321,626.15029,633.17738,640.20447,647.23155,654.25864,661.28573,667.96447,674.64321,681.32196,688.0007,694.67944,701.35818,708.03692,714.71567,721.39441,728.07315,734.75189,741.43063,748.10938,754.78812,761.46686,761.46686,761.46686,761.46686,761.46686,761.46686,761.46686,761.46686,761.46686,761.46686,761.46686,761.46686,761.46686,761.46686,761.46686,761.46686,761.46686,761.46686,761.46686,761.46686,761.46686,761.46686,761.46686,761.46686,761.46686,761.46686],
+    [91.77616,101.94441,112.11265,122.2809,132.44914,142.61739,152.78563,162.95388,173.12212,183.29037,193.45861,203.62686,213.7951,223.96335,234.13159,244.29984,253.45233,262.60482,271.75731,280.90979,290.06228,299.21477,308.36726,317.51975,326.67224,335.82473,344.97721,354.1297,363.28219,372.43468,381.58717,389.07474,396.56231,404.04988,411.53745,419.02502,426.51258,434.00015,441.48772,448.97529,456.46286,463.95043,471.438,478.92557,486.41314,493.90071,500.9278,507.95488,514.98197,522.00906,529.03614,536.06323,543.09032,550.11741,557.14449,564.17158,571.19867,578.22575,585.25284,592.27993,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702,599.30702],
+    [53.36397,63.53221,73.70046,83.8687,94.03695,104.2052,114.37344,124.54169,134.70993,144.87818,155.04642,165.21467,175.38291,185.55116,195.7194,205.88765,213.96886,222.05006,230.13127,238.21248,246.29368,254.37489,262.4561,270.53731,278.61851,286.69972,294.78093,302.86213,310.94334,319.02455,327.10576,334.59333,342.08089,349.56846,357.05603,364.5436,372.03117,379.51874,387.00631,394.49388,401.98145,409.46902,416.95659,424.44416,431.93173,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193,439.4193],
+    [27.21811,36.23045,45.2428,54.25514,63.26749,72.27984,81.29218,90.30453,99.31687,108.32922,117.34156,126.35391,135.36626,144.3786,153.39095,162.40329,170.4845,178.56571,186.64691,194.72812,202.80933,210.89053,218.97174,227.05295,235.13416,243.21536,251.29657,259.37778,267.45898,275.54019,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214,283.6214],
+    [0,9.01235,18.02469,27.03704,36.04938,45.06173,54.07407,63.08642,72.09877,81.11111,90.12346,99.1358,108.14815,117.16049,126.17284,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519,135.18519]
+  ];
+  var POINTS = [
+    [302.23659,835.14587,1232.42681],
+    [254.13941,777.49184,1166.07216],
+    [208.53534,720.01794,1096.50853],
+    [165.75192,662.78966,1022.43739],
+    [126.07268,605.6447,941.75968],
+    [89.62789,548.32173,851.07374],
+    [56.46509,489.56564,744.86047],
+    [27.58696,426.05383,616.80827],
+    [7.03192,350.76011,465.60303],
+    [0.00225,254.67634,299.2072],
+    [0,135.18519,135.18519]
+  ];
+  var step = byId('fit-step');
+  var plot = Plot.create(byId('fit-plot'), {
+    x: [0, 100], y: [0, 1400], aspect: 0.72, maxWidth: 480, pad: { l: 50, r: 16, t: 28, b: 46 },
+    xTicks: [0, 25, 50, 75, 100], yTicks: [0, 500, 1000], yFormat: function (v) { return v.toLocaleString('en-US'); },
+    label: '싼 시각에 남은 양마다의 정확한 value와, 계산한 세 점을 지나는 이차식. 세 점의 수는 그림 아래에 적혀 있다.'
+  }, function (fig) {
+    var t = 10 - Number(step.value);
+    join(fig, EXACT[t].map(function (v, r) { return [r, v]; }), 'curve');
+    join(fig, overall(function (r) { return quad(POINTS[t], r); }), 'accent', '14 4 2 4');
+    POINTS[t].forEach(function (v, i) { fig.point([50 * i, v], { cls: 'accent', r: 5.5 }); });
+    fig.text([0, 1400], 'value', { dx: -40, dy: -12, cls: 'muted' });
+    fig.text([100, 0], '남은 양', { dy: 39, anchor: 'end', cls: 'muted' });
+  });
+  function show() {
+    var t = 10 - Number(step.value);
+    [0, 1, 2].forEach(function (i) {
+      byId('fit-p' + i).textContent = num(POINTS[t][i]);
+      byId('fit-e' + i).textContent = num(EXACT[t][50 * i]);
+    });
+    byId('fit-time').textContent = 't=' + t;
+    step.setAttribute('aria-valuetext', '시각 ' + t);
+    plot.redraw();
+  }
+  step.addEventListener('input', show);
+  show();
+});
+</script>
+
+
+<!-- BODY:END -->
 
 </article>
 </main>
