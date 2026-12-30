@@ -3,20 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dyna: planning과 learning · 수학이라는 언어</title>
+<title>Dyna: 겪은 일로 model을 만들어 추정값을 더 고치는 방법 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="reinforcement-learning">
 <meta name="book:order" content="5420">
-<meta name="book:summary" content="experience 하나하나가 비쌀 때, 겪은 일을 한 번 쓰고 버리지 않으려면 무엇을 더 배워 두어야 하나?">
+<meta name="book:summary" content="실제로 한 걸음 겪는 데 시간이나 돈이 많이 든다. 겪은 일을 한 번만 쓰지 않고 되풀이해 쓰면, 더 적게 겪고도 좋은 policy를 찾을 수 있을까?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+/* 두 미로를 눈금 하나로 함께 움직인다. 좁은 화면에서는 위아래로 놓인다 */
+#spread-count { display: inline-block; min-width: 4em; color: var(--accent); }
+#spread-mazes { gap: 14px 18px; margin-top: 10px; }
+#spread-mazes svg { display: block; width: 100%; max-width: 300px; margin-inline: auto; }
+#spread-mazes .numbers { display: grid; grid-template-columns: repeat(3, 1fr); max-width: 300px; margin: 6px auto 0; font-family: var(--sans); font-size: 13px; line-height: 1.4; text-align: center; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+#spread-mazes .numbers b { font-size: 15.5px; color: var(--accent); }
+#table-cost th, #table-cost td { padding-inline: 6px; }
+</style>
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="experience 하나하나가 비쌀 때, 겪은 일을 한 번 쓰고 버리지 않으려면 무엇을 더 배워 두어야 하나?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="실제로 한 걸음 겪는 데 시간이나 돈이 많이 든다. 겪은 일을 한 번만 쓰지 않고 되풀이해 쓰면, 더 적게 겪고도 좋은 policy를 찾을 수 있을까?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/1028-model-based-reinforcement-learning.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="Dyna: planning과 learning">
-<meta property="og:description" content="experience 하나하나가 비쌀 때, 겪은 일을 한 번 쓰고 버리지 않으려면 무엇을 더 배워 두어야 하나?">
+<meta property="og:title" content="Dyna: 겪은 일로 model을 만들어 추정값을 더 고치는 방법">
+<meta property="og:description" content="실제로 한 걸음 겪는 데 시간이나 돈이 많이 든다. 겪은 일을 한 번만 쓰지 않고 되풀이해 쓰면, 더 적게 겪고도 좋은 policy를 찾을 수 있을까?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/1028-model-based-reinforcement-learning.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +42,350 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>Dyna: planning과 learning</h1>
-  <p class="lead">experience 하나하나가 비쌀 때, 겪은 일을 한 번 쓰고 버리지 않으려면 무엇을 더 배워 두어야 하나?</p>
+  <h1>Dyna: 겪은 일로 model을 만들어 추정값을 더 고치는 방법</h1>
+  <p class="lead">실제로 한 걸음 겪는 데 시간이나 돈이 많이 든다. 겪은 일을 한 번만 쓰지 않고 되풀이해 쓰면, 더 적게 겪고도 좋은 policy를 찾을 수 있을까?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">873걸음을 걷고 바뀐 추정값 하나</h2>
+
+<p>로봇이 미로의 출발점에서 도착까지 가는 길을 배운다. 한 걸음에 위, 아래, 왼쪽, 오른쪽 가운데 한쪽으로 한 칸 간다. 벽이나 미로 밖으로 가려 하면 제자리에 머물고, 이것도 한 걸음으로 센다. 도착하는 걸음의 reward는 1이고 나머지 걸음의 reward는 0이다. 도착하면 episode가 끝나고 출발점에서 다시 시작한다. ${\gamma=0.95}$로 할인하므로 적은 걸음으로 도착할수록 return이 크다. 가장 짧은 길은 14걸음이다.</p>
+
+<p>한 걸음마다 시간이 드므로 되도록 적게 걷고 좋은 길을 찾고 싶다. 먼저 <a href="1025-q-learning.html#def-q-learning">Q-learning</a>으로 배워 보자. 추정값은 모두 0에서 시작하고, step size는 0.1로 고정한다. <a href="1009-multi-armed-bandits.html#def-epsilon-greedy">$\varepsilon$-greedy policy</a>로 움직이며 ${\varepsilon=0.1}$이다. 추정값이 가장 큰 action이 여럿이면 그 가운데에서 같은 확률로 정한다. 이 장의 미로에서는 언제나 이 설정을 쓴다.</p>
+
+<p>처음에는 네 방향의 추정값이 모두 0이라서 무작위로 걷는다. 처음 도착할 때까지 걷는 걸음은 평균 약 869걸음이다. 다음은 873걸음 만에 처음 도착한 기록이다.</p>
+
+<figure id="fig-opening">
+<svg class="plot" viewBox="0 0 340 226" width="422" height="281" role="img" aria-labelledby="fig-opening-title">
+<title id="fig-opening-title">6행 9열의 미로. 출발은 3행 1열, 도착은 1행 9열이다. 지나간 횟수를 옅은 색으로 칠했다. 도착 바로 아래 칸에만 위로 가는 화살표와 0.1이 있다. 실제로 걸은 걸음은 873, 0이 아닌 추정값은 1개다.</title>
+<rect x="8" y="6" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="8" y="6" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.261;stroke:var(--rule);stroke-width:1"/><rect x="44" y="6" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="44" y="6" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.362;stroke:var(--rule);stroke-width:1"/><rect x="80" y="6" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="80" y="6" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.325;stroke:var(--rule);stroke-width:1"/><rect x="116" y="6" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="116" y="6" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.187;stroke:var(--rule);stroke-width:1"/><rect x="152" y="6" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="152" y="6" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.104;stroke:var(--rule);stroke-width:1"/><rect x="188" y="6" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="188" y="6" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.169;stroke:var(--rule);stroke-width:1"/><rect x="224" y="6" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="224" y="6" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.123;stroke:var(--rule);stroke-width:1"/><rect x="260" y="6" width="36" height="31" rx="0" style="fill:var(--ink-soft);fill-opacity:0.85;stroke:var(--rule);stroke-width:1"/><rect x="296" y="6" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="8" y="37" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="8" y="37" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.38;stroke:var(--rule);stroke-width:1"/><rect x="44" y="37" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="44" y="37" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.316;stroke:var(--rule);stroke-width:1"/><rect x="80" y="37" width="36" height="31" rx="0" style="fill:var(--ink-soft);fill-opacity:0.85;stroke:var(--rule);stroke-width:1"/><rect x="116" y="37" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="116" y="37" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.141;stroke:var(--rule);stroke-width:1"/><rect x="152" y="37" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="152" y="37" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.159;stroke:var(--rule);stroke-width:1"/><rect x="188" y="37" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="188" y="37" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.159;stroke:var(--rule);stroke-width:1"/><rect x="224" y="37" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="224" y="37" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.15;stroke:var(--rule);stroke-width:1"/><rect x="260" y="37" width="36" height="31" rx="0" style="fill:var(--ink-soft);fill-opacity:0.85;stroke:var(--rule);stroke-width:1"/><rect x="296" y="37" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="296" y="37" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.049;stroke:var(--rule);stroke-width:1"/><rect x="8" y="68" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="8" y="68" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.362;stroke:var(--rule);stroke-width:1"/><rect x="44" y="68" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="44" y="68" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.27;stroke:var(--rule);stroke-width:1"/><rect x="80" y="68" width="36" height="31" rx="0" style="fill:var(--ink-soft);fill-opacity:0.85;stroke:var(--rule);stroke-width:1"/><rect x="116" y="68" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="116" y="68" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.132;stroke:var(--rule);stroke-width:1"/><rect x="152" y="68" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="152" y="68" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.215;stroke:var(--rule);stroke-width:1"/><rect x="188" y="68" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="188" y="68" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.251;stroke:var(--rule);stroke-width:1"/><rect x="224" y="68" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="224" y="68" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.215;stroke:var(--rule);stroke-width:1"/><rect x="260" y="68" width="36" height="31" rx="0" style="fill:var(--ink-soft);fill-opacity:0.85;stroke:var(--rule);stroke-width:1"/><rect x="296" y="68" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="296" y="68" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.058;stroke:var(--rule);stroke-width:1"/><rect x="8" y="99" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="8" y="99" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.306;stroke:var(--rule);stroke-width:1"/><rect x="44" y="99" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="44" y="99" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.288;stroke:var(--rule);stroke-width:1"/><rect x="80" y="99" width="36" height="31" rx="0" style="fill:var(--ink-soft);fill-opacity:0.85;stroke:var(--rule);stroke-width:1"/><rect x="116" y="99" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="116" y="99" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.187;stroke:var(--rule);stroke-width:1"/><rect x="152" y="99" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="152" y="99" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.215;stroke:var(--rule);stroke-width:1"/><rect x="188" y="99" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="188" y="99" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.288;stroke:var(--rule);stroke-width:1"/><rect x="224" y="99" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="224" y="99" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.187;stroke:var(--rule);stroke-width:1"/><rect x="260" y="99" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="260" y="99" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.215;stroke:var(--rule);stroke-width:1"/><rect x="296" y="99" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="296" y="99" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.169;stroke:var(--rule);stroke-width:1"/><rect x="8" y="130" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="8" y="130" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.187;stroke:var(--rule);stroke-width:1"/><rect x="44" y="130" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="44" y="130" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.196;stroke:var(--rule);stroke-width:1"/><rect x="80" y="130" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="80" y="130" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.169;stroke:var(--rule);stroke-width:1"/><rect x="116" y="130" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="116" y="130" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.159;stroke:var(--rule);stroke-width:1"/><rect x="152" y="130" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="152" y="130" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.15;stroke:var(--rule);stroke-width:1"/><rect x="188" y="130" width="36" height="31" rx="0" style="fill:var(--ink-soft);fill-opacity:0.85;stroke:var(--rule);stroke-width:1"/><rect x="224" y="130" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="224" y="130" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.279;stroke:var(--rule);stroke-width:1"/><rect x="260" y="130" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="260" y="130" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.251;stroke:var(--rule);stroke-width:1"/><rect x="296" y="130" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="296" y="130" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.224;stroke:var(--rule);stroke-width:1"/><rect x="8" y="161" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="8" y="161" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.132;stroke:var(--rule);stroke-width:1"/><rect x="44" y="161" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="44" y="161" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.114;stroke:var(--rule);stroke-width:1"/><rect x="80" y="161" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="80" y="161" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.132;stroke:var(--rule);stroke-width:1"/><rect x="116" y="161" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="116" y="161" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.224;stroke:var(--rule);stroke-width:1"/><rect x="152" y="161" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="152" y="161" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.159;stroke:var(--rule);stroke-width:1"/><rect x="188" y="161" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="188" y="161" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.224;stroke:var(--rule);stroke-width:1"/><rect x="224" y="161" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="224" y="161" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.362;stroke:var(--rule);stroke-width:1"/><rect x="260" y="161" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="260" y="161" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.371;stroke:var(--rule);stroke-width:1"/><rect x="296" y="161" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="296" y="161" width="36" height="31" rx="0" style="fill:var(--muted);fill-opacity:0.288;stroke:var(--rule);stroke-width:1"/><text x="26" y="88" class="label " text-anchor="middle" style="font-size:13px">출발</text><rect x="296" y="6" width="36" height="31" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--ink);stroke-width:1.8"/><text x="314" y="26" class="label " text-anchor="middle" style="font-size:13px">도착</text><rect x="296" y="37" width="36" height="31" rx="0" style="fill:var(--accent-soft);fill-opacity:1;stroke:var(--accent);stroke-width:2.2"/><line x1="304" y1="61.5" x2="304" y2="50.5" class="line accent" style="stroke-width:2.2"/><polygon points="304.0,43.5 307.1,50.5 300.9,50.5" style="fill:var(--accent)"/><text x="319" y="57" class="label accent" text-anchor="middle" style="font-size:13.5px">0.1</text><text x="8" y="216" class="label muted" text-anchor="start" style="font-size:13px">실제로 걸은 걸음</text><text x="124" y="216.5" class="label " text-anchor="start" style="font-size:17px;font-weight:700">873</text><text x="332" y="216.5" class="label accent" text-anchor="end" style="font-size:17px;font-weight:700">1개</text><text x="300" y="216" class="label muted" text-anchor="end" style="font-size:13px">0이 아닌 추정값</text>
+</svg>
+<figcaption><b>873걸음을 걸었는데 0이 아닌 추정값은 하나다.</b> 도착 바로 아래 칸에서 위로 가는 추정값만 0.1이고 나머지는 모두 0이다. 색이 뚜렷한 칸일수록 많이 지나갔다. 가장 뚜렷한 일곱 칸은 벽이다. 걸음 수가 평균에 가깝고 마지막에 곧장 위로 세 칸을 간 기록을 하나 찾아 실었다.</figcaption>
+</figure>
+
+<p>추정값을 고치는 계산은 걸음마다 했다. 하지만 도착하기 전에는 reward도 0이고 빌린 추정값도 0이라서 target이 0이다. 0을 0으로 고쳤을 뿐이다. 마지막 걸음에서만 target이 1이다.</p>
+
+$$0+0.1\,(1-0)=0.1$$
+
+<p>앞의 872걸음에도 벽이 어디에 있고 어느 칸이 이어지는지가 들어 있다. 그런데 Q-learning에서는 걸음마다 추정값을 한 번 고치고, 그 걸음을 다시 쓰지 않는다.</p>
+
+<p class="question">실제로 한 걸음 겪는 데 시간이나 돈이 많이 든다. 겪은 일을 한 번만 쓰지 않고 되풀이해 쓰면, 더 적게 겪고도 좋은 policy를 찾을 수 있을까?</p>
+
+<h2 id="again">적어 둔 걸음을 다시 쓴다</h2>
+
+<p>873걸음을 모두 적어 두었다. <b>더 걷지 않고 이 기록만으로 추정값을 더 고칠 수 있을까?</b> 걸음마다 state, action, reward, 다음 state를 적으면 된다. Q-learning의 식에 그 밖에 필요한 것은 지금 적힌 추정값뿐이다.</p>
+
+<p>도착 아래의 칸들을 위에서부터 첫째 칸, 둘째 칸, 셋째 칸이라고 부르자. 기록의 마지막 세 걸음에서는 셋째 칸에서 둘째 칸, 첫째 칸, 도착으로 곧장 올라갔다. 둘째 칸에서 위로 간 걸음으로 추정값을 처음 고쳤을 때는 첫째 칸의 추정값이 모두 0이었다. 지금은 그 가운데 가장 큰 것이 0.1이다. 그래서 같은 기록을 식에 다시 넣으면 0이 아닌 수가 나온다.</p>
+
+$$0+0.1\,(0+0.95\cdot0.1-0)=0.0095$$
+
+<p>이어서 셋째 칸에서 위로 간 기록을 다시 쓴다. 이번에는 둘째 칸의 0.0095를 빌린다.</p>
+
+$$\begin{aligned}&amp;0+0.1\,(0+0.95\cdot0.0095-0)\\&amp;=0.0009025\end{aligned}$$
+
+<figure id="fig-again">
+<svg class="plot" viewBox="0 0 340 234" width="422" height="290" role="img" aria-labelledby="fig-again-title">
+<title id="fig-again-title">도착과 그 아래 세 칸을 세 번 그렸다. 처음 도착한 직후에는 첫째 칸만 0.1이다. 둘째 칸의 기록을 다시 쓰면 둘째 칸이 0.0095, 이어서 셋째 칸의 기록을 다시 쓰면 셋째 칸이 0.0009025가 된다. 더 걸은 걸음은 모두 0이다.</title>
+<text x="74" y="14" class="label " text-anchor="middle" style="font-size:12.5px">처음 도착한</text><text x="74" y="30" class="label " text-anchor="middle" style="font-size:12.5px">직후</text><rect x="33" y="40" width="82" height="34" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="33" y="108" width="82" height="34" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="33" y="142" width="82" height="34" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="33" y="74" width="82" height="34" rx="0" style="fill:var(--accent-soft);fill-opacity:1;stroke:var(--accent);stroke-width:2.2"/><text x="74" y="62" class="label " text-anchor="middle" style="font-size:13px">도착</text><text x="74" y="96" class="label accent" text-anchor="middle" style="font-size:13px">0.1</text><text x="74" y="130" class="label muted" text-anchor="middle" style="font-size:13px">0</text><text x="74" y="164" class="label muted" text-anchor="middle" style="font-size:13px">0</text><text x="28" y="96" class="label muted" text-anchor="end" style="font-size:12px">첫째</text><text x="28" y="130" class="label muted" text-anchor="end" style="font-size:12px">둘째</text><text x="28" y="164" class="label muted" text-anchor="end" style="font-size:12px">셋째</text><text x="74" y="196" class="label " text-anchor="middle" style="font-size:12.5px">더 고친 횟수 0</text><text x="185" y="14" class="label " text-anchor="middle" style="font-size:12.5px">둘째 칸의 기록을</text><text x="185" y="30" class="label " text-anchor="middle" style="font-size:12.5px">다시 쓴 뒤</text><rect x="144" y="40" width="82" height="34" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="144" y="74" width="82" height="34" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="144" y="142" width="82" height="34" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="144" y="108" width="82" height="34" rx="0" style="fill:var(--accent-soft);fill-opacity:1;stroke:var(--accent);stroke-width:2.2"/><text x="185" y="62" class="label " text-anchor="middle" style="font-size:13px">도착</text><text x="185" y="96" class="label " text-anchor="middle" style="font-size:13px">0.1</text><text x="185" y="130" class="label accent" text-anchor="middle" style="font-size:13px">0.0095</text><text x="185" y="164" class="label muted" text-anchor="middle" style="font-size:13px">0</text><path d="M142 89C129 94 129 118 136 124" class="line accent" style="fill:none;stroke-width:1.8"/><polygon points="142.5,127 134,126.5 138.5,120" style="fill:var(--accent)"/><text x="185" y="196" class="label " text-anchor="middle" style="font-size:12.5px">더 고친 횟수 1</text><text x="296" y="14" class="label " text-anchor="middle" style="font-size:12.5px">셋째 칸의 기록을</text><text x="296" y="30" class="label " text-anchor="middle" style="font-size:12.5px">다시 쓴 뒤</text><rect x="255" y="40" width="82" height="34" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="255" y="74" width="82" height="34" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="255" y="108" width="82" height="34" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="255" y="142" width="82" height="34" rx="0" style="fill:var(--accent-soft);fill-opacity:1;stroke:var(--accent);stroke-width:2.2"/><text x="296" y="62" class="label " text-anchor="middle" style="font-size:13px">도착</text><text x="296" y="96" class="label " text-anchor="middle" style="font-size:13px">0.1</text><text x="296" y="130" class="label " text-anchor="middle" style="font-size:13px">0.0095</text><text x="296" y="164" class="label accent" text-anchor="middle" style="font-size:13px">0.0009025</text><path d="M253 123C240 128 240 152 247 158" class="line accent" style="fill:none;stroke-width:1.8"/><polygon points="253.5,161 245,160.5 249.5,154" style="fill:var(--accent)"/><text x="296" y="196" class="label " text-anchor="middle" style="font-size:12.5px">더 고친 횟수 2</text><line x1="8" y1="206" x2="332" y2="206" class="line muted" style="stroke-width:0.8"/><text x="170" y="225" class="label accent" text-anchor="middle" style="font-size:13.5px">더 걸은 걸음은 세 그림 모두 0</text>
+</svg>
+<figcaption><b>기록을 다시 쓰면, 걷지 않아도 도착 쪽의 추정값이 이전 칸으로 전해진다.</b> 수는 그 칸에서 위로 가는 추정값이고, 테두리를 두른 것이 방금 바뀐 것이다. 화살표는 빌린 추정값이 있는 칸에서 고친 칸으로 간다.</figcaption>
+</figure>
+
+<p>이제 셋째 칸에서도 위로 가는 추정값이 나머지 세 방향보다 크다.</p>
+
+<h2 id="model">쌍마다 정리하면 model이 된다</h2>
+
+<p>기록에는 같은 일이 여러 번 나온다. 셋째 칸에서 오른쪽으로 가려다 제자리에 머문 것만 세 번이다. 이 미로에서는 같은 칸에서 같은 쪽으로 가면 언제나 결과가 같다. 그러니 state와 action의 쌍마다 한 줄만 적으면 된다. 이 기록에 나온 서로 다른 쌍은 172개다.</p>
+
+<figure id="fig-model">
+<svg class="plot" viewBox="0 0 340 391" width="422" height="485" role="img" aria-labelledby="fig-model-title">
+<title id="fig-model-title">위는 554, 555, 557, 558, 871, 872, 873번째 걸음의 기록이다. 셋째 칸에서 오른쪽과 셋째 칸에서 위가 두 번씩 나온다. 아래는 같은 쌍을 한 줄로 합친 표 다섯 줄이다. 셋째 칸에서 위로 가면 어떻게 되는지 물으면 reward 0, 둘째 칸이라고 답한다.</title>
+<text x="8" y="14" class="label " text-anchor="start" style="font-size:13.5px;font-weight:700">겪은 차례대로 적은 기록</text><text x="34" y="34" class="label muted" text-anchor="middle" style="font-size:12px">걸음</text><text x="96" y="34" class="label muted" text-anchor="middle" style="font-size:12px">칸</text><text x="160" y="34" class="label muted" text-anchor="middle" style="font-size:12px">action</text><text x="222" y="34" class="label muted" text-anchor="middle" style="font-size:12px">reward</text><text x="292" y="34" class="label muted" text-anchor="middle" style="font-size:12px">다음 칸</text><line x1="8" y1="39" x2="332" y2="39" class="line muted" style="stroke-width:0.8"/><text x="34" y="55" class="label accent" text-anchor="middle" style="font-size:13px">554</text><text x="96" y="55" class="label accent" text-anchor="middle" style="font-size:13px">셋째 칸</text><text x="160" y="55" class="label accent" text-anchor="middle" style="font-size:13px">오른쪽</text><text x="222" y="55" class="label accent" text-anchor="middle" style="font-size:13px">0</text><text x="292" y="55" class="label accent" text-anchor="middle" style="font-size:13px">제자리</text><text x="34" y="74" class="label " text-anchor="middle" style="font-size:13px">555</text><text x="96" y="74" class="label " text-anchor="middle" style="font-size:13px">셋째 칸</text><text x="160" y="74" class="label " text-anchor="middle" style="font-size:13px">아래</text><text x="222" y="74" class="label " text-anchor="middle" style="font-size:13px">0</text><text x="292" y="74" class="label " text-anchor="middle" style="font-size:13px">넷째 칸</text><text x="34" y="93" class="label accent" text-anchor="middle" style="font-size:13px">557</text><text x="96" y="93" class="label accent" text-anchor="middle" style="font-size:13px">셋째 칸</text><text x="160" y="93" class="label accent" text-anchor="middle" style="font-size:13px">오른쪽</text><text x="222" y="93" class="label accent" text-anchor="middle" style="font-size:13px">0</text><text x="292" y="93" class="label accent" text-anchor="middle" style="font-size:13px">제자리</text><text x="34" y="112" class="label accent" text-anchor="middle" style="font-size:13px">558</text><text x="96" y="112" class="label accent" text-anchor="middle" style="font-size:13px">셋째 칸</text><text x="160" y="112" class="label accent" text-anchor="middle" style="font-size:13px">위</text><text x="222" y="112" class="label accent" text-anchor="middle" style="font-size:13px">0</text><text x="292" y="112" class="label accent" text-anchor="middle" style="font-size:13px">둘째 칸</text><text x="34" y="131" class="label accent" text-anchor="middle" style="font-size:13px">871</text><text x="96" y="131" class="label accent" text-anchor="middle" style="font-size:13px">셋째 칸</text><text x="160" y="131" class="label accent" text-anchor="middle" style="font-size:13px">위</text><text x="222" y="131" class="label accent" text-anchor="middle" style="font-size:13px">0</text><text x="292" y="131" class="label accent" text-anchor="middle" style="font-size:13px">둘째 칸</text><text x="34" y="150" class="label " text-anchor="middle" style="font-size:13px">872</text><text x="96" y="150" class="label " text-anchor="middle" style="font-size:13px">둘째 칸</text><text x="160" y="150" class="label " text-anchor="middle" style="font-size:13px">위</text><text x="222" y="150" class="label " text-anchor="middle" style="font-size:13px">0</text><text x="292" y="150" class="label " text-anchor="middle" style="font-size:13px">첫째 칸</text><text x="34" y="169" class="label " text-anchor="middle" style="font-size:13px">873</text><text x="96" y="169" class="label " text-anchor="middle" style="font-size:13px">첫째 칸</text><text x="160" y="169" class="label " text-anchor="middle" style="font-size:13px">위</text><text x="222" y="169" class="label " text-anchor="middle" style="font-size:13px">1</text><text x="292" y="169" class="label " text-anchor="middle" style="font-size:13px">도착</text><line x1="170" y1="179" x2="170" y2="193" class="line muted" style="stroke-width:1.8"/><polygon points="170.0,201.0 166.4,193.0 173.6,193.0" style="fill:var(--muted)"/><text x="182" y="194" class="label muted" text-anchor="start" style="font-size:12.5px">같은 쌍은 한 줄로</text><text x="8" y="221" class="label " text-anchor="start" style="font-size:13.5px;font-weight:700">쌍마다 한 줄로 정리한 표</text><line x1="8" y1="228" x2="332" y2="228" class="line muted" style="stroke-width:0.8"/><text x="96" y="246" class="label accent" text-anchor="middle" style="font-size:13px">셋째 칸</text><text x="160" y="246" class="label accent" text-anchor="middle" style="font-size:13px">오른쪽</text><text x="222" y="246" class="label accent" text-anchor="middle" style="font-size:13px">0</text><text x="292" y="246" class="label accent" text-anchor="middle" style="font-size:13px">제자리</text><text x="96" y="265" class="label " text-anchor="middle" style="font-size:13px">셋째 칸</text><text x="160" y="265" class="label " text-anchor="middle" style="font-size:13px">아래</text><text x="222" y="265" class="label " text-anchor="middle" style="font-size:13px">0</text><text x="292" y="265" class="label " text-anchor="middle" style="font-size:13px">넷째 칸</text><text x="96" y="284" class="label accent" text-anchor="middle" style="font-size:13px">셋째 칸</text><text x="160" y="284" class="label accent" text-anchor="middle" style="font-size:13px">위</text><text x="222" y="284" class="label accent" text-anchor="middle" style="font-size:13px">0</text><text x="292" y="284" class="label accent" text-anchor="middle" style="font-size:13px">둘째 칸</text><text x="96" y="303" class="label " text-anchor="middle" style="font-size:13px">둘째 칸</text><text x="160" y="303" class="label " text-anchor="middle" style="font-size:13px">위</text><text x="222" y="303" class="label " text-anchor="middle" style="font-size:13px">0</text><text x="292" y="303" class="label " text-anchor="middle" style="font-size:13px">첫째 칸</text><text x="96" y="322" class="label " text-anchor="middle" style="font-size:13px">첫째 칸</text><text x="160" y="322" class="label " text-anchor="middle" style="font-size:13px">위</text><text x="222" y="322" class="label " text-anchor="middle" style="font-size:13px">1</text><text x="292" y="322" class="label " text-anchor="middle" style="font-size:13px">도착</text><rect x="8" y="335" width="324" height="48" rx="8" style="fill:var(--accent-soft);fill-opacity:1;stroke:var(--accent);stroke-width:1"/><text x="170" y="353" class="label " text-anchor="middle" style="font-size:13px">물음: 셋째 칸에서 위로 가면?</text><text x="170" y="373" class="label accent" text-anchor="middle" style="font-size:13.5px">답: reward 0, 다음은 둘째 칸</text>
+</svg>
+<figcaption><b>차례대로 적은 기록을 쌍마다 한 줄로 정리하면, 물음에 답하는 표가 된다.</b> 위쪽은 873걸음 가운데 일곱 걸음이다. 넷째 칸은 셋째 칸의 바로 아래다. 이 일곱 걸음에서 두 번 나온 쌍은 색이 다른 글자로 표시했다.</figcaption>
+</figure>
+
+<p>이 표에 칸과 방향을 물으면 reward와 다음 칸이 나온다. 로봇이 지금 어느 칸에 있든 물을 수 있고, 물어도 로봇은 움직이지 않는다.</p>
+
+<div class="box definition" id="def-model">
+<p class="box-label">정의 · model과 planning</p>
+<p>State와 action을 넣으면 다음 state와 reward, 또는 그 확률을 답하는 것을 environment의 <b>model</b>이라고 한다. Model을 써서 policy를 구하거나 개선하는 계산을 <b>planning</b>이라고 한다. 이때 value를 먼저 구하기도 한다.</p>
+</div>
+
+<p>확률을 답하는 model은 <a href="#chance">뒤에서</a> 본다. 먼저 172줄의 model로 planning을 해 보자. 첫 episode를 마친 뒤의 추정값에서 시작한다. 172개 쌍 가운데 하나를 같은 확률로 뽑아 model의 답을 얻고, Q-learning의 식으로 그 쌍의 추정값을 고친다. 한 번 고칠 때마다 출발점에서 추정값이 가장 큰 방향을 model로 따라가 보고, 도착하면 멈춘다. 네 추정값이 모두 0인 칸을 만나면 도착하지 못한 것이다. 0보다 큰 값이 비기면 위, 아래, 왼쪽, 오른쪽 순으로 앞의 방향을 쓴다.</p>
+
+<p>2,000차례 따로 해 보니 모두 길이 나왔고, 고친 횟수의 중앙값은 약 1,470번이었다. 첫 episode에 출발점에서 도착까지 실제로 간 길이 들어 있어서 할 수 있는 일이다. 나온 길이 가장 짧은 길이 아닐 수도 있다. Model의 답으로, 기록에 있는 방향만 비교하며 <a href="1018-value-iteration.html#def-value-iteration">value iteration</a>을 하는 것도 planning이다.</p>
+
+<p>도착을 뺀 46칸에 방향이 넷씩이므로 쌍은 모두 184개이고, 그 가운데 12개는 아직 겪지 않았다. 이 12개의 추정값은 이 표로 고칠 수 없다. 결과를 알려면 실제로 해 보아야 하므로, model이 있어도 시험을 섞으며 움직인다.</p>
+
+<h2 id="dyna">한 걸음 걷고 여러 번 고친다</h2>
+
+<p>처음에는 겪지 않은 쌍이 많아서 model이 모자란다. 그렇다고 새로 한 걸음 겪을 때마다 planning을 끝까지 하면 계산이 많이 든다. 그래서 한 걸음 걸을 때마다 정해 둔 횟수만큼만 model로 더 고친다.</p>
+
+<div class="box definition" id="def-dyna-q">
+<p class="box-label">정의 · Dyna와 Dyna-Q</p>
+<p>실제로 겪은 일로 추정값과 model을 함께 고치고, 그 model로 추정값을 더 고치는 방법을 <b>Dyna</b>라고 한다. 고치는 식으로 Q-learning을 쓰면 <b>Dyna-Q</b>라고 한다. 쌍마다 추정값 $Q(s,a)$로 아무 수나 하나씩 적어 두고, 종료의 추정값은 언제나 0으로 둔다. Model은 비워 두고 시작한다. 걸음마다 다음 일을 한다.</p>
+<ol>
+<li>지금 state에서 $\varepsilon$-greedy policy로 action을 정해 실제로 하고, reward와 다음 state를 얻는다.</li>
+<li>이 한 걸음으로 <a href="1025-q-learning.html#def-q-learning">Q-learning의 식</a>에 따라 추정값을 고친다.</li>
+<li>Model에서 이 쌍의 줄에 reward와 다음 state를 적는다. 이미 적혀 있으면 새로 겪은 것으로 바꾼다.</li>
+<li>다음 일을 정해 둔 횟수만큼 되풀이한다. 지금까지 겪은 쌍 가운데 하나를 같은 확률로 뽑는다. Model에서 reward와 다음 state를 얻어, 2단계와 같은 식으로 그 쌍의 추정값을 고친다.</li>
+</ol>
+<p>2단계에서도 4단계에서도 다음 state가 종료이면 target은 reward뿐이다. 도착한 걸음에서도 4단계까지 하고 나서 새 episode를 시작한다.</p>
+</div>
+
+<p>이 정의는 미로처럼 쌍마다 reward와 다음 state가 하나로 정해져 있을 때 쓴다. 우연에 따라 달라지면 3단계와 4단계를 <a href="#chance">뒤에서처럼</a> 바꾼다.</p>
+
+<figure id="fig-loop">
+<svg class="plot" viewBox="0 0 340 234" width="422" height="290" role="img" aria-labelledby="fig-loop-title">
+<title id="fig-loop-title">상자 셋. 추정값에서 실제 미로로 1 한 걸음, 실제 미로에서 추정값으로 2 한 번 고친다, 실제 미로에서 model로 3 적는다, model에서 추정값으로 4 여러 번 고친다.</title>
+<rect x="112" y="8" width="116" height="44" rx="8" style="fill:var(--accent-soft);fill-opacity:1;stroke:var(--accent);stroke-width:1.6"/><text x="170" y="35" class="label " text-anchor="middle" style="font-size:15px;font-weight:700">추정값</text><rect x="8" y="176" width="116" height="44" rx="8" style="fill:var(--paper);fill-opacity:1;stroke:var(--ink);stroke-width:1.6"/><text x="66" y="203" class="label " text-anchor="middle" style="font-size:15px;font-weight:700">실제 미로</text><rect x="216" y="176" width="116" height="44" rx="8" style="fill:var(--accent-soft);fill-opacity:1;stroke:var(--accent);stroke-width:1.6"/><text x="274" y="203" class="label " text-anchor="middle" style="font-size:15px;font-weight:700">Model</text><line x1="118" y1="56" x2="48.3" y2="165.3" class="line curve" style="stroke-width:2"/><polygon points="44.0,172.0 45.3,163.3 51.3,167.2" style="fill:var(--ink)"/><line x1="82" y1="172" x2="146" y2="62.9" class="line curve" style="stroke-width:2"/><polygon points="150.0,56.0 149.1,64.7 142.8,61.1" style="fill:var(--ink)"/><line x1="128" y1="198" x2="204" y2="198" class="line curve" style="stroke-width:2"/><polygon points="212.0,198.0 204.0,201.6 204.0,194.4" style="fill:var(--ink)"/><line x1="290" y1="172" x2="218.7" y2="66" class="line accent" style="stroke-width:4"/><polygon points="212.0,56.0 223.2,62.9 214.2,69.0" style="fill:var(--accent)"/><circle cx="16" cy="92" r="10" style="fill:var(--ink)"/><text x="16" y="96.5" class="label" text-anchor="middle" style="font-size:13px;fill:var(--paper);font-weight:700">1</text><text x="30" y="97" class="label " text-anchor="start" style="font-size:13px">한 걸음</text><circle cx="128" cy="122" r="10" style="fill:var(--ink)"/><text x="128" y="126.5" class="label" text-anchor="middle" style="font-size:13px;fill:var(--paper);font-weight:700">2</text><text x="142" y="127" class="label " text-anchor="start" style="font-size:13px">한 번 고친다</text><circle cx="148" cy="218" r="10" style="fill:var(--ink)"/><text x="148" y="222.5" class="label" text-anchor="middle" style="font-size:13px;fill:var(--paper);font-weight:700">3</text><text x="162" y="223" class="label " text-anchor="start" style="font-size:13px">적는다</text><circle cx="268" cy="84" r="10" style="fill:var(--accent)"/><text x="268" y="88.5" class="label" text-anchor="middle" style="font-size:13px;fill:var(--paper);font-weight:700">4</text><text x="282" y="81" class="label accent" text-anchor="start" style="font-size:13px">여러 번</text><text x="282" y="97" class="label accent" text-anchor="start" style="font-size:13px">고친다</text>
+</svg>
+<figcaption><b>실제로 한 걸음 걸을 때마다 model로 여러 번 더 고친다.</b> 번호는 Dyna-Q의 단계다. 굵은 화살표에서는 로봇이 움직이지 않는다.</figcaption>
+</figure>
+
+<p>2단계와 4단계의 식은 같고, reward와 다음 state를 얻는 곳만 다르다. 이 미로에서는 쌍마다 결과가 하나로 정해져 있고 바뀌지도 않으므로, 겪은 쌍을 물으면 model의 답이 실제 결과와 같다. 그래서 model로 어떤 쌍의 추정값을 고친 결과는, 실제로 그 칸에서 같은 방향으로 한 걸음 걸어 보고 고친 결과와 같다. 4단계에서 되풀이하는 횟수를 0으로 두면 Q-learning이 된다.</p>
+
+<p>Dyna-Q처럼 model을 써서 value나 policy를 구하는 강화학습 방법을 <b>model-based reinforcement learning</b>이라고 한다. Q-learning은 model을 쓰지 않는다.</p>
+
+<p><a href="#fig-opening">앞의 873걸음</a>에 이어서 더 걸으며, Q-learning과 한 걸음마다 model로 50번씩 더 고치는 Dyna-Q를 비교하자. Dyna-Q에서도 처음 도착하기 전에는 걸음마다 50번씩 모두 0을 0으로 고친다. 그래서 두 방법의 첫 episode는 똑같은 873걸음이다. 그 뒤 30걸음을 더 걷는 동안에는 어느 쪽도 다시 도착하지 못했다. <b>그래도 0보다 큰 추정값이 있는 칸이 늘어날까?</b> 짐작한 뒤 걸음을 늘려 보자.</p>
+
+<figure class="interactive" id="fig-spread">
+<div class="controls" style="margin-top:0">
+<div class="control"><label for="spread-at">처음 도착한 뒤<br>더 걸은 걸음 <b id="spread-count">0</b></label><input type="range" id="spread-at" min="0" max="7" step="1" value="0"></div>
+</div>
+<div class="small-multiples two" id="spread-mazes" aria-live="polite">
+<div><p class="cell-title">Q-learning</p><div id="spread-q"></div><div class="numbers"><div>수가 있는 칸<br><b id="q-cells"></b></div><div>도착한 횟수<br><b id="q-arrive"></b></div><div>고친 횟수<br><b id="q-update"></b></div></div></div>
+<div><p class="cell-title">Dyna-Q, 50번씩 더</p><div id="spread-d"></div><div class="numbers"><div>수가 있는 칸<br><b id="d-cells"></b></div><div>도착한 횟수<br><b id="d-arrive"></b></div><div>고친 횟수<br><b id="d-update"></b></div></div></div>
+</div>
+<figcaption><b>색칠한 칸은 0보다 큰 추정값이 있는 칸이다.</b> 그 개수가 ‘수가 있는 칸’이고, 가장 큰 추정값이 클수록 색이 뚜렷하다(로그 눈금). 화살표는 추정값이 가장 큰 방향이다. 출발점에서 화살표만 따라가 도착하면 그 길을 굵은 띠로 그렸다. 두 횟수는 첫 episode부터 세었고, 고친 횟수에는 실제 걸음으로 고친 것도 넣었다. 처음 도착한 뒤의 걸음은 두 방법이 서로 다르다.</figcaption>
+</figure>
+
+<p>Q-learning에서는 200걸음을 더 걸어도 한 칸 그대로다. 도착 아래 둘째 칸의 추정값이 0보다 커지려면, 그 칸에서 위로 가는 걸음을 실제로 다시 걸어야 한다. Dyna-Q에서는 그 걸음이 이미 model에 있다. 그래서 첫째 칸의 수가 둘째 칸으로, 이어서 셋째 칸으로 전해진다. 다시 도착하기 전인 30걸음 뒤에 벌써 41칸이다. 40걸음 뒤에는 도착을 뺀 46칸 모두에 0보다 큰 추정값이 있고, 화살표만 따라가면 14걸음 만에 도착한다.</p>
+
+<p>방법마다 20,000차례 따로 실행하면, 처음 도착한 뒤 40걸음을 더 걸었을 때 0보다 큰 추정값이 있는 칸은 평균하여 Q-learning이 약 1칸, Dyna-Q가 약 42칸이다.</p>
+
+<p>좋은 길을 찾은 것과 value를 정확히 추정한 것은 다르다. 위 그림의 Dyna-Q에서 처음 도착한 뒤 400걸음을 더 걸어도, 출발점의 가장 큰 추정값은 약 0.278이다. 14걸음 길의 return인 ${0.95^{13}\approx0.513}$보다 훨씬 작다.</p>
+
+<h2 id="cost">덜 걷는 대신 더 계산한다</h2>
+
+<p>한 걸음마다 model로 0번, 5번, 50번씩 더 고치는 세 방법을 여러 번 실행한 평균을 보자. 첫 episode에서는 도착하기 전까지 모든 추정값이 0이라 세 방법이 똑같이 무작위로 걷는다. 그래서 둘째 episode부터 그렸다.</p>
+
+<figure id="fig-steps">
+<div class="plot-host" id="steps-plot"></div>
+<figcaption><b>이 미로에서는 model로 더 고치면, 둘째 episode부터 한동안 훨씬 덜 걷는다.</b> 세 방법에서 episode마다 실제로 걸은 걸음의 평균이다. 0번과 5번은 40,000차례, 50번은 20,000차례 따로 실행했다. 세로축은 눈금 한 칸마다 10배인 로그 눈금이다. 점선은 가장 짧은 길이다.</figcaption>
+</figure>
+
+<p>둘째 episode의 평균은 차례로 약 685걸음, 155걸음, 40걸음이다. Model로 5번이나 50번 더 고치면 열째 episode부터 약 17걸음이다. Q-learning도 서른째에는 약 19걸음이지만, 그때까지 훨씬 많이 걸었다.</p>
+
+<p>평균이 14걸음까지 줄지 않는 까닭은 둘이다. 첫째, 확률 0.1로 시험하면 가장 잘 움직여도 평균이 약 15.8걸음이다. 둘째, 14걸음보다 긴 길을 계속 따라가는 실행이 있다. 50번씩 더 고친 방법에서 서른 번 도착한 뒤 추정값이 가장 큰 action만 따라가 보면, 약 65%는 14걸음 길이고 약 32%는 16걸음 길이다.</p>
+
+<p>다음 표는 첫 episode부터 서른 번 도착할 때까지 센 횟수의 평균이다.</p>
+
+<div class="table-wrap" id="table-cost">
+<table>
+<thead><tr><th scope="col">한 걸음마다<br>더 고친 횟수</th><th scope="col">실제로<br>걸은 걸음</th><th scope="col">추정값을<br>고친 횟수</th></tr></thead>
+<tbody>
+<tr><th scope="row">0번 (Q-learning)</th><td>약 4,600</td><td>약 4,600</td></tr>
+<tr><th scope="row">5번</th><td>약 1,570</td><td>약 9,400</td></tr>
+<tr><th scope="row">50번</th><td>약 1,380</td><td>약 70,000</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>한 걸음마다 실제 걸음으로 한 번, model로 정해 둔 횟수만큼 고친다. 그래서 고친 횟수는 차례로 걸음 수의 1배, 6배, 51배다. 한 걸음마다 5번 대신 50번씩 더 고치면 걸음은 200걸음 가까이 줄지만, 전체 고친 횟수는 7배가 넘는다. Model로 몇 번 더 고칠지는 두 비용을 비교해 정한다. 한 걸음 걷는 비용이 한 번 고치는 비용보다 훨씬 크면 50번이 낫고, 그렇지 않으면 5번이 나을 수도 있다.</p>
+
+<h2 id="chance">다음 state가 우연에 따라 달라지면</h2>
+
+<p>미로에서는 쌍마다 결과가 하나였다. <a href="1024-sarsa.html#problem">정비사를 부르는 기계</a>에서는 그렇지 않다. 이 기계는 아침마다 정상이거나 고장이다. 기계를 쓰는 사람은 아침마다 정비사를 부르지 않거나, 한 명 또는 두 명을 부른다. 고장 난 날 두 명을 부르면 오늘의 이익은 −9이고, 이튿날은 확률 0.9로 정상, 0.1로 고장이다. 그 사람은 이 확률을 모른다. 비교하려고 우리만 잠깐 보기로 하자. ${\gamma=0.8}$이다.</p>
+
+<p>마지막에 겪은 것 하나만 적으면 model은 확률 0.9와 0.1을 나타낼 수 없다. 그래서 <b>Dyna-Q의 3단계에서는 쌍마다 겪은 reward와 다음 state를 모두 적어 두고, 4단계에서는 그 쌍의 추정값을 고칠 때마다 그 가운데 하나를 같은 확률로 뽑는다.</b></p>
+
+<p>고장 난 날 두 명을 부른 날이 10일 있었고, 이튿날은 정상이 8번, 고장이 2번이었다고 하자. 하나를 뽑으면 정상이 확률 0.8로, 고장이 확률 0.2로 나온다. 이 비율이 model의 확률이다.</p>
+
+<p>지금 적힌 추정값 가운데 가장 큰 것은 정상에서 20, 고장에서 5라고 하자. Target은 이튿날이 정상이면 ${-9+0.8\cdot20=7}$이고, 고장이면 ${-9+0.8\cdot5=-5}$다. 두 target의 기댓값을 model의 확률과 실제 확률로 각각 구하면 다음과 같다.</p>
+
+$$\begin{aligned}0.8\cdot7+0.2\cdot(-5)&amp;=4.6\\0.9\cdot7+0.1\cdot(-5)&amp;=5.8\end{aligned}$$
+
+<figure id="fig-chance">
+<svg class="plot" viewBox="0 0 340 228" width="422" height="283" role="img" aria-labelledby="fig-chance-title">
+<title id="fig-chance-title">10일 가운데 이튿날 정상이 8번, 고장이 2번이다. 정상이면 target이 7, 고장이면 −5다. 기댓값은 model의 비율 0.8과 0.2로 구하면 4.6이고, 실제 확률 0.9와 0.1로 구하면 5.8이다.</title>
+<text x="8" y="16" class="label " text-anchor="start" style="font-size:13.5px;font-weight:700">고장 난 날 두 명을 부른 10일의 기록</text><circle cx="24" cy="40" r="9" style="fill:var(--accent)"/><circle cx="56" cy="40" r="9" style="fill:var(--accent)"/><circle cx="88" cy="40" r="9" style="fill:var(--accent)"/><circle cx="120" cy="40" r="9" style="fill:var(--accent)"/><circle cx="152" cy="40" r="9" style="fill:var(--accent)"/><circle cx="184" cy="40" r="9" style="fill:var(--accent)"/><circle cx="216" cy="40" r="9" style="fill:var(--accent)"/><circle cx="248" cy="40" r="9" style="fill:var(--accent)"/><circle cx="290" cy="40" r="9" style="fill:var(--warm)"/><circle cx="322" cy="40" r="9" style="fill:var(--warm)"/><text x="136" y="68" class="label accent" text-anchor="middle" style="font-size:13px">이튿날 정상 8번</text><text x="306" y="68" class="label warm" text-anchor="middle" style="font-size:13px">고장 2번</text><text x="136" y="88" class="label accent" text-anchor="middle" style="font-size:13.5px;font-weight:700">target 7</text><text x="306" y="88" class="label warm" text-anchor="middle" style="font-size:13.5px;font-weight:700">target −5</text><text x="8" y="120" class="label " text-anchor="start" style="font-size:13px">Model이 답하는 비율</text><rect x="8" y="128" width="188.8" height="28" rx="0" style="fill:var(--accent);fill-opacity:0.28;stroke:var(--rule);stroke-width:1"/><rect x="196.8" y="128" width="47.2" height="28" rx="0" style="fill:var(--warm);fill-opacity:0.32;stroke:var(--rule);stroke-width:1"/><text x="102.4" y="147" class="label " text-anchor="middle" style="font-size:13px">정상 0.8</text><text x="220.4" y="147" class="label " text-anchor="middle" style="font-size:12px">0.2</text><text x="292" y="124" class="label muted" text-anchor="middle" style="font-size:12px">기댓값</text><text x="292" y="148" class="label accent" text-anchor="middle" style="font-size:18px;font-weight:700">4.6</text><text x="8" y="182" class="label " text-anchor="start" style="font-size:13px">기계의 실제 확률</text><rect x="8" y="190" width="212.4" height="28" rx="0" style="fill:var(--accent);fill-opacity:0.28;stroke:var(--rule);stroke-width:1"/><rect x="220.4" y="190" width="23.6" height="28" rx="0" style="fill:var(--warm);fill-opacity:0.32;stroke:var(--rule);stroke-width:1"/><text x="114.2" y="209" class="label " text-anchor="middle" style="font-size:13px">정상 0.9</text><text x="232.2" y="209" class="label " text-anchor="middle" style="font-size:12px">0.1</text><text x="292" y="186" class="label muted" text-anchor="middle" style="font-size:12px">기댓값</text><text x="292" y="210" class="label " text-anchor="middle" style="font-size:18px;font-weight:700">5.8</text>
+</svg>
+<figcaption><b>빌리는 추정값을 그대로 두면, model로 고칠 때 target의 기댓값은 기록의 비율로 정해진다.</b> 점 하나가 하루의 기록이다.</figcaption>
+</figure>
+
+<p>빌리는 추정값 20과 5를 그대로 두고 이 10개의 기록에서 하나씩 서로 독립으로 되풀이해 뽑으면, 횟수를 늘릴 때 뽑은 target의 표본평균은 5.8이 아니라 4.6에 확률 1로 수렴한다. 많이 계산해도 기록은 여전히 10일치이기 때문이다. <a href="1021-temporal-difference-learning.html#same-record">Temporal-difference learning</a> 장에서 경기의 기록 열 판만 되풀이해 쓸 때도, 추정값은 기록의 비율로 세운 식의 답에 수렴했다.</p>
+
+<p>반대로 고장 난 날 두 명을 실제로 더 불러 기록을 한없이 늘리면, 정상의 비율이 0.9에서 0.05 넘게 벗어날 확률은 <a href="282-law-of-large-numbers.html#thm-weak-law">0에 수렴한다</a>.</p>
+
+<h2 id="wrong">Model이 틀리면</h2>
+
+<p>기록이 많아도 environment가 바뀌면 model이 틀릴 수 있다. 미로로 돌아가자. 미로에서는 다음 칸이 정해져 있으므로 쌍마다 한 줄만 두고, 다시 겪을 때 새 결과로 바꾼다. 그 전에는 옛 줄이 남는다. 한 걸음마다 model로 50번씩 더 고치며 3,000걸음 동안 배운 뒤에 미로를 바꾸어 보자.</p>
+
+<figure id="fig-wrong">
+<svg class="plot" viewBox="0 0 340 228" width="422" height="283" role="img" aria-labelledby="fig-wrong-title">
+<title id="fig-wrong-title">미로 둘. 왼쪽에서는 출발점 아래로 돌아 오른쪽으로 가는 줄의 두 칸이 막혀, 가장 짧은 길이 14걸음에서 위로 돌아가는 16걸음이 된다. Model의 옛 줄은 지나간다고 답하지만 실제로는 제자리다. 오른쪽에서는 도착 바로 왼쪽 칸이 열려, 가장 짧은 길이 14걸음에서 10걸음이 된다. 옛 줄은 제자리라고 답하지만 실제로는 지나간다.</title>
+<text x="85.2" y="15" class="label " text-anchor="middle" style="font-size:13.5px;font-weight:700">길이 막혔다</text><text x="254.7" y="15" class="label " text-anchor="middle" style="font-size:13.5px;font-weight:700">지름길이 열렸다</text><rect x="6" y="24" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="23.6" y="24" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="41.2" y="24" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="58.8" y="24" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="76.4" y="24" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="94" y="24" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="111.6" y="24" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="129.2" y="24" width="17.6" height="19" rx="0" style="fill:var(--ink-soft);fill-opacity:0.85;stroke:var(--rule);stroke-width:1"/><rect x="146.8" y="24" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="6" y="43" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="23.6" y="43" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="41.2" y="43" width="17.6" height="19" rx="0" style="fill:var(--ink-soft);fill-opacity:0.85;stroke:var(--rule);stroke-width:1"/><rect x="58.8" y="43" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="76.4" y="43" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="94" y="43" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="111.6" y="43" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="129.2" y="43" width="17.6" height="19" rx="0" style="fill:var(--ink-soft);fill-opacity:0.85;stroke:var(--rule);stroke-width:1"/><rect x="146.8" y="43" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="6" y="62" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="23.6" y="62" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="41.2" y="62" width="17.6" height="19" rx="0" style="fill:var(--ink-soft);fill-opacity:0.85;stroke:var(--rule);stroke-width:1"/><rect x="58.8" y="62" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="76.4" y="62" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="94" y="62" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="111.6" y="62" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="129.2" y="62" width="17.6" height="19" rx="0" style="fill:var(--ink-soft);fill-opacity:0.85;stroke:var(--rule);stroke-width:1"/><rect x="146.8" y="62" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="6" y="81" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="23.6" y="81" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="41.2" y="81" width="17.6" height="19" rx="0" style="fill:var(--ink-soft);fill-opacity:0.85;stroke:var(--rule);stroke-width:1"/><rect x="58.8" y="81" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="76.4" y="81" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="94" y="81" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="111.6" y="81" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="129.2" y="81" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="146.8" y="81" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="6" y="100" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="23.6" y="100" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="41.2" y="100" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="58.8" y="100" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="76.4" y="100" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="94" y="100" width="17.6" height="19" rx="0" style="fill:var(--ink-soft);fill-opacity:0.85;stroke:var(--rule);stroke-width:1"/><rect x="111.6" y="100" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="129.2" y="100" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="146.8" y="100" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="6" y="119" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="23.6" y="119" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="41.2" y="119" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="58.8" y="119" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="76.4" y="119" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="94" y="119" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="111.6" y="119" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="129.2" y="119" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="146.8" y="119" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="41.2" y="100" width="17.6" height="19" rx="0" style="fill:var(--warm);fill-opacity:0.75;stroke:var(--warm);stroke-width:2"/><rect x="41.2" y="119" width="17.6" height="19" rx="0" style="fill:var(--warm);fill-opacity:0.75;stroke:var(--warm);stroke-width:2"/><polyline points="14.8,71.5 14.8,90.5 14.8,109.5 32.4,109.5" style="fill:none;stroke:var(--muted);stroke-width:4.5;stroke-linejoin:round;stroke-opacity:.6"/><polyline points="14.8,71.5 14.8,52.5 14.8,33.5 32.4,33.5 50.0,33.5 67.6,33.5 67.6,52.5 67.6,71.5 67.6,90.5 85.2,90.5 102.8,90.5 120.4,90.5 138.0,90.5 155.6,90.5 155.6,71.5 155.6,52.5 155.6,33.5" style="fill:none;stroke:var(--accent);stroke-width:2.4;stroke-linejoin:round;stroke-dasharray:4 3"/><circle cx="14.8" cy="71.5" r="4.5" style="fill:var(--ink)"/><circle cx="155.6" cy="33.5" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/><rect x="175.5" y="24" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="193.1" y="24" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="210.7" y="24" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="228.3" y="24" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="245.9" y="24" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="263.5" y="24" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="281.1" y="24" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="298.7" y="24" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="316.3" y="24" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="175.5" y="43" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="193.1" y="43" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="210.7" y="43" width="17.6" height="19" rx="0" style="fill:var(--ink-soft);fill-opacity:0.85;stroke:var(--rule);stroke-width:1"/><rect x="228.3" y="43" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="245.9" y="43" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="263.5" y="43" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="281.1" y="43" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="298.7" y="43" width="17.6" height="19" rx="0" style="fill:var(--ink-soft);fill-opacity:0.85;stroke:var(--rule);stroke-width:1"/><rect x="316.3" y="43" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="175.5" y="62" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="193.1" y="62" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="210.7" y="62" width="17.6" height="19" rx="0" style="fill:var(--ink-soft);fill-opacity:0.85;stroke:var(--rule);stroke-width:1"/><rect x="228.3" y="62" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="245.9" y="62" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="263.5" y="62" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="281.1" y="62" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="298.7" y="62" width="17.6" height="19" rx="0" style="fill:var(--ink-soft);fill-opacity:0.85;stroke:var(--rule);stroke-width:1"/><rect x="316.3" y="62" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="175.5" y="81" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="193.1" y="81" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="210.7" y="81" width="17.6" height="19" rx="0" style="fill:var(--ink-soft);fill-opacity:0.85;stroke:var(--rule);stroke-width:1"/><rect x="228.3" y="81" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="245.9" y="81" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="263.5" y="81" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="281.1" y="81" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="298.7" y="81" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="316.3" y="81" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="175.5" y="100" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="193.1" y="100" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="210.7" y="100" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="228.3" y="100" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="245.9" y="100" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="263.5" y="100" width="17.6" height="19" rx="0" style="fill:var(--ink-soft);fill-opacity:0.85;stroke:var(--rule);stroke-width:1"/><rect x="281.1" y="100" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="298.7" y="100" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="316.3" y="100" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="175.5" y="119" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="193.1" y="119" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="210.7" y="119" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="228.3" y="119" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="245.9" y="119" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="263.5" y="119" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="281.1" y="119" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="298.7" y="119" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="316.3" y="119" width="17.6" height="19" rx="0" style="fill:var(--paper);fill-opacity:1;stroke:var(--rule);stroke-width:1"/><rect x="298.7" y="24" width="17.6" height="19" rx="0" style="fill:var(--warm);fill-opacity:0.22;stroke:var(--warm);stroke-width:2"/><polyline points="184.3,71.5 184.3,90.5 184.3,109.5 201.9,109.5 219.5,109.5 237.1,109.5 237.1,90.5 254.7,90.5 272.3,90.5 289.9,90.5 307.5,90.5 325.1,90.5 325.1,71.5 325.1,52.5 325.1,33.5" style="fill:none;stroke:var(--muted);stroke-width:4.5;stroke-linejoin:round;stroke-opacity:.6"/><polyline points="184.3,71.5 184.3,52.5 184.3,33.5 201.9,33.5 219.5,33.5 237.1,33.5 254.7,33.5 272.3,33.5 289.9,33.5 307.5,33.5 325.1,33.5" style="fill:none;stroke:var(--accent);stroke-width:2.4;stroke-linejoin:round;stroke-dasharray:4 3"/><circle cx="184.3" cy="71.5" r="4.5" style="fill:var(--ink)"/><circle cx="325.1" cy="33.5" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/><line x1="29.4" y1="109.5" x2="35.2" y2="109.5" class="line curve" style="stroke-width:2.4"/><polygon points="41.2,109.5 35.2,112.2 35.2,106.8" style="fill:var(--ink)"/><text x="85.2" y="158" class="label muted" text-anchor="middle" style="font-size:12px">가장 짧은 길</text><text x="85.2" y="176" class="label " text-anchor="middle" style="font-size:13px">14걸음 → 16걸음</text><text x="85.2" y="200" class="label warm" text-anchor="middle" style="font-size:13px">옛 줄: 지나간다</text><text x="85.2" y="218" class="label " text-anchor="middle" style="font-size:13px">실제: 제자리</text><text x="254.7" y="158" class="label muted" text-anchor="middle" style="font-size:12px">가장 짧은 길</text><text x="254.7" y="176" class="label " text-anchor="middle" style="font-size:13px">14걸음 → 10걸음</text><text x="254.7" y="200" class="label warm" text-anchor="middle" style="font-size:13px">옛 줄: 제자리</text><text x="254.7" y="218" class="label " text-anchor="middle" style="font-size:13px">실제: 지나간다</text>
+</svg>
+<figcaption><b>미로가 바뀌면, 바뀐 칸으로 가는 쌍의 옛 줄은 틀린 답을 한다.</b> 테두리 친 칸이 바뀐 곳이다. 속을 채운 점은 출발점, 속이 빈 점은 도착이다. 회색 선은 바뀌기 전(왼쪽은 막힌 곳까지만), 점선은 바뀐 뒤의 가장 짧은 길 하나다.</figcaption>
+</figure>
+
+<p><b>길이 막혔을 때.</b> 막힌 칸을 지나는 길을 배운 로봇은 아직 그쪽의 추정값이 크므로 가서 부딪치기 쉽다. 벽에 부딪친 뒤 그 쌍의 줄은 바로 바뀐다. 하지만 추정값은 한 번에 조금씩만 바뀌므로, 돌아가는 길의 추정값이 더 커질 때까지는 여러 번 더 고쳐야 할 수 있다. 모의실험에서 이런 로봇이 출발점에 돌아왔을 때 길을 막자, 첫 episode의 걸음 수는 중앙값이 약 145걸음이었다. 막히기 바로 전 episode의 중앙값은 16걸음이다. Model을 쓰지 않는 Q-learning에서도 막힌 뒤 한동안은 옛 추정값을 따라가다 부딪치기 쉽다.</p>
+
+<p><b>지름길이 열렸을 때.</b> 새로 열린 칸으로 가려면 그 왼쪽 칸에서 오른쪽으로 가야 한다. 전에 해 본 쌍이면 model은 여전히 제자리라고 답하고, 해 보지 않은 쌍이면 아무 답도 하지 못한다. 어느 쪽이든 이 model로는 아무리 많이 고쳐도 지름길이 열린 것을 알 수 없다. 로봇이 다니는 길에서 멀어 실제로 가 보는 일도 드물다. 지름길을 연 뒤 2,000걸음을 더 걷는 모의실험에서 평균 약 122번 도착했지만, 약 94%의 실행에서는 새로 열린 칸을 한 번도 지나지 않았다.</p>
+
+<p>바뀐 곳은 가 보아야 알 수 있으므로, model이 있어도 가끔 시험하는 것이 도움이 된다. State가 많아 표로 적을 수 없을 때의 model은 <a href="1302-deep-model-based-reinforcement-learning.html">‘model uncertainty와 model-based reinforcement learning’</a> 장과 <a href="1303-model-based-policy-optimization.html">‘model-based policy optimization’</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="answer">답</h2>
+
+<div class="box key" id="key-answer">
+<p class="box-label">질문의 답</p>
+<p><b>그럴 수 있다. 겪은 걸음을 state와 action의 쌍마다 정리해 model로 삼고, 실제로 한 걸음 걸을 때마다 model의 답으로 추정값을 여러 번 더 고친다.</b> Q-learning의 식으로 고치면 Dyna-Q다. 이 장의 미로에서 서른 번 도착할 때까지 실제로 걸은 걸음은 평균하여 Q-learning이 약 4,600걸음, 한 걸음마다 50번씩 더 고친 Dyna-Q가 약 1,380걸음이다. 대신 추정값을 고친 횟수는 Q-learning이 약 4,600번, Dyna-Q가 약 70,000번이다.</p>
+<p>기록이 적거나 environment가 바뀌면 model이 틀릴 수 있고, 그러면 잘못된 추정값이나 policy를 배울 수 있다. 이 장의 model은 겪은 것만 적은 표라서, 틀린 곳을 바로잡으려면 틀린 쌍을 실제로 더 겪어야 한다.</p>
+</div>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="uses-box">
+<p class="box-label">실제로 해 보는 비용이 클 때</p>
+<ul>
+<li><b>로봇.</b> 로봇이 물건을 집는 법을 배우려면 팔을 많이 움직여야 한다. 시간이 많이 들고 기계도 닳는다. Model로 planning을 하면 실제로 움직이는 횟수를 줄일 수 있다.</li>
+</ul>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>첫 절의 873걸음을 걷고, 마지막 걸음에서 Dyna-Q의 3단계까지 마치면 0이 아닌 추정값은 도착 바로 아래 첫째 칸에 하나뿐이다. 이때 model로 고쳐서 추정값이 바뀌는 쌍은 172개 가운데 ‘첫째 칸, 위’와 그 아래 ‘둘째 칸, 위’뿐이다. 나머지 170개를 뽑으면 0을 0으로 고친다. <b>고칠 쌍의 순서를 잘 정하면 계산을 얼마나 줄일 수 있을까?</b> <a href="1029-asynchronous-dynamic-programming.html">Asynchronous dynamic programming</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+<p class="box-label">이 장에서 기억할 것</p>
+<ul>
+<li>겪은 걸음의 state, action, reward, 다음 state를 적어 두면, <a href="#again">더 걷지 않고도 Q-learning의 식에 다시 넣을 수 있다</a>. 빌리는 추정값이 그사이 바뀌었으면 고친 결과도 달라질 수 있다.</li>
+<li><a href="#def-model">Model</a>은 state와 action을 넣으면 다음 state와 reward, 또는 그 확률을 답하는 것이다. Model을 써서 policy를 구하거나 개선하는 계산이 planning이다.</li>
+<li><a href="#def-dyna-q">Dyna-Q</a>에서는 실제로 한 걸음 걸을 때마다 추정값과 model을 한 번 고치고, model로 추정값을 정해 둔 횟수만큼 더 고친다.</li>
+<li>이 장의 미로에서 서른 번 도착할 때까지를 평균하면, 한 걸음마다 50번씩 더 고친 Dyna-Q는 Q-learning보다 <a href="#table-cost">실제로 걸은 걸음이 적고 추정값을 고친 횟수는 많다</a>.</li>
+<li>다음 state가 우연에 따라 달라지면 쌍마다 겪은 reward와 다음 state를 모두 적어 두고, 고칠 때마다 그 가운데 하나를 같은 확률로 뽑는다. <a href="#chance">기록의 비율</a>은 실제 확률과 다를 수 있고, 같은 기록으로 더 계산해도 비율은 그대로다.</li>
+<li>Environment가 바뀌면 model의 <a href="#wrong">옛 줄</a>은 그 쌍을 실제로 다시 겪을 때까지 틀린 채로 남을 수 있다.</li>
+</ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-replay">
+<p class="box-label">질문 1</p>
+<p>이 장의 미로와 설정이다. 첫째 칸은 도착 바로 아래, 둘째 칸은 그 아래 칸이다. 처음 도착한 걸음에서 Dyna-Q의 3단계까지 마쳐서, 첫째 칸에서 위로 가는 추정값은 0.1이고 나머지는 모두 0이다. 이어서 model로 세 번 고친다. 뽑힌 쌍은 차례로 ‘둘째 칸, 위’, ‘첫째 칸, 위’, ‘둘째 칸, 위’다. 다 고친 뒤 ‘둘째 칸, 위’의 추정값은 얼마인가? 그동안 실제로 더 걸은 걸음은 몇 걸음인가?</p>
+<details><summary>답 보기</summary>
+$$\begin{aligned}&amp;0+0.1\,(0.95\cdot0.1-0)=0.0095\\&amp;0.1+0.1\,(1-0.1)=0.19\\&amp;0.0095\\&amp;\quad+0.1\,(0.95\cdot0.19-0.0095)\\&amp;=0.0266\end{aligned}$$
+<p>‘둘째 칸, 위’의 추정값은 0.0266이다. 세 번째에는 처음의 0.1이 아니라 방금 바뀐 0.19를 빌린다. 실제로 더 걸은 걸음은 없다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-chance">
+<p class="box-label">질문 2</p>
+<p>기계가 고장 났을 때 정비사 한 명을 부른 날이 4일 있었고, 이튿날은 정상이 1번, 고장이 3번이었다. 이때의 이익은 −6이다. 지금 가장 큰 추정값은 정상에서 20, 고장에서 5이고 ${\gamma=0.8}$이다. 이 네 기록 가운데 하나를 같은 확률로 뽑을 때 target의 기댓값은 얼마인가? 이 네 기록으로 추정값을 천 번 더 고치면, 네 기록에서 정상의 비율은 실제 확률에 더 가까워지는가?</p>
+<details><summary>답 보기</summary>
+<p>Target은 이튿날이 정상이면 ${-6+0.8\cdot20=10}$이고, 고장이면 ${-6+0.8\cdot5=-2}$다. 기댓값은 다음과 같다.</p>
+$$\frac14\cdot10+\frac34\cdot(-2)=1$$
+<p>더 가까워지지 않는다. 비율은 천 번 고친 뒤에도 $\frac14$ 그대로다. 고장 난 날 정비사 한 명을 실제로 더 불러 보아야 비율이 바뀔 수 있다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-claim">
+<p class="box-label">질문 3 · 틀린 문장 고치기</p>
+<p>이 장의 미로에 관한 다음 세 문장은 모두 틀렸다. 고쳐라.</p>
+<ol>
+<li>서른 번 도착할 때까지, 한 걸음마다 50번씩 더 고친 Dyna-Q가 Q-learning보다 추정값을 적게 고쳤다.</li>
+<li>한 걸음마다 model로 고치는 횟수를 충분히 늘리면, 가 보지 않아도 새로 열린 지름길을 알 수 있다.</li>
+<li>Model에서 쌍을 뽑으면 한 번도 해 보지 않은 쌍의 추정값도 고칠 수 있다.</li>
+</ol>
+<details><summary>답 보기</summary>
+<ol>
+<li>Dyna-Q가 더 적은 것은 실제로 걸은 걸음이다. 평균하면 Q-learning이 약 4,600걸음, Dyna-Q가 약 1,380걸음이다. 추정값을 고친 횟수는 Q-learning이 약 4,600번, Dyna-Q가 약 70,000번이다.</li>
+<li>새로 열린 칸으로 가는 쌍은 model에 옛 줄이 남아 있거나 아직 줄이 없다. 그 걸음을 실제로 걸어야 model이 바뀐다.</li>
+<li>Dyna-Q의 4단계에서는 겪은 쌍만 뽑는다. 해 보지 않은 쌍은 이 model에 줄이 없어서 reward와 다음 state를 얻을 수 없다.</li>
+</ol>
+</details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var byId = function (id) { return document.getElementById(id); };
+  var comma = function (n) { return String(n).replace(/\B(?=(\d{3})+$)/g, ','); };
+
+  /* 한 기록. u는 고친 횟수, a는 도착한 횟수, c는 [줄, 칸, 방향(0 위, 1 아래, 2 왼쪽, 3 오른쪽), 가장 큰 추정값], p는 화살표만 따라간 길 */
+  var AT = [0,10,20,30,40,100,200,400], RUN = { q: [{"u":873,"a":1,"c":[[2,9,0,0.1]],"p":[]},{"u":883,"a":1,"c":[[2,9,0,0.1]],"p":[]},{"u":893,"a":1,"c":[[2,9,0,0.1]],"p":[]},{"u":903,"a":1,"c":[[2,9,0,0.1]],"p":[]},{"u":913,"a":1,"c":[[2,9,0,0.1]],"p":[]},{"u":973,"a":1,"c":[[2,9,0,0.1]],"p":[]},{"u":1073,"a":1,"c":[[2,9,0,0.1]],"p":[]},{"u":1273,"a":3,"c":[[2,9,0,0.271],[3,9,0,0.0266],[4,9,0,0.000903]],"p":[]}], d: [{"u":44523,"a":1,"c":[[2,9,0,0.19]],"p":[]},{"u":45033,"a":1,"c":[[2,9,0,0.651],[3,9,0,0.11],[4,9,0,0.00465],[5,8,3,7.97e-05],[5,9,0,0.000839],[6,9,0,7.97e-05]],"p":[]},{"u":45543,"a":1,"c":[[2,5,1,1.11e-10],[2,6,2,2.01e-11],[2,9,0,0.718],[3,4,3,1.11e-10],[3,5,1,1.17e-09],[3,6,1,2.59e-06],[3,7,1,2.71e-05],[3,9,0,0.161],[4,4,3,1.17e-09],[4,5,3,2.59e-06],[4,6,3,2.72e-05],[4,7,3,0.000285],[4,8,3,0.0054],[4,9,0,0.0284],[5,5,1,3.28e-09],[5,7,3,1.44e-05],[5,8,0,0.000737],[5,9,0,0.00438],[6,5,3,6.15e-08],[6,6,3,4.25e-07],[6,7,3,2.23e-05],[6,8,3,0.000109],[6,9,0,0.0015]],"p":[]},{"u":46053,"a":1,"c":[[1,2,3,7.72e-11],[1,3,3,1.54e-09],[1,4,1,2.52e-08],[1,5,1,1.45e-08],[1,6,3,9.5e-08],[1,7,1,2.4e-06],[2,4,1,1.84e-07],[2,5,1,6.77e-07],[2,6,2,4.95e-08],[2,7,1,2.3e-05],[2,9,0,0.771],[3,4,1,6.94e-07],[3,5,1,3.48e-06],[3,6,3,1.9e-05],[3,7,1,0.000176],[3,9,0,0.218],[4,1,1,1.4e-12],[4,2,1,3.81e-12],[4,4,3,2.3e-06],[4,5,3,1.47e-05],[4,6,3,2.72e-05],[4,7,3,0.00215],[4,8,3,0.0145],[4,9,0,0.0624],[5,1,3,5.08e-12],[5,2,3,9.31e-09],[5,3,3,9.76e-08],[5,4,0,1.14e-06],[5,5,0,2.29e-06],[5,7,0,0.000683],[5,8,0,0.00231],[5,9,0,0.00664],[6,1,3,2.11e-11],[6,2,3,8.2e-11],[6,3,3,1.13e-08],[6,4,3,2.89e-07],[6,5,3,4.3e-06],[6,6,3,1.43e-05],[6,7,3,0.000129],[6,8,3,0.00112],[6,9,0,0.0028]],"p":[]},{"u":46563,"a":2,"c":[[1,1,3,1.48e-10],[1,2,3,1.55e-09],[1,3,3,2.64e-08],[1,4,1,1.6e-07],[1,5,1,8.36e-07],[1,6,1,2.37e-06],[1,7,1,4.35e-06],[2,1,3,5.02e-11],[2,2,0,3.38e-10],[2,4,3,7.44e-07],[2,5,3,1.01e-05],[2,6,1,4.52e-05],[2,7,1,2.3e-05],[2,9,0,0.833],[3,1,1,5.86e-11],[3,2,1,5.4e-10],[3,4,1,2.79e-06],[3,5,3,2.57e-05],[3,6,3,0.00024],[3,7,1,0.00122],[3,9,0,0.401],[4,1,1,2.32e-09],[4,2,1,8.01e-09],[4,4,3,2.01e-05],[4,5,3,0.00019],[4,6,3,0.000984],[4,7,3,0.00642],[4,8,3,0.039],[4,9,0,0.13],[5,1,3,1.3e-08],[5,2,3,4.48e-08],[5,3,3,5.37e-07],[5,4,0,3.26e-06],[5,5,0,5.45e-06],[5,7,3,0.00254],[5,8,0,0.0115],[5,9,0,0.03],[6,1,3,2.1e-09],[6,2,3,2e-08],[6,3,3,1.06e-07],[6,4,3,2.79e-06],[6,5,3,8.68e-06],[6,6,3,8.59e-05],[6,7,3,0.000619],[6,8,3,0.00248],[6,9,0,0.00821]],"p":[[3,1],[4,1],[5,1],[5,2],[5,3],[5,4],[4,4],[4,5],[4,6],[4,7],[4,8],[4,9],[3,9],[2,9],[1,9]]},{"u":49623,"a":6,"c":[[1,1,3,9.64e-06],[1,2,3,6.37e-05],[1,3,3,0.000116],[1,4,1,0.000493],[1,5,1,0.00206],[1,6,1,0.00378],[1,7,1,0.00842],[2,1,0,3.17e-06],[2,2,0,2.2e-05],[2,4,3,0.00192],[2,5,3,0.00594],[2,6,1,0.0163],[2,7,1,0.0422],[2,9,0,0.982],[3,1,1,1.6e-05],[3,2,1,2.46e-05],[3,4,1,0.00875],[3,5,1,0.0219],[3,6,1,0.0406],[3,7,1,0.0749],[3,9,0,0.831],[4,1,3,7.29e-05],[4,2,1,0.000249],[4,4,3,0.0227],[4,5,3,0.052],[4,6,3,0.107],[4,7,3,0.177],[4,8,3,0.41],[4,9,0,0.649],[5,1,3,0.000161],[5,2,3,0.000759],[5,3,3,0.00226],[5,4,0,0.0106],[5,5,0,0.00825],[5,7,3,0.104],[5,8,0,0.185],[5,9,0,0.273],[6,1,3,3.83e-05],[6,2,3,0.000268],[6,3,3,0.000933],[6,4,0,0.00359],[6,5,0,0.00376],[6,6,3,0.0161],[6,7,3,0.0326],[6,8,0,0.0789],[6,9,0,0.153]],"p":[[3,1],[4,1],[4,2],[5,2],[5,3],[5,4],[4,4],[4,5],[4,6],[4,7],[4,8],[4,9],[3,9],[2,9],[1,9]]},{"u":54723,"a":12,"c":[[1,1,3,0.00513],[1,2,3,0.0118],[1,3,3,0.0194],[1,4,3,0.0401],[1,5,1,0.113],[1,6,1,0.171],[1,7,1,0.199],[2,1,1,0.00325],[2,2,0,0.00434],[2,4,1,0.0913],[2,5,1,0.19],[2,6,3,0.283],[2,7,1,0.395],[2,9,0,0.999],[3,1,1,0.00725],[3,2,1,0.00829],[3,4,1,0.182],[3,5,3,0.26],[3,6,1,0.386],[3,7,1,0.564],[3,9,0,0.944],[4,1,3,0.0145],[4,2,1,0.0253],[4,4,3,0.296],[4,5,3,0.419],[4,6,3,0.559],[4,7,3,0.726],[4,8,3,0.814],[4,9,0,0.882],[5,1,3,0.0304],[5,2,3,0.0544],[5,3,3,0.118],[5,4,0,0.174],[5,5,0,0.279],[5,7,0,0.581],[5,8,0,0.699],[5,9,0,0.766],[6,1,0,0.0176],[6,2,3,0.0346],[6,3,3,0.0563],[6,4,0,0.099],[6,5,3,0.159],[6,6,3,0.295],[6,7,3,0.455],[6,8,0,0.558],[6,9,0,0.608]],"p":[[3,1],[4,1],[4,2],[5,2],[5,3],[5,4],[4,4],[4,5],[4,6],[4,7],[4,8],[4,9],[3,9],[2,9],[1,9]]},{"u":64923,"a":25,"c":[[1,1,3,0.267],[1,2,3,0.322],[1,3,3,0.378],[1,4,1,0.486],[1,5,1,0.546],[1,6,1,0.604],[1,7,1,0.666],[2,1,0,0.214],[2,2,1,0.249],[2,4,1,0.569],[2,5,1,0.617],[2,6,1,0.667],[2,7,1,0.718],[2,9,0,1.0],[3,1,1,0.278],[3,2,1,0.333],[3,4,3,0.628],[3,5,1,0.679],[3,6,3,0.724],[3,7,1,0.769],[3,9,0,0.95],[4,1,3,0.34],[4,2,1,0.411],[4,4,3,0.677],[4,5,3,0.727],[4,6,3,0.77],[4,7,3,0.814],[4,8,3,0.857],[4,9,0,0.902],[5,1,3,0.392],[5,2,3,0.475],[5,3,3,0.538],[5,4,0,0.617],[5,5,0,0.672],[5,7,3,0.77],[5,8,3,0.813],[5,9,0,0.857],[6,1,3,0.336],[6,2,3,0.403],[6,3,3,0.505],[6,4,3,0.565],[6,5,0,0.623],[6,6,3,0.674],[6,7,3,0.72],[6,8,0,0.77],[6,9,0,0.814]],"p":[[3,1],[4,1],[4,2],[5,2],[5,3],[5,4],[4,4],[4,5],[4,6],[4,7],[4,8],[4,9],[3,9],[2,9],[1,9]]}] };
+  var W = 32, H = 28, WALLS = ['1,8', '2,3', '2,8', '3,3', '3,8', '4,3', '5,6'];
+  var mid = function (r, c) { return [1.5 + (c - 0.5) * W, 1.5 + (r - 0.5) * H]; };
+  function rect(r, c, fill, op, stroke, width) {
+    var m = mid(r, c);
+    return '<rect x="' + (m[0] - W / 2) + '" y="' + (m[1] - H / 2) + '" width="' + W + '" height="' + H + '" style="fill:' + fill + ';fill-opacity:' + op + ';stroke:var(--' + stroke + ');stroke-width:' + width + '"/>';
+  }
+  function maze(d, name) {
+    var out = [], n = d.c.length, word;
+    for (var r = 1; r <= 6; r++) for (var c = 1; c <= 9; c++) {
+      var wall = WALLS.indexOf(r + ',' + c) >= 0;
+      out.push(rect(r, c, wall ? 'var(--ink-soft)' : 'var(--paper)', wall ? 0.85 : 1, 'rule', 1));
+    }
+    d.c.forEach(function (x) { out.push(rect(x[0], x[1], 'var(--accent)', (0.1 + 0.5 * (12 + Math.log(x[3]) / Math.LN10) / 12).toFixed(3), 'rule', 1)); });
+    if (d.p.length) out.push('<polyline points="' + d.p.map(function (x) { return mid(x[0], x[1]).join(','); }).join(' ') + '" style="fill:none;stroke:var(--accent);stroke-width:9;stroke-opacity:.45;stroke-linejoin:round"/>');
+    d.c.forEach(function (x) {
+      var m = mid(x[0], x[1]), u = [0, 0, -1, 1][x[2]], v = [-1, 1, 0, 0][x[2]];
+      var t = [m[0] + u * 9, m[1] + v * 9], k = [t[0] - u * 6, t[1] - v * 6];
+      out.push('<line x1="' + (m[0] - u * 8) + '" y1="' + (m[1] - v * 8) + '" x2="' + k[0] + '" y2="' + k[1] + '" style="stroke:var(--ink);stroke-width:1.8"/><polygon points="' + t.join(',') + ' ' + (k[0] - v * 4) + ',' + (k[1] + u * 4) + ' ' + (k[0] + v * 4) + ',' + (k[1] - u * 4) + '" style="fill:var(--ink)"/>');
+    });
+    out.push(rect(3, 1, 'none', 1, 'ink', 2.4), rect(1, 9, 'var(--paper)', 1, 'ink', 2.4));
+    var g = mid(1, 9), s = mid(3, 1);
+    out.push('<text x="' + g[0] + '" y="' + (g[1] + 4.5) + '" class="label" text-anchor="middle" style="font-size:13px">도착</text>');
+    if (!d.c.some(function (x) { return x[0] === 3 && x[1] === 1; })) out.push('<text x="' + s[0] + '" y="' + (s[1] + 4.5) + '" class="label" text-anchor="middle" style="font-size:13px">출발</text>');
+    word = name + '. 수가 있는 칸은 ' + n + '개다. 화살표만 따라가면 ' + (d.p.length ? (d.p.length - 1) + '걸음 만에 도착한다.' : '도착하지 못한다.');
+    return '<svg class="plot" viewBox="0 0 291 171" role="img" aria-label="' + word + '">' + out.join('') + '</svg>';
+  }
+  function draw() {
+    var k = Number(byId('spread-at').value);
+    byId('spread-count').textContent = AT[k];
+    byId('spread-at').setAttribute('aria-valuetext', AT[k] + '걸음');
+    [['q', 'Q-learning'], ['d', 'Dyna-Q']].forEach(function (x) {
+      var d = RUN[x[0]][k];
+      byId('spread-' + x[0]).innerHTML = maze(d, x[1]);
+      byId(x[0] + '-cells').textContent = d.c.length + '칸';
+      byId(x[0] + '-arrive').textContent = d.a + '번';
+      byId(x[0] + '-update').textContent = comma(d.u) + '번';
+    });
+  }
+  byId('spread-at').addEventListener('input', draw);
+  draw();
+
+  /* 둘째부터 서른째까지, episode마다 실제로 걸은 걸음의 평균 */
+  var CURVE = {"0":[685.33,507.36,335.09,268.65,223.56,192.28,167.84,148.14,130.89,117.97,107.51,97.95,90.15,82.99,75.97,68.98,61.65,54.99,48.09,41.87,36.38,32.17,28.04,25.18,22.96,21.21,20.0,19.24,18.76],"5":[155.36,62.16,34.18,22.88,18.79,17.54,17.19,17.06,16.98,16.92,16.9,16.84,16.83,16.82,16.8,16.8,16.79,16.77,16.76,16.74,16.77,16.74,16.75,16.74,16.74,16.73,16.73,16.73,16.72],"50":[39.62,17.56,17.12,17.04,17.02,16.99,16.99,16.96,16.95,16.93,16.92,16.98,16.95,16.94,16.93,16.92,16.91,16.89,16.87,16.89,16.88,16.86,16.83,16.88,16.85,16.84,16.85,16.86,16.82]};
+  var lg = function (z) { return Math.log(z) / Math.LN10; };
+  var none = function () { return ''; };
+  /* 5번, 50번 글자를 점 왼쪽에 적을 자리를 두려고 episode 번호에 4를 더해 그린다 */
+  Plot.create(byId('steps-plot'), {
+    x: [0.5, 34.5], y: [1, 3], aspect: 0.7, maxWidth: 520, pad: { l: 50, r: 16, t: 30, b: 46 },
+    xTicks: [6, 9, 14, 19, 24, 29, 34], xFormat: function (z) { return String(z - 4); }, yTicks: [1, 2, 3], yFormat: function (z) { return ['', '10', '100', '1,000'][z]; },
+    label: 'Episode마다 실제로 걸은 걸음의 평균. 둘째 episode에서 0번은 약 685, 5번은 약 155, 50번은 약 40이다. 서른째에는 약 18.8, 16.7, 16.8이다.'
+  }, function (fig) {
+    fig.line([0.5, lg(14)], [34.5, lg(14)], { cls: 'muted dashed' });
+    fig.text([0.5, lg(14)], '14걸음', { dx: 4, dy: -5, cls: 'muted' });
+    [['0', 'curve'], ['5', 'warm'], ['50', 'accent']].forEach(function (g) {
+      var v = CURVE[g[0]];
+      for (var i = 1; i < v.length; i++) fig.line([i + 5, lg(v[i - 1])], [i + 6, lg(v[i])], { cls: g[1] });
+      fig.point([6, lg(v[0])], { cls: g[1], r: 4 });
+    });
+    fig.text([14, lg(CURVE['0'][8])], '0번 (Q-learning)', { dx: 8, dy: -8 });
+    fig.text([6, lg(CURVE['5'][0])], '5번', { dx: -8, dy: 5, anchor: 'end', cls: 'warm' });
+    fig.text([6, lg(CURVE['50'][0])], '50번', { dx: -8, dy: 5, anchor: 'end', cls: 'accent' });
+    fig.text([0.5, 3], '걸은 걸음', { dx: -44, dy: -14, cls: 'muted' });
+    fig.text([34.5, 1], '몇째 episode', { dy: 39, anchor: 'end', cls: 'muted' });
+  });
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
