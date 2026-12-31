@@ -3,20 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Recurrent neural network · 수학이라는 언어</title>
+<title>Recurrent neural network: 같은 계산을 되풀이해 sequence 읽기 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="deep-learning">
 <meta name="book:order" content="5165">
-<meta name="book:summary" content="길이가 정해지지 않은 열을, weight의 수가 고정된 network 하나로 읽을 수 있는가?">
+<meta name="book:summary" content="길이가 정해지지 않은 기록을, 가중치의 수가 정해진 network 하나로 읽을 수 있는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="길이가 정해지지 않은 열을, weight의 수가 고정된 network 하나로 읽을 수 있는가?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<style>
+.rnn-key { margin: .9em 0 .4em; text-align: center; font: 14px/1.6 var(--sans); color: var(--ink-soft); }
+.rnn-key + figure { margin-top: 0; }
+.chapter .table-wrap :is(td, th) { padding-inline: 8px; text-align: center; }
+.chapter .table-wrap td { font-variant-numeric: tabular-nums; }
+/* 조작 그림: 휴대폰에서도 기록, 막대, 단추가 한 화면에 들어오게 한다 */
+#fig-record .button-row { justify-content: center; }
+#record-score { display: inline-block; min-width: 3.6em; }
+@media (max-width: 560px) {
+  #fig-record .button-row { flex-wrap: nowrap; gap: 5px; }
+  #fig-record .tap { padding: 0 7px; font-size: 13px; white-space: nowrap; }
+}
+@media (max-width: 380px) {
+  .chapter .table-wrap :is(td, th) { padding-inline: 4px; }
+}
+@media (max-width: 340px) {
+  .chapter .table-wrap table { font-size: 13.5px; }
+  .chapter .table-wrap :is(td, th) { padding-inline: 2px; }
+}
+</style>
+<meta name="description" content="길이가 정해지지 않은 기록을, 가중치의 수가 정해진 network 하나로 읽을 수 있는가?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/975-recurrent-neural-networks.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="Recurrent neural network">
-<meta property="og:description" content="길이가 정해지지 않은 열을, weight의 수가 고정된 network 하나로 읽을 수 있는가?">
+<meta property="og:title" content="Recurrent neural network: 같은 계산을 되풀이해 sequence 읽기">
+<meta property="og:description" content="길이가 정해지지 않은 기록을, 가중치의 수가 정해진 network 하나로 읽을 수 있는가?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/975-recurrent-neural-networks.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +53,474 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>Recurrent neural network</h1>
-  <p class="lead">길이가 정해지지 않은 열을, weight의 수가 고정된 network 하나로 읽을 수 있는가?</p>
+  <h1>Recurrent neural network: 같은 계산을 되풀이해 sequence 읽기</h1>
+  <p class="lead">길이가 정해지지 않은 기록을, 가중치의 수가 정해진 network 하나로 읽을 수 있는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">길이가 날마다 다른 기록</h2>
+
+<p>스위치 하나로 켜고 끄는 전등이 있다. 처음에는 꺼져 있고, 스위치를 누를 때마다 켜짐과 꺼짐이 바뀐다. 시각마다 스위치를 한 번 눌렀으면 1, 누르지 않았으면 0을 적었다. 이 기록만으로 지금 전등이 켜져 있는지 알 수 있을까?</p>
+
+<figure id="fig-first">
+<svg class="plot" viewBox="0 0 330 152" width="440" role="img" aria-label="기록 두 개. 1, 0, 1, 1은 네 칸이고 0, 1, 1, 0, 0, 1, 0, 1, 0은 아홉 칸이다. 기록의 끝에 있는 전등에는 물음표가 있다."><text class="label" x="10" y="21" text-anchor="start">길이 4</text><rect x="10" y="30" width="26" height="26" class="line muted" style="stroke-width:1.2"/><text class="label" x="23" y="48" text-anchor="middle">1</text><rect x="36" y="30" width="26" height="26" class="line muted" style="stroke-width:1.2"/><text class="label" x="49" y="48" text-anchor="middle">0</text><rect x="62" y="30" width="26" height="26" class="line muted" style="stroke-width:1.2"/><text class="label" x="75" y="48" text-anchor="middle">1</text><rect x="88" y="30" width="26" height="26" class="line muted" style="stroke-width:1.2"/><text class="label" x="101" y="48" text-anchor="middle">1</text><path class="line muted" d="M120.0 43.0L144.0 43.0"/><path class="line muted" d="M137.9 39.6L144.0 43.0L137.9 46.4"/><circle cx="162" cy="43" r="13" class="line muted" style="stroke-dasharray:3 4"/><text class="label" x="162" y="48" text-anchor="middle">?</text><text class="label" x="10" y="99" text-anchor="start">길이 9</text><rect x="10" y="108" width="26" height="26" class="line muted" style="stroke-width:1.2"/><text class="label" x="23" y="126" text-anchor="middle">0</text><rect x="36" y="108" width="26" height="26" class="line muted" style="stroke-width:1.2"/><text class="label" x="49" y="126" text-anchor="middle">1</text><rect x="62" y="108" width="26" height="26" class="line muted" style="stroke-width:1.2"/><text class="label" x="75" y="126" text-anchor="middle">1</text><rect x="88" y="108" width="26" height="26" class="line muted" style="stroke-width:1.2"/><text class="label" x="101" y="126" text-anchor="middle">0</text><rect x="114" y="108" width="26" height="26" class="line muted" style="stroke-width:1.2"/><text class="label" x="127" y="126" text-anchor="middle">0</text><rect x="140" y="108" width="26" height="26" class="line muted" style="stroke-width:1.2"/><text class="label" x="153" y="126" text-anchor="middle">1</text><rect x="166" y="108" width="26" height="26" class="line muted" style="stroke-width:1.2"/><text class="label" x="179" y="126" text-anchor="middle">0</text><rect x="192" y="108" width="26" height="26" class="line muted" style="stroke-width:1.2"/><text class="label" x="205" y="126" text-anchor="middle">1</text><rect x="218" y="108" width="26" height="26" class="line muted" style="stroke-width:1.2"/><text class="label" x="231" y="126" text-anchor="middle">0</text><path class="line muted" d="M250.0 121.0L274.0 121.0"/><path class="line muted" d="M267.9 117.6L274.0 121.0L267.9 124.4"/><circle cx="292" cy="121" r="13" class="line muted" style="stroke-dasharray:3 4"/><text class="label" x="292" y="126" text-anchor="middle">?</text></svg>
+<figcaption><b>기록이 끝났을 때 전등은 켜져 있을까?</b> 왼쪽부터 차례로 적은 기록이다.</figcaption>
+</figure>
+
+<p>누른 횟수가 홀수이면 켜져 있고 짝수이면 꺼져 있다. 첫 기록에서는 3번 눌렀으므로 켜짐, 둘째 기록에서는 4번 눌렀으므로 꺼짐이다.</p>
+
+<p>이 답을 <a href="954-neural-networks.html#def-neural-network">neural network</a>로 구해 보자. 기록이 끝났을 때 점수를 하나 구해, 점수가 양수이면 켜짐, 0 이하이면 꺼짐으로 답한다. 어떤 기록을 넣어도 이 답이 맞으면 network가 전등의 기록을 읽을 수 있다고 하자.</p>
+
+<p>이 기록처럼 수나 벡터가 차례로 이어진 자료를 <b>sequence</b>라고 한다. 이 장의 sequence는 모두 끝이 있다. 이어진 수나 벡터의 개수가 길이이고, 1 이상의 정수 $T$로 쓴다. 전등 기록의 길이는 날마다 다르고 한도도 없다. 그런데 지금까지 본 neural network는 입력의 개수가 정해져 있었다.</p>
+
+<p class="question">길이가 정해지지 않은 기록을, 가중치의 수가 정해진 network 하나로 읽을 수 있는가?</p>
+
+<h2 id="window">뒤의 몇 칸만 입력으로 쓰면</h2>
+
+<p><a href="973-neural-language-models.html#def-neural-language-model">Neural language model</a> 장에서는 다음 낱말의 확률을 바로 앞의 두 낱말로 구했다. 전등의 기록에서도 뒤의 몇 칸만 입력으로 쓰면 입력의 개수가 정해진다.</p>
+
+<div class="box attempt" id="attempt-window">
+<p class="box-label">시도 · 뒤의 세 칸만 입력으로 쓴다</p>
+<p>길이가 4인 두 기록 1, 0, 0, 0과 0, 0, 0, 0을 보자. 뒤의 세 칸은 모두 0, 0, 0이다. 입력이 같으므로 점수도 같고 답도 같다. 그런데 첫 기록의 끝에서는 전등이 켜져 있고, 둘째 기록의 끝에서는 꺼져 있다.</p>
+<p class="verdict"><b>막힌 곳.</b> 가중치를 어떻게 정해도 두 기록 가운데 하나는 틀린다. 맨 앞에서 눌렀는지가 입력에 없기 때문이다.</p>
+</div>
+
+<p class="rnn-key">채운 원은 켜짐, 빈 원은 꺼짐이다.</p>
+<figure id="fig-window">
+<svg class="plot" viewBox="0 0 290 132" width="400" role="img" aria-label="기록 1, 0, 0, 0과 0, 0, 0, 0. 뒤의 세 칸은 모두 0, 0, 0으로 같지만 첫 기록의 끝에서는 전등이 켜져 있고 둘째 기록의 끝에서는 꺼져 있다."><text class="label" x="127" y="18" text-anchor="middle">입력으로 쓰는 세 칸</text><rect x="48" y="36" width="26" height="26" class="line muted" style="stroke-width:1.2"/><text class="label" x="61" y="54" text-anchor="middle">1</text><rect x="74" y="36" width="26" height="26" class="line muted" style="stroke-width:1.2"/><text class="label" x="87" y="54" text-anchor="middle">0</text><rect x="100" y="36" width="26" height="26" class="line muted" style="stroke-width:1.2"/><text class="label" x="113" y="54" text-anchor="middle">0</text><rect x="126" y="36" width="26" height="26" class="line muted" style="stroke-width:1.2"/><text class="label" x="139" y="54" text-anchor="middle">0</text><rect x="71" y="32.5" width="84" height="33" rx="5" class="line curve"/><path class="line muted" d="M162.0 49.0L188.0 49.0"/><path class="line muted" d="M181.9 45.6L188.0 49.0L181.9 52.4"/><circle class="dot curve" cx="212" cy="49" r="10"/><path class="line curve" style="stroke-width:1.6" d="M225.0 49.0L229.0 49.0M221.2 58.2L224.0 61.0M212.0 62.0L212.0 66.0M202.8 58.2L200.0 61.0M199.0 49.0L195.0 49.0M202.8 39.8L200.0 37.0M212.0 36.0L212.0 32.0M221.2 39.8L224.0 37.0"/><text class="label" x="236" y="54" text-anchor="start">켜짐</text><rect x="48" y="94" width="26" height="26" class="line muted" style="stroke-width:1.2"/><text class="label" x="61" y="112" text-anchor="middle">0</text><rect x="74" y="94" width="26" height="26" class="line muted" style="stroke-width:1.2"/><text class="label" x="87" y="112" text-anchor="middle">0</text><rect x="100" y="94" width="26" height="26" class="line muted" style="stroke-width:1.2"/><text class="label" x="113" y="112" text-anchor="middle">0</text><rect x="126" y="94" width="26" height="26" class="line muted" style="stroke-width:1.2"/><text class="label" x="139" y="112" text-anchor="middle">0</text><rect x="71" y="90.5" width="84" height="33" rx="5" class="line curve"/><path class="line muted" d="M162.0 107.0L188.0 107.0"/><path class="line muted" d="M181.9 103.6L188.0 107.0L181.9 110.4"/><circle class="dot hollow" cx="212" cy="107" r="10"/><text class="label" x="236" y="112" text-anchor="start">꺼짐</text></svg>
+<figcaption><b>입력은 같은데 답은 다르다.</b> 테를 두른 세 칸만 network에 들어간다.</figcaption>
+</figure>
+
+<p>세 칸을 $n$칸으로 늘려도 기록이 더 길면 똑같이 막힌다. 얼마나 자주 틀릴까? 길이가 $T$인 기록은 $2^T$개다. 맨 앞 칸만 다른 두 기록을 짝지으면 $2^{T-1}$쌍이 된다. $T&gt;n$이면 한 쌍의 두 기록은 뒤의 $n$칸이 같으므로 답이 같다. 누른 횟수는 1만큼 다르므로, 실제 전등은 하나가 켜짐이고 하나가 꺼짐이다. 그래서 쌍마다 하나는 맞히고 하나는 틀린다.</p>
+
+<div class="box theorem" id="formula-window">
+<p class="box-label">성질 · 뒤의 $n$칸만 쓰는 함수</p>
+<p>전등 기록의 뒤 $n$칸만 입력으로 받아 켜짐이나 꺼짐으로 답하는 함수는 모두, $T&gt;n$이면 길이가 $T$인 기록 $2^T$개 가운데 정확히 $2^{T-1}$개를 맞힌다.</p>
+</div>
+
+<p>칸을 넉넉히 $N$개 두고 남는 칸을 0으로 채워도, 길이가 $N+1$인 기록은 한 칸이 넘친다. $N$을 키우면 가중치도 늘어난다.</p>
+
+<p>한꺼번에 넣지 말고 한 칸씩 읽으며 누른 횟수를 세면 어떨까? 앞까지의 횟수에 지금 칸의 수를 더하면 되므로, 지나간 칸은 남겨 둘 필요가 없다. 그런데 답에 필요한 것은 횟수가 홀수인지뿐이다. 그렇다면 횟수 대신 <b>켜져 있는지만 남기면</b> 되지 않을까?</p>
+
+<h2 id="carry">앞의 결과를 다음 계산에 넘긴다</h2>
+
+<p>전등은 '앞 시각에 켜져 있었다'와 '지금 눌렀다' 가운데 하나만 맞을 때 켜져 있다. 켜져 있을 때 스위치를 누르면 꺼지고, 꺼져 있을 때 누르지 않으면 그대로 꺼져 있기 때문이다.</p>
+
+<p>Neural network 장의 <a href="954-neural-networks.html#switches">두 스위치 문제</a>와 같은 규칙이다. 거기서는 켜진 스위치의 수 $s$로 $\operatorname{ReLU}(s)$와 $\operatorname{ReLU}(s-1)$을 구하고, 첫째에서 둘째의 두 배를 빼 높이를 구했다. 높이는 켜짐이면 1, 꺼짐이면 0이었다. 이번에는 첫 스위치의 자리에 <b>앞 시각의 높이</b>를, 둘째 스위치의 자리에 지금 입력을 넣자.</p>
+
+<p class="rnn-key">초록색은 앞 시각에서 넘어온 것, 주황색은 지금 들어온 입력이다.</p>
+<figure id="fig-step">
+<svg class="plot" viewBox="0 0 346 246" width="480" role="img" aria-label="앞의 높이와 지금 입력을 더해 s를 구하고, ReLU(s)와 ReLU(s−1)을 구한다. 두 수가 hidden state다. 첫째에 1을, 둘째에 −2를 곱해 더하면 지금의 높이다. Hidden state에서 나온 화살표가 다음 시각의 앞의 높이로 돌아간다."><rect x="6" y="52" width="84" height="34" rx="8" class="line accent"/><text class="label accent" x="48" y="74" text-anchor="middle">앞의 높이</text><rect x="6" y="140" width="84" height="34" rx="8" class="line warm"/><text class="label warm" x="48" y="162" text-anchor="middle">지금 입력</text><rect x="146" y="38" width="98" height="150" rx="10" class="line muted" style="stroke-dasharray:4 4"/><text class="label" x="195" y="30" text-anchor="middle">hidden state</text><rect x="154" y="50" width="82" height="38" rx="8" class="line curve"/><text class="label" x="195" y="74" text-anchor="middle">ReLU(s)</text><rect x="154" y="138" width="82" height="38" rx="8" class="line curve"/><text class="label" x="195" y="162" text-anchor="middle">ReLU(s−1)</text><path class="line accent" d="M92.0 69.0L151.0 69.0"/><path class="line accent" d="M144.9 65.6L151.0 69.0L144.9 72.4"/><path class="line accent" d="M92.0 75.0L151.0 149.0"/><path class="line accent" d="M149.8 142.1L151.0 149.0L144.5 146.3"/><path class="line warm" d="M92.0 151.0L151.0 77.0"/><path class="line warm" d="M144.5 79.7L151.0 77.0L149.8 83.9"/><path class="line warm" d="M92.0 157.0L151.0 157.0"/><path class="line warm" d="M144.9 153.6L151.0 157.0L144.9 160.4"/><rect x="290" y="95" width="50" height="36" rx="8" class="line curve"/><text class="label" x="315" y="118" text-anchor="middle">높이</text><path class="line curve" d="M238.0 69.0L288.0 104.0"/><path class="line curve" d="M284.9 97.7L288.0 104.0L281.0 103.2"/><path class="line curve" d="M238.0 157.0L288.0 122.0"/><path class="line curve" d="M281.0 122.8L288.0 122.0L284.9 128.3"/><text class="label" x="272" y="78" text-anchor="middle">1</text><text class="label" x="272" y="158" text-anchor="middle">−2</text><path class="line accent" d="M195.0 188.0L195.0 220.0L1.5 220.0L1.5 30.0L48.0 30.0L48.0 49.0"/><path class="line accent" d="M51.4 42.9L48.0 49.0L44.6 42.9"/><text class="label accent" x="100" y="238" text-anchor="middle">다음 시각의 계산으로</text></svg>
+<figcaption><b>한 시각의 계산.</b> $s$는 앞의 높이와 지금 입력의 합이다. 점선 상자의 두 수에 1과 $-2$를 곱해 더하면 지금의 높이다. 다음 시각에는 이 두 수를 넘겨받아 앞의 높이를 구한다.</figcaption>
+</figure>
+
+<p>식으로 쓰자. 시각 $t$의 입력을 $x_t$, 점선 상자의 두 수를 모은 벡터를 $h_t$라고 한다. Neural network 장의 $h_1$, $h_2$에서는 아래첨자가 성분의 번호였지만, 이 장의 아래첨자는 언제나 시각이다. 성분은 첫째 성분, 둘째 성분이라고 부른다.</p>
+
+<p>앞의 높이는 $h_{t-1}$의 첫째 성분에서 둘째 성분의 두 배를 뺀 수다. $w=\begin{pmatrix}1\\-2\end{pmatrix}$로 두면 이 수는 $w^{\mathsf T}h_{t-1}$이다. 여기에 지금 입력을 더하면 $s=w^{\mathsf T}h_{t-1}+x_t$다. ReLU에 넣기 전의 두 수 $s$와 $s-1$을 모은 벡터를 $z_t$라고 하면 다음과 같다.</p>
+$$z_t=\begin{pmatrix}1\\1\end{pmatrix}w^{\mathsf T}h_{t-1}+\begin{pmatrix}1\\1\end{pmatrix}x_t+\begin{pmatrix}0\\-1\end{pmatrix}$$
+
+<p>첫째 항은 앞의 높이를 두 행에 똑같이 쓴 것이므로, $h_{t-1}$에 행렬을 곱한 것과 같다.</p>
+$$\begin{pmatrix}1\\1\end{pmatrix}w^{\mathsf T}h_{t-1}=\begin{pmatrix}1&amp;-2\\1&amp;-2\end{pmatrix}h_{t-1}$$
+
+<p>이 행렬을 $W$, 입력에 곱하는 벡터를 $U$, 상수를 모은 벡터를 $c$라고 하면 $z_t=Wh_{t-1}+Ux_t+c$이고 $h_t=\operatorname{ReLU}(z_t)$다. 전등에서는 높이 하나만 넘겨도 된다. 다른 문제에서는 여러 수를 넘겨야 할 수도 있다. 그래서 $h_{t-1}$을 통째로 넘기고, 그 성분들을 어떻게 더해 쓸지는 $W$로 정한다.</p>
+
+<div class="box definition" id="def-recurrent-neural-network">
+<p class="box-label">정의 · recurrent neural network</p>
+<p>입력 $x_1,\dots,x_T$가 차례로 들어온다. 정해 둔 벡터 $h_0$에서 시작해 $t=1,\dots,T$에서 차례로 다음을 구하는 neural network를 <b>recurrent neural network</b>(순환 신경망)라고 한다.</p>
+$$\begin{aligned}z_t&amp;=Wh_{t-1}+Ux_t+c\\h_t&amp;=\sigma(z_t)\end{aligned}$$
+<ul>
+<li>$\sigma$는 <a href="954-neural-networks.html#def-activation">activation function</a>이다. 행렬 $W$, $U$와 벡터 $c$는 <b>모든 시각에서 같다</b>.</li>
+<li>$h_t$를 시각 $t$의 <b>hidden state</b>라고 한다.</li>
+<li>답이 필요한 시각에 벡터 $w$와 수 $b$로 점수 $w^{\mathsf T}h_t+b$를 구한다.</li>
+</ul>
+</div>
+
+<p>전등에서는 $h_0$을 영벡터로 둔다. 그러면 처음 높이가 0이어서, 처음에 꺼져 있는 것과 맞다. 점수는 기록이 끝난 시각 $T$에 구한다. 높이가 1이면 양수, 0이면 음수가 되도록 두 스위치 문제처럼 $b=-\frac12$로 둔다.</p>
+
+<div class="table-wrap" id="table-sizes">
+<table>
+<caption>Hidden unit이 $m$개이고 $x_t$의 성분이 $d$개일 때의 크기와, 전등에서 정한 수</caption>
+<thead><tr><th scope="col">기호</th><th scope="col">크기</th><th scope="col">전등($m=2$, $d=1$)</th><th scope="col">개수</th></tr></thead>
+<tbody>
+<tr><td>$W$</td><td>$m\times m$</td><td>$\begin{pmatrix}1&amp;-2\\1&amp;-2\end{pmatrix}$</td><td>4</td></tr>
+<tr><td>$U$</td><td>$m\times d$</td><td>$\begin{pmatrix}1\\1\end{pmatrix}$</td><td>2</td></tr>
+<tr><td>$c$</td><td>$m$</td><td>$\begin{pmatrix}0\\-1\end{pmatrix}$</td><td>2</td></tr>
+<tr><td>$w$</td><td>$m$</td><td>$\begin{pmatrix}1\\-2\end{pmatrix}$</td><td>2</td></tr>
+<tr><td>$b$</td><td>수 하나</td><td>$-\frac12$</td><td>1</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>가중치와 상수는 모두 11개다. 크기 어디에도 $T$가 없으므로, 기록이 길어져도 11개 그대로다.</p>
+
+<h2 id="every-length">천 번 되풀이해도 맞을까</h2>
+
+<p>기록은 끝없이 많아서 하나씩 확인할 수 없다. 그런데 앞의 기록은 앞의 높이를 거쳐서만 지금의 계산에 들어온다. 앞의 높이가 실제 전등과 맞아 0이나 1이라면, 한 시각에 일어날 수 있는 일은 네 가지뿐이다.</p>
+
+<div class="table-wrap" id="table-cases">
+<table>
+<caption>$s$는 앞의 높이와 $x_t$의 합이다. $h_t$의 두 성분은 $\operatorname{ReLU}(s)$와 $\operatorname{ReLU}(s-1)$이다.</caption>
+<thead><tr><th scope="col">앞의<br>높이</th><th scope="col">$x_t$</th><th scope="col">$s$</th><th scope="col">$h_t$</th><th scope="col">지금<br>높이</th><th scope="col">실제 전등</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>0</td><td>0</td><td>$(0,0)$</td><td>0</td><td>꺼짐 그대로</td></tr>
+<tr><td>0</td><td>1</td><td>1</td><td>$(1,0)$</td><td>1</td><td>켜짐으로 바뀜</td></tr>
+<tr><td>1</td><td>0</td><td>1</td><td>$(1,0)$</td><td>1</td><td>켜짐 그대로</td></tr>
+<tr><td>1</td><td>1</td><td>2</td><td>$(2,1)$</td><td>0</td><td>꺼짐으로 바뀜</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>네 줄 모두 지금 높이가 실제 전등과 맞다. 이제 귀납법을 쓸 수 있다.</p>
+
+<div class="box theorem" id="formula-light">
+<p class="box-label">정리 · 길이에 관계없이 맞는 11개의 수</p>
+<p>전등은 처음에 꺼져 있고, 기록의 칸은 모두 0이나 1이다. Activation function은 ReLU이고 $h_0$은 영벡터다. <a href="#table-sizes">앞에서 정한 가중치와 상수 11개</a>를 쓰면 모든 시각 $t\ge1$에서 점수 $w^{\mathsf T}h_t+b$가 켜짐이면 $\frac12$, 꺼짐이면 $-\frac12$이다. 그래서 기록의 길이가 얼마이든 답이 맞다.</p>
+</div>
+
+<div class="box proof" id="proof-light">
+<p class="box-label">증명</p>
+<p>높이가 언제나 켜짐이면 1, 꺼짐이면 0임을 <a href="042-induction.html#definition-induction">수학적 귀납법</a>으로 보인다. 점수는 높이에서 $\frac12$을 뺀 값이다.</p>
+<ol>
+<li><b>시각 1에서 맞다.</b> $h_0$이 영벡터이므로 앞의 높이는 0이고, 전등도 처음에 꺼져 있다. 그래서 시각 1의 계산은 <a href="#table-cases">표</a>의 처음 두 줄 가운데 하나이고, 두 줄 모두 맞다.</li>
+<li><b>시각 $t$에서 맞으면 시각 $t+1$에서도 맞다.</b> 시각 $t$의 높이가 켜짐이면 1, 꺼짐이면 0이므로, 시각 $t+1$의 계산은 표의 네 줄 가운데 하나다. 네 줄 모두 지금 높이가 실제 전등과 맞다. $\square$</li>
+</ol>
+<p><b>이 증명이 뜻하는 것.</b> 앞의 기록이 아무리 길어도 다음 계산에는 높이 하나로 들어온다. 그래서 끝없이 많은 기록을 네 경우로 확인할 수 있다.</p>
+</div>
+
+<p>표에서 $h_t$로 나온 벡터는 셋뿐이다. 기록을 읽는 동안 hidden state가 어떻게 바뀌는지 그려 보자.</p>
+
+<p class="rnn-key">실선 화살표는 누른 시각, 점선 화살표는 누르지 않은 시각이다.<br>채운 원은 켜짐, 빈 원은 꺼짐이다.</p>
+<figure id="fig-three">
+<svg class="plot" viewBox="0 0 346 232" width="480" role="img" aria-label="첫째 성분과 둘째 성분의 평면에 있는 세 점 (0, 0), (1, 0), (2, 1). 누르면 (0, 0)에서 (1, 0)으로, (1, 0)에서 (2, 1)로, (2, 1)에서 (1, 0)으로 간다. 누르지 않으면 (0, 0)과 (1, 0)은 제자리이고 (2, 1)은 (0, 0)으로 간다."><path class="axis" d="M34 170H330M64 200V28"/><text class="tick" x="174" y="222" text-anchor="middle">1</text><text class="tick" x="284" y="222" text-anchor="middle">2</text><text class="tick" x="26" y="65" text-anchor="end">1</text><path class="grid" d="M284 78V206M30 60H266"/><text class="tick" x="338" y="162" text-anchor="end">첫째 성분</text><text class="tick" x="72" y="34" text-anchor="start">둘째 성분</text><path class="line curve" style="stroke-width:1.7" d="M77 163C100 148 138 148 160 162"/><path class="line curve" style="stroke-width:1.7" d="M156.1 155.0L160 162L152.0 161.5"/><path class="line curve" style="stroke-width:1.7" d="M188 166C230 150 262 120 279 75"/><path class="line curve" style="stroke-width:1.7" d="M272.9 80.2L279 75L280.1 82.9"/><path class="line curve" style="stroke-width:1.7" d="M270 66C226 80 196 112 180 154"/><path class="line curve" style="stroke-width:1.7" d="M186.1 148.8L180 154L178.9 146.1"/><path class="line curve dashed" style="stroke-width:1.7" d="M268 56C200 50 110 90 71 155"/><path class="line curve" style="stroke-width:1.7" d="M77.9 151.0L71 155L71.3 147.0"/><path class="line curve dashed" style="stroke-width:1.7" d="M55 182C30 212 84 222 69 185"/><path class="line curve" style="stroke-width:1.7" d="M68.1 192.9L69 185L75.2 190.1"/><path class="line curve dashed" style="stroke-width:1.7" d="M165 182C140 212 194 222 179 185"/><path class="line curve" style="stroke-width:1.7" d="M178.1 192.9L179 185L185.2 190.1"/><circle class="dot hollow" cx="64" cy="170" r="8"/><circle class="dot curve" cx="174" cy="170" r="8"/><circle class="dot hollow" cx="284" cy="60" r="8"/><text class="label" x="40" y="160" text-anchor="middle">(0, 0)</text><text class="label" x="208" y="192" text-anchor="middle">(1, 0)</text><text class="label" x="284" y="40" text-anchor="middle">(2, 1)</text></svg>
+<figcaption><b>손으로 정한 network의 hidden state는 세 점 사이를 오간다.</b> 꺼짐인 점은 $(0,0)$과 $(2,1)$ 둘이고, 두 점 모두 높이가 0이다.</figcaption>
+</figure>
+
+<p>기록 1, 0, 1, 1에서는 $(0,0)$에서 시작해 $(1,0)$, $(1,0)$, $(2,1)$, $(1,0)$으로 간다. 점수는 $\frac12$, $\frac12$, $-\frac12$, $\frac12$이고 끝의 답은 켜짐이다.</p>
+
+<h2 id="through-time">가중치를 훈련으로 정하려면</h2>
+
+<p>11개의 수는 전등의 규칙을 알고 손으로 정했다. 규칙을 모르면 자료로 훈련하고, 거기에 쓸 gradient는 <a href="956-backpropagation.html#formula-backpropagation">backpropagation</a>으로 구한다. 그런데 $h_t$를 구할 때 쓴 $h_{t-1}$에도 같은 $W$가 들어 있다. 이 $W$로는 어떻게 미분할까? 되풀이하는 계산을 시각마다 하나씩 펼쳐 그려 보자.</p>
+
+<p class="rnn-key">초록색 화살표에서는 모두 같은 $W$를, 주황색 화살표에서는 모두 같은 $U$를 곱한다.</p>
+<figure id="fig-unfold">
+<svg class="plot" viewBox="0 0 346 304" width="480" role="img" aria-label="위에는 자기에게 돌아오는 화살표 W가 있는 상자 h 하나가 있다. 아래에는 h0, h1, h2, h3 네 상자가 차례로 이어지고, 이어 주는 화살표 세 개에 모두 W, 입력 x1, x2, x3에서 들어오는 화살표 세 개에 모두 U라고 적혀 있다. 점수는 h3에서 구한다."><text class="label" x="8" y="20" text-anchor="start">접은 그림</text><rect x="153" y="45" width="40" height="34" rx="8" class="line curve"/><text class="label" x="173" y="67" text-anchor="middle">h</text><path class="line warm" d="M173.0 112.0L173.0 82.0"/><path class="line warm" d="M169.6 88.1L173.0 82.0L176.4 88.1"/><text class="label warm" x="184" y="102" text-anchor="start">U</text><text class="label warm" x="173" y="128" text-anchor="middle">x</text><path class="line accent" d="M193 56C240 30 214 8 173 8C140 8 132 24 153 50"/><path class="line accent" d="M150 41L153.5 50.5L144 47"/><text class="label accent" x="228" y="30" text-anchor="start">W</text><path class="line curve" d="M195.0 66.0L262.0 66.0"/><path class="line curve" d="M255.9 62.6L262.0 66.0L255.9 69.4"/><text class="label" x="268" y="71" text-anchor="start">점수</text><text class="label" x="8" y="166" text-anchor="start">시각마다 펼친 그림</text><rect x="10" y="205" width="40" height="34" rx="8" class="line curve"/><text class="label" x="30" y="227" text-anchor="middle">h<tspan dy="4" font-size="11">0</tspan></text><rect x="92" y="205" width="40" height="34" rx="8" class="line curve"/><text class="label" x="112" y="227" text-anchor="middle">h<tspan dy="4" font-size="11">1</tspan></text><path class="line accent" d="M52.0 222.0L89.0 222.0"/><path class="line accent" d="M82.9 218.6L89.0 222.0L82.9 225.4"/><text class="label accent" x="71" y="212" text-anchor="middle">W</text><path class="line warm" d="M112.0 276.0L112.0 242.0"/><path class="line warm" d="M108.6 248.1L112.0 242.0L115.4 248.1"/><text class="label warm" x="120" y="264" text-anchor="start">U</text><text class="label warm" x="112" y="294" text-anchor="middle">x<tspan dy="4" font-size="11">1</tspan></text><rect x="174" y="205" width="40" height="34" rx="8" class="line curve"/><text class="label" x="194" y="227" text-anchor="middle">h<tspan dy="4" font-size="11">2</tspan></text><path class="line accent" d="M134.0 222.0L171.0 222.0"/><path class="line accent" d="M164.9 218.6L171.0 222.0L164.9 225.4"/><text class="label accent" x="153" y="212" text-anchor="middle">W</text><path class="line warm" d="M194.0 276.0L194.0 242.0"/><path class="line warm" d="M190.6 248.1L194.0 242.0L197.4 248.1"/><text class="label warm" x="202" y="264" text-anchor="start">U</text><text class="label warm" x="194" y="294" text-anchor="middle">x<tspan dy="4" font-size="11">2</tspan></text><rect x="256" y="205" width="40" height="34" rx="8" class="line curve"/><text class="label" x="276" y="227" text-anchor="middle">h<tspan dy="4" font-size="11">3</tspan></text><path class="line accent" d="M216.0 222.0L253.0 222.0"/><path class="line accent" d="M246.9 218.6L253.0 222.0L246.9 225.4"/><text class="label accent" x="235" y="212" text-anchor="middle">W</text><path class="line warm" d="M276.0 276.0L276.0 242.0"/><path class="line warm" d="M272.6 248.1L276.0 242.0L279.4 248.1"/><text class="label warm" x="284" y="264" text-anchor="start">U</text><text class="label warm" x="276" y="294" text-anchor="middle">x<tspan dy="4" font-size="11">3</tspan></text><path class="line curve" d="M276.0 204.0L276.0 182.0"/><path class="line curve" d="M272.6 188.1L276.0 182.0L279.4 188.1"/><text class="label" x="276" y="175" text-anchor="middle">점수</text></svg>
+<figcaption><b>펼치면 layer가 차례로 이어진 network다.</b> 길이가 3인 기록을 펼쳤다. 상자마다 상수 $c$를 더하고 activation function을 적용하는 것은 그리지 않았다.</figcaption>
+</figure>
+
+<p>길이가 $T$인 기록을 펼치면 hidden layer가 $T$개인 network다. Backpropagation 장의 network와 다른 점은 둘이다.</p>
+<ul>
+<li><b>Layer마다 새 입력 $x_t$가 들어온다.</b> $x_t$는 자료에 적힌 수이므로, $Ux_t+c$를 그 layer의 상수로 보면 된다.</li>
+<li><b>모든 layer가 같은 $W$, $U$, $c$를 쓴다.</b> $W$를 조금 바꾸면 모든 시각에서 곱하는 $W$가 함께 바뀐다. 그래서 시각마다 다른 가중치라고 보고 gradient를 구한 뒤 모두 더한다. Convolutional neural network 장에서도 <a href="966-convolutional-neural-networks.html#formula-shared">자리마다 구한 gradient를 더했다</a>.</li>
+</ul>
+
+<h3 id="by-hand">손으로 구해 보기</h3>
+
+<p>Hidden unit이 하나이고 activation function이 ReLU인 작은 network로 해 보자. $W=2$, $U=1$, $c=0$, $h_0=0$이고, 점수는 $h_3$을 그대로 쓴다. 곧 $w=1$, $b=0$이다. 입력 1, 1, 0에 맞출 값은 5이고 loss는 $\ell=(h_3-5)^2$이다.</p>
+$$\begin{aligned}h_1&amp;=2\cdot0+1=1\\h_2&amp;=2\cdot1+1=3\\h_3&amp;=2\cdot3+0=6\end{aligned}$$
+<p>$\ell$을 $z_t$로 미분한 값을 $g_t$라고 하자. $z_1$, $z_2$, $z_3$은 1, 3, 6으로 모두 양수이므로 ReLU의 기울기는 모두 1이다. $\ell$은 $h_3$으로 구하므로 $g_3$부터 구한다. $\ell$을 $h_3$으로 미분한 $2(h_3-5)$에 기울기 1을 곱하면 된다. $h_t$에 $W$를 곱한 값은 $z_{t+1}$에 들어간다. 그래서 $g_t$는 $g_{t+1}$에 $W=2$와 기울기 1을 곱해 구한다.</p>
+$$\begin{aligned}g_3&amp;=1\cdot2(6-5)=2\\g_2&amp;=1\cdot2\cdot2=4\\g_1&amp;=1\cdot2\cdot4=8\end{aligned}$$
+<p>시각 $t$에서 $W$에 곱한 값은 $h_{t-1}$이다. 그래서 시각마다 $g_th_{t-1}$을 구해 더한다.</p>
+
+<p class="rnn-key">초록색 화살표는 시각 1부터 $h_t$를, 회색 화살표는 시각 3부터 거꾸로 $g_t$를 구하는 차례다.</p>
+<figure id="fig-gradient">
+<svg class="plot" viewBox="0 0 346 204" width="480" role="img" aria-label="h0부터 h3까지는 0, 1, 3, 6이고, 시각 3부터 거꾸로 구한 g3, g2, g1은 2, 4, 8이다. 시각마다 g와 앞 시각의 h를 곱하면 0, 4, 6이고 합은 10이다."><rect x="14" y="14" width="64" height="32" rx="8" class="line curve" style="stroke-width:1.5"/><text class="label" x="46" y="35" text-anchor="middle">h<tspan dy="4" font-size="11">0</tspan><tspan dy="-4"> = 0</tspan></text><rect x="102" y="14" width="64" height="32" rx="8" class="line curve" style="stroke-width:1.5"/><text class="label" x="134" y="35" text-anchor="middle">h<tspan dy="4" font-size="11">1</tspan><tspan dy="-4"> = 1</tspan></text><path class="line accent" d="M80.0 30.0L99.0 30.0"/><path class="line accent" d="M92.9 26.6L99.0 30.0L92.9 33.4"/><rect x="190" y="14" width="64" height="32" rx="8" class="line curve" style="stroke-width:1.5"/><text class="label" x="222" y="35" text-anchor="middle">h<tspan dy="4" font-size="11">2</tspan><tspan dy="-4"> = 3</tspan></text><path class="line accent" d="M168.0 30.0L187.0 30.0"/><path class="line accent" d="M180.9 26.6L187.0 30.0L180.9 33.4"/><rect x="278" y="14" width="64" height="32" rx="8" class="line curve" style="stroke-width:1.5"/><text class="label" x="310" y="35" text-anchor="middle">h<tspan dy="4" font-size="11">3</tspan><tspan dy="-4"> = 6</tspan></text><path class="line accent" d="M256.0 30.0L275.0 30.0"/><path class="line accent" d="M268.9 26.6L275.0 30.0L268.9 33.4"/><rect x="102" y="82" width="64" height="32" rx="8" class="line curve" style="stroke-width:1.5"/><text class="label" x="134" y="103" text-anchor="middle">g<tspan dy="4" font-size="11">1</tspan><tspan dy="-4"> = 8</tspan></text><path class="line muted" d="M188.0 98.0L169.0 98.0"/><path class="line muted" d="M175.1 101.4L169.0 98.0L175.1 94.6"/><rect x="190" y="82" width="64" height="32" rx="8" class="line curve" style="stroke-width:1.5"/><text class="label" x="222" y="103" text-anchor="middle">g<tspan dy="4" font-size="11">2</tspan><tspan dy="-4"> = 4</tspan></text><path class="line muted" d="M276.0 98.0L257.0 98.0"/><path class="line muted" d="M263.1 101.4L257.0 98.0L263.1 94.6"/><rect x="278" y="82" width="64" height="32" rx="8" class="line curve" style="stroke-width:1.5"/><text class="label" x="310" y="103" text-anchor="middle">g<tspan dy="4" font-size="11">3</tspan><tspan dy="-4"> = 2</tspan></text><text class="tick" x="8" y="102" text-anchor="start">거꾸로</text><path class="axis" d="M8 130H340"/><text class="label" x="8" y="156" text-anchor="start">곱</text><text class="label accent" x="134" y="156" text-anchor="middle">8·0 = 0</text><text class="label accent" x="222" y="156" text-anchor="middle">4·1 = 4</text><text class="label accent" x="310" y="156" text-anchor="middle">2·3 = 6</text><path class="axis" d="M92 170H340"/><text class="label accent" x="222" y="194" text-anchor="middle">0 + 4 + 6 = 10</text><text class="label" x="8" y="194" text-anchor="start">합</text></svg>
+<figcaption><b>$W$로 미분한 값은 시각마다의 곱을 더한 10이다.</b> 시각 $t$의 곱은 $g_t$와 바로 앞 시각의 $h_{t-1}$을 곱한 것이다.</figcaption>
+</figure>
+
+<p>직접 미분해도 같다. $W$를 문자로 두면 $h_1=1$, $h_2=W+1$, $h_3=W^2+W$이므로, $(W^2+W-5)^2$을 $W=2$에서 미분하면 $2\cdot1\cdot(2\cdot2+1)=10$이다. 마지막 시각의 곱 6만 구하면 틀린다. $U$에 곱한 값은 $x_t$이므로 $U$로 미분한 값은 $8\cdot1+4\cdot1+2\cdot0=12$이고, $c$로 미분한 값은 $8+4+2=14$다.</p>
+
+<p>이렇게 펼친 network에 backpropagation을 쓰고 시각마다의 gradient를 더하는 방법을 <b>backpropagation through time</b>이라고 한다. Hidden unit이 여러 개일 때의 식은 다음과 같다.</p>
+
+<div class="box theorem" id="formula-through-time">
+<p class="box-label">공식 · backpropagation through time</p>
+<p>기록 하나의 loss $\ell$을 시각 $T$의 점수 $f=w^{\mathsf T}h_T+b$로 구한다. $g_t$는 $\ell$을 $z_t$의 성분마다 미분한 벡터다. $\sigma$는 모든 $z_t$의 성분에서, $\ell$은 점수 $f$에서 미분가능하다고 하자.</p>
+<ul>
+<li>마지막 시각에서 시작한다.
+$$g_T=\sigma'(z_T)\odot\Bigl(\frac{\partial\ell}{\partial f}\,w\Bigr)$$</li>
+<li>$t=T-1,\dots,1$에서 차례로 앞 시각으로 넘어간다.
+$$g_t=\sigma'(z_t)\odot\bigl(W^{\mathsf T}g_{t+1}\bigr)$$</li>
+<li>함께 쓰는 가중치와 상수에서는 모든 시각의 값을 더한다.
+$$\begin{aligned}\nabla_W\ell&amp;=\sum_{t=1}^{T}g_th_{t-1}^{\mathsf T}\\\nabla_U\ell&amp;=\sum_{t=1}^{T}g_tx_t^{\mathsf T}\\\nabla_c\ell&amp;=\sum_{t=1}^{T}g_t\end{aligned}$$</li>
+<li>점수를 구할 때 한 번만 쓰는 $w$와 $b$에서는 $\nabla_w\ell=\frac{\partial\ell}{\partial f}h_T$, $\frac{\partial\ell}{\partial b}=\frac{\partial\ell}{\partial f}$다.</li>
+</ul>
+</div>
+
+<p>ReLU는 0에서 미분가능하지 않으므로, $z_t$의 성분 가운데 0이 있으면 이 공식의 조건에 맞지 않는다. 훈련할 때는 neural network 장에서처럼 <a href="954-neural-networks.html#training">0에서의 기울기를 0으로 정하고</a> 같은 식으로 계산한다.</p>
+
+<div class="box proof" id="proof-through-time">
+<p class="box-label">증명 · backpropagation through time</p>
+<details>
+<summary>펼쳐 보기</summary>
+<ol>
+<li><b>$g_t$의 식은 <a href="956-backpropagation.html#formula-backpropagation">backpropagation의 식</a>이다.</b>
+<ul>
+<li>시각 $t$의 layer는 $h_{t-1}$에 $W$를 곱하고 상수 $Ux_t+c$를 더한다.</li>
+<li>시각 $T$의 layer가 마지막 hidden layer이고, 앞 layer로 넘어가는 식의 $W^{(k+1)}$은 모두 $W$다.</li>
+</ul></li>
+<li><b>시각마다 다른 가중치라고 보면, 시각 $t$의 $W$, $U$, $c$의 gradient는 $g_th_{t-1}^{\mathsf T}$, $g_tx_t^{\mathsf T}$, $g_t$다.</b>
+<ul>
+<li>시각 $t$의 $W$와 $c$만 바꾸면 $h_{t-1}$은 그대로다. 그래서 layer마다의 식을 그대로 쓴다.</li>
+<li>$Ux_t$도 행렬과 벡터의 곱이고, 시각 $t$의 $U$를 바꾸어도 $x_t$는 그대로다. 그래서 $h_{t-1}$ 대신 $x_t$를 쓴다.</li>
+</ul></li>
+<li><b>실제로는 같은 가중치이므로 모든 시각의 gradient를 더한다.</b> 펼친 network의 계산은 모두 미분가능하므로, $\ell$은 시각마다 따로 둔 가중치와 상수의 함수로서 미분가능하다. 따라서 <a href="966-convolutional-neural-networks.html#formula-shared">convolutional neural network 장에서처럼</a> 더할 수 있다. $\square$</li>
+</ol>
+<p><b>이 증명이 뜻하는 것.</b> 같은 가중치를 여러 시각에 썼으면, 그 가중치를 조금 바꿀 때의 영향을 시각마다 따로 구해 더하면 된다.</p>
+</details>
+</div>
+
+<div class="box proof" id="note-every-time">
+<p class="box-label">덧붙임 · 시각마다 점수를 구할 때</p>
+<details>
+<summary>펼쳐 보기</summary>
+<p>모든 시각에서 점수 $f_t=w^{\mathsf T}h_t+b$를 구해 loss에 쓸 때도 있다. $\ell$은 $f_1,\dots,f_T$의 함수로서 미분가능하다고 하자. 이때는 $h_t$에서 loss로 가는 경로가 둘이다. 하나는 점수 $f_t$를, 하나는 다음 시각의 $z_{t+1}$을 지난다. <a href="128-multivariable-chain-rule.html#formula-chain">Multivariable chain rule</a>에 따라 두 경로의 값을 더한다. $g_{T+1}=0$으로 두고 $t=T,\dots,1$에서 차례로 구한다.</p>
+$$\begin{aligned}g_t&amp;=\sigma'(z_t)\\&amp;\quad\odot\Bigl(W^{\mathsf T}g_{t+1}+\frac{\partial\ell}{\partial f_t}\,w\Bigr)\end{aligned}$$
+<p>$W$, $U$, $c$의 gradient는 위의 공식 그대로다. $w$와 $b$도 이제 여러 시각에 쓰므로 더한다.</p>
+$$\nabla_w\ell=\sum_{t=1}^{T}\frac{\partial\ell}{\partial f_t}h_t,\quad\frac{\partial\ell}{\partial b}=\sum_{t=1}^{T}\frac{\partial\ell}{\partial f_t}$$
+</details>
+</div>
+
+<p>시각 $T$부터 거꾸로 gradient를 구하려면, 시각 1부터 구해 둔 모든 $z_t$와 $h_t$가 필요하다. 그래서 기록이 길어져도 가중치의 수는 그대로지만, 훈련할 때의 계산량과 저장할 값의 개수는 길이에 비례해 늘어난다.</p>
+
+<h2 id="train">짧은 기록으로 훈련해 보기</h2>
+
+<p>이제 11개의 수를 모른다고 하고 훈련해 보자. 길이가 1부터 6까지인 기록은 $2+4+8+16+32+64=126$개이고, 이 126개가 훈련 기록이다. 기록마다 끝의 점수로 켜짐일 확률을 구해 neural network 장의 <a href="954-neural-networks.html#loss">loss</a>를 구한다. 그 평균을 <a href="962-adaptive-learning-rates.html#def-adam">Adam</a>으로 줄이며 가중치와 상수를 1500번 고친다. 크기나 activation function이 다른 network 셋을, 처음 가중치를 난수로 새로 뽑아 1000번씩 따로 훈련했다.</p>
+
+<p>훈련을 마친 뒤에는 훈련에 없던 길이의 시험 기록을 넣어 보았다. 길이 10인 기록은 1024개 모두, 길이 20과 100인 기록은 난수로 만든 1000개씩이다.</p>
+
+<div class="table-wrap" id="table-result">
+<table>
+<caption>길이 10, 20, 100의 칸은 훈련 기록과 그 길이의 시험 기록을 모두 맞힌 훈련의 수다. 난수가 달라지면 조금 달라진다.</caption>
+<thead>
+<tr><th scope="col" rowspan="2">network</th><th scope="col" rowspan="2">가중치와<br>상수</th><th scope="colgroup" colspan="4">모두 맞힌 훈련의 수<br>(1000번 가운데)</th></tr>
+<tr><th scope="col">훈련<br>기록</th><th scope="col">길이<br>10</th><th scope="col">길이<br>20</th><th scope="col">길이<br>100</th></tr>
+</thead>
+<tbody>
+<tr><td>ReLU<br>unit 2개</td><td>11개</td><td>57</td><td>57</td><td>57</td><td>55</td></tr>
+<tr><td>ReLU<br>unit 8개</td><td>89개</td><td>892</td><td>577</td><td>405</td><td>316</td></tr>
+<tr><td>tanh<br>unit 8개</td><td>89개</td><td>960</td><td>371</td><td>267</td><td>255</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Unit이 2개인 network는 손으로 정한 것과 크기가 같다. 모든 기록을 맞히는 11개의 수가 있는데도, 훈련 기록을 모두 맞힌 것은 1000번 가운데 57번뿐이다. <a href="954-neural-networks.html#table-training">맞히는 가중치가 있다는 것과 훈련으로 찾는다는 것은 다르다</a>.</p>
+
+<p>Hidden unit이 8개인 두 network는 대부분의 훈련에서 훈련 기록을 모두 맞혔다. 그러나 두 network 모두 시험 기록이 길수록 모두 맞힌 훈련이 적었다.</p>
+
+<div class="box proof" id="note-settings">
+<p class="box-label">덧붙임 · 훈련의 설정과 다른 설정</p>
+<details>
+<summary>펼쳐 보기</summary>
+<ul>
+<li><b>처음 값.</b> 평균이 0인 정규분포에서 서로 독립으로 뽑는다. 분산은 $W$와 $w$에서 $\frac1m$, $U$에서 1이다. 상수는 0에서 시작하고, $h_0$은 늘 영벡터다.</li>
+<li><b>훈련.</b> Adam에서 $\eta=0.01$, $\beta_1=0.9$, $\beta_2=0.999$, $\varepsilon=10^{-8}$이다.</li>
+<li><b>시험.</b> 길이 20과 100인 기록은 칸마다 0과 1을 확률 $\frac12$씩으로 독립으로 뽑았고, 모든 network에 같은 기록을 썼다.</li>
+<li><b>다른 난수.</b> 처음 가중치를 난수로 새로 뽑아 1000번 더 훈련하면, 훈련 기록과 길이 100까지 모두 맞힌 횟수가 ReLU unit 8개에서 895번과 325번, tanh unit 8개에서 965번과 285번이다.</li>
+<li><b>다른 설정.</b> 가중치를 5000번 고치거나, unit을 16개로 늘려 200번씩 훈련했다. 길이 100인 시험 기록을 모두 맞힌 훈련은 ReLU에서 79번과 65번, tanh에서 59번과 27번이다. $W$를 단위행렬에서 시작한 ReLU unit 8개는 훈련 기록부터 200번 가운데 9번만 모두 맞혔다.</li>
+<li><b>훈련 기록의 길이.</b> ReLU unit 8개를 길이 4까지의 기록 30개로 훈련하면 200번 가운데 18번, 길이 8까지의 기록 510개로 훈련하면 99번이 길이 100인 시험 기록을 모두 맞혔다.</li>
+</ul>
+</details>
+</div>
+
+<h2 id="longer">어떤 기록에서 틀릴까</h2>
+
+<p>ReLU unit 8개로 훈련 기록을 모두 맞혔지만 길이 100인 시험 기록에서 틀린 network 하나에 기록을 직접 넣어 보자. <b>이 network가 틀리는 기록을 찾을 수 있을까? 그 기록의 길이는 적어도 얼마일까?</b></p>
+
+<figure class="interactive" id="fig-record">
+<p class="rnn-key">원은 실제 전등, 막대는 그 시각까지 읽고 구한 점수다.<br>둘 다 채우면 켜짐, 비우면 꺼짐이다.</p>
+<svg class="plot" id="record-plot" viewBox="0 0 346 236" width="520" role="img" aria-label="기록과 점수"></svg>
+<div class="readout" aria-live="polite"><div>끝의 점수 <b id="record-score"></b></div><div>답 <b id="record-answer"></b></div><div>실제 전등 <b id="record-lamp"></b></div></div>
+<div class="controls"><div class="button-row" role="group" aria-label="기록 바꾸기"><button type="button" class="tap" data-act="1">1 넣기</button><button type="button" class="tap" data-act="0">0 넣기</button><button type="button" class="tap" data-act="back">하나 지우기</button><button type="button" class="tap" data-act="clear">모두 지우기</button></div></div>
+<figcaption><b>틀리는 기록 찾기.</b> 1과 0을 12칸까지 넣어 보자. 답이 실제 전등과 다른 시각에는 × 표가 나온다.</figcaption>
+</figure>
+
+<p>길이 6까지의 기록은 모두 훈련에 썼고 모두 맞히므로, 틀리는 기록의 길이는 7 이상이다. 길이 7인 기록 128개 가운데 둘에서 틀린다. 하나는 1, 0, 1, 0, 1, 0, 0이다. 세 번 눌렀으므로 켜져 있는데 점수는 약 $-3.98$이다. 길이마다 모든 기록의 점수를 구하면 다음과 같다.</p>
+
+<p class="rnn-key">길이마다 왼쪽의 채운 막대는 켜짐인 기록, 오른쪽의 빈 막대는 꺼짐인 기록의 점수가 놓인 범위다.</p>
+<figure id="fig-longer">
+<div class="plot-host" id="longer-plot"></div>
+<figcaption><b>위의 network 하나에서 구한 점수의 범위.</b> 길이 6까지는 켜짐인 기록의 점수가 모두 양수이고 꺼짐인 기록의 점수가 모두 음수다. 길이 12에서는 4096개 가운데 1479개에서 틀린다.</figcaption>
+</figure>
+
+<p>점수는 끝의 hidden state $h_T$ 하나로 구한다. 그래서 긴 기록과 길이 6 이하인 기록이 같은 hidden state로 끝나면 점수도 같다. 두 기록의 끝에서 실제 전등이 모두 켜져 있거나 모두 꺼져 있다면, 짧은 기록에서 맞았으므로 긴 기록에서도 맞는다. 그런데 이 network에서 길이가 7부터 12까지인 기록 8064개는 모두 <b>길이 6 이하인 기록에서는 나오지 않은 hidden state로 끝난다.</b> 훈련에서는 길이 6까지의 점수만 맞추었으므로, 새로 나온 hidden state에서도 답이 맞는다고 할 까닭이 없다.</p>
+
+<p>손으로 정한 network는 다르다. 기록이 아무리 길어도 hidden state는 켜짐이면 $(1,0)$, 꺼짐이면 $(0,0)$이나 $(2,1)$이다.</p>
+
+<div class="box key" id="answer">
+<p class="box-label">질문의 답</p>
+<p><b>전등의 기록은 읽을 수 있다. 앞의 hidden state와 지금 입력에서 새 hidden state를 구하는 계산을, 같은 가중치로 기록이 끝날 때까지 되풀이한다.</b> 그래서 가중치의 수에 기록의 길이가 들어가지 않는다. 손으로 정한 가중치와 상수 11개는 <a href="#formula-light">길이에 관계없이 맞다</a>.</p>
+<p>전등에서는 지금까지의 기록에서 켜져 있는지만 남기면 되었다. 기록이 길수록 더 많은 것을 남겨야 하는 문제에도 이런 가중치가 있다는 뜻은 아니다.</p>
+<p>가중치를 훈련으로 정하면 <a href="#longer">짧은 기록을 모두 맞혀도 긴 기록에서 틀릴 수 있다</a>. Hidden unit이 8개인 우리 실험에서는, 길이 6까지의 훈련 기록을 모두 맞힌 network 가운데 길이 100인 시험 기록 1000개에서 하나 이상 틀린 것이 절반을 넘었다.</p>
+</div>
+
+<h2 id="language">앞의 낱말을 모두 쓰는 language model</h2>
+
+<p>Neural language model 장의 network도 전등 기록의 뒤 몇 칸만 쓸 때처럼 앞의 두 낱말만 썼다. 그런데 문장의 확률은 앞의 낱말을 모두 조건으로 둔 <a href="973-neural-language-models.html#formula-chain">조건부확률을 차례로 곱해</a> 구한다. 이 조건부확률을 recurrent neural network로 구해 보자.</p>
+
+<p>$t$번째 낱말의 벡터를 $x_t$라고 하자. 그 장의 $x_t$는 낱말의 번호였다. 낱말이 $k$개, hidden unit이 $m$개이면 $k\times m$ 행렬 $V$와 성분이 $k$개인 벡터 $b$를 두고, $Vh_t+b$를 <a href="355-multinomial-logistic-regression.html#def-softmax">softmax function</a>에 넣어 $t+1$번째 낱말의 확률을 구한다. 첫 낱말의 확률은 $h_0$에서 구한다.</p>
+
+<p class="rnn-key">초록색 화살표에서는 모두 같은 $W$를, 주황색 화살표에서는 모두 같은 $U$를 곱한다.</p>
+<figure id="fig-language">
+<svg class="plot" viewBox="0 0 346 180" width="480" role="img" aria-label="h0, h1, h2, h3이 차례로 이어진다. 누나가, 어제, 마당에서의 벡터가 h1, h2, h3에 하나씩 들어간다. h0에서 첫 낱말, h1에서 둘째 낱말, h2에서 셋째 낱말, h3에서 넷째 낱말의 확률을 구한다."><text class="label" x="36" y="18" text-anchor="middle">첫 낱말의</text><text class="label" x="36" y="35" text-anchor="middle">확률</text><path class="line curve" d="M36.0 78.0L36.0 44.0"/><path class="line curve" d="M32.6 50.1L36.0 44.0L39.4 50.1"/><rect x="16" y="81" width="40" height="34" rx="8" class="line curve"/><text class="label" x="36" y="103" text-anchor="middle">h<tspan dy="4" font-size="11">0</tspan></text><text class="label" x="126" y="18" text-anchor="middle">둘째 낱말의</text><text class="label" x="126" y="35" text-anchor="middle">확률</text><path class="line curve" d="M126.0 78.0L126.0 44.0"/><path class="line curve" d="M122.6 50.1L126.0 44.0L129.4 50.1"/><rect x="106" y="81" width="40" height="34" rx="8" class="line curve"/><text class="label" x="126" y="103" text-anchor="middle">h<tspan dy="4" font-size="11">1</tspan></text><path class="line accent" d="M58.0 98.0L103.0 98.0"/><path class="line accent" d="M96.9 94.6L103.0 98.0L96.9 101.4"/><path class="line warm" d="M126.0 152.0L126.0 118.0"/><path class="line warm" d="M122.6 124.1L126.0 118.0L129.4 124.1"/><text class="label warm" x="126" y="170" text-anchor="middle">누나가</text><text class="label" x="216" y="18" text-anchor="middle">셋째 낱말의</text><text class="label" x="216" y="35" text-anchor="middle">확률</text><path class="line curve" d="M216.0 78.0L216.0 44.0"/><path class="line curve" d="M212.6 50.1L216.0 44.0L219.4 50.1"/><rect x="196" y="81" width="40" height="34" rx="8" class="line curve"/><text class="label" x="216" y="103" text-anchor="middle">h<tspan dy="4" font-size="11">2</tspan></text><path class="line accent" d="M148.0 98.0L193.0 98.0"/><path class="line accent" d="M186.9 94.6L193.0 98.0L186.9 101.4"/><path class="line warm" d="M216.0 152.0L216.0 118.0"/><path class="line warm" d="M212.6 124.1L216.0 118.0L219.4 124.1"/><text class="label warm" x="216" y="170" text-anchor="middle">어제</text><text class="label" x="306" y="18" text-anchor="middle">넷째 낱말의</text><text class="label" x="306" y="35" text-anchor="middle">확률</text><path class="line curve" d="M306.0 78.0L306.0 44.0"/><path class="line curve" d="M302.6 50.1L306.0 44.0L309.4 50.1"/><rect x="286" y="81" width="40" height="34" rx="8" class="line curve"/><text class="label" x="306" y="103" text-anchor="middle">h<tspan dy="4" font-size="11">3</tspan></text><path class="line accent" d="M238.0 98.0L283.0 98.0"/><path class="line accent" d="M276.9 94.6L283.0 98.0L276.9 101.4"/><path class="line warm" d="M306.0 152.0L306.0 118.0"/><path class="line warm" d="M302.6 124.1L306.0 118.0L309.4 124.1"/><text class="label warm" x="306" y="170" text-anchor="middle">마당에서</text></svg>
+<figcaption><b>넷째 낱말의 확률은 앞의 세 낱말로 구한다.</b> $h_3$에는 세 낱말의 벡터가 차례로 들어갔다. 앞의 두 낱말만 쓰는 network의 입력에는 '누나가'가 없다.</figcaption>
+</figure>
+
+<p>앞의 낱말이 늘어도 가중치의 수는 그대로다. 벡터를 이어 붙이던 network에서는 받는 낱말을 늘리면 가중치도 늘었다. 다만 멀리 있는 낱말을 쓸 수 있다는 것과 잘 쓴다는 것은 다르다. 이 장에서는 글로 훈련해 보지 않았다.</p>
+
+<h2 id="open">아직 남은 질문</h2>
+<ul>
+<li>백 시각 앞의 입력은 가중치를 고치는 데 얼마나 영향을 줄까? 시각 $T$부터 거꾸로 $g_t$를 구할 때는 앞 시각으로 넘어갈 때마다 $W^{\mathsf T}$와 activation function의 기울기를 곱한다. <a href="958-deep-neural-networks.html#def-vanishing">Vanishing gradient와 weight initialization</a> 장에서는 가중치를 layer마다 독립으로 뽑는다고 두고 이런 곱의 배수를 구했다. 여기서는 모든 시각에서 같은 $W$를 곱하므로 그 배수를 그대로 쓸 수 없다. <a href="976-long-short-term-memory.html">Long short-term memory</a> 장에서 다룰 예정이다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+<div class="box recap" id="recap-box">
+<p class="box-label">이 장에서 기억할 것</p>
+<ul>
+<li>전등 기록의 뒤 $n$칸만 받는 함수는, 길이가 $n$보다 긴 기록 가운데 <a href="#formula-window">길이마다 정확히 절반</a>을 맞힌다.</li>
+<li><a href="#def-recurrent-neural-network">Recurrent neural network</a>는 앞의 hidden state와 지금 입력에서 새 hidden state를 구한다. 모든 시각에서 같은 가중치를 쓰므로 가중치의 수가 길이와 관계없다.</li>
+<li>손으로 정한 11개의 수는 전등 기록의 <a href="#formula-light">모든 길이에서 맞다</a>. 한 시각의 네 경우를 확인하고 귀납법으로 증명했다.</li>
+<li>시각마다 펼치면 가중치를 함께 쓰는 network다. $W$, $U$, $c$의 gradient는 <a href="#formula-through-time">시각마다의 gradient를 모두 더한 것</a>이다.</li>
+<li>훈련으로 정한 가중치는 <a href="#table-result">짧은 기록을 모두 맞혀도 긴 기록에서 틀릴 수 있다</a>.</li>
+</ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-state">
+<p class="box-label">질문 1 · hidden state 구하기</p>
+<p>다음 가중치와 상수를 쓰는 recurrent neural network가 있다. Activation function은 ReLU이고 $h_0$은 영벡터다. 입력이 2, 0일 때 $h_1$과 $h_2$를 구해 보자.</p>
+$$W=\begin{pmatrix}1&amp;-1\\1&amp;0\end{pmatrix}$$
+$$U=\begin{pmatrix}1\\2\end{pmatrix},\quad c=\begin{pmatrix}0\\-1\end{pmatrix}$$
+<details><summary>답 보기</summary>
+<p>$z_1=\begin{pmatrix}0+2+0\\0+4-1\end{pmatrix}=\begin{pmatrix}2\\3\end{pmatrix}$이고 두 성분이 양수이므로 $h_1=(2,3)$이다. $z_2=\begin{pmatrix}2-3\\2\end{pmatrix}+\begin{pmatrix}0\\0\end{pmatrix}+\begin{pmatrix}0\\-1\end{pmatrix}=\begin{pmatrix}-1\\1\end{pmatrix}$이므로 $h_2=(0,1)$이다.</p>
+<p>$(0,0)$이 나왔다면 $h_1$을 넘기지 않고 영벡터에서 다시 시작한 것이다. $(-1,1)$이 나왔다면 ReLU를 빠뜨린 것이다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-size">
+<p class="box-label">질문 2 · 가중치와 상수의 수</p>
+<p>성분이 3개인 벡터가 40개 이어진 기록이 있다. Hidden unit이 5개이고 끝에 점수 하나를 구하는 recurrent neural network의 가중치와 상수는 모두 몇 개인가? 기록의 길이가 80이면 몇 개인가?</p>
+<details><summary>답 보기</summary>
+<p>$W$는 $5\times5=25$개, $U$는 $5\times3=15$개, $c$는 5개, $w$는 5개, $b$는 1개다. 모두 51개이고, 길이가 80이어도 51개다. 1806개가 나왔다면 $W$, $U$, $c$를 시각마다 따로 센 것이다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-gradient">
+<p class="box-label">질문 3 · 시각마다 더하기</p>
+<p>Hidden unit이 하나이고 activation function이 ReLU다. $W=3$, $U=1$, $c=0$, $h_0=0$이고 점수는 $h_3$이다. 입력이 1, 0, 2이고 $\ell=(h_3-10)^2$일 때, $\ell$을 $W$, $U$, $c$로 미분한 값을 구해 보자.</p>
+<details><summary>답 보기</summary>
+<p>$h_1=1$, $h_2=3$, $h_3=9+2=11$이다. $z_t$가 모두 양수이므로 ReLU의 기울기는 1이다. $g_3=2(11-10)=2$, $g_2=3\cdot2=6$, $g_1=3\cdot6=18$이다.</p>
+$$\begin{aligned}W:&amp;\ 18\cdot0+6\cdot1+2\cdot3=12\\U:&amp;\ 18\cdot1+6\cdot0+2\cdot2=22\\c:&amp;\ 18+6+2=26\end{aligned}$$
+<p>차례로 6, 4, 2가 나왔다면 마지막 시각만 센 것이다. 8, 6, 6이 나왔다면 앞 시각으로 넘어갈 때 $W$ 대신 $U$를 곱한 것이다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-mistake">
+<p class="box-label">질문 4 · 틀린 문장 고치기</p>
+<p>"전등 기록에서 뒤의 10칸만 입력으로 받는 network는 길이가 12인 기록에서 모두 틀린다." 이 문장은 왜 틀렸을까?</p>
+<details><summary>답 보기</summary>
+<p>길이가 12인 기록 $2^{12}=4096$개를 맨 앞 칸만 다른 두 기록끼리 짝지으면, 쌍마다 답은 같고 실제 전등은 다르다. 그래서 쌍마다 하나는 맞힌다. 가중치가 무엇이든 <a href="#formula-window">정확히 2048개</a>를 맞힌다.</p>
+</details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const byId = id => document.getElementById(id);
+  const NS = 'http://www.w3.org/2000/svg';
+  // 훈련한 network의 가중치와 상수(소수 여덟째 자리까지). 훈련 기록 126개를 모두 맞혔다.
+  const NET = {W:[[0.25670049,0.08358787,-0.09096426,0.07406514,0.33295364,0.73346263,-1.14093743,-0.12028701],[-0.47760415,-1.17893968,-0.03510359,0.39037952,0.71255381,-0.42561749,0.51638042,-0.51473205],[0.07512822,0.03699597,1.12453295,0.57347374,-0.05301444,-1.73900886,-0.41467407,-1.42381933],[1.99459133,0.47537265,0.15926656,0.02745861,0.94811747,-0.1864003,0.00020557,-1.65573299],[-1.60383705,0.19874641,-0.46776347,-0.60891668,-0.828061,0.04885854,0.28649845,1.03282685],[0.15889233,0.98722802,0.05598953,-0.34217474,-1.03952359,0.88321324,0.50809794,0.19383702],[-0.4274454,0.4289092,-0.4976634,-0.56495119,0.23272406,0.71863167,-0.60449216,1.08373916],[1.31907753,-0.53599297,0.3637052,0.57048802,1.05821014,-0.55117637,-1.32365027,-1.65449127]],U:[1.616731,2.86675488,-2.14201159,3.01778172,4.1672976,1.67306049,-1.19102131,5.30490027],c:[-1.32934964,0.05963625,1.49488459,-1.31165197,0.19493431,-0.14080917,0.06143322,-0.5221186],w:[-2.7342508,1.82976204,-2.69817175,-2.13563197,-3.58167212,1.11739842,2.35621649,4.67003167],b:-1.03758934};
+  // 길이마다 [켜짐인 기록의 점수의 최솟값, 최댓값, 꺼짐인 기록의 점수의 최솟값, 최댓값]
+  const RANGE = [[8.311,8.311,-5.515,-5.515],[11.027,11.218,-8.784,-7.128],[6.29,9.99,-12.249,-7.963],[6.584,11.194,-14.729,-6.388],[5.804,12.376,-16.403,-5.999],[5.807,16.915,-17.024,-5.598],[-4.629,20.324,-20.272,-2.001],[-8.411,27.424,-21.192,6.4],[-15.81,29.933,-20.742,8.909],[-24.023,31.953,-23.116,19.765],[-23.583,32.131,-25.028,21.514],[-28.918,32.222,-32.719,22.39]];
+
+  function node(parent, tag, attrs, text) {
+    const el = document.createElementNS(NS, tag);
+    Object.keys(attrs).forEach(k => el.setAttribute(k, attrs[k]));
+    if (text !== undefined) el.textContent = text;
+    parent.appendChild(el);
+    return el;
+  }
+  function scores(record) {
+    let h = NET.c.map(() => 0);
+    return record.map(x => {
+      h = NET.W.map((row, i) => Math.max(0, row.reduce((sum, v, j) => sum + v * h[j], NET.U[i] * x + NET.c[i])));
+      return h.reduce((sum, v, i) => sum + v * NET.w[i], NET.b);
+    });
+  }
+
+  const MAX = 12;
+  const STEP = 25;
+  const left = i => 45 + STEP * i;
+  const ZERO = 144;
+  const SCALE = 2;
+  let record = [1, 0, 1, 1];
+  function draw() {
+    const svg = byId('record-plot');
+    svg.textContent = '';
+    [['기록', 25], ['전등', 57], ['점수', ZERO + 5], ['틀림', 229]].forEach(r => node(svg, 'text', { class: 'label', x: 2, y: r[1] }, r[0]));
+    const f = scores(record);
+    let count = 0;
+    const wrong = [];
+    node(svg, 'path', { class: 'axis', d: 'M45 ' + ZERO + 'H345' });
+    for (let i = 0; i < MAX; i++) {
+      node(svg, 'rect', { class: 'grid', x: left(i), y: 8, width: STEP, height: 25, fill: 'none' });
+      if (i >= record.length) continue;
+      const mid = left(i) + STEP / 2;
+      count += record[i];
+      const on = count % 2 === 1;
+      node(svg, 'text', { class: 'label', x: mid, y: 25, 'text-anchor': 'middle' }, String(record[i]));
+      node(svg, 'circle', { class: on ? 'dot curve' : 'dot hollow', cx: mid, cy: 52, r: 7 });
+      const size = Math.max(1.5, SCALE * Math.abs(f[i]));
+      node(svg, 'rect', { x: mid - 7, y: f[i] > 0 ? ZERO - size : ZERO, width: 14, height: size, style: 'stroke:var(--ink);stroke-width:1.5;fill:var(' + (f[i] > 0 ? '--ink' : '--paper') + ')' });
+      if ((f[i] > 0) !== on) {
+        wrong.push(i + 1);
+        node(svg, 'text', { class: 'label', x: mid, y: 230, 'text-anchor': 'middle', style: 'font-size:18px', 'data-wrong': i + 1 }, '×');
+      }
+    }
+    const last = f.length - 1;
+    const digits = last >= 0 && Math.abs(f[last]) < 0.01 ? 4 : 2;
+    byId('record-score').textContent = last < 0 ? '–' : f[last].toFixed(digits).replace('-', '−');
+    byId('record-answer').textContent = last < 0 ? '–' : f[last] > 0 ? '켜짐' : '꺼짐';
+    byId('record-lamp').textContent = count % 2 ? '켜짐' : '꺼짐';
+    svg.setAttribute('aria-label', '기록 ' + (record.join(', ') || '없음') + '. 틀린 시각 ' + (wrong.join(', ') || '없음'));
+    document.querySelectorAll('#fig-record [data-act]').forEach(b => {
+      b.disabled = b.dataset.act === '0' || b.dataset.act === '1' ? record.length === MAX : record.length === 0;
+    });
+  }
+  document.querySelectorAll('#fig-record [data-act]').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.act === 'back') record.pop();
+    else if (b.dataset.act === 'clear') record = [];
+    else if (record.length < MAX) record.push(Number(b.dataset.act));
+    draw();
+  }));
+  draw();
+
+  Plot.create(byId('longer-plot'), {
+    x: [0.3, 12.7], y: [-36, 36], xTicks: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], yTicks: [-30, -20, -10, 0, 10, 20, 30],
+    aspect: 0.72, maxWidth: 520, pad: { l: 36, r: 10, t: 26, b: 44 }, xLabel: '기록의 길이', xFormat: () => '', yFormat: v => String(v).replace('-', '−'),
+    label: '기록의 길이마다 켜짐인 기록과 꺼짐인 기록의 점수의 범위. 길이 6까지는 0의 위와 아래로 나뉘어 있고, 길이 7부터 켜짐인 기록 가운데 점수가 음수인 것이, 길이 8부터 꺼짐인 기록 가운데 점수가 양수인 것이 있다.'
+  }, function (fig) {
+    const bar = (x, lo, hi, fill) => {
+      const top = Math.min(fig.sy(hi), (fig.sy(lo) + fig.sy(hi)) / 2 - 1.5);
+      const bottom = Math.max(fig.sy(lo), (fig.sy(lo) + fig.sy(hi)) / 2 + 1.5);
+      const r = fig.rect([x, 0], [x, 1]);
+      r.setAttribute('class', '');
+      r.setAttribute('x', fig.sx(x) - 4);
+      r.setAttribute('width', 8);
+      r.setAttribute('y', top);
+      r.setAttribute('height', bottom - top);
+      r.setAttribute('style', 'stroke:var(--ink);stroke-width:1.5;fill:var(' + fill + ')');
+    };
+    RANGE.forEach((r, i) => {
+      bar(i + 0.79, r[0], r[1], '--ink');
+      bar(i + 1.21, r[2], r[3], '--paper');
+      fig.text([i + 1, -36], String(i + 1), { dy: 17, anchor: 'middle', cls: 'muted' });
+    });
+    fig.text([0.3, 36], '점수', { dx: 2, dy: -9, cls: 'muted' });
+  });
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
