@@ -3,20 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>actor-critic · 수학이라는 언어</title>
+<title>actor-critic: 추정한 value로 걸음마다 policy를 고치는 방법 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="reinforcement-learning">
 <meta name="book:order" content="5470">
-<meta name="book:summary" content="episode가 끝날 때까지 기다린 return 대신 배운 value를 써서 policy를 고치면 무엇을 얻고 무엇을 잃나?">
+<meta name="book:summary" content="Return을 알려면 episode가 끝날 때까지 기다려야 한다. 추정한 value를 대신 써서 걸음마다 policy를 고쳐도, return의 평균이 커질까?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+/* 표의 수를 가운데에 놓고 제목을 위에 둔다 */
+#table-steps th, #table-steps td, #table-six th, #table-six td, #table-learn th, #table-learn td { padding-inline: 8px; text-align: center; }
+#table-steps caption, #table-six caption, #table-error caption, #table-learn caption { caption-side: top; margin: 0 0 .6em; }
+#table-steps tbody th, #table-six tbody th, #table-error tbody th, #table-learn tbody th { border-bottom: 1px solid var(--rule); }
+#table-six thead th, #table-learn th { white-space: normal; }
+#critic-sum { display: inline-block; min-width: 3em; }
+@media (max-width: 420px) { #table-steps th, #table-steps td, #table-six th, #table-six td, #table-learn th, #table-learn td { padding-inline: 4px; font-size: 14px; } }
+@media (max-width: 340px) { #table-steps .katex, #table-steps th, #table-steps td, #table-six th, #table-six td, #table-learn th, #table-learn td { padding-inline: 2px; font-size: 12px; } }
+</style>
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="episode가 끝날 때까지 기다린 return 대신 배운 value를 써서 policy를 고치면 무엇을 얻고 무엇을 잃나?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="Return을 알려면 episode가 끝날 때까지 기다려야 한다. 추정한 value를 대신 써서 걸음마다 policy를 고쳐도, return의 평균이 커질까?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/1038-actor-critic.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="actor-critic">
-<meta property="og:description" content="episode가 끝날 때까지 기다린 return 대신 배운 value를 써서 policy를 고치면 무엇을 얻고 무엇을 잃나?">
+<meta property="og:title" content="actor-critic: 추정한 value로 걸음마다 policy를 고치는 방법">
+<meta property="og:description" content="Return을 알려면 episode가 끝날 때까지 기다려야 한다. 추정한 value를 대신 써서 걸음마다 policy를 고쳐도, return의 평균이 커질까?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/1038-actor-critic.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +43,698 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>actor-critic</h1>
-  <p class="lead">episode가 끝날 때까지 기다린 return 대신 배운 value를 써서 policy를 고치면 무엇을 얻고 무엇을 잃나?</p>
+  <h1>actor-critic: 추정한 value로 걸음마다 policy를 고치는 방법</h1>
+  <p class="lead">Return을 알려면 episode가 끝날 때까지 기다려야 한다. 추정한 value를 대신 써서 걸음마다 policy를 고쳐도, return의 평균이 커질까?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">첫 걸음 뒤에 아는 것</h2>
+
+<p><a href="1036-policy-gradient-methods.html#def-reinforce">REINFORCE</a>에서는 episode가 끝나야 return $G_0$을 알고, 그때 policy의 parameter $\theta$를 고친다. 끝나기 전에, 걸음마다 고칠 수는 없을까?</p>
+
+<p><a href="1036-policy-gradient-methods.html#fig-rules">Policy gradient methods</a> 장의 세 칸 길에서 보자. 칸 1에서 시작해 도착할 때까지 걸음마다 오른쪽이나 왼쪽을 택하고, 한 걸음마다 −1을 받는다. 칸 2에서만 방향이 뒤바뀌어, 오른쪽을 택하면 칸 1로, 왼쪽을 택하면 칸 3으로 간다. 칸 1에서 왼쪽을 택하면 칸 1에 머문다. 어느 칸에서나 오른쪽을 택할 확률은 같은 수 ${p=\frac1{1+e^{-\theta}}}$이다. 할인은 하지 않는다(${\gamma=1}$).</p>
+
+<p>칸 1에서 오른쪽을 택해 −1을 받고 칸 2에 왔다. 지금 아는 것은 이 −1과 칸 2뿐이다. 몇 걸음을 더 걸을지 모르므로 $G_0$도 모른다. 그런데 칸 2의 value를 추정해 둔 수가 있다면, 모르는 남은 return 자리에 그 수를 넣어 볼 수 있다.</p>
+
+<figure id="fig-opening">
+<svg class="plot" viewBox="0 0 340 256" width="422" height="318" role="img" aria-labelledby="fig-opening-title">
+<title id="fig-opening-title">칸 1에서 오른쪽을 택해 −1을 받고 칸 2에 왔다. 아는 것은 −1과 칸 2이고, 도착할 때까지의 남은 return은 모른다. 모르는 자리에 칸 2의 추정한 value를 넣어 지금 θ를 고치면 return의 평균이 커질지 묻는다.</title>
+<text x="82" y="15" class="label muted" text-anchor="middle" style="font-size:13px">아는 것</text>
+<text x="236" y="15" class="label muted" text-anchor="middle" style="font-size:13px">아직 모르는 것</text>
+<rect x="16" y="30" width="36" height="36" rx="3" style="fill:none;stroke:var(--ink);stroke-width:1.6"/>
+<text x="34" y="53" class="label " text-anchor="middle" style="font-size:14.5px">1</text>
+<rect x="112" y="30" width="36" height="36" rx="3" style="fill:none;stroke:var(--ink);stroke-width:1.6;fill:var(--accent);fill-opacity:.2"/>
+<text x="130" y="53" class="label " text-anchor="middle" style="font-size:14.5px">2</text>
+<rect x="284" y="30" width="44" height="36" rx="3" style="fill:var(--muted);fill-opacity:.15;stroke:var(--muted);stroke-width:1.6"/>
+<text x="306" y="53" class="label " text-anchor="middle" style="font-size:13px">도착</text>
+<line x1="55" y1="48" x2="102" y2="48" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+<polygon points="109.0,48.0 100.0,43.5 100.0,52.5" style="fill:var(--ink)"/>
+<text x="82" y="40" class="label " text-anchor="middle" style="font-size:12.5px">오른쪽</text>
+<line x1="152" y1="48" x2="274" y2="48" class="line" style="stroke:var(--muted);stroke-width:1.8;stroke-dasharray:5 5"/>
+<polygon points="281.0,48.0 272.0,43.5 272.0,52.5" style="fill:var(--muted)"/>
+<text x="216" y="40" class="label muted" text-anchor="middle" style="font-size:12.5px">몇 걸음 더?</text>
+<line x1="82" y1="54" x2="82" y2="88" class="line" style="stroke:var(--muted);stroke-width:1.2;stroke-dasharray:3 3"/>
+<line x1="216" y1="54" x2="216" y2="88" class="line" style="stroke:var(--muted);stroke-width:1.2;stroke-dasharray:3 3"/>
+<rect x="44" y="90" width="76" height="34" rx="3" style="fill:var(--accent);fill-opacity:.2;stroke:var(--accent);stroke-width:1.5"/>
+<text x="82" y="112" class="label " text-anchor="middle" style="font-size:15px">−1</text>
+<text x="134" y="112" class="label " text-anchor="middle" style="font-size:16px">+</text>
+<rect x="148" y="90" width="136" height="34" rx="3" style="fill:none;stroke:var(--muted);stroke-width:1.6;stroke-dasharray:5 4"/>
+<text x="216" y="112" class="label muted" text-anchor="middle" style="font-size:13.5px">남은 return ?</text>
+<line x1="216" y1="160" x2="216" y2="135" class="line" style="stroke:var(--warm);stroke-width:2"/>
+<polygon points="216.0,128.0 211.5,137.0 220.5,137.0" style="fill:var(--warm)"/>
+<rect x="148" y="162" width="136" height="34" rx="3" style="fill:var(--warm);fill-opacity:.2;stroke:var(--warm);stroke-width:1.5"/>
+<text x="216" y="184" class="label " text-anchor="middle" style="font-size:13.5px">추정한 value</text>
+<text x="136" y="184" class="label " text-anchor="end" style="font-size:12.5px">대신 넣는다</text>
+<text x="170" y="226" class="label " text-anchor="middle" style="font-size:14px;font-weight:700">지금 θ를 고치면</text>
+<text x="170" y="246" class="label " text-anchor="middle" style="font-size:14px;font-weight:700">return의 평균이 커질까?</text>
+</svg>
+<figcaption><b>아직 모르는 return 자리에 추정한 value를 넣어 본다.</b> 첫 걸음을 마친 때다. 칸 사이의 실선 화살표는 이미 간 걸음이고, 점선은 아직 모르는 부분이다.</figcaption>
+</figure>
+
+<p>끝나지 않는 문제에서는 끝까지 기다릴 수도 없으므로, 기다리지 않는 방법이 있어야 한다.</p>
+
+<p>앞으로 <b>어림</b>이라고 하면 gradient의 어림을, <b>추정값</b>이라고 하면 value의 추정값을 뜻한다.</p>
+
+<p class="question">Return을 알려면 episode가 끝날 때까지 기다려야 한다. 추정한 value를 대신 써서 걸음마다 policy를 고쳐도, return의 평균이 커질까?</p>
+
+<h2 id="exact">남은 return을 value로 바꾼다</h2>
+
+<p>먼저 value를 정확히 안다고 하자. 두 가지를 이미 배웠다. <a href="1021-temporal-difference-learning.html#def-td-learning">Temporal-difference learning</a> 장에서는 남은 return 자리에 다음 state의 value를 넣었다. <a href="1037-policy-gradient-theorem.html#def-baseline">Policy gradient theorem</a> 장에서는 return에서 지금 state의 value를 뺀 수를 log 확률의 gradient에 곱했다. 둘을 함께 하면 log 확률의 gradient에 곱하는 수는 TD error $\delta_t$가 된다.</p>
+
+$$\begin{aligned}\delta_t&amp;=\underbrace{R_{t+1}}_{\text{받은 reward}}+\underbrace{\gamma V(S_{t+1})}_{\substack{\text{다음 state의}\\\text{value}}}-\underbrace{V(S_t)}_{\substack{\text{지금 state의}\\\text{value}}}\end{aligned}$$
+
+<p>$V(s)$는 state $s$의 value로 쓰는 수다. 끝난 state, 곧 종료에서는 더 받을 reward가 없으므로 0으로 둔다.</p>
+
+<p>세 칸 길에서 ${p=\frac12}$이면 정확한 value는 칸 1, 2, 3에서 차례로 −12, −10, −6이다. 칸 1에서 칸 2로 온 첫 걸음의 TD error는 다음과 같다.</p>
+
+$$-1-10-(-12)=1$$
+
+<p>State $s$에서 action $a$를 택했을 때 TD error의 평균을 구하자. 정확한 value $v_\pi$를 쓰면 ${R_{t+1}+\gamma v_\pi(S_{t+1})}$의 평균은 <a href="1016-bellman-equation.html#formula-q">$q_\pi(s,a)$</a>다. 빼는 $v_\pi(s)$는 정해진 수다. 그러므로 TD error의 평균은 ${q_\pi(s,a)-v_\pi(s)}$, 곧 <a href="1019-policy-iteration.html#def-advantage">advantage</a> $A_\pi(s,a)$다.</p>
+
+<div class="box formula" id="formula-exact">
+<p class="box-label">공식 · 정확한 value로 구한 TD error의 평균</p>
+<p><a href="1037-policy-gradient-theorem.html#thm-policy-gradient">Policy gradient theorem</a>의 조건이 성립한다고 하자. ${V=v_\pi}$이고 종료의 value는 0이다. 시각 $t$에 나올 수 있는, 종료가 아닌 state $s$와 action $a$마다 다음이 성립한다.</p>
+$$E_\pi(\delta_t\mid S_t=s,A_t=a)=A_\pi(s,a)$$
+</div>
+
+<p><a href="1037-policy-gradient-theorem.html#thm-after">Policy gradient theorem 장</a>에서 log 확률의 gradient에 advantage를 곱한 어림의 기댓값이 gradient임을 보였다. TD error의 평균이 advantage이므로, 그 자리에 TD error를 곱해도 기댓값은 gradient다(증명은 <a href="#thm-critic-error">뒤의 정리</a>).</p>
+
+<p>TD error에는 끝까지의 우연 대신 한 걸음의 우연만 들어 있다. 이 길에서 ${p=\frac12}$일 때 episode 하나로 구한 어림의 분산은, ${G_t-v_\pi(S_t)}$를 곱하면 295이고, 정확한 $v_\pi$로 구한 $\delta_t$를 곱하면 3이다.</p>
+
+<p>그런데 정확한 value는 우리가 모르는 수다. 모르는 value 자리에 무엇을 넣어야 할까?</p>
+
+<h2 id="critic">모르는 value를 추정한다</h2>
+
+<p>Episode를 겪으면서 추정한 value를 넣는다. 추정하는 방법으로는 <a href="1031-semi-gradient-td.html#def-semi-gradient-td">semi-gradient TD</a>를 쓰자. 추정값 $V(s,w)$를 parameter $w$로 계산하고, 한 걸음마다 $w$를 고치는 방법이다. 이제 고칠 parameter가 둘이다. $\theta$로는 action을 정하고, $w$로는 그 결과를 평가한다.</p>
+
+<div class="box definition" id="def-actor-critic">
+<p class="box-label">정의 · actor와 critic</p>
+<p>Action을 정하는 policy $\pi(a\mid s,\theta)$를 <b>actor</b>라고 한다. Action의 결과는 추정한 value $V(s,w)$로 평가한다. 이 $V(s,w)$를 <b>critic</b>이라고 한다.</p>
+<p>Critic으로 구한 수를 log 확률의 gradient에 곱해 actor의 parameter $\theta$를 고치는 policy gradient method를 <b>actor-critic</b>이라고 한다. 이 장에서는 TD error를 곱한다.</p>
+</div>
+
+<figure id="fig-roles">
+<svg class="plot" viewBox="0 0 340 244" width="422" height="303" role="img" aria-labelledby="fig-roles-title">
+<title id="fig-roles-title">actor가 action을 정하면 환경에서 reward와 다음 state가 나온다. Critic으로 지금 state와 다음 state의 추정값을 구하고, 두 추정값과 reward로 TD error를 구한다. TD error 하나로 critic의 w와 actor의 θ를 모두 고친다.</title>
+<rect x="14" y="24" width="112" height="50" rx="3" style="fill:var(--accent);fill-opacity:.2;stroke:var(--accent);stroke-width:1.5"/>
+<text x="70" y="45" class="label " text-anchor="middle" style="font-size:14.5px;font-weight:700">actor</text>
+<text x="70" y="64" class="label " text-anchor="middle" style="font-size:12.5px">policy π(a | s, θ)</text>
+<rect x="226" y="24" width="100" height="50" rx="3" style="fill:var(--muted);fill-opacity:.12;stroke:var(--muted);stroke-width:1.5"/>
+<text x="276" y="54" class="label " text-anchor="middle" style="font-size:14px">환경</text>
+<line x1="129" y1="38" x2="216" y2="38" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+<polygon points="223.0,38.0 214.0,33.5 214.0,42.5" style="fill:var(--ink)"/>
+<text x="176" y="30" class="label " text-anchor="middle" style="font-size:12.5px">action A<tspan dy="3" style="font-size:.78em">t</tspan><tspan dy="-3">&#8203;</tspan></text>
+<line x1="223" y1="60" x2="136" y2="60" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+<polygon points="129.0,60.0 138.0,64.5 138.0,55.5" style="fill:var(--ink)"/>
+<text x="176" y="78" class="label " text-anchor="middle" style="font-size:12.5px">state S<tspan dy="3" style="font-size:.78em">t</tspan><tspan dy="-3">&#8203;</tspan></text>
+<rect x="226" y="176" width="100" height="50" rx="3" style="fill:var(--warm);fill-opacity:.2;stroke:var(--warm);stroke-width:1.5"/>
+<text x="276" y="197" class="label " text-anchor="middle" style="font-size:14.5px;font-weight:700">critic</text>
+<text x="276" y="216" class="label " text-anchor="middle" style="font-size:12.5px">value V(s, w)</text>
+<rect x="14" y="176" width="112" height="50" rx="3" style="fill:none;stroke:var(--ink);stroke-width:1.6"/>
+<text x="70" y="206" class="label " text-anchor="middle" style="font-size:13.5px">TD error δ<tspan dy="3" style="font-size:.78em">t</tspan><tspan dy="-3">&#8203;</tspan></text>
+<line x1="308" y1="77" x2="308" y2="166" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+<polygon points="308.0,173.0 312.5,164.0 303.5,164.0" style="fill:var(--ink)"/>
+<line x1="238" y1="77" x2="125.43" y2="168.582" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+<polygon points="120.0,173.0 129.8,170.8 124.1,163.8" style="fill:var(--ink)"/>
+<text x="218" y="112" class="label " text-anchor="start" style="font-size:12.5px">reward R<tspan dy="3" style="font-size:.78em">t+1</tspan><tspan dy="-3">&#8203;</tspan></text>
+<text x="302" y="150" class="label " text-anchor="end" style="font-size:12.5px">다음 state S<tspan dy="3" style="font-size:.78em">t+1</tspan><tspan dy="-3">&#8203;</tspan></text>
+<line x1="223" y1="192" x2="136" y2="192" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+<polygon points="129.0,192.0 138.0,196.5 138.0,187.5" style="fill:var(--ink)"/>
+<text x="176" y="184" class="label " text-anchor="middle" style="font-size:12.5px">추정값</text>
+<line x1="129" y1="212" x2="216" y2="212" class="line" style="stroke:var(--warm);stroke-width:2.6"/>
+<polygon points="223.0,212.0 214.0,207.5 214.0,216.5" style="fill:var(--warm)"/>
+<text x="176" y="234" class="label warm" text-anchor="middle" style="font-size:12.5px">w를 고친다</text>
+<line x1="70" y1="173" x2="70" y2="84" class="line" style="stroke:var(--accent);stroke-width:2.6"/>
+<polygon points="70.0,77.0 65.5,86.0 74.5,86.0" style="fill:var(--accent)"/>
+<text x="80" y="122" class="label accent" text-anchor="start" style="font-size:12.5px">θ를 고친다</text>
+</svg>
+<figcaption><b>TD error 하나로 두 parameter를 모두 고친다.</b> Actor는 지금 state를 보고 action을 정한다. Critic으로는 지금 state와 다음 state의 추정값을 구한다. 이 두 추정값과 받은 reward로 TD error를 계산한다. 굵은 화살표는 어느 parameter를 고치는지 보인다.</figcaption>
+</figure>
+
+<p>지금 state의 추정값은 action을 택하기 전에 정해지므로, 그것만으로는 action의 결과를 평가할 수 없다. 다음 state의 추정값까지 써야 한다.</p>
+
+<p>세 칸 길의 policy는 칸마다 확률을 다르게 정할 수 없다. 실제로 길을 갈 때 지금 어느 칸인지 볼 수 없기 때문이다. 배우는 동안에는 칸 번호를 볼 수 있다고 하자. Critic은 배우는 동안에만 쓰므로 칸마다 추정값을 다르게 정해도 된다. Policy는 배운 뒤에도 쓰므로 칸 번호 없이 action을 정해야 한다.</p>
+
+<h2 id="algorithm">걸음마다 둘을 고친다</h2>
+
+<p>한 걸음을 가면 TD error를 구할 수 있다. 그러면 $w$와 $\theta$를 어떻게 고칠까? $w$는 semi-gradient TD의 식으로 고친다. $\theta$는 REINFORCE의 식에서 return 대신 TD error를 곱해 고친다.</p>
+
+<div class="box definition" id="def-one-step-actor-critic">
+<p class="box-label">정의 · one-step actor-critic</p>
+<p>$\theta$를 고치는 step size를 $\alpha_\theta$, $w$를 고치는 step size를 $\alpha_w$로 쓴다. ‘알파 세타’, ‘알파 더블유’라고 읽고, 둘 다 양수다. Episode를 시작할 때 ${t=0}$으로 두고, 끝날 때까지 다음을 되풀이한다.</p>
+<ol>
+<li>지금의 $\theta$로 정한 확률로 action $A_t$를 뽑아 실행하고, reward $R_{t+1}$과 다음 state $S_{t+1}$을 본다.</li>
+<li>TD error를 구한다. $S_{t+1}$이 종료이면 $V(S_{t+1},w)$는 0이다.
+$$\begin{aligned}\delta_t&amp;=R_{t+1}+\gamma V(S_{t+1},w)\\&amp;\quad-V(S_t,w)\end{aligned}$$</li>
+<li>Critic을 고친다.
+$$w\leftarrow w+\alpha_w\,\delta_t\,\nabla_wV(S_t,w)$$</li>
+<li>Actor를 고친다.
+$$\begin{aligned}\theta&amp;\leftarrow\theta+\alpha_\theta\,\gamma^t\,\delta_t\\&amp;\qquad\cdot\nabla_\theta\ln\pi(A_t\mid S_t,\theta)\end{aligned}$$</li>
+<li>$t$를 1 늘려 다음 걸음으로 넘어간다.</li>
+</ol>
+</div>
+
+<p>3번과 4번에서는 2번에서 구한 $\delta_t$를 그대로 쓴다. 고친 $w$로 다시 구하지 않는다.</p>
+<p>4번에서 policy gradient theorem의 식에 있는 $\gamma^t$을 빠뜨리면, <a href="1037-policy-gradient-theorem.html#names">어림의 기댓값이 gradient와 달라질 수 있다</a>.</p>
+<p>Action이 연속이면 4번의 log 확률 자리에 <a href="1036-policy-gradient-methods.html#continuous">확률밀도의 log</a>를 넣는다.</p>
+
+<p>세 칸 길에서 세 걸음을 손으로 계산해 보자. 칸마다 추정값을 하나씩 둔다. 그러면 3번에서는 지금 칸의 추정값에 $\alpha_w\delta_t$를 더하면 된다. 4번에서 log 확률의 미분은 오른쪽을 택하면 $1-p$, 왼쪽을 택하면 $-p$다. 추정값은 모두 0, ${\theta=0}$에서 시작하고 ${\alpha_w=\frac12}$, ${\alpha_\theta=0.2}$로 둔다.</p>
+
+<p>왼쪽, 오른쪽, 오른쪽을 차례로 택했다고 하자. 첫 걸음에서는 칸 1에 머물고 −1을 받으므로 ${\delta_0=-1+0-0=-1}$이다. 칸 1의 추정값은 ${0+\frac12\cdot(-1)=-0.5}$가 된다. $\theta$는 ${0+0.2\cdot(-1)\cdot(-\frac12)=0.1}$이 된다.</p>
+
+<div class="table-wrap" id="table-steps">
+<table>
+<caption>처음 세 걸음. $p$와 $\delta_t$는 고치기 전의 수로 구했고, 오른쪽 두 열은 고친 뒤의 수다.</caption>
+<thead><tr><th scope="col">걸음</th><th scope="col">$p$</th><th scope="col">$\delta_t$</th><th scope="col">추정값</th><th scope="col">$\theta$</th></tr></thead>
+<tbody>
+<tr><th scope="row">칸 1에서<br>왼쪽</th><td>0.5</td><td>$-1+0-0$<br>$=-1$</td><td>칸 1<br>−0.5</td><td>0.1</td></tr>
+<tr><th scope="row">칸 1에서<br>오른쪽</th><td>0.525</td><td>$-1+0+0.5$<br>$=-0.5$</td><td>칸 1<br>−0.75</td><td>0.0525</td></tr>
+<tr><th scope="row">칸 2에서<br>오른쪽</th><td>0.513</td><td>$-1-0.75-0$<br>$=-1.75$</td><td>칸 2<br>−0.875</td><td>−0.118</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>셋째 걸음에서는 칸 2에서 오른쪽을 택해 칸 1로 돌아갔으므로, 방금 고친 칸 1의 추정값 −0.75를 더한다. 아직 도착하지 않았는데 $w$와 $\theta$를 벌써 세 번씩 고쳤다.</p>
+
+<p>이제 걸음마다 고칠 수 있다. 그런데 $\delta_t$에 넣은 것은 정확한 value가 아니라 추정값이다. 이렇게 걸음마다 고치면 return의 평균이 커질까?</p>
+
+<h2 id="same-number">같은 −12를 두 자리에 쓴다</h2>
+
+<p>Policy와 critic이 함께 바뀌면 무엇 때문에 결과가 달라졌는지 알기 어렵다. 그래서 <b>여기서부터는 policy와 critic을 잠시 고정한다.</b> Episode 하나를 겪으며 $\gamma^t\,\delta_t\,\nabla_\theta\ln\pi(A_t\mid S_t,\theta)$를 모두 더한 것을 어림 하나로 보고, 그 기댓값을 정확한 gradient와 비교하자. 세 칸 길에서는 $\theta$가 수 하나이므로 gradient가 곧 기울기이고, ${p=\frac12}$이면 <a href="1036-policy-gradient-methods.html#formula-corridor">2</a>다.</p>
+
+<p>가장 단순한 critic은 모든 칸에 같은 수 $w$를 쓰는 것이다. 종료의 추정값만 0이다. ${p=\frac12}$로 고정하고 이 critic을 semi-gradient TD로 배우자.</p>
+<p><a href="1031-semi-gradient-td.html#def-td-fixed-point">TD fixed point</a>는 한 걸음에서 $w$에 더하는 양의 평균이 0인 $w$다. 여기서는 걸음마다 $\alpha_w\delta_t$를 더하므로, 한 걸음의 TD error의 평균이 0이면 된다. 여기에 걸음 수의 평균을 곱하면 한 episode에서 더한 합의 평균이다. 그러니 합의 평균이 0인 $w$를 구하면 된다. 세 걸음 만에 도착한 episode에서 더해 보자.</p>
+
+$$\begin{aligned}&amp;(-1+w-w)+(-1+w-w)\\&amp;\quad+(-1+0-w)=-3-w\end{aligned}$$
+
+<p>중간의 추정값은 상쇄되고, 걸음 수에 −1을 곱한 것과 $-w$만 남는다. 걸음 수가 달라도 마찬가지다. 걸음 수의 평균은 12이므로 TD fixed point는 ${w=-12}$다. <a href="1031-semi-gradient-td.html#thm-convergence">Semi-gradient TD의 수렴 정리</a>에 적은 조건을 만족하면 $w$는 확률 1로 이 수에 수렴한다. −12는 칸 1에서는 정확한 value지만, −10인 칸 2와 −6인 칸 3에서는 아니다.</p>
+
+<p>TD error에서 critic의 추정값을 쓰는 자리는 둘이다. 지금 state의 추정값은 <b>빼는 자리</b>에, 다음 state의 추정값은 <b>더하는 자리</b>에 들어간다. −12를 다음 두 방법으로 써 보자.</p>
+
+<ul>
+<li><b>빼는 자리에만 쓴다.</b> 시각 $t$부터 끝까지 겪은 return $G_t$에서 −12를 baseline으로 뺀다. 곱하는 수는 ${G_t+12}$다.</li>
+<li><b>더하는 자리에도 쓴다.</b> 두 자리에 모두 −12를 넣은 TD error $\delta_t$를 곱한다. 도착하는 걸음에서는 더하는 자리가 0이다.</li>
+</ul>
+
+<p>기댓값은 칸마다 나누어 구한다. ${p=\frac12}$일 때 칸 1, 2, 3을 지나는 횟수의 평균은 <a href="1037-policy-gradient-theorem.html#def-occupancy">6, 4, 2</a>다. 칸을 한 번 지날 때, 확률 $p$로 오른쪽을 택하면 곱하는 수에 $1-p$를 곱해 어림에 더한다. 확률 $1-p$로 왼쪽을 택하면 $-p$를 곱해 더한다. 그래서 한 번 지날 때 어림에 더하는 양의 평균은 다음과 같다.</p>
+
+$$\begin{aligned}&amp;p(1-p)\times\Bigl\{\Bigl(\begin{array}{c}\text{오른쪽을 택할 때}\\\text{곱하는 수의 평균}\end{array}\Bigr)\\[4pt]&amp;\qquad-\Bigl(\begin{array}{c}\text{왼쪽을 택할 때}\\\text{곱하는 수의 평균}\end{array}\Bigr)\Bigr\}\end{aligned}$$
+
+<p>${p=\frac12}$이면 ${p(1-p)=\frac14}$이다. 칸 1에서 중괄호 안의 차를 두 방법으로 구해 보자.</p>
+
+<ul>
+<li>빼는 자리에만 쓸 때. 오른쪽을 택하면 칸 2로 가므로 $G_t$의 평균은 ${-1-10=-11}$이고, 곱하는 수의 평균은 ${-11+12=1}$이다. 왼쪽을 택하면 칸 1에 머물므로 ${-1-12+12=-1}$이다. 차는 2다.</li>
+<li>더하는 자리에도 쓸 때. 칸 2로 가든 칸 1에 머물든 더하는 수가 −12로 같다. 오른쪽도 왼쪽도 ${-1-12+12=-1}$이고, 차는 0이다.</li>
+</ul>
+
+<div class="table-wrap" id="table-six">
+<table>
+<caption>오른쪽을 택할 때 곱하는 수의 평균에서 왼쪽을 택할 때의 평균을 뺀 차(${p=\frac12}$)</caption>
+<thead><tr><th scope="col">칸</th><th scope="col">지나는 횟수의 평균</th><th scope="col">빼는 자리에만 −12</th><th scope="col">더하는 자리에도 −12</th></tr></thead>
+<tbody>
+<tr><th scope="row">1</th><td>6</td><td>$1-(-1)=2$</td><td>$-1-(-1)=0$</td></tr>
+<tr><th scope="row">2</th><td>4</td><td>$-1-5=-6$</td><td>$-1-(-1)=0$</td></tr>
+<tr><th scope="row">3</th><td>2</td><td>$11-1=10$</td><td>$11-(-1)=12$</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>차에 $\frac14$과 지나는 횟수의 평균을 곱해 모두 더하면 어림의 기댓값이다. 첫 줄은 빼는 자리에만, 둘째 줄은 더하는 자리에도 −12를 쓴 것이다.</p>
+
+$$\begin{aligned}\tfrac14\,(6\cdot2-4\cdot6+2\cdot10)&amp;=2\\[4pt]\tfrac14\,(6\cdot0+4\cdot0+2\cdot12)&amp;=6\end{aligned}$$
+
+<figure id="fig-two-seats">
+<svg class="plot" viewBox="0 0 340 358" width="422" height="444" role="img" aria-labelledby="fig-two-seats-title">
+<title id="fig-two-seats-title">칸마다 오른쪽과 왼쪽을 택할 때 곱하는 수의 평균. −12를 빼는 자리에만 쓰면 칸 1은 1과 −1, 칸 2는 −1과 5, 칸 3은 11과 1이고 어림의 기댓값은 2다. 더하는 자리에도 쓰면 칸 1과 칸 2는 모두 −1, 칸 3은 11과 −1이고 기댓값은 6이다. 칸 1, 2, 3은 평균 6번, 4번, 2번 지난다.</title>
+<text x="8" y="18" class="label " text-anchor="start" style="font-size:14px;font-weight:700">빼는 자리에만 쓴다</text>
+<text x="332" y="18" class="label " text-anchor="end" style="font-size:14.5px;font-weight:700">기댓값 2</text>
+<rect x="21" y="105.7" width="34" height="6.3" style="fill:var(--accent);fill-opacity:.55;stroke:var(--accent);stroke-width:1.4"/>
+<text x="38" y="100.7" class="label " text-anchor="middle" style="font-size:13px">1</text>
+<rect x="61" y="112.0" width="34" height="6.3" style="fill:var(--warm);fill-opacity:.16;stroke:var(--warm);stroke-width:1.4"/>
+<text x="78" y="131.3" class="label " text-anchor="middle" style="font-size:13px">−1</text>
+<text x="38" y="149" class="label accent" text-anchor="middle" style="font-size:12px">오른쪽</text>
+<text x="78" y="149" class="label warm" text-anchor="middle" style="font-size:12px">왼쪽</text>
+<text x="58" y="167" class="label " text-anchor="middle" style="font-size:12.5px">칸 1 · 평균 6번</text>
+<rect x="133" y="112.0" width="34" height="6.3" style="fill:var(--accent);fill-opacity:.55;stroke:var(--accent);stroke-width:1.4"/>
+<text x="150" y="131.3" class="label " text-anchor="middle" style="font-size:13px">−1</text>
+<rect x="173" y="80.5" width="34" height="31.5" style="fill:var(--warm);fill-opacity:.16;stroke:var(--warm);stroke-width:1.4"/>
+<text x="190" y="75.5" class="label " text-anchor="middle" style="font-size:13px">5</text>
+<text x="150" y="149" class="label accent" text-anchor="middle" style="font-size:12px">오른쪽</text>
+<text x="190" y="149" class="label warm" text-anchor="middle" style="font-size:12px">왼쪽</text>
+<text x="170" y="167" class="label " text-anchor="middle" style="font-size:12.5px">칸 2 · 평균 4번</text>
+<rect x="245" y="42.7" width="34" height="69.3" style="fill:var(--accent);fill-opacity:.55;stroke:var(--accent);stroke-width:1.4"/>
+<text x="262" y="37.7" class="label " text-anchor="middle" style="font-size:13px">11</text>
+<rect x="285" y="105.7" width="34" height="6.3" style="fill:var(--warm);fill-opacity:.16;stroke:var(--warm);stroke-width:1.4"/>
+<text x="302" y="100.7" class="label " text-anchor="middle" style="font-size:13px">1</text>
+<text x="262" y="149" class="label accent" text-anchor="middle" style="font-size:12px">오른쪽</text>
+<text x="302" y="149" class="label warm" text-anchor="middle" style="font-size:12px">왼쪽</text>
+<text x="282" y="167" class="label " text-anchor="middle" style="font-size:12.5px">칸 3 · 평균 2번</text>
+<line x1="10" y1="112" x2="330" y2="112" class="axis" style=""/>
+<text x="8" y="202" class="label " text-anchor="start" style="font-size:14px;font-weight:700">더하는 자리에도 쓴다</text>
+<text x="332" y="202" class="label " text-anchor="end" style="font-size:14.5px;font-weight:700">기댓값 6</text>
+<rect x="21" y="296.0" width="34" height="6.3" style="fill:var(--accent);fill-opacity:.55;stroke:var(--accent);stroke-width:1.4"/>
+<text x="38" y="315.3" class="label " text-anchor="middle" style="font-size:13px">−1</text>
+<rect x="61" y="296.0" width="34" height="6.3" style="fill:var(--warm);fill-opacity:.16;stroke:var(--warm);stroke-width:1.4"/>
+<text x="78" y="315.3" class="label " text-anchor="middle" style="font-size:13px">−1</text>
+<text x="38" y="333" class="label accent" text-anchor="middle" style="font-size:12px">오른쪽</text>
+<text x="78" y="333" class="label warm" text-anchor="middle" style="font-size:12px">왼쪽</text>
+<text x="58" y="351" class="label " text-anchor="middle" style="font-size:12.5px">칸 1 · 평균 6번</text>
+<rect x="133" y="296.0" width="34" height="6.3" style="fill:var(--accent);fill-opacity:.55;stroke:var(--accent);stroke-width:1.4"/>
+<text x="150" y="315.3" class="label " text-anchor="middle" style="font-size:13px">−1</text>
+<rect x="173" y="296.0" width="34" height="6.3" style="fill:var(--warm);fill-opacity:.16;stroke:var(--warm);stroke-width:1.4"/>
+<text x="190" y="315.3" class="label " text-anchor="middle" style="font-size:13px">−1</text>
+<text x="150" y="333" class="label accent" text-anchor="middle" style="font-size:12px">오른쪽</text>
+<text x="190" y="333" class="label warm" text-anchor="middle" style="font-size:12px">왼쪽</text>
+<text x="170" y="351" class="label " text-anchor="middle" style="font-size:12.5px">칸 2 · 평균 4번</text>
+<rect x="245" y="226.7" width="34" height="69.3" style="fill:var(--accent);fill-opacity:.55;stroke:var(--accent);stroke-width:1.4"/>
+<text x="262" y="221.7" class="label " text-anchor="middle" style="font-size:13px">11</text>
+<rect x="285" y="296.0" width="34" height="6.3" style="fill:var(--warm);fill-opacity:.16;stroke:var(--warm);stroke-width:1.4"/>
+<text x="302" y="315.3" class="label " text-anchor="middle" style="font-size:13px">−1</text>
+<text x="262" y="333" class="label accent" text-anchor="middle" style="font-size:12px">오른쪽</text>
+<text x="302" y="333" class="label warm" text-anchor="middle" style="font-size:12px">왼쪽</text>
+<text x="282" y="351" class="label " text-anchor="middle" style="font-size:12.5px">칸 3 · 평균 2번</text>
+<line x1="10" y1="296" x2="330" y2="296" class="axis" style=""/>
+<line x1="8" y1="177" x2="332" y2="177" class="line" style="stroke:var(--rule);stroke-width:1.2"/>
+</svg>
+<figcaption><b>−12를 더하는 자리에도 쓰면, 칸 1과 2에서는 두 action의 차이가 없어진다.</b> 막대는 그 action을 택할 때 곱하는 수의 평균이다. ${p=\frac12}$이고 정확한 기울기는 2다.</figcaption>
+</figure>
+
+<p>더하는 자리에도 쓰면 기댓값이 정확한 기울기의 세 배다. 도착하지 않는 걸음에서는 어디로 가든 TD error가 −1이다. 도착하는 걸음에서만 ${-1+0+12=11}$이다. 그래서 칸 2에서 왼쪽이 낫다는 사실은 이 어림에 나타나지 않고, 칸 3에서 오른쪽을 택해 도착하는 걸음만 크게 좋아 보인다.</p>
+
+<h3 id="narrow">분산이 작아도 기울기에 가깝다고 할 수 없다</h3>
+
+<p>${p=\frac12}$일 때 어림의 분산은 −12를 빼는 자리에만 쓰면 277이고, 더하는 자리에도 쓰면 3이다. 그러면 분산이 작은 쪽이 더 정확한 것일까?</p>
+
+<figure id="fig-narrow">
+<svg class="plot" viewBox="0 0 340 246" width="422" height="305" role="img" aria-labelledby="fig-narrow-title">
+<title id="fig-narrow-title">오른쪽 확률이 2분의 1일 때 episode 하나로 구한 두 어림의 분포. 빼는 자리에만 쓰면 기댓값 2 근처에서 −40에서 40까지 넓게 퍼지고, 더하는 자리에도 쓰면 기댓값 6 근처에 좁게 모인다.</title>
+<text x="8" y="18" class="label " text-anchor="start" style="font-size:13.5px;font-weight:700">빼는 자리에만 쓴다</text>
+<text x="332" y="18" class="label " text-anchor="end" style="font-size:13px">표준편차 16.64</text>
+<rect x="15.7" y="74.6" width="6.2" height="1.4" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="22.9" y="75.9" width="6.2" height="0.1" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="30.1" y="75.9" width="6.2" height="0.1" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="37.3" y="75.8" width="6.2" height="0.2" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="44.5" y="75.8" width="6.2" height="0.2" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="51.7" y="75.8" width="6.2" height="0.2" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="58.9" y="75.8" width="6.2" height="0.2" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="66.1" y="75.7" width="6.2" height="0.3" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="73.3" y="75.6" width="6.2" height="0.4" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="80.5" y="75.5" width="6.2" height="0.5" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="87.7" y="75.3" width="6.2" height="0.7" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="94.9" y="74.7" width="6.2" height="1.3" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="102.1" y="74.4" width="6.2" height="1.6" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="109.3" y="73.6" width="6.2" height="2.4" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="116.5" y="71.9" width="6.2" height="4.1" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="123.7" y="71.9" width="6.2" height="4.1" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="130.9" y="69.5" width="6.2" height="6.5" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="138.1" y="70.1" width="6.2" height="5.9" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="145.3" y="67.2" width="6.2" height="8.8" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="152.5" y="66.7" width="6.2" height="9.3" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="159.7" y="70.2" width="6.2" height="5.8" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="166.9" y="60.9" width="6.2" height="15.1" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="174.1" y="69.5" width="6.2" height="6.5" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="181.3" y="52.5" width="6.2" height="23.5" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="188.5" y="68.7" width="6.2" height="7.3" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="195.7" y="70.2" width="6.2" height="5.8" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="202.9" y="68.1" width="6.2" height="7.9" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="210.1" y="72.9" width="6.2" height="3.1" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="217.3" y="73.7" width="6.2" height="2.3" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="224.5" y="73.5" width="6.2" height="2.5" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="231.7" y="74.9" width="6.2" height="1.1" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="238.9" y="75.0" width="6.2" height="1.0" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="246.1" y="75.3" width="6.2" height="0.7" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="253.3" y="75.6" width="6.2" height="0.4" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="260.5" y="75.6" width="6.2" height="0.4" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="267.7" y="75.7" width="6.2" height="0.3" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="274.9" y="75.7" width="6.2" height="0.3" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="282.1" y="75.8" width="6.2" height="0.2" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="289.3" y="75.8" width="6.2" height="0.2" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="296.5" y="75.8" width="6.2" height="0.2" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="303.7" y="75.8" width="6.2" height="0.2" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="310.9" y="75.9" width="6.2" height="0.1" style="fill:var(--accent);fill-opacity:.55"/>
+<rect x="318.1" y="74.2" width="6.2" height="1.8" style="fill:var(--accent);fill-opacity:.55"/>
+<line x1="10" y1="76" x2="332" y2="76" class="axis" style=""/>
+<line x1="170" y1="79" x2="170" y2="86" class="line" style="stroke:var(--ink);stroke-width:2.4"/>
+<text x="165" y="92" class="label " text-anchor="end" style="font-size:12.5px">기댓값 2</text>
+<text x="8" y="104" class="label " text-anchor="start" style="font-size:13.5px;font-weight:700">더하는 자리에도 쓴다</text>
+<text x="332" y="104" class="label " text-anchor="end" style="font-size:13px">표준편차 1.73</text>
+<rect x="152.5" y="185.9" width="6.2" height="0.1" style="fill:var(--warm);fill-opacity:.55"/>
+<rect x="159.7" y="185.4" width="6.2" height="0.6" style="fill:var(--warm);fill-opacity:.55"/>
+<rect x="166.9" y="182.6" width="6.2" height="3.4" style="fill:var(--warm);fill-opacity:.55"/>
+<rect x="174.1" y="164.9" width="6.2" height="21.1" style="fill:var(--warm);fill-opacity:.55"/>
+<rect x="181.3" y="112.4" width="6.2" height="73.6" style="fill:var(--warm);fill-opacity:.55"/>
+<rect x="188.5" y="157.6" width="6.2" height="28.4" style="fill:var(--warm);fill-opacity:.55"/>
+<rect x="195.7" y="179.8" width="6.2" height="6.2" style="fill:var(--warm);fill-opacity:.55"/>
+<rect x="202.9" y="184.7" width="6.2" height="1.3" style="fill:var(--warm);fill-opacity:.55"/>
+<rect x="210.1" y="185.7" width="6.2" height="0.3" style="fill:var(--warm);fill-opacity:.55"/>
+<rect x="217.3" y="185.9" width="6.2" height="0.1" style="fill:var(--warm);fill-opacity:.55"/>
+<line x1="10" y1="186" x2="332" y2="186" class="axis" style=""/>
+<line x1="184.4" y1="189" x2="184.4" y2="196" class="line" style="stroke:var(--ink);stroke-width:2.4"/>
+<text x="189.4" y="202" class="label " text-anchor="start" style="font-size:12.5px">기댓값 6</text>
+<line x1="170" y1="28" x2="170" y2="186" class="line" style="stroke:var(--ink);stroke-width:1.5;stroke-dasharray:5 4"/>
+<text x="18.8" y="220" class="label muted" text-anchor="middle" style="font-size:12.5px">−40</text>
+<text x="90.8" y="220" class="label muted" text-anchor="middle" style="font-size:12.5px">−20</text>
+<text x="162.8" y="220" class="label muted" text-anchor="middle" style="font-size:12.5px">0</text>
+<text x="234.8" y="220" class="label muted" text-anchor="middle" style="font-size:12.5px">20</text>
+<text x="306.8" y="220" class="label muted" text-anchor="middle" style="font-size:12.5px">40</text>
+<text x="332" y="238" class="label muted" text-anchor="end" style="font-size:12.5px">episode 하나로 구한 어림</text>
+</svg>
+<figcaption><b>아래 어림은 좁게 모이지만, 모이는 곳이 2가 아니라 6 근처다.</b> ${p=\frac12}$이다. 막대의 높이는 폭 2인 구간의 확률이고 두 그림의 눈금은 같다. 끊어진 선은 정확한 기울기 2다. 양 끝의 막대에는 그보다 바깥의 확률도 더했다.</figcaption>
+</figure>
+
+<p>분산이 작다는 것은 어림이 기댓값 가까이 모인다는 뜻이다. 여기서는 그 기댓값이 6이다. 서로 독립인 episode에서 구한 어림을 많이 모아 평균하면, 그 평균은 높은 확률로 위에서는 2에, 아래에서는 6에 가깝다.</p>
+
+<p>그런데 episode 하나로 구한 어림이 2에서 4 넘게 떨어지지 않을 확률은 오히려 아래가 더 크다. 빼는 자리에만 쓴 어림은 약 0.38, 더하는 자리에도 쓴 어림은 약 0.61이다. 분산만 보거나 어림 하나만 보아서는 기댓값이 정확한 기울기와 같은지 알 수 없다.</p>
+
+<h2 id="error">더하는 자리의 오차는 남을 수 있다</h2>
+
+<p>빼는 자리의 −12는 칸 2와 3에서 틀린 수였지만 기댓값을 바꾸지 않았다. 더하는 자리에서는 바꾸었다. 다른 문제와 다른 critic에서도 그럴까? 정해 둔 수 $V(s)$에서 정확한 value를 뺀 ${V(s)-v_\pi(s)}$를 <b>오차</b>라고 하자. TD error와는 다른 수다.</p>
+
+<p>아래 식의 $d_\pi(s)$는 <a href="1037-policy-gradient-theorem.html#def-occupancy">occupancy measure</a>다. 시각 $t$에 state $s$를 지날 때마다 $\gamma^t$을 더해 센 값의 평균이다. 세 칸 길에서 ${p=\frac12}$이면 칸 1, 2, 3에서 차례로 6, 4, 2다.</p>
+
+<div class="box theorem" id="thm-critic-error">
+<p class="box-label">정리 · 추정한 value를 쓴 어림의 기댓값</p>
+<p><a href="1037-policy-gradient-theorem.html#thm-policy-gradient">Policy gradient theorem</a>의 조건이 성립하고, 할 수 있는 모든 action의 확률이 양수라고 하자. $\theta$와 $V$를 고정한다. $V$는 state마다 정해 둔 수이고 종료에서는 0이다. Return의 평균을 ${F(\theta)=E_\pi(G_0)}$으로 쓴다. 이 $V$로 $\delta_t=R_{t+1}+\gamma V(S_{t+1})-V(S_t)$를 구하면 다음이 성립한다.</p>
+$$\begin{aligned}&amp;E_\pi\Bigl(\sum_{t=0}^\infty\gamma^t\,\delta_t\\&amp;\qquad\cdot\nabla_\theta\ln\pi(A_t\mid S_t,\theta)\Bigr)\\&amp;=\nabla F(\theta)+\gamma\sum_sd_\pi(s)\\&amp;\quad\cdot\sum_a\nabla_\theta\pi(a\mid s,\theta)\\&amp;\quad\cdot\sum_{s'}p(s'\mid s,a)\\&amp;\qquad\cdot\bigl(V(s')-v_\pi(s')\bigr)\end{aligned}$$
+<p>Episode가 끝난 뒤의 항은 0으로 두고, $s$의 합에서 종료는 뺀다.</p>
+</div>
+
+<p>$\nabla F(\theta)$에 더해진 항이 이 어림의 <a href="317-point-estimation.html#def-unbiased">bias</a>다. 안쪽부터 읽자. State와 action마다, 다음 state가 $s'$일 확률 $p(s'\mid s,a)$로 다음 state의 오차를 평균한다. 거기에 그 action의 확률의 gradient를 곱해 action마다 더한다. 다시 $\gamma d_\pi(s)$를 곱해 state마다 더한다.</p>
+
+<p>${V=v_\pi}$이면 이 항이 0이므로 기댓값은 정확히 $\nabla F(\theta)$다. Bias에는 다음 state의 오차만 있고, 빼는 자리의 오차는 없다. $V$를 추정한 방법은 식에 나오지 않으므로, TD로 배운 critic에만 맞는 식이 아니다.</p>
+
+<div class="box proof" id="proof-critic-error">
+<p class="box-label">증명 · 한 걸음을 먼저 평균한다</p>
+<p>TD error는 한 걸음에서 정해진다. 그러니 state와 action을 알 때의 평균부터 구하고, 시각마다 $\delta_t$를 그 평균으로 바꾸어 더한다. 이 평균에서 $q_\pi$를 따로 떼면 policy gradient theorem을 그대로 쓸 수 있다.</p>
+<ol>
+<li><b>${S_t=s}$, ${A_t=a}$를 알 때 $\delta_t$의 평균은 ${q_\pi(s,a)-V(s)}$에 다음 state의 오차의 평균을 $\gamma$배 해 더한 것이다.</b>
+<ul>
+<li>$V(s)$는 정해 둔 수이므로 평균해도 $V(s)$다.</li>
+<li>다음 state의 $V(s')$을 $v_\pi(s')$과 오차 ${V(s')-v_\pi(s')}$의 합으로 쓴다. 종료에서는 둘 다 0이다.</li>
+<li>$R_{t+1}+\gamma v_\pi(S_{t+1})$의 평균은 $q_\pi(s,a)$다. 그래서 $\delta_t$의 평균은 다음과 같다.
+$$\begin{aligned}&amp;q_\pi(s,a)-V(s)\\&amp;+\gamma\sum_{s'}p(s'\mid s,a)\\&amp;\quad\cdot\bigl(V(s')-v_\pi(s')\bigr)\end{aligned}$$</li>
+<li>$s$와 $a$를 알면 $\nabla_\theta\ln\pi(a\mid s,\theta)$는 정해진 벡터다. <a href="277-conditional-expectation.html#thm-total">Law of total expectation</a>에 따라, 시각 $t$의 항에서 $\delta_t$를 이 평균으로 바꾸어도 기댓값이 같다.</li>
+</ul></li>
+<li><b>$-V(S_t)$를 곱한 항의 기댓값은 0이다.</b>
+<ul>
+<li>$V(S_t)$는 action을 택하기 전에 정해진다. 그런 수에 log 확률의 gradient를 곱하면 <a href="1037-policy-gradient-theorem.html#thm-before">기댓값이 0이다</a>.</li>
+<li>$V(S_t)$가 정확한지는 쓰지 않았다. 그래서 빼는 자리의 오차도 이 항과 함께 사라진다.</li>
+</ul></li>
+<li><b>$q_\pi$ 항을 모으면 $\nabla F(\theta)$이고, 나머지가 bias다.</b>
+<ul>
+<li>시각 $t$의 항에서 $q_\pi(S_t,A_t)$가 들어 있는 부분의 기댓값을 구해 모든 시각에서 더하자. <a href="1037-policy-gradient-theorem.html#thm-policy-gradient">Policy gradient theorem</a>의 둘째 식에 따라 $\nabla F(\theta)$다.</li>
+<li>오차가 들어 있는 부분은 state와 action마다 묶는다. 시각 $t$에 $s$에서 $a$를 택할 확률은 ${P(S_t=s)\,\pi(a\mid s,\theta)}$다. 확률에 log 확률의 gradient를 곱하면 확률의 gradient다. 그래서 여기에 $\nabla_\theta\ln\pi(a\mid s,\theta)$를 곱하면 $P(S_t=s)$와 $\nabla_\theta\pi(a\mid s,\theta)$의 곱이 된다.</li>
+<li>${\gamma^tP(S_t=s)}$를 모든 시각에서 더하면 $d_\pi(s)$다. 그래서 정리의 bias가 나온다.</li>
+<li>시각마다 구한 기댓값을 끝없이 더한 것이 합의 기댓값과 같은 까닭은 $\delta_t$의 절댓값이 정해진 수를 넘지 않기 때문이다. State가 유한 개라 $V$의 절댓값에 가장 큰 값이 있고, reward의 절댓값에도 한계가 있다. 나머지는 <a href="1037-policy-gradient-theorem.html#sum-by-step">policy gradient theorem 장</a>에서 걸음마다 바꾸어 더할 때의 첫째, 둘째 경우와 같다.</li>
+</ul></li>
+</ol>
+<p><b>이 증명이 뜻하는 것.</b> 모든 action에 똑같이 들어간 오차는 어림의 기댓값을 바꾸지 않고, action마다 다르게 들어간 오차는 바꿀 수 있다. 기댓값을 정하는 것은 곱하는 수 자체가 아니라 action 사이의 차이이기 때문이다. 빼는 자리의 수는 어느 action을 택하든 같다. 더하는 자리의 수는 action에 따라 가는 state가 다르면 달라질 수 있다.</p>
+</div>
+
+<h2 id="one-value">칸 하나의 추정값이 두 자리에 모두 들어간다</h2>
+
+<p>정리를 ‘지금 칸의 추정값은 틀려도 된다’로 읽으면 안 된다. 지금 칸의 추정값은 다른 걸음에서 다음 칸의 추정값이 된다. 세 칸 길에서 ${p=\frac12}$로 두고, 정확한 value에서 칸 1의 추정값만 4 크게 해 보자.</p>
+
+<figure id="fig-error">
+<svg class="plot" viewBox="0 0 340 292" width="422" height="362" role="img" aria-labelledby="fig-error-title">
+<title id="fig-error-title">칸 1의 추정값을 4 크게 했을 때 TD error에 들어가는 변화. 칸 1에서 오른쪽을 택하면 빼는 자리에 −4, 왼쪽을 택해 칸 1에 머물면 빼는 자리에 −4와 더하는 자리에 +4가 들어간다. 칸 2에서 오른쪽을 택해 칸 1로 가면 더하는 자리에 +4가 들어가고, 왼쪽을 택하면 변화가 없다.</title>
+<text x="170" y="18" class="label " text-anchor="middle" style="font-size:13.5px;font-weight:700">칸 1의 추정값만 −12에서 −8로 바꾼다</text>
+<rect x="72" y="112" width="40" height="40" rx="3" style="fill:none;stroke:var(--ink);stroke-width:1.6;fill:var(--accent);fill-opacity:.12;stroke-width:2.4"/>
+<text x="92" y="137" class="label " text-anchor="middle" style="font-size:15px">1</text>
+<rect x="170" y="112" width="40" height="40" rx="3" style="fill:none;stroke:var(--ink);stroke-width:1.6"/>
+<text x="190" y="137" class="label " text-anchor="middle" style="font-size:15px">2</text>
+<rect x="268" y="112" width="40" height="40" rx="3" style="fill:none;stroke:var(--ink);stroke-width:1.6"/>
+<text x="288" y="137" class="label " text-anchor="middle" style="font-size:15px">3</text>
+<path d="M100 108Q141.0 72 174.9 103.3" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+<polygon points="180.0,108.0 176.4,98.6 170.3,105.2" style="fill:var(--ink)"/>
+<text x="141" y="46" class="label " text-anchor="middle" style="font-size:12.5px">오른쪽</text>
+<rect x="126" y="55" width="30" height="19" rx="9" style="fill:var(--accent);fill-opacity:.2;stroke:var(--accent);stroke-width:1.5"/><text x="141" y="69.5" class="label " text-anchor="middle" style="font-size:13px;font-weight:700">−4</text>
+<path d="M198 108Q239.0 72 272.9 103.3" class="line" style="stroke:var(--muted);stroke-width:1.8;stroke-dasharray:5 4"/>
+<polygon points="278.0,108.0 274.4,98.6 268.3,105.2" style="fill:var(--muted)"/>
+<text x="239" y="46" class="label " text-anchor="middle" style="font-size:12.5px">왼쪽</text>
+<text x="239" y="71" class="label muted" text-anchor="middle" style="font-size:12.5px">변화 없음</text>
+<path d="M182 156Q141.0 192 107.1 160.7" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+<polygon points="102.0,156.0 105.6,165.4 111.7,158.8" style="fill:var(--ink)"/>
+<text x="141" y="216" class="label " text-anchor="middle" style="font-size:12.5px">오른쪽</text>
+<rect x="126" y="183" width="30" height="19" rx="9" style="fill:var(--warm);fill-opacity:.2;stroke:var(--warm);stroke-width:1.5"/><text x="141" y="197.5" class="label " text-anchor="middle" style="font-size:13px;font-weight:700">+4</text>
+<path d="M69 142C30 156 30 108 63 121" class="line" style="stroke:var(--ink);stroke-width:1.8;stroke-dasharray:5 4"/>
+<polygon points="70.0,124.0 63.6,116.2 59.9,124.4" style="fill:var(--ink)"/>
+<text x="34" y="85" class="label " text-anchor="middle" style="font-size:12.5px">왼쪽</text>
+<rect x="5" y="159" width="30" height="19" rx="9" style="fill:var(--accent);fill-opacity:.2;stroke:var(--accent);stroke-width:1.5"/><text x="20" y="173.5" class="label " text-anchor="middle" style="font-size:13px;font-weight:700">−4</text>
+<rect x="39" y="159" width="30" height="19" rx="9" style="fill:var(--warm);fill-opacity:.2;stroke:var(--warm);stroke-width:1.5"/><text x="54" y="173.5" class="label " text-anchor="middle" style="font-size:13px;font-weight:700">+4</text>
+<rect x="9" y="237" width="30" height="19" rx="9" style="fill:var(--accent);fill-opacity:.2;stroke:var(--accent);stroke-width:1.5"/><text x="24" y="251.5" class="label " text-anchor="middle" style="font-size:13px;font-weight:700">−4</text>
+<text x="46" y="251.5" class="label " text-anchor="start" style="font-size:12.5px">빼는 자리 −V(S<tspan dy="3" style="font-size:.78em">t</tspan><tspan dy="-3">&#8203;</tspan>)에 들어간 변화</text>
+<rect x="9" y="265" width="30" height="19" rx="9" style="fill:var(--warm);fill-opacity:.2;stroke:var(--warm);stroke-width:1.5"/><text x="24" y="279.5" class="label " text-anchor="middle" style="font-size:13px;font-weight:700">+4</text>
+<text x="46" y="279.5" class="label " text-anchor="start" style="font-size:12.5px">더하는 자리 +V(S<tspan dy="3" style="font-size:.78em">t+1</tspan><tspan dy="-3">&#8203;</tspan>)에 들어간 변화</text>
+</svg>
+<figcaption><b>칸 1의 추정값은 칸 1을 떠날 때 빼는 자리에, 칸 1로 들어올 때 더하는 자리에 들어간다.</b> 칸 1에서 왼쪽을 택하면 칸 1을 떠나 칸 1로 들어오므로 두 자리에 모두 들어간다. 칸 3을 떠나는 두 걸음에는 변화가 없어 그리지 않았다.</figcaption>
+</figure>
+
+<p>빼는 자리의 −4는 칸 1의 두 action에 똑같이 들어가므로, 두 action의 차에는 남지 않는다. 더하는 자리의 +4는 칸 1에서는 왼쪽에만, 칸 2에서는 오른쪽에만 들어가 차를 바꾼다.</p>
+
+<p>정확한 value로 구한 TD error는 칸 1, 2, 3에서 오른쪽을 택하면 1, −3, 5이고 왼쪽을 택하면 −1, 3, −5다. 예를 들어 칸 2에서 오른쪽을 택하면 ${-1-12-(-10)=-3}$이다. 여기에 그림의 변화를 더하고, 두 action의 차에 지나는 횟수의 평균과 $\frac14$을 곱하자.</p>
+
+<ul>
+<li>칸 1. 오른쪽은 ${1-4=-3}$, 왼쪽은 ${-1-4+4=-1}$이다. 차가 2에서 −2가 되고, 어림에 더하는 양의 평균은 ${6\cdot\frac14\cdot(-2)=-3}$이다.</li>
+<li>칸 2. 오른쪽은 ${-3+4=1}$, 왼쪽은 그대로 3이다. 차가 −6에서 −2가 되고, 더하는 양의 평균은 ${4\cdot\frac14\cdot(-2)=-2}$다.</li>
+<li>칸 3. 그대로 5와 −5다. 차가 10이므로 더하는 양의 평균은 ${2\cdot\frac14\cdot10=5}$다.</li>
+</ul>
+
+<p>모두 더하면 ${-3-2+5=0}$이다. 칸 1의 추정값 하나만 틀렸는데 어림의 기댓값이 2에서 0이 되었다.</p>
+
+<p>이제 세 추정값을 모두 바꾸어 보자. 칸 1, 2, 3의 추정값을 $V_1,V_2,V_3$으로 쓰자. 한 칸을 떠나는 두 걸음에서는 같은 수를 빼고 같은 −1을 받는다. 그래서 두 TD error의 차는 오른쪽을 택할 때 가는 칸의 추정값에서 왼쪽을 택할 때 가는 칸의 추정값을 뺀 것이다. 여기에 지나는 횟수의 평균과 $\frac14$을 곱하면 칸마다 어림에 더하는 양의 평균이다.</p>
+
+$$\begin{aligned}\text{칸 1:}\quad&amp;6\cdot\tfrac14\,(V_2-V_1)\\\text{칸 2:}\quad&amp;4\cdot\tfrac14\,(V_1-V_3)\\\text{칸 3:}\quad&amp;2\cdot\tfrac14\,(0-V_2)\end{aligned}$$
+
+<p>정확하지 않은 추정값이 있어도 합이 정확한 기울기 2가 되게 할 수 있을까? 짐작한 뒤 움직여 보자.</p>
+
+<figure class="interactive" id="fig-critic">
+<div class="plot-host" id="critic-plot"></div>
+<div class="readout" id="critic-readout">어림의 기댓값 <b id="critic-sum">2</b></div>
+<div class="controls">
+<div class="control"><label for="critic-v1">칸 1의 추정값 <span id="critic-v1-value">−12</span></label><input type="range" id="critic-v1" min="-20" max="0" step="1" value="-12"></div>
+<div class="control"><label for="critic-v2">칸 2의 추정값 <span id="critic-v2-value">−10</span></label><input type="range" id="critic-v2" min="-20" max="0" step="1" value="-10"></div>
+<div class="control"><label for="critic-v3">칸 3의 추정값 <span id="critic-v3-value">−6</span></label><input type="range" id="critic-v3" min="-20" max="0" step="1" value="-6"></div>
+<div class="button-row" style="justify-content:center"><button type="button" class="tap" id="critic-exact">정확한 value로</button><button type="button" class="tap" id="critic-same">모두 −12로</button></div>
+</div>
+<figcaption><b>추정값 하나를 움직일 때 어느 막대가 함께 움직이는지 보자.</b> 왼쪽 세 막대는 칸마다 어림에 더하는 양의 평균이고, 넷째 막대는 셋을 더한 어림의 기댓값이다. 끊어진 선은 정확한 기울기 2다. ${p=\frac12}$로 고정했다.</figcaption>
+</figure>
+
+<p>할 수 있다. 칸 2와 3의 추정값만 5씩 크게 해 −12, −5, −1로 두면 세 막대가 10.5, −11, 2.5이고 합은 2다. 칸마다 보면 정확한 3, −6, 5와 다르지만, 달라진 양이 서로 상쇄되었다. 그러니 추정값이 틀리면 bias가 <b>생길 수 있지만</b> 언제나 생기는 것은 아니다.</p>
+
+<h2 id="learn">세 칸 길에서 확인한다</h2>
+
+<p>어림의 기댓값이 정확한 기울기와 다르면 방향까지 반대가 될 수 있을까? 먼저 $\theta$와 critic을 고정하고 본다.</p>
+
+<h3 id="fixed">고정하고 보아도 방향이 반대일 수 있다</h3>
+
+<p>세 칸 길에서는 정확한 기울기와 어림의 기댓값을 $p$마다 계산할 수 있다. 정확한 기울기는 <a href="1036-policy-gradient-methods.html#formula-corridor">${F'(\theta)=-2e^\theta+4e^{-\theta}}$</a>이고, $p$가 약 0.586일 때 0이다. 이때 return의 평균 $F(\theta)$가 가장 크다.</p>
+
+<p>모든 칸에 수 하나를 쓰는 critic을 다시 보자. $\theta$를 고정하고 critic이 그 $p$에서의 TD fixed point에 이르렀다고 하자. 이 수는 걸음 수의 평균에 −1을 곱한 것이다. 도착하지 않는 걸음의 TD error는 −1이고, 도착하는 걸음의 TD error는 −1에 걸음 수의 평균을 더한 것이다.</p>
+
+<p>모든 걸음에 똑같이 들어 있는 −1은 어느 action을 택하든 같은 수라 <a href="1037-policy-gradient-theorem.html#thm-before">기댓값에 남지 않는다</a>. 남는 것은 도착하는 걸음에서 log 확률의 미분에 곱하는 걸음 수의 평균이다. 도착하는 걸음은 episode마다 하나이고, 언제나 칸 3에서 오른쪽을 택한 걸음이다. 그래서 log 확률의 미분은 $1-p$다. 걸음 수의 평균은 <a href="1036-policy-gradient-methods.html#formula-corridor">$F(\theta)$</a>에 −1을 곱한 ${\frac{2(2-p)}{p(1-p)}=\frac4p+\frac2{1-p}}$이므로, 어림의 기댓값은 다음과 같다.</p>
+
+$$(1-p)\left(\frac4p+\frac2{1-p}\right)=\frac4p-2$$
+
+<p>${0\lt p\lt1}$이면 $\frac4p$가 4보다 크므로, 기댓값은 언제나 2보다 크다.</p>
+
+<figure id="fig-by-p">
+<div class="plot-host" id="by-p-plot"></div>
+<figcaption><b>$p$가 0.586보다 크면 정확한 기울기는 음수인데 어림의 기댓값은 여전히 양수다.</b> 가로는 고정한 $p$이고, 세로는 정확한 기울기 $F'(\theta)$와 어림의 기댓값이다. Critic은 모든 칸에 수 하나를 쓰고, 그 $p$에서의 TD fixed point에 있다.</figcaption>
+</figure>
+
+<p>${p=0.6}$이면 정확한 기울기는 약 −0.33이고 어림의 기댓값은 약 4.67이다. Return의 평균을 키우려면 $\theta$를 줄여야 하는데, 이 어림으로는 평균해서 $\theta$를 키우게 된다.</p>
+
+<h3 id="together">둘을 함께 고치며 배운다</h3>
+
+<p>실제 algorithm에서는 $\theta$와 critic이 함께 바뀐다. <a href="#def-one-step-actor-critic">One-step actor-critic</a>의 3번은 지금 policy의 value를 추정하는 일이고, 4번은 그 추정값으로 policy를 고치는 일이다. 두 일을 번갈아 하는 방법이 <a href="1019-policy-iteration.html#def-generalized-policy-iteration">generalized policy iteration</a>이다. 여기서는 한 걸음씩 번갈아 한다. $\theta$가 걸음마다 바뀌므로, critic은 조금 전의 policy로 겪은 걸음까지 섞어서 배운다. 앞의 정리와 곡선으로 배우는 동안의 결과를 보장할 수는 없다.</p>
+
+<p>그러니 실제로 실행해 보자. 한 critic은 칸마다 추정값을 두고, 다른 critic은 모든 칸에 수 하나를 쓴다. 둘 다 추정값 0과 ${p=0.05}$에서 시작하고 ${\alpha_\theta=0.01}$, ${\alpha_w=0.1}$로 둔다. 도착하면 $\theta$와 추정값은 그대로 두고 칸 1에서 다시 시작한다. 이렇게 100,000걸음을 가는 실험을 critic마다 따로 200번 했다.</p>
+
+<div class="table-wrap" id="table-learn">
+<table>
+<caption>배운 뒤의 $F(\theta)$. 그때의 $\theta$를 $F(\theta)$의 정확한 식에 넣어 구한 값 200개의 중앙값이다. 출발할 때는 약 −82.1이고, 가장 큰 값은 약 −11.66이다.</caption>
+<thead><tr><th scope="col">Critic</th><th scope="col">1,000걸음</th><th scope="col">10,000걸음</th><th scope="col">100,000걸음</th></tr></thead>
+<tbody>
+<tr><th scope="row">칸마다 추정값</th><td>약 −11.8</td><td>약 −11.7</td><td>약 −11.7</td></tr>
+<tr><th scope="row">모든 칸에 수 하나</th><td>약 −16</td><td>−165 안팎</td><td>−1,700 안팎</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>칸마다 추정값을 두면 $F(\theta)$가 가장 큰 값 가까이 커졌다. 수 하나를 쓰면 1,000걸음 뒤에는 출발할 때보다 컸지만, 10,000걸음 뒤에는 출발할 때보다도 작아졌다. 그동안 $p$는 어떻게 바뀌었을까?</p>
+
+<figure id="fig-learn">
+<div class="plot-host" id="learn-plot"></div>
+<figcaption><b>수 하나를 쓴 critic으로 배우면 $p$가 0.586을 지나서도 계속 커진다.</b> 선은 실험 200개에서 얻은 $p$의 중앙값이고, 띠는 작은 쪽 10%와 큰 쪽 10%를 뺀 범위다. 가로축은 한 눈금마다 열 배가 된다. 끊어진 선은 $F(\theta)$가 가장 큰 ${p\approx0.586}$이다.</figcaption>
+</figure>
+
+<p>$p$가 0.586을 지나 1에 가까워질수록 $F(\theta)$는 작아진다. 오른쪽만 자꾸 택해 칸 1과 2를 오래 오가기 때문이다. 고정하고 구한 앞의 곡선에서는 $p$가 0.586을 지나도 어림의 기댓값이 양수였다. 실제로 배울 때도 수 하나를 쓰는 critic으로는 $p$가 줄어드는 쪽으로 돌아서지 않았다.</p>
+
+<p>난수를 바꾸거나, 두 step size를 절반이나 두 배로 바꾸거나, ${p=\frac12}$에서 출발해도 100,000걸음 뒤의 결론은 같았다. 칸마다 추정값을 둔 critic이 잘된 것도 이 길에서 본 결과일 뿐, 다른 문제에서도 잘된다는 보장은 아니다.</p>
+
+<h2 id="answer">답</h2>
+
+<div class="box key" id="key-answer">
+<p class="box-label">질문의 답</p>
+<p><b>커질 때도 있지만 보장은 없다.</b></p>
+<ul>
+<li><b>Value가 정확할 때.</b> <a href="#thm-critic-error">정리</a>의 조건이 성립하면 어림의 기댓값은 return의 평균의 gradient다. 여기서 어림은 한 episode 동안 $\theta$를 고정하고, TD error에 $\gamma^t$과 log 확률의 gradient를 곱해 모두 더한 것이다.</li>
+<li><b>Value를 추정할 때.</b> 같은 조건에서 추정값도 고정하고 보면, 다음 state의 추정값을 더하는 자리의 오차가 기댓값에 남을 수 있다. 그래서 어림의 기댓값이 gradient와 다를 수 있고, 반대 방향일 수도 있다.</li>
+<li><b>걸음마다 고칠 때.</b> $\theta$와 critic이 함께 바뀐다. 둘을 고정하고 증명한 정리로는 배우는 동안 return의 평균이 커진다고 보장할 수 없다.</li>
+</ul>
+<p>세 칸 길에서 실행해 보니, 칸마다 추정값을 둔 critic으로는 return의 평균이 가장 큰 값 가까이 커졌다. 모든 칸에 수 하나를 쓴 critic으로는 커졌다가 출발할 때보다 작아졌다.</p>
+</div>
+
+<h2 id="names">이름을 다르게 쓰는 책</h2>
+
+<p>추정한 value를 baseline으로만 쓰는 방법은 이 책에서 actor-critic이라고 하지 않는다. 빼는 추정값만으로는 action의 결과를 평가하지 않기 때문이다. 이 방법까지 actor-critic이라고 부르는 책도 있다.</p>
+
+<p>정확한 value로 구한 TD error의 평균은 advantage였다. 그래서 TD error를 advantage 대신 곱했다. 이렇게 advantage를 추정한 수를 곱하는 actor-critic을 <b>advantage actor-critic</b>이라 하고 A2C로 줄여 쓴다. One-step actor-critic이 그 예다. 여러 기계가 겪은 기록을 모아 parameter를 한꺼번에 고치는 algorithm을 A2C라고 부르는 책도 있다. 여러 기계로 배우는 방법은 <a href="1332-distributed-reinforcement-learning.html">distributed reinforcement learning</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="open">남은 질문</h2>
+
+<p>한 걸음의 TD error에는 바로 다음 state의 추정값이 들어간다. 끝까지 기다린 return에는 추정값이 들어가지 않는다. 그 사이는 없을까? 몇 걸음을 더 겪은 뒤에 critic을 쓰면 어림은 어떻게 달라질까? <a href="1039-generalized-advantage-estimation.html">Generalized advantage estimation</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+<p class="box-label">이 장에서 기억할 것</p>
+<ul>
+<li><a href="#def-actor-critic">Actor</a>는 action을 정하는 policy이고, critic은 그 결과를 평가하는 데 쓰는 추정한 value다. <a href="#def-one-step-actor-critic">One-step actor-critic</a>에서는 걸음마다 TD error 하나로 둘을 모두 고친다. 종료의 추정값은 0이다.</li>
+<li><a href="#thm-critic-error">정리</a>의 조건에서 $\theta$와 추정값을 고정하면, 지금 state의 추정값을 빼는 자리의 오차는 어림의 기댓값을 바꾸지 않는다. 다음 state의 추정값을 더하는 자리의 오차는 바꿀 수 있다. 추정값이 모두 정확하면 기댓값은 gradient다.</li>
+<li>세 칸 길에서 ${p=\frac12}$일 때 모든 칸의 추정값을 −12로 두자. <a href="#table-six">빼는 자리에만 쓰면</a> 어림의 기댓값이 정확한 기울기 2이고, 더하는 자리에도 쓰면 6이다. 분산은 더하는 자리에도 쓴 쪽이 더 작다.</li>
+<li>걸음마다 고치며 배우는 동안에는 return의 평균이 커진다는 보장이 없다. 세 칸 길에서도 <a href="#table-learn">critic에 따라</a> 결과가 달랐다.</li>
+</ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-steps">
+<p class="box-label">질문 1</p>
+<p>세 칸 길에서 ${\gamma=0.9}$로 할인한다. 칸 1, 2, 3의 추정값은 −4, −3, −2이고, 시각 1에 action을 택할 때 ${p=0.4}$다. ${\alpha_w=\frac12}$, ${\alpha_\theta=0.1}$이다. 시각 1에 칸 2에서 왼쪽을 택했고, 시각 2에 칸 3에서 오른쪽을 택해 도착했다. <a href="#def-one-step-actor-critic">이 장의 algorithm</a>대로 고칠 때, 두 걸음에서 추정값은 얼마가 되고 $\theta$에는 얼마를 더하는지 구해 보자.</p>
+<details><summary>답 보기</summary>
+<p><b>시각 1.</b> 칸 3으로 갔으므로 TD error는 다음과 같다.</p>
+$$-1+0.9\cdot(-2)-(-3)=0.2$$
+<p>칸 2의 추정값은 ${-3+\frac12\cdot0.2=-2.9}$가 된다. 왼쪽을 택했으므로 log 확률의 미분은 −0.4다. $\theta$에는 다음을 더한다.</p>
+$$0.1\cdot0.9\cdot0.2\cdot(-0.4)=-0.0072$$
+<p>${p=0.4}$일 때 ${\theta=\ln\frac{0.4}{0.6}\approx-0.4055}$이므로, 고친 $\theta$는 약 −0.4127이다. 새 $p$는 ${\frac1{1+e^{0.4127}}\approx0.3983}$이다.</p>
+<p><b>시각 2.</b> 도착했으므로 종료의 추정값 0을 쓰고, TD error는 ${-1+0-(-2)=1}$이다. 칸 3의 추정값은 ${-2+\frac12\cdot1=-1.5}$가 된다. $\theta$에는 ${0.1\cdot0.9^2\cdot1\cdot(1-0.3983)}$, 약 0.0487을 더한다.</p>
+<p>시각 1의 TD error가 2로 나왔으면 다음 칸의 추정값을 빼먹은 것이다. $\theta$를 고칠 때 TD error로 0.2 대신 0.1을 썼으면, 고친 추정값 −2.9로 TD error를 다시 구한 것이다. 시각 2에서 종료의 추정값으로 0 대신 칸 3의 −2를 넣으면 TD error가 −0.8이 되어, 이 걸음에서 $\theta$를 반대쪽으로 고치게 된다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-shift">
+<p class="box-label">질문 2 · 틀린 문장 고치기</p>
+<p>‘세 추정값이 모두 정확한 value보다 5 크면 칸 사이의 차이는 정확하다. 그러니 ${p=\frac12}$에서 어림의 기댓값도 정확한 기울기 2다.’ 세 칸 길에서 ${\gamma=1}$일 때 이 문장을 고쳐 보자.</p>
+<details><summary>답 보기</summary>
+<p>추정값은 −7, −5, −1이다. 오른쪽을 택할 때 가는 칸의 추정값에서 왼쪽을 택할 때 가는 칸의 추정값을 뺀 차는 칸마다 다음과 같다.</p>
+$$\begin{aligned}\text{칸 1:}\quad&amp;-5-(-7)=2\\\text{칸 2:}\quad&amp;-7-(-1)=-6\\\text{칸 3:}\quad&amp;0-(-5)=5\end{aligned}$$
+<p>어림의 기댓값은 다음과 같다.</p>
+$$\tfrac14(6\cdot2-4\cdot6+2\cdot5)=-\tfrac12$$
+<p>정확한 기울기 2와 부호까지 다르다.</p>
+<p>칸 1과 2의 차는 정확하지만 칸 3의 차는 10이 아니라 5다. 종료의 추정값은 0으로 정해져 있어 함께 5만큼 커지지 않기 때문이다. 그래서 문장을 ‘칸 1, 2, 3 사이의 차이는 정확하지만, 종료와의 차이가 정확하지 않아 기댓값은 $-\frac12$이다’로 고친다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-narrow">
+<p class="box-label">질문 3 · 틀린 문장 고치기</p>
+<p>‘${p=\frac12}$에서 −12를 더하는 자리에도 쓴 어림은 분산이 3이고, 빼는 자리에만 쓴 어림은 277이다. 그러니 서로 독립인 episode 100개에서 구한 어림을 평균하면, 더하는 자리에도 쓴 쪽이 정확한 기울기 2에 더 가까울 것이다.’ 두 평균의 기댓값과 표준편차를 구해 고쳐 보자.</p>
+<details><summary>답 보기</summary>
+<p>서로 독립인 100개를 평균하면 기댓값은 그대로이고 <a href="048-sampling.html#formula-sample-mean">표준편차는 $\frac1{10}$배</a>가 된다.</p>
+<ul>
+<li>더하는 자리에도 쓴 어림의 평균은 기댓값이 6, 표준편차가 ${\frac{\sqrt3}{10}\approx0.17}$이다.</li>
+<li>빼는 자리에만 쓴 어림의 평균은 기댓값이 2, 표준편차가 ${\frac{\sqrt{277}}{10}\approx1.66}$이다.</li>
+</ul>
+<p>정확한 기울기 2와의 차를 제곱해 평균하면, <a href="317-point-estimation.html#thm-split">기댓값과 2의 차를 제곱한 수에 분산을 더한 값</a>이 된다. 100개를 평균하면 분산은 $\frac1{100}$배가 된다.</p>
+<ul>
+<li>더하는 자리에도 쓴 쪽: ${4^2+\frac3{100}=16.03}$</li>
+<li>빼는 자리에만 쓴 쪽: ${0^2+\frac{277}{100}=2.77}$</li>
+</ul>
+<p>그러니 100개를 평균하면 빼는 자리에만 쓴 쪽이 대체로 2에 더 가깝다.</p>
+</details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var byId = function (id) { return document.getElementById(id); };
+  var decimal = function (x, n) { var s = (Math.abs(x) + 1e-9).toFixed(n); return (x < 0 && Number(s) !== 0 ? '−' : '') + s; };
+  /* 정수이면 그대로, 아니면 소수 첫째 자리까지. 이 그림의 수는 모두 0.5의 배수다. */
+  var half = function (x) { return decimal(x, Math.abs(x - Math.round(x)) < 1e-9 ? 0 : 1); };
+  function dashed(node, width) { node.style.stroke = 'var(--ink)'; node.style.strokeWidth = width; node.style.strokeDasharray = '6 4'; return node; }
+  function tickText(fig, at, text, o) { fig.text(at, text, o).setAttribute('class', 'tick'); }
+
+  /* 칸마다 어림에 더하는 양의 평균. p = 1/2, 지나는 횟수의 평균은 6, 4, 2다. */
+  var inputs = [byId('critic-v1'), byId('critic-v2'), byId('critic-v3')];
+  function parts() {
+    var v = inputs.map(function (input) { return Number(input.value); });
+    return [6 / 4 * (v[1] - v[0]), 4 / 4 * (v[0] - v[2]), 2 / 4 * (0 - v[1])];
+  }
+  var total = function (list) { return list[0] + list[1] + list[2]; };
+  var bars = Plot.create(byId('critic-plot'), { x: [0, 4], y: [-36, 36], aspect: 0.62, maxWidth: 480, pad: { l: 40, r: 12, t: 10, b: 34 }, xTicks: [], yTicks: [-30, -15, 0, 15, 30], yFormat: function (y) { return decimal(y, 0); }, label: '칸마다 어림에 더하는 양의 평균과 그 합' }, function (fig) {
+    var list = parts(); list.push(total(list));
+    dashed(fig.line([3.06, 2], [3.94, 2], { cls: '' }), 1.8);
+    list.forEach(function (y, i) {
+      var bar = fig.rect([i + 0.25, 0], [i + 0.75, y], { cls: i < 3 ? 'fill-accent' : 'fill-warm' });
+      bar.style.fillOpacity = i < 3 ? 0.4 : 0.55;
+      /* 합이 0 이상 2 미만이면 수가 끊어진 선과 겹치므로 선 위에 적는다. */
+      fig.text([i + 0.5, i === 3 && y >= 0 ? Math.max(y, 2) : y], half(y), { dy: y < 0 ? 17 : -7, anchor: 'middle' });
+      fig.text([i + 0.5, -36], i < 3 ? '칸 ' + (i + 1) : '합', { dy: 21, anchor: 'middle', cls: i < 3 ? '' : 'warm' });
+    });
+  });
+  function show() {
+    inputs.forEach(function (input) { byId(input.id + '-value').textContent = decimal(Number(input.value), 0); });
+    var list = parts();
+    byId('critic-sum').textContent = half(total(list));
+    bars.redraw();
+    byId('critic-plot').querySelector('svg').setAttribute('aria-label', '칸 1, 2, 3에서 어림에 더하는 양의 평균은 ' + list.map(half).join(', ') + '이고 합은 ' + half(total(list)) + '이다. 정확한 기울기는 2다.');
+  }
+  function set(values) { inputs.forEach(function (input, i) { input.value = values[i]; }); show(); }
+  inputs.forEach(function (input) { input.addEventListener('input', show); });
+  byId('critic-exact').addEventListener('click', function () { set([-12, -10, -6]); });
+  byId('critic-same').addEventListener('click', function () { set([-12, -12, -12]); });
+  set([-12, -10, -6]);
+
+  var best = 2 - Math.SQRT2;
+  Plot.create(byId('by-p-plot'), { x: [0.3, 0.9], y: [-20, 15], aspect: 0.62, maxWidth: 480, pad: { l: 40, r: 18, t: 12, b: 46 }, xTicks: [], yTicks: [-20, -10, 0, 10], yFormat: function (y) { return decimal(y, 0); }, label: '가로는 오른쪽 확률 p. 정확한 기울기는 0.586에서 양수에서 음수로 바뀌고, 어림의 기댓값은 내내 양수다.' }, function (fig) {
+    [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9].forEach(function (p) { fig.line([p, -20], [p, 15], { cls: 'grid' }).setAttribute('class', 'grid'); tickText(fig, [p, -20], decimal(p, 1), { dy: 17, anchor: 'middle' }); });
+    var axis = fig.line([0.3, 0], [0.9, 0], { cls: '' }); axis.style.stroke = 'var(--muted)'; axis.style.strokeWidth = 1.6;
+    dashed(fig.line([best, -20], [best, 15], { cls: '' }), 1.4);
+    fig.curve(function (p) { return -2 * p / (1 - p) + 4 * (1 - p) / p; }, { cls: 'accent' }).style.strokeWidth = 2.6;
+    fig.curve(function (p) { return 4 / p - 2; }, { cls: 'warm' }).style.strokeWidth = 2.6;
+    fig.text([0.9, 5.4], '어림의 기댓값', { dx: -4, anchor: 'end', cls: 'warm' });
+    fig.text([0.78, -13], '정확한 기울기', { anchor: 'end', cls: 'accent' });
+    fig.text([best, -20], '0.586', { dx: -6, dy: -8, anchor: 'end' });
+    fig.text([0.9, -20], '오른쪽 확률 p', { dy: 38, anchor: 'end', cls: 'muted' });
+  });
+
+  /* 걸음 수마다 p의 중앙값, 10% 자리, 90% 자리. 실험 200개. */
+  var runs = {each:[[1.0,0.0502,0.0498,0.0502],[1.1139,0.0503,0.0498,0.0503],[1.2041,0.0504,0.0496,0.0504],[1.301,0.0505,0.0496,0.0506],[1.3979,0.0505,0.0496,0.051],[1.5051,0.0506,0.0498,0.0514],[1.6021,0.0507,0.0498,0.0518],[1.699,0.051,0.05,0.0522],[1.7993,0.0513,0.0502,0.0528],[1.8976,0.0519,0.0506,0.0535],[2.0,0.0527,0.0509,0.0549],[2.1004,0.0537,0.0515,0.0569],[2.1987,0.0555,0.0524,0.0597],[2.301,0.0584,0.0541,0.065],[2.3997,0.0626,0.0575,0.0723],[2.4997,0.0697,0.0608,0.0835],[2.5999,0.0871,0.0694,0.1129],[2.6998,0.1243,0.0866,0.1736],[2.8,0.2043,0.1356,0.3075],[2.8998,0.4032,0.2928,0.4725],[3.0,0.5329,0.4949,0.5669],[3.1,0.5679,0.5359,0.6059],[3.2,0.577,0.5414,0.6039],[3.2999,0.5781,0.5387,0.6095],[3.4,0.5754,0.537,0.6053],[3.5,0.5732,0.5355,0.6113],[3.6,0.5755,0.5422,0.61],[3.7,0.5732,0.5396,0.6103],[3.8,0.5733,0.5358,0.6075],[3.9,0.5745,0.5375,0.612],[4.0,0.5765,0.537,0.6128],[4.1,0.5742,0.5445,0.6094],[4.2,0.5763,0.5385,0.6131],[4.3,0.5756,0.5374,0.6094],[4.4,0.5769,0.5416,0.609],[4.5,0.5768,0.5501,0.6117],[4.6,0.575,0.542,0.6109],[4.7,0.5751,0.5434,0.6095],[4.8,0.5793,0.5426,0.6161],[4.9,0.5771,0.5373,0.6128],[5.0,0.576,0.5438,0.6054]],one:[[1.0,0.0502,0.0498,0.0502],[1.1139,0.0503,0.0498,0.0503],[1.2041,0.0499,0.0494,0.0504],[1.301,0.05,0.0495,0.0505],[1.3979,0.0501,0.0496,0.0506],[1.5051,0.0503,0.0494,0.0508],[1.6021,0.0505,0.0495,0.0512],[1.699,0.0507,0.0498,0.0519],[1.7993,0.051,0.0496,0.0524],[1.8976,0.0514,0.0499,0.054],[2.0,0.0521,0.05,0.0556],[2.1004,0.0538,0.0506,0.0586],[2.1987,0.0571,0.0514,0.064],[2.301,0.0617,0.0526,0.0733],[2.3997,0.0713,0.0567,0.0902],[2.4997,0.0878,0.0639,0.1258],[2.5999,0.1373,0.079,0.2256],[2.6998,0.3156,0.1397,0.4277],[2.8,0.5933,0.4509,0.6378],[2.8998,0.7352,0.709,0.7575],[3.0,0.8158,0.7961,0.8289],[3.1,0.8645,0.8519,0.877],[3.2,0.8993,0.8892,0.9074],[3.2999,0.9244,0.9157,0.9324],[3.4,0.9425,0.9373,0.9491],[3.5,0.9566,0.951,0.9608],[3.6,0.9665,0.9627,0.9696],[3.7,0.9741,0.9709,0.9766],[3.8,0.9797,0.9779,0.982],[3.9,0.9841,0.9824,0.9857],[4.0,0.9876,0.9861,0.9887],[4.1,0.9902,0.9892,0.9911],[4.2,0.9924,0.9916,0.9931],[4.3,0.994,0.9934,0.9946],[4.4,0.9952,0.9947,0.9957],[4.5,0.9962,0.9958,0.9966],[4.6,0.997,0.9967,0.9973],[4.7,0.9976,0.9974,0.9979],[4.8,0.9981,0.9979,0.9983],[4.9,0.9985,0.9983,0.9987],[5.0,0.9988,0.9987,0.999]]};
+  Plot.create(byId('learn-plot'), { x: [1, 5], y: [0, 1], aspect: 0.66, maxWidth: 480, pad: { l: 40, r: 26, t: 28, b: 46 }, xTicks: [], yTicks: [0, 0.2, 0.4, 0.6, 0.8, 1], label: '걸음 수에 따른 p의 중앙값. 칸마다 추정값을 두면 0.58 가까이에 머물고, 수 하나를 쓰면 1에 가까워진다.' }, function (fig) {
+    ['10', '100', '1000', '10000', '100000'].forEach(function (s, i) {
+      fig.line([i + 1, 0], [i + 1, 1], { cls: 'grid' }).setAttribute('class', 'grid');
+      tickText(fig, [i + 1, 0], s, { dy: 17, anchor: 'middle' });
+    });
+    dashed(fig.line([1, best], [5, best], { cls: '' }), 1.6);
+    [['each', 'accent'], ['one', 'warm']].forEach(function (pair) {
+      var data = runs[pair[0]], up = [], down = [];
+      data.forEach(function (d) { up.push(fig.sx(d[0]).toFixed(1) + ' ' + fig.sy(d[3]).toFixed(1)); down.unshift(fig.sx(d[0]).toFixed(1) + ' ' + fig.sy(d[2]).toFixed(1)); });
+      var band = fig.curve(function () { return 0; }, { cls: '' });
+      band.setAttribute('class', 'area'); band.setAttribute('d', 'M' + up.concat(down).join('L') + 'Z');
+      band.style.fill = 'var(--' + pair[1] + ')'; band.style.fillOpacity = 0.2;
+      for (var i = 1; i < data.length; i++) fig.line([data[i - 1][0], data[i - 1][1]], [data[i][0], data[i][1]], { cls: pair[1] }).style.strokeWidth = 2.6;
+    });
+    fig.text([5, 0.85], '모든 칸에 수 하나', { dx: -4, dy: 4, anchor: 'end', cls: 'warm' });
+    fig.text([5, 0.43], '칸마다 추정값', { dx: -4, dy: 4, anchor: 'end', cls: 'accent' });
+    fig.text([1, best], '0.586', { dx: 6, dy: -7 });
+    fig.text([1, 1], '오른쪽 확률 p', { dx: -36, dy: -12, cls: 'muted' });
+    fig.text([5, 0], '걸음 수', { dy: 39, anchor: 'end', cls: 'muted' });
+  });
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
