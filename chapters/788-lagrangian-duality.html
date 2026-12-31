@@ -3,20 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lagrangian duality · 수학이라는 언어</title>
+<title>Lagrangian duality: 제약에 가격을 매겨 얻는 하계 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="optimization">
 <meta name="book:order" content="4230">
-<meta name="book:summary" content="굽은 문제에서도 가격을 먼저 정해 한계를 얻는 dual problem을 만들 수 있나?">
+<meta name="book:summary" content="일차식이 아닌 문제에서도 가격을 먼저 정해 하계를 얻고, 그 하계가 최적값과 같아질 수 있나?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+#dual-table { width: 100%; font-variant-numeric: tabular-nums; }
+#dual-table th, #dual-table td { text-align: right; }
+@media (max-width: 420px) { #dual-table th, #dual-table td, #table-one-two th, #table-one-two td { padding-inline: 5px; font-size: 14px; } }
+#table-one-two td:first-child .katex { white-space: nowrap; }
+#dual-rows tr[aria-hidden] td { border-color: transparent; }
+#fig-dual .table-wrap { margin-block: 6px 12px; }
+</style>
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="굽은 문제에서도 가격을 먼저 정해 한계를 얻는 dual problem을 만들 수 있나?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="일차식이 아닌 문제에서도 가격을 먼저 정해 하계를 얻고, 그 하계가 최적값과 같아질 수 있나?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/788-lagrangian-duality.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="Lagrangian duality">
-<meta property="og:description" content="굽은 문제에서도 가격을 먼저 정해 한계를 얻는 dual problem을 만들 수 있나?">
+<meta property="og:title" content="Lagrangian duality: 제약에 가격을 매겨 얻는 하계">
+<meta property="og:description" content="일차식이 아닌 문제에서도 가격을 먼저 정해 하계를 얻고, 그 하계가 최적값과 같아질 수 있나?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/788-lagrangian-duality.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,13 +41,421 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>Lagrangian duality</h1>
-  <p class="lead">굽은 문제에서도 가격을 먼저 정해 한계를 얻는 dual problem을 만들 수 있나?</p>
+  <h1>Lagrangian duality: 제약에 가격을 매겨 얻는 하계</h1>
+  <p class="lead">일차식이 아닌 문제에서도 가격을 먼저 정해 하계를 얻고, 그 하계가 최적값과 같아질 수 있나?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">한도 대신 가격을 매긴다</h2>
+
+<p><a href="787-constraint-qualification.html#open">Constraint qualification</a> 장에서는 답에서 multiplier를 구했다. 답을 모를 때 multiplier를 먼저 정해 보면 무엇을 알 수 있을까? <a href="776-convex-optimization-problems.html#problem">붐비는 길</a>의 수송 문제에서 해 보자.</p>
+
+<p>도시 A, B, C는 물건을 30톤씩 받는다. 공장 P에서 A, B, C로 $a$, $b$, $c$톤을 보내고 나머지는 공장 Q에서 보낸다. 모두 Q에서 보내면 570이 들고, P에서 보내면 그보다 줄어든다. 여섯 길의 비용을 모두 더하면 다음과 같고 단위는 만 원이다.</p>
+
+$$\begin{gathered}f(a,b,c)=570-2a-7b+0.1b^2-c\\0\le a,b,c\le30\end{gathered}$$
+
+<p>P→B는 붐비는 길이라 비용이 $2b+0.1b^2$이고, 그래서 $f$는 일차식이 아니다. P에 있는 물건은 50톤이므로 $a+b+c\le50$이다.</p>
+
+<p><a href="786-kkt-and-lagrangian-duality.html#problem">KKT conditions</a> 장에서는 $a$, $b$를 $x$, $y$로 쓰고 P→C의 양을 $50-x-y$로 썼다. 그 식에는 P가 50톤을 모두 보낸다는 조건이 이미 들어 있어 한도만 따로 없앨 수 없다. 그래서 여기서는 $c$를 변수로 둔다.</p>
+
+<p><a href="684-optimization-modeling.html#problem">수송 계획을 식으로 옮길 때</a>는 Q에 물건이 40톤 있었다. 여기서는 Q의 한도를 두지 않는다. 어느 도시에나 1톤을 Q 대신 P에서 보내면 비용이 줄어들므로, 가장 싼 계획은 P의 50톤을 다 쓴다. 그러면 Q는 40톤만 보내므로, 답은 KKT conditions 장과 같은 $(25,25,0)$이고 최적값은 407.5다. 수송 문제에서 '한도'는 P의 50톤 한도다.</p>
+
+<figure id="fig-limit-price">
+<div class="small-multiples two">
+<div><p class="cell-title">한도: 세 길을 함께 정한다</p><svg class="plot" viewBox="0 0 300 266" width="300" role="img" aria-label="P에서 A, B, C로 가는 세 길을 50톤 한도 하나가 묶는다."><path class="line curve" d="M64 108.8L223.3 67.8" style="stroke-width:2.4"/><path d="M232 65.6L224.5 72.7L222 63Z" style="fill:var(--ink)"/><text class="label" x="248" y="67" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">A</text><text class="label" x="168" y="73.4" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">5a</text><path class="line curve" d="M64 122L223 122" style="stroke-width:2.4"/><path d="M232 122L223 127L223 117Z" style="fill:var(--ink)"/><text class="label" x="248" y="127" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">B</text><text class="label" x="168" y="113" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">2b + 0.1b²</text><path class="line curve" d="M64 135.2L223.3 176.2" style="stroke-width:2.4"/><path d="M232 178.4L222 181L224.5 171.3Z" style="fill:var(--ink)"/><text class="label" x="248" y="187" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">C</text><text class="label" x="168" y="181.6" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">2c</text><circle cx="46" cy="122" r="17" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/><text class="label" x="46" y="127" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">P</text><ellipse cx="96" cy="122" rx="9" ry="27" style="fill:none;stroke:var(--warm);stroke-width:3"/><text class="label warm" x="92" y="30" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">한도: 합쳐서 50톤 이하</text><path class="line warm" d="M94 38L96 92" style="stroke-width:1.4"/><text class="label" x="150" y="238" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">한도를 지키는 가장 싼 비용은</text><text class="label" x="150" y="257" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">407.5만 원이다</text></svg></div>
+<div><p class="cell-title">가격: 길마다 따로 정한다</p><svg class="plot" viewBox="0 0 300 266" width="300" role="img" aria-label="세 길을 묶는 한도가 없고, P의 물건 1톤에 가격 λ가 있다."><path class="line curve" d="M64 108.8L223.3 67.8" style="stroke-width:2.4"/><path d="M232 65.6L224.5 72.7L222 63Z" style="fill:var(--ink)"/><text class="label" x="248" y="67" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">A</text><text class="label" x="168" y="73.4" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">5a</text><path class="line curve" d="M64 122L223 122" style="stroke-width:2.4"/><path d="M232 122L223 127L223 117Z" style="fill:var(--ink)"/><text class="label" x="248" y="127" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">B</text><text class="label" x="168" y="113" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">2b + 0.1b²</text><path class="line curve" d="M64 135.2L223.3 176.2" style="stroke-width:2.4"/><path d="M232 178.4L222 181L224.5 171.3Z" style="fill:var(--ink)"/><text class="label" x="248" y="187" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">C</text><text class="label" x="168" y="181.6" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">2c</text><circle cx="46" cy="122" r="17" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/><text class="label" x="46" y="127" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">P</text><text class="label accent" x="12" y="20" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">50톤을 넘으면 1톤을 λ에 사고</text><text class="label accent" x="12" y="39" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">남으면 1톤을 λ에 판다</text><path class="line accent" d="M40 46L45 103" style="stroke-width:1.4"/><text class="label" x="150" y="238" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">이 비용으로 407.5를</text><text class="label" x="150" y="257" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">알아낼 수 있을까?</text></svg></div>
+</div>
+<figcaption><b>한도를 가격으로 바꾼다.</b> 화살표 옆의 식은 P에서 보내는 비용이다. 첫째 그림에서는 세 길로 보내는 양의 합이 50톤을 넘지 않아야 한다. 둘째 그림에서는 50톤을 넘어도 된다. $\lambda$는 물건 1톤의 가격이다.</figcaption>
+</figure>
+
+<p>한도가 있으면 A로 1톤을 더 보낼지를 그 길만 보고 정할 수 없다. B나 C로 보내는 양을 줄여야 할 수도 있다. 세 길을 묶는 이 한도를 없애고, 대신 P의 물건 1톤에 가격 $\lambda\ge0$을 매기자. 50톤은 이미 가진 것이다. 모자라면 1톤을 $\lambda$에 더 사고, 남으면 같은 값에 판다. 그러면 내는 돈은 두 경우 모두 다음과 같다. 음수이면 그만큼 받는다는 뜻이다.</p>
+
+$$\lambda(a+b+c-50)$$
+
+<p>남은 물건은 팔지 못하고 모자랄 때만 산다고 하면, A로 보내는 1톤에 가격 $\lambda$를 내야 하는지가 B와 C로 보내는 양에 달려 있다. 그러면 길마다 따로 정할 수 없다.</p>
+
+<p>한도를 없애면 50톤을 넘는 계획도 나온다. 그래도 최적값이 얼마 이상인지는 알 수 있을까?</p>
+
+<p class="question">일차식이 아닌 문제에서도 가격을 먼저 정해 하계를 얻고, 그 하계가 최적값과 같아질 수 있나?</p>
+
+<p>하계는 한도를 지키는 모든 계획의 비용 이하인 수다.</p>
+
+<h2 id="price">가격이 있으면 길마다 따로 정한다</h2>
+
+<p>원래 비용에 내는 돈을 더한 것을 '가격을 매긴 비용'이라고 하자. 도시마다 항을 모으면 다음과 같다.</p>
+
+$$\begin{aligned}
+&amp;f+\lambda(a+b+c-50)\\
+&amp;=570-50\lambda+(\lambda-2)a\\
+&amp;\quad+\big((\lambda-7)b+0.1b^2\big)+(\lambda-1)c
+\end{aligned}$$
+
+<p>한 항에 변수가 하나씩만 있으므로 항마다 따로 가장 작게 하면 된다. $(\lambda-2)a$에서 2는 A로 가는 1톤을 Q 대신 P에서 보낼 때 아끼는 돈이고, $\lambda$는 그 1톤의 가격이다. 아끼는 돈이 가격보다 크면 $a$를 늘릴수록 이 항이 작아진다. P에 물건이 남아 있을 때도 마찬가지다. 보내지 않으면 그 가격에 팔 수 있기 때문이다. $\lambda=1.5$로 정하고 길마다 비교하자.</p>
+
+<p>1톤의 운임은 P→A가 5, Q→A가 7이므로 A에서는 2를 아낀다. C에서는 P→C가 2, Q→C가 3이라 1을 아낀다. B에서는 P→B의 비용 $2b+0.1b^2$의 순간변화율이 $2+0.2b$이고 Q→B의 운임이 9이므로, 아끼는 돈의 순간변화율이 $9-(2+0.2b)=7-0.2b$다.</p>
+
+<figure id="fig-roads">
+<div class="small-multiples">
+<div><p class="cell-title">P→A: 30톤</p><svg class="plot" viewBox="0 0 240 268" width="240" role="img" aria-label="P에서 A로 1톤 더 보낼 때 아끼는 돈과 가격 1.5. 30톤을 보낸다."><path class="area fill-accent" d="M30 176L226 176L226 188.5L30 188.5Z"/><text class="tick" x="24" y="230" text-anchor="end">0</text><text class="tick" x="24" y="180" text-anchor="end">2</text><text class="tick" x="24" y="130" text-anchor="end">4</text><text class="tick" x="24" y="80" text-anchor="end">6</text><text class="tick" x="24" y="30" text-anchor="end">8</text><text class="tick" x="30" y="244" text-anchor="middle">0</text><text class="tick" x="95.3" y="244" text-anchor="middle">10</text><text class="tick" x="160.7" y="244" text-anchor="middle">20</text><text class="tick" x="226" y="244" text-anchor="middle">30</text><path class="axis" fill="none" d="M30 26L30 226L226 226"/><path class="line warm" d="M30 188.5L226 188.5"/><path class="line accent" d="M30 176L226 176" style="stroke-width:3"/><text class="tick" x="226" y="262" text-anchor="end">보내는 양 (톤)</text><text class="tick" x="34" y="14" text-anchor="start">만 원</text><text class="label accent" x="128" y="167" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">아끼는 돈 2</text><text class="label warm" x="128" y="207.5" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">가격 1.5</text></svg></div>
+<div><p class="cell-title">P→B: 27.5톤</p><svg class="plot" viewBox="0 0 240 268" width="240" role="img" aria-label="P에서 B로 1톤 더 보낼 때 아끼는 돈과 가격 1.5. 27.5톤을 보낸다."><path class="area fill-accent" d="M30 51L209.7 188.5L209.7 188.5L30 188.5Z"/><text class="tick" x="24" y="230" text-anchor="end">0</text><text class="tick" x="24" y="180" text-anchor="end">2</text><text class="tick" x="24" y="130" text-anchor="end">4</text><text class="tick" x="24" y="80" text-anchor="end">6</text><text class="tick" x="24" y="30" text-anchor="end">8</text><text class="tick" x="30" y="244" text-anchor="middle">0</text><text class="tick" x="95.3" y="244" text-anchor="middle">10</text><text class="tick" x="160.7" y="244" text-anchor="middle">20</text><text class="tick" x="226" y="244" text-anchor="middle">30</text><path class="axis" fill="none" d="M30 26L30 226L226 226"/><path class="line warm" d="M30 188.5L226 188.5"/><path class="line accent" d="M30 51L226 201" style="stroke-width:3"/><text class="tick" x="226" y="262" text-anchor="end">보내는 양 (톤)</text><text class="tick" x="34" y="14" text-anchor="start">만 원</text><text class="label accent" x="111.9" y="100" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">7 − 0.2b</text><text class="label warm" x="95.3" y="207.5" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">가격 1.5</text><path class="line muted dashed" d="M209.7 188.5L209.7 226"/><circle class="dot curve" cx="209.7" cy="188.5" r="4.5"/></svg></div>
+<div><p class="cell-title">P→C: 0톤</p><svg class="plot" viewBox="0 0 240 268" width="240" role="img" aria-label="P에서 C로 1톤 더 보낼 때 아끼는 돈과 가격 1.5. 0톤을 보낸다."><text class="tick" x="24" y="230" text-anchor="end">0</text><text class="tick" x="24" y="180" text-anchor="end">2</text><text class="tick" x="24" y="130" text-anchor="end">4</text><text class="tick" x="24" y="80" text-anchor="end">6</text><text class="tick" x="24" y="30" text-anchor="end">8</text><text class="tick" x="30" y="244" text-anchor="middle">0</text><text class="tick" x="95.3" y="244" text-anchor="middle">10</text><text class="tick" x="160.7" y="244" text-anchor="middle">20</text><text class="tick" x="226" y="244" text-anchor="middle">30</text><path class="axis" fill="none" d="M30 26L30 226L226 226"/><path class="line warm" d="M30 188.5L226 188.5"/><path class="line accent" d="M30 201L226 201" style="stroke-width:3"/><text class="tick" x="226" y="262" text-anchor="end">보내는 양 (톤)</text><text class="tick" x="34" y="14" text-anchor="start">만 원</text><text class="label warm" x="128" y="179.5" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">가격 1.5</text><text class="label accent" x="128" y="220" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">아끼는 돈 1</text></svg></div>
+</div>
+<figcaption><b>가격 1.5에서 길마다 보내는 양.</b> 청록색 선은 아끼는 돈의 순간변화율이고, 주황색 선은 가격이다. 청록색 선이 가격보다 위에 있는 곳을 칠했고, 거기까지 보낸다.</figcaption>
+</figure>
+
+<p>세 길을 합치면 P에서 57.5톤을 보낸다. 원래 비용은 $f(30,27.5,0)=393.125$이고, 모자란 7.5톤을 사는 돈은 $1.5\cdot7.5=11.25$다. 그래서 가격을 매긴 비용은 404.375다. 이 계획은 한도를 어기므로 쓸 수 없다. 그러면 404.375는 쓸모없는 수일까?</p>
+
+<h2 id="bound">어느 가격에서도 최적값을 넘지 않는다</h2>
+
+<p>한도를 지키는 계획을 아무것이나 하나 잡자. 한도를 없앴으므로 이 계획도 여전히 후보다. 404.375는 모든 후보의 가격을 매긴 비용 가운데 가장 작은 값이니, 이 계획의 가격을 매긴 비용 이하다. 또 이 계획이 P에서 보내는 양은 50톤을 넘지 않고 가격은 0 이상이므로, 내는 돈이 0 이하다. 그래서 가격을 매긴 비용은 원래 비용 이하다. 식으로 쓰면 $a+b+c\le50$인 계획에서 다음과 같다.</p>
+
+$$404.375\le f+1.5(a+b+c-50)\le f$$
+
+<p>그러므로 404.375는 하계다. 가격 1.5가 0 이상이라는 것만 썼으므로, 0 이상인 다른 가격에서도 가격을 매긴 비용의 최솟값은 하계다.</p>
+
+<p>하계는 클수록 최적값에 가깝다. 가격이 얼마일 때 하계가 가장 클까? 그때 P에서는 몇 톤을 보낼까? 먼저 짐작해 보고 가격을 바꿔 보자.</p>
+
+<figure class="interactive" id="fig-dual">
+<div class="plot-host" id="dual-plot"></div>
+<div class="plot-host" id="amount-plot"></div>
+<div class="controls">
+<div class="control"><label for="dual-v">가격 $\lambda$ = <span id="dual-value">0.5</span></label><input type="range" id="dual-v" min="0" max="4" step="0.5" value="0.5"></div>
+</div>
+<div class="table-wrap">
+<table id="dual-table" aria-live="polite">
+  <thead><tr><th>계획<br>$(a,b,c)$</th><th>원래<br>비용</th><th>내는<br>돈</th><th>합<br>(하계)</th></tr></thead>
+  <tbody id="dual-rows"></tbody>
+</table>
+</div>
+<figcaption><b>가격마다의 하계와 P에서 보내는 양.</b> 위 그림의 곡선이 하계다. 아래 그림은 가격을 매긴 비용이 가장 작은 계획에서 P가 보내는 양이다. 가격 1에서는 C로, 가격 2에서는 A로 보낼 때 아끼는 돈이 가격과 같아 그런 계획이 여럿이다. 표에는 두세 계획만 적었다. 표의 돈은 단위가 만 원이고, 내는 돈이 음수이면 받는 돈이다.</figcaption>
+</figure>
+
+<p>하계는 가격 2에서 407.5로 가장 크고, 어느 가격에서도 점선을 넘지 않는다. 가격 3에서 구한 계획 (0,20,0)은 P의 한도를 지키고, 원래 비용은 470으로 최적값보다 크다. 남은 30톤을 팔아 90을 받으므로 하계는 380이다.</p>
+
+<h3 id="touch">가격 2에서는 하계가 최적값이다</h3>
+
+<p>가격이 2이면 $7-0.2b=2$에서 $b=25$이고, C에서 아끼는 돈 1은 가격보다 작으므로 $c=0$이다. A에서 아끼는 돈은 가격과 같으므로 $a$는 0부터 30까지 어느 값이어도 된다. 이 가운데 $a=25$이면 P에서 꼭 50톤을 보내 내는 돈이 0이다. 그래서 이 계획의 원래 비용이 바로 하계 407.5다. 이 계획은 가격을 바꾸어도 내는 돈이 0이라 가격을 매긴 비용이 407.5 그대로다. 하계는 모든 계획의 가격을 매긴 비용 가운데 가장 작은 값이므로, 다른 가격에서도 407.5를 넘지 못한다.</p>
+
+<p>한도를 지키는 계획 (25,25,0)의 비용이 하계와 같으므로 더 싼 계획은 없다. 다만 가격만으로는 $a$가 정해지지 않았다. $a+b+c=50$이라는 조건까지 써서 $a=25$를 얻었다.</p>
+
+<h2 id="dual">가격마다의 최솟값을 함수로 쓴다</h2>
+
+<p>하계를 얻은 과정에서는 이 문제의 운임도, 변수가 셋이라는 것도 쓰지 않았다. 그래서 다른 최적화 문제에서도 같은 방법으로 하계를 얻을 수 있다. 이제부터 $x$는 변수를, $\lambda$는 부등식 제약의 가격을, $\nu$는 등식 제약의 가격을 모두 모은 벡터다. 목적함수에 제약마다 가격을 곱해 더한 것은 <a href="786-kkt-and-lagrangian-duality.html#def-lagrangian">Lagrangian</a> $L(x,\lambda,\nu)$다.</p>
+
+<p>수송 문제에서는 한도에만 가격을 매기고 $0\le a,b,c\le30$은 그대로 지켰다. 이렇게 가격을 매기지 않은 제약을 모두 만족하는 점의 집합을 $X$로 쓴다.</p>
+
+<div class="box definition" id="def-dual-function">
+  <p class="box-label">정의 · dual function</p>
+  <p>공집합이 아닌 $X\subseteq\mathbb R^n$과 실숫값 함수 $f$, $g_i$, $h_j$가 있다. $x\in X$이고 $g_i(x)\le0$($i=1,\ldots,m$), $h_j(x)=0$($j=1,\ldots,k$)인 $x$ 가운데 $f(x)$를 가장 작게 하는 문제를 생각하자. 가격 $\lambda$, $\nu$에 $X$에서 구한 Lagrangian의 infimum을 대응시키는 다음 함수를 이 문제의 <b>dual function</b>(쌍대함수)이라고 한다.</p>
+  $$q(\lambda,\nu)=\inf_{x\in X}L(x,\lambda,\nu)$$
+</div>
+
+<p>$\inf$는 '인피멈'이라고 읽고, 값들의 하계 가운데 가장 큰 수를 뜻한다. 최솟값이 있으면 infimum은 최솟값이다. 값이 끝없이 작아져 하계가 없으면 $-\infty$로 쓴다.</p>
+
+<div class="table-wrap" id="table-symbols">
+<table class="explain">
+  <caption>수송 문제에서 기호가 뜻하는 것</caption>
+  <thead><tr><th>수송 문제</th><th>기호</th></tr></thead>
+  <tbody>
+    <tr><td>계획 $(a,b,c)$</td><td>$x$</td></tr>
+    <tr><td>$0\le a,b,c\le30$인 계획의 집합</td><td>$X$</td></tr>
+    <tr><td>$a+b+c-50$</td><td>$g_1(x)$</td></tr>
+    <tr><td>가격을 매긴 비용</td><td>$L(x,\lambda)$</td></tr>
+    <tr><td>가격마다의 하계</td><td>$q(\lambda)$</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>모든 제약에 가격을 매기면 $X=\mathbb R^n$이다.</p>
+
+<div class="box theorem" id="thm-weak">
+  <p class="box-label">정리 · weak duality</p>
+  <p>위의 문제에서 $x\in X$가 제약 $g_i(x)\le0$, $h_j(x)=0$을 모두 만족하고 $\lambda_i\ge0$이면, $\nu$가 무엇이든 다음이 성립한다.</p>
+  $$q(\lambda,\nu)\le f(x)$$
+</div>
+
+<p>까닭은 수송 문제에서와 같다.</p>
+
+<ol id="proof-weak">
+  <li><b>$q(\lambda,\nu)\le L(x,\lambda,\nu)$이다.</b> $x\in X$이고, infimum은 $X$에서 얻는 어느 값보다도 크지 않다.</li>
+  <li><b>$L(x,\lambda,\nu)\le f(x)$이다.</b> $L$은 $f(x)$에 $\lambda_ig_i(x)$와 $\nu_jh_j(x)$를 모두 더한 것이다. $\lambda_i\ge0$이고 $g_i(x)\le0$이므로 앞의 항은 0 이하이고, $h_j(x)=0$이므로 뒤의 항은 0이다.</li>
+</ol>
+
+<p>$f$와 $g_i$가 convex function이라는 조건도, 미분가능하다는 조건도 쓰지 않았다. $\lambda_i\ge0$이라는 조건은 뺄 수 없다. 부등식 제약의 가격이 음수이면 둘째 줄이 성립하지 않을 수 있다.</p>
+
+<p>하계 가운데 가장 큰 것을 찾는 일도 최적화 문제다.</p>
+
+<div class="box definition" id="def-dual-problem">
+  <p class="box-label">정의 · dual problem</p>
+  <p>$\lambda_i$가 모두 0 이상인 가격 $\lambda$, $\nu$ 가운데 $q(\lambda,\nu)$를 가장 크게 하는 것을 찾는 문제를 원래 문제의 <b>dual problem</b>(쌍대문제)이라고 한다. 원래 문제는 <b>primal problem</b>이라고 한다.</p>
+</div>
+
+<p>수송 문제에서는 dual problem의 답이 $\lambda=2$였다. 다른 문제에서도 제약을 모두 만족하는 $x^*\in X$와 $\lambda_i^*\ge0$인 가격에서 $q(\lambda^*,\nu^*)=f(x^*)$이면, $x^*$는 primal problem의 답이고 이 가격은 dual problem의 답이다. 제약을 만족하는 어느 $x$에서도 $f(x)$가 이 하계보다 작을 수 없고, 다른 가격의 하계도 $f(x^*)$보다 클 수 없기 때문이다.</p>
+
+<p>목적함수를 최대화하는 linear program도 목적함수의 부호를 바꿔 최소화 문제로 쓰고 $x\ge0$을 $X$에 두면, <a href="152-constrained-optimization.html#def-duality">linear programming duality</a> 장의 dual problem이 목적함수의 부호만 바뀌어 나온다.</p>
+
+<details id="linear">
+<summary>부스의 문제에서 확인하기</summary>
+<p><a href="152-constrained-optimization.html#problem">부스의 문제</a>에서는 $2x_1+x_2\le110$, $x_1+2x_2\le100$, $x\ge0$에서 이익 $3x_1+2x_2$를 가장 크게 했다. $-3x_1-2x_2$를 가장 작게 하는 문제로 바꾸고, 두 자원의 한도에 가격을 매긴다.</p>
+$$\begin{aligned}
+L&amp;=-3x_1-2x_2\\
+&amp;\quad+\lambda_1(2x_1+x_2-110)\\
+&amp;\quad+\lambda_2(x_1+2x_2-100)\\
+&amp;=-110\lambda_1-100\lambda_2\\
+&amp;\quad+(2\lambda_1+\lambda_2-3)x_1\\
+&amp;\quad+(\lambda_1+2\lambda_2-2)x_2
+\end{aligned}$$
+<p>$x_1$이나 $x_2$의 계수가 음수이면 그 변수를 키울수록 $L$이 끝없이 작아지므로 $q=-\infty$다. 두 계수가 모두 0 이상이면 $x=0$에서 가장 작고 $q=-110\lambda_1-100\lambda_2$다. 그래서 $q$를 가장 크게 하려면 $2\lambda_1+\lambda_2\ge3$, $\lambda_1+2\lambda_2\ge2$, $\lambda\ge0$에서 $110\lambda_1+100\lambda_2$를 가장 작게 하면 된다. 부스의 dual problem과 같다. $\lambda=(\frac43,\frac13)$에서 $q=-180$이고, 최대 이익은 180이다.</p>
+</details>
+
+<h2 id="strong">하계가 최적값과 같아지는 조건</h2>
+
+<p>수송 문제에는 하계가 최적값과 같아지는 가격이 있었다. 어떤 문제에 이런 가격이 있을까? 앞의 두 장에서 얻은 것을 이으면 조건을 하나 얻는다. <a href="787-constraint-qualification.html#def-slater">Slater's condition</a>이 성립하면 답 $x^*$에 KKT conditions의 multiplier가 있다. $f$와 $g_i$가 미분가능한 convex function이고 $h_j$가 일차식이면, 이 multiplier를 가격으로 쓴 Lagrangian은 convex function이고, stationarity에 따라 $x^*$에서 gradient가 0이다. 그래서 Lagrangian은 $x^*$에서 가장 작다. 이 점에서 부등식 제약에 내는 돈은 complementary slackness에 따라 0이고, 등식 제약에 내는 돈은 $h_j(x^*)=0$이라 0이다. 따라서 최솟값은 $f(x^*)$이고, 답의 multiplier가 바로 찾던 가격이다.</p>
+
+<div class="box theorem" id="thm-strong">
+  <p class="box-label">정리 · strong duality</p>
+  <p>$g_i(x)\le0$, $h_j(x)=0$에서 $f(x)$를 가장 작게 하는 문제가 다음을 모두 만족한다고 하자.</p>
+  <ul>
+    <li>$f$와 $g_i$는 모두 $\mathbb R^n$에서 미분가능한 convex function이고 $h_j$는 모두 일차식이다.</li>
+    <li>Slater's condition이 성립한다.</li>
+    <li>Optimal solution $x^*$가 있다.</li>
+  </ul>
+  <p>그러면 모든 제약에 가격을 매겼을 때 다음을 만족하는 $\lambda_i^*\ge0$과 $\nu_j^*$가 있다.</p>
+  $$q(\lambda^*,\nu^*)=f(x^*)$$
+  <p>수송 문제처럼 제약의 일부에만 가격을 매기고 나머지 제약은 $X$에 두어도, 그 dual function에서 이런 가격이 있다.</p>
+</div>
+
+<p><a href="153-strong-duality.html#thm-strong-duality">Linear program의 strong duality</a>에는 Slater's condition이 없었다. 제약이 모두 일차식이면 제약을 만족하는 점 하나만 있어도 Slater's condition이 성립하기 때문이다.</p>
+
+<div class="box proof" id="proof-strong">
+  <details>
+  <summary>증명 · KKT conditions의 multiplier를 가격으로 쓴다</summary>
+  <p>모든 제약에 가격을 매길 때를 먼저 보이고, 수송 문제처럼 일부 제약을 $X$로 옮겨도 되는 까닭을 이어서 보인다.</p>
+  <ol>
+    <li><b>모든 제약에 가격을 매기면 $x^*$의 multiplier에서 $q(\lambda^*,\nu^*)=f(x^*)$이다.</b>
+      <ul>
+        <li>$x^*$는 optimal solution이므로 local minimum이다. <a href="787-constraint-qualification.html#thm-slater">Slater's condition의 정리</a>에 따라 $x^*$와 함께 KKT conditions를 만족하는 $\lambda_i^*\ge0$과 $\nu_j^*$가 있다.</li>
+        <li>이 multiplier를 고정하면 $\lambda_i^*\ge0$이고 $h_j$가 일차식이므로 $L$은 $x$의 미분가능한 convex function이다. Stationarity에 따라 $x^*$에서 gradient가 0이다. 그래서 <a href="145-convexity.html#thm-convex-tests">tangent plane 부등식</a>에 따라 모든 $x\in\mathbb R^n$에서 $L(x,\lambda^*,\nu^*)\ge L(x^*,\lambda^*,\nu^*)$다.</li>
+        <li>Complementary slackness에서 $\lambda_i^*g_i(x^*)=0$이고 feasibility에서 $h_j(x^*)=0$이므로, $L(x^*,\lambda^*,\nu^*)=f(x^*)$다.</li>
+        <li>따라서 $L(x,\lambda^*,\nu^*)$의 최솟값은 $f(x^*)$이고, 이 값이 $q(\lambda^*,\nu^*)$다.</li>
+      </ul>
+    </li>
+    <li><b>일부 제약을 $X$로 옮겨도 남은 가격에서 하계는 여전히 $f(x^*)$다.</b>
+      <ul>
+        <li>옮긴 제약의 multiplier는 쓰지 않고 나머지는 1단계의 값을 그대로 쓴다. $X$는 옮긴 제약을 모두 만족하는 점의 집합이다.</li>
+        <li>$x\in X$이면 옮긴 제약에서 $g_i(x)\le0$, $h_j(x)=0$이다. $\lambda_i^*\ge0$이므로 뺀 항 $\lambda_i^*g_i(x)$는 0 이하이고, $\nu_j^*h_j(x)$는 0이다.</li>
+        <li>0 이하인 항을 빼면 값은 그대로이거나 커진다. 그래서 모든 $x\in X$에서 새 Lagrangian은 1단계의 Lagrangian 이상이고, 1단계에 따라 $f(x^*)$ 이상이다. 새 dual function의 값도 $f(x^*)$ 이상이다.</li>
+        <li>$x^*$는 제약을 모두 만족하므로 $x^*\in X$이고, 남은 부등식의 가격은 0 이상이다. <a href="#thm-weak">Weak duality</a>에 따라 새 dual function의 값은 $f(x^*)$ 이하이기도 하다. 그러므로 둘은 같다.</li>
+      </ul>
+    </li>
+  </ol>
+  <p><b>이 증명이 뜻하는 것.</b> 답에서 구한 multiplier를 가격으로 쓰면 하계가 가장 크다. 제약을 없애고 이 가격을 매기면, 제약을 어기는 점까지 모두 살펴봐도 Lagrangian의 값은 답 $x^*$에서의 값보다 작아지지 않는다.</p>
+  </details>
+</div>
+
+<p>수송 문제에서 확인하자. (10,10,10)에서는 모든 부등식이 등호 없이 성립하므로 Slater's condition이 성립한다. (25,25,0)에서 $-\nabla f=(2,\,7-0.2\cdot25,\,1)=(2,2,1)$이고, active constraint는 $a+b+c-50\le0$과 $-c\le0$이다.</p>
+
+$$(2,2,1)=2(1,1,1)+1(0,0,-1)$$
+
+<p>한도의 multiplier는 2이고, $c\ge0$의 multiplier는 1이다. $0\le a,b,c\le30$은 $X$에 두었으므로 1은 쓰지 않고 가격 2만 쓴다. $X$에서는 $1\cdot(-c)\le0$이므로 이 항을 빼도 하계가 작아지지 않는다.</p>
+
+<details id="wider">
+<summary>미분가능하지 않거나 답이 없을 때</summary>
+<p>$f$와 $g_i$가 $\mathbb R^n$에서 convex function이고 $h_j$가 일차식이며 Slater's condition이 성립한다고 하자. 제약을 만족하는 점들에서 목적함수의 값에 하계가 있으면, $\lambda_i^*\ge0$이고 $q(\lambda^*,\nu^*)$가 그 값들의 infimum과 같은 가격 $\lambda^*$, $\nu^*$가 있다. 이 정리의 증명은 다루지 않는다.</p>
+</details>
+
+<h2 id="gap">차이가 남는 문제</h2>
+
+<p>조건이 성립하지 않으면 어떤 일이 생길 수 있을까? 짐 5톤을 나르려고 10톤 트럭을 부른다. 한 대에 10만 원이고, 부르는 트럭 수 $z$는 0이나 1이다. $z$대에는 $10z$톤까지 실을 수 있으므로 $5-10z\le0$이어야 한다. 이 제약에서 비용 $10z$를 가장 작게 하자. 답은 $z=1$이고 최적값은 10이다.</p>
+
+<p>$X=\{0,1\}$로 두고 제약에 가격을 매기면 $L=10z+\lambda(5-10z)$다. $z=0$이면 $5\lambda$, $z=1$이면 $10-5\lambda$이고, $q(\lambda)$는 둘 가운데 작은 쪽이다.</p>
+
+<figure id="fig-truck">
+<svg class="plot" viewBox="0 0 360 270" width="430" role="img" aria-label="가격마다의 하계는 5λ와 10−5λ 가운데 작은 쪽이고 가장 큰 값은 5다. 최적값은 10이다."><text class="tick" x="33" y="232" text-anchor="end">0</text><path class="grid" d="M40 228L330 228"/><text class="tick" x="33" y="146.6" text-anchor="end">5</text><path class="grid" d="M40 142.6L330 142.6"/><text class="tick" x="33" y="61.2" text-anchor="end">10</text><path class="grid" d="M40 57.2L330 57.2"/><text class="tick" x="40" y="246" text-anchor="middle">0</text><text class="tick" x="185" y="246" text-anchor="middle">1</text><text class="tick" x="330" y="246" text-anchor="middle">2</text><path class="axis" fill="none" d="M40 23L40 228L330 228"/><path class="line warm dashed" d="M40 57.2L330 57.2"/><path class="line muted" d="M185 142.6L330 57.2"/><path class="line muted" d="M40 57.2L185 142.6"/><path class="line accent" d="M40 228L185 142.6L330 228" style="stroke-width:3.4"/><path class="line warm" d="M185 99.9L185 67" style="stroke-width:2"/><path d="M185 58L190 67L180 67Z" style="fill:var(--warm)"/><path class="line warm" d="M185 99.9L185 128.5" style="stroke-width:2"/><path d="M185 137.5L180 128.5L190 128.5Z" style="fill:var(--warm)"/><text class="label warm" x="194" y="102.2" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">차 5</text><text class="label warm" x="185" y="48.2" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">최적값 10</text><text class="label" x="114.2" y="201.6" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">5λ</text><text class="label" x="255.8" y="201.6" text-anchor="end" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">10 − 5λ</text><circle class="dot accent" cx="185" cy="142.6" r="5"/><text class="label accent" x="185" y="166.6" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">5</text><text class="tick" x="330" y="264" text-anchor="end">가격 λ (톤당 만 원)</text><text class="tick" x="45" y="14" text-anchor="start">만 원</text></svg>
+<figcaption><b>가장 큰 하계도 최적값보다 작다.</b> 굵은 꺾은선이 하계 $q(\lambda)$다. $\lambda=1$에서 5로 가장 크지만 최적값 10보다 5 작다.</figcaption>
+</figure>
+
+<p>가격 1에서는 트럭을 부르지 않아도($z=0$), 한 대 불러도($z=1$) $L$이 5다. 한쪽은 제약을 어기고, 다른 쪽은 짐을 싣고도 자리가 5톤 남는다. $5-10z=0$인 $z=\frac12$에서는 비용이 하계와 같은 5이지만, 트럭을 반 대 부를 수는 없다.</p>
+
+<p><a href="#thm-strong">Strong duality 정리</a>에서는 $X$로 옮기는 제약이 convex function의 부등식과 일차식의 등식이라 $X$가 convex set이었다. 여기서는 $X=\{0,1\}$이 convex set이 아니어서 그 정리를 쓸 수 없다. 그래도 5는 하계다. 다만 convex가 아닌 문제에서 언제나 이런 차이가 남는 것은 아니다.</p>
+
+<h2 id="meaning">가격 2의 뜻</h2>
+
+<p>가격 2로는 한도를 바꾼 문제의 하계도 구할 수 있다. P의 물건이 $50+u$톤일 때의 최적값을 $p(u)$라고 하자. $a+b+c\le50+u$인 계획에서 다음이 성립한다.</p>
+
+$$\begin{aligned}407.5=q(2)&amp;\le f+2(a+b+c-50)\\&amp;\le f+2u\end{aligned}$$
+
+<p>그러므로 $p(u)\ge407.5-2u$다.</p>
+
+<figure id="fig-change">
+<svg class="plot" viewBox="0 0 360 290" width="430" role="img" aria-label="최적값 p(u)는 직선 407.5−2u 아래로 내려가지 않고, u가 −25부터 5까지일 때 직선 위에 있다."><text class="tick" x="37" y="252" text-anchor="end">320</text><path class="grid" d="M44 248L344 248"/><text class="tick" x="37" y="195.8" text-anchor="end">360</text><path class="grid" d="M44 191.8L344 191.8"/><text class="tick" x="37" y="139.5" text-anchor="end">400</text><path class="grid" d="M44 135.5L344 135.5"/><text class="tick" x="37" y="83.2" text-anchor="end">440</text><path class="grid" d="M44 79.2L344 79.2"/><text class="tick" x="37" y="27" text-anchor="end">480</text><path class="grid" d="M44 23L344 23"/><text class="tick" x="86.9" y="266" text-anchor="middle">−20</text><text class="tick" x="172.6" y="266" text-anchor="middle">0</text><text class="tick" x="258.3" y="266" text-anchor="middle">20</text><text class="tick" x="344" y="266" text-anchor="middle">40</text><path class="axis" fill="none" d="M44 23L44 248L344 248"/><path class="line warm dashed" d="M44 40.6L344 237.5"/><path class="line accent" d="M44 37.1L46.1 39.1L48.3 41.1L50.4 43.1L52.6 44.9L54.7 46.7L56.9 48.5L59 50.1L61.1 51.7L63.3 53.2L65.4 54.6L67.6 56L69.7 57.5L71.9 58.9L74 60.3L76.1 61.7L78.3 63.1L80.4 64.5L82.6 65.9L84.7 67.3L86.9 68.7L89 70.1L91.1 71.5L93.3 72.9L95.4 74.3L97.6 75.7L99.7 77.1L101.9 78.5L104 80L106.1 81.4L108.3 82.8L110.4 84.2L112.6 85.6L114.7 87L116.9 88.4L119 89.8L121.1 91.2L123.3 92.6L125.4 94L127.6 95.4L129.7 96.8L131.9 98.2L134 99.6L136.1 101L138.3 102.5L140.4 103.9L142.6 105.3L144.7 106.7L146.9 108.1L149 109.5L151.1 110.9L153.3 112.3L155.4 113.7L157.6 115.1L159.7 116.5L161.9 117.9L164 119.3L166.1 120.7L168.3 122.1L170.4 123.5L172.6 125L174.7 126.4L176.9 127.8L179 129.2L181.1 130.6L183.3 132L185.4 133.4L187.6 134.8L189.7 136.2L191.9 137.6L194 139L196.1 140.4L198.3 141.7L200.4 142.9L202.6 144.1L204.7 145.2L206.9 146.2L209 147.1L211.1 148L213.3 148.8L215.4 149.6L217.6 150.3L219.7 151L221.9 151.7L224 152.4L226.1 153.1L228.3 153.8L230.4 154.5L232.6 155.2L234.7 155.9L236.9 156.6L239 157.3L241.1 158L243.3 158.7L245.4 159.4L247.6 160.1L249.7 160.8L251.9 161.5L254 162.2L256.1 162.9L258.3 163.6L260.4 164.3L262.6 165L264.7 165.7L266.9 166.4L269 167.1L271.1 167.8L273.3 168.5L275.4 169.2L277.6 170L279.7 170.7L281.9 171.4L284 172.1L286.1 172.8L288.3 173.5L290.4 174.2L292.6 174.9L294.7 175.6L296.9 176.3L299 177L301.1 177.7L303.3 178.4L305.4 179.1L307.6 179.8L309.7 180.5L311.9 181.2L314 181.9L316.1 182.6L318.3 183.3L320.4 184L322.6 184.7L324.7 185.4L326.9 186.1L329 186.8L331.1 187.5L333.3 188.2L335.4 188.9L337.6 189.6L339.7 190.3L341.9 191L344 191.8" style="stroke-width:3"/><circle class="dot accent" cx="65.4" cy="54.6" r="4.5"/><text class="label" x="73.4" y="46.6" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">457.5</text><circle class="dot curve" cx="172.6" cy="125" r="4.5"/><text class="label" x="180.6" y="115" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">407.5</text><circle class="dot accent" cx="194" cy="139" r="4.5"/><text class="label" x="186" y="157" text-anchor="end" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">397.5</text><circle class="dot accent" cx="215.4" cy="149.6" r="4.5"/><text class="label" x="219.4" y="138.6" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">390</text><text class="label accent" x="288.3" y="161.5" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">p(u)</text><text class="label warm" x="275.4" y="214.5" text-anchor="end" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">407.5 − 2u</text><text class="tick" x="344" y="284" text-anchor="end">늘린 물건 u (톤)</text><text class="tick" x="49" y="16" text-anchor="start">만 원</text></svg>
+<figcaption><b>P의 물건 양을 바꾼 최적값은 직선 $407.5-2u$ 아래로 내려가지 않는다.</b> 청록색 선이 최적값 $p(u)$이고 주황색 점선이 이 직선이다. $-25\le u\le5$에서는 둘이 겹친다.</figcaption>
+</figure>
+
+<p>$-25\le u\le5$에서는 늘거나 줄어든 물건만큼 A로 보내는 양을 바꾼다. $u=5$이면 A로 30톤을 다 보낸다. 그다음부터는 B로 보내므로 1톤에 2보다 적게 아낀다. $u=10$이면 최적값은 $2\cdot10=20$이 아니라 17.5만 줄어 390이다. 그 뒤로는 C로 보내 1톤에 1을 아낀다.</p>
+
+<div class="box theorem" id="formula-change">
+  <p class="box-label">공식 · 한도를 바꾼 최적값</p>
+  <p>$g(x)\le0$, $x\in X$에서 $f$의 최적값을 $p(0)$이라 하고, 한도만 바꾼 $g(x)\le u$, $x\in X$에서의 최적값을 $p(u)$라고 하자. $\lambda^*\ge0$이고 $q(\lambda^*)=p(0)$이면, 최적값이 있는 모든 $u$에서 다음이 성립한다.</p>
+  $$p(u)\ge p(0)-\lambda^*u$$
+  <p>'한도를 1만큼 늘려 아낄 수 있는 비용은 $\lambda^*$를 넘지 않는다'고 읽는다.</p>
+</div>
+
+<p>$g(x)\le u$인 $x\in X$에서 $p(0)=q(\lambda^*)\le f(x)+\lambda^*g(x)\le f(x)+\lambda^*u$이기 때문이다. 둘째 부등식에서 $\lambda^*\ge0$을 썼다.</p>
+
+<p>$p$가 0에서 미분가능하면 $p'(0)=-\lambda^*$다. $p(u)+\lambda^*u$가 $u=0$에서 가장 작아 그곳의 derivative가 0이기 때문이다. $\lambda^*$는 한도를 늘릴 때 비용이 줄어드는 순간변화율이므로 <a href="154-sensitivity-analysis.html#def-shadow-price">shadow price</a>와 같은 뜻이다.</p>
+
+<h3 id="one-and-two">KKT conditions 장에서 구한 1과 다른 까닭</h3>
+
+<p><a href="786-kkt-and-lagrangian-duality.html#meaning">KKT conditions</a> 장에서는 같은 수송 문제의 multiplier를 1로 구했다. 그 장의 제약 $x+y\le50$은 P→C로 보내는 양 $50-x-y$가 0 이상이라는 뜻이었다. 여기서는 $c\ge0$이다. 두 수는 서로 다른 제약의 multiplier다.</p>
+
+<div class="table-wrap" id="table-one-two">
+<table class="explain">
+  <caption>두 제약의 multiplier와 최적값의 변화</caption>
+  <thead><tr><th>제약</th><th>바꾸는 것</th><th>최적값의<br>변화</th></tr></thead>
+  <tbody>
+    <tr><td>$a+b+c\le50$<br>multiplier 2</td><td>$u=1$: $a+b+c\le51$<br>1톤을 A로 더 보내 2를 아낀다</td><td>−2</td></tr>
+    <tr><td>$c\ge0$<br>multiplier 1</td><td>$u=-1$: $-c\le-1$, 곧 $c\ge1$<br>P의 50톤은 그대로 두고 A로 보낼 1톤을 C로 돌리므로, 아끼는 돈이 2에서 1로 줄어든다</td><td>+1</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>두 변화 모두 공식의 $-\lambda^*u$와 같다.</p>
+
+<h2 id="answer">처음 질문에 답한다</h2>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">질문의 답</p>
+  <p>그렇다. 일차식이 아니어도 제약에 가격을 매겨 최적값의 하계를 구할 수 있고, 조건이 성립하면 하계가 최적값과 같아지는 가격이 있다.</p>
+  <ul>
+    <li><b>부등식의 가격이 모두 0 이상이면 <a href="#def-dual-function">dual function</a>의 값 $q(\lambda,\nu)$는 언제나 최적값의 하계다.</b> 다만 $q(\lambda,\nu)=-\infty$이면 최적값이 얼마 이상인지 알 수 없다.</li>
+    <li><b>조건이 성립하면 같아지는 가격이 있다.</b> $f$와 $g_i$가 미분가능한 convex function이고 $h_j$가 일차식이며, Slater's condition이 성립하고 optimal solution이 있으면 $\lambda_i^*\ge0$이고 <a href="#thm-strong">$q(\lambda^*,\nu^*)$가 최적값과 같은 가격</a>이 있다.</li>
+  </ul>
+  <p>이 조건은 충분조건이다. 성립하지 않아도 같아질 수 있지만, <a href="#gap">가장 큰 하계가 최적값보다 작은 문제</a>도 있다. 하계가 최적값에 얼마든지 가까워지지만 <a href="#check-no-price">같아지는 가격은 없는 문제</a>도 있다.</p>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p id="concave">어느 문제에서나 $q$는 concave function이다. $x$를 하나 고정하면 $L(x,\lambda,\nu)$는 $\lambda$, $\nu$의 일차식이거나 상수식이고, $q$는 $x\in X$마다 하나씩 있는 이런 식들의 infimum이다. <a href="154-sensitivity-analysis.html#value-function">일차식 여럿 가운데 가장 작은 값이 concave function</a>인 것과 까닭이 같다. 두 가격과 그 사이의 가격에서 concave function의 부등식을 보자. 두 가격 가운데 하나에서 $q$가 $-\infty$이면 우변이 $-\infty$라 그대로 성립한다. 둘 다 유한하면 $q$는 그 사이에서도 유한하다.</p>
+
+<p>그런데 $q$는 꺾여 있을 수 있다. 수송 문제에서 계획 하나를 그대로 두면, $\lambda$를 바꿀 때 가격을 매긴 비용의 기울기는 보내는 양에서 50을 뺀 값이다. 가격이 2보다 조금 작으면 P에서 보내는 양이 55톤에 가깝고, 조금 크면 25톤에 가깝다. 그래서 <a href="#fig-dual">$q$의 곡선</a>은 $\lambda=2$에서 왼쪽 기울기가 $55-50=5$, 오른쪽 기울기가 $25-50=-25$다.</p>
+
+<ul>
+  <li>꺾인 곳에는 gradient가 없다. 하계를 가장 크게 하는 가격은 어떻게 찾을까? <a href="777-subgradients.html">Subgradient</a>와 <a href="779-subgradient-method.html">Subgradient method</a> 장에서 다룰 예정이다.</li>
+  <li>트럭의 수처럼 변수가 정수인 문제에서 최적값과 차이가 남는 하계는 어떻게 쓸까? <a href="793-lagrangian-relaxation.html">Lagrangian relaxation</a> 장에서 다룰 예정이다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li>부등식의 가격이 0 이상이면 제약을 만족하는 $x$에서 Lagrangian은 $f(x)$ 이하다. 그래서 그 infimum은 <a href="#thm-weak">최적값의 하계</a>다.</li>
+    <li><a href="#thm-strong">Strong duality 정리</a>의 조건이 성립하면, 답에서 구한 multiplier를 가격으로 쓸 때 하계가 최적값과 같다.</li>
+    <li>$\lambda^*\ge0$에서 하계가 최적값과 같으면, <a href="#formula-change">한도를 1만큼 늘려 아낄 수 있는 비용</a>은 $\lambda^*$ 이하다.</li>
+  </ul>
+</div>
+
+<h3 id="check-questions">확인 질문</h3>
+
+<div class="box try" id="check-bound">
+  <p class="box-label">1. 하계를 구하고 한도를 바꾸기</p>
+  <p>$x+y\ge4$에서 $x^2+y^2$을 가장 작게 하려고 한다. 이 제약에 가격 $\lambda\ge0$을 매기자.</p>
+  <ul>
+    <li>(가) $\lambda=2$에서 얻는 하계는 얼마인가?</li>
+    <li>(나) 가장 큰 하계와 그때의 가격, 최적값을 구해 보자.</li>
+    <li>(다) 제약을 $x+y\ge5$로 바꾸면 최적값은 얼마 이상인가? (나)의 결과만 써서 답해 보자.</li>
+  </ul>
+  <details>
+    <summary>답 보기</summary>
+    <p>제약을 $4-x-y\le0$으로 고치면 $L=x^2+y^2+\lambda(4-x-y)$다. $x=y=\frac\lambda2$에서 가장 작으므로 $q(\lambda)=4\lambda-\frac{\lambda^2}2$다.</p>
+    <ul>
+      <li>(가) $q(2)=8-2=6$이다.</li>
+      <li>(나) $q(\lambda)=8-\frac12(\lambda-4)^2$이므로 $\lambda=4$에서 8로 가장 크다. 제약을 만족하는 (2,2)에서 $x^2+y^2=8$이므로 최적값도 8이다.</li>
+      <li>(다) 새 제약은 $4-x-y\le-1$이므로 $u=-1$이다. <a href="#formula-change">공식</a>에 따라 새 최적값은 $8-4\cdot(-1)=12$ 이상이다. 실제 최적값은 (2.5,2.5)에서 12.5다.</li>
+    </ul>
+    <p>부호를 바꾸지 않고 $x+y-4$에 가격을 매기면 제약을 만족하는 점에서 돈을 낼 수 있어 하계라는 보장이 없다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-no-price">
+  <p class="box-label">2. 하계가 최적값에 가까워지기만 하는 문제</p>
+  <p><a href="787-constraint-qualification.html#table-expression">$x^2\le0$</a>에서 $x$를 가장 작게 하는 문제의 최적값은 0이다. $\lambda\ge0$에서 $q(\lambda)$를 구해 보자. 하계가 0이 되는 가격이 있나?</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>$L=x+\lambda x^2$이다. $\lambda=0$이면 $L=x$가 끝없이 작아지므로 $q(0)=-\infty$다. $\lambda&gt;0$이면 $x=-\frac1{2\lambda}$에서 가장 작고 $q(\lambda)=-\frac1{4\lambda}$이다.</p>
+    <p>$\lambda$를 키우면 하계가 0에 얼마든지 가까워지지만, 0이 되는 가격은 없다. $x^2&lt;0$인 점이 없어 Slater's condition이 성립하지 않으므로 strong duality 정리를 쓸 수 없는 문제다. 이와 달리 <a href="#gap">트럭 문제</a>에서는 가격을 어떻게 정해도 하계가 최적값보다 5 이상 작았다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-plan">
+  <p class="box-label">3. 하계로 계획을 평가하기</p>
+  <p>수송 문제에서 어떤 사람이 비용이 410인 계획 $(a,b,c)=(20,30,0)$을 가져왔다. 최적값은 모르고 $q(1.5)=404.375$만 안다고 하자.</p>
+  <ul>
+    <li>(가) 한도를 지키면서 이 계획보다 싼 계획이 있다면, 많아야 얼마나 더 싼가?</li>
+    <li>(나) 가격 1.5에서 구한 계획 (30,27.5,0)의 비용은 393.125다. 이 계획을 쓰면 되나?</li>
+  </ul>
+  <details>
+    <summary>답 보기</summary>
+    <ul>
+      <li>(가) 한도를 지키는 계획의 비용은 404.375 이상이므로 많아야 $410-404.375=5.625$만큼 싸다. 그만큼 싼 계획이 있다는 뜻은 아니다. 최적값이 407.5이므로 실제로는 2.5까지만 줄일 수 있다.</li>
+      <li>(나) 쓸 수 없다. P에서 57.5톤을 보내 한도를 어긴다. 가격을 매긴 문제에서 얻는 것은 비용의 하계이고, 그때 얻은 계획이 한도를 지킨다는 보장은 없다.</li>
+    </ul>
+  </details>
+</div>
+
+<!-- BODY:END -->
 
 </article>
 </main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  function byId(id) { return document.getElementById(id); }
+  function halo(node) { node.setAttribute('style', 'paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round'); }
+  function num(x) { return String(Math.round(x * 1000 + 1e-7) / 1000).replace('-', '−'); }
+  function clip(x) { return Math.max(0, Math.min(30, x)); }
+  function cost(p) { return 570 - 2 * p[0] - 7 * p[1] + 0.1 * p[1] * p[1] - p[2]; }
+  function amount(p) { return p[0] + p[1] + p[2]; }
+  var slider = byId('dual-v');
+  /* 가격을 매긴 비용이 가장 작은 계획. 아끼는 돈이 가격과 같은 길이 있으면 여럿을 적는다. */
+  function plans(l) {
+    var b = clip(5 * (7 - l));
+    if (l === 1) return [[30, b, 0], [30, b, 30]];
+    if (l === 2) return [[0, b, 0], [25, b, 0], [30, b, 0]];
+    return [[l < 2 ? 30 : 0, b, l < 1 ? 30 : 0]];
+  }
+  function q(l) { var p = plans(l)[0]; return cost(p) + l * (amount(p) - 50); }
+  var top = Plot.create(byId('dual-plot'), { x: [0, 4], y: [340, 420], xTicks: [0, 1, 2, 3, 4], yTicks: [340, 360, 380, 400, 420], xLabel: '가격 λ (톤당 만 원)', yLabel: '하계 (만 원)', aspect: 0.6, maxWidth: 460, pad: { l: 44, r: 16, t: 14, b: 40 }, label: '가격마다의 하계. 가격 2에서 407.5로 가장 크고 최적값 407.5를 넘지 않는다.' }, function (fig) {
+    var l = Number(slider.value);
+    fig.line([0, 407.5], [4, 407.5], { cls: 'warm dashed' });
+    [[0, 1], [1, 2], [2, 4]].forEach(function (r) { fig.curve(q, { cls: 'accent', from: r[0], to: r[1] }); });
+    halo(fig.text([4, 407.5], '최적값 407.5', { cls: 'warm', anchor: 'end', dy: -7 }));
+    fig.point([l, q(l)], { cls: 'curve', r: 6 });
+  });
+  var bottom = Plot.create(byId('amount-plot'), { x: [0, 90], y: [0, 2], xTicks: [0, 25, 50, 75], xLabel: 'P에서 보내는 양 (톤)', aspect: 0.32, maxWidth: 460, pad: { l: 44, r: 16, t: 4, b: 40 }, label: '가격을 매긴 비용이 가장 작은 계획에서 P가 보내는 양' }, function (fig) {
+    var ps = plans(Number(slider.value)), from = amount(ps[0]), to = amount(ps[ps.length - 1]);
+    fig.line([50, 0], [50, 2], { cls: 'warm dashed' });
+    halo(fig.text([50, 2], '한도 50', { cls: 'warm', dx: 6, dy: 13 }));
+    if (to > from) fig.line([from, 0.4], [to, 0.4], { cls: 'curve' }).setAttribute('style', 'stroke-width:7');
+    else fig.point([from, 0.4], { cls: 'curve', r: 6 });
+    halo(fig.text([from, 0.4], to > from ? num(from) + '~' + num(to) + '톤' : num(from) + '톤', { anchor: from > 80 ? 'end' : from > 52 ? 'start' : 'middle', dx: to > from && from < 50 ? 26 : 0, dy: -11 }));
+  });
+  function show() {
+    var l = Number(slider.value), ps = plans(l);
+    byId('dual-value').textContent = num(l);
+    slider.setAttribute('aria-valuetext', '가격 ' + num(l));
+    byId('dual-rows').innerHTML = [0, 1, 2].map(function (i) {
+      var p = ps[i];
+      if (!p) return '<tr aria-hidden="true"><td>&nbsp;</td><td></td><td></td><td></td></tr>';
+      return '<tr><td>(' + p.map(num).join(',') + ')</td><td>' + num(cost(p)) + '</td><td>' + num(l * (amount(p) - 50)) + '</td><td><b>' + num(cost(p) + l * (amount(p) - 50)) + '</b></td></tr>';
+    }).join('');
+    top.redraw(); bottom.redraw();
+  }
+  slider.addEventListener('input', show);
+  show();
+});
+</script>
 </body>
 </html>
