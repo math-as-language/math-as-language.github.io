@@ -5,18 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Regularization · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="machine-learning">
 <meta name="book:order" content="4755">
-<meta name="book:summary" content="변수를 넣고 빼는 것 말고, 모형의 복잡함을 이어서 조절할 수 있는가?">
+<meta name="book:summary" content="변수를 넣거나 빼지 않고, 모형의 복잡한 정도를 연속적으로 조절할 수 있는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="변수를 넣고 빼는 것 말고, 모형의 복잡함을 이어서 조절할 수 있는가?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<style>
+#table-cv-lambda table, #table-refit table { width:100%; max-width:560px; font-variant-numeric:tabular-nums; }
+#table-cv-lambda :is(td, th), #table-refit :is(td, th) { padding-inline:3px; text-align:center; }
+#lambda-number { display:inline-block; min-width:2.4em; }
+</style>
+<meta name="description" content="변수를 넣거나 빼지 않고, 모형의 복잡한 정도를 연속적으로 조절할 수 있는가?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/893-regularization.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
 <meta property="og:title" content="Regularization">
-<meta property="og:description" content="변수를 넣고 빼는 것 말고, 모형의 복잡함을 이어서 조절할 수 있는가?">
+<meta property="og:description" content="변수를 넣거나 빼지 않고, 모형의 복잡한 정도를 연속적으로 조절할 수 있는가?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/893-regularization.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -33,10 +39,726 @@
 
 <header class="chapter-head">
   <h1>Regularization</h1>
-  <p class="lead">변수를 넣고 빼는 것 말고, 모형의 복잡함을 이어서 조절할 수 있는가?</p>
+  <p class="lead">변수를 넣거나 빼지 않고, 모형의 복잡한 정도를 연속적으로 조절할 수 있는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">1칸과 6칸 사이</h2>
+
+<p><a href="892-cross-validation.html#problem">앞 장</a>의 첫 묶음에서는 10, 15, 20, 25, 30, 35&nbsp;°C에 한 판씩 심었다. 싹이 트면 1, 트지 않으면 0으로 낮은 온도부터 적은 기록은 001100이다. 여섯 온도를 1칸으로 묶으면 어느 온도에서나 싹이 튼 비율 $\frac13$로 예측한다. 6칸이면 온도마다 그 판의 답을 그대로 예측으로 쓴다.</p>
+
+<figure id="fig-gap">
+  <svg class="plot" viewBox="0 0 348 224" width="348" height="224" role="img" aria-label="첫 묶음으로 구한 예측. 1칸은 모든 온도에서 1/3이고 6칸은 10도부터 차례로 0, 0, 1, 1, 0, 0이다. 온도마다 두 예측 사이에 띠가 있다.">
+    <rect x="9.4" y="9.4" width="9.2" height="9.2" class="dot hollow"/>
+    <text x="26.0" y="19.0" class="label" text-anchor="start">6칸의 예측</text>
+    <path d="M122.0 14.0L150.0 14.0" class="line curve dashed"/>
+    <text x="158.0" y="19.0" class="label" text-anchor="start">1칸의 예측</text>
+    <rect x="250" y="6" width="14" height="17" style="fill:var(--ink);fill-opacity:.14"/>
+    <text x="272.0" y="19.0" class="label" text-anchor="start">둘 사이</text>
+    <path d="M34.0 186.0L338.0 186.0" class="grid"/>
+    <text x="26.0" y="190.0" class="tick" text-anchor="end">0</text>
+    <path d="M34.0 60.0L338.0 60.0" class="grid"/>
+    <text x="26.0" y="64.0" class="tick" text-anchor="end">1</text>
+    <text x="26.0" y="148.0" class="tick" text-anchor="end">1/3</text>
+    <rect x="55" y="144.0" width="14" height="42.0" style="fill:var(--ink);fill-opacity:.14"/>
+    <rect x="105" y="144.0" width="14" height="42.0" style="fill:var(--ink);fill-opacity:.14"/>
+    <rect x="155" y="60.0" width="14" height="84.0" style="fill:var(--ink);fill-opacity:.14"/>
+    <rect x="205" y="60.0" width="14" height="84.0" style="fill:var(--ink);fill-opacity:.14"/>
+    <rect x="255" y="144.0" width="14" height="42.0" style="fill:var(--ink);fill-opacity:.14"/>
+    <rect x="305" y="144.0" width="14" height="42.0" style="fill:var(--ink);fill-opacity:.14"/>
+    <path d="M34.0 144.0L338.0 144.0" class="line curve dashed"/>
+    <rect x="57.4" y="181.4" width="9.2" height="9.2" class="dot hollow"/>
+    <text x="62.0" y="214.0" class="tick" text-anchor="middle">10°C</text>
+    <rect x="107.4" y="181.4" width="9.2" height="9.2" class="dot hollow"/>
+    <text x="112.0" y="214.0" class="tick" text-anchor="middle">15°C</text>
+    <rect x="157.4" y="55.4" width="9.2" height="9.2" class="dot hollow"/>
+    <text x="162.0" y="214.0" class="tick" text-anchor="middle">20°C</text>
+    <rect x="207.4" y="55.4" width="9.2" height="9.2" class="dot hollow"/>
+    <text x="212.0" y="214.0" class="tick" text-anchor="middle">25°C</text>
+    <rect x="257.4" y="181.4" width="9.2" height="9.2" class="dot hollow"/>
+    <text x="262.0" y="214.0" class="tick" text-anchor="middle">30°C</text>
+    <rect x="307.4" y="181.4" width="9.2" height="9.2" class="dot hollow"/>
+    <text x="312.0" y="214.0" class="tick" text-anchor="middle">35°C</text>
+  </svg>
+  <figcaption><b>1칸의 예측과 6칸의 예측.</b> 앞 장에서는 1, 2, 3, 6칸만 비교했다.</figcaption>
+</figure>
+
+<p>먼저 두 방법을 같은 식으로 쓰자. 온도마다 ‘이 온도이면 1, 아니면 0’인 <a href="341-multiple-regression.html#def-dummy-variable">dummy variable</a>을 하나씩 두자. 10&nbsp;°C부터 차례로 번호 $j=1,\ldots,6$을 붙이고, $j$번째 변수의 계수를 $\beta_j$로 쓴다. 모든 온도의 예측에 똑같이 더하는 수는 $b$다. 한 온도에서는 변수 하나만 1이므로 $j$번째 온도의 예측은 $b+\beta_j$다.</p>
+
+<p>변수를 하나도 넣지 않으면 예측이 모두 $b$인 1칸의 모형이다. 하지만 변수를 넣거나 빼서 만들 수 있는 모형은 유한 개뿐이라, 예측을 연속적으로 바꿀 수 없다.</p>
+
+<p>그러면 여섯 변수를 모두 넣고 지금까지처럼 제곱 오차만 줄이면 어떤 예측이 나올까? $j$번째 온도의 답을 $y_j$로 쓰면 줄일 양은 다음과 같다.</p>
+$$\sum_{j=1}^6(y_j-b-\beta_j)^2$$
+
+<p>계수가 온도마다 따로 있으므로 모든 온도에서 예측을 답과 같게 할 수 있다. 합은 그때만 0으로 가장 작으므로, 나오는 예측은 언제나 6칸의 예측이다. 게다가 계수는 하나로 정해지지도 않는다. $b$를 1 늘리고 여섯 계수를 모두 1 줄여도 예측은 그대로다.</p>
+
+<p class="question">변수 여섯을 그대로 두고, 예측을 1칸의 예측과 6칸의 예측 사이에서 연속적으로 조절할 수 있을까?</p>
+
+<h2 id="penalty">Regularization: 제곱 오차에 벌점 더하기</h2>
+
+<p>여섯 계수가 모두 0이면 예측은 어느 온도에서나 $b$다. 변수를 빼지 않았는데도 1칸의 꼴이 된다. 그러니 계수가 0에서 멀어지지 않게 하면 예측을 1칸 쪽으로 옮길 수 있다. 계수가 0에서 멀수록 커지는 양을 제곱 오차에 더하고, 그 합을 줄이자. 이렇게 더하는 양을 벌점이라고 부르자.</p>
+
+<p>벌점으로는 계수의 제곱의 합을 쓰자. 제곱하면 양수인 계수와 음수인 계수가 서로 상쇄되지 않는다. 제곱 오차와 더해도 이차식이라 계산하기도 쉽다. $b$에는 벌점을 주지 않는다. $b$까지 0에 가까워지면 예측이 1칸의 예측이 아니라 0 쪽으로 가기 때문이다. 벌점에는 0 이상의 수 $\lambda$를 곱해 그 영향을 조절한다.</p>
+$$\sum_{j=1}^6(y_j-b-\beta_j)^2+\lambda\sum_{j=1}^6\beta_j^2$$
+
+<h3 id="one-coefficient">20&nbsp;°C의 계수부터 구하기</h3>
+
+<p>$\lambda=1$이라 하고, $b$는 우선 1칸의 예측인 $\frac13$로 정해 두자. 그러면 20&nbsp;°C의 계수는 20&nbsp;°C의 제곱 오차와 이 계수의 벌점에만 나오므로, 이 두 항만 줄이면 된다. 20&nbsp;°C의 답은 1이다. 계수를 $\beta$로 쓰면 줄일 양은 다음과 같다.</p>
+$$\begin{aligned}&amp;\left(1-\frac13-\beta\right)^2+\beta^2\\[0.5em]&amp;\quad=2\left(\beta-\frac13\right)^2+\frac29\end{aligned}$$
+
+<figure id="fig-parabolas">
+  <svg class="plot" viewBox="0 0 348 298" width="348" height="298" role="img" aria-label="20도의 계수를 바꿀 때 제곱 오차는 2/3에서, 벌점은 0에서, 더한 값은 1/3에서 가장 작다.">
+    <path d="M6.0 14.0L32.0 14.0" class="line curve" style="stroke-width:1.8"/>
+    <text x="39.0" y="19.0" class="label" text-anchor="start">제곱 오차</text>
+    <path d="M122.0 14.0L148.0 14.0" class="line warm dashed"/>
+    <text x="155.0" y="19.0" class="label" text-anchor="start">벌점</text>
+    <path d="M208.0 14.0L234.0 14.0" class="line accent" style="stroke-width:3.6"/>
+    <text x="241.0" y="19.0" class="label" text-anchor="start">더한 값</text>
+    <path d="M20.0 246.0L328.0 246.0" class="axis"/>
+    <path d="M169.3 201.6L169.3 246.0" class="line muted dashed" style="stroke-width:1.2"/>
+    <path d="M20.0 95.8L23.9 100.5L27.7 105.2L31.6 109.7L35.4 114.2L39.2 118.7L43.1 123.0L47.0 127.3L50.8 131.5L54.6 135.6L58.5 139.7L62.4 143.6L66.2 147.5L70.1 151.4L73.9 155.1L77.8 158.8L81.6 162.4L85.5 165.9L89.3 169.3L93.2 172.7L97.0 176.0L100.9 179.2L104.7 182.3L108.6 185.4L112.4 188.4L116.3 191.3L120.1 194.1L124.0 196.9L127.8 199.6L131.7 202.2L135.5 204.7L139.4 207.2L143.2 209.6L147.1 211.9L150.9 214.1L154.8 216.3L158.6 218.4L162.5 220.4L166.3 222.3L170.2 224.2L174.0 225.9L177.8 227.6L181.7 229.3L185.6 230.8L189.4 232.3L193.3 233.7L197.1 235.0L200.9 236.3L204.8 237.5L208.7 238.6L212.5 239.6L216.3 240.5L220.2 241.4L224.1 242.2L227.9 242.9L231.8 243.6L235.6 244.1L239.4 244.6L243.3 245.0L247.2 245.4L251.0 245.7L254.9 245.8L258.7 246.0L262.6 246.0L266.4 246.0L270.2 245.9L274.1 245.7L277.9 245.4L281.8 245.1L285.6 244.7L289.5 244.2L293.4 243.6L297.2 243.0L301.1 242.2L304.9 241.4L308.8 240.6L312.6 239.6L316.5 238.6L320.3 237.5L324.2 236.4L328.0 235.1" class="line curve" style="stroke-width:1.8"/>
+    <path d="M20.0 238.0L23.9 239.1L27.7 240.0L31.6 241.0L35.4 241.8L39.2 242.6L43.1 243.2L47.0 243.8L50.8 244.4L54.6 244.8L58.5 245.2L62.4 245.5L66.2 245.8L70.1 245.9L73.9 246.0L77.8 246.0L81.6 245.9L85.5 245.8L89.3 245.5L93.2 245.2L97.0 244.9L100.9 244.4L104.7 243.9L108.6 243.3L112.4 242.6L116.3 241.9L120.1 241.0L124.0 240.1L127.8 239.2L131.7 238.1L135.5 237.0L139.4 235.8L143.2 234.5L147.1 233.1L150.9 231.7L154.8 230.2L158.6 228.6L162.5 226.9L166.3 225.2L170.2 223.4L174.0 221.5L177.8 219.5L181.7 217.5L185.6 215.4L189.4 213.2L193.3 210.9L197.1 208.6L200.9 206.2L204.8 203.7L208.7 201.1L212.5 198.5L216.3 195.7L220.2 193.0L224.1 190.1L227.9 187.1L231.8 184.1L235.6 181.0L239.4 177.8L243.3 174.6L247.2 171.3L251.0 167.9L254.9 164.4L258.7 160.8L262.6 157.2L266.4 153.5L270.2 149.7L274.1 145.9L277.9 142.0L281.8 138.0L285.6 133.9L289.5 129.7L293.4 125.5L297.2 121.2L301.1 116.8L304.9 112.3L308.8 107.8L312.6 103.2L316.5 98.5L320.3 93.7L324.2 88.9L328.0 84.0" class="line warm dashed"/>
+    <path d="M20.0 87.8L23.9 93.6L27.7 99.2L31.6 104.7L35.4 110.0L39.2 115.2L43.1 120.3L47.0 125.1L50.8 129.9L54.6 134.5L58.5 138.9L62.4 143.2L66.2 147.3L70.1 151.3L73.9 155.1L77.8 158.8L81.6 162.3L85.5 165.7L89.3 168.9L93.2 171.9L97.0 174.9L100.9 177.6L104.7 180.2L108.6 182.7L112.4 185.0L116.3 187.2L120.1 189.2L124.0 191.0L127.8 192.8L131.7 194.3L135.5 195.7L139.4 197.0L143.2 198.1L147.1 199.0L150.9 199.8L154.8 200.5L158.6 201.0L162.5 201.3L166.3 201.5L170.2 201.6L174.0 201.4L177.8 201.2L181.7 200.8L185.6 200.2L189.4 199.5L193.3 198.6L197.1 197.6L200.9 196.5L204.8 195.1L208.7 193.7L212.5 192.0L216.3 190.3L220.2 188.4L224.1 186.3L227.9 184.1L231.8 181.7L235.6 179.2L239.4 176.5L243.3 173.6L247.2 170.7L251.0 167.5L254.9 164.2L258.7 160.8L262.6 157.2L266.4 153.5L270.2 149.6L274.1 145.6L277.9 141.4L281.8 137.0L285.6 132.5L289.5 127.9L293.4 123.1L297.2 118.1L301.1 113.0L304.9 107.8L308.8 102.4L312.6 96.8L316.5 91.1L320.3 85.3L324.2 79.3L328.0 73.1" class="line accent" style="stroke-width:3.6"/>
+    <circle cx="262.7" cy="246.0" r="5" class="dot curve"/>
+    <circle cx="76.0" cy="246.0" r="5" class="dot warm"/>
+    <circle cx="169.3" cy="201.6" r="6" class="dot accent"/>
+    <text x="76.0" y="268.0" class="label" text-anchor="middle">0</text>
+    <text x="169.3" y="268.0" class="label" text-anchor="middle">1/3</text>
+    <text x="262.7" y="268.0" class="label" text-anchor="middle">2/3</text>
+    <text x="328.0" y="290.0" class="axis-label" text-anchor="end">20°C의 계수 β</text>
+  </svg>
+  <figcaption><b>제곱 오차와 벌점을 더하면 가장 낮은 곳이 옮겨 간다.</b> $b=\frac13$, $\lambda=1$일 때 20&nbsp;°C의 두 항과 그 합이다. 세 점은 각 곡선에서 가장 낮은 곳이다.</figcaption>
+</figure>
+
+<p>제곱 오차만 줄이면 계수는 $\frac23$이고, 벌점만 줄이면 0이다. 둘을 더한 값은 그 사이인 $\frac13$에서 가장 작다. 그래서 20&nbsp;°C의 예측은 $\frac13+\frac13=\frac23$이 된다.</p>
+
+<h3 id="all-coefficients">여섯 계수와 $b$ 구하기</h3>
+
+<p>온도마다 여러 판을 심었을 때도 쓸 수 있게 한꺼번에 계산하자. 온도마다 판의 수는 $m$으로 같고, 지금까지는 $m=1$이었다. $j$번째 온도에서 나온 답 $m$개의 평균을 $\bar y_j$로 쓴다. 답 $m$개와 예측의 차를 제곱해 더한 값은 <a href="279-law-of-total-variance.html#formula-one-row">두 부분으로 나뉜다</a>. 하나는 $m(\bar y_j-b-\beta_j)^2$이고, 다른 하나는 예측과 관계없는 수다.</p>
+
+<p>관계없는 수는 빼고 벌점의 $\lambda$배를 더하자. $\lambda\gt0$이고 $b$를 어떤 수로 정해 두었을 때, 완전제곱식으로 정리하면 다음과 같다.</p>
+$$\begin{aligned}&amp;m(\bar y_j-b-\beta_j)^2+\lambda\beta_j^2\\[0.4em]&amp;\quad=(m+\lambda)\left(\beta_j-\frac{m(\bar y_j-b)}{m+\lambda}\right)^2\\[0.4em]&amp;\qquad+\frac{m\lambda}{m+\lambda}(\bar y_j-b)^2\end{aligned}$$
+
+<p>둘째 줄의 괄호 안이 0일 때 가장 작으므로 $\beta_j=\frac m{m+\lambda}(\bar y_j-b)$다. 이때 $\beta_j$가 없는 셋째 줄만 남는다. 셋째 줄에서 $b$에 따라 달라지는 것은 $(\bar y_j-b)^2$뿐이다. 이것을 여섯 온도에서 더한 값은 <a href="279-law-of-total-variance.html#formula-one-row">$b$가 $\bar y_1,\ldots,\bar y_6$의 평균일 때만 가장 작다</a>. 온도마다 판의 수가 같으므로 이 평균은 모든 판의 답의 평균과 같다. 이제 $b$와 여섯 계수가 모두 하나로 정해진다.</p>
+
+<div class="box theorem" id="formula-shrink">
+  <p class="box-label">공식 · 계수의 제곱의 합을 벌점으로 줄 때의 예측</p>
+  <p>모든 온도에 똑같이 $m$판씩 심었고 $\lambda\gt0$이다. $\bar y_j$는 $j$번째 온도의 답의 평균, $\bar y$는 모든 판의 답의 평균이다.</p>
+  <ul>
+    <li>$b=\bar y$, $\ \beta_j=\dfrac m{m+\lambda}(\bar y_j-\bar y)$<br>계수는 온도별 답의 평균과 전체 평균의 차에 0과 1 사이의 비율을 곱한 값이다.</li>
+    <li>$b+\beta_j=\dfrac{m\,\bar y_j+\lambda\,\bar y}{m+\lambda}$<br>예측은 6칸의 예측 $\bar y_j$에 가중치 $m$, 1칸의 예측 $\bar y$에 가중치 $\lambda$를 준 가중평균이다. 첫 식의 $b$와 $\beta_j$를 더해 통분하면 나온다.</li>
+  </ul>
+</div>
+
+<p>첫 묶음에서는 $m=1$이고 전체 평균은 앞에서 정해 둔 $\frac13$이다. $\lambda=1$이면 싹이 튼 온도의 예측은 $\frac23$, 트지 않은 온도의 예측은 $\frac16$이다.</p>
+
+<p>공식의 둘째 식은 온도마다 답이 $\bar y$인 판을 $\lambda$판 더 심고 평균한 것과 같다. $\lambda$가 정수가 아니어도 식은 같다. 그래서 $\lambda$를 그대로 두면, 실제로 심은 판이 많을수록 예측에서 온도별 답의 평균이 차지하는 비중이 커진다.</p>
+
+<p>$\lambda=0$이면 계수는 하나로 정해지지 않지만 예측은 6칸의 예측이다. $\lambda$가 한없이 커지면 예측은 1칸의 예측에 한없이 가까워진다.</p>
+
+<div class="box definition" id="def-regularization">
+  <p class="box-label">정의 · regularization</p>
+  <p>규칙이 복잡할수록 커지도록 계수로 정한 양을 <b>벌점</b>(penalty)이라고 한다. 훈련 자료의 loss의 합에 벌점의 $\lambda$배를 더하고, 그 합이 가장 작은 규칙으로 정하는 방법을 <b>regularization</b>이라고 한다.</p>
+  $$(\text{loss의 합})+\lambda\times(\text{벌점})$$
+  <p>$\lambda$는 배우기 전에 정하는 0 이상의 수다. 즉 <a href="892-cross-validation.html#validation">hyperparameter</a>다.</p>
+</div>
+
+<p>합 대신 <a href="889-generalization.html#def-erm">평균 loss</a>를 쓰는 책도 많다. 예가 $n$개일 때 평균을 쓰면 $\lambda$도 $n$으로 나누어야 같은 규칙이 나온다.</p>
+
+<p>Neural network에서 가중치의 제곱의 합을 벌점으로 주는 방법은 흔히 <b>weight decay</b>라고 부른다. 벌점 없이 overfitting을 줄이는 방법은 <a href="964-regularization-for-deep-learning.html">Early stopping과 data augmentation</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="effective">Effective number of parameters: 복잡한 정도를 수로</h2>
+
+<p>$\lambda$를 크게 해도 계수는 여전히 여섯 개다. 그런데 예측은 1칸의 예측에 가까워진다. 모형의 복잡한 정도는 얼마나 달라졌을까?</p>
+
+<p>복잡한 방법일수록 흔히 한 판의 답이 달라질 때 그 판의 예측도 크게 달라진다. 여러 판을 묶는 단순한 방법에서는 조금만 달라진다. 한 판의 답을 1 크게 할 때 그 판의 예측이 얼마나 커지는지 구해 보자. 계산만 하는 것이므로 답이 0이나 1이 아니어도 된다.</p>
+
+<p>온도마다 한 판씩 심었다고 하자. 6칸에서는 답이 그대로 예측이므로 1 커진다. 3칸에서는 두 판을 평균하므로 $\frac12$, 1칸에서는 여섯 판을 평균하므로 $\frac16$ 커진다. 이 양을 여섯 판에서 구해 더하면 6칸은 6, 3칸은 3, 1칸은 1이다. 바로 칸의 수다.</p>
+
+<p>벌점을 줄 때는 어떨까? 한 판의 답을 1 크게 하면 전체 평균은 $\frac16$ 커진다. 그 온도의 답과 전체 평균의 차는 $1-\frac16=\frac56$ 커진다. 예측은 전체 평균에 이 차의 $\frac1{1+\lambda}$을 더한 값이다. 커지는 양을 여섯 판에서 더하면 다음과 같다.</p>
+$$6\left(\frac16+\frac1{1+\lambda}\cdot\frac56\right)=1+\frac5{1+\lambda}$$
+
+<p>5는 온도의 수 6에서 1을 뺀 수다. $\lambda=1$이면 3.5로 3칸과 6칸 사이다.</p>
+
+<h3 id="hat-matrix">행렬의 대각 성분을 더하기</h3>
+
+<p>이 계산은 행렬로 쓸 수 있다. 여섯 답의 벡터를 $y$, 여섯 예측의 벡터를 $\hat y$이라 하자. 1칸, 3칸, 6칸으로 배울 때와 벌점을 줄 때의 예측은 모두 $\hat y=Hy$ 꼴이다. $H$의 $i$행 $j$열 성분은 $j$번째 답을 1 크게 할 때 $i$번째 예측이 커지는 양이다. 방금 더한 여섯 수가 대각 성분이다.</p>
+
+<figure id="fig-hat">
+  <svg class="plot" viewBox="0 0 348 454" width="348" height="454" role="img" aria-label="행렬 H 네 개. 대각 성분은 1칸이 모두 1/6, 3칸이 1/2, 람다가 1인 벌점이 7/12, 6칸이 1이다. 합은 차례로 1, 3, 3.5, 6이다.">
+    <text x="86.0" y="19.0" class="label" text-anchor="middle">1칸</text>
+    <rect x="2" y="28" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="30" y="28" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="58" y="28" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="86" y="28" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="114" y="28" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="142" y="28" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="2" y="56" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="30" y="56" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="58" y="56" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="86" y="56" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="114" y="56" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="142" y="56" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="2" y="84" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="30" y="84" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="58" y="84" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="86" y="84" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="114" y="84" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="142" y="84" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="2" y="112" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="30" y="112" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="58" y="112" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="86" y="112" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="114" y="112" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="142" y="112" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="2" y="140" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="30" y="140" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="58" y="140" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="86" y="140" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="114" y="140" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="142" y="140" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="2" y="168" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="30" y="168" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="58" y="168" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="86" y="168" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="114" y="168" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="142" y="168" width="28" height="28" style="fill:var(--ink);fill-opacity:0.100;stroke:var(--rule);stroke-width:1"/>
+    <rect x="3" y="29" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.8"/>
+    <text x="16" y="46" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600">1/6</text>
+    <rect x="31" y="57" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.8"/>
+    <text x="44" y="74" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600">1/6</text>
+    <rect x="59" y="85" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.8"/>
+    <text x="72" y="102" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600">1/6</text>
+    <rect x="87" y="113" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.8"/>
+    <text x="100" y="130" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600">1/6</text>
+    <rect x="115" y="141" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.8"/>
+    <text x="128" y="158" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600">1/6</text>
+    <rect x="143" y="169" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.8"/>
+    <text x="156" y="186" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600">1/6</text>
+    <text x="86.0" y="215.0" class="label" text-anchor="middle">대각 성분의 합 1</text>
+    <text x="262.0" y="19.0" class="label" text-anchor="middle">3칸</text>
+    <rect x="178" y="28" width="28" height="28" style="fill:var(--ink);fill-opacity:0.200;stroke:var(--rule);stroke-width:1"/>
+    <rect x="206" y="28" width="28" height="28" style="fill:var(--ink);fill-opacity:0.200;stroke:var(--rule);stroke-width:1"/>
+    <rect x="234" y="28" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="262" y="28" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="290" y="28" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="318" y="28" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="178" y="56" width="28" height="28" style="fill:var(--ink);fill-opacity:0.200;stroke:var(--rule);stroke-width:1"/>
+    <rect x="206" y="56" width="28" height="28" style="fill:var(--ink);fill-opacity:0.200;stroke:var(--rule);stroke-width:1"/>
+    <rect x="234" y="56" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="262" y="56" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="290" y="56" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="318" y="56" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="178" y="84" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="206" y="84" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="234" y="84" width="28" height="28" style="fill:var(--ink);fill-opacity:0.200;stroke:var(--rule);stroke-width:1"/>
+    <rect x="262" y="84" width="28" height="28" style="fill:var(--ink);fill-opacity:0.200;stroke:var(--rule);stroke-width:1"/>
+    <rect x="290" y="84" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="318" y="84" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="178" y="112" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="206" y="112" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="234" y="112" width="28" height="28" style="fill:var(--ink);fill-opacity:0.200;stroke:var(--rule);stroke-width:1"/>
+    <rect x="262" y="112" width="28" height="28" style="fill:var(--ink);fill-opacity:0.200;stroke:var(--rule);stroke-width:1"/>
+    <rect x="290" y="112" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="318" y="112" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="178" y="140" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="206" y="140" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="234" y="140" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="262" y="140" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="290" y="140" width="28" height="28" style="fill:var(--ink);fill-opacity:0.200;stroke:var(--rule);stroke-width:1"/>
+    <rect x="318" y="140" width="28" height="28" style="fill:var(--ink);fill-opacity:0.200;stroke:var(--rule);stroke-width:1"/>
+    <rect x="178" y="168" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="206" y="168" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="234" y="168" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="262" y="168" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="290" y="168" width="28" height="28" style="fill:var(--ink);fill-opacity:0.200;stroke:var(--rule);stroke-width:1"/>
+    <rect x="318" y="168" width="28" height="28" style="fill:var(--ink);fill-opacity:0.200;stroke:var(--rule);stroke-width:1"/>
+    <rect x="179" y="29" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.8"/>
+    <text x="192" y="46" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600">1/2</text>
+    <rect x="207" y="57" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.8"/>
+    <text x="220" y="74" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600">1/2</text>
+    <rect x="235" y="85" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.8"/>
+    <text x="248" y="102" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600">1/2</text>
+    <rect x="263" y="113" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.8"/>
+    <text x="276" y="130" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600">1/2</text>
+    <rect x="291" y="141" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.8"/>
+    <text x="304" y="158" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600">1/2</text>
+    <rect x="319" y="169" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.8"/>
+    <text x="332" y="186" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600">1/2</text>
+    <text x="262.0" y="215.0" class="label" text-anchor="middle">대각 성분의 합 3</text>
+    <text x="86.0" y="247.0" class="label" text-anchor="middle">벌점, λ = 1</text>
+    <rect x="2" y="256" width="28" height="28" style="fill:var(--ink);fill-opacity:0.225;stroke:var(--rule);stroke-width:1"/>
+    <rect x="30" y="256" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="58" y="256" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="86" y="256" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="114" y="256" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="142" y="256" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="2" y="284" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="30" y="284" width="28" height="28" style="fill:var(--ink);fill-opacity:0.225;stroke:var(--rule);stroke-width:1"/>
+    <rect x="58" y="284" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="86" y="284" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="114" y="284" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="142" y="284" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="2" y="312" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="30" y="312" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="58" y="312" width="28" height="28" style="fill:var(--ink);fill-opacity:0.225;stroke:var(--rule);stroke-width:1"/>
+    <rect x="86" y="312" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="114" y="312" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="142" y="312" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="2" y="340" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="30" y="340" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="58" y="340" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="86" y="340" width="28" height="28" style="fill:var(--ink);fill-opacity:0.225;stroke:var(--rule);stroke-width:1"/>
+    <rect x="114" y="340" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="142" y="340" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="2" y="368" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="30" y="368" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="58" y="368" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="86" y="368" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="114" y="368" width="28" height="28" style="fill:var(--ink);fill-opacity:0.225;stroke:var(--rule);stroke-width:1"/>
+    <rect x="142" y="368" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="2" y="396" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="30" y="396" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="58" y="396" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="86" y="396" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="114" y="396" width="28" height="28" style="fill:var(--ink);fill-opacity:0.075;stroke:var(--rule);stroke-width:1"/>
+    <rect x="142" y="396" width="28" height="28" style="fill:var(--ink);fill-opacity:0.225;stroke:var(--rule);stroke-width:1"/>
+    <rect x="3" y="257" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.8"/>
+    <text x="16" y="274" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600">7/12</text>
+    <rect x="31" y="285" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.8"/>
+    <text x="44" y="302" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600">7/12</text>
+    <rect x="59" y="313" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.8"/>
+    <text x="72" y="330" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600">7/12</text>
+    <rect x="87" y="341" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.8"/>
+    <text x="100" y="358" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600">7/12</text>
+    <rect x="115" y="369" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.8"/>
+    <text x="128" y="386" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600">7/12</text>
+    <rect x="143" y="397" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.8"/>
+    <text x="156" y="414" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600">7/12</text>
+    <text x="86.0" y="443.0" class="label" text-anchor="middle">대각 성분의 합 7/2 = 3.5</text>
+    <text x="262.0" y="247.0" class="label" text-anchor="middle">6칸</text>
+    <rect x="178" y="256" width="28" height="28" style="fill:var(--ink);fill-opacity:0.350;stroke:var(--rule);stroke-width:1"/>
+    <rect x="206" y="256" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="234" y="256" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="262" y="256" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="290" y="256" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="318" y="256" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="178" y="284" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="206" y="284" width="28" height="28" style="fill:var(--ink);fill-opacity:0.350;stroke:var(--rule);stroke-width:1"/>
+    <rect x="234" y="284" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="262" y="284" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="290" y="284" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="318" y="284" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="178" y="312" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="206" y="312" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="234" y="312" width="28" height="28" style="fill:var(--ink);fill-opacity:0.350;stroke:var(--rule);stroke-width:1"/>
+    <rect x="262" y="312" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="290" y="312" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="318" y="312" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="178" y="340" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="206" y="340" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="234" y="340" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="262" y="340" width="28" height="28" style="fill:var(--ink);fill-opacity:0.350;stroke:var(--rule);stroke-width:1"/>
+    <rect x="290" y="340" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="318" y="340" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="178" y="368" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="206" y="368" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="234" y="368" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="262" y="368" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="290" y="368" width="28" height="28" style="fill:var(--ink);fill-opacity:0.350;stroke:var(--rule);stroke-width:1"/>
+    <rect x="318" y="368" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="178" y="396" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="206" y="396" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="234" y="396" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="262" y="396" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="290" y="396" width="28" height="28" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/>
+    <rect x="318" y="396" width="28" height="28" style="fill:var(--ink);fill-opacity:0.350;stroke:var(--rule);stroke-width:1"/>
+    <rect x="179" y="257" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.8"/>
+    <text x="192" y="274" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600">1</text>
+    <rect x="207" y="285" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.8"/>
+    <text x="220" y="302" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600">1</text>
+    <rect x="235" y="313" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.8"/>
+    <text x="248" y="330" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600">1</text>
+    <rect x="263" y="341" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.8"/>
+    <text x="276" y="358" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600">1</text>
+    <rect x="291" y="369" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.8"/>
+    <text x="304" y="386" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600">1</text>
+    <rect x="319" y="397" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.8"/>
+    <text x="332" y="414" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:600">1</text>
+    <text x="262.0" y="443.0" class="label" text-anchor="middle">대각 성분의 합 6</text>
+  </svg>
+  <figcaption><b>답에 곱하는 행렬 $H$.</b> 행은 예측하는 온도, 열은 답이 나온 온도이고 둘 다 10&nbsp;°C부터 차례로 놓았다. 0인 성분은 칠하지 않았고, 성분이 클수록 바탕과 색의 차이가 크다. 수를 적은 칸이 대각 성분이다. $\lambda=1$일 때 나머지 성분은 모두 $\frac1{12}$이다.</figcaption>
+</figure>
+
+<div class="box definition" id="def-effective">
+  <p class="box-label">정의 · effective number of parameters</p>
+  <p>훈련 자료의 답 $n$개를 늘어놓은 벡터를 $y$, 같은 자료의 입력에서 구한 예측의 벡터를 $\hat y$이라 하자. 답과 관계없이 정해지는 $n\times n$ 행렬 $H$가 있어서 $\hat y=Hy$일 때, $H$의 대각 성분의 합, 즉 <a href="096-diagonalizability.html#def-trace">trace</a> $\operatorname{tr}H$를 이 방법의 <b>effective number of parameters</b>라고 한다.</p>
+</div>
+
+<p>그래서 $\lambda$도 답을 보기 전에 정해 두어야 한다. 답을 보고 정하면 $H$가 답에 따라 달라질 수 있다.</p>
+
+<h3 id="move-lambda">$\lambda$를 움직여 보기</h3>
+
+<p class="question">첫 묶음에서 $\lambda$를 움직여 effective number of parameters를 3으로 맞추면 예측도 3칸과 같아질까? 먼저 예상해 보자.</p>
+
+<figure class="interactive" id="fig-slider">
+  <svg class="plot" viewBox="0 0 312 26" width="312" height="26" aria-hidden="true">
+    <path d="M4 13L28 13" class="line accent" style="stroke-width:5"/><text x="36" y="18" class="label">벌점을 준 예측</text>
+    <rect x="150" y="8.4" width="9.2" height="9.2" class="dot hollow"/><text x="167" y="18" class="label">6칸</text>
+    <path d="M222 13L250 13" class="line curve dashed"/><text x="258" y="18" class="label">1칸</text>
+  </svg>
+  <div class="plot-host" id="lambda-plot"></div>
+  <svg class="plot" viewBox="0 0 312 66" width="312" height="66" role="img" aria-label="Effective number of parameters를 1부터 6까지의 눈금에 나타낸 그림">
+    <path d="M26 30L286 30" class="axis"/>
+    <path d="M26 24L26 36M78 26L78 34M130 24L130 36M182 26L182 34M234 26L234 34M286 24L286 36" class="axis"/>
+    <text x="26" y="54" class="tick" text-anchor="middle">1칸</text><text x="78" y="54" class="tick" text-anchor="middle">2</text><text x="130" y="54" class="tick" text-anchor="middle">3칸</text><text x="182" y="54" class="tick" text-anchor="middle">4</text><text x="234" y="54" class="tick" text-anchor="middle">5</text><text x="286" y="54" class="tick" text-anchor="middle">6칸</text>
+    <path id="lambda-mark" d="M-8 10h16l-8 15z" style="fill:var(--accent)" transform="translate(286 0)"/>
+  </svg>
+  <div class="readout" aria-live="polite"><div>effective number of parameters <b id="lambda-effective">6.00</b></div><div id="lambda-text"></div></div>
+  <div class="controls">
+    <div class="control">
+      <label for="lambda-range">$\lambda$ = <b id="lambda-number">0</b></label>
+      <input type="range" id="lambda-range" min="0" max="10" step="1" value="0" aria-valuetext="람다 0">
+    </div>
+  </div>
+  <figcaption><b>$\lambda$를 바꿀 때의 여섯 예측.</b> 위의 그림에서 가로는 온도(°C), 세로는 예측이다. 아래 눈금의 세모는 effective number of parameters의 위치다. 손잡이를 옮겨 세모를 3칸에 놓아 보자.</figcaption>
+</figure>
+
+<p>$\lambda=\frac32$이면 effective number of parameters는 3이다. 그런데 벌점을 준 예측은 $\frac35$과 $\frac15$이고, 첫 묶음에서 3칸의 예측은 1과 0이다. 3칸에서는 이웃한 두 온도끼리 묶지만, 벌점을 주면 모든 온도의 예측이 전체 평균 쪽으로 같은 비율로 옮겨 가기 때문이다.</p>
+
+<p>$\lambda$를 0에서부터 크게 하면 effective number of parameters는 6에서 시작해 연속적으로 줄어들고 1에 한없이 가까워진다. 변수 여섯은 하나도 빼지 않았다.</p>
+
+<h2 id="choose">$\lambda$를 정하기</h2>
+
+<p>$\lambda$는 얼마로 정해야 할까?</p>
+
+<h3 id="known">싹틀 확률을 알 때: 온도마다 한 판</h3>
+
+<p>싹틀 확률은 <a href="891-bias-variance-tradeoff.html#problem">앞의 장들</a>에서처럼 10&nbsp;°C부터 차례로 0.1, 0.3, 0.8, 0.9, 0.4, 0.1이다. 온도마다 한 판씩 심어 배우고, 새 판에서는 여섯 온도가 각각 $\frac16$의 확률로 나온다. 훈련 자료와 새 판을 모두 다시 뽑아 제곱 오차를 평균하면 <a href="891-bias-variance-tradeoff.html#thm-decomposition">세 항</a>의 합이 된다. 세 항은 모두 온도마다 구해 여섯 온도에서 평균한 값이다.</p>
+
+<ul>
+  <li><b>Bias의 제곱.</b> Bias는 훈련 자료를 다시 뽑아 평균한 예측에서 싹틀 확률을 뺀 값이다.</li>
+  <li><b>Variance.</b> 훈련 자료에 따라 달라지는 예측의 분산이다.</li>
+  <li><b>Irreducible error.</b> 새 판의 답이 우연에 따라 달라져서 생기며, $\lambda$를 바꾸어도 그대로다.</li>
+</ul>
+
+<p>$\lambda=1$이면 예측은 6칸의 예측과 1칸의 예측의 한가운데다. 훈련 자료를 다시 뽑아 평균하면 6칸의 예측은 싹틀 확률이 되어 bias가 0이다. 그래서 온도마다 bias는 1칸일 때의 절반이다. Bias의 제곱은 1칸일 때 0.0989이므로, $\lambda=1$일 때는 그 $\frac14$인 0.0247이다. Variance는 $\lambda=0$일 때의 0.1467에서 0.0550으로 줄어든다.</p>
+
+<figure id="fig-parts">
+  <svg class="plot" viewBox="0 0 348 310" width="348" height="310" role="img" aria-label="온도마다 한 판일 때 새 판의 오차와 세 항. 오차는 람다가 0일 때 0.2933, 1일 때 0.2264, 9일 때 0.2524다. 람다가 커지면 variance는 줄고 bias의 제곱은 커진다.">
+    <path d="M46.0 262.0L334.0 262.0" class="grid"/>
+    <text x="38.0" y="266.0" class="tick" text-anchor="end">0</text>
+    <path d="M46.0 197.0L334.0 197.0" class="grid"/>
+    <text x="38.0" y="201.0" class="tick" text-anchor="end">0.1</text>
+    <path d="M46.0 132.0L334.0 132.0" class="grid"/>
+    <text x="38.0" y="136.0" class="tick" text-anchor="end">0.2</text>
+    <path d="M46.0 67.0L334.0 67.0" class="grid"/>
+    <text x="38.0" y="71.0" class="tick" text-anchor="end">0.3</text>
+    <path d="M74.0 34.0L74.0 262.0" class="line muted" style="stroke-width:1"/>
+    <text x="74.0" y="24.0" class="label" text-anchor="middle">λ = 9</text>
+    <path d="M186.0 34.0L186.0 262.0" class="line muted" style="stroke-width:1"/>
+    <text x="186.0" y="24.0" class="label" text-anchor="middle">λ = 1</text>
+    <path d="M326.0 34.0L326.0 262.0" class="line muted" style="stroke-width:1"/>
+    <text x="318.0" y="24.0" class="label" text-anchor="middle">λ = 0</text>
+    <text x="46.0" y="281.0" class="tick" text-anchor="middle">1</text>
+    <text x="102.0" y="281.0" class="tick" text-anchor="middle">2</text>
+    <text x="158.0" y="281.0" class="tick" text-anchor="middle">3</text>
+    <text x="214.0" y="281.0" class="tick" text-anchor="middle">4</text>
+    <text x="270.0" y="281.0" class="tick" text-anchor="middle">5</text>
+    <text x="326.0" y="281.0" class="tick" text-anchor="middle">6</text>
+    <text x="334.0" y="302.0" class="axis-label" text-anchor="end">effective number of parameters</text>
+    <path d="M46.0 166.7L326.0 166.7" class="line muted dashed"/>
+    <path d="M46.0 197.7L49.5 199.3L53.0 200.9L56.5 202.5L60.0 204.0L63.5 205.5L67.0 207.0L70.5 208.5L74.0 209.9L77.5 211.4L81.0 212.8L84.5 214.2L88.0 215.6L91.5 216.9L95.0 218.3L98.5 219.6L102.0 220.9L105.5 222.1L109.0 223.4L112.5 224.6L116.0 225.8L119.5 227.0L123.0 228.2L126.5 229.4L130.0 230.5L133.5 231.6L137.0 232.7L140.5 233.8L144.0 234.8L147.5 235.9L151.0 236.9L154.5 237.9L158.0 238.9L161.5 239.8L165.0 240.7L168.5 241.7L172.0 242.6L175.5 243.4L179.0 244.3L182.5 245.1L186.0 245.9L189.5 246.7L193.0 247.5L196.5 248.3L200.0 249.0L203.5 249.7L207.0 250.4L210.5 251.1L214.0 251.7L217.5 252.3L221.0 253.0L224.5 253.6L228.0 254.1L231.5 254.7L235.0 255.2L238.5 255.7L242.0 256.2L245.5 256.7L249.0 257.1L252.5 257.6L256.0 258.0L259.5 258.4L263.0 258.7L266.5 259.1L270.0 259.4L273.5 259.7L277.0 260.0L280.5 260.3L284.0 260.6L287.5 260.8L291.0 261.0L294.5 261.2L298.0 261.4L301.5 261.5L305.0 261.6L308.5 261.7L312.0 261.8L315.5 261.9L319.0 262.0L322.5 262.0L326.0 262.0" class="line warm dashed"/>
+    <path d="M46.0 246.1L49.5 246.1L53.0 246.1L56.5 246.0L60.0 245.9L63.5 245.8L67.0 245.7L70.5 245.5L74.0 245.3L77.5 245.1L81.0 244.9L84.5 244.6L88.0 244.3L91.5 244.0L95.0 243.7L98.5 243.3L102.0 242.9L105.5 242.5L109.0 242.1L112.5 241.6L116.0 241.1L119.5 240.6L123.0 240.1L126.5 239.5L130.0 239.0L133.5 238.4L137.0 237.7L140.5 237.1L144.0 236.4L147.5 235.7L151.0 234.9L154.5 234.2L158.0 233.4L161.5 232.6L165.0 231.8L168.5 230.9L172.0 230.0L175.5 229.1L179.0 228.2L182.5 227.2L186.0 226.2L189.5 225.2L193.0 224.2L196.5 223.2L200.0 222.1L203.5 221.0L207.0 219.8L210.5 218.7L214.0 217.5L217.5 216.3L221.0 215.1L224.5 213.8L228.0 212.5L231.5 211.2L235.0 209.9L238.5 208.6L242.0 207.2L245.5 205.8L249.0 204.4L252.5 202.9L256.0 201.4L259.5 199.9L263.0 198.4L266.5 196.8L270.0 195.3L273.5 193.7L277.0 192.0L280.5 190.4L284.0 188.7L287.5 187.0L291.0 185.3L294.5 183.5L298.0 181.8L301.5 180.0L305.0 178.1L308.5 176.3L312.0 174.4L315.5 172.5L319.0 170.6L322.5 168.6L326.0 166.7" class="line accent"/>
+    <path d="M46.0 86.5L49.5 88.1L53.0 89.6L56.5 91.1L60.0 92.6L63.5 94.0L67.0 95.3L70.5 96.6L74.0 97.9L77.5 99.1L81.0 100.3L84.5 101.5L88.0 102.5L91.5 103.6L95.0 104.6L98.5 105.6L102.0 106.5L105.5 107.3L109.0 108.1L112.5 108.9L116.0 109.7L119.5 110.3L123.0 111.0L126.5 111.6L130.0 112.1L133.5 112.6L137.0 113.1L140.5 113.5L144.0 113.9L147.5 114.2L151.0 114.5L154.5 114.7L158.0 114.9L161.5 115.1L165.0 115.2L168.5 115.2L172.0 115.2L175.5 115.2L179.0 115.1L182.5 115.0L186.0 114.8L189.5 114.6L193.0 114.4L196.5 114.1L200.0 113.7L203.5 113.3L207.0 112.9L210.5 112.4L214.0 111.9L217.5 111.3L221.0 110.7L224.5 110.0L228.0 109.3L231.5 108.6L235.0 107.8L238.5 107.0L242.0 106.1L245.5 105.1L249.0 104.2L252.5 103.1L256.0 102.1L259.5 101.0L263.0 99.8L266.5 98.6L270.0 97.4L273.5 96.1L277.0 94.7L280.5 93.4L284.0 91.9L287.5 90.5L291.0 88.9L294.5 87.4L298.0 85.8L301.5 84.1L305.0 82.4L308.5 80.7L312.0 78.9L315.5 77.1L319.0 75.2L322.5 73.3L326.0 71.3" class="line curve" style="stroke-width:3.2"/>
+    <text x="92.0" y="159.7" class="label muted" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:6">irreducible error</text>
+    <text x="100.0" y="200.0" class="label warm" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:6">bias의 제곱</text>
+    <text x="250.0" y="226.0" class="label accent" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:6">variance</text>
+    <text x="196.0" y="80.0" class="label" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:6">새 판의 오차</text>
+    <circle cx="74.0" cy="97.9" r="5" class="dot curve"/>
+    <text x="74.0" y="119.9" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:6">0.2524</text>
+    <circle cx="186.0" cy="114.8" r="5" class="dot curve"/>
+    <text x="186.0" y="136.8" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:6">0.2264</text>
+    <circle cx="326.0" cy="71.3" r="5" class="dot curve"/>
+    <text x="317.0" y="67.3" class="label" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:6">0.2933</text>
+    <circle cx="46.0" cy="86.5" r="4.4" class="dot hollow"/>
+  </svg>
+  <figcaption><b>온도마다 한 판일 때 새 판의 오차와 세 항.</b> 가로는 effective number of parameters이고, $\lambda$가 클수록 왼쪽이다. 굵은 곡선의 높이는 나머지 세 선의 높이를 더한 값이다. 맨 왼쪽의 빈 점은 1칸이다.</figcaption>
+</figure>
+
+<p>이 싹틀 확률에서 $\lambda$를 0에서부터 크게 하면, 처음에는 variance가 줄어드는 양이 더 크고 나중에는 bias의 제곱이 커지는 양이 더 크다. 그래서 오차는 줄다가 다시 커지며, $\lambda$가 1보다 조금 클 때 가장 작다. 싹틀 확률이 다르면 가장 좋은 $\lambda$도 달라질 수 있다.</p>
+
+<h3 id="records-only">기록만 있을 때: 두 묶음 cross-validation</h3>
+
+<p>싹틀 확률을 모르면 이 곡선을 그릴 수 없다. 훈련 자료의 오차로 정하면, 후보에 0이 있을 때 언제나 6칸의 예측을 쓰게 된다. <a href="892-cross-validation.html#problem">훈련 자료의 오차가 가장 작은 예측은 6칸의 예측 하나뿐</a>이기 때문이다.</p>
+
+<p>그래서 앞 장의 <a href="892-cross-validation.html#k-fold">두 묶음 cross-validation</a>을 쓴다. 첫 묶음은 지금까지 본 001100이고, 둘째 묶음은 여섯 온도에 한 판씩 더 심은 001110이다. $\lambda$의 후보는 다섯이다.</p>
+
+<div class="table-wrap" id="table-cv-lambda">
+<table>
+  <caption>남긴 묶음에서 구한 제곱 오차의 평균</caption>
+  <thead><tr><th>$\lambda$</th><th>첫 묶음으로<br>배움</th><th>둘째 묶음으로<br>배움</th><th>두 값의<br>평균</th></tr></thead>
+  <tbody>
+    <tr><th>$0$</th><td>0.1667</td><td>0.1667</td><td>0.1667</td></tr>
+    <tr><th>$\frac14$</th><td>0.1533</td><td>0.1433</td><td>0.1483</td></tr>
+    <tr><th>$\frac12$</th><td>0.1543</td><td>0.1389</td><td>0.1466</td></tr>
+    <tr><th>$1$</th><td>0.1667</td><td>0.1458</td><td>0.1563</td></tr>
+    <tr><th>$2$</th><td>0.1914</td><td>0.1667</td><td>0.1790</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>평균이 가장 작은 $\lambda=\frac12$로 정하고 열두 판 전체로 다시 배운다. 온도마다 두 판이므로 온도별 답의 평균과 전체 평균의 차에 곱하는 비율은 $\frac2{2+1/2}=\frac45$다.</p>
+
+<h3 id="other-records">기록을 다시 뽑아 평균하면</h3>
+
+<p>앞의 싹틀 확률로 계산하면, 이 열두 판으로 다시 배운 규칙의 새 판의 오차는 0.1569다. 같은 열두 판으로 배운 <a href="892-cross-validation.html#reliable">3칸의 0.1792, 6칸의 0.1750</a>보다 작다. 하지만 기록 하나의 결과다.</p>
+
+<p>온도마다 두 판을 처음부터 다시 심으면 어떨까? 나올 수 있는 기록은 4096가지다. 기록마다 두 묶음 cross-validation으로 다섯 후보에서 $\lambda$를 정하고 다시 배운다. 이렇게 배운 규칙의 새 판의 오차를 기록이 나올 확률로 평균하면 0.2053이다. 늘 6칸으로 배우면 이 평균이 0.2200, 늘 3칸으로 배우면 0.1950이다. 이번 기록과 달리, 이 싹틀 확률에서 벌점을 줄 때의 평균은 3칸의 평균보다 크다.</p>
+
+<p>0과 1이 아닌 변수를 써도 모형을 연속적으로 조절할 수 있을까?</p>
+
+<h2 id="ridge">Ridge regression: 여러 변수의 계수에 벌점 주기</h2>
+
+<p>이번에는 온도와 물의 양을 잰 수 그대로 변수로 쓰자. 예는 $n$개, 변수는 $p$개다. $i$번째 예에서 $j$번째 변수의 값은 $x_{ij}$, 답은 $y_i$이고, 예측은 $b+\sum_jx_{ij}\beta_j$다. 이번에도 제곱 오차에 벌점의 $\lambda$배를 더해 줄인다.</p>
+
+<p>한 예측에 여러 계수가 함께 들어가므로 이제는 계수를 하나씩 따로 구할 수 없다. 모든 계수에 벌점을 주는 경우의 답은 <a href="100-pseudoinverse.html#regularized">pseudoinverse 장</a>에서 이미 구했다. 그 답을 쓰려면 벌점을 주지 않는 $b$를 먼저 없애야 한다.</p>
+
+<p>계수를 정해 두면 가장 좋은 $b$는 $y_i-\sum_jx_{ij}\beta_j$를 모든 예에서 평균한 값이다. 이 값을 대입하면 답과 변수에서 각각의 평균을 뺀 값만 남는다. 평균을 뺀 답의 벡터를 이 장에서는 $\tilde y$로 쓰고 ‘와이 틸데’라고 읽는다. 변수마다 <a href="102-principal-components.html#center">평균을 뺀</a> 값을 열로 모은 행렬을 $A$, 계수를 차례로 놓은 벡터를 $\beta$라 하면 줄일 양은 다음과 같다. $\|\beta\|$는 벡터 $\beta$의 크기다.</p>
+$$\|\tilde y-A\beta\|^2+\lambda\|\beta\|^2$$
+
+<p><a href="100-pseudoinverse.html#regularized">Pseudoinverse</a> 장의 식 $\|b-Ax\|^2+\lambda\|x\|^2$에서 $b$ 자리에 $\tilde y$, $x$ 자리에 $\beta$가 온 것이다. 그 식의 $b$는 이 장의 $b$와 다르다.</p>
+
+<div class="box theorem" id="formula-ridge">
+  <p class="box-label">공식 · $b$에 벌점을 주지 않는 ridge regression</p>
+  <p>$\lambda\gt0$이다. $A$의 양수인 <a href="099-singular-values.html">singular value</a>는 $\sigma_1,\ldots,\sigma_r$이고, $u_i$와 $v_i$는 $A$의 SVD에서 $\sigma_i$와 짝을 이루는 두 벡터다.</p>
+  <ul>
+    <li>$\beta=\displaystyle\sum_{i=1}^r\frac{\sigma_i}{\sigma_i^2+\lambda}(u_i^T\tilde y)\,v_i$<br>줄일 양이 가장 작은 계수는 이것 하나뿐이다.</li>
+    <li>$\operatorname{tr}H=1+\displaystyle\sum_{i=1}^r\frac{\sigma_i^2}{\sigma_i^2+\lambda}$<br>effective number of parameters다. 앞의 1은 벌점을 주지 않는 $b$ 때문에 생긴다.</li>
+  </ul>
+</div>
+
+<div class="box proof" id="calc-trace">
+  <p class="box-label">계산 · 둘째 식의 확인</p>
+  <details>
+    <summary>계산 보기</summary>
+<p>앞에서 구한 $b$를 대입하면, 예측의 벡터는 성분이 모두 $\bar y$인 벡터와 $A\beta$의 합이다. 두 벡터는 각각 어떤 행렬을 $y$에 곱한 것이므로, 두 행렬의 trace를 더하면 된다.</p>
+
+<ul>
+  <li>앞의 벡터는 성분이 모두 $\frac1n$인 $n\times n$ 행렬을 $y$에 곱한 것이다. 대각 성분이 $n$개이므로 trace는 1이다.</li>
+  <li>첫째 식에 $A$를 곱하고 $Av_i=\sigma_iu_i$를 쓰면, $A\beta$는 $\frac{\sigma_i^2}{\sigma_i^2+\lambda}u_iu_i^T\tilde y$를 더한 것이다. $u_iu_i^T$의 trace는 $u_i$의 성분의 제곱의 합, 즉 1이다. 그래서 $\tilde y$에 곱하는 행렬의 trace는 $\frac{\sigma_i^2}{\sigma_i^2+\lambda}$의 합이다.</li>
+  <li>$A$의 열마다 합이 0이므로 $u_i=\frac1{\sigma_i}Av_i$의 성분의 합도 0이다. $y$와 $\tilde y$는 모든 성분에서 같은 수만큼 다르므로 $u_i^T\tilde y=u_i^Ty$다. 그래서 같은 행렬을 $y$에 곱해도 된다.</li>
+</ul>
+  </details>
+</div>
+
+<p>$r$이 1 이상이면 $\lambda$를 0에서부터 크게 할 때 $\operatorname{tr}H$는 $1+r$에서 시작해 연속적으로 줄어들고 1에 가까워진다. 0과 1이 아닌 변수에서도 모형의 복잡한 정도를 연속적으로 조절할 수 있다.</p>
+
+<p>여러 변수를 함께 쓰면 $\lambda$를 크게 할 때 어떤 계수는 0에서 멀어질 수도 있다. 그래도 $\|\beta\|$는 커지지 않는다.</p>
+
+<h3 id="units">단위가 달라지면 벌점도 달라진다</h3>
+
+<p>길이를 m로 적은 변수의 계수가 2라면 cm로 적을 때는 0.02라야 예측이 같다. 그런데 벌점에 들어가는 제곱은 4에서 0.0004로 바뀐다. 그래서 단위가 다른 변수를 함께 쓸 때는 흔히 변수마다 평균을 빼고 표준편차로 나누는 <a href="102-principal-components.html#scaling">standardization</a>을 한 뒤에 벌점을 준다.</p>
+
+<h2 id="constraint">벌점 대신 크기를 제한하기</h2>
+
+<p>벌점을 더하는 대신, $\|\beta\|$가 정해진 수 이하인 계수만 후보로 두고 제곱 오차를 가장 작게 할 수도 있다. 두 방법에서 같은 답이 나올까?</p>
+
+<p>그림으로 보려고 계수가 둘인 예를 쓰자. $b$를 없앤 뒤의 제곱 오차가 $(4-2\beta_1)^2+(1-\beta_2)^2$이면 $(2,1)$에서 가장 작다. 여기에 $\beta_1^2+\beta_2^2$을 더하면, 즉 $\lambda=1$이면 $\left(\frac85,\frac12\right)$에서 가장 작다.</p>
+
+<figure id="fig-contours">
+  <svg class="plot" viewBox="0 0 348 308" width="348" height="308" role="img" aria-label="계수 둘의 평면. 제곱 오차가 같은 점은 (2, 1)을 중심으로 한 타원, 크기가 같은 점은 원점을 중심으로 한 원이다. 람다가 1일 때의 답 (8/5, 1/2)에서 타원과 원이 닿는다. 람다를 0에서부터 크게 하면 답은 (2, 1)에서 원점 쪽으로 옮겨 간다.">
+    <path d="M6.0 12.0L32.0 12.0" class="line curve" style="stroke-width:1.6"/>
+    <text x="39.0" y="17.0" class="label" text-anchor="start">제곱 오차가 같은 점</text>
+    <path d="M190.0 12.0L216.0 12.0" class="line warm dashed"/>
+    <text x="223.0" y="17.0" class="label" text-anchor="start">크기가 같은 점</text>
+    <g>
+    <path d="M15.1 185.0L340.6 185.0" class="axis"/>
+    <path d="M132.9 299.7L132.9 30.0" class="axis"/>
+    <text x="340.6" y="177.0" class="axis-label" text-anchor="end">β₁</text>
+    <text x="124.9" y="42.0" class="axis-label" text-anchor="end">β₂</text>
+    <ellipse cx="256.9" cy="123.0" rx="29.2" ry="58.5" class="line curve" style="stroke-width:2.6"/>
+    <ellipse cx="256.9" cy="123.0" rx="43.8" ry="87.7" class="line curve" style="stroke-width:1.3"/>
+    <circle cx="132.9" cy="185.0" r="103.9" class="line warm dashed"/>
+    <path d="M256.9 123.0L255.4 126.0L253.9 128.6L252.4 131.1L251.0 133.3L249.6 135.4L248.2 137.3L246.9 139.1L245.6 140.7L244.4 142.2L243.1 143.7L241.9 145.0L240.7 146.2L239.6 147.4L238.4 148.5L237.3 149.6L236.2 150.6L235.2 151.5L234.1 152.4L233.1 153.2L232.1 154.0L227.4 157.4L223.1 160.2L219.2 162.5L215.6 164.3L212.3 165.9L209.2 167.3L206.4 168.5L203.8 169.5L201.3 170.4L199.0 171.2L196.9 171.9L194.9 172.6L193.0 173.2L191.3 173.7L189.6 174.2L188.0 174.7L186.5 175.1L185.1 175.5L183.8 175.8L182.5 176.1L181.3 176.4L180.1 176.7L179.0 177.0L178.0 177.2L177.0 177.5L176.0 177.7L175.1 177.9L174.2 178.1L173.4 178.3L172.6 178.5L171.8 178.6L171.1 178.8L170.3 179.0L169.6 179.1L169.0 179.2L168.3 179.4L167.7 179.5L167.1 179.6L166.5 179.7L166.0 179.8L160.8 180.8L156.3 181.6L152.4 182.2L149.0 182.8L146.1 183.2L143.7 183.6L141.7 183.8L140.0 184.1L138.7 184.3L137.6 184.4L136.7 184.5L135.9 184.6L135.3 184.7L134.9 184.8L134.5 184.8L134.2 184.8L133.9 184.9L133.7 184.9L133.5 184.9L133.4 184.9L133.3 184.9L133.2 185.0L133.2 185.0L132.9 185.0" class="line accent" style="stroke-width:2.6"/>
+    </g>
+    <circle cx="256.9" cy="123.0" r="5" class="dot hollow"/>
+    <text x="256.9" y="112.0" class="label" text-anchor="middle">λ = 0</text>
+    <circle cx="232.1" cy="154.0" r="6" class="dot accent"/>
+    <text x="211.1" y="145.0" class="label accent" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:6">λ = 1</text>
+  </svg>
+  <figcaption><b>벌점을 준 답에서 타원과 원이 닿는다.</b> 한 타원 위에서는 제곱 오차가 모두 같고, 안쪽 타원일수록 작다. 점선은 $\lambda=1$의 답과 크기가 같은 계수를 모은 원이다. 빈 점과 원점을 잇는 선은 $\lambda$를 크게 할 때 답이 지나는 길이다.</figcaption>
+</figure>
+
+<p>제곱 오차가 $\lambda=1$의 답에서보다 작은 점은 모두 굵은 타원의 안쪽에 있고, 그 안쪽은 원의 바깥에 있다. 그래서 원의 둘레와 안쪽만 후보로 두어도 답은 같다. 다른 문제에서도 그럴까?</p>
+
+<p>다음 정리의 <a href="100-pseudoinverse.html#pseudoinverse">$A^+\tilde y$</a>는 벌점 없이 제곱 오차가 가장 작은 계수 가운데 크기가 가장 작은 것이다. 정리의 2번에서는 거꾸로 크기의 상한 $t$를 먼저 정한다. $t$가 이 계수의 크기 이상이면 이 계수도 후보에 들어가서, 크기를 제한해도 제곱 오차의 가장 작은 값이 그대로다. 그래서 $t$가 더 작은 경우만 본다.</p>
+
+<div class="box theorem" id="thm-constraint">
+  <p class="box-label">정리 · 벌점과 제한</p>
+  <ol>
+    <li>$\lambda\gt0$이고 $L(b,\beta)$는 실숫값 함수다. $L(b,\beta)+\lambda\|\beta\|^2$이 $(b_\lambda,\beta_\lambda)$에서 가장 작다고 하자. 그러면 $\|\beta\|\le\|\beta_\lambda\|$인 모든 $(b,\beta)$ 가운데 $L$은 $(b_\lambda,\beta_\lambda)$에서 가장 작다.</li>
+    <li>평균을 빼서 $b$를 없앤 뒤의 제곱 오차를 $L(\beta)=\|\tilde y-A\beta\|^2$이라 하고 $0\lt t\lt\|A^+\tilde y\|$라 하자. $\lambda\gt0$마다 $L(\beta)+\lambda\|\beta\|^2$이 가장 작은 계수를 $\beta_\lambda$로 쓴다. 그러면 $\|\beta_\lambda\|=t$인 $\lambda\gt0$가 꼭 하나 있다. 이 $\lambda$에서, $\|\beta\|\le t$인 계수 가운데 $L$이 가장 작은 것은 $\beta_\lambda$ 하나뿐이다.</li>
+  </ol>
+</div>
+
+<p>1번의 증명은 이렇다. $\|\beta\|\le\|\beta_\lambda\|$인데 $L$이 더 작은 $(b,\beta)$가 있다고 하자. 벌점은 더 크지 않으므로 $L$에 벌점의 $\lambda$배를 더한 값도 더 작다. $(b_\lambda,\beta_\lambda)$에서 가장 작다는 가정과 모순이다.</p>
+
+<p>거꾸로 크기를 먼저 제한해 얻은 답이 언제나 어떤 $\lambda$의 답이 되는 것은 아니다. 그래서 2번에서는 제곱 오차만 다룬다.</p>
+
+<div class="box proof" id="proof-constraint">
+  <details>
+    <summary><span>증명 · 왜 크기의 상한마다 $\lambda$가 하나씩 있을까</span></summary>
+    <p>$\|\beta_\lambda\|$를 답의 크기라고 하자. $\lambda$를 크게 하면 답의 크기는 끊기지 않고 줄어든다. 그래서 답의 크기가 $t$인 $\lambda$가 하나 있고, 그 $\lambda$에 1번을 쓸 수 있다.</p>
+    <ol>
+      <li><b>$\lambda$가 커지면 $\|\beta_\lambda\|$는 연속적으로 줄어든다.</b>
+        <ul>
+          <li><a href="#formula-ridge">공식</a>의 $v_i$는 길이가 1이고 서로 수직이다. 그래서 $\|\beta_\lambda\|^2$은 각 $v_i$ 앞에 곱한 수를 제곱해 더한 값이다.
+            $$\|\beta_\lambda\|^2=\sum_{i=1}^r\frac{\sigma_i^2(u_i^T\tilde y)^2}{(\sigma_i^2+\lambda)^2}$$</li>
+          <li>$A^+\tilde y=\sum_{i=1}^r\frac1{\sigma_i}(u_i^T\tilde y)v_i$다. $\|A^+\tilde y\|\gt t\gt0$이므로 이 합은 영벡터가 아니고, $u_i^T\tilde y$ 가운데 0이 아닌 것이 있다.</li>
+          <li>그 항은 $\lambda$가 커질수록 작아지고 나머지 항은 커지지 않는다. 분모가 0이 되지 않으므로 합은 연속이다.</li>
+        </ul>
+      </li>
+      <li><b>$\|\beta_\lambda\|=t$인 $\lambda\gt0$가 꼭 하나 있다.</b>
+        <ul>
+          <li>$\lambda$가 0에 가까워지면 $\frac{\sigma_i}{\sigma_i^2+\lambda}$가 $\frac1{\sigma_i}$에 가까워지므로, 답의 크기는 $\|A^+\tilde y\|$에 가까워진다.</li>
+          <li>$\lambda$가 한없이 커지면 $\|\beta_\lambda\|$는 0에 가까워진다.</li>
+          <li>그래서 답의 크기가 $t$보다 큰 $\lambda$도, 답의 크기가 $t$보다 작은 $\lambda$도 있다. 두 $\lambda$를 양 끝으로 하는 닫힌구간에서 <a href="050-continuity.html#thm-intermediate">사잇값 정리</a>를 쓰면 답의 크기가 $t$인 $\lambda$를 얻는다.</li>
+          <li>1단계에서 답의 크기는 줄어들기만 하므로 그런 $\lambda$는 하나뿐이다.</li>
+        </ul>
+      </li>
+      <li><b>크기가 $t$ 이하인 계수 가운데 $L$이 가장 작은 것은 $\beta_\lambda$ 하나뿐이다.</b>
+        <ul>
+          <li>2단계의 $\lambda$에 1번을 쓰면 $\beta_\lambda$에서 $L$이 가장 작다.</li>
+          <li>크기가 $t$ 이하인 $\beta'$에서도 $L(\beta')=L(\beta_\lambda)$라고 하자. 벌점은 더 크지 않으므로 $L$에 벌점의 $\lambda$배를 더한 값도 $\beta_\lambda$에서보다 크지 않다.</li>
+          <li><a href="100-pseudoinverse.html#regularized">벌점까지 더한 값이 가장 작은 계수는 하나뿐</a>이다. 따라서 $\beta'=\beta_\lambda$다.</li>
+        </ul>
+      </li>
+    </ol>
+    <p><b>이 증명이 뜻하는 것.</b> 제곱 오차에서는 $\lambda$를 얼마로 할지 정하는 것이 계수의 크기를 어디까지 허용할지 정하는 것과 같다. $\lambda$를 크게 할 때 답의 크기가 $\|A^+\tilde y\|$와 0 사이의 수를 빠짐없이 한 번씩 지나기 때문이다.</p>
+  </details>
+</div>
+
+<h2 id="prior">벌점을 prior로 읽기</h2>
+
+<p>벌점을 더하는 것은 계수를 어떻게 가정하는 것과 같을까? 실제 답이 정규분포를 따르는 회귀에서 알아보자. 답이 0이나 1인 모종판은 여기에 해당하지 않는다. 자료를 보기 전에 계수가 0 근처라고 보고, 계수마다 평균이 0인 정규분포를 <a href="330-conjugate-priors.html#normal">prior</a>로 두자. 아래첨자가 없는 $\sigma$는 오차의 표준편차이고 singular value $\sigma_i$와 다르다.</p>
+
+<div class="box theorem" id="thm-prior">
+  <p class="box-label">정리 · 정규분포 prior와 벌점</p>
+  <p>$\sigma$와 $\tau$는 양수이고, $b$와 $x_{ij}$는 정해진 수다. Prior에서 계수들은 서로 독립이고 모두 평균 0, 분산 $\tau^2$인 정규분포를 따른다. 계수가 $\beta_1,\ldots,\beta_p$일 때 답 $Y_1,\ldots,Y_n$은 서로 독립이고, $Y_i$는 평균 $b+\sum_jx_{ij}\beta_j$, 분산 $\sigma^2$인 정규분포를 따른다.</p>
+  <p>$\lambda=\dfrac{\sigma^2}{\tau^2}$이라 하자. 답을 보았을 때 posterior의 확률밀도함수가 가장 큰 계수는, 제곱 오차의 합에 계수의 제곱의 합의 $\lambda$배를 더한 값이 가장 작은 계수와 같다.</p>
+</div>
+
+<p>Posterior의 확률밀도함수는 <a href="329-bayesian-inference.html#formula-posterior">prior와 likelihood의 곱</a>에 비례한다. 계수가 여럿이고 답이 연속확률변수여도 같다. 정규분포의 확률밀도함수를 곱하면 <a href="330-conjugate-priors.html#parabolas">지수끼리 더해진다</a>. 지수 앞에 곱한 수는 계수와 관계없다. 제곱 오차의 합을 $L$로 쓰면 더한 지수는 다음과 같다.</p>
+$$\begin{aligned}&amp;-\frac L{2\sigma^2}-\frac{\|\beta\|^2}{2\tau^2}\\[0.4em]&amp;\quad=-\frac1{2\sigma^2}\left(L+\frac{\sigma^2}{\tau^2}\|\beta\|^2\right)\end{aligned}$$
+
+<p>괄호 안이 정리에서 말한 값이다. 괄호 앞의 수가 음수이므로 이 값이 가장 작을 때 지수가 가장 크다.</p>
+
+<p>이렇게 posterior의 확률밀도함수를 가장 크게 하는 계수의 값으로 추정하는 방법을 <b>maximum a posteriori estimation</b>이라 하고 <b>MAP</b>로 줄여 쓴다. 오차의 분산 $\sigma^2$이 클수록, 또 계수가 0에 가깝다고 보아 $\tau^2$을 작게 둘수록 $\lambda$는 크다.</p>
+
+<p>이 정리의 가정에 맞으면, 벌점의 $\frac{\sigma^2}{\tau^2}$배를 더해 정한 계수는 계수가 0 근처라는 prior를 두고 MAP로 추정한 계수와 같다. 자료를 보기 전에 두는 이런 가정이 <a href="890-inductive-bias.html#def-bias">inductive bias</a>다.</p>
+
+<h2 id="answer">변수를 그대로 두고 모형 조절하기</h2>
+
+<div class="box key" id="box-answer">
+  <p class="box-label">처음 질문에 대한 답</p>
+  <p>조절할 수 있다. 변수는 그대로 두고, 훈련 자료의 loss의 합에 벌점의 $\lambda$배를 더해 가장 작게 하면 된다.</p>
+  <ul>
+    <li><b>무엇이 달라지나.</b> 모종판에서 $\lambda$를 0에서부터 크게 하면 예측은 6칸의 예측에서 1칸의 예측 쪽으로, effective number of parameters는 6에서 1 쪽으로 연속적으로 바뀐다. 여러 변수를 쓰는 회귀에서도 이 수를 연속적으로 조절할 수 있다.</li>
+    <li><b>$\lambda$는 어떻게 정하나.</b> Cross-validation으로 정할 수 있다. 다만 이렇게 정해서 배우는 방법이 늘 가장 좋은 것은 아니다.</li>
+  </ul>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>모종판에서 $\lambda$를 크게 하면 계수는 0에 가까워지지만, 온도별 답의 평균이 전체 평균과 같을 때가 아니면 0이 되지는 않는다. 벌점의 꼴을 바꾸면 쓸모없는 변수의 계수가 정확히 0이 될까? <a href="897-high-dimensional-regression.html">Subset selection과 lasso</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li>여섯 온도에 같은 수의 판을 심고 계수의 제곱의 합을 벌점으로 주면, 예측은 <a href="#formula-shrink">6칸의 예측과 1칸의 예측의 가중평균</a>이다.</li>
+    <li>계수의 개수가 같아도 모형의 복잡한 정도는 다를 수 있다. <a href="#def-effective">Effective number of parameters</a>는 훈련 자료의 예마다 답을 1 크게 할 때 그 예의 예측이 커지는 양을 모두 더한 값이다.</li>
+    <li>모종판에서 훈련 자료의 오차로 $\lambda$를 정하면, <a href="#records-only">후보에 0이 있을 때 늘 6칸의 예측</a>을 쓰게 된다. 그래서 cross-validation으로 정한다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-four">
+  <p class="box-label">질문 1 · 네 온도의 예측</p>
+  <p>네 온도에 한 판씩 심었더니 차례로 1, 0, 0, 0이 나왔다. 벌점을 주지 않는 $b$와 온도마다 계수 하나씩을 두고, 제곱 오차의 합에 계수의 제곱의 합의 $\frac13$배를 더해 가장 작게 한다. 네 온도의 예측과 effective number of parameters는 얼마일까?</p>
+  <details><summary>답 보기</summary>
+    <p>전체 평균은 $\frac14$이고, 온도의 답과 전체 평균의 차에 곱하는 비율은 $\frac1{1+1/3}=\frac34$이다. 첫 온도의 예측은 $\frac14+\frac34\cdot\frac34=\frac{13}{16}$, 나머지 세 온도의 예측은 $\frac14-\frac34\cdot\frac14=\frac1{16}$이다.</p>
+    <p>온도가 넷이므로 effective number of parameters는 $1+3\cdot\frac34=\frac{13}4$이다.</p>
+    </details>
+</div>
+
+<div class="box try" id="check-plates">
+  <p class="box-label">질문 2 · 판의 수와 $\lambda$</p>
+  <p>여섯 온도에 네 판씩 심고, 계수의 제곱의 합을 벌점으로 주어 $\lambda=1$로 배운다. 온도별 답의 평균과 전체 평균의 차에 곱하는 비율은 얼마일까? 제곱 오차의 합 대신 평균을 쓰면서 같은 규칙을 얻으려면 $\lambda$를 얼마로 해야 할까?</p>
+  <details><summary>답 보기</summary>
+    <p>$m=4$이므로 비율은 $\frac4{4+1}=\frac45$이다. $\frac12$이 나왔다면 온도마다 한 판일 때의 비율을 쓴 것이다.</p>
+    <p>제곱 오차의 평균은 합을 전체 판의 수 24로 나눈 값이다. 벌점도 24로 나누어야 같은 규칙이 나오므로 $\lambda=\frac1{24}$이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-sentence">
+  <p class="box-label">질문 3 · 틀린 문장 고치기</p>
+  <p>다음 문장은 왜 틀렸을까? ‘$\lambda$를 크게 할수록 모형이 단순해져서 variance가 줄어든다. 그러므로 $\lambda$를 크게 할수록 새 판의 오차도 계속 줄어든다.’</p>
+  <details><summary>답 보기</summary>
+    <p>모종판에서 첫 문장은 맞다. 하지만 bias의 제곱이 커질 수 있다. 앞의 싹틀 확률에서 <a href="#fig-parts">온도마다 한 판일 때</a> 새 판의 오차는 $\lambda=1$에서 0.2264이고 $\lambda=9$에서는 0.2524로 더 크다.</p>
+    <p>고친 문장은 이렇다. ‘모종판에서 $\lambda$를 크게 하면 variance는 줄지만 bias의 제곱이 커질 수 있다. 그래서 새 판의 오차는 줄 수도 있고 커질 수도 있다.’</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const lambdas = [0, 0.25, 0.5, 1, 1.5, 2, 3, 4, 9, 19, 49];
+  const answers = [0, 0, 1, 1, 0, 0];
+  const slider = document.getElementById('lambda-range');
+  const digits = (v, k) => (v + 1e-9).toFixed(k);
+  function values() {
+    const lambda = lambdas[Number(slider.value)], ratio = 1 / (1 + lambda);
+    return {lambda: lambda, effective: 1 + 5 * ratio, p: answers.map(y => 1 / 3 + ratio * (y - 1 / 3))};
+  }
+  const plot = Plot.create(document.getElementById('lambda-plot'), {
+    x: [0, 6], y: [-0.06, 1.1], aspect: 0.6, maxWidth: 460,
+    pad: {l: 36, r: 8, t: 8, b: 32},
+    xTicks: answers.map((_, j) => j + 0.5), xFormat: () => '',
+    yTicks: [0, 0.5, 1],
+    label: '여섯 온도의 예측. 손잡이로 람다를 바꾸면 예측이 6칸의 예측과 1칸의 예측 사이에서 움직인다.'
+  }, function (fig) {
+    fig.line([0, 1 / 3], [6, 1 / 3], {cls: 'curve dashed'});
+    values().p.forEach(function (p, j) {
+      // 예측이 0일 때 네모와 겹치지 않게 온도를 조금 내려 적는다.
+      fig.text([j + 0.5, 0], String(10 + 5 * j), {anchor: 'middle', dy: 25}).setAttribute('class', 'tick');
+      fig.line([j + 0.14, p], [j + 0.86, p], {cls: 'accent'}).setAttribute('style', 'stroke-width:5');
+      const mark = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      const size = {x: fig.sx(j + 0.5) - 4.6, y: fig.sy(answers[j]) - 4.6, width: 9.2, height: 9.2, class: 'dot hollow'};
+      Object.keys(size).forEach(k => mark.setAttribute(k, size[k]));
+      fig.text([0, 0], '').parentNode.appendChild(mark);
+    });
+  });
+
+  function draw() {
+    const v = values();
+    document.getElementById('lambda-number').textContent = v.lambda;
+    document.getElementById('lambda-effective').textContent = digits(v.effective, 2);
+    document.getElementById('lambda-text').innerHTML =
+      `20, 25 °C의 예측 <b>${digits(v.p[2], 3)}</b> · 나머지 <b>${digits(v.p[0], 3)}</b>`;
+    document.getElementById('lambda-mark').setAttribute('transform', `translate(${26 + 52 * (v.effective - 1)} 0)`);
+    slider.setAttribute('aria-valuetext', '람다 ' + v.lambda);
+    plot.redraw();
+  }
+  slider.addEventListener('input', draw);
+  draw();
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
