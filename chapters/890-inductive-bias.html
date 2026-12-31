@@ -5,14 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Inductive bias와 no free lunch theorem · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="machine-learning">
 <meta name="book:order" content="4740">
 <meta name="book:summary" content="아무것도 미리 가정하지 않고 예만으로 배울 수 있는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
+<script src="../assets/js/plot.js" defer></script>
+<style>
+#table-classes table, #table-two-f table { width:100%; max-width:480px; font-variant-numeric:tabular-nums; }
+#table-classes td, #table-classes th, #table-two-f td, #table-two-f th { padding-inline:3px; text-align:center; }
+#fig-vote .seen { stroke:var(--ink); stroke-width:3; }
+#fig-vote .readout { min-height:1.8em; }
+#vote-buttons { justify-content:center; }
+#vote-number { display:inline-block; width:1em; text-align:right; }
+</style>
 <meta name="description" content="아무것도 미리 가정하지 않고 예만으로 배울 수 있는가?">
-<meta name="robots" content="noindex">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/890-inductive-bias.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
 <meta property="og:title" content="Inductive bias와 no free lunch theorem">
@@ -36,7 +45,746 @@
   <p class="lead">아무것도 미리 가정하지 않고 예만으로 배울 수 있는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">세 판만 보고 30&nbsp;°C를 예측하기</h2>
+
+<p>모종판 세 판에 씨를 심었다. 15&nbsp;°C와 20&nbsp;°C에서는 싹이 트지 않았고 25&nbsp;°C에서는 텄다. 이제 30&nbsp;°C에 한 판을 더 심는다. 싹이 튼다고 예측할까, 트지 않는다고 예측할까?</p>
+
+<figure id="fig-three">
+  <svg class="plot" viewBox="0 0 348 176" width="348" height="176" role="img" aria-label="15도와 20도에서는 싹이 트지 않았고 25도에서는 텄다. 10, 30, 35도는 심지 않았다. 규칙 000100과 000110은 세 판을 맞히고 30도의 답만 다르다.">
+    <rect x="252" y="4" width="40" height="168" class="band"/>
+    <rect x="80" y="26" width="32" height="36" class="line muted dashed"/>
+    <text x="96" y="49" class="label" text-anchor="middle">?</text>
+    <text x="96" y="82" class="label" text-anchor="middle">10°C</text>
+    <text x="96" y="106" class="label" text-anchor="middle">?</text>
+    <text x="96" y="138" class="label" text-anchor="middle">0</text>
+    <text x="96" y="162" class="label" text-anchor="middle">0</text>
+    <rect x="124" y="46" width="32" height="16" class="fill-warm"/>
+    <path d="M123 46h34" class="line warm"/>
+    <text x="140" y="82" class="label" text-anchor="middle">15°C</text>
+    <text x="140" y="106" class="label" text-anchor="middle">0</text>
+    <text x="140" y="138" class="label" text-anchor="middle">0</text>
+    <text x="140" y="162" class="label" text-anchor="middle">0</text>
+    <rect x="168" y="46" width="32" height="16" class="fill-warm"/>
+    <path d="M167 46h34" class="line warm"/>
+    <text x="184" y="82" class="label" text-anchor="middle">20°C</text>
+    <text x="184" y="106" class="label" text-anchor="middle">0</text>
+    <text x="184" y="138" class="label" text-anchor="middle">0</text>
+    <text x="184" y="162" class="label" text-anchor="middle">0</text>
+    <rect x="212" y="46" width="32" height="16" class="fill-warm"/>
+    <path d="M211 46h34" class="line warm"/>
+    <path d="M228 46v-13q-11 0 -11 -9q11 0 11 9q1 -12 13 -12q0 11 -13 12" class="line accent"/>
+    <text x="228" y="82" class="label" text-anchor="middle">25°C</text>
+    <text x="228" y="106" class="label" text-anchor="middle">1</text>
+    <text x="228" y="138" class="label" text-anchor="middle">1</text>
+    <text x="228" y="162" class="label" text-anchor="middle">1</text>
+    <rect x="256" y="26" width="32" height="36" class="line muted dashed"/>
+    <text x="272" y="49" class="label" text-anchor="middle">?</text>
+    <text x="272" y="82" class="label" text-anchor="middle">30°C</text>
+    <text x="272" y="106" class="label" text-anchor="middle">?</text>
+    <text x="272" y="138" class="label" text-anchor="middle">0</text>
+    <text x="272" y="162" class="label" text-anchor="middle">1</text>
+    <rect x="300" y="26" width="32" height="36" class="line muted dashed"/>
+    <text x="316" y="49" class="label" text-anchor="middle">?</text>
+    <text x="316" y="82" class="label" text-anchor="middle">35°C</text>
+    <text x="316" y="106" class="label" text-anchor="middle">?</text>
+    <text x="316" y="138" class="label" text-anchor="middle">0</text>
+    <text x="316" y="162" class="label" text-anchor="middle">0</text>
+    <text x="4" y="106" class="label" text-anchor="start">기록</text>
+    <path d="M4 117H344" class="line muted"/>
+    <text x="4" y="138" class="label" text-anchor="start">000100</text>
+    <text x="4" y="162" class="label" text-anchor="start">000110</text>
+  </svg>
+  <figcaption><b>세 판을 똑같이 맞히는 두 규칙.</b> 점선 상자는 아직 심지 않은 온도다. 싹이 트면 1, 트지 않으면 0으로 적었다. 아래 두 줄은 규칙이 온도마다 예측한 답이다. 색 띠는 두 규칙의 예측이 다른 30&nbsp;°C다.</figcaption>
+</figure>
+
+<p>실험 방법은 <a href="889-generalization.html#problem">앞 장</a>과 같다. 판마다 여섯 온도가 각각 $\frac16$의 확률로 나오고 판끼리는 서로 독립이다. 이번에는 세 판을 새로 심었고 15, 20, 25&nbsp;°C가 나왔다.</p>
+
+<p>이 세 판이 훈련 자료다. 그림의 두 규칙은 세 판을 모두 맞혀 training error가 0이다. 그래서 가장 적게 틀리는 규칙을 택하는 <a href="889-generalization.html#def-erm">ERM</a>으로는 동점이다. 그런데 30&nbsp;°C의 예측은 서로 다르다. 세 판의 기록만 보고 둘 중 하나를 정할 수 있을까?</p>
+
+<p class="question">아무것도 미리 가정하지 않고 예만으로 배울 수 있는가?</p>
+
+<h2 id="version-space">Version space: 기록과 맞는 규칙만 남기기</h2>
+
+<p>후보를 미리 줄이면 좋은 규칙을 빠뜨릴 수도 있다. 먼저 줄이지 않고 해 보자.</p>
+
+<div class="box attempt" id="attempt-delete">
+  <p class="box-label">시도 · 64개를 다 두고 틀린 규칙을 지운다</p>
+  <p>온도마다 0이나 1을 정하는 <a href="889-generalization.html#classes">규칙 64개</a>를 모두 후보로 둔다. 기록을 한 판씩 보면서 틀린 규칙을 지운다.</p>
+  <ul>
+    <li>15&nbsp;°C에서 싹이 트지 않았다. 이 온도의 답이 1인 규칙을 지우면 32개가 남는다.</li>
+    <li>20&nbsp;°C에서도 트지 않았다. 이 온도의 답이 1인 규칙을 지우면 16개가 남는다.</li>
+    <li>25&nbsp;°C에서는 텄다. 이 온도의 답이 0인 규칙을 지우면 8개가 남는다.</li>
+  </ul>
+  <p>그러면 30&nbsp;°C의 예측도 정해졌을까? 남은 여덟 규칙을 모두 적어 보자.</p>
+</div>
+
+<figure id="fig-eight">
+  <svg class="plot" viewBox="0 0 348 272" width="348" height="272" role="img" aria-label="세 판을 맞히는 여덟 규칙. 30도의 답만 다른 것끼리 네 쌍이다. 1의 개수는 온도순으로 4, 0, 0, 8, 4, 4다.">
+    <rect x="252" y="4" width="40" height="264" class="line muted dashed"/>
+    <text x="4" y="22" class="label" text-anchor="start">온도(°C)</text>
+    <text x="4" y="44" class="label" text-anchor="start">기록</text>
+    <text x="96" y="22" class="label" text-anchor="middle">10</text>
+    <text x="96" y="44" class="label" text-anchor="middle">?</text>
+    <text x="140" y="22" class="label" text-anchor="middle">15</text>
+    <text x="140" y="44" class="label" text-anchor="middle">0</text>
+    <text x="184" y="22" class="label" text-anchor="middle">20</text>
+    <text x="184" y="44" class="label" text-anchor="middle">0</text>
+    <text x="228" y="22" class="label" text-anchor="middle">25</text>
+    <text x="228" y="44" class="label" text-anchor="middle">1</text>
+    <text x="272" y="22" class="label" text-anchor="middle">30</text>
+    <text x="272" y="44" class="label" text-anchor="middle">?</text>
+    <text x="316" y="22" class="label" text-anchor="middle">35</text>
+    <text x="316" y="44" class="label" text-anchor="middle">?</text>
+    <path d="M4 54H344" class="line muted"/>
+    <text x="4" y="86" class="label" text-anchor="start">짝 1</text>
+    <path d="M58 63h-7v36h7" class="line muted"/>
+    <text x="96" y="74" class="label" text-anchor="middle">0</text>
+    <text x="140" y="74" class="label" text-anchor="middle">0</text>
+    <text x="184" y="74" class="label" text-anchor="middle">0</text>
+    <rect x="214" y="60" width="28" height="19" class="fill-accent"/>
+    <text x="228" y="74" class="label" text-anchor="middle">1</text>
+    <text x="272" y="74" class="label" text-anchor="middle">0</text>
+    <text x="316" y="74" class="label" text-anchor="middle">0</text>
+    <text x="96" y="95" class="label" text-anchor="middle">0</text>
+    <text x="140" y="95" class="label" text-anchor="middle">0</text>
+    <text x="184" y="95" class="label" text-anchor="middle">0</text>
+    <rect x="214" y="81" width="28" height="19" class="fill-accent"/>
+    <text x="228" y="95" class="label" text-anchor="middle">1</text>
+    <rect x="258" y="81" width="28" height="19" class="fill-accent"/>
+    <text x="272" y="95" class="label" text-anchor="middle">1</text>
+    <text x="316" y="95" class="label" text-anchor="middle">0</text>
+    <text x="4" y="132" class="label" text-anchor="start">짝 2</text>
+    <path d="M58 109h-7v36h7" class="line muted"/>
+    <text x="96" y="120" class="label" text-anchor="middle">0</text>
+    <text x="140" y="120" class="label" text-anchor="middle">0</text>
+    <text x="184" y="120" class="label" text-anchor="middle">0</text>
+    <rect x="214" y="106" width="28" height="19" class="fill-accent"/>
+    <text x="228" y="120" class="label" text-anchor="middle">1</text>
+    <text x="272" y="120" class="label" text-anchor="middle">0</text>
+    <rect x="302" y="106" width="28" height="19" class="fill-accent"/>
+    <text x="316" y="120" class="label" text-anchor="middle">1</text>
+    <text x="96" y="141" class="label" text-anchor="middle">0</text>
+    <text x="140" y="141" class="label" text-anchor="middle">0</text>
+    <text x="184" y="141" class="label" text-anchor="middle">0</text>
+    <rect x="214" y="127" width="28" height="19" class="fill-accent"/>
+    <text x="228" y="141" class="label" text-anchor="middle">1</text>
+    <rect x="258" y="127" width="28" height="19" class="fill-accent"/>
+    <text x="272" y="141" class="label" text-anchor="middle">1</text>
+    <rect x="302" y="127" width="28" height="19" class="fill-accent"/>
+    <text x="316" y="141" class="label" text-anchor="middle">1</text>
+    <text x="4" y="178" class="label" text-anchor="start">짝 3</text>
+    <path d="M58 155h-7v36h7" class="line muted"/>
+    <rect x="82" y="152" width="28" height="19" class="fill-accent"/>
+    <text x="96" y="166" class="label" text-anchor="middle">1</text>
+    <text x="140" y="166" class="label" text-anchor="middle">0</text>
+    <text x="184" y="166" class="label" text-anchor="middle">0</text>
+    <rect x="214" y="152" width="28" height="19" class="fill-accent"/>
+    <text x="228" y="166" class="label" text-anchor="middle">1</text>
+    <text x="272" y="166" class="label" text-anchor="middle">0</text>
+    <text x="316" y="166" class="label" text-anchor="middle">0</text>
+    <rect x="82" y="173" width="28" height="19" class="fill-accent"/>
+    <text x="96" y="187" class="label" text-anchor="middle">1</text>
+    <text x="140" y="187" class="label" text-anchor="middle">0</text>
+    <text x="184" y="187" class="label" text-anchor="middle">0</text>
+    <rect x="214" y="173" width="28" height="19" class="fill-accent"/>
+    <text x="228" y="187" class="label" text-anchor="middle">1</text>
+    <rect x="258" y="173" width="28" height="19" class="fill-accent"/>
+    <text x="272" y="187" class="label" text-anchor="middle">1</text>
+    <text x="316" y="187" class="label" text-anchor="middle">0</text>
+    <text x="4" y="224" class="label" text-anchor="start">짝 4</text>
+    <path d="M58 201h-7v36h7" class="line muted"/>
+    <rect x="82" y="198" width="28" height="19" class="fill-accent"/>
+    <text x="96" y="212" class="label" text-anchor="middle">1</text>
+    <text x="140" y="212" class="label" text-anchor="middle">0</text>
+    <text x="184" y="212" class="label" text-anchor="middle">0</text>
+    <rect x="214" y="198" width="28" height="19" class="fill-accent"/>
+    <text x="228" y="212" class="label" text-anchor="middle">1</text>
+    <text x="272" y="212" class="label" text-anchor="middle">0</text>
+    <rect x="302" y="198" width="28" height="19" class="fill-accent"/>
+    <text x="316" y="212" class="label" text-anchor="middle">1</text>
+    <rect x="82" y="219" width="28" height="19" class="fill-accent"/>
+    <text x="96" y="233" class="label" text-anchor="middle">1</text>
+    <text x="140" y="233" class="label" text-anchor="middle">0</text>
+    <text x="184" y="233" class="label" text-anchor="middle">0</text>
+    <rect x="214" y="219" width="28" height="19" class="fill-accent"/>
+    <text x="228" y="233" class="label" text-anchor="middle">1</text>
+    <rect x="258" y="219" width="28" height="19" class="fill-accent"/>
+    <text x="272" y="233" class="label" text-anchor="middle">1</text>
+    <rect x="302" y="219" width="28" height="19" class="fill-accent"/>
+    <text x="316" y="233" class="label" text-anchor="middle">1</text>
+    <path d="M4 246H344" class="line muted"/>
+    <text x="4" y="263" class="label" text-anchor="start">1의 개수</text>
+    <text x="96" y="263" class="label" text-anchor="middle">4</text>
+    <text x="140" y="263" class="label" text-anchor="middle">0</text>
+    <text x="184" y="263" class="label" text-anchor="middle">0</text>
+    <text x="228" y="263" class="label" text-anchor="middle">8</text>
+    <text x="272" y="263" class="label" text-anchor="middle">4</text>
+    <text x="316" y="263" class="label" text-anchor="middle">4</text>
+  </svg>
+  <figcaption><b>남은 여덟 규칙.</b> 한 줄이 규칙 하나다. 답이 1인 칸을 칠했다. 점선을 두른 30&nbsp;°C의 답만 다른 규칙끼리 둘씩 짝으로 묶었다. 맨 아래에는 온도마다 답이 1인 규칙의 수를 적었다.</figcaption>
+</figure>
+
+<p class="verdict"><b>막힌 곳.</b> 30&nbsp;°C에서 1로 예측하는 규칙과 0으로 예측하는 규칙이 넷씩이다. 10&nbsp;°C와 35&nbsp;°C에서도 넷씩 나뉜다. 보지 않은 온도의 예측은 하나도 정해지지 않았다.</p>
+
+<div class="box definition" id="def-version-space">
+  <p class="box-label">정의 · version space</p>
+  <p>규칙의 모임 $\mathcal H$에서 훈련 자료의 모든 예를 맞히는 규칙을 모은 집합을 <b>version space</b>라고 한다.</p>
+</div>
+
+<p id="half">왜 꼭 반씩 나뉠까? 남은 규칙 하나를 잡고 30&nbsp;°C의 예측만 바꾸어 보자. 30&nbsp;°C는 기록에 없으므로 바꾼 규칙도 세 판을 모두 맞힌다. 64개를 다 후보로 두었으므로 바꾼 규칙도 후보에 있다. 그래서 남은 규칙은 30&nbsp;°C의 예측만 다른 것끼리 둘씩 짝을 이룬다. 짝마다 하나는 1로, 다른 하나는 0으로 예측한다.</p>
+
+<p id="empty">기록이 늘면 version space가 빌 수도 있다. 같은 온도에서 0과 1이 다 나오면 두 판을 모두 맞힐 규칙은 없다. 그런 온도가 없어도, 모임을 좁게 정하면 기록과 맞는 규칙이 없을 수 있다. 이럴 때는 ERM으로 가장 적게 틀리는 규칙을 찾는다.</p>
+
+<p>기록과 맞지 않는다고 나쁜 규칙인 것도 아니다. <a href="889-generalization.html#fig-risk">앞 장에서 정한 확률</a>대로라면 20&nbsp;°C에서 싹이 틀 확률은 0.8이다. 이번에는 우연히 트지 않았다. 그래서 새 판에서 틀릴 확률인 risk가 $1/5$로 가장 작은 001100도 지워졌다.</p>
+
+<h2 id="bias">Inductive bias: 보지 않은 온도의 예측을 정하는 가정</h2>
+
+<p>30&nbsp;°C의 예측을 하나로 정하려면 기록 말고 무엇이 더 있어야 할까? 앞 장에서는 모임이 셋이었다. 어느 온도부터 1로 예측할지 정하는 <b>문턱</b>, 한 구간에서만 1로 예측하는 <b>구간</b>, 64개를 다 넣은 <b>전체</b>다. 모임마다 세 판을 모두 맞히는 규칙을 찾아보자.</p>
+
+<div class="table-wrap" id="table-classes">
+<table>
+  <thead>
+    <tr><th rowspan="2">모임</th><th rowspan="2">남은<br>규칙</th><th colspan="3">답이 1인 규칙</th><th rowspan="2">동점일 때<br>택한 규칙</th></tr>
+    <tr><th>10°C</th><th>30°C</th><th>35°C</th></tr>
+  </thead>
+  <tbody>
+    <tr><th>문턱</th><td>1개</td><td>0개</td><td>1개</td><td>1개</td><td>000111</td></tr>
+    <tr><th>구간</th><td>3개</td><td>0개</td><td>2개</td><td>1개</td><td>000100</td></tr>
+    <tr><th>전체</th><td>8개</td><td>4개</td><td>4개</td><td>4개</td><td>000100</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>구간에서는 000100, 000110, 000111이 남는다. 15&nbsp;°C에서 0, 25&nbsp;°C에서 1로 예측하면, 1로 예측하는 구간은 15&nbsp;°C보다 높은 온도에서 시작한다. 그래서 심어 보지 않은 10&nbsp;°C의 예측도 0으로 정해진다. 문턱에서는 000111 하나만 남아 보지 않은 세 온도의 예측이 모두 정해진다. 기록은 같은데 <b>모임</b>에 따라 예측이 정해지기도 하고 정해지지 않기도 한다.</p>
+
+<p>마지막 열에서는 규칙이 여럿 남을 때 <b>순서</b>로 하나를 정했다. <a href="889-generalization.html#minimum">앞 장의 순서</a>대로 낮은 온도부터 읽어 처음 다른 자리에서 0을 적은 규칙을 택했다. 반대로 1을 적은 규칙을 택하면 전체에서는 100111이 된다. 10, 30, 35&nbsp;°C의 예측이 모두 0에서 1로 바뀐다. 순서도 보지 않은 온도의 예측을 정한다.</p>
+
+<div class="box definition" id="def-bias">
+  <p class="box-label">정의 · inductive bias</p>
+  <p>보지 않은 입력에서 무엇을 예측할지는 훈련 자료만으로 정해지지 않는다. 이 예측을 정하려고 자료를 보기 전에 두는 가정을 <b>inductive bias</b>라고 한다. 규칙의 모임과, 동점일 때 하나를 정하는 순서가 여기에 든다.</p>
+</div>
+
+<p><a href="317-point-estimation.html#def-unbiased">Point estimation</a> 장의 bias는 추정량의 평균에서 참값을 뺀 값이라 뜻이 다르다.</p>
+
+<p>기록이 늘 때 모임마다 남은 규칙이 어떻게 달라지는지 보자. 세 판 뒤에 35, 10, 30&nbsp;°C에서 차례로 한 판씩 더 심었고 모두 싹이 트지 않았다고 하자. 설명을 위해 덧붙인 기록이다.</p>
+
+<p class="question">손잡이를 옮기기 전에 예상해 보자. 넷째 판인 35&nbsp;°C까지 보면 문턱, 구간, 전체에 규칙이 몇 개씩 남을까?</p>
+
+<figure class="interactive" id="fig-vote">
+  <svg class="plot" id="vote-svg" viewBox="0 0 348 206" width="348" height="206" role="img" aria-label="온도마다 남은 규칙 가운데 답이 1인 규칙의 비율을 막대로 나타낸다.">
+    <rect x="8" y="6" width="14" height="14" class="fill-accent"/>
+    <text x="28" y="18" class="label" text-anchor="start">답이 1인 규칙</text>
+    <rect x="150" y="6" width="14" height="14" class="line muted"/>
+    <text x="170" y="18" class="label" text-anchor="start">답이 0인 규칙</text>
+    <g id="vote-bars"></g>
+  </svg>
+  <div class="readout" aria-live="polite"><div id="vote-text"></div></div>
+  <div class="controls">
+    <div class="button-row" id="vote-buttons">
+      <button type="button" class="tap" data-family="threshold" aria-pressed="false">문턱</button>
+      <button type="button" class="tap" data-family="interval" aria-pressed="false">구간</button>
+      <button type="button" class="tap" data-family="all" aria-pressed="true">전체</button>
+    </div>
+    <div class="control">
+      <label for="vote-count">본 판의 수 <b id="vote-number">3</b></label>
+      <input type="range" id="vote-count" min="0" max="6" step="1" value="3" aria-valuetext="3판">
+    </div>
+  </div>
+  <figcaption><b>기록이 늘 때 남는 규칙.</b> 15, 20, 25, 35, 10, 30&nbsp;°C 차례로 심었다. 막대 위에는 남은 규칙 가운데 답이 1인 규칙이 몇 개인지 적었다. 싹이 틀 확률이 아니다. 이미 본 온도에는 굵은 테두리를 두르고 기록한 답을 적었다. 물음표는 아직 보지 않은 온도다. 남은 규칙이 없으면 테두리가 점선이다.</figcaption>
+</figure>
+
+<p>넷째 판까지 보면 문턱에는 규칙이 하나도 남지 않는다. 하나 남았던 000111은 35&nbsp;°C에서 1로 예측하기 때문이다. 구간에는 둘, 전체에는 넷이 남는다. 다섯째 판에서 10&nbsp;°C를 보아도 구간의 규칙은 줄지 않는다. 구간에서는 10&nbsp;°C의 예측이 이미 0으로 정해져 있었기 때문이다. 전체에서는 새 온도를 볼 때마다 규칙이 반으로 줄지만, 보지 않은 온도에서는 여전히 반씩 나뉜다.</p>
+
+<p id="wrong">예측이 하나로 정해졌다고 해서 그 예측이 맞는 것은 아니다. 문턱에서는 세 판만으로 35&nbsp;°C의 예측이 1로 정해졌다. 그런데 35&nbsp;°C에서 싹이 틀 확률은 0.1이다. 열 번에 아홉 번꼴로 틀린다. 구간에서는 같은 세 판을 보고도 35&nbsp;°C의 예측이 정해지지 않았다.</p>
+
+<h2 id="noiseless">같은 온도에서 답이 늘 같다면</h2>
+
+<p>20&nbsp;°C의 답처럼 결과가 우연히 달라지기 때문에 어려웠을까? 우연을 없애 보자. <b>이 절과 <a href="#each-f">다음 절</a>에서만</b> 온도가 같으면 답도 늘 같다고 하자. 그러면 한 번 본 온도의 실제 답은 확실하다.</p>
+
+<p>온도마다 실제 답을 정한 함수를 $f$라고 하자. $h$는 예측하는 규칙이고 $f$는 맞혀야 할 답이다. $f$도 000000부터 111111까지 64가지다. 이제 risk $R(h)$는 여섯 온도 중 $h$의 예측이 $f$와 다른 온도의 비율이다.</p>
+
+<p>더 영리한 방법을 쓰면 30&nbsp;°C의 실제 답을 알 수 있을까? 여기서 <b>방법</b>은 훈련 자료를 보고 규칙 하나를 정하는 절차다. 같은 자료를 보면 같은 규칙을 정한다고 하자. 앞에서 본 모임과 순서 같은 가정은 이미 방법 안에 들어 있다. 하지만 방법을 정할 때 실제 답 $f$는 모른다. 000100과 000110이 실제 답일 때를 나란히 놓아 보자.</p>
+
+<figure id="fig-pair">
+  <svg class="plot" viewBox="0 0 348 302" width="348" height="302" role="img" aria-label="실제 답이 30도에서만 다른 두 함수에서 같은 세 판의 기록이 나온다. 같은 방법이 정한 같은 규칙은 30도에서 둘 중 한 함수에서만 맞는다.">
+    <text x="88" y="18" class="label" text-anchor="middle">실제 답 f = 000100</text>
+    <rect x="115" y="28" width="24" height="42" class="band"/>
+    <text x="23" y="43" class="tick" text-anchor="middle">10</text>
+    <text x="23" y="63" class="label" text-anchor="middle">0</text>
+    <text x="49" y="43" class="tick" text-anchor="middle">15</text>
+    <text x="49" y="63" class="label" text-anchor="middle">0</text>
+    <text x="75" y="43" class="tick" text-anchor="middle">20</text>
+    <text x="75" y="63" class="label" text-anchor="middle">0</text>
+    <text x="101" y="43" class="tick" text-anchor="middle">25</text>
+    <text x="101" y="63" class="label" text-anchor="middle">1</text>
+    <text x="127" y="43" class="tick" text-anchor="middle">30</text>
+    <text x="127" y="63" class="label" text-anchor="middle">0</text>
+    <text x="153" y="43" class="tick" text-anchor="middle">35</text>
+    <text x="153" y="63" class="label" text-anchor="middle">0</text>
+    <rect x="37" y="48" width="76" height="21" class="line muted"/>
+    <path d="M88 78v18m-5 -6l5 6 5 -6" class="line curve"/>
+    <rect x="16" y="102" width="144" height="28" class="line muted"/>
+    <text x="88" y="121" class="label" text-anchor="middle">15→0&#160;&#160;20→0&#160;&#160;25→1</text>
+    <path d="M88 136L140 158" class="line curve"/>
+    <text x="260" y="18" class="label" text-anchor="middle">실제 답 f = 000110</text>
+    <rect x="287" y="28" width="24" height="42" class="band"/>
+    <text x="195" y="43" class="tick" text-anchor="middle">10</text>
+    <text x="195" y="63" class="label" text-anchor="middle">0</text>
+    <text x="221" y="43" class="tick" text-anchor="middle">15</text>
+    <text x="221" y="63" class="label" text-anchor="middle">0</text>
+    <text x="247" y="43" class="tick" text-anchor="middle">20</text>
+    <text x="247" y="63" class="label" text-anchor="middle">0</text>
+    <text x="273" y="43" class="tick" text-anchor="middle">25</text>
+    <text x="273" y="63" class="label" text-anchor="middle">1</text>
+    <text x="299" y="43" class="tick" text-anchor="middle">30</text>
+    <text x="299" y="63" class="label" text-anchor="middle">1</text>
+    <text x="325" y="43" class="tick" text-anchor="middle">35</text>
+    <text x="325" y="63" class="label" text-anchor="middle">0</text>
+    <rect x="209" y="48" width="76" height="21" class="line muted"/>
+    <path d="M260 78v18m-5 -6l5 6 5 -6" class="line curve"/>
+    <rect x="188" y="102" width="144" height="28" class="line muted"/>
+    <text x="260" y="121" class="label" text-anchor="middle">15→0&#160;&#160;20→0&#160;&#160;25→1</text>
+    <path d="M260 136L208 158" class="line curve"/>
+    <text x="174" y="121" class="label" text-anchor="middle">=</text>
+    <rect x="74" y="160" width="200" height="28" class="line curve"/>
+    <text x="174" y="179" class="label" text-anchor="middle">같은 방법 → 같은 규칙</text>
+    <path d="M4 200H344" class="line muted"/>
+    <text x="174" y="220" class="label" text-anchor="middle">규칙이 30°C에 0을 적었으면</text>
+    <text x="88" y="241" class="label" text-anchor="middle">맞음</text>
+    <text x="260" y="241" class="label warm" text-anchor="middle">틀림</text>
+    <path d="M4 252H344" class="line muted dashed"/>
+    <text x="174" y="272" class="label" text-anchor="middle">규칙이 30°C에 1을 적었으면</text>
+    <text x="88" y="293" class="label warm" text-anchor="middle">틀림</text>
+    <text x="260" y="293" class="label" text-anchor="middle">맞음</text>
+  </svg>
+  <figcaption><b>기록이 같으면 규칙도 같다.</b> 위의 두 $f$는 색 띠를 친 30&nbsp;°C에서만 답이 다르다. 테두리를 두른 세 온도에서 심으면 똑같은 기록이 나온다. 아래에는 규칙이 30&nbsp;°C에 적은 답이 두 $f$에서 맞는지 틀리는지 적었다.</figcaption>
+</figure>
+
+<p>규칙이 30&nbsp;°C에서 무엇을 예측하든 두 $f$ 중 정확히 하나에서 틀린다. 방법 안에 어떤 가정이 들어 있어도 마찬가지다.</p>
+
+<p>세 판의 온도를 그대로 두고, 64개의 $f$를 모두 30&nbsp;°C의 답만 다른 것끼리 묶으면 32쌍이다. 쌍마다 정확히 한 번 틀리므로, 어떤 방법이든 30&nbsp;°C에서는 64개 중 32개의 $f$에서 틀린다. 보지 않은 10&nbsp;°C와 35&nbsp;°C에서도 마찬가지다.</p>
+
+<p>이제 $f$마다 세 판을 다시 뽑을 때의 risk의 기댓값을 구해, 64개의 $f$에 걸쳐 평균해 보자. 나온 온도에서는 다 맞히는 방법을 쓴다. 먼저 30&nbsp;°C만 보자. 30&nbsp;°C가 세 번 모두 나오지 않을 확률은 $\left(1-\frac16\right)^3$이다. 그럴 때는 $f$의 $\frac12$에서 틀리고, 30&nbsp;°C가 나왔을 때는 틀리지 않는다. 그래서 훈련 자료와 $f$에 걸쳐 평균하면, 30&nbsp;°C에서 틀리는 비율은 두 수의 곱이다.</p>
+
+<p>다른 온도에서도 이 비율은 같다. risk는 여섯 온도 중 틀린 온도의 비율이다. 그래서 여섯 온도에서 구한 비율을 평균하면 risk의 평균이 된다. 여섯 비율이 같으므로 risk의 평균도 같은 수다.</p>
+$$\left(1-\frac16\right)^3\times\frac12=\frac{125}{432}\approx0.289$$
+
+<p>이 수는 어느 $f$가 더 그럴듯한지 따지지 않고 모든 $f$를 같은 비중으로 센 평균이다.</p>
+
+<h3 id="thm">No free lunch theorem</h3>
+
+<p>온도가 여섯이 아니고 판이 셋이 아니어도 그럴까? 보지 않은 입력이 생기는 가장 작은 경우를 모두 적어 보자. 입력은 둘이고 예는 하나다. 본 입력에는 본 답을, 보지 않은 입력에는 0을 적는 방법을 쓴다.</p>
+
+<figure id="fig-exchange">
+  <svg class="plot" viewBox="0 0 348 176" width="348" height="176" role="img" aria-label="입력 둘, 예 하나일 때 f 네 가지와 뽑은 입력 두 가지의 risk. 두 열의 평균은 모두 1/4이고 전체 평균도 1/4이다.">
+    <text x="4" y="20" class="label" text-anchor="start">f</text>
+    <text x="88" y="20" class="label" text-anchor="middle">첫째를 뽑음</text>
+    <text x="180" y="20" class="label" text-anchor="middle">둘째를 뽑음</text>
+    <text x="290" y="20" class="label" text-anchor="middle">두 경우의 평균</text>
+    <path d="M4 30H344" class="line muted"/>
+    <text x="4" y="52" class="label" text-anchor="start">00</text>
+    <text x="88" y="52" class="label" text-anchor="middle">0</text>
+    <text x="176" y="52" class="label" text-anchor="middle">0</text>
+    <text x="290" y="52" class="label" text-anchor="middle">0</text>
+    <text x="4" y="78" class="label" text-anchor="start">01</text>
+    <rect x="68" y="63" width="40" height="21" class="fill-warm"/>
+    <text x="88" y="78" class="label" text-anchor="middle">1/2</text>
+    <text x="176" y="78" class="label" text-anchor="middle">0</text>
+    <text x="290" y="78" class="label" text-anchor="middle">1/4</text>
+    <text x="4" y="104" class="label" text-anchor="start">10</text>
+    <text x="88" y="104" class="label" text-anchor="middle">0</text>
+    <rect x="156" y="89" width="40" height="21" class="fill-warm"/>
+    <text x="176" y="104" class="label" text-anchor="middle">1/2</text>
+    <text x="290" y="104" class="label" text-anchor="middle">1/4</text>
+    <text x="4" y="130" class="label" text-anchor="start">11</text>
+    <rect x="68" y="115" width="40" height="21" class="fill-warm"/>
+    <text x="88" y="130" class="label" text-anchor="middle">1/2</text>
+    <rect x="156" y="115" width="40" height="21" class="fill-warm"/>
+    <text x="176" y="130" class="label" text-anchor="middle">1/2</text>
+    <text x="290" y="130" class="label" text-anchor="middle">1/2</text>
+    <path d="M4 142H344" class="line muted"/>
+    <path d="M232 8V172" class="line muted"/>
+    <text x="4" y="163" class="label" text-anchor="start">넷의 평균</text>
+    <text x="88" y="163" class="label" text-anchor="middle">1/4</text>
+    <text x="176" y="163" class="label" text-anchor="middle">1/4</text>
+    <text x="290" y="163" class="label" text-anchor="middle">1/4</text>
+  </svg>
+  <figcaption><b>어느 쪽으로 먼저 평균해도 전체 평균은 같다.</b> 가운데 여덟 칸은 배운 규칙의 risk다. 한 줄은 $f$ 하나이고, 두 자리는 첫째 입력과 둘째 입력의 실제 답이다. risk가 0이 아닌 칸을 칠했다. 오른쪽 열은 $f$를 정해 두고 입력을 뽑는 두 경우의 risk를 평균한 값이다. 맨 아랫줄은 뽑은 입력을 정해 두고 네 $f$에 걸쳐 risk를 평균한 값이다. 오른쪽 아래가 전체 평균이다.</figcaption>
+</figure>
+
+<p>$f$가 01일 때 첫째 입력을 뽑으면 둘째에도 0을 적으므로 하나를 틀려 risk가 $\frac12$이다. 둘째를 뽑으면 다 맞힌다. 오른쪽 열의 평균은 $f$에 따라 0부터 $\frac12$까지 다르다. 그런데 맨 아랫줄의 평균은 어느 입력을 뽑아도 $\frac14$이다.</p>
+
+<p>앞에서 쓴 식은 입력이 $M$개이고 예가 $n$개이면 $\left(1-\frac1M\right)^n\times\frac12$이다. 흔히 $\frac12$을 앞에 쓴다.</p>
+
+<div class="box theorem" id="thm-nfl">
+  <p class="box-label">정리 · no free lunch theorem (입력이 유한할 때)</p>
+  <p>입력은 $M$개다. 훈련 자료에서도 새 예에서도 입력마다 나올 확률은 $\frac1M$이다. 실제 답은 함수 $f$가 정한다. $f$는 입력마다 0이나 1을 정하는 함수 $2^M$개 가운데 하나다. $f$를 정한 뒤 예 $n$개를 서로 독립으로 뽑아 훈련 자료 $S$를 만든다. 같은 입력이 여러 번 나올 수 있다. $M$과 $n$은 양의 정수이고 0–1 loss를 쓴다.</p>
+  <p>훈련 자료 $S$에서 규칙 $\hat h_S$를 정하는 방법을 $f$를 모르는 채 하나 정해 둔다. 같은 훈련 자료에서는 같은 규칙을 내는 방법이고, 규칙은 입력마다 0이나 1로 예측한다. 그러면 다음이 성립한다.</p>
+  <ol>
+    <li>뽑힌 입력 $n$개를 차례까지 정해 두자. 뽑히지 않은 입력마다, $2^M$개의 $f$ 가운데 정확히 절반에서 $\hat h_S$의 예측이 틀린다.</li>
+    <li>$f$마다 훈련 자료를 다시 뽑을 때 risk $R(\hat h_S)$의 기댓값을 구하자. 이 값을 $2^M$개의 $f$에 걸쳐 평균하면 다음 수 이상이다.
+      $$\frac12\left(1-\frac1M\right)^n$$
+      등호는 모든 $f$와 그 $f$에서 나올 수 있는 모든 훈련 자료에서 $\hat h_S$가 훈련 자료를 모두 맞힐 때, 그리고 그때만 성립한다.</li>
+    <li>risk의 기댓값이 이 수 이상인 $f$가 적어도 하나 있다. 그 $f$에서도 risk가 0인 규칙은 있다. $f$와 똑같이 답하는 규칙이다.</li>
+  </ol>
+</div>
+
+<div class="box proof" id="proof-nfl">
+  <details>
+    <summary><span>증명 · 모든 $f$에 걸쳐 평균하면 왜 어떤 방법이든 보지 않은 입력에서 절반을 틀릴까</span></summary>
+    <p>방법마다 어려운 $f$를 찾는 대신 risk를 모든 $f$에 걸쳐 평균한다. 뽑힌 입력을 먼저 정해 두면 <a href="#fig-pair">같은 훈련 자료가 나오는 두 $f$</a>를 짝지을 수 있다.</p>
+    <ol>
+      <li><b>뽑히지 않은 입력에서는 $f$의 절반에서 틀린다.</b>
+        <ul>
+          <li>뽑힌 입력 $n$개를 차례까지 정한다. 거기에 없는 입력 $x$를 하나 잡는다.</li>
+          <li>$f$마다 $x$의 답만 바꾼 함수와 짝짓는다. 한 번 더 바꾸면 처음 함수로 돌아온다. 그래서 $2^M$개의 $f$가 빠짐없이 둘씩 나뉜다.</li>
+          <li>짝을 이룬 두 $f$는 뽑힌 입력에서 답이 같다. 그래서 훈련 자료도 같다.</li>
+          <li>그러면 방법이 정하는 규칙도 같다.</li>
+          <li>$x$의 실제 답은 한 $f$에서 0이고 다른 $f$에서 1이다. $x$에서 규칙의 예측은 둘 중 정확히 하나에서 틀린다.</li>
+        </ul>
+      </li>
+      <li><b>뽑힌 입력을 정해 두면, $f$에 걸친 risk의 평균은 뽑히지 않은 입력의 비율의 절반 이상이다.</b>
+        <ul>
+          <li>입력마다 나올 확률이 $\frac1M$이므로 risk는 틀린 입력의 수를 $M$으로 나눈 값이다.</li>
+          <li>$f$부터 더하든 입력부터 더하든 합은 같다. 그래서 $f$에 걸친 risk의 평균은, 입력마다 규칙이 틀리는 $f$의 비율을 구해 모두 더하고 $M$으로 나눈 값이다.</li>
+          <li>1단계에 따라 뽑히지 않은 입력에서는 이 비율이 $\frac12$이다. 뽑힌 입력에서는 0 이상이다.</li>
+        </ul>
+      </li>
+      <li><b>훈련 자료를 뽑는 일까지 평균하면 $\frac12\left(1-\frac1M\right)^n$ 이상이다.</b>
+        <ul>
+          <li>입력 $n$개를 뽑은 대로 늘어놓은 것 하나를 이 증명에서 차례라고 하자. 차례는 $M^n$가지다. $f$가 무엇이든 각 차례가 나올 확률은 $\frac1{M^n}$이다.</li>
+          <li>$f$도 차례도 유한 개다. 그래서 <a href="#fig-exchange">작은 표</a>에서처럼 $f$를 정해 두고 먼저 평균하든 차례를 정해 두고 먼저 평균하든 전체 평균은 같다. 2단계에서는 차례를 정해 두고 $f$에 걸쳐 먼저 평균했다.</li>
+          <li>$n$번을 독립으로 뽑으므로 어떤 입력이 한 번도 뽑히지 않을 확률은 $\left(1-\frac1M\right)^n$이다.</li>
+          <li>입력마다 뽑히지 않았으면 1, 뽑혔으면 0을 적자. 이 수를 모두 더해 $M$으로 나누면 뽑히지 않은 입력의 비율이다. 적은 수끼리 독립이 아니어도 <a href="203-linearity-of-expectation.html#thm-linearity">합의 기댓값은 기댓값의 합</a>이다.</li>
+          <li>적은 수의 기댓값은 모두 $\left(1-\frac1M\right)^n$이다. $M$개를 더해 $M$으로 나누므로 비율의 기댓값도 같다. 2단계에 따라 전체 평균은 그 절반 이상이다.</li>
+        </ul>
+      </li>
+      <li><b>등호는 늘 다 맞히는 방법에서만 성립하고, risk의 기댓값이 이 수 이상인 $f$가 있다.</b>
+        <ul>
+          <li>$f$와 차례마다, 뽑힌 입력 가운데 틀린 입력의 수를 $M$으로 나누자. 전체 평균이 3단계의 수보다 큰 만큼은 이 값들의 평균이다.</li>
+          <li>0 이상인 수들의 평균이 0이면 모두 0이다. $f$마다 비중이 같고 차례마다 확률이 양수이므로, 등호가 성립하면 모든 $f$와 모든 차례에서 뽑힌 입력을 다 맞힌다. 거꾸로 늘 다 맞히면 이 값들이 모두 0이므로 등호가 성립한다.</li>
+          <li>유한 개의 수 가운데 적어도 하나는 평균 이상이다. 그래서 risk의 기댓값이 전체 평균 이상인 $f$가 있고, 전체 평균은 3단계의 수 이상이다.</li>
+          <li>그 $f$와 똑같이 답하는 규칙은 틀리는 입력이 없으므로 risk가 0이다.</li>
+        </ul>
+      </li>
+    </ol>
+    <p><b>이 증명이 뜻하는 것.</b> 처음 보는 입력에서 무엇을 예측할지 정할 근거는 자료 밖에서 찾아야 한다. 보지 않은 입력의 답만 다른 두 $f$에서는 똑같은 자료가 나온다. 그래서 자료를 아무리 잘 써도 두 $f$를 구별할 수 없다. 어떤 방법이 처음 보는 입력을 잘 맞힌다면, 그 방법에 든 가정이 실제 답과 맞았는지 살펴보자.</p>
+  </details>
+</div>
+
+<p>등호가 성립하지 않는 방법도 있다. 다시 여섯 온도에서 세 판을 뽑고, 구간의 모임에서 ERM으로 규칙을 정하자. 본 세 온도의 답이 낮은 온도부터 1, 0, 1이면 어떤 구간으로도 다 맞힐 수 없다. 이 방법에서 risk의 기댓값을 64개의 $f$에 걸쳐 평균하면 $\frac{130}{432}$이다. 정리에서 얻은 $\frac{125}{432}$보다 $\frac5{432}$만큼 크다. 이 차이는 여섯 온도 중 이미 보고도 틀린 온도의 비율을 평균한 값이다.</p>
+
+<p>입력의 수를 그대로 두고 예를 늘리면 처음 보는 입력이 드물어지므로 정리의 식은 0에 가까워진다.</p>
+
+<p>난수를 쓰는 방법에서도 $f$나 자료와 관계없이 난수의 값을 하나 정해 두면, 같은 자료에서 같은 규칙을 내는 방법이 된다. 값마다 정리의 2번 부등식이 성립하므로, 난수까지 평균해도 이 부등식과 정리의 3번은 그대로 성립한다.</p>
+
+<h2 id="each-f">그러면 어느 방법이든 똑같을까</h2>
+
+<p>본 온도에는 본 답을 적는 두 방법을 비교하자. 둘 다 정리의 등호 조건에 맞는다.</p>
+
+<ul>
+  <li><b>0을 적는 방법</b>은 보지 않은 온도에 모두 0을 적는다.</li>
+  <li><b>가까운 온도의 답을 적는 방법</b>은 본 온도 중 가장 가까운 온도의 답을 적는다. 거리가 같으면 낮은 온도의 답을 적는다.</li>
+</ul>
+
+<p>risk의 기댓값을 64개의 $f$에 걸쳐 평균하면 둘 다 $\frac{125}{432}$로 같다. 이번에는 $f$를 하나 정해 두고 세 판을 다시 뽑을 때의 risk의 기댓값을 표에 적자.</p>
+
+<div class="table-wrap" id="table-two-f">
+<table>
+  <thead><tr><th>실제 답 $f$</th><th>0을 적는<br>방법</th><th>가까운 온도의<br>답을 적는 방법</th></tr></thead>
+  <tbody>
+    <tr><th>000100</th><td>0.096</td><td>0.230</td></tr>
+    <tr><th>000111</th><td>0.289</td><td>0.181</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>000100에서는 첫째 방법이, 000111에서는 둘째 방법이 덜 틀린다.</p>
+
+<p>둘째 방법에는 가까운 온도의 답은 같을 것이라는 가정이 들어 있다. 이 가정이 $f$와 얼마나 맞는지 세어 보자. 10&nbsp;°C부터 차례로 읽으며 이웃한 온도에서 답이 바뀌는 횟수를 센다. 000111은 한 번, 000100은 두 번 바뀐다.</p>
+
+<figure id="fig-changes">
+  <div class="plot-host" id="changes-plot"></div>
+  <figcaption><b>64개의 $f$에서 가까운 온도의 답을 적는 방법을 쓰면.</b> $f$마다 점을 하나씩 찍었다. 점마다 $f$가 둘이나 넷 겹친다. 가로는 이웃한 온도에서 $f$의 답이 바뀌는 횟수다. 세로는 세 판을 다시 뽑을 때 risk의 기댓값이다. 점선의 높이는 64개의 평균인 약 0.289다.</figcaption>
+</figure>
+
+<p>답이 많아야 한 번 바뀌는 12개의 $f$에서는 둘째 방법의 값이 모두 점선 아래에 있다. 세 번 이상 바뀌는 32개에서는 모두 점선 위에 있다. 그중 가장 낮은 점도 약 0.295로 점선보다 조금 높다. 두 번 바뀌는 20개는 점선 위아래로 나뉜다. 둘째 방법은 가정과 잘 맞는 $f$에서 64개의 평균보다 덜 틀리고, 맞지 않는 $f$에서 더 틀린다.</p>
+
+<p>risk를 모든 $f$에 걸쳐 같은 비중으로 평균하는 것은, 온도마다 공정한 동전을 던져 실제 답을 정하는 것과 같다. 그러면 25&nbsp;°C의 답을 알아도 30&nbsp;°C의 답은 여전히 반반이다. 실제 문제의 답이 그렇게 정해진다는 말은 정리에 없다. 이웃한 온도의 답이 비슷할 까닭이 있으면 그것을 가정으로 쓸 수 있다.</p>
+
+<h2 id="width">앞 장의 폭과 어긋나지 않을까</h2>
+
+<p>이제 싹이 우연히 트는 모종판으로 돌아가자. 앞 장에서는 규칙 64개를 다 후보로 두고 400판을 심으면, 적어도 95%의 확률로 모든 규칙에서 training error와 risk의 차이가 0.1보다 작았다. 보지 않은 온도의 답을 모른다면서 어떻게 그럴 수 있었을까?</p>
+
+<p>폭 $w$는 훈련 자료를 뽑을 때 적어도 $1-\delta$의 확률로 모임의 모든 규칙에서 동시에 training error와 risk의 차이가 $w$보다 작도록 정한 수다. 95%이면 $\delta=0.05$다. 규칙이 $K$개, 예가 $n$개일 때 <a href="889-generalization.html#formula-generalization">폭의 공식</a>은 다음과 같고, 답이 우연히 달라져도 성립한다.</p>
+$$w=\sqrt{\frac{\ln(2K/\delta)}{2n}}$$
+
+<p>예측을 동전으로 정해도 새 예에서 틀릴 확률은 $\frac12$이다. 폭이 $\frac12$보다 크면, 훈련 자료를 다 맞힌 규칙이라도 이 공식만으로는 동전보다 덜 틀린다고 말할 수 없다. 그러면 폭이 $\frac12$보다 작으려면 예가 몇 개 필요할까? $w\lt\frac12$의 양변을 제곱해 정리하면 $n\gt2\ln(2K/\delta)$이다. 입력이 $M$개일 때 전체 모임에서는 $K=2^M$이므로 다음이 필요하다.</p>
+$$\begin{aligned}
+n&amp;\gt2\ln\frac{2\cdot2^M}{\delta}\\
+&amp;\gt2M\ln2\\
+&amp;\approx1.39M
+\end{aligned}$$
+
+<p>둘째 부등호는 $0\lt\delta\lt1$이어서 $\frac2\delta$가 1보다 크기 때문에 성립한다. 전체 모임에서는 <b>예의 수가 입력의 수보다 많아야</b> 폭이 $\frac12$보다 작다. 앞 장에서는 온도가 여섯인데 400판을 심었다. 이때는 보지 않은 온도가 있을 확률이 0에 아주 가깝다. 두 장의 결론은 어긋나지 않는다.</p>
+
+<p>폭의 공식에는 입력의 수가 없고 규칙의 수 $K$만 있다. 모임을 좁히면 입력이 많아도 $K$가 작을 수 있다. 온도를 더 촘촘하게 나누어 입력이 1000개라고 하자. 낮은 온도부터 늘어놓으면 문턱의 규칙은 1001개이고, 전체 모임의 규칙은 $2^{1000}$개다. $\delta=0.05$로 놓고 두 모임의 폭을 비교하자.</p>
+
+<figure id="fig-widths">
+  <div class="plot-host" id="widths-plot"></div>
+  <figcaption><b>입력이 1000개일 때 두 모임의 폭.</b> 실선은 문턱, 파선은 전체다. 가로 점선의 높이는 0.5이고 세로 점선에서 예의 수가 입력의 수와 같다. 점은 예가 500개일 때다.</figcaption>
+</figure>
+
+<p>500판을 심으면 입력의 절반 이상을 보지 못한다. 이때 폭은 전체 모임에서 약 0.835이고 문턱에서 약 0.103이다. 문턱의 규칙이 어떤 입력에 1을 적었으면 그보다 높은 입력에는 모두 1을 적어야 한다. 이렇게 본 입력에 적은 답에 따라 보지 않은 입력에 적을 답까지 정해질 수 있다.</p>
+
+<p>그런데 폭은 training error와 risk의 <b>차이</b>만 다룬다. 모임에 좋은 규칙이 없으면 두 값이 함께 클 수 있다.</p>
+
+<h2 id="cost">좁힐수록 좋을까</h2>
+
+<p>여섯 온도의 모종판에서 배운 규칙의 risk를 두 부분으로 나누어 보자. 하나는 모임에서 가장 작은 risk라서 모임을 정하면 정해진다. 다른 하나는 배운 규칙이 그보다 더 틀리는 만큼이다.</p>
+
+<div class="box definition" id="def-errors">
+  <p class="box-label">정의 · approximation error, estimation error</p>
+  <p>자료를 뽑기 전에 규칙이 유한 개인 모임 $\mathcal H$를 정하고, ERM으로 $\mathcal H$에서 $\hat h_S$를 정한다. 모임의 규칙에서 가장 작은 risk를 <b>approximation error</b>라고 한다.</p>
+  $$\min_{h\in\mathcal H}R(h)$$
+  <p>배운 규칙의 risk에서 approximation error를 뺀 값을 <b>estimation error</b>라고 한다.</p>
+  $$R(\hat h_S)-\min_{h\in\mathcal H}R(h)$$
+</div>
+
+<p>estimation error는 훈련 자료에 따라 달라질 수 있다. $\hat h_S$도 모임의 규칙이므로 0 이상이다.</p>
+
+<p>문턱에서 risk가 가장 작은 규칙은 001111이고 그 값은 $\frac{11}{30}$이다. 구간과 전체에서는 001100이고 $\frac15$이다. 같은 온도에서도 결과가 달라지므로 <a href="889-generalization.html#check-event">어떤 규칙이든 risk는 $\frac15$ 이상</a>이다. 문턱에서는 001100을 쓸 수 없어서 여기에 $\frac16$이 더 붙는다.</p>
+
+<p>훈련 자료를 다시 뽑을 때 배운 규칙의 risk를 평균하면 두 부분은 각각 얼마일까? 여섯 판, 24판, 96판에서 구해 보자.</p>
+
+<figure id="fig-errors">
+  <svg class="plot" viewBox="0 0 348 360" width="348" height="360" role="img" aria-label="모임과 판 수마다 배운 규칙의 risk의 평균. 문턱은 0.426, 0.404, 0.384이고 구간은 0.320, 0.241, 0.209이고 전체는 0.334, 0.246, 0.209다.">
+    <defs><pattern id="err-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V6" style="stroke:var(--warm);stroke-width:2.5"/></pattern></defs>
+    <rect x="6.0" y="6" width="18.0" height="14" class="line muted"/>
+    <text x="32" y="18" class="label" text-anchor="start">어떤 규칙이든 피할 수 없는 1/5</text>
+    <rect x="6.0" y="28" width="18.0" height="14" style="fill:url(#err-hatch);stroke:var(--warm);stroke-width:1"/>
+    <text x="32" y="40" class="label" text-anchor="start">문턱만 후보로 두어 더해진 1/6</text>
+    <rect x="6.0" y="50" width="18.0" height="14" style="fill:var(--accent)"/>
+    <text x="32" y="62" class="label" text-anchor="start">estimation error의 평균</text>
+    <text x="274" y="86" class="label" text-anchor="middle">합</text>
+    <rect x="312.0" y="75" width="18.0" height="14" style="fill:var(--accent)"/>
+    <text x="4" y="86" class="label" text-anchor="start">여섯 판</text>
+    <text x="4" y="109" class="label muted" text-anchor="start">문턱</text>
+    <rect x="46.0" y="96" width="86.0" height="16" class="line muted"/>
+    <rect x="132.0" y="96" width="71.7" height="16" style="fill:url(#err-hatch);stroke:var(--warm);stroke-width:1"/>
+    <rect x="203.7" y="96" width="25.6" height="16" style="fill:var(--accent)"/>
+    <text x="274" y="109" class="label" text-anchor="middle">0.426</text>
+    <text x="321" y="109" class="label accent" text-anchor="middle">0.060</text>
+    <text x="4" y="131" class="label muted" text-anchor="start">구간</text>
+    <rect x="46.0" y="118" width="86.0" height="16" class="line muted"/>
+    <rect x="132.0" y="118" width="51.6" height="16" style="fill:var(--accent)"/>
+    <text x="274" y="131" class="label" text-anchor="middle">0.320</text>
+    <text x="321" y="131" class="label accent" text-anchor="middle">0.120</text>
+    <text x="4" y="153" class="label muted" text-anchor="start">전체</text>
+    <rect x="46.0" y="140" width="86.0" height="16" class="line muted"/>
+    <rect x="132.0" y="140" width="57.5" height="16" style="fill:var(--accent)"/>
+    <text x="274" y="153" class="label" text-anchor="middle">0.334</text>
+    <text x="321" y="153" class="label accent" text-anchor="middle">0.134</text>
+    <text x="4" y="182" class="label" text-anchor="start">24판</text>
+    <text x="4" y="205" class="label muted" text-anchor="start">문턱</text>
+    <rect x="46.0" y="192" width="86.0" height="16" class="line muted"/>
+    <rect x="132.0" y="192" width="71.7" height="16" style="fill:url(#err-hatch);stroke:var(--warm);stroke-width:1"/>
+    <rect x="203.7" y="192" width="15.9" height="16" style="fill:var(--accent)"/>
+    <text x="274" y="205" class="label" text-anchor="middle">0.404</text>
+    <text x="321" y="205" class="label accent" text-anchor="middle">0.037</text>
+    <text x="4" y="227" class="label muted" text-anchor="start">구간</text>
+    <rect x="46.0" y="214" width="86.0" height="16" class="line muted"/>
+    <rect x="132.0" y="214" width="17.5" height="16" style="fill:var(--accent)"/>
+    <text x="274" y="227" class="label" text-anchor="middle">0.241</text>
+    <text x="321" y="227" class="label accent" text-anchor="middle">0.041</text>
+    <text x="4" y="249" class="label muted" text-anchor="start">전체</text>
+    <rect x="46.0" y="236" width="86.0" height="16" class="line muted"/>
+    <rect x="132.0" y="236" width="19.9" height="16" style="fill:var(--accent)"/>
+    <text x="274" y="249" class="label" text-anchor="middle">0.246</text>
+    <text x="321" y="249" class="label accent" text-anchor="middle">0.046</text>
+    <text x="4" y="278" class="label" text-anchor="start">96판</text>
+    <text x="4" y="301" class="label muted" text-anchor="start">문턱</text>
+    <rect x="46.0" y="288" width="86.0" height="16" class="line muted"/>
+    <rect x="132.0" y="288" width="71.7" height="16" style="fill:url(#err-hatch);stroke:var(--warm);stroke-width:1"/>
+    <rect x="203.7" y="288" width="7.5" height="16" style="fill:var(--accent)"/>
+    <text x="274" y="301" class="label" text-anchor="middle">0.384</text>
+    <text x="321" y="301" class="label accent" text-anchor="middle">0.017</text>
+    <text x="4" y="323" class="label muted" text-anchor="start">구간</text>
+    <rect x="46.0" y="310" width="86.0" height="16" class="line muted"/>
+    <rect x="132.0" y="310" width="3.9" height="16" style="fill:var(--accent)"/>
+    <text x="274" y="323" class="label" text-anchor="middle">0.209</text>
+    <text x="321" y="323" class="label accent" text-anchor="middle">0.009</text>
+    <text x="4" y="345" class="label muted" text-anchor="start">전체</text>
+    <rect x="46.0" y="332" width="86.0" height="16" class="line muted"/>
+    <rect x="132.0" y="332" width="4.0" height="16" style="fill:var(--accent)"/>
+    <text x="274" y="345" class="label" text-anchor="middle">0.209</text>
+    <text x="321" y="345" class="label accent" text-anchor="middle">0.009</text>
+  </svg>
+  <figcaption><b>모임과 판 수에 따라 risk의 평균이 이렇게 나뉜다.</b> 막대 하나가 훈련 자료를 다시 뽑을 때 배운 규칙의 risk의 평균이다. 빈칸과 빗금을 합친 길이가 approximation error다. 오른쪽에는 막대 전체의 값과 색을 꽉 채운 칸의 값을 적었다. 소수 셋째 자리까지 반올림했다.</figcaption>
+</figure>
+
+<p>문턱에서는 판을 늘리면 estimation error의 평균이 줄지만 approximation error $\frac{11}{30}$은 줄지 않는다. 구간과 전체에는 risk가 $\frac15$인 001100이 들어 있다. 판이 늘수록 모든 규칙에서 training error가 risk에 가까울 확률이 커진다. 그러면 training error가 가장 작은 규칙의 risk도 모임에서 가장 작은 risk에 가깝다. 그래서 risk의 평균이 $\frac15$에 가까워진다.</p>
+
+<p>구간과 전체에서 risk의 평균은 조금만 다르다. 전체에서도 동점일 때의 순서라는 가정을 썼으므로, 가정이 있는 방법과 없는 방법을 비교한 것은 아니다. 모임이 좁다고 estimation error의 평균이 늘 더 작은 것도 아니다. 96판에서는 문턱이 구간보다 크다.</p>
+
+<h2 id="answer">예만으로 배울 수 있을까</h2>
+
+<div class="box key" id="box-answer">
+  <p class="box-label">처음 질문에 대한 답</p>
+  <p>아무것도 미리 가정하지 않으면, 처음 보는 입력에서 무엇을 예측할지 예만으로 정할 수 없다. 예에서 알 수 있는 것은 이미 본 입력에서 어떤 답이 나왔는지뿐이다.</p>
+  <p>입력마다 실제 답이 하나로 정해져 있어도 그렇다. 가능한 모든 $f$를 같은 비중으로 세면, 어떤 방법이든 보지 않은 입력마다 $f$의 절반에서 틀린다.</p>
+  <p>처음 보는 입력을 예측하려면 본 입력의 답과 보지 않은 입력의 답이 어떻게 이어지는지 가정해야 한다. 가정이 실제와 맞으면 처음 보는 입력에서 덜 틀릴 수 있다. 가정이 틀리면 예를 늘려도 줄지 않는 오차가 남을 수 있다.</p>
+</div>
+
+<p>처음의 두 규칙으로 돌아가자. 앞 장의 순서로는 000100을 택해 30&nbsp;°C에서 싹이 트지 않는다고 예측한다. 이 예측은 세 판의 기록이 아니라, 처음 다른 자리에서 0을 적은 규칙을 택한다는 가정에서 나왔다.</p>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>새 예에서 생기는 오차 가운데 모임 때문에 생기는 부분과 훈련 자료에 따라 규칙이 달라져서 생기는 부분은 각각 얼마일까? <a href="891-bias-variance-tradeoff.html">Bias–variance tradeoff</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li>보지 않은 입력의 예측을 볼 때는 어떤 가정으로 정했는지 묻는다. <a href="#def-bias">규칙의 모임과 동점일 때의 순서</a>가 모두 가정이다.</li>
+    <li><a href="#fig-pair">보지 않은 입력의 답만 다른 두 $f$</a>에서는 같은 훈련 자료가 나올 수 있다. 그래서 자료만으로는 두 $f$를 구별할 수 없다.</li>
+    <li><a href="#thm-nfl">No free lunch theorem</a>은 모든 $f$에 걸쳐 같은 비중으로 평균한 결과다. <a href="#fig-changes">$f$를 하나로 정하면</a> 방법마다 risk의 기댓값이 다를 수 있다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-remain">
+  <p class="box-label">질문 1 · 두 판을 보고 남는 규칙</p>
+  <p>모종판 두 판을 심었다. 20&nbsp;°C에서는 싹이 텄고 30&nbsp;°C에서는 트지 않았다. 문턱, 구간, 전체에서 두 판을 모두 맞히는 규칙은 각각 몇 개일까? 35&nbsp;°C의 예측은 정해질까?</p>
+  <details><summary>답 보기</summary>
+    <p>문턱에는 없다. 20&nbsp;°C에서 1로 예측하면 더 높은 30&nbsp;°C에서도 1로 예측하기 때문이다. version space가 비었으므로 35&nbsp;°C의 예측도 정할 수 없다.</p>
+    <p>구간의 모임에서는 1로 예측하는 구간이 10, 15, 20&nbsp;°C 중 하나에서 시작하고 20, 25&nbsp;°C 중 하나에서 끝난다. 그래서 $3\times2=6$개다. 모두 30&nbsp;°C 전에 끝나므로 35&nbsp;°C의 예측은 0으로 정해진다.</p>
+    <p>전체에서는 나머지 네 온도에 0과 1을 마음대로 적을 수 있으므로 $2^4=16$개다. 35&nbsp;°C에서 1로 예측하는 규칙과 0으로 예측하는 규칙이 8개씩이라서 정해지지 않는다. ‘30&nbsp;°C에서 트지 않았으니 더 더운 35&nbsp;°C에서도 안 튼다’는 생각은 기록이 아니라 가정이다. <a href="#half">반씩 나뉘는 까닭</a>을 다시 보자.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-count">
+  <p class="box-label">질문 2 · 입력 넷에서 예 둘</p>
+  <p>입력이 4개이고 입력마다 나올 확률은 $\frac14$이다. 같은 입력의 답은 늘 같다. 서로 독립으로 뽑은 예 2개를 언제나 다 맞히는 방법을 쓴다. 다음 두 값을 16개의 $f$에 걸쳐 평균하면 각각 얼마일까?</p>
+  <p>(가) 서로 다른 두 입력이 뽑혔을 때의 risk<br>(나) 뽑기 전에 구한 risk의 기댓값</p>
+  <details><summary>답 보기</summary>
+    <p>(가) 네 입력 중 둘을 보지 못했다. 보지 않은 입력에서는 $f$의 절반에서 틀리므로 $\frac24\times\frac12=\frac14$이다.</p>
+    <p>(나) <a href="#thm-nfl">정리의 식</a>에 $M=4$, $n=2$를 대입하면 $\frac12\left(\frac34\right)^2=\frac9{32}$이다. 같은 입력이 두 번 뽑힐 수도 있어서 (가)보다 크다. 그때는 보지 못한 입력이 셋이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-same">
+  <p class="box-label">질문 3 · 틀린 문장 고치기</p>
+  <p>다음 문장은 왜 틀렸을까? ‘64개 $f$의 평균이 같으니, 실제 $f$가 어느 하나로 정해져 있어도 두 방법의 risk의 기댓값은 같다.’</p>
+  <p>여섯 온도에서 $f$가 000001이라고 하자. 훈련 자료는 세 판이다. 본 온도에는 본 답을 적고 보지 않은 온도에는 모두 0을 적는 방법과 모두 1을 적는 방법을 비교해 보자.</p>
+  <details><summary>답 보기</summary>
+    <p>온도 하나가 세 번 모두 나오지 않을 확률은 $\left(\frac56\right)^3=\frac{125}{216}$이다. 0을 적는 방법은 35&nbsp;°C가 나오지 않았을 때 그 온도에서만 틀린다. risk의 기댓값은 $\frac16\times\frac{125}{216}=\frac{125}{1296}$이다.</p>
+    <p>1을 적는 방법은 실제 답이 0인 다섯 온도에서 틀릴 수 있다. 이 다섯 온도마다 틀릴 확률이 $\frac{125}{216}$이므로 $\frac56\times\frac{125}{216}=\frac{625}{1296}$이다. 다섯 배 차이가 난다.</p>
+    <p>평균이 같은 것은 64개 $f$를 모두 같은 비중으로 셀 때다. 고친 문장은 이렇다. ‘64개 $f$에 걸친 평균이 같아도, $f$가 하나로 정해지면 두 방법의 risk의 기댓값은 다를 수 있다.’ <a href="#each-f">방법에 든 가정과 $f$가 얼마나 맞는지</a>에 따라 달라진다.</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const temps = [10, 15, 20, 25, 30, 35];
+  const record = [[1, 0], [2, 0], [3, 1], [5, 0], [0, 0], [4, 0]];
+  const all = Array.from({length: 64}, function (_, i) {
+    return i.toString(2).padStart(6, '0').split('').map(Number);
+  });
+  // 문턱은 0 뒤에 1이 이어지고, 구간은 1이 한 덩어리이거나 없다.
+  const families = {
+    threshold: {name: '문턱', rules: all.filter(r => /^0*1*$/.test(r.join('')))},
+    interval: {name: '구간', rules: all.filter(r => /^0*1*0*$/.test(r.join('')))},
+    all: {name: '전체', rules: all}
+  };
+  const slider = document.getElementById('vote-count');
+  const bars = document.getElementById('vote-bars');
+  const buttons = Array.from(document.querySelectorAll('#vote-buttons button'));
+  let family = 'all';
+
+  function draw() {
+    const count = Number(slider.value);
+    const seen = new Map(record.slice(0, count));
+    const left = families[family].rules.filter(r => Array.from(seen).every(p => r[p[0]] === p[1]));
+    let html = '';
+    temps.forEach(function (temp, i) {
+      const x = 34 + 56 * i;
+      const ones = left.filter(r => r[i] === 1).length;
+      const height = left.length ? 90 * ones / left.length : 0;
+      if (height) html += `<rect x="${x - 16}" y="${146 - height}" width="32" height="${height}" class="fill-accent"/>`;
+      html += `<rect x="${x - 16}" y="56" width="32" height="90" class="line ${seen.has(i) ? 'seen' : 'muted'}${left.length ? '' : ' dashed'}"/>`;
+      html += `<text x="${x}" y="48" class="label" text-anchor="middle">${left.length ? ones + '/' + left.length + '개' : '없음'}</text>`;
+      html += `<text x="${x}" y="168" class="label" text-anchor="middle">${temp}°C</text>`;
+      html += `<text x="${x}" y="190" class="label" text-anchor="middle">${seen.has(i) ? '기록 ' + seen.get(i) : '?'}</text>`;
+    });
+    bars.innerHTML = html;
+    document.getElementById('vote-text').innerHTML = families[family].name + ' · ' +
+      (left.length ? `남은 규칙 <b>${left.length}개</b>` : '<b>남은 규칙이 없다</b>');
+    document.getElementById('vote-number').textContent = count;
+    slider.setAttribute('aria-valuetext', count + '판');
+    buttons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.family === family)));
+  }
+  buttons.forEach(b => b.addEventListener('click', function () { family = b.dataset.family; draw(); }));
+  slider.addEventListener('input', draw);
+  draw();
+
+  // f마다 세 판을 뽑는 216가지를 모두 세어, 가까운 온도의 답을 적는 방법이 틀리는 온도의 수를 더한다.
+  const near = [];
+  for (let a = 0; a < 6; a++) for (let b = 0; b < 6; b++) for (let c = 0; c < 6; c++) {
+    near.push(temps.map((_, i) => [a, b, c].reduce(function (best, j) {
+      const d = Math.abs(i - j) - Math.abs(i - best);
+      return d < 0 || (d === 0 && j < best) ? j : best;
+    })));
+  }
+  const points = new Map();
+  all.forEach(function (f) {
+    let changes = 0, wrong = 0;
+    for (let i = 0; i < 5; i++) changes += f[i] !== f[i + 1] ? 1 : 0;
+    near.forEach(copy => copy.forEach((j, i) => { wrong += f[i] !== f[j] ? 1 : 0; }));
+    points.set(changes + '/' + wrong, [changes, wrong / 1296]);
+  });
+  Plot.create(document.getElementById('changes-plot'), {
+    x: [0, 5.3], y: [0, 0.5], aspect: 0.9, maxWidth: 460,
+    pad: {l: 42, r: 16, t: 30, b: 46},
+    xTicks: [0, 1, 2, 3, 4, 5], yTicks: [0, 0.1, 0.2, 0.3, 0.4, 0.5],
+    xLabel: '답이 바뀌는 횟수', yLabel: '',
+    label: '답이 바뀌는 횟수가 0이나 1인 함수의 점은 모두 0.289 아래에, 3 이상인 함수의 점은 모두 위에 있다. 2인 함수는 위아래로 나뉜다.'
+  }, function (fig) {
+    fig.line([0, 125 / 432], [5.3, 125 / 432], {cls: 'curve dashed'});
+    points.forEach(p => fig.point(p, {cls: 'accent', r: 4}));
+    fig.text([0, 0.5], 'risk의 기댓값', {dy: -12, dx: -30});
+  });
+
+  const width = logTerm => n => Math.sqrt(logTerm / (2 * n));
+  const threshold = width(Math.log(2 * 1001 / 0.05));
+  const everything = width(1001 * Math.log(2) + Math.log(20));
+  Plot.create(document.getElementById('widths-plot'), {
+    x: [0, 2400], y: [0, 1], aspect: 0.75, maxWidth: 480,
+    pad: {l: 36, r: 22, t: 30, b: 46},
+    xTicks: [0, 500, 1000, 1500, 2000], yTicks: [0, 0.5, 1],
+    xLabel: '예의 수', yLabel: '',
+    label: '입력이 1000개일 때 폭. 예가 500개이면 문턱에서는 약 0.103, 전체에서는 약 0.835다.'
+  }, function (fig) {
+    fig.line([0, 0.5], [2400, 0.5], {cls: 'muted dashed'});
+    fig.line([1000, 0], [1000, 1], {cls: 'muted dashed'});
+    fig.curve(threshold, {from: 11, to: 2400, cls: 'accent'});
+    fig.curve(everything, {from: 349, to: 2400, cls: 'curve dashed'});
+    fig.point([500, threshold(500)], {cls: 'accent'});
+    fig.point([500, everything(500)], {cls: 'curve'});
+    fig.text([500, threshold(500)], '0.103', {dx: 0, dy: -12, anchor: 'middle'});
+    fig.text([500, everything(500)], '0.835', {dx: 9, dy: -6});
+    fig.text([1900, everything(1900)], '전체', {dy: 22});
+    fig.text([1900, threshold(1900)], '문턱', {dy: -10});
+    fig.text([0, 1], '폭', {dy: -12, dx: -6});
+  });
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
