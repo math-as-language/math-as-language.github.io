@@ -3,20 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>projected gradient method · 수학이라는 언어</title>
+<title>Projected gradient method: 영역 안의 가장 가까운 점으로 되돌리기 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="optimization">
 <meta name="book:order" content="4180">
-<meta name="book:summary" content="걸음이 영역 밖으로 나가면 어떻게 되돌리고, 그래도 가장 낮은 곳에 닿나?">
+<meta name="book:summary" content="움직인 점이 영역 밖으로 나가면 어떻게 되돌리고, 그렇게 해도 함숫값이 영역에서의 최솟값에 가까워지나?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="걸음이 영역 밖으로 나가면 어떻게 되돌리고, 그래도 가장 낮은 곳에 닿나?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="움직인 점이 영역 밖으로 나가면 어떻게 되돌리고, 그렇게 해도 함숫값이 영역에서의 최솟값에 가까워지나?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/778-projected-gradient-methods.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="projected gradient method">
-<meta property="og:description" content="걸음이 영역 밖으로 나가면 어떻게 되돌리고, 그래도 가장 낮은 곳에 닿나?">
+<meta property="og:title" content="Projected gradient method: 영역 안의 가장 가까운 점으로 되돌리기">
+<meta property="og:description" content="움직인 점이 영역 밖으로 나가면 어떻게 되돌리고, 그렇게 해도 함숫값이 영역에서의 최솟값에 가까워지나?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/778-projected-gradient-methods.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,13 +33,504 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>projected gradient method</h1>
-  <p class="lead">걸음이 영역 밖으로 나가면 어떻게 되돌리고, 그래도 가장 낮은 곳에 닿나?</p>
+  <h1>Projected gradient method: 영역 안의 가장 가까운 점으로 되돌리기</h1>
+  <p class="lead">움직인 점이 영역 밖으로 나가면 어떻게 되돌리고, 그렇게 해도 함숫값이 영역에서의 최솟값에 가까워지나?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">움직인 점이 영역 밖으로 나간다</h2>
+
+<p>앞 장에서는 꺾인 점이 있는 convex function을 $\mathbb R^n$ 전체에서 최소화했다. 움직일 수 있는 영역이 정해져 있으면 어떻게 할까? 미분가능한 함수로 살펴보자.</p>
+
+<p>발전기 두 대가 전기를 $u$, $v$만큼 만든다. 비용은 각각 $\frac12u^2$, $\frac92v^2$이고, 합쳐 4 이상 만들어야 한다. 두 수를 묶어 $x=(u,v)$로 쓰고, 비용의 합을 영역 $u+v\ge4$에서 가장 작게 하자.</p>
+
+$$f(x)=\tfrac12u^2+\tfrac92v^2=\tfrac12(u^2+9v^2)$$
+
+<p>발전량은 0 이상이어야 하지만, 먼저 $u+v\ge4$만으로 풀고 답이 0 이상인지 확인하자. $f$는 <a href="774-gradient-descent-convergence.html#problem">convergence rate 장의 좁은 그릇</a>과 같은 함수다. 그 장처럼 $(9,1)$에서 출발해 step size $\eta=\frac19$로 gradient descent를 하면 어떻게 될까?</p>
+
+<figure id="fig-leaving">
+<svg class="plot" viewBox="0 0 348 166" width="560" role="img" aria-label="영역 u+v≥4를 칠했다. (9,1)에서 출발한 점이 가로축을 따라 왼쪽으로 가다가 7번째 이동에서 영역 밖으로 나가고, 계속 움직이면 (0,0)에 가까워진다."><path class="area band" d="M22 6L342 6L342 159.6L175.6 159.6Z"/><path class="line accent" d="M22 6L175.6 159.6" style="stroke-width:1.8"/><path class="line muted" d="M315.9 159.3L317.8 156.8L319.5 154.2L321 151.6L322.2 149L323.3 146.3L324.2 143.7L324.8 141.1L325.3 138.4L325.5 135.8L325.6 133.1L325.4 130.5L325 127.8L324.4 125.2L323.6 122.5L322.6 119.9L321.4 117.3L320 114.7L318.4 112.1L316.6 109.5L314.5 107L312.3 104.4L309.9 101.9L307.3 99.4L304.5 96.9L301.4 94.5L298.2 92L294.9 89.6L291.3 87.3L287.5 84.9L283.6 82.6L279.4 80.4L275.1 78.1L270.7 76L266 73.8L261.2 71.7L256.2 69.6L251.1 67.6L245.8 65.6L240.4 63.7L234.8 61.8L229 60L223.2 58.2L217.1 56.5L211 54.8L204.7 53.2L198.3 51.6L198.3 51.6"/><path class="line muted" d="M140.6 40.9L133.3 39.8L125.8 38.9L118.3 38L110.8 37.2L103.1 36.5L95.4 35.8L87.7 35.2L79.9 34.7L72.1 34.2L64.2 33.8L56.4 33.5L48.5 33.2L40.5 33L32.6 32.9L24.6 32.8L16.7 32.8L8.8 32.9L6.1 32.9"/><path class="line muted" d="M209.6 159.3L211.6 157.6L213.4 156L215 154.3L216.5 152.6L217.9 150.9L219.2 149.2L220.3 147.4L221.3 145.7L222.2 144L222.9 142.2L223.5 140.5L223.9 138.7L224.2 136.9L224.4 135.2L224.4 133.4L224.3 131.6L224 129.9L223.6 128.1L223.1 126.4L222.4 124.6L221.6 122.9L220.7 121.1L219.6 119.4L218.4 117.7L217 116L215.5 114.3L213.9 112.6L212.2 110.9L210.3 109.3L208.3 107.6L206.2 106L203.9 104.4L201.5 102.8L199 101.3L196.4 99.8L193.6 98.3L190.8 96.8L190.8 96.8"/><path class="line muted" d="M135.2 78.1L130.7 77.1L126.2 76.2L121.7 75.3L117 74.4L112.3 73.6L107.5 72.9L102.7 72.1L97.8 71.5L92.9 70.8L87.9 70.2L82.9 69.7L77.8 69.2L72.7 68.7L67.5 68.3L62.3 67.9L57.1 67.6L51.9 67.3L46.7 67L41.4 66.8L36.1 66.7L30.8 66.6L25.5 66.5L20.2 66.5L14.9 66.6L9.6 66.7L6.1 66.7"/><path class="line muted" d="M88.4 159.5L90.4 158.9L92.3 158.3L94.2 157.6L96 157L97.8 156.4L99.5 155.7L101.2 155L102.8 154.3L104.4 153.6L105.9 152.9L107.3 152.1L108.7 151.4L110.1 150.6L111.3 149.8L112.6 149.1L113.7 148.3L114.8 147.5L115.8 146.6L116.8 145.8L117.7 145L118.5 144.1L119.3 143.3L120 142.4L120.6 141.6L121.2 140.7L121.7 139.9L122.1 139L122.4 138.1L122.7 137.2L122.9 136.4L123.1 135.5L123.2 134.6L123.2 133.7L123.1 132.8L123 131.9L122.8 131.1L122.5 130.2L122.2 129.3L121.8 128.4L121.3 127.6L120.8 126.7L120.2 125.8L119.5 125L118.8 124.1L118 123.3L117.1 122.5L116.2 121.6L115.1 120.8L114.1 120L113 119.2L111.8 118.4L110.5 117.6L109.2 116.9L107.8 116.1L106.4 115.4L104.9 114.7L103.3 113.9L101.7 113.2L100.1 112.5L98.4 111.9L96.6 111.2L94.8 110.6L92.9 109.9L91 109.3L89.1 108.7L87 108.2L85 107.6L82.9 107.1L80.8 106.5L78.6 106L76.4 105.6L74.1 105.1L71.8 104.6L69.5 104.2L69.5 104.2"/><path class="line muted" d="M22.9 100.3L20.2 100.3L17.6 100.3L14.9 100.4L12.3 100.4L9.7 100.5L7 100.6L6.2 100.7"/><path class="axis" d="M22 134L342 134"/><path class="axis" d="M22 159.6L22 6"/><text class="tick" x="340" y="152" text-anchor="end">u</text><text class="tick" x="13" y="15" text-anchor="middle">v</text><path class="line curve" d="M310 102L278 134L249.6 134L224.3 134L201.8 134L181.8 134L164.1 134" style="stroke-width:2.6"/><path class="line warm dashed" d="M164.1 134L148.3 134L134.2 134L121.8 134L110.7 134"/><path class="line warm dashed" d="M110.7 134L35 134"/><path d="M27 134L35 129.6L35 138.4Z" style="fill:var(--warm)"/><circle class="dot curve" cx="310" cy="102" r="4.5"/><circle class="dot curve" cx="278" cy="134" r="4.5"/><circle class="dot curve" cx="249.6" cy="134" r="4.5"/><circle class="dot curve" cx="224.3" cy="134" r="4.5"/><circle class="dot curve" cx="201.8" cy="134" r="4.5"/><circle class="dot curve" cx="181.8" cy="134" r="4.5"/><circle class="dot curve" cx="164.1" cy="134" r="4.5"/><circle class="dot hollow" cx="148.3" cy="134" r="4.5"/><circle class="dot hollow" cx="134.2" cy="134" r="4.5"/><circle class="dot hollow" cx="121.8" cy="134" r="4.5"/><circle class="dot hollow" cx="110.7" cy="134" r="4.5"/><text class="label" x="318" y="107" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">0</text><text class="label" x="278" y="154" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">1</text><text class="label curve" x="168.1" y="154" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">6</text><text class="label warm" x="146.3" y="154" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">7</text><text class="label" x="29" y="154" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(0, 0)</text><text class="label accent" x="252.4" y="38" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">영역 u + v ≥ 4</text><text class="label warm" x="58.8" y="88.6" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">영역 밖</text><text class="label muted" x="169.2" y="50.5" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">비용 45</text><text class="label muted" x="162.8" y="90.5" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">비용 20</text><text class="label muted" x="46" y="106.2" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">비용 5</text></svg>
+<figcaption><b>7번째 이동에서 영역을 벗어난다.</b> 칠한 곳이 영역이고, 가는 곡선은 비용이 같은 점을 이은 등고선이다. 점 옆의 수는 움직인 횟수다. 7번째 점은 약 (3.946, 0)이어서 합이 4보다 작다. 되돌리지 않고 계속 움직이면 점선을 따라 (0,0)에 가까워진다.</figcaption>
+</figure>
+
+<p>영역 밖의 점에서는 전기가 모자란다. 언제, 어디로 되돌려야 할까?</p>
+
+<div class="box attempt" id="attempt-once">
+<p class="box-label">시도 · 마지막에 한 번 되돌리거나, 경계에서 멈춘다</p>
+<ul>
+<li><b>마지막에 한 번 되돌린다.</b> (0,0)에 가까워질 때까지 움직인 뒤 되돌린다. (0,0)에 가장 가까운 영역의 점은 (2,2)이고 비용은 20이다.</li>
+<li><b>경계에서 멈춘다.</b> 7번째 이동에서 경계인 직선 $u+v=4$와 만나는 점 (4,0)에서 멈추면 비용은 8이다. $\nabla f(x)=(u,9v)$이므로 이 점에서 gradient도 (4,0)이다. 그 반대 방향은 영역 밖이라 더 갈 곳이 없어 보인다.</li>
+</ul>
+<p class="verdict"><b>막힌 곳.</b> 이 문제에서는 두 점 모두 답이 아니다. 경계에 비용이 더 작은 점이 있다.</p>
+</div>
+
+<p>경계에서는 $v=4-u$다. 비용에 대입하자.</p>
+
+$$\begin{aligned}
+\tfrac12\bigl(u^2+9(4-u)^2\bigr)&amp;=5u^2-36u+72\\
+&amp;=5\left(u-\tfrac{18}5\right)^2+\tfrac{36}5
+\end{aligned}$$
+
+<p>경계에서 비용이 가장 작은 점은 (3.6, 0.4)이고 비용은 7.2다.</p>
+
+<figure id="fig-attempts">
+<svg class="plot" viewBox="0 0 334 219" width="520" role="img" aria-label="세 점 (2,2), (4,0), (3.6,0.4)와 비용이 20, 8, 7.2인 등고선. 비용이 7.2인 타원만 경계인 직선에 접한다."><path class="area band" d="M75 6L328 6L328 213L282 213Z"/><path class="line accent" d="M75 6L282 213" style="stroke-width:1.8"/><path class="axis" d="M6 144L328 144"/><path class="axis" d="M29 213L29 6"/><path class="line muted" d="M234.7 212.6L240 210.8L245.2 208.9L250.2 207L255.1 205L259.8 203L264.4 201L268.8 198.9L273 196.8L277.1 194.7L281 192.5L284.7 190.3L288.2 188L291.6 185.7L294.8 183.4L297.8 181.1L300.6 178.8L303.2 176.4L305.7 174L307.9 171.5L310 169.1L311.9 166.6L313.6 164.2L315.1 161.7L316.3 159.2L317.4 156.7L318.3 154.1L319 151.6L319.5 149.1L319.8 146.5L319.9 144L319.8 141.5L319.5 138.9L319 136.4L318.3 133.9L317.4 131.3L316.3 128.8L315.1 126.3L313.6 123.8L311.9 121.4L310 118.9L307.9 116.5L305.7 114L303.2 111.6L300.6 109.2L297.8 106.9L294.8 104.6L291.6 102.3L288.2 100L284.7 97.7L281 95.5L277.1 93.3L273 91.2L268.8 89.1L264.4 87L259.8 85L255.1 83L250.2 81L245.2 79.1L240 77.2L234.7 75.4L229.3 73.7L223.7 71.9L217.9 70.3L212.1 68.6L206.1 67.1L200 65.5L193.8 64.1L187.5 62.7L181 61.3L174.5 60L167.8 58.8L161.1 57.6L154.2 56.5L147.3 55.4L140.3 54.4L133.3 53.5L126.1 52.6L118.9 51.8L111.6 51L104.3 50.3L96.9 49.7L89.5 49.1L82 48.6L74.5 48.2L67 47.9L59.4 47.6L51.8 47.3L44.2 47.2L36.6 47.1L29 47L21.4 47.1L13.8 47.2L6.2 47.3L6.2 47.3"/><path class="line muted" d="M6.6 204.9L11.4 205.1L16.2 205.2L21 205.3L25.8 205.3L30.6 205.3L35.4 205.3L40.2 205.2L45 205.1L49.8 204.9L54.6 204.7L59.4 204.5L64.1 204.2L68.8 203.9L73.5 203.5L78.2 203.1L82.8 202.7L87.4 202.2L91.9 201.6L96.4 201.1L100.9 200.5L105.3 199.8L109.7 199.1L114 198.4L118.2 197.6L122.4 196.8L126.5 196L130.6 195.1L134.5 194.2L138.4 193.3L142.3 192.3L146 191.3L149.7 190.3L153.3 189.2L156.8 188.1L160.2 187L163.6 185.8L166.8 184.6L170 183.4L173 182.2L175.9 180.9L178.8 179.6L181.5 178.3L184.2 177L186.7 175.6L189.1 174.2L191.5 172.8L193.7 171.4L195.8 169.9L197.7 168.5L199.6 167L201.3 165.5L203 164L204.5 162.4L205.9 160.9L207.1 159.4L208.3 157.8L209.3 156.2L210.2 154.7L211 153.1L211.6 151.5L212.2 149.9L212.6 148.3L212.8 146.7L213 145.1L213 143.5L212.9 141.9L212.7 140.3L212.3 138.7L211.8 137.1L211.2 135.5L210.5 133.9L209.6 132.3L208.6 130.7L207.5 129.2L206.3 127.6L205 126.1L203.5 124.5L201.9 123L200.2 121.5L198.4 120L196.4 118.6L194.4 117.1L192.2 115.7L189.9 114.3L187.5 112.9L185 111.5L182.4 110.1L179.7 108.8L176.9 107.5L174 106.2L171 105L167.9 103.8L164.7 102.6L161.4 101.4L158 100.3L154.5 99.1L150.9 98.1L147.3 97L143.5 96L139.7 95L135.8 94.1L131.9 93.2L127.9 92.3L123.8 91.4L119.6 90.6L115.4 89.8L111.1 89.1L106.8 88.4L102.4 87.8L97.9 87.1L93.4 86.6L88.9 86L84.3 85.5L79.7 85L75.1 84.6L70.4 84.2L65.7 83.9L61 83.6L56.2 83.3L51.4 83.1L46.6 82.9L41.8 82.8L37 82.7L32.2 82.7L27.4 82.7L22.6 82.7L17.8 82.8L13 82.9L8.2 83.1L6.6 83.1"/><path class="line curve" d="M6.2 201.7L10.8 201.9L15.3 202L19.9 202.1L24.4 202.2L29 202.2L33.6 202.2L38.1 202.1L42.7 202L47.2 201.9L51.8 201.7L56.3 201.5L60.8 201.2L65.3 200.9L69.7 200.6L74.2 200.2L78.6 199.8L82.9 199.3L87.3 198.8L91.6 198.3L95.8 197.8L100 197.2L104.1 196.5L108.2 195.8L112.3 195.1L116.3 194.4L120.2 193.6L124.1 192.8L127.9 192L131.6 191.1L135.3 190.2L138.9 189.2L142.4 188.2L145.8 187.2L149.2 186.2L152.4 185.1L155.6 184.1L158.7 182.9L161.7 181.8L164.7 180.6L167.5 179.4L170.2 178.2L172.9 177L175.4 175.7L177.8 174.4L180.2 173.1L182.4 171.8L184.5 170.4L186.6 169L188.5 167.7L190.3 166.3L192 164.9L193.5 163.4L195 162L196.4 160.5L197.6 159.1L198.7 157.6L199.7 156.1L200.6 154.6L201.4 153.1L202.1 151.6L202.6 150.1L203 148.6L203.3 147L203.5 145.5L203.6 144L203.5 142.5L203.3 141L203 139.4L202.6 137.9L202.1 136.4L201.4 134.9L200.6 133.4L199.7 131.9L198.7 130.4L197.6 128.9L196.4 127.5L195 126L193.5 124.6L192 123.1L190.3 121.7L188.5 120.3L186.6 119L184.5 117.6L182.4 116.2L180.2 114.9L177.8 113.6L175.4 112.3L172.9 111L170.2 109.8L167.5 108.6L164.7 107.4L161.7 106.2L158.7 105.1L155.6 103.9L152.4 102.9L149.2 101.8L145.8 100.8L142.4 99.8L138.9 98.8L135.3 97.8L131.6 96.9L127.9 96L124.1 95.2L120.2 94.4L116.3 93.6L112.3 92.9L108.2 92.2L104.1 91.5L100 90.8L95.8 90.2L91.6 89.7L87.3 89.2L82.9 88.7L78.6 88.2L74.2 87.8L69.7 87.4L65.3 87.1L60.8 86.8L56.3 86.5L51.8 86.3L47.2 86.1L42.7 86L38.1 85.9L33.6 85.8L29 85.8L24.4 85.8L19.9 85.9L15.3 86L10.8 86.1L6.2 86.3L6.2 86.3"/><path class="line warm dashed" d="M29 144L121 52"/><circle class="dot hollow" cx="29" cy="144" r="4.5"/><circle class="dot warm" cx="121" cy="52" r="5.5"/><circle class="dot warm" cx="213" cy="144" r="5.5"/><circle class="dot accent" cx="194.6" cy="125.6" r="6"/><text class="label warm" x="131" y="46" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(2, 2) 비용 20</text><text class="label warm" x="221" y="163" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(4, 0) 비용 8</text><text class="label accent" x="205.6" y="118.6" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(3.6, 0.4) 비용 7.2</text><text class="label" x="26" y="164" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(0, 0)</text></svg>
+<figcaption><b>경계에서 비용이 가장 작은 점.</b> 등고선은 바깥부터 비용 20, 8, 7.2다. 비용이 7.2인 타원은 경계에 접한다.</figcaption>
+</figure>
+
+<p>영역 안쪽의 점과 비교해도 (3.6, 0.4)의 비용이 가장 작을까? $q=(q_1,q_2)$를 영역의 아무 점이라고 하자. $x=(3.6,0.4)$에서 gradient는 (3.6, 3.6)이므로 다음이 성립한다.</p>
+
+$$\begin{aligned}
+&amp;\nabla f(x)^T(q-x)\\
+&amp;=3.6(q_1-3.6)+3.6(q_2-0.4)\\
+&amp;=3.6(q_1+q_2-4)\ge0
+\end{aligned}$$
+
+<p>$f$는 convex function이고 영역은 convex set이므로 <a href="145-convexity.html#thm-first-order">first-order optimality condition</a>에 따라 (3.6, 0.4)는 영역에서 최솟점이다. 발전량이 0 이상이라는 조건을 넣으면 영역이 좁아진다. 넓은 영역의 최솟점인 (3.6, 0.4)는 두 성분이 0 이상이라 좁은 영역에도 있다. 그래서 발전기의 답이기도 하다.</p>
+
+<p>(2,2)는 (0,0)까지의 거리만으로 정한 점이고, 두 발전기의 비용이 다르다는 것은 따지지 않았다. 변수가 둘이라 답을 손으로 구했지만, 변수가 많으면 어렵다. 답을 아는 이 문제로 다른 방법을 찾아보자.</p>
+
+<p class="question">움직인 점이 영역 밖으로 나가면 어떻게 되돌리고, 그렇게 해도 함숫값이 영역에서의 최솟값에 가까워지나?</p>
+
+<h2 id="method">움직일 때마다 되돌린다</h2>
+
+<p>경계의 점 (4,0)에서 멈추지 말고 한 번 더 움직여 보자. $\eta=\frac19$로 움직인 점은 $\left(\frac{32}9,0\right)$, 약 (3.556, 0)이고 영역 밖이다. 이번에는 마지막이 아니라 한 번 움직일 때마다 되돌린다. 움직인 결과를 되도록 적게 바꾸려고 영역에서 가장 가까운 점으로 옮긴다. 이렇게 해도 답에 가까워지는지는 뒤에서 확인한다.</p>
+
+<p>영역 밖의 점은 합이 $4-u-v$만큼 모자란다. 직선 $u+v=4$에 수직인 방향은 (1,1)이다. 두 성분에 $s$씩 더하면 합이 $2s$ 커지므로, $s=\frac{4-u-v}2$일 때 직선에 닿는다. 이미 영역에 있는 점에는 0을 더한다. 한 식으로 쓰면 다음과 같다.</p>
+
+$$(u,v)+\max\left(0,\tfrac{4-u-v}2\right)(1,1)$$
+
+<p>앞에서 움직인 점은 합이 $\frac49$ 모자라므로 $\frac29$씩 더한다. 되돌린 점은 $\left(\frac{34}9,\frac29\right)$, 약 (3.778, 0.222)이고 비용은 약 7.36이다. 온 길이 아니라 직선에 수직인 방향으로 되돌아오므로 (4,0)과 다른 점이고, 비용도 8보다 작다.</p>
+
+<p>다른 영역에서도 쓸 수 있게 되돌린 점을 정의하자. 경계의 점이 빠진 영역 $u+v\gt4$에는 (2,2)가 없어서 (0,0)에 가장 가까운 점도 없다. 그래서 영역을 <a href="156-farkas-lemma-and-separation.html#projection-of-polyhedra">closed set</a>으로 한정한다. Closed set은 그 집합의 점으로 이루어진 수열이 수렴할 때마다 극한도 그 집합에 있는 집합이다. $u+v\ge4$는 closed set이다.</p>
+
+<div class="box definition" id="def-projection">
+<p class="box-label">정의 · convex set 위로의 projection</p>
+<p>$C$가 $\mathbb R^n$의 비어 있지 않은 closed convex set이고 $z\in\mathbb R^n$이라고 하자. $C$의 점 가운데 $z$에 가장 가까운 점을 $C$ 위로의 $z$의 <b>projection</b>이라 하고 다음과 같이 쓴다. 거리는 Euclidean norm으로 구한다.</p>
+$$\operatorname{Proj}_C(z)$$
+</div>
+
+<p>이 장의 $z$는 되돌리기 전의 점이다. 가장 가까운 점이 언제나 있고 하나뿐이라는 것은 다음 절에서 확인한다. 영역이 convex set이 아니면 가장 가까운 점이 여럿일 수 있다. 예는 <a href="#check-hole">구멍이 있는 영역</a>의 확인 질문에 있다.</p>
+
+<p>$z$가 이미 $C$에 있으면 $\operatorname{Proj}_C(z)=z$다. $C$가 subspace이면 <a href="089-orthogonality.html#def-projection">projection과 least squares 장의 projection</a>과 같다. <a href="156-farkas-lemma-and-separation.html#projection-of-polyhedra">Farkas' lemma 장</a>에서 변수를 소거해 얻은 projection과는 다르다.</p>
+
+<div class="box definition" id="def-projected-gradient">
+<p class="box-label">정의 · projected gradient method</p>
+<p>$f$가 $\mathbb R^n$의 모든 점에서 미분가능한 실숫값 함수이고, $C$가 비어 있지 않은 closed convex set이며, $\eta$는 양수라고 하자. $x_0\in C$에서 시작해 다음 계산을 되풀이하는 방법을 <b>projected gradient method</b>라고 한다.</p>
+$$x_{k+1}=\operatorname{Proj}_C\bigl(x_k-\eta\nabla f(x_k)\bigr)$$
+<p>$k=0,1,2,\ldots$이다.</p>
+</div>
+
+<p>괄호 안은 <a href="773-gradient-descent.html#def-gradient-descent">gradient descent</a>로 움직인 점이다. 발전기의 문제에서는 7번째부터 움직일 때마다 영역 밖으로 나간다. 경계에 간 뒤에도 점은 계속 옮겨 갈까? 짐작한 뒤 그림을 넘겨 보자.</p>
+
+<figure class="interactive" id="fig-steps">
+<div class="plot-host" id="steps-plot"></div>
+<p class="readout" id="steps-readout" aria-live="polite"></p>
+<div class="button-row" style="justify-content:center;margin-top:.8em"><button type="button" class="tap" id="steps-prev">이전</button><button type="button" class="tap" id="steps-next">움직이기</button></div>
+<figcaption><b>움직이기와 되돌리기를 번갈아 한다.</b> 6번 움직인 위치 (4.439, 0)부터 12번째까지 보인다. 주황색 점선은 움직인 것, 청록색 선은 되돌린 것이다.</figcaption>
+</figure>
+
+<div class="table-wrap" id="table-steps">
+<table class="explain" style="font-size:.9em">
+<caption><b>(9,1)에서 출발해 $\eta=\frac19$로 움직인 결과.</b></caption>
+<thead><tr><th>횟수</th><th>움직인 위치</th><th>되돌린 위치</th><th>비용</th></tr></thead>
+<tbody>
+<tr><td>0</td><td></td><td>(9, 1)</td><td>45</td></tr>
+<tr><td>6</td><td>(4.439, 0)</td><td>(4.439, 0)</td><td>9.854</td></tr>
+<tr><td>7</td><td>(3.946, 0)</td><td>(3.973, 0.027)</td><td>7.896</td></tr>
+<tr><td>8</td><td>(3.532, 0)</td><td>(3.766, 0.234)</td><td>7.337</td></tr>
+<tr><td>12</td><td>(3.213, 0)</td><td>(3.606, 0.394)</td><td>7.2002</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>점은 경계를 따라 계속 옮겨 가고, 옮겨 가는 거리는 점점 줄어든다. 까닭을 식으로 확인하자. 경계의 점 $(u,4-u)$에서 움직인 점은 $\left(\frac89u,0\right)$이다. $u\le4$이면 이 점은 영역 밖이므로 $2-\frac49u$씩 더해 되돌린다. 새 $u$는 다음과 같다.</p>
+
+$$\tfrac89u+2-\tfrac49u=\tfrac49u+2$$
+
+<p>7번째로 되돌린 점의 $u$는 약 3.973이고, $u\le4$이면 새 $u$도 $\frac{34}9$ 이하이므로 이 식을 계속 쓸 수 있다.</p>
+
+<p>새 $u$에서 3.6을 빼면 $\frac49(u-3.6)$이므로, 3.6과의 차는 한 번 움직이고 되돌릴 때마다 $\frac49$배가 된다. 그래서 점은 답 (3.6, 0.4)에 한없이 가까워진다.</p>
+
+<p>그런데 직선에 수직인 방향으로 옮긴 점이 정말 영역에서 가장 가까운 점일까? 경계가 직선이 아닌 영역에서는 어떻게 확인할까?</p>
+
+<h2 id="nearest">가장 가까운 점은 각으로 확인한다</h2>
+
+<p>거리 대신 각을 보자. 영역의 점 $p$에서 영역 밖의 점 $z$와 영역의 다른 점 $q$로 가는 화살표를 그린다.</p>
+
+<figure id="fig-angle">
+<div class="small-multiples two">
+<div><p class="cell-title">$p$가 가장 가까운 점일 때</p><svg class="plot" viewBox="0 0 296 236" width="330" role="img" aria-label="직사각형 영역의 꼭짓점 p=(4,3)에서 영역 밖의 z와 영역 안의 q로 가는 두 화살표가 이루는 각은 약 165도다."><path class="area band" d="M27.5 208.1L199.5 208.1L199.5 79.1L27.5 79.1Z"/><path class="line accent" d="M27.5 208.1L199.5 208.1L199.5 79.1L27.5 79.1Z" style="stroke-width:1.8"/><path class="line curve" d="M179.1 85.9L178.4 83.4L178.1 80.9L178 78.3L178.3 75.7L178.8 73.2L179.7 70.8L180.8 68.5L182.2 66.3L183.9 64.3L185.7 62.6L187.8 61.1L190.1 59.8L192.4 58.8L194.9 58.1L197.5 57.7L200 57.6L202.6 57.8L205.1 58.3L207.5 59.2L209.9 60.3L212.1 61.6L214 63.3L215.8 65.1L217.4 67.2" style="stroke-width:1.6"/><path class="line warm" d="M199.5 79.1L252.4 43.9"/><path d="M259 39.4L254.8 47.5L249.9 40.2Z" style="fill:var(--warm)"/><path class="line curve" d="M199.5 79.1L83.8 117.7"/><path d="M76.2 120.2L82.4 113.5L85.2 121.8Z" style="fill:var(--ink)"/><circle class="dot hollow" cx="264" cy="36.1" r="5.5"/><circle class="dot curve" cx="70.5" cy="122.1" r="5.5"/><circle class="dot accent" cx="199.5" cy="79.1" r="6"/><text class="label" x="264" y="24.1" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">z</text><text class="label accent" x="208.5" y="97.1" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">p</text><text class="label" x="60.5" y="140.1" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">q</text><text class="label" x="191.5" y="49.1" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">약 165°</text><text class="label accent" x="113.5" y="178" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">영역</text></svg></div>
+<div><p class="cell-title">$p$가 가장 가까운 점이 아닐 때</p><svg class="plot" viewBox="0 0 296 236" width="330" role="img" aria-label="직사각형의 변 위의 점 p=(4,1)에서 z와 q=(4,3)으로 가는 두 화살표가 이루는 각은 약 27도다."><path class="area band" d="M27.5 208.1L199.5 208.1L199.5 79.1L27.5 79.1Z"/><path class="line accent" d="M27.5 208.1L199.5 208.1L199.5 79.1L27.5 79.1Z" style="stroke-width:1.8"/><path class="line curve" d="M199.5 128.6L200.2 128.6L200.9 128.6L201.6 128.6L202.3 128.7L203 128.7L203.7 128.8L204.4 128.9L205.1 129L205.8 129.1L206.5 129.2L207.2 129.4L207.9 129.5L208.6 129.7L209.3 129.9L209.9 130.1L210.6 130.3L211.3 130.5L212 130.7L212.6 131L213.3 131.2L213.9 131.5L214.6 131.8L215.2 132.1L215.8 132.4" style="stroke-width:1.6"/><path class="line warm" d="M199.5 165.1L257.7 48.6"/><path d="M261.3 41.5L261.7 50.6L253.8 46.7Z" style="fill:var(--warm)"/><path class="line curve" d="M199.5 165.1L199.5 93.1"/><path d="M199.5 85.1L203.9 93.1L195.1 93.1Z" style="fill:var(--ink)"/><circle class="dot hollow" cx="264" cy="36.1" r="5.5"/><circle class="dot curve" cx="199.5" cy="79.1" r="5.5"/><circle class="dot accent" cx="199.5" cy="165.1" r="6"/><text class="label" x="264" y="24.1" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">z</text><text class="label accent" x="208.5" y="183.1" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">p</text><text class="label" x="187.5" y="70.1" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">q</text><text class="label" x="221.5" y="139.1" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">약 27°</text><text class="label accent" x="113.5" y="178" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">영역</text></svg></div>
+</div>
+<figcaption><b>각이 예각이면 더 가까운 점이 있다.</b> 칠한 직사각형이 영역이고, 두 그림의 $z$는 같다.</figcaption>
+</figure>
+
+<p>두 화살표가 이루는 각이 예각이면 $p$에서 $q$ 쪽으로 조금 갈 때 $z$에 가까워진다. 영역이 convex set이라 그 사이의 점도 영역에 있으므로 $p$는 가장 가까운 점이 아니다. 첫째 그림에서는 영역의 어느 점을 $q$로 잡아도 각이 직각 이상이다. 이 조건을 inner product로 쓰면 다음 정리가 된다.</p>
+
+<div class="box theorem" id="thm-projection">
+<p class="box-label">정리 · projection의 조건</p>
+<p>$C$가 $\mathbb R^n$의 비어 있지 않은 closed convex set이고 $z\in\mathbb R^n$이라고 하자. $z$에 가장 가까운 $C$의 점은 정확히 하나 있다. $p\in C$가 그 점일 필요충분조건은 모든 $q\in C$에서 다음이 성립하는 것이다.</p>
+$$(z-p)^T(q-p)\le0$$
+<p>$p\ne z$, $q\ne p$이면 $p$에서 $z$와 $q$로 가는 두 화살표가 이루는 각이 직각 이상이라는 뜻이다.</p>
+</div>
+
+<ul id="proof-projection">
+<li><b>가장 가까운 점이 있고, 그 점은 부등식을 만족한다.</b> $z\notin C$이면 <a href="156-farkas-lemma-and-separation.html#proof-point-separation">closed convex set과 점의 strict separation</a>을 증명할 때 확인했다. 그 증명의 $b$가 여기서는 $z$이고, 그 증명의 $z$가 여기서는 $q$다. $z\in C$이면 $p=z$이고 부등식의 좌변은 0이다.</li>
+<li><b>부등식을 만족하는 점 $p$는 $C$의 다른 점보다 $z$에 가깝다.</b> $q\in C$이면 $z-q=(z-p)-(q-p)$이므로 길이의 제곱을 전개한다.
+$$\begin{aligned}
+&amp;\lVert z-q\rVert^2\\
+&amp;=\lVert z-p\rVert^2-2(z-p)^T(q-p)\\
+&amp;\quad+\lVert q-p\rVert^2\\
+&amp;\ge\lVert z-p\rVert^2+\lVert q-p\rVert^2
+\end{aligned}$$
+$q\ne p$이면 $\lVert z-q\rVert\gt\lVert z-p\rVert$다.</li>
+</ul>
+
+<p>그러므로 부등식을 만족하는 점이 가장 가까운 점이고, 그런 점은 하나뿐이다.</p>
+
+<h2 id="fixed">최솟점에서는 움직이고 되돌리면 제자리다</h2>
+
+<p>움직이고 되돌렸을 때 제자리인 점은 최솟점일까? 경계의 두 점에서 해 보자.</p>
+
+<figure id="fig-fixed">
+<div class="small-multiples two">
+<div><p class="cell-title">(4, 0)에서 시작</p><svg class="plot" viewBox="0 0 300 203" width="330" role="img" aria-label="(4,0)에서 영역 밖으로 움직였다가 경계의 다른 점으로 되돌아온다."><path class="area band" d="M84.6 6L294.2 6L294.2 197.3L275.9 197.3Z"/><path class="line accent" d="M84.6 6L275.9 197.3" style="stroke-width:1.8"/><path class="axis" d="M6 163.2L294.2 163.2"/><path class="line warm" d="M241.8 163.2L139.4 163.2"/><path d="M131.4 163.2L139.4 158.8L139.4 167.6Z" style="fill:var(--warm)"/><path class="line accent" d="M125.4 163.2L173 115.6"/><path d="M178.6 109.9L176.1 118.7L169.9 112.5Z" style="fill:var(--accent)"/><path class="line muted" d="M168.9 90.3L154.2 105L168.9 119.6"/><circle class="dot hollow" cx="125.4" cy="163.2" r="5.5"/><circle class="dot accent" cx="183.6" cy="105" r="6"/><circle class="dot curve" cx="241.8" cy="163.2" r="5.5"/><text class="label" x="235.8" y="183.2" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(4, 0)</text><text class="label warm" x="125.4" y="183.2" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(3.556, 0)</text><text class="label accent" x="194.6" y="101" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(3.778, 0.222)</text></svg></div>
+<div><p class="cell-title">(3.6, 0.4)에서 시작</p><svg class="plot" viewBox="0 0 300 203" width="330" role="img" aria-label="(3.6,0.4)에서 경계에 수직으로 나갔다가 같은 점으로 되돌아온다."><path class="area band" d="M84.6 6L294.2 6L294.2 197.3L275.9 197.3Z"/><path class="line accent" d="M84.6 6L275.9 197.3" style="stroke-width:1.8"/><path class="axis" d="M6 163.2L294.2 163.2"/><path class="line warm" d="M140.5 61.9L47 155.4"/><path d="M41.4 161.1L43.9 152.3L50.2 158.5Z" style="fill:var(--warm)"/><path class="line accent" d="M28.7 159.7L122.2 66.2"/><path d="M127.8 60.5L125.3 69.3L119 63.1Z" style="fill:var(--accent)"/><path class="line muted" d="M122.3 43.7L107.7 58.4L118.8 69.5"/><circle class="dot hollow" cx="32.2" cy="163.2" r="5.5"/><circle class="dot accent" cx="137" cy="58.4" r="6"/><text class="label accent" x="149" y="58.4" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(3.6, 0.4)</text><text class="label warm" x="32.2" y="183.2" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(3.2, 0)</text></svg></div>
+</div>
+<figcaption><b>둘 다 경계의 점이지만, 움직이고 되돌리면 하나만 제자리다.</b> 주황색 화살표는 $\eta=\frac19$로 움직인 것이고, 청록색은 되돌린 것이다. 둘째 그림에서는 겹치지 않게 떼어 그렸다.</figcaption>
+</figure>
+
+<p>(3.6, 0.4)에서는 gradient (3.6, 3.6)이 경계에 수직이라 나간 길로 되돌아온다. 최솟점인지 알려면 경계의 점인지가 아니라, 움직이고 되돌렸을 때 제자리인지 보아야 한다.</p>
+
+<div class="box theorem" id="thm-fixed">
+<p class="box-label">정리 · 움직이고 되돌리면 제자리인 점</p>
+<p>$f$가 $\mathbb R^n$에서 미분가능한 실숫값 convex function이고, $C$가 비어 있지 않은 closed convex set이며, $x\in C$, $\eta\gt0$이라고 하자. $x$가 $C$에서 $f$의 최솟점일 필요충분조건은 다음과 같다.</p>
+$$\operatorname{Proj}_C\bigl(x-\eta\nabla f(x)\bigr)=x$$
+</div>
+
+<p><a href="#thm-projection">Projection의 조건</a>에서 $p=x$, $z=x-\eta\nabla f(x)$로 두자. 움직이고 되돌린 점이 $x$와 같을 필요충분조건은 모든 $q\in C$에서 다음이 성립하는 것이다.</p>
+
+$$-\eta\nabla f(x)^T(q-x)\le0$$
+
+<p>$\eta\gt0$이므로 $\nabla f(x)^T(q-x)\ge0$과 같은 부등식이다. 모든 $q\in C$에서 성립한다는 것은 <a href="145-convexity.html#thm-first-order">first-order optimality condition</a>에 따라 $x$가 $C$에서 최솟점이라는 것과 같다.</p>
+
+<p>이 정리로는 다른 점에서 출발해 최솟점에 가까워지는지 알 수 없다. $\eta$가 너무 크면 가까워지지 않을 수도 있다.</p>
+
+<h2 id="closer">되돌려도 두 점은 서로 멀어지지 않는다</h2>
+
+<p>점을 되돌릴 때 답에서 더 멀어지지는 않는지 확인하자. 답은 되돌려도 그대로이므로, 두 점을 함께 되돌려 거리를 비교하면 된다. 발전기의 문제에서 (0,0)과 (3,0) 사이의 거리는 3이고, 되돌린 두 점 사이의 거리는 약 2.12다.</p>
+
+<figure id="fig-closer">
+<svg class="plot" viewBox="0 0 319 225" width="400" role="img" aria-label="(0,0)과 (3,0) 사이의 거리는 3이고, u+v≥4로 되돌린 (2,2)와 (3.5,0.5) 사이의 거리는 약 2.12다."><path class="area band" d="M68.4 6L312.8 6L312.8 219.2L281.6 219.2Z"/><path class="line accent" d="M68.4 6L281.6 219.2" style="stroke-width:1.8"/><path class="line curve" d="M37.2 182.8L193.2 182.8" style="stroke-width:3.4"/><path class="line curve" d="M141.2 78.8L219.2 156.8" style="stroke-width:3.4"/><path class="line accent" d="M37.2 182.8L131.3 88.7"/><path d="M137 83L134.4 91.8L128.2 85.6Z" style="fill:var(--accent)"/><circle class="dot hollow" cx="37.2" cy="182.8" r="5"/><circle class="dot accent" cx="141.2" cy="78.8" r="5.5"/><path class="line accent" d="M193.2 182.8L209.3 166.7"/><path d="M215 161L212.4 169.8L206.2 163.6Z" style="fill:var(--accent)"/><circle class="dot hollow" cx="193.2" cy="182.8" r="5"/><circle class="dot accent" cx="219.2" cy="156.8" r="5.5"/><text class="label" x="37.2" y="203.8" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(0, 0)</text><text class="label" x="193.2" y="203.8" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(3, 0)</text><text class="label accent" x="151.2" y="72.8" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(2, 2)</text><text class="label accent" x="230.2" y="161.8" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(3.5, 0.5)</text><text class="label" x="115.2" y="203.8" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">거리 3</text><text class="label" x="190.2" y="113.8" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">거리 약 2.12</text><text class="label accent" x="260.8" y="39.8" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">영역</text></svg>
+<figcaption><b>이 두 점은 되돌리면 더 가까워진다.</b> 굵은 선은 두 점 사이의 거리이고, 화살표는 되돌린 것이다.</figcaption>
+</figure>
+
+<p>다른 점과 다른 영역에서는 어떨까?</p>
+
+<div class="box theorem" id="thm-nonexpansive">
+<p class="box-label">정리 · 되돌린 두 점 사이의 거리</p>
+<p>$C$가 $\mathbb R^n$의 비어 있지 않은 closed convex set이면, 모든 $z,w\in\mathbb R^n$에서 다음이 성립한다. 이 성질을 <b>nonexpansiveness</b>라고 한다.</p>
+$$\begin{aligned}
+&amp;\lVert\operatorname{Proj}_C(z)-\operatorname{Proj}_C(w)\rVert\\
+&amp;\le\lVert z-w\rVert
+\end{aligned}$$
+</div>
+
+<p>되돌린 두 점은 모두 $C$에 있으므로, 각 점의 projection의 조건에서 $q$에 되돌린 다른 점을 대입할 수 있다. 두 부등식을 더하면 되돌린 두 점 사이의 거리와 되돌리기 전 두 점의 차가 한 식에 나온다.</p>
+
+<div class="box proof" id="proof-nonexpansive">
+<p class="box-label">증명 · projection의 조건을 두 번 쓴다</p>
+<details>
+<summary>두 부등식을 더해 거리 비교하기</summary>
+<p>$p=\operatorname{Proj}_C(z)$, $r=\operatorname{Proj}_C(w)$라고 하자.</p>
+<ul>
+<li>$z$의 조건에 $q=r$을, $w$의 조건에 $q=p$를 대입한다.
+$$\begin{aligned}
+(z-p)^T(r-p)&amp;\le0\\
+(w-r)^T(p-r)&amp;\le0
+\end{aligned}$$
+둘째 부등식은 $(r-w)^T(r-p)\le0$과 같다.</li>
+<li>둘을 더하면 $(z-p+r-w)^T(r-p)\le0$이다. $z-p+r-w=(r-p)-(w-z)$이므로 다음을 얻는다.
+$$\lVert r-p\rVert^2\le(w-z)^T(r-p)$$</li>
+<li><a href="091-inner-product-spaces.html#thm-cauchy">Cauchy–Schwarz inequality</a>에 따라 우변은 $\lVert w-z\rVert\lVert r-p\rVert$ 이하다. $r\ne p$이면 양변을 $\lVert r-p\rVert$로 나눈다. $r=p$이면 좌변이 0이므로 정리의 부등식이 성립한다.</li>
+</ul>
+</details>
+</div>
+
+<p>$C$에서 $f$의 최솟점 $x^*$가 있다고 하자. $x^*$는 되돌려도 그대로이므로, $w=x^*$로 두면 움직인 점을 되돌릴 때 $x^*$까지의 거리는 늘지 않는다. 이 성질은 <a href="779-subgradient-method.html">subgradient method</a> 장에서 쓸 예정이다.</p>
+
+<h2 id="guarantee">몇 번 움직이면 얼마나 가까워지나</h2>
+
+<p>한 번 움직이고 되돌린 뒤의 함숫값을 $C$의 점 $q$의 함숫값과 비교하자. 뒤에서 $q$에 $x_k$와 최솟점을 대입한다.</p>
+
+<div class="box theorem" id="thm-one-move">
+<p class="box-label">정리 · 한 번 움직이고 되돌린 뒤의 함숫값</p>
+<p>$f$가 $\mathbb R^n$에서 convex이고 $L$-smooth이며, $C$가 비어 있지 않은 closed convex set이고 $\eta=\frac1L$이라고 하자. $x_k\in C$에서 projected gradient method로 한 번 움직인 점이 $x_{k+1}$이면, 모든 $q\in C$에서 다음이 성립한다.</p>
+$$\begin{aligned}
+&amp;f(x_{k+1})\le f(q)\\
+&amp;+\tfrac L2\bigl(\lVert x_k-q\rVert^2-\lVert x_{k+1}-q\rVert^2\bigr)
+\end{aligned}$$
+</div>
+
+<p>$f(x_{k+1})$이 $f(q)$보다 크면, $q$까지의 거리의 제곱에 $\frac L2$을 곱한 값은 적어도 $f(x_{k+1})-f(q)$만큼 줄어든다. 이 정리는 다음 세 부등식을 더한 것이다.</p>
+
+<ul id="three-inequalities">
+<li><a href="773-gradient-descent.html#thm-descent-lemma">Descent lemma</a>
+$$\begin{aligned}
+f(x_{k+1})&amp;\le f(x_k)\\
+&amp;\quad+\nabla f(x_k)^T(x_{k+1}-x_k)\\
+&amp;\quad+\frac L2\lVert x_{k+1}-x_k\rVert^2
+\end{aligned}$$</li>
+<li><a href="145-convexity.html#thm-convex-tests">Tangent plane의 부등식</a>
+$$f(x_k)\le f(q)+\nabla f(x_k)^T(x_k-q)$$</li>
+<li><a href="#thm-projection">Projection의 조건</a>에 $z=x_k-\frac1L\nabla f(x_k)$, $p=x_{k+1}$을 대입해 정리한 것
+$$\begin{aligned}
+&amp;\nabla f(x_k)^T(x_{k+1}-q)\\
+&amp;\le L(x_k-x_{k+1})^T(x_{k+1}-q)
+\end{aligned}$$</li>
+</ul>
+
+<p>앞의 두 부등식을 더하면 gradient가 든 항이 남고, 셋째 부등식까지 더하면 그 항이 없어진다. 남은 항을 정리하면 $q$까지의 거리의 제곱의 차가 된다.</p>
+
+<div class="box proof" id="proof-one-move">
+<p class="box-label">증명 · 세 부등식을 더한다</p>
+<details>
+<summary>거리의 제곱의 차가 나오는 계산</summary>
+<ol>
+<li><b>셋째 부등식은 되돌린 점의 조건이다.</b>
+<ul>
+<li>목록의 $z$와 $p$를 projection의 조건에 대입한다.
+$$\begin{aligned}
+&amp;\left(x_k-x_{k+1}-\tfrac1L\nabla f(x_k)\right)^T\\
+&amp;\quad(q-x_{k+1})\le0
+\end{aligned}$$</li>
+<li>$q-x_{k+1}=-(x_{k+1}-q)$로 바꾸고 $L$을 곱한 뒤, gradient의 항만 좌변에 둔다.</li>
+</ul></li>
+<li><b>세 부등식을 더하면 gradient가 없어진다.</b>
+<ul>
+<li>$(x_{k+1}-x_k)+(x_k-q)=x_{k+1}-q$이므로, 앞의 둘을 더하면 gradient가 든 항은 $\nabla f(x_k)^T(x_{k+1}-q)$ 하나가 된다.</li>
+<li>셋째 부등식을 더하면 이 항이 없어진다.
+$$\begin{aligned}
+&amp;f(x_{k+1})\le f(q)\\
+&amp;+L(x_k-x_{k+1})^T\\
+&amp;\qquad(x_{k+1}-q)\\
+&amp;+\tfrac L2\lVert x_{k+1}-x_k\rVert^2
+\end{aligned}$$</li>
+</ul></li>
+<li><b>남은 두 항은 거리의 제곱의 차다.</b>
+<ul>
+<li>$x_k-q=(x_k-x_{k+1})+(x_{k+1}-q)$의 길이의 제곱을 전개한다.
+$$\begin{aligned}
+&amp;\lVert x_k-q\rVert^2-\lVert x_{k+1}-q\rVert^2\\
+&amp;=\lVert x_k-x_{k+1}\rVert^2\\
+&amp;+2(x_k-x_{k+1})^T\\
+&amp;\qquad(x_{k+1}-q)
+\end{aligned}$$</li>
+<li>$\frac L2$을 곱하면 2단계의 마지막 두 항과 같다.</li>
+</ul></li>
+</ol>
+<p><b>이 증명이 뜻하는 것.</b> 영역이 없는 gradient descent의 증명과 비교하면 셋째 부등식만 새로 필요하다. 영역이 $\mathbb R^n$ 전체이면 이 부등식은 등식이고, 다른 영역에서는 가장 가까운 점으로 되돌리기 때문에 성립한다.</p>
+</details>
+</div>
+
+<div class="box theorem" id="thm-convergence">
+<p class="box-label">정리 · projected gradient method의 수렴</p>
+<p>$f$와 $C$가 <a href="#thm-one-move">앞 정리</a>의 조건을 만족하고, $C$에서 $f$의 최솟점 $x^*$가 있다고 하자. $x_0\in C$에서 출발해 $\eta=\frac1L$로 계속 움직인다.</p>
+<ul>
+<li>모든 $k\ge1$에서 다음이 성립한다.
+$$f(x_k)-f(x^*)\le\frac{L\lVert x_0-x^*\rVert^2}{2k}$$</li>
+<li>$f$가 $\mu$-strongly convex이기도 하면 모든 $k\ge0$에서 다음이 성립한다.
+$$\begin{aligned}
+&amp;\lVert x_k-x^*\rVert^2\\
+&amp;\le\left(1-\frac\mu L\right)^k\lVert x_0-x^*\rVert^2
+\end{aligned}$$</li>
+</ul>
+</div>
+
+<h3 id="first-bound">함숫값의 차</h3>
+
+<ul>
+<li>$x_k$도 $C$의 점이므로 <a href="#thm-one-move">한 번 움직이고 되돌린 뒤의 부등식</a>에 $q=x_k$를 대입할 수 있다. 그러면 $f(x_{k+1})\le f(x_k)-\frac L2\lVert x_{k+1}-x_k\rVert^2$이므로 함숫값은 커지지 않는다.</li>
+<li>같은 부등식에 $q=x^*$를 대입하고, 첫 번째부터 $k$번째 이동까지 모두 더한다. <a href="774-gradient-descent-convergence.html#sum-of-distances">Convergence rate 장에서 거리의 제곱을 더할 때</a>처럼 중간의 거리가 없어진다. 마지막 거리의 제곱은 0 이상이므로 다음을 얻는다.
+$$\sum_{j=1}^k\bigl(f(x_j)-f(x^*)\bigr)\le\frac L2\lVert x_0-x^*\rVert^2$$</li>
+<li>함숫값이 커지지 않으므로 좌변의 $k$개 항은 모두 $f(x_k)-f(x^*)$ 이상이다. 그러므로 $k\bigl(f(x_k)-f(x^*)\bigr)$도 우변 이하이고, $k$로 나누면 첫째 식이다.</li>
+</ul>
+
+<h3 id="second-bound">최솟점까지의 거리</h3>
+
+<ul>
+<li>$f$가 <a href="774-gradient-descent-convergence.html#def-strongly-convex">$\mu$-strongly convex</a>이면 tangent plane의 부등식의 우변에서 $\frac\mu2\lVert x_k-q\rVert^2$을 더 뺄 수 있다. 한 번 움직이고 되돌린 뒤의 부등식에서도 그만큼 뺀다.</li>
+<li>$q=x^*$를 대입하자. $x_{k+1}$도 $C$의 점이므로 $f(x_{k+1})-f(x^*)\ge0$이다. 그러므로 다음이 성립한다.
+$$\begin{aligned}
+0&amp;\le\frac L2\bigl(\lVert x_k-x^*\rVert^2-\lVert x_{k+1}-x^*\rVert^2\bigr)\\
+&amp;\quad-\frac\mu2\lVert x_k-x^*\rVert^2
+\end{aligned}$$</li>
+<li>$\frac2L$을 곱하고 이항하면 $\lVert x_{k+1}-x^*\rVert^2\le\left(1-\frac\mu L\right)\lVert x_k-x^*\rVert^2$이다.</li>
+<li><a href="774-gradient-descent-convergence.html#def-strongly-convex">$\mu\le L$</a>이라 $1-\frac\mu L\ge0$이므로, 이 부등식을 $k$번 이어 쓰면 둘째 식이 된다.</li>
+</ul>
+
+<p>첫째 식은 영역이 없을 때의 <a href="774-gradient-descent-convergence.html#thm-convex">gradient descent의 상계</a>와 같고, 최솟점을 $C$ 안에서 찾는다는 것만 다르다.</p>
+
+<p>발전기의 문제에서는 $L=9$, $\mu=1$이다. 정리에 따르면 최솟점까지의 거리의 제곱은 한 번 움직이고 되돌릴 때마다 $\frac89\approx0.89$배 이하가 된다. 실제로는 8번째 이동부터 바로 앞의 $\left(\frac49\right)^2\approx0.20$배가 된다. 정리의 비는 조건을 만족하는 모든 함수와 영역에서 성립하는 상계라서, 이 문제에서처럼 실제 비는 더 작을 수 있다.</p>
+
+<h2 id="regions">영역마다 되돌리는 식이 다르다</h2>
+
+<p>이 방법을 쓰려면 움직일 때마다 projection을 계산해야 한다. 다음 세 영역에는 계산하는 식이 있다.</p>
+
+<figure id="fig-regions">
+<div class="small-multiples">
+<div><p class="cell-title">상자</p><svg class="plot" viewBox="0 0 206 168" width="220" role="img" aria-label="직사각형 밖의 점 (4,3)과 (1,3)을 (3,2)와 (1,2)로 되돌린다."><path class="area band" d="M25 142.8L139 142.8L139 66.8L25 66.8Z"/><path class="line accent" d="M25 142.8L139 142.8L139 66.8L25 66.8Z" style="stroke-width:1.8"/><path class="line accent" d="M177 28.8L148.9 56.9"/><path d="M143.2 62.6L145.8 53.8L152 60Z" style="fill:var(--accent)"/><circle class="dot hollow" cx="177" cy="28.8" r="5"/><circle class="dot accent" cx="139" cy="66.8" r="5.5"/><text class="label" x="177" y="17.8" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(4, 3)</text><text class="label accent" x="133" y="86.8" text-anchor="end" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(3, 2)</text><path class="line accent" d="M63 28.8L63 52.8"/><path d="M63 60.8L58.6 52.8L67.4 52.8Z" style="fill:var(--accent)"/><circle class="dot hollow" cx="63" cy="28.8" r="5"/><circle class="dot accent" cx="63" cy="66.8" r="5.5"/><text class="label" x="63" y="17.8" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(1, 3)</text><text class="label accent" x="63" y="87.8" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(1, 2)</text></svg></div>
+<div><p class="cell-title">공</p><svg class="plot" viewBox="0 0 202 216" width="200" role="img" aria-label="원점이 중심이고 반지름이 2인 원 밖의 점 (2.4,3.2)를 원 위의 점 (1.2,1.6)으로 되돌린다."><path class="area band" d="M152.2 135.2L152 130.5L151.5 125.7L150.7 121.1L149.6 116.5L148.1 111.9L146.3 107.5L144.2 103.3L141.9 99.2L139.2 95.2L136.3 91.5L133.1 88L129.7 84.7L126.1 81.6L122.2 78.8L118.2 76.3L114 74.1L109.7 72.2L105.2 70.5L100.7 69.2L96 68.2L91.3 67.6L86.6 67.2L81.8 67.2L77.1 67.6L72.4 68.2L67.7 69.2L63.2 70.5L58.7 72.2L54.4 74.1L50.2 76.3L46.2 78.8L42.3 81.6L38.7 84.7L35.3 88L32.1 91.5L29.2 95.2L26.5 99.2L24.2 103.3L22.1 107.5L20.3 111.9L18.8 116.5L17.7 121.1L16.9 125.7L16.4 130.5L16.2 135.2L16.4 139.9L16.9 144.7L17.7 149.3L18.8 153.9L20.3 158.5L22.1 162.9L24.2 167.1L26.5 171.2L29.2 175.2L32.1 178.9L35.3 182.4L38.7 185.7L42.3 188.8L46.2 191.6L50.2 194.1L54.4 196.3L58.7 198.2L63.2 199.9L67.7 201.2L72.4 202.2L77.1 202.8L81.8 203.2L86.6 203.2L91.3 202.8L96 202.2L100.7 201.2L105.2 199.9L109.7 198.2L114 196.3L118.2 194.1L122.2 191.6L126.1 188.8L129.7 185.7L133.1 182.4L136.3 178.9L139.2 175.2L141.9 171.2L144.2 167.1L146.3 162.9L148.1 158.5L149.6 153.9L150.7 149.3L151.5 144.7L152 139.9Z"/><path class="line accent" d="M152.2 135.2L152 130.5L151.5 125.7L150.7 121.1L149.6 116.5L148.1 111.9L146.3 107.5L144.2 103.3L141.9 99.2L139.2 95.2L136.3 91.5L133.1 88L129.7 84.7L126.1 81.6L122.2 78.8L118.2 76.3L114 74.1L109.7 72.2L105.2 70.5L100.7 69.2L96 68.2L91.3 67.6L86.6 67.2L81.8 67.2L77.1 67.6L72.4 68.2L67.7 69.2L63.2 70.5L58.7 72.2L54.4 74.1L50.2 76.3L46.2 78.8L42.3 81.6L38.7 84.7L35.3 88L32.1 91.5L29.2 95.2L26.5 99.2L24.2 103.3L22.1 107.5L20.3 111.9L18.8 116.5L17.7 121.1L16.9 125.7L16.4 130.5L16.2 135.2L16.4 139.9L16.9 144.7L17.7 149.3L18.8 153.9L20.3 158.5L22.1 162.9L24.2 167.1L26.5 171.2L29.2 175.2L32.1 178.9L35.3 182.4L38.7 185.7L42.3 188.8L46.2 191.6L50.2 194.1L54.4 196.3L58.7 198.2L63.2 199.9L67.7 201.2L72.4 202.2L77.1 202.8L81.8 203.2L86.6 203.2L91.3 202.8L96 202.2L100.7 201.2L105.2 199.9L109.7 198.2L114 196.3L118.2 194.1L122.2 191.6L126.1 188.8L129.7 185.7L133.1 182.4L136.3 178.9L139.2 175.2L141.9 171.2L144.2 167.1L146.3 162.9L148.1 158.5L149.6 153.9L150.7 149.3L151.5 144.7L152 139.9Z" style="stroke-width:1.8"/><path class="line muted dashed" d="M84.2 135.2L125 80.8"/><circle class="dot curve" cx="84.2" cy="135.2" r="3.5"/><text class="label" x="84.2" y="154.2" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(0, 0)</text><path class="line accent" d="M165.8 26.4L133.4 69.6"/><path d="M128.6 76L129.9 67L136.9 72.2Z" style="fill:var(--accent)"/><circle class="dot hollow" cx="165.8" cy="26.4" r="5"/><circle class="dot accent" cx="125" cy="80.8" r="5.5"/><text class="label" x="169.8" y="15.4" text-anchor="end" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(2.4, 3.2)</text><text class="label accent" x="134" y="88.8" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(1.2, 1.6)</text></svg></div>
+<div><p class="cell-title">halfspace</p><svg class="plot" viewBox="0 0 213 179" width="220" role="img" aria-label="u+v≥4 밖의 점 (0,0)과 (3,0)을 (2,2)와 (3.5,0.5)로 되돌린다."><path class="area band" d="M19.6 6L206.6 6L206.6 172.6L186.2 172.6Z"/><path class="line accent" d="M19.6 6L186.2 172.6" style="stroke-width:1.8"/><path class="line accent" d="M26.4 148.8L84.5 90.7"/><path d="M90.2 85L87.6 93.8L81.4 87.6Z" style="fill:var(--accent)"/><circle class="dot hollow" cx="26.4" cy="148.8" r="5"/><circle class="dot accent" cx="94.4" cy="80.8" r="5.5"/><text class="label" x="26.4" y="168.8" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(0, 0)</text><text class="label accent" x="103.4" y="75.8" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(2, 2)</text><path class="line accent" d="M128.4 148.8L135.5 141.7"/><path d="M141.2 136L138.6 144.8L132.4 138.6Z" style="fill:var(--accent)"/><circle class="dot hollow" cx="128.4" cy="148.8" r="5"/><circle class="dot accent" cx="145.4" cy="131.8" r="5.5"/><text class="label" x="128.4" y="168.8" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(3, 0)</text><text class="label accent" x="144.4" y="120.8" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(3.5, 0.5)</text></svg></div>
+</div>
+<figcaption><b>영역 밖의 점을 가장 가까운 점으로 되돌린다.</b> 상자는 $0\le u\le3$, $0\le v\le2$이고, 공은 중심이 (0,0)이고 반지름이 2이며, halfspace는 $u+v\ge4$다.</figcaption>
+</figure>
+
+<div class="box theorem" id="formula-projection">
+<p class="box-label">공식 · 세 영역의 projection</p>
+<ul>
+<li><b>상자</b> $l_i\le x_i\le h_i$ ($l_i\le h_i$)<br>$\operatorname{Proj}_C(z)$의 $i$번째 성분은 $\min(\max(z_i,l_i),h_i)$다. 각 성분을 범위 안의 가장 가까운 수로 바꾼다.</li>
+<li><b>공</b> $\lVert x-c\rVert\le r$ ($r\gt0$)<br>$z\in C$이면 $z$이고, $z\notin C$이면 다음과 같다.
+$$c+\frac r{\lVert z-c\rVert}(z-c)$$
+중심에서 $z$ 쪽으로 $r$만큼 간 점이다.</li>
+<li><b>Halfspace</b> $a^Tx\le b$ ($a\ne0$)
+$$z-\frac{\max(0,\,a^Tz-b)}{\lVert a\rVert^2}\,a$$
+$a^Tz$가 $b$보다 크면 경계까지 수직으로 옮긴다.</li>
+</ul>
+</div>
+
+<p>거리의 제곱은 각 성분의 차를 제곱해 더한 값이다. 그래서 상자에서는 성분을 하나씩 따로 정해도 된다. 공과 halfspace는 <a href="#thm-projection">projection의 조건</a>으로 확인한다. $z\notin C$이고 $p$가 공식의 점, $q$가 $C$의 점이라고 하자.</p>
+
+<ul>
+<li><b>공.</b> $\lVert p-c\rVert=r$이므로 $p\in C$다. $\lVert z-c\rVert\gt r$이므로 $z-p$는 $p-c$에 양수를 곱한 벡터다. Cauchy–Schwarz inequality에 따라 $(p-c)^T(q-c)\le r^2$이다. $q-p=(q-c)-(p-c)$이므로 $(p-c)^T(q-p)\le r^2-r^2=0$이다.</li>
+<li><b>Halfspace.</b> $a^Tp=a^Tz-(a^Tz-b)=b$이므로 $p\in C$다. $z-p$는 $a$에 양수를 곱한 벡터이고, $a^T(q-p)=a^Tq-b\le0$이다.</li>
+</ul>
+
+<p>양수를 곱해도 부등호의 방향은 같으므로 둘 다 $(z-p)^T(q-p)\le0$이다.</p>
+
+<p>발전기의 영역 $u+v\ge4$는 $a=(-1,-1)$, $b=-4$인 halfspace다. 공식에 대입하면 앞의 되돌리는 식이 나오므로, 그 식으로 되돌린 점은 영역에서 가장 가까운 점이다.</p>
+
+<p>이런 식이 없는 영역에서는 움직일 때마다 $C$에서 $\lVert q-z\rVert^2$을 가장 작게 하는 점 $q$를 구하는 문제를 하나씩 더 풀어야 한다.</p>
+
+<h2 id="answer">처음 질문에 답한다</h2>
+
+<div class="box key" id="key-answer">
+<p class="box-label">질문의 답</p>
+<p>움직일 때마다 영역에서 가장 가까운 점으로 되돌린다. 그러면 다음 조건에서 함숫값은 영역에서의 최솟값에 한없이 가까워진다. 영역 $C$는 비어 있지 않은 closed convex set이고, $f$는 $\mathbb R^n$에서 convex이고 $L$-smooth이며, $C$에서 $f$의 최솟점 $x^*$가 있다. $C$의 점 $x_0$에서 출발해 $\eta=\frac1L$로 움직인다. $k$번 움직인 뒤 최솟값과의 차는 $\frac{L\lVert x_0-x^*\rVert^2}{2k}$ 이하다. 유한 번 움직여 최솟점에 이른다는 뜻은 아니다.</p>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<ul>
+<li>줄이려는 함수에 gradient가 없는 점이 있으면 어떻게 할까? <a href="779-subgradient-method.html">Subgradient method</a> 장에서 다룰 예정이다.</li>
+<li>가장 가까운 점을 찾기 어려운 영역에서는 어떻게 할까? <a href="780-frank-wolfe-algorithm.html">Frank–Wolfe algorithm</a> 장에서 다룰 예정이다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap">
+<p class="box-label">이 장에서 기억할 것</p>
+<p>$C$는 $\mathbb R^n$의 비어 있지 않은 closed convex set이고, $f$는 $\mathbb R^n$에서 미분가능한 실숫값 convex function이다.</p>
+<ul>
+<li><a href="#def-projected-gradient">Projected gradient method</a>는 gradient descent로 한 번 움직일 때마다 $C$에서 가장 가까운 점으로 되돌린다.</li>
+<li>$C$의 점 $p$가 <a href="#thm-projection">$z$에 가장 가까운 점</a>일 필요충분조건은 모든 $q\in C$에서 $(z-p)^T(q-p)\le0$인 것이다.</li>
+<li>$C$의 점에서 움직이고 되돌렸을 때 <a href="#thm-fixed">제자리이면 $C$에서 최솟점이고</a>, 최솟점이면 제자리다.</li>
+<li>$f$가 $L$-smooth이고 $C$에서 최솟점이 있다고 하자. $C$의 점에서 출발해 $\eta=\frac1L$로 움직이면 <a href="#thm-convergence">최솟값과의 차</a>는 횟수에 반비례하는 상계를 넘지 않는다. $\mu$-strongly convex이면 최솟점까지의 거리의 제곱은 한 번 움직이고 되돌릴 때마다 $1-\frac\mu L$배 이하가 된다.</li>
+</ul>
+</div>
+
+<h3 id="check-questions">확인 질문</h3>
+
+<div class="box try" id="check-box-ball">
+<p class="box-label">1. 상자와 원</p>
+<p>$z=(6,8)$을 (가) $-5\le u\le5$, $-5\le v\le5$와 (나) $u^2+v^2\le25$로 되돌려 보자. (나)의 답이 가장 가까운 점인지 부등식으로 확인해 보자.</p>
+<details>
+<summary>답 보기</summary>
+<p>(가) 성분마다 5로 바꾸어 (5,5)다.</p>
+<p>(나) $\lVert z\rVert=10$이므로 $p=\frac5{10}(6,8)=(3,4)$다. $3^2+4^2=25$라 $p$는 원 위의 점이다. $z-p=(3,4)$이고, 영역의 점 $q$에서는 Cauchy–Schwarz inequality에 따라 $3q_1+4q_2\le5\cdot5$이다. 그러므로 $(z-p)^T(q-p)\le25-25=0$이다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-boundary">
+<p class="box-label">2. 경계의 두 점</p>
+<p>비용은 $\frac12(u^2+9v^2)$ 그대로이고 영역만 $v\ge2$로 바꾼다. $\eta=\frac19$로 (3,2)와 (0,2)에서 한 번씩 움직이고 되돌려, 영역에서 최솟점인지 판정해 보자.</p>
+<details>
+<summary>답 보기</summary>
+<p>(3,2)는 $\left(\frac83,0\right)$으로 움직이고 $\left(\frac83,2\right)$로 되돌아온다. 제자리가 아니므로 최솟점이 아니다. (0,2)는 (0,0)으로 움직이고 (0,2)로 되돌아온다. 제자리이므로 최솟점이고 비용은 18이다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-hole">
+<p class="box-label">3. 구멍이 있는 영역</p>
+<p>영역이 $u^2+v^2\ge4$다. (가) (0,0)에 가장 가까운 점은 몇 개일까? (나) $(u-1)^2+v^2$을 줄이려고 (−2,0)에서 $\eta=\frac1{10}$로 움직이고 가장 가까운 점으로 되돌려 보자. (−2,0)은 최솟점일까?</p>
+<details>
+<summary>답 보기</summary>
+<p>(가) 반지름이 2인 원 위의 모든 점이 가장 가까우므로 끝없이 많다.</p>
+<p>(나) Gradient는 (−6,0)이다. (−1.4,0)으로 움직였다가 (−2,0)으로 되돌아온다. 제자리이지만 최솟점은 아니다. (−2,0)에서 값은 9이고 (2,0)에서 값은 1이다. 영역이 convex set이 아니어서 <a href="#thm-projection">projection의 조건</a>과 <a href="#thm-fixed">제자리인 점의 정리</a>를 쓸 수 없다.</p>
+<p>$z=(-1.4,0)$, $p=(-2,0)$, $q=(2,0)$이면 부등식의 좌변이 2.4로 양수인데도 $p$가 $z$에 가장 가깝다. $p$에서 $q$로 가는 선분이 구멍을 지나기 때문이다.</p>
+</details>
+</div>
+
+<!-- BODY:END -->
 
 </article>
 </main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  function byId(id) { return document.getElementById(id); }
+  var host = byId('steps-plot'), prev = byId('steps-prev'), next = byId('steps-next');
+  var FIRST = 6, LAST = 12, now = 0;
+  /* 짝수 번째 화면은 되돌린 위치, 홀수 번째 화면은 움직인 위치다. */
+  var at = [], x = [9, 1];
+  for (var k = 1; k <= LAST; k++) {
+    var y = [x[0] - x[0] / 9, x[1] - x[1]];
+    var s = Math.max(0, (4 - y[0] - y[1]) / 2);
+    x = [y[0] + s, y[1] + s];
+    if (k > FIRST) at.push(y);
+    if (k >= FIRST) at.push(x);
+  }
+  function polygon(fig, points) {
+    var probe = fig.text([0, 0], ''), layer = probe.parentNode;
+    layer.removeChild(probe);
+    var node = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    node.setAttribute('d', 'M' + points.map(function (p) { return fig.sx(p[0]).toFixed(1) + ' ' + fig.sy(p[1]).toFixed(1); }).join('L') + 'Z');
+    node.setAttribute('class', 'area band');
+    layer.appendChild(node);
+  }
+  var pad = { l: 34, r: 14, t: 14, b: 26 }, maxWidth = 520;
+  var plot = Plot.create(host, {
+    x: [3, 4.6], y: [-0.15, 0.65], xTicks: [3, 3.5, 4, 4.5], yTicks: [0, 0.3, 0.6], xLabel: 'u', yLabel: 'v', maxWidth: maxWidth, pad: pad,
+    /* 가로와 세로의 축척을 같게 한다. */
+    get aspect() {
+      var w = Math.max(160, Math.min(maxWidth, host.clientWidth || 640));
+      return (pad.t + pad.b + (w - pad.l - pad.r) / 2) / w;
+    },
+    label: '경계인 직선 근처에서 움직인 위치와 되돌린 위치'
+  }, function (fig) {
+    polygon(fig, [[3.35, 0.65], [4.15, -0.15], [4.6, -0.15], [4.6, 0.65]]);
+    fig.line([3.35, 0.65], [4.15, -0.15], { cls: 'accent' });
+    for (var i = 1; i <= now; i++) fig.line(at[i - 1], at[i], { cls: i % 2 ? 'warm dashed' : 'accent' });
+    for (var j = 0; j < now; j++) fig.point(at[j], { cls: j % 2 ? 'hollow' : 'curve', r: 3.5 });
+    fig.point(at[now], { cls: now % 2 ? 'warm' : 'accent', r: 6 });
+  });
+  function num(v, d) { return v === 0 ? '0' : (v + 1e-9).toFixed(d); }
+  function show() {
+    var p = at[now], moved = now % 2 === 1, count = FIRST + Math.ceil(now / 2);
+    var where = '<b>(' + num(p[0], 3) + ', ' + num(p[1], 3) + ')</b>';
+    byId('steps-readout').innerHTML = '<span><b>' + count + '</b>번째 ' + (now === 0 ? '위치' : moved ? '움직인 위치' : '되돌린 위치') + ' ' + where + '</span>' +
+      (moved ? '<span class="is-bad"><b>영역 밖</b></span>' : '<span>비용 <b>' + num((p[0] * p[0] + 9 * p[1] * p[1]) / 2, 4) + '</b></span>');
+    prev.disabled = now === 0;
+    next.disabled = now === at.length - 1;
+    next.textContent = moved ? '되돌리기' : '움직이기';
+    plot.redraw();
+  }
+  prev.addEventListener('click', function () { if (now > 0) { now--; show(); } });
+  next.addEventListener('click', function () { if (now < at.length - 1) { now++; show(); } });
+  show();
+});
+</script>
 </body>
 </html>
