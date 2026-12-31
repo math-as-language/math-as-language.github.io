@@ -5,18 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bias–variance tradeoff · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="machine-learning">
 <meta name="book:order" content="4745">
-<meta name="book:summary" content="새 예에서 틀리는 몫 가운데 얼마가 규칙이 너무 단순해서이고 얼마가 자료마다 규칙이 흔들려서인가?">
+<meta name="book:summary" content="새 예에서 생기는 오차 가운데 얼마가 규칙이 너무 단순해서이고, 얼마가 훈련 자료마다 규칙이 달라져서인가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="새 예에서 틀리는 몫 가운데 얼마가 규칙이 너무 단순해서이고 얼마가 자료마다 규칙이 흔들려서인가?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<style>
+#table-twenty table, #table-parts table { width:100%; max-width:520px; font-variant-numeric:tabular-nums; }
+#table-twenty :is(td, th), #table-parts :is(td, th) { padding-inline:3px; text-align:center; }
+@media (max-width:359px) { #table-parts table { font-size:13px; } }
+#plates-number { display:inline-block; width:1.4em; text-align:right; }
+</style>
+<meta name="description" content="새 예에서 생기는 오차 가운데 얼마가 규칙이 너무 단순해서이고, 얼마가 훈련 자료마다 규칙이 달라져서인가?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/891-bias-variance-tradeoff.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
 <meta property="og:title" content="Bias–variance tradeoff">
-<meta property="og:description" content="새 예에서 틀리는 몫 가운데 얼마가 규칙이 너무 단순해서이고 얼마가 자료마다 규칙이 흔들려서인가?">
+<meta property="og:description" content="새 예에서 생기는 오차 가운데 얼마가 규칙이 너무 단순해서이고, 얼마가 훈련 자료마다 규칙이 달라져서인가?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/891-bias-variance-tradeoff.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -33,10 +40,887 @@
 
 <header class="chapter-head">
   <h1>Bias–variance tradeoff</h1>
-  <p class="lead">새 예에서 틀리는 몫 가운데 얼마가 규칙이 너무 단순해서이고 얼마가 자료마다 규칙이 흔들려서인가?</p>
+  <p class="lead">새 예에서 생기는 오차 가운데 얼마가 규칙이 너무 단순해서이고, 얼마가 훈련 자료마다 규칙이 달라져서인가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">다시 심으면 예측도 달라진다</h2>
+
+<p>10, 15, 20, 25, 30, 35&nbsp;°C에 모종판을 한 판씩 두고 씨를 한 알씩 심었다. 낮은 온도부터 결과를 적었더니 001101이었다. 싹이 트면 1, 트지 않으면 0이다. 앞의 두 장에서는 온도를 주사위로 정했지만, 이번에는 여섯 온도에 늘 한 판씩 심는다. 그래서 다시 심을 때 달라지는 것은 싹이 텄는지뿐이다.</p>
+
+<p>이 기록으로 온도마다 <b>싹틀 확률</b>을 예측해 보자. 앞의 두 장에서는 0이나 1로 예측했다. 이번에는 이웃한 온도를 한 칸으로 묶고, 그 칸에서 싹이 튼 판의 비율을 예측으로 쓴다. 여섯 온도를 모두 한 칸으로 묶으면 여섯 판 중 셋이 텄으므로 어느 온도에서나 $\frac12$로 예측한다. 온도마다 칸을 따로 두면 한 칸에 판이 하나뿐이라 예측은 0 아니면 1이다. 두 방법을 <b>1칸</b>, <b>6칸</b>이라고 부르자.</p>
+
+<p>여섯 판을 처음부터 다시 심으면 예측은 얼마나 달라질까? 아래 그림에는 001101을 첫 기록으로 넣고, 모두 열 번 심어 구한 예측을 적었다. 기록은 <a href="889-generalization.html#fig-risk">Generalization</a> 장에서 정한 싹틀 확률에 맞추어 난수로 만들었다. 싹틀 확률은 10&nbsp;°C부터 차례로 0.1, 0.3, 0.8, 0.9, 0.4, 0.1이다.</p>
+
+<figure id="fig-ten">
+  <div class="small-multiples two">
+    <div><p class="cell-title">1칸</p><svg class="plot" viewBox="0 0 348 202" width="348" height="202" role="img" aria-label="1칸의 예측은 열 기록에서 1/2, 1/2, 2/3, 1/2, 1/6, 1/3, 1/3, 1/2, 1/3, 2/3이고 여섯 온도에서 같다.">
+    <circle cx="38" cy="13" r="3" style="fill:var(--ink)"/>
+    <text x="48" y="18" class="label" text-anchor="start">기록마다 구한 예측</text>
+    <path d="M196 13L222 13" class="line muted" style="stroke-width:3"/>
+    <text x="230" y="18" class="label" text-anchor="start">싹틀 확률</text>
+    <path d="M30 170L342 170" class="grid"/>
+    <text x="24" y="174" class="tick" text-anchor="end">0</text>
+    <path d="M30 105L342 105" class="grid"/>
+    <text x="24" y="109" class="tick" text-anchor="end">0.5</text>
+    <path d="M30 40L342 40" class="grid"/>
+    <text x="24" y="44" class="tick" text-anchor="end">1</text>
+    <path d="M33 157L79 157" class="line muted" style="stroke-width:3"/>
+    <circle cx="35.3" cy="105.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="39.9" cy="105.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="44.5" cy="83.3" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="49.1" cy="105.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="53.7" cy="148.3" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="58.3" cy="126.7" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="62.9" cy="126.7" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="67.5" cy="105.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="72.1" cy="126.7" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="76.7" cy="83.3" r="2.1" style="fill:var(--ink)"/>
+    <text x="56" y="194" class="tick" text-anchor="middle">10°C</text>
+    <path d="M82 34L82 176" class="grid"/>
+    <path d="M85 131L131 131" class="line muted" style="stroke-width:3"/>
+    <circle cx="87.3" cy="105.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="91.9" cy="105.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="96.5" cy="83.3" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="101.1" cy="105.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="105.7" cy="148.3" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="110.3" cy="126.7" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="114.9" cy="126.7" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="119.5" cy="105.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="124.1" cy="126.7" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="128.7" cy="83.3" r="2.1" style="fill:var(--ink)"/>
+    <text x="108" y="194" class="tick" text-anchor="middle">15°C</text>
+    <path d="M134 34L134 176" class="grid"/>
+    <path d="M137 66L183 66" class="line muted" style="stroke-width:3"/>
+    <circle cx="139.3" cy="105.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="143.9" cy="105.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="148.5" cy="83.3" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="153.1" cy="105.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="157.7" cy="148.3" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="162.3" cy="126.7" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="166.9" cy="126.7" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="171.5" cy="105.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="176.1" cy="126.7" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="180.7" cy="83.3" r="2.1" style="fill:var(--ink)"/>
+    <text x="160" y="194" class="tick" text-anchor="middle">20°C</text>
+    <path d="M186 34L186 176" class="grid"/>
+    <path d="M189 53L235 53" class="line muted" style="stroke-width:3"/>
+    <circle cx="191.3" cy="105.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="195.9" cy="105.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="200.5" cy="83.3" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="205.1" cy="105.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="209.7" cy="148.3" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="214.3" cy="126.7" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="218.9" cy="126.7" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="223.5" cy="105.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="228.1" cy="126.7" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="232.7" cy="83.3" r="2.1" style="fill:var(--ink)"/>
+    <text x="212" y="194" class="tick" text-anchor="middle">25°C</text>
+    <path d="M238 34L238 176" class="grid"/>
+    <path d="M241 118L287 118" class="line muted" style="stroke-width:3"/>
+    <circle cx="243.3" cy="105.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="247.9" cy="105.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="252.5" cy="83.3" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="257.1" cy="105.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="261.7" cy="148.3" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="266.3" cy="126.7" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="270.9" cy="126.7" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="275.5" cy="105.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="280.1" cy="126.7" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="284.7" cy="83.3" r="2.1" style="fill:var(--ink)"/>
+    <text x="264" y="194" class="tick" text-anchor="middle">30°C</text>
+    <path d="M290 34L290 176" class="grid"/>
+    <path d="M293 157L339 157" class="line muted" style="stroke-width:3"/>
+    <circle cx="295.3" cy="105.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="299.9" cy="105.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="304.5" cy="83.3" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="309.1" cy="105.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="313.7" cy="148.3" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="318.3" cy="126.7" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="322.9" cy="126.7" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="327.5" cy="105.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="332.1" cy="126.7" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="336.7" cy="83.3" r="2.1" style="fill:var(--ink)"/>
+    <text x="316" y="194" class="tick" text-anchor="middle">35°C</text>
+  </svg></div>
+    <div><p class="cell-title">6칸</p><svg class="plot" viewBox="0 0 348 202" width="348" height="202" role="img" aria-label="6칸의 예측은 0이나 1이다. 1인 기록은 온도순으로 0, 3, 5, 10, 7, 2번이다.">
+    <circle cx="38" cy="13" r="3" style="fill:var(--ink)"/>
+    <text x="48" y="18" class="label" text-anchor="start">기록마다 구한 예측</text>
+    <path d="M196 13L222 13" class="line muted" style="stroke-width:3"/>
+    <text x="230" y="18" class="label" text-anchor="start">싹틀 확률</text>
+    <path d="M30 170L342 170" class="grid"/>
+    <text x="24" y="174" class="tick" text-anchor="end">0</text>
+    <path d="M30 105L342 105" class="grid"/>
+    <text x="24" y="109" class="tick" text-anchor="end">0.5</text>
+    <path d="M30 40L342 40" class="grid"/>
+    <text x="24" y="44" class="tick" text-anchor="end">1</text>
+    <path d="M33 157L79 157" class="line muted" style="stroke-width:3"/>
+    <circle cx="35.3" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="39.9" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="44.5" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="49.1" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="53.7" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="58.3" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="62.9" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="67.5" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="72.1" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="76.7" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <text x="56" y="194" class="tick" text-anchor="middle">10°C</text>
+    <path d="M82 34L82 176" class="grid"/>
+    <path d="M85 131L131 131" class="line muted" style="stroke-width:3"/>
+    <circle cx="87.3" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="91.9" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="96.5" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="101.1" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="105.7" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="110.3" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="114.9" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="119.5" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="124.1" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="128.7" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <text x="108" y="194" class="tick" text-anchor="middle">15°C</text>
+    <path d="M134 34L134 176" class="grid"/>
+    <path d="M137 66L183 66" class="line muted" style="stroke-width:3"/>
+    <circle cx="139.3" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="143.9" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="148.5" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="153.1" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="157.7" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="162.3" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="166.9" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="171.5" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="176.1" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="180.7" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <text x="160" y="194" class="tick" text-anchor="middle">20°C</text>
+    <path d="M186 34L186 176" class="grid"/>
+    <path d="M189 53L235 53" class="line muted" style="stroke-width:3"/>
+    <circle cx="191.3" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="195.9" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="200.5" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="205.1" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="209.7" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="214.3" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="218.9" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="223.5" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="228.1" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="232.7" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <text x="212" y="194" class="tick" text-anchor="middle">25°C</text>
+    <path d="M238 34L238 176" class="grid"/>
+    <path d="M241 118L287 118" class="line muted" style="stroke-width:3"/>
+    <circle cx="243.3" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="247.9" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="252.5" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="257.1" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="261.7" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="266.3" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="270.9" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="275.5" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="280.1" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="284.7" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <text x="264" y="194" class="tick" text-anchor="middle">30°C</text>
+    <path d="M290 34L290 176" class="grid"/>
+    <path d="M293 157L339 157" class="line muted" style="stroke-width:3"/>
+    <circle cx="295.3" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="299.9" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="304.5" cy="40.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="309.1" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="313.7" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="318.3" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="322.9" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="327.5" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="332.1" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <circle cx="336.7" cy="170.0" r="2.1" style="fill:var(--ink)"/>
+    <text x="316" y="194" class="tick" text-anchor="middle">35°C</text>
+  </svg></div>
+  </div>
+  <figcaption><b>열 번 심고 구한 예측.</b> 온도마다 점 열 개는 왼쪽부터 첫째, 둘째, …, 열째 기록에서 구한 예측이다. 가로선의 높이는 싹틀 확률이다.</figcaption>
+</figure>
+
+<p>1칸의 예측은 $\frac16$에서 $\frac23$ 사이였다. 그런데 열 번 모두 20&nbsp;°C와 25&nbsp;°C의 싹틀 확률보다 낮았다. 6칸의 예측은 10&nbsp;°C와 25&nbsp;°C를 뺀 네 온도에서 기록에 따라 0이기도 하고 1이기도 했다.</p>
+
+<p>열 번뿐이라 싹이 튼 비율이 싹틀 확률과 꽤 다른 온도도 있다. 20&nbsp;°C에서는 0.5, 30&nbsp;°C에서는 0.7이었다. 그래도 1칸은 온도에 따른 차이를 나타내지 못하고, 6칸의 예측은 기록에 따라 크게 달라진다.</p>
+
+<p class="question">새 예에서 생기는 오차 가운데 얼마가 규칙이 너무 단순해서 생기고, 얼마가 훈련 자료마다 규칙이 달라져서 생길까?</p>
+
+<h2 id="fit">훈련 자료에 가장 잘 맞는 방법</h2>
+
+<p>칸을 몇 개로 나누면 좋을까? 온도를 셋씩 묶은 2칸과 둘씩 묶은 3칸도 후보에 넣자. 예측이 $\frac12$일 수도 있으므로 맞은 판을 세는 것만으로는 비교하기 어렵다. <a href="889-generalization.html#heights">아들의 키를 예측할 때</a>처럼 실제 답과 예측의 차를 제곱하자. 이 값을 제곱 오차라고 한다.</p>
+
+<div class="box attempt" id="attempt-fit">
+  <p class="box-label">시도 · 훈련 자료에서 제곱 오차가 가장 작은 방법을 쓴다</p>
+  <p>첫 기록 001101로 네 방법의 예측을 구한다. 그 예측을 같은 여섯 판의 실제 답과 비교해 제곱 오차를 평균한다. 6칸은 온도마다 한 판뿐이라 예측이 그 판의 답과 같다. 그래서 훈련 자료의 오차가 0이다.</p>
+  <p>6칸이 새 판에서도 가장 덜 틀릴까? 구한 예측은 그대로 두고 판을 새로 심는다. 새 판에서는 여섯 온도가 각각 $\frac16$의 확률로 나온다. 예를 들어 6칸은 35&nbsp;°C에서 1로 예측하는데, 싹틀 확률은 0.1이다. 이 온도에서 새 판을 심을 때 제곱 오차의 평균은 다음과 같다.</p>
+  $$\begin{aligned}&amp;0.1\times(1-1)^2\\&amp;\quad+0.9\times(0-1)^2=0.9\end{aligned}$$
+  <p>여섯 온도에서 이렇게 구한 값은 차례로 0.1, 0.3, 0.2, 0.1, 0.4, 0.9다. 이 여섯 수의 평균은 $\frac{2.0}6\approx0.333$이다. 다른 세 방법에서도 이렇게 구해 그림의 ‘새 판’ 줄에 적었다.</p>
+</div>
+
+<figure id="fig-fit">
+  <svg class="plot" viewBox="0 0 348 398" width="348" height="398" role="img" aria-label="첫 기록 001101에서 구한 예측. 1칸은 1/2. 2칸은 1/3과 2/3. 3칸은 0, 1, 1/2. 6칸은 기록과 같다. 1칸의 제곱 오차의 평균은 훈련 자료에서 0.250, 새 판에서 0.250. 2칸의 제곱 오차의 평균은 훈련 자료에서 0.222, 새 판에서 0.267. 3칸의 제곱 오차의 평균은 훈련 자료에서 0.083, 새 판에서 0.200. 6칸의 제곱 오차의 평균은 훈련 자료에서 0.000, 새 판에서 0.333.">
+    <circle cx="14" cy="13.0" r="4" class="dot hollow"/>
+    <text x="24" y="18" class="label" text-anchor="start">첫 기록의 실제 답</text>
+    <path d="M176 13L202 13" class="line curve" style="stroke-width:3.2"/>
+    <text x="210" y="18" class="label" text-anchor="start">예측</text>
+    <text x="92" y="46" class="label" text-anchor="middle">1칸</text>
+    <path d="M26 138L158 138" class="grid"/>
+    <text x="19" y="142" class="tick" text-anchor="end">0</text>
+    <path d="M26 60L158 60" class="grid"/>
+    <text x="19" y="64" class="tick" text-anchor="end">1</text>
+    <path d="M28 99L156 99" class="line curve" style="stroke-width:3.2"/>
+    <circle cx="37" cy="138.0" r="4" class="dot hollow"/>
+    <circle cx="59" cy="138.0" r="4" class="dot hollow"/>
+    <circle cx="81" cy="60.0" r="4" class="dot hollow"/>
+    <circle cx="103" cy="60.0" r="4" class="dot hollow"/>
+    <circle cx="125" cy="138.0" r="4" class="dot hollow"/>
+    <circle cx="147" cy="60.0" r="4" class="dot hollow"/>
+    <text x="26" y="182" class="label" text-anchor="start">훈련 자료</text>
+    <text x="158" y="182" class="label" text-anchor="end">0.250</text>
+    <text x="26" y="201" class="label" text-anchor="start">새 판</text>
+    <text x="158" y="201" class="label" text-anchor="end">0.250</text>
+    <text x="37" y="160" class="tick" text-anchor="middle">10</text>
+    <text x="59" y="160" class="tick" text-anchor="middle">15</text>
+    <text x="81" y="160" class="tick" text-anchor="middle">20</text>
+    <text x="103" y="160" class="tick" text-anchor="middle">25</text>
+    <text x="125" y="160" class="tick" text-anchor="middle">30</text>
+    <text x="147" y="160" class="tick" text-anchor="middle">35</text>
+    <text x="272" y="46" class="label" text-anchor="middle">2칸</text>
+    <path d="M206 138L338 138" class="grid"/>
+    <text x="199" y="142" class="tick" text-anchor="end">0</text>
+    <path d="M206 60L338 60" class="grid"/>
+    <text x="199" y="64" class="tick" text-anchor="end">1</text>
+    <path d="M272 56L272 142" class="line muted dashed" style="stroke-width:1"/>
+    <path d="M208 112L270 112" class="line curve" style="stroke-width:3.2"/>
+    <path d="M274 86L336 86" class="line curve" style="stroke-width:3.2"/>
+    <circle cx="217" cy="138.0" r="4" class="dot hollow"/>
+    <circle cx="239" cy="138.0" r="4" class="dot hollow"/>
+    <circle cx="261" cy="60.0" r="4" class="dot hollow"/>
+    <circle cx="283" cy="60.0" r="4" class="dot hollow"/>
+    <circle cx="305" cy="138.0" r="4" class="dot hollow"/>
+    <circle cx="327" cy="60.0" r="4" class="dot hollow"/>
+    <text x="206" y="182" class="label" text-anchor="start">훈련 자료</text>
+    <text x="338" y="182" class="label" text-anchor="end">0.222</text>
+    <text x="206" y="201" class="label" text-anchor="start">새 판</text>
+    <text x="338" y="201" class="label" text-anchor="end">0.267</text>
+    <text x="217" y="160" class="tick" text-anchor="middle">10</text>
+    <text x="239" y="160" class="tick" text-anchor="middle">15</text>
+    <text x="261" y="160" class="tick" text-anchor="middle">20</text>
+    <text x="283" y="160" class="tick" text-anchor="middle">25</text>
+    <text x="305" y="160" class="tick" text-anchor="middle">30</text>
+    <text x="327" y="160" class="tick" text-anchor="middle">35</text>
+    <text x="92" y="228" class="label" text-anchor="middle">3칸</text>
+    <path d="M26 320L158 320" class="grid"/>
+    <text x="19" y="324" class="tick" text-anchor="end">0</text>
+    <path d="M26 242L158 242" class="grid"/>
+    <text x="19" y="246" class="tick" text-anchor="end">1</text>
+    <path d="M70 238L70 324" class="line muted dashed" style="stroke-width:1"/>
+    <path d="M114 238L114 324" class="line muted dashed" style="stroke-width:1"/>
+    <path d="M28 320L68 320" class="line curve" style="stroke-width:3.2"/>
+    <path d="M72 242L112 242" class="line curve" style="stroke-width:3.2"/>
+    <path d="M116 281L156 281" class="line curve" style="stroke-width:3.2"/>
+    <circle cx="37" cy="320.0" r="4" class="dot hollow"/>
+    <circle cx="59" cy="320.0" r="4" class="dot hollow"/>
+    <circle cx="81" cy="242.0" r="4" class="dot hollow"/>
+    <circle cx="103" cy="242.0" r="4" class="dot hollow"/>
+    <circle cx="125" cy="320.0" r="4" class="dot hollow"/>
+    <circle cx="147" cy="242.0" r="4" class="dot hollow"/>
+    <text x="26" y="364" class="label" text-anchor="start">훈련 자료</text>
+    <text x="158" y="364" class="label" text-anchor="end">0.083</text>
+    <text x="26" y="383" class="label" text-anchor="start">새 판</text>
+    <text x="158" y="383" class="label" text-anchor="end">0.200</text>
+    <text x="37" y="342" class="tick" text-anchor="middle">10</text>
+    <text x="59" y="342" class="tick" text-anchor="middle">15</text>
+    <text x="81" y="342" class="tick" text-anchor="middle">20</text>
+    <text x="103" y="342" class="tick" text-anchor="middle">25</text>
+    <text x="125" y="342" class="tick" text-anchor="middle">30</text>
+    <text x="147" y="342" class="tick" text-anchor="middle">35</text>
+    <text x="272" y="228" class="label" text-anchor="middle">6칸</text>
+    <path d="M206 320L338 320" class="grid"/>
+    <text x="199" y="324" class="tick" text-anchor="end">0</text>
+    <path d="M206 242L338 242" class="grid"/>
+    <text x="199" y="246" class="tick" text-anchor="end">1</text>
+    <path d="M228 238L228 324" class="line muted dashed" style="stroke-width:1"/>
+    <path d="M250 238L250 324" class="line muted dashed" style="stroke-width:1"/>
+    <path d="M272 238L272 324" class="line muted dashed" style="stroke-width:1"/>
+    <path d="M294 238L294 324" class="line muted dashed" style="stroke-width:1"/>
+    <path d="M316 238L316 324" class="line muted dashed" style="stroke-width:1"/>
+    <path d="M208 320L226 320" class="line curve" style="stroke-width:3.2"/>
+    <path d="M230 320L248 320" class="line curve" style="stroke-width:3.2"/>
+    <path d="M252 242L270 242" class="line curve" style="stroke-width:3.2"/>
+    <path d="M274 242L292 242" class="line curve" style="stroke-width:3.2"/>
+    <path d="M296 320L314 320" class="line curve" style="stroke-width:3.2"/>
+    <path d="M318 242L336 242" class="line curve" style="stroke-width:3.2"/>
+    <circle cx="217" cy="320.0" r="4" class="dot hollow"/>
+    <circle cx="239" cy="320.0" r="4" class="dot hollow"/>
+    <circle cx="261" cy="242.0" r="4" class="dot hollow"/>
+    <circle cx="283" cy="242.0" r="4" class="dot hollow"/>
+    <circle cx="305" cy="320.0" r="4" class="dot hollow"/>
+    <circle cx="327" cy="242.0" r="4" class="dot hollow"/>
+    <text x="206" y="364" class="label" text-anchor="start">훈련 자료</text>
+    <text x="338" y="364" class="label" text-anchor="end">0</text>
+    <text x="206" y="383" class="label" text-anchor="start">새 판</text>
+    <text x="338" y="383" class="label" text-anchor="end">0.333</text>
+    <text x="217" y="342" class="tick" text-anchor="middle">10</text>
+    <text x="239" y="342" class="tick" text-anchor="middle">15</text>
+    <text x="261" y="342" class="tick" text-anchor="middle">20</text>
+    <text x="283" y="342" class="tick" text-anchor="middle">25</text>
+    <text x="305" y="342" class="tick" text-anchor="middle">30</text>
+    <text x="327" y="342" class="tick" text-anchor="middle">35</text>
+  </svg>
+  <figcaption><b>첫 기록으로 구한 네 방법의 예측.</b> 가로는 온도(°C)다. 세로 점선은 칸의 경계다. 아래에는 훈련 자료의 여섯 판과 새 판에서 구한 제곱 오차의 평균을 반올림해 적었다.</figcaption>
+</figure>
+
+<p class="verdict"><b>막힌 곳.</b> 훈련 자료의 오차가 0인 6칸이 새 판에서는 넷 중 가장 크게 틀린다. 이렇게 훈련 자료에는 잘 맞는데 새 예에서는 많이 틀리는 일을 <b>overfitting</b>이라고 한다.</p>
+
+<p>첫 기록에서만 그런 것은 아니다. 훈련 자료를 다시 뽑아 새 판의 오차를 평균해도 6칸이 3칸보다 크다. 이 값은 <a href="#table-parts">뒤에서</a> 구한다.</p>
+
+<h2 id="two-ways">오차는 비슷한데 까닭이 다르다</h2>
+
+<p>6칸보다 예측이 기록에 따라 덜 달라지는 1칸을 쓰면 새 판에서 덜 틀릴까? 20&nbsp;°C에 심은 새 판만 놓고 보자. 이제부터는 훈련 자료도 새 판의 답도 다시 뽑아 제곱 오차를 평균한다.</p>
+
+<p>6칸에서는 예측이 1일 확률도, 새 판의 답이 1일 확률도 0.8이다. 둘은 서로 독립이고, 서로 다를 때만 제곱 오차가 1이다. 그래서 평균은 $0.8\times0.2+0.2\times0.8=0.32$다. 1칸의 예측은 $0,\frac16,\ldots,1$의 일곱 가지다. 예측마다 새 판의 답을 다시 뽑아 제곱 오차를 평균하고, 그 예측이 나올 확률을 곱해 모두 더하면 약 0.319다. 두 방법의 오차가 거의 같다.</p>
+
+<p>예측의 분포를 그려 보면 무엇이 다른지 보인다. 이제부터 <b>예측의 평균</b>은 훈련 자료를 다시 뽑을 때 예측의 기댓값이다. 앞에서 본 열 기록의 평균이 아니라, 나올 수 있는 기록 64가지마다 예측에 그 기록의 확률을 곱해 모두 더한 값이다.</p>
+
+<figure id="fig-spread">
+  <div class="small-multiples two">
+    <div><p class="cell-title">1칸</p><svg class="plot" viewBox="0 0 348 230" width="348" height="230" role="img" aria-label="1칸의 예측은 0부터 1까지 6분의 1 간격이고 확률은 차례로 0.007, 0.097, 0.365, 0.371, 0.139, 0.019, 0.001. 평균 0.433은 0.8보다 작다.">
+    <text x="4" y="18" class="tick" text-anchor="start">확률</text>
+    <rect x="15" y="149.0" width="30" height="1.0" style="fill:var(--ink);fill-opacity:.62"/>
+    <text x="30" y="142.047" class="label" text-anchor="middle">0.007</text>
+    <rect x="63" y="136.4" width="30" height="13.6" style="fill:var(--ink);fill-opacity:.62"/>
+    <text x="78" y="129.362" class="label" text-anchor="middle">0.097</text>
+    <rect x="111" y="98.9" width="30" height="51.1" style="fill:var(--ink);fill-opacity:.62"/>
+    <text x="126" y="91.8776" class="label" text-anchor="middle">0.365</text>
+    <rect x="159" y="98.0" width="30" height="52.0" style="fill:var(--ink);fill-opacity:.62"/>
+    <text x="174" y="91.0432" class="label" text-anchor="middle">0.371</text>
+    <rect x="207" y="130.5" width="30" height="19.5" style="fill:var(--ink);fill-opacity:.62"/>
+    <text x="222" y="123.476" class="label" text-anchor="middle">0.139</text>
+    <rect x="255" y="147.3" width="30" height="2.7" style="fill:var(--ink);fill-opacity:.62"/>
+    <text x="270" y="140.315" class="label" text-anchor="middle">0.019</text>
+    <rect x="303" y="149.9" width="30" height="0.1" style="fill:var(--ink);fill-opacity:.62"/>
+    <text x="318" y="142.879" class="label" text-anchor="middle">0.001</text>
+    <path d="M10 150L338 150" class="axis"/>
+    <text x="30" y="168" class="tick" text-anchor="middle">0</text>
+    <text x="78" y="168" class="tick" text-anchor="middle">1/6</text>
+    <text x="126" y="168" class="tick" text-anchor="middle">1/3</text>
+    <text x="174" y="168" class="tick" text-anchor="middle">1/2</text>
+    <text x="222" y="168" class="tick" text-anchor="middle">2/3</text>
+    <text x="270" y="168" class="tick" text-anchor="middle">5/6</text>
+    <text x="318" y="168" class="tick" text-anchor="middle">1</text>
+    <path d="M253.4 192L168.8 192" class="line warm"/>
+    <path d="M163.8 192l9 -5v10z" style="fill:var(--warm)"/>
+    <path d="M154.8 184l7 13h-14z" style="fill:var(--ink)"/>
+    <circle cx="260.4" cy="192" r="5" class="dot hollow"/>
+    <text x="150.8" y="216" class="label" text-anchor="middle">예측의 평균 0.433</text>
+    <text x="260.4" y="216" class="label" text-anchor="middle">싹틀 확률 0.8</text>
+  </svg></div>
+    <div><p class="cell-title">6칸</p><svg class="plot" viewBox="0 0 348 230" width="348" height="230" role="img" aria-label="6칸의 예측은 0일 확률이 0.2, 1일 확률이 0.8이고 평균은 0.8이다.">
+    <text x="4" y="18" class="tick" text-anchor="start">확률</text>
+    <rect x="15" y="122.0" width="30" height="28.0" style="fill:var(--ink);fill-opacity:.62"/>
+    <text x="30" y="115" class="label" text-anchor="middle">0.2</text>
+    <rect x="303" y="38.0" width="30" height="112.0" style="fill:var(--ink);fill-opacity:.62"/>
+    <text x="318" y="31" class="label" text-anchor="middle">0.8</text>
+    <path d="M10 150L338 150" class="axis"/>
+    <text x="30" y="168" class="tick" text-anchor="middle">0</text>
+    <text x="318" y="168" class="tick" text-anchor="middle">1</text>
+    <path d="M260.4 193l7 13h-14z" style="fill:var(--ink)"/>
+    <circle cx="260.4" cy="185" r="5" class="dot hollow"/>
+    <text x="338" y="224" class="label" text-anchor="end">예측의 평균과 싹틀 확률이 모두 0.8</text>
+  </svg></div>
+  </div>
+  <figcaption><b>20&nbsp;°C에서 예측이 나올 확률.</b> 막대 아래의 수가 예측이고 막대 위의 수가 그 예측이 나올 확률이다. 세모는 예측의 평균, 동그라미는 싹틀 확률의 위치다. 화살표는 예측의 평균이 싹틀 확률에서 벗어난 만큼이다.</figcaption>
+</figure>
+
+<p>1칸은 여섯 판에서 싹이 튼 비율로 예측하므로 예측의 평균은 여섯 온도의 싹틀 확률을 평균한 값이다.</p>
+$$\begin{aligned}&amp;\frac{0.1+0.3+0.8+0.9+0.4+0.1}6\\[1em]&amp;\qquad=\frac{2.6}6=\frac{13}{30}\approx0.433\end{aligned}$$
+
+<p>이 값은 0.8보다 $\frac{11}{30}$만큼 작다. 예측은 $\frac13$이나 $\frac12$일 때가 많아서 기록에 따라 크게 달라지지는 않는다. 6칸에서는 예측의 평균이 0.8이다. 그런데 예측은 0 아니면 1이라 한 번의 예측은 0.8과 다르다. 예측의 평균이 벗어난 정도와 예측이 기록마다 달라지는 정도를 따로 나타내는 수를 정하자.</p>
+
+<div class="box definition" id="def-bias-variance">
+  <p class="box-label">정의 · 배운 규칙의 bias와 variance</p>
+  <p>새 예의 입력을 $X$, 실제 답을 $Y$로 쓰고, $X$로 나올 수 있는 값 $x$를 하나 정한다. 훈련 자료 $S$를 다시 뽑으면 예측 $\hat h_S(x)$도 달라질 수 있다.</p>
+  <p>예측의 평균에서 $x$일 때 실제 답의 평균을 뺀 값을 $x$에서의 <b>bias</b>라고 한다.</p>
+  $$E(\hat h_S(x))-E(Y\mid X=x)$$
+  <p>예측의 분산 $V(\hat h_S(x))$를 $x$에서의 <b>variance</b>라고 한다.</p>
+</div>
+
+<p>실제 답은 0이나 1이므로 20&nbsp;°C에서 답의 평균은 싹틀 확률 0.8이다. 1칸의 bias는 $-\frac{11}{30}$이고 6칸의 bias는 0이다. 이 정의는 <a href="317-point-estimation.html#def-unbiased">estimator의 bias</a>에서 참값의 자리에 실제 답의 평균을 놓은 것이다. 자료를 보기 전에 두는 가정인 <a href="890-inductive-bias.html#def-bias">inductive bias</a>와는 뜻이 다르다.</p>
+
+<p>싹틀 확률이 $p$인 판의 답은 분산이 $p(1-p)$다. 6칸은 판 하나의 답이 예측이므로 variance는 $0.8\times0.2=0.16$이다. 1칸의 예측은 서로 독립인 여섯 판의 답을 더해 6으로 나눈 값이다. 그래서 <a href="203-linearity-of-expectation.html#formula-variance-sum">여섯 판의 분산을 더해</a> $6^2$으로 나눈다.</p>
+$$\begin{aligned}&amp;\frac1{36}(0.09+0.21+0.16\\&amp;\qquad\ +0.09+0.24+0.09)\\[0.4em]&amp;\quad=\frac{0.88}{36}=\frac{22}{900}\approx0.024\end{aligned}$$
+
+<h2 id="split">Bias–variance decomposition: 오차를 세 항으로 나누기</h2>
+
+<p>20&nbsp;°C에서 6칸의 bias는 0이고 variance는 0.16이다. 그런데 새 판의 오차는 평균 0.32였다. 나머지 0.16은 어디서 생겼을까? 예측이 정확히 0.8이었다고 해 보자. 그래도 새 판의 답은 0이나 1이므로 제곱 오차의 평균은 0이 아니다.</p>
+$$\begin{aligned}&amp;0.8\times(1-0.8)^2\\&amp;\quad+0.2\times(0-0.8)^2=0.16\end{aligned}$$
+
+<p>온도 $x$에서 심은 씨가 싹틀 확률을 $q(x)$로 쓰자. $q(20)=0.8$이다. 답이 0이나 1이므로 $q(x)$는 $x$일 때 실제 답의 평균 $E(Y\mid X=x)$와 같다. 이제 실제 답과 예측 사이에 $q(x)$와 예측의 평균을 차례로 넣어 보자. 1칸에서 앞의 열 기록 중 다섯째인 000100으로 예측했고, 20&nbsp;°C에 새로 심은 판에서는 싹이 텄다고 하자.</p>
+
+<figure id="fig-three-steps">
+  <svg class="plot" viewBox="0 0 348 264" width="348" height="264" role="img" aria-label="수직선에서 실제 답 1, 싹틀 확률 0.8, 예측의 평균 0.433, 이번 예측 0.167을 화살표 셋이 차례로 잇는다.">
+    <path d="M6 18L30 18" class="line" style="stroke:var(--ink);stroke-width:3"/>
+    <text x="38" y="23" class="label" text-anchor="start">① 새 판을 다시 심으면 바뀔 수 있다</text>
+    <path d="M6 40L30 40" class="line" style="stroke:var(--warm);stroke-width:3;stroke-dasharray:6 5"/>
+    <text x="38" y="45" class="label" text-anchor="start">② 몇 번을 다시 심어도 같다</text>
+    <path d="M6 62L30 62" class="line" style="stroke:var(--accent);stroke-width:3"/>
+    <text x="38" y="67" class="label" text-anchor="start">③ 훈련 자료를 다시 뽑으면 바뀔 수 있다</text>
+    <text x="340" y="104" class="label" text-anchor="end">실제 답</text>
+    <text x="318" y="122" class="label" text-anchor="middle">1</text>
+    <path d="M318 130L318 240" class="line muted dashed" style="stroke-width:1.2"/>
+    <text x="253.6" y="104" class="label" text-anchor="middle">싹틀 확률</text>
+    <text x="259.6" y="122" class="label" text-anchor="middle">0.8</text>
+    <path d="M259.6 130L259.6 240" class="line muted dashed" style="stroke-width:1.2"/>
+    <text x="152.533" y="104" class="label" text-anchor="middle">예측의 평균</text>
+    <text x="152.533" y="122" class="label" text-anchor="middle">0.433</text>
+    <path d="M152.533 130L152.533 240" class="line muted dashed" style="stroke-width:1.2"/>
+    <text x="74.6667" y="104" class="label" text-anchor="middle">이번 예측</text>
+    <text x="74.6667" y="122" class="label" text-anchor="middle">0.167</text>
+    <path d="M74.6667 130L74.6667 240" class="line muted dashed" style="stroke-width:1.2"/>
+    <path d="M318 152L266.6 152" class="line" style="stroke:var(--ink);stroke-width:3"/>
+    <path d="M260.6 152l10 -6v12z" style="fill:var(--ink)"/>
+    <text x="291.8" y="143" class="label" text-anchor="middle">①</text>
+    <path d="M259.6 184L159.533 184" class="line" style="stroke:var(--warm);stroke-width:3;stroke-dasharray:6 5"/>
+    <path d="M153.533 184l10 -6v12z" style="fill:var(--warm)"/>
+    <text x="209.067" y="175" class="label" text-anchor="middle">②</text>
+    <path d="M152.533 216L81.6667 216" class="line" style="stroke:var(--accent);stroke-width:3"/>
+    <path d="M75.6667 216l10 -6v12z" style="fill:var(--accent)"/>
+    <text x="116.6" y="207" class="label" text-anchor="middle">③</text>
+    <path d="M20 240L328 240" class="axis"/>
+    <text x="26" y="258" class="tick" text-anchor="middle">0</text>
+    <text x="318" y="258" class="tick" text-anchor="middle">1</text>
+  </svg>
+  <figcaption><b>실제 답에서 예측까지 가는 세 화살표.</b> 20&nbsp;°C에서 1칸으로 한 번 예측했을 때다. ②의 길이는 bias의 크기다.</figcaption>
+</figure>
+
+<p>화살표마다 시작한 수에서 끝난 수를 빼자. 세 차를 더하면 실제 답에서 예측을 뺀 값이 된다. 아래 식의 세 괄호가 차례로 ①, ②, ③의 차다.</p>
+$$\begin{aligned}Y-\hat h_S(x)&amp;=\big(Y-q(x)\big)\\&amp;\quad+\big(q(x)-E(\hat h_S(x))\big)\\&amp;\quad+\big(E(\hat h_S(x))-\hat h_S(x)\big)\end{aligned}$$
+
+<p>하지만 한 번의 실험에서 세 차를 제곱해 더한다고 제곱 오차가 되지는 않는다. 합을 제곱하면 둘씩 곱한 항도 생기기 때문이다. 훈련 자료와 새 판을 다시 뽑아 평균하면, 곱한 항의 평균이 모두 0이 된다.</p>
+
+<div class="box theorem" id="thm-decomposition">
+  <p class="box-label">정리 · bias–variance decomposition</p>
+  <p>새 예 $(X,Y)$는 훈련 자료 $S$와 독립이고, $X$로 나올 수 있는 값은 유한 개다. $P(X=x)\gt0$인 모든 $x$에서 $E(Y^2\mid X=x)$와 $E(\hat h_S(x)^2)$이 유한하다. $q(x)=E(Y\mid X=x)$라고 하자.</p>
+  <ol>
+    <li>$P(X=x)\gt0$인 모든 $x$에서 다음이 성립한다. 좌변은 $x$를 정해 둔 채 훈련 자료와 새 예의 실제 답을 다시 뽑아 구한 평균이다.
+      $$\begin{aligned}&amp;E\big((Y-\hat h_S(x))^2\mid X=x\big)\\&amp;\quad=V(Y\mid X=x)\\&amp;\qquad+\big(E(\hat h_S(x))-q(x)\big)^2\\&amp;\qquad+V(\hat h_S(x))\end{aligned}$$
+      우변의 첫째 항을 $x$에서의 <b>irreducible error</b>라고 한다. 둘째 항은 $x$에서의 bias의 제곱이고, 셋째 항은 $x$에서의 variance다.</li>
+    <li>새 예의 입력까지 다시 뽑아 평균한 오차 $E\big((Y-\hat h_S(X))^2\big)$은 세 항의 평균을 더한 값이다. 항마다 $P(X=x)$를 곱해, 이 확률이 양수인 모든 $x$에서 더하면 그 항의 평균이다.</li>
+  </ol>
+</div>
+
+<p>그림의 세 차를 제곱해 평균하면 ①에서 irreducible error, ②에서 bias의 제곱, ③에서 variance가 나온다. irreducible은 더 줄일 수 없다는 뜻이다. <a href="279-law-of-total-variance.html#thm-best">같은 입력으로 예측하면</a> 어떤 규칙을 써도, 새 예의 제곱 오차의 평균이 이 항보다 작아지지 않는다.</p>
+
+<div class="box proof" id="proof-decomposition">
+  <details>
+    <summary><span>증명 · 제곱 오차를 평균하면 왜 곱한 항이 없어지고 세 항만 남을까</span></summary>
+    <p>먼저 실제 답과 예측 사이에 $q(x)$를 넣고, 다음에 $q(x)$와 예측 사이에 예측의 평균을 넣는다. 그때마다 곱한 항이 생기는데, 그 평균이 0인 까닭은 서로 다르다.</p>
+    <ol>
+      <li><b>$X=x$일 때 $Y-q(x)$와 $q(x)-\hat h_S(x)$를 곱한 값의 평균은 0이다.</b>
+        <ul>
+          <li>앞의 수는 새 예에 따라, 뒤의 수는 훈련 자료에 따라 달라진다.</li>
+          <li>$X$와 $Y$를 함께 훈련 자료와 독립으로 뽑는다. 그래서 $X=x$인 경우만 보아도 $Y$와 훈련 자료는 독립이고, 두 수도 서로 독립이다.</li>
+          <li>제곱의 평균이 유한하므로 <a href="203-linearity-of-expectation.html#thm-variance">두 수의 평균도 유한하다</a>.</li>
+          <li><a href="203-linearity-of-expectation.html#thm-independent-product">서로 독립인 두 수의 곱의 평균은 평균의 곱이다</a>.</li>
+          <li>$X=x$일 때 $Y$의 평균이 $q(x)$이므로 <a href="279-law-of-total-variance.html#formula-one-row">$Y-q(x)$의 평균은 0이다</a>. 따라서 평균의 곱도 0이다.</li>
+        </ul>
+      </li>
+      <li><b>$x$에서 제곱 오차의 평균은 $V(Y\mid X=x)$와 $E\big((q(x)-\hat h_S(x))^2\big)$의 합이다.</b>
+        <ul>
+          <li>$Y-\hat h_S(x)$를 $(Y-q(x))+(q(x)-\hat h_S(x))$로 쓰고 제곱한다. 1단계에 따라 곱한 항의 평균은 0이므로 두 제곱의 평균만 남는다.</li>
+          <li>$X=x$일 때 $(Y-q(x))^2$의 평균은 $V(Y\mid X=x)$다.</li>
+          <li>$(q(x)-\hat h_S(x))^2$은 훈련 자료에 따라서만 달라진다. 훈련 자료는 $X$와 독립이므로 $X=x$라는 조건을 빼도 평균이 같다.</li>
+        </ul>
+      </li>
+      <li><b>$E\big((q(x)-\hat h_S(x))^2\big)$은 bias의 제곱과 variance의 합이다.</b>
+        <ul>
+          <li>$q(x)$를 참값으로, $\hat h_S(x)$를 estimator로 놓고 <a href="317-point-estimation.html#thm-split">mean squared error를 나눈 정리</a>를 쓴다.</li>
+          <li>그 정리에서 없어지는 항은 bias에, 예측에서 예측의 평균을 뺀 편차를 곱한 것이다.</li>
+          <li>bias는 훈련 자료가 바뀌어도 그대로이고 편차의 평균은 0이므로, 곱한 항의 평균도 0이다. 여기서는 독립을 쓰지 않았다.</li>
+          <li>이 합을 2단계의 식에 대입하면 정리의 1번이다.</li>
+        </ul>
+      </li>
+      <li><b>입력의 확률을 곱해 더하면 정리의 2번이다.</b>
+        <ul>
+          <li>$X=x$이면 $\hat h_S(X)=\hat h_S(x)$다. 그래서 $X=x$일 때 $(Y-\hat h_S(X))^2$의 평균은 1번의 좌변이다.</li>
+          <li>1번의 우변은 입력마다 유한하고 입력은 유한 개다. 그래서 전체의 평균도 유한하다.</li>
+          <li><a href="277-conditional-expectation.html#thm-total">Law of total expectation</a>에 따라, 1번의 좌변에 $P(X=x)$를 곱해 이 확률이 양수인 모든 $x$에서 더하면 전체의 평균이다.</li>
+          <li>우변도 똑같이 곱해 더하고 항끼리 모은다.</li>
+        </ul>
+      </li>
+    </ol>
+    <p><b>이 증명이 뜻하는 것.</b> 제곱 오차의 평균은 까닭마다 따로 구해 더할 수 있다. 곱한 두 수 가운데 하나는 평균이 0이고, 다른 하나는 그 수와 독립이거나 늘 같은 수라서 곱의 평균이 0이기 때문이다. 이제 어떤 방법이 많이 틀리면 세 항 가운데 어느 것이 큰지부터 보자.</p>
+  </details>
+</div>
+
+<h3 id="twenty">20&nbsp;°C의 오차를 나누어 보면</h3>
+
+<p>분모를 900으로 맞추어 1칸과 6칸을 비교하자.</p>
+
+<div class="table-wrap" id="table-twenty">
+<table>
+  <thead><tr><th>20&nbsp;°C에서</th><th>1칸</th><th>6칸</th></tr></thead>
+  <tbody>
+    <tr><th>irreducible error</th><td>$\frac{144}{900}$</td><td>$\frac{144}{900}$</td></tr>
+    <tr><th>bias의 제곱</th><td>$\frac{121}{900}$</td><td>0</td></tr>
+    <tr><th>variance</th><td>$\frac{22}{900}$</td><td>$\frac{144}{900}$</td></tr>
+    <tr><th>합</th><td>$\frac{287}{900}$<br>약 0.319</td><td>$\frac{288}{900}$<br>0.32</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>합은 거의 같다. 하지만 irreducible error를 빼면 1칸에서는 대부분이 bias의 제곱이고, 6칸에서는 모두 variance다. 온도와 함께 물의 양까지 재면 irreducible error도 달라질 수 있다.</p>
+
+<h3 id="new-example">정리의 조건: 새 예와 제곱 오차</h3>
+
+<p>새 예라는 조건은 왜 필요할까? 6칸의 예측을 훈련 자료에서 20&nbsp;°C에 심은 판의 실제 답 $Y$와 비교해 보자. 예측이 $Y$와 같으므로 둘은 독립이 아니다. 싹틀 확률 0.8을 $q$로 쓰면 곱한 항은 $(Y-q)(q-Y)=-(Y-q)^2$이다. 그 평균은 0이 아니라 $-0.16$이다.</p>
+
+<p>두 제곱 $(Y-q)^2$과 $(q-Y)^2$의 평균은 둘 다 0.16이다. 여기에 곱한 항의 평균의 2배를 더하면 $0.16+0.16-2\times0.16=0$이다. 새 판에서는 곱한 항의 평균이 0이라서 0.32가 그대로 남는다.</p>
+
+<p>정리의 등식은 제곱 오차에서 성립한다. 확률을 예측한 뒤 0이나 1로 바꾸어 맞았는지 틀렸는지 셀 때는 그대로 쓸 수 없다.</p>
+
+<details id="zero-one">
+  <summary>더 알아보기 · 예측을 0이나 1로 바꾸어 0–1 loss를 쓰면</summary>
+  <p>어떤 규칙이 훈련 자료와 온도에 상관없이 늘 $\frac{13}{30}$을 예측한다고 하자. 싹틀 확률이 0.1인 10&nbsp;°C에서 bias의 제곱은 $\left(\frac{13}{30}-\frac1{10}\right)^2=\frac19$이다. 이제 예측이 $\frac12$보다 크면 1, 아니면 0이라고 답한다. 답은 0이고, 새 판에서 틀릴 확률은 0.1이다. 1이라고 답하면 0.9다. bias가 0이 아닌데도 두 답 가운데 덜 틀리는 쪽으로 답했다.</p>
+  <p>실제 답과 예측이 모두 0이나 1이면 제곱 오차와 0–1 loss가 같다. 그때는 0–1 loss에서도 정리의 등식이 성립한다.</p>
+</details>
+
+<h2 id="bins">칸을 늘리면</h2>
+
+<p>여섯 온도의 오차를 평균하면 어느 방법이 가장 덜 틀릴까? 온도마다 한 판씩 심을 때 네 방법의 세 항을 구해 보자.</p>
+
+<p>irreducible error는 온도마다 $q(x)(1-q(x))$다. 여섯 온도에서 구해 평균하면 $\frac{0.88}6=\frac{11}{75}\approx0.1467$이고, 네 방법에서 모두 같다.</p>
+
+<h3 id="bins-bias">Bias의 제곱</h3>
+
+<p>한 칸에 든 온도마다 판의 수가 같으므로, 예측의 평균은 그 온도들의 싹틀 확률을 평균한 값이다. 예측의 평균과 싹틀 확률을 네 방법에서 비교하자.</p>
+
+<figure id="fig-means">
+  <svg class="plot" viewBox="0 0 348 362" width="348" height="362" role="img" aria-label="예측의 평균은 1칸 13/30, 2칸 2/5와 7/15, 3칸 1/5, 17/20, 1/4이고 6칸은 온도마다 싹틀 확률과 같다. bias의 제곱을 여섯 온도에서 구해 평균하면 0.0989, 0.0978, 0.0117, 0이다.">
+    <path d="M4 13L26 13" class="line curve" style="stroke-width:3.2"/>
+    <text x="32" y="18" class="label" text-anchor="start">예측의 평균</text>
+    <circle cx="136" cy="13.0" r="4" class="dot hollow"/>
+    <text x="146" y="18" class="label" text-anchor="start">싹틀 확률</text>
+    <path d="M234 5L234 21" class="line warm" style="stroke-width:3"/>
+    <text x="242" y="18" class="label" text-anchor="start">bias의 크기</text>
+    <text x="92" y="46" class="label" text-anchor="middle">1칸</text>
+    <path d="M26 138L158 138" class="grid"/>
+    <text x="19" y="142" class="tick" text-anchor="end">0</text>
+    <path d="M26 60L158 60" class="grid"/>
+    <text x="19" y="64" class="tick" text-anchor="end">1</text>
+    <path d="M28 104.2L156 104.2" class="line curve" style="stroke-width:3.2"/>
+    <circle cx="37" cy="130.2" r="4" class="dot hollow"/>
+    <circle cx="59" cy="114.6" r="4" class="dot hollow"/>
+    <circle cx="81" cy="75.6" r="4" class="dot hollow"/>
+    <circle cx="103" cy="67.8" r="4" class="dot hollow"/>
+    <circle cx="125" cy="106.8" r="4" class="dot hollow"/>
+    <circle cx="147" cy="130.2" r="4" class="dot hollow"/>
+    <path d="M37 104.2L37 130.2" class="line warm" style="stroke-width:3"/>
+    <path d="M59 104.2L59 114.6" class="line warm" style="stroke-width:3"/>
+    <path d="M81 104.2L81 75.6" class="line warm" style="stroke-width:3"/>
+    <path d="M103 104.2L103 67.8" class="line warm" style="stroke-width:3"/>
+    <path d="M125 104.2L125 106.8" class="line warm" style="stroke-width:3"/>
+    <path d="M147 104.2L147 130.2" class="line warm" style="stroke-width:3"/>
+    <text x="92" y="182" class="label" text-anchor="middle">제곱의 평균 0.0989</text>
+    <text x="37" y="160" class="tick" text-anchor="middle">10</text>
+    <text x="59" y="160" class="tick" text-anchor="middle">15</text>
+    <text x="81" y="160" class="tick" text-anchor="middle">20</text>
+    <text x="103" y="160" class="tick" text-anchor="middle">25</text>
+    <text x="125" y="160" class="tick" text-anchor="middle">30</text>
+    <text x="147" y="160" class="tick" text-anchor="middle">35</text>
+    <text x="272" y="46" class="label" text-anchor="middle">2칸</text>
+    <path d="M206 138L338 138" class="grid"/>
+    <text x="199" y="142" class="tick" text-anchor="end">0</text>
+    <path d="M206 60L338 60" class="grid"/>
+    <text x="199" y="64" class="tick" text-anchor="end">1</text>
+    <path d="M272 56L272 142" class="line muted dashed" style="stroke-width:1"/>
+    <path d="M208 106.8L270 106.8" class="line curve" style="stroke-width:3.2"/>
+    <path d="M274 101.6L336 101.6" class="line curve" style="stroke-width:3.2"/>
+    <circle cx="217" cy="130.2" r="4" class="dot hollow"/>
+    <circle cx="239" cy="114.6" r="4" class="dot hollow"/>
+    <circle cx="261" cy="75.6" r="4" class="dot hollow"/>
+    <circle cx="283" cy="67.8" r="4" class="dot hollow"/>
+    <circle cx="305" cy="106.8" r="4" class="dot hollow"/>
+    <circle cx="327" cy="130.2" r="4" class="dot hollow"/>
+    <path d="M217 106.8L217 130.2" class="line warm" style="stroke-width:3"/>
+    <path d="M239 106.8L239 114.6" class="line warm" style="stroke-width:3"/>
+    <path d="M261 106.8L261 75.6" class="line warm" style="stroke-width:3"/>
+    <path d="M283 101.6L283 67.8" class="line warm" style="stroke-width:3"/>
+    <path d="M305 101.6L305 106.8" class="line warm" style="stroke-width:3"/>
+    <path d="M327 101.6L327 130.2" class="line warm" style="stroke-width:3"/>
+    <text x="272" y="182" class="label" text-anchor="middle">제곱의 평균 0.0978</text>
+    <text x="217" y="160" class="tick" text-anchor="middle">10</text>
+    <text x="239" y="160" class="tick" text-anchor="middle">15</text>
+    <text x="261" y="160" class="tick" text-anchor="middle">20</text>
+    <text x="283" y="160" class="tick" text-anchor="middle">25</text>
+    <text x="305" y="160" class="tick" text-anchor="middle">30</text>
+    <text x="327" y="160" class="tick" text-anchor="middle">35</text>
+    <text x="92" y="210" class="label" text-anchor="middle">3칸</text>
+    <path d="M26 302L158 302" class="grid"/>
+    <text x="19" y="306" class="tick" text-anchor="end">0</text>
+    <path d="M26 224L158 224" class="grid"/>
+    <text x="19" y="228" class="tick" text-anchor="end">1</text>
+    <path d="M70 220L70 306" class="line muted dashed" style="stroke-width:1"/>
+    <path d="M114 220L114 306" class="line muted dashed" style="stroke-width:1"/>
+    <path d="M28 286.4L68 286.4" class="line curve" style="stroke-width:3.2"/>
+    <path d="M72 235.7L112 235.7" class="line curve" style="stroke-width:3.2"/>
+    <path d="M116 282.5L156 282.5" class="line curve" style="stroke-width:3.2"/>
+    <circle cx="37" cy="294.2" r="4" class="dot hollow"/>
+    <circle cx="59" cy="278.6" r="4" class="dot hollow"/>
+    <circle cx="81" cy="239.6" r="4" class="dot hollow"/>
+    <circle cx="103" cy="231.8" r="4" class="dot hollow"/>
+    <circle cx="125" cy="270.8" r="4" class="dot hollow"/>
+    <circle cx="147" cy="294.2" r="4" class="dot hollow"/>
+    <path d="M37 286.4L37 294.2" class="line warm" style="stroke-width:3"/>
+    <path d="M59 286.4L59 278.6" class="line warm" style="stroke-width:3"/>
+    <path d="M81 235.7L81 239.6" class="line warm" style="stroke-width:3"/>
+    <path d="M103 235.7L103 231.8" class="line warm" style="stroke-width:3"/>
+    <path d="M125 282.5L125 270.8" class="line warm" style="stroke-width:3"/>
+    <path d="M147 282.5L147 294.2" class="line warm" style="stroke-width:3"/>
+    <text x="92" y="346" class="label" text-anchor="middle">제곱의 평균 0.0117</text>
+    <text x="37" y="324" class="tick" text-anchor="middle">10</text>
+    <text x="59" y="324" class="tick" text-anchor="middle">15</text>
+    <text x="81" y="324" class="tick" text-anchor="middle">20</text>
+    <text x="103" y="324" class="tick" text-anchor="middle">25</text>
+    <text x="125" y="324" class="tick" text-anchor="middle">30</text>
+    <text x="147" y="324" class="tick" text-anchor="middle">35</text>
+    <text x="272" y="210" class="label" text-anchor="middle">6칸</text>
+    <path d="M206 302L338 302" class="grid"/>
+    <text x="199" y="306" class="tick" text-anchor="end">0</text>
+    <path d="M206 224L338 224" class="grid"/>
+    <text x="199" y="228" class="tick" text-anchor="end">1</text>
+    <path d="M228 220L228 306" class="line muted dashed" style="stroke-width:1"/>
+    <path d="M250 220L250 306" class="line muted dashed" style="stroke-width:1"/>
+    <path d="M272 220L272 306" class="line muted dashed" style="stroke-width:1"/>
+    <path d="M294 220L294 306" class="line muted dashed" style="stroke-width:1"/>
+    <path d="M316 220L316 306" class="line muted dashed" style="stroke-width:1"/>
+    <path d="M208 294.2L226 294.2" class="line curve" style="stroke-width:3.2"/>
+    <path d="M230 278.6L248 278.6" class="line curve" style="stroke-width:3.2"/>
+    <path d="M252 239.6L270 239.6" class="line curve" style="stroke-width:3.2"/>
+    <path d="M274 231.8L292 231.8" class="line curve" style="stroke-width:3.2"/>
+    <path d="M296 270.8L314 270.8" class="line curve" style="stroke-width:3.2"/>
+    <path d="M318 294.2L336 294.2" class="line curve" style="stroke-width:3.2"/>
+    <circle cx="217" cy="294.2" r="4" class="dot hollow"/>
+    <circle cx="239" cy="278.6" r="4" class="dot hollow"/>
+    <circle cx="261" cy="239.6" r="4" class="dot hollow"/>
+    <circle cx="283" cy="231.8" r="4" class="dot hollow"/>
+    <circle cx="305" cy="270.8" r="4" class="dot hollow"/>
+    <circle cx="327" cy="294.2" r="4" class="dot hollow"/>
+    <text x="272" y="346" class="label" text-anchor="middle">제곱의 평균 0</text>
+    <text x="217" y="324" class="tick" text-anchor="middle">10</text>
+    <text x="239" y="324" class="tick" text-anchor="middle">15</text>
+    <text x="261" y="324" class="tick" text-anchor="middle">20</text>
+    <text x="283" y="324" class="tick" text-anchor="middle">25</text>
+    <text x="305" y="324" class="tick" text-anchor="middle">30</text>
+    <text x="327" y="324" class="tick" text-anchor="middle">35</text>
+  </svg>
+  <figcaption><b>예측의 평균은 싹틀 확률에서 얼마나 벗어날까.</b> 가로는 온도(°C)다. 아래에는 여섯 온도에서 세로선의 길이를 제곱해 평균한 값, 즉 bias의 제곱의 평균을 적었다.</figcaption>
+</figure>
+
+<p>2칸의 두 평균 0.4와 약 0.467은 모두 1칸의 평균 약 0.433에 가깝다. 그래서 칸을 둘로 나누어도 bias의 제곱은 거의 줄지 않는다. 3칸에서는 확률이 비슷한 온도끼리 묶여서 크게 줄고, 6칸에서는 0이다.</p>
+
+<h3 id="bins-variance">Variance</h3>
+
+<p>3칸의 첫 칸에는 10&nbsp;°C와 15&nbsp;°C가 있다. 예측은 두 판의 답을 더해 2로 나눈 값이므로, variance는 두 답의 분산을 더해 $2^2$으로 나눈 값이다.</p>
+$$\frac{0.09+0.21}{4}=0.075$$
+
+<p>6칸이면 두 온도의 variance가 각각 0.09와 0.21이고, 평균은 두 분산의 합을 2로 나눈 0.15다. 3칸에서는 같은 합을 $2^2$으로 나누었으므로 그 $\frac12$이다. 나머지 두 칸에서도 마찬가지다.</p>
+
+<p>세 판을 묶은 2칸에서는 합을 3 대신 $3^2$으로 나누므로 6칸일 때의 $\frac13$, 여섯 판을 묶은 1칸에서는 6 대신 $6^2$으로 나누므로 $\frac16$이다. 세 비율은 칸의 수 3, 2, 1을 6으로 나눈 값이다.</p>
+
+<p>6칸의 variance는 온도마다 답의 분산, 즉 irreducible error와 같으므로 여섯 온도의 평균도 $\frac{11}{75}$이다. 여기에 위의 비율을 곱하면 다른 방법에서 구한 평균이 된다.</p>
+$$(\text{variance의 평균})=\frac{(\text{칸의 수})}6\times\frac{11}{75}$$
+
+<h3 id="tradeoff">Bias–variance tradeoff</h3>
+
+<p>세 항을 더하면 새 판의 오차가 된다. 훈련 자료, 새 판의 온도, 새 판의 답을 모두 다시 뽑아 구한 평균이다. 앞 장의 risk와 달리, 0–1 loss 대신 제곱 오차를 쓰고 훈련 자료도 다시 뽑는다.</p>
+
+<p><a href="#fig-fit">앞의 그림</a>에 적은 6칸의 0.333은 첫 기록 하나로 구한 값이고, 아래 표의 0.2933은 훈련 자료도 다시 뽑아 구한 평균이다.</p>
+
+<div class="table-wrap" id="table-parts">
+<table>
+  <caption>온도마다 한 판일 때 세 항과 오차를 여섯 온도에서 구해 평균한 값</caption>
+  <thead><tr><th>방법</th><th>irreducible<br>error</th><th>bias의<br>제곱</th><th>variance</th><th>새 판의<br>오차</th></tr></thead>
+  <tbody>
+    <tr><th>1칸</th><td>0.1467</td><td>0.0989</td><td>0.0244</td><td>0.2700</td></tr>
+    <tr><th>2칸</th><td>0.1467</td><td>0.0978</td><td>0.0489</td><td>0.2933</td></tr>
+    <tr><th>3칸</th><td>0.1467</td><td>0.0117</td><td>0.0733</td><td>0.2317</td></tr>
+    <tr><th>6칸</th><td>0.1467</td><td>0</td><td>0.1467</td><td>0.2933</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>반올림한 세 항을 더하면 새 판의 오차와 마지막 자리가 다를 수 있다.</p>
+
+<p>온도마다 한 판일 때는 3칸의 오차가 가장 작다. 이 예에서는 칸이 많을수록 bias의 제곱은 줄고 variance는 늘었다. 다만 줄어든 만큼과 늘어난 만큼이 다르다. 1칸을 2칸으로 바꾸면 오차가 커지고, 3칸으로 바꾸면 작아진다.</p>
+
+<p>같은 종류의 방법에서 더 다양한 모양을 나타낼 수 있게 하면, bias의 제곱은 줄고 variance는 늘어나는 일이 흔하다. 이 관계를 <b>bias–variance tradeoff</b>라고 한다. 세 항의 등식은 증명한 정리지만, tradeoff는 정리가 아니다.</p>
+
+<h3 id="refine">칸을 더 잘게 나누면</h3>
+
+<p>칸을 늘리면 bias의 제곱이 늘 줄어들까? 3칸의 첫 칸에서는 싹틀 확률이 0.1과 0.3인데, 예측의 평균은 두 온도에서 모두 0.2다. 이 칸을 둘로 나누면 예측의 평균도 0.1과 0.3이 된다.</p>
+
+<p>한 칸의 싹틀 확률에서 같은 수를 뺀 차를 제곱해 더하면, 그 합은 <a href="279-law-of-total-variance.html#formula-one-row">뺀 수가 그 칸의 싹틀 확률의 평균일 때 가장 작다</a>. 있던 경계를 그대로 두고 칸을 나누면, 새 칸마다 나누기 전의 평균 대신 그 칸의 평균을 뺀다. 그래서 합이 커지지 않고, bias의 제곱의 평균도 커지지 않는다.</p>
+
+<p>하지만 2칸을 3칸으로 바꿀 때는 경계의 자리가 달라진다. 싹틀 확률에 따라서는 칸이 적은 2칸에서 bias의 제곱의 평균과 variance의 평균이 모두 더 작을 수도 있다. <a href="#check-boundary">확인 질문 2</a>에서 계산해 보자.</p>
+
+<details id="other-split">
+  <summary>더 알아보기 · approximation error, estimation error로 나누는 것과 같을까</summary>
+  <p>온도마다 한 판인 6칸의 예측은 0 아니면 1이고 훈련 자료의 답과 같다. 그래서 규칙 64개를 모두 후보로 두고 <a href="889-generalization.html#def-erm">ERM</a>으로 하나를 정한 것과 같다. 실제 답과 예측이 모두 0이나 1이므로 제곱 오차와 0–1 loss도 같다. 그런데 같은 오차 $\frac{22}{75}$를 두 장의 방법으로 나누면 결과가 다르다.</p>
+  <ul>
+    <li><a href="890-inductive-bias.html#def-errors">앞 장</a>의 방법으로는 approximation error $\frac15$과 estimation error의 평균 $\frac7{75}$이다. <a href="890-inductive-bias.html#fig-errors">앞 장의 그림</a>과 값이 다른 것은 이번에는 온도마다 꼭 한 판씩 심기 때문이다.</li>
+    <li>이 장의 방법으로는 irreducible error $\frac{11}{75}$, bias의 제곱 0, variance $\frac{11}{75}$이다.</li>
+  </ul>
+  <p>앞 장에서는 규칙의 모임에서 risk가 가장 작은 규칙 001100이 기준이고, 이 장에서는 예측의 평균이 기준이다. 20&nbsp;°C에서 예측의 평균은 0.8이라 0과 1만 적는 규칙으로는 나타낼 수 없다.</p>
+</details>
+
+<h2 id="plates">판을 늘리면</h2>
+
+<p>한 판씩 심을 때는 3칸의 오차가 가장 작았다. 온도마다 $m$판씩 심어도 그럴까? 지금까지는 $m=1$이었다. 이번에도 칸마다 싹이 튼 판의 비율로 예측한다.</p>
+
+<p class="question">손잡이를 옮기기 전에 예상해 보자. 판을 늘리면 세 항 가운데 무엇이 줄고 무엇이 그대로일까?</p>
+
+<figure class="interactive" id="fig-plates">
+  <svg class="plot" viewBox="0 0 348 70" width="348" height="70" role="img" aria-label="막대의 맨 아래 빈칸은 irreducible error, 가운데 빗금은 bias의 제곱, 맨 위 꽉 찬 칸은 variance다.">
+    <defs><pattern id="bias-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V6" style="stroke:var(--warm);stroke-width:2.5"/></pattern></defs>
+    <rect x="70" y="5" width="18" height="14" style="fill:var(--accent)"/>
+    <text x="96" y="17" class="label" text-anchor="start">variance</text>
+    <rect x="70" y="28" width="18" height="14" style="fill:url(#bias-hatch);stroke:var(--warm);stroke-width:1"/>
+    <text x="96" y="40" class="label" text-anchor="start">bias의 제곱</text>
+    <rect x="70" y="51" width="18" height="14" class="line muted"/>
+    <text x="96" y="63" class="label" text-anchor="start">irreducible error</text>
+  </svg>
+  <div class="plot-host" id="plates-plot"></div>
+  <div class="readout" aria-live="polite"><div id="plates-text"></div></div>
+  <div class="controls">
+    <div class="control">
+      <label for="plates-count">온도마다 심은 판 <b id="plates-number">1</b></label>
+      <input type="range" id="plates-count" min="1" max="20" step="1" value="1" aria-valuetext="1판">
+    </div>
+  </div>
+  <figcaption><b>판의 수에 따라 달라지는 새 판의 오차.</b> 막대 위의 수는 세 항을 여섯 온도에서 구해 평균하고 더한 값이다. 넷 중 가장 작은 막대에 ‘최소’라고 적었다.</figcaption>
+</figure>
+
+<p>판을 늘려도 irreducible error와 bias의 제곱은 그대로이고 variance만 줄어든다. 온도마다 판을 똑같이 늘리므로 예측의 평균은 그대로다. 그런데 칸마다 판이 $m$배로 늘면, 더하는 분산의 합은 $m$배, 나누는 수는 $m^2$배가 되어 variance는 $\frac1m$배가 된다.</p>
+
+<p>온도마다 심는 판이 여섯 판 이하이면 3칸의 오차가, 일곱 판 이상이면 6칸의 오차가 가장 작다. 여섯 온도의 평균으로 비교하자. 3칸에서 bias의 제곱은 앞의 표에 0.0117로 적은 $\frac7{600}$이고, variance는 $\frac{11}{150m}$이다. 6칸에서는 bias가 0이고 variance가 $\frac{11}{75m}$이다. 두 방법의 오차가 같아지는 $m$을 구해 보자. irreducible error는 같으므로 뺐다.</p>
+$$\begin{aligned}\frac7{600}+\frac{11}{150m}&amp;=\frac{11}{75m}\\[0.6em]7m+44&amp;=88\\[0.4em]m&amp;=\frac{44}7\approx6.29\end{aligned}$$
+
+<p>둘째 줄은 양변에 $600m$을 곱한 것이다. 6칸을 3칸으로 바꾸면 variance는 줄지만 bias의 제곱이 새로 생긴다. 판이 적을 때는 줄어드는 variance가 더 크고, 판이 많을 때는 새로 생기는 bias의 제곱이 더 크다. 이 결과는 앞에서 정한 싹틀 확률에서 네 방법만 비교해 얻은 것이다.</p>
+
+<details id="parametric">
+  <summary>더 알아보기 · parametric과 nonparametric</summary>
+  <p>3칸으로 정해 두면 판이 아무리 많아도 자료로 구하는 값은 셋이다. 이렇게 규칙의 꼴을 미리 정하고, 정해진 개수의 값만 자료로 구하는 방법을 <b>parametric</b> 방법이라고 한다. 규칙의 꼴을 미리 정하지 않는 방법은 <b>nonparametric</b> 방법이라고 한다. 흔히 자료가 많아질수록 구하는 값도 많아진다.</p>
+</details>
+
+<h2 id="answer">얼마가 어느 까닭으로 생겼을까</h2>
+
+<div class="box key" id="box-answer">
+  <p class="box-label">처음 질문에 대한 답</p>
+  <p>칸마다 싹이 튼 비율로 예측하고 제곱 오차를 쓰면, 규칙이 너무 단순해서 생기는 부분은 bias의 제곱이다. 훈련 자료마다 규칙이 달라져서 생기는 부분은 variance다. 여기에 irreducible error를 더하면 새 예의 평균 오차가 된다.</p>
+  <p>여섯 온도에 한 판씩 심고 3칸으로 예측하면 새 판의 오차는 평균 0.2317이다. 그중 bias의 제곱이 0.0117로 약 5%, variance가 0.0733으로 약 32%다. 나머지 0.1467, 약 63%는 싹틀 확률을 정확히 알아도 남는다.</p>
+  <p>이 비율은 어떤 방법을 쓰는지, 판을 몇 개 심는지, 칸의 경계를 어디에 두는지에 따라 달라진다.</p>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>세 항을 구할 때 싹틀 확률 $q(x)$를 썼다. 실제로는 이 확률을 모른다. 심은 판의 기록만으로 칸을 몇 개로 나눌지 정할 수 있을까? <a href="892-cross-validation.html">Cross-validation</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li><a href="#def-bias-variance">Bias</a>는 이번 예측 하나가 아니라, 훈련 자료를 다시 뽑을 때 예측의 평균이 실제 답의 평균에서 벗어난 만큼이다.</li>
+    <li><a href="#tradeoff">칸을 늘리면</a> 흔히 bias의 제곱은 줄고 variance는 늘어난다. 늘 그런 것은 아니다. 칸을 그대로 두고 온도마다 <a href="#fig-plates">판을 똑같이 늘리면</a>, 이 예에서는 variance만 줄어든다.</li>
+    <li>훈련 자료의 오차가 작다고 해서 새 예의 오차도 작다고 할 수는 없다. <a href="#new-example">훈련 자료의 답은 예측과 독립이 아닐 수 있다.</a></li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-one">
+  <p class="box-label">질문 1 · 30&nbsp;°C에서 세 항 구하기</p>
+  <p>온도마다 한 판씩 심고 2칸으로 예측한다. 뒤 칸에 든 25, 30, 35&nbsp;°C의 싹틀 확률은 0.9, 0.4, 0.1이다. 30&nbsp;°C에서 irreducible error, bias의 제곱, variance는 각각 얼마일까? 온도마다 두 판씩 심으면 무엇이 달라질까?</p>
+  <details><summary>답 보기</summary>
+    <p>irreducible error는 $0.4\times0.6=\frac6{25}$이다. 예측의 평균은 $\frac{0.9+0.4+0.1}3=\frac7{15}$이다. bias는 $\frac7{15}-\frac25=\frac1{15}$이고, 제곱은 $\frac1{225}$이다.</p>
+    <p>예측은 세 판의 답을 더해 3으로 나눈 값이므로 세 판의 분산을 더해 $3^2$으로 나눈다. variance는 $\frac{0.09+0.24+0.09}9=\frac7{150}$이다.</p>
+    <p>두 판씩 심으면 <a href="#plates">variance만 절반</a>인 $\frac7{300}$이 된다. irreducible error와 bias는 판의 수와 관계없으므로 그대로다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-boundary">
+  <p class="box-label">질문 2 · 칸이 많으면 bias의 제곱이 더 작을까</p>
+  <p>이번에는 싹틀 확률이 10, 15, 20&nbsp;°C에서 모두 0.1이고 25, 30, 35&nbsp;°C에서 모두 0.9라고 하자. 온도마다 한 판씩 심는다. 2칸과 3칸에서 여섯 온도의 bias의 제곱을 평균하면 각각 얼마일까? variance의 평균은 어느 쪽이 더 작을까?</p>
+  <details><summary>답 보기</summary>
+    <p>2칸에서는 한 칸에 든 세 온도의 싹틀 확률이 같다. 예측의 평균이 싹틀 확률과 같으므로 bias의 제곱의 평균은 0이다.</p>
+    <p>3칸에서는 가운데 칸에 싹틀 확률이 0.1인 20&nbsp;°C와 0.9인 25&nbsp;°C가 함께 있다. 두 온도에서 예측의 평균은 0.5이고 bias의 제곱은 $0.4^2=0.16$이다. 나머지 네 온도에서는 0이므로 평균은 $\frac{2\times0.16}6=\frac4{75}\approx0.053$이다.</p>
+    <p>답의 분산은 여섯 온도에서 모두 $0.1\times0.9=0.09$다. 2칸은 세 판을 평균하므로 variance가 $\frac{0.09}3=0.03$이고, 3칸은 두 판을 평균하므로 $\frac{0.09}2=0.045$다. 이 싹틀 확률에서는 칸이 적은 2칸에서 두 값이 모두 더 작다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-sentence">
+  <p class="box-label">질문 3 · 틀린 문장 고치기</p>
+  <p>다음 문장은 왜 틀렸을까? ‘온도마다 한 판을 심은 6칸은 모든 온도에서 bias가 0이다. 그러므로 이번 기록으로 구한 예측은 싹틀 확률과 같다.’</p>
+  <p>싹틀 확률이 0.8인 20&nbsp;°C에서 예측은 어떤 값이 될 수 있을까? 훈련 자료를 다시 뽑을 때, 예측과 싹틀 확률의 차를 제곱한 값의 평균도 구해 보자.</p>
+  <details><summary>답 보기</summary>
+    <p>예측은 0이나 1이다. 어느 기록에서도 0.8이 될 수 없다. 차의 제곱의 평균은 $0.2\times(0-0.8)^2+0.8\times(1-0.8)^2=0.16$이다. bias가 0이므로 이 값은 20&nbsp;°C에서의 variance와 같다.</p>
+    <p>고친 문장은 이렇다. ‘6칸은 모든 온도에서 bias가 0이다. 즉 훈련 자료를 다시 뽑을 때 예측의 평균이 싹틀 확률과 같다. 이번 기록으로 구한 예측은 싹틀 확률과 다를 수 있다.’</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  // 여섯 온도의 평균: [칸의 수, bias의 제곱]. variance는 (칸의 수 / 6m) × 11/75다.
+  const methods = [[1, 89 / 900], [2, 22 / 225], [3, 7 / 600], [6, 0]];
+  const irreducible = 11 / 75;
+  const slider = document.getElementById('plates-count');
+  const show = v => (v + 1e-9).toFixed(4);
+
+  function values() {
+    const m = Number(slider.value);
+    return methods.map(function (d) {
+      const variance = d[0] / (6 * m) * irreducible;
+      return {bins: d[0], bias: d[1], variance: variance, total: irreducible + d[1] + variance};
+    });
+  }
+  const plot = Plot.create(document.getElementById('plates-plot'), {
+    x: [0, 4], y: [0, 0.3], aspect: 0.82, maxWidth: 460,
+    pad: {l: 38, r: 10, t: 46, b: 30}, yTicks: [0, 0.1, 0.2],
+    label: '네 방법에서 세 항을 쌓은 막대. 손잡이로 온도마다 심은 판의 수를 바꾼다.'
+  }, function (fig) {
+    const rows = values();
+    // 글자가 눈금선과 겹치지 않게 배경색 테두리를 두른다.
+    const label = (p, text, dy) => fig.text(p, text, {anchor: 'middle', dy: dy})
+      .setAttribute('style', 'paint-order:stroke;stroke:var(--paper);stroke-width:5');
+    const least = Math.min(...rows.map(r => r.total));
+    rows.forEach(function (r, i) {
+      const a = i + 0.2, b = i + 0.8, low = irreducible + r.bias;
+      const blank = fig.rect([a, 0], [b, irreducible], {cls: 'blank'});
+      blank.setAttribute('style', 'fill:var(--paper);stroke:var(--muted);stroke-width:1.4');
+      if (r.bias) fig.rect([a, irreducible], [b, low], {cls: 'hatch'})
+        .setAttribute('style', 'fill:url(#bias-hatch);stroke:var(--warm);stroke-width:1');
+      fig.rect([a, low], [b, r.total], {cls: 'solid'}).setAttribute('style', 'fill:var(--accent)');
+      label([i + 0.5, r.total], show(r.total), -7);
+      if (r.total === least) label([i + 0.5, r.total], '최소', -25);
+      fig.text([i + 0.5, 0], r.bins + '칸', {anchor: 'middle', dy: 20});
+    });
+  });
+
+  function draw() {
+    const m = Number(slider.value);
+    const best = values().reduce((a, b) => (b.total < a.total ? b : a));
+    document.getElementById('plates-number').textContent = m;
+    document.getElementById('plates-text').innerHTML =
+      `모두 ${6 * m}판 · 오차가 가장 작은 방법은 <b>${best.bins}칸</b>`;
+    slider.setAttribute('aria-valuetext', m + '판');
+    plot.redraw();
+  }
+  slider.addEventListener('input', draw);
+  draw();
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
