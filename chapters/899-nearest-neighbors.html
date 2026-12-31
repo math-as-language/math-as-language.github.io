@@ -5,18 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>k-nearest neighbors · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="machine-learning">
 <meta name="book:order" content="4785">
-<meta name="book:summary" content="분포에 대해 아무것도 가정하지 않고 가장 비슷한 예의 답을 따르면 얼마나 잘 맞히는가?">
+<meta name="book:summary" content="분포의 꼴을 미리 정하지 않고 가장 비슷한 예의 답을 따르면 얼마나 잘 맞히는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="분포에 대해 아무것도 가정하지 않고 가장 비슷한 예의 답을 따르면 얼마나 잘 맞히는가?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<style>
+#table-k table, #table-loo table { width:100%; max-width:560px; font-variant-numeric:tabular-nums; }
+#table-k :is(td, th), #table-loo :is(td, th) { padding-inline:3px; text-align:center; }
+#k-number { display:inline-block; min-width:1.4em; }
+</style>
+<meta name="description" content="분포의 꼴을 미리 정하지 않고 가장 비슷한 예의 답을 따르면 얼마나 잘 맞히는가?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/899-nearest-neighbors.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
 <meta property="og:title" content="k-nearest neighbors">
-<meta property="og:description" content="분포에 대해 아무것도 가정하지 않고 가장 비슷한 예의 답을 따르면 얼마나 잘 맞히는가?">
+<meta property="og:description" content="분포의 꼴을 미리 정하지 않고 가장 비슷한 예의 답을 따르면 얼마나 잘 맞히는가?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/899-nearest-neighbors.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -33,10 +39,585 @@
 
 <header class="chapter-head">
   <h1>k-nearest neighbors</h1>
-  <p class="lead">분포에 대해 아무것도 가정하지 않고 가장 비슷한 예의 답을 따르면 얼마나 잘 맞히는가?</p>
+  <p class="lead">분포의 꼴을 미리 정하지 않고 가장 비슷한 예의 답을 따르면 얼마나 잘 맞히는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">싹틀 확률은 모르고 기록만 있을 때</h2>
+
+<p>모종판 열두 판의 기록이 있다. 판마다 공정한 주사위를 던져 온도를 10, 15, 20, 25, 30, 35&nbsp;°C 가운데 하나로 정하고 씨를 한 알씩 심었다. 싹이 트면 1, 트지 않으면 0이다. 설명을 위해 만든 기록이다.</p>
+
+<figure id="fig-record">
+  <svg class="plot" viewBox="0 0 348 220" width="348" height="220" role="img" aria-label="열두 판의 기록. 10도에 7번 0, 15도에 1, 5, 9, 12번 모두 0, 20도에 3, 6, 10번 모두 1, 30도에 4번 1과 8번 0, 35도에 2, 11번 모두 0이다. 25도에는 판이 없다. 새 판은 30도에 놓는다.">
+    <rect x="4" y="5" width="16" height="16" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <text x="27.0" y="18.0" class="label" text-anchor="start">싹이 튼 판 (1)</text>
+    <circle cx="176" cy="13" r="8" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <text x="191.0" y="18.0" class="label" text-anchor="start">트지 않은 판 (0)</text>
+    <path d="M14 188L336 188" class="axis"/>
+    <circle cx="94" cy="170" r="12" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <text x="94.0" y="174.5" class="label" text-anchor="middle">1</text>
+    <circle cx="310" cy="170" r="12" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <text x="310.0" y="174.5" class="label" text-anchor="middle">2</text>
+    <rect x="136" y="158" width="24" height="24" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <text x="148.0" y="174.5" class="label" text-anchor="middle">3</text>
+    <rect x="244" y="158" width="24" height="24" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <text x="256.0" y="174.5" class="label" text-anchor="middle">4</text>
+    <circle cx="94" cy="140" r="12" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <text x="94.0" y="144.5" class="label" text-anchor="middle">5</text>
+    <rect x="136" y="128" width="24" height="24" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <text x="148.0" y="144.5" class="label" text-anchor="middle">6</text>
+    <circle cx="40" cy="170" r="12" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <text x="40.0" y="174.5" class="label" text-anchor="middle">7</text>
+    <circle cx="256" cy="140" r="12" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <text x="256.0" y="144.5" class="label" text-anchor="middle">8</text>
+    <circle cx="94" cy="110" r="12" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <text x="94.0" y="114.5" class="label" text-anchor="middle">9</text>
+    <rect x="136" y="98" width="24" height="24" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <text x="148.0" y="114.5" class="label" text-anchor="middle">10</text>
+    <circle cx="310" cy="140" r="12" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <text x="310.0" y="144.5" class="label" text-anchor="middle">11</text>
+    <circle cx="94" cy="80" r="12" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <text x="94.0" y="84.5" class="label" text-anchor="middle">12</text>
+    <rect x="243" y="93" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.6;stroke-dasharray:4 4"/>
+    <text x="256.0" y="111.0" class="label" text-anchor="middle">?</text>
+    <text x="256.0" y="84.0" class="label" text-anchor="middle">새 판</text>
+    <text x="40.0" y="208.0" class="tick" text-anchor="middle">10°C</text>
+    <text x="94.0" y="208.0" class="tick" text-anchor="middle">15°C</text>
+    <text x="148.0" y="208.0" class="tick" text-anchor="middle">20°C</text>
+    <text x="202.0" y="208.0" class="tick" text-anchor="middle">25°C</text>
+    <text x="256.0" y="208.0" class="tick" text-anchor="middle">30°C</text>
+    <text x="310.0" y="208.0" class="tick" text-anchor="middle">35°C</text>
+  </svg>
+  <figcaption><b>열두 판의 기록과 30&nbsp;°C에 둘 새 판.</b> 판에 적힌 수는 기록한 순서다. 점선 네모가 새 판이고, 답은 아직 모른다.</figcaption>
+</figure>
+
+<p>30&nbsp;°C에 새 판을 두면 싹이 틀까? <a href="898-classification.html#trays">Classification 장</a>에서는 싹틀 확률을 알고 있어서 온도마다 가장 좋은 답을 정할 수 있었다. 이번에는 싹틀 확률을 모르고 기록만 있다.</p>
+
+<p>같은 온도의 판끼리도 답이 다를 수 있다. 30&nbsp;°C의 4번 판에서는 싹이 텄고 8번 판에서는 트지 않았다. 25&nbsp;°C에 심은 판은 하나도 없다.</p>
+
+<p>싹틀 확률을 온도의 식으로 놓고 그 계수를 구할 수도 있지만, 여기서는 식을 정하지 않는다. 처음 질문의 ‘분포의 꼴을 미리 정하지 않고’는 이런 뜻이다.</p>
+
+<p class="question">기록에서 새 판과 가장 비슷한 판을 찾아 그 답을 따르면 얼마나 잘 맞힐까?</p>
+
+<h2 id="nearest">k-nearest neighbors: 가까운 판의 답 따르기</h2>
+
+<p>온도의 차가 작을수록 비슷한 판이라고 하자. 30&nbsp;°C의 새 판과 온도의 차가 가장 작은 판은 4번과 8번이다. 둘 다 차가 0이므로 먼저 적힌 4번 판을 따르면 예측은 1이다. 그런데 두 판이 거꾸로 적혀 있었다면 예측은 0이다. 한 판만 따르면 그 판에서 우연히 나온 답이 그대로 예측이 된다.</p>
+
+<p>그래서 가까운 판을 셋 찾아 더 많이 나온 답으로 예측해 보자. 4번과 8번 다음으로 가까운 판은 온도의 차가 5인 35&nbsp;°C의 2번과 11번이다. 먼저 적힌 2번까지 넣으면 세 답은 1, 0, 0이고 예측은 0이다.</p>
+
+<figure id="fig-votes">
+  <div class="small-multiples two">
+    <div><p class="cell-title">한 판을 따를 때</p><svg class="plot" viewBox="0 0 240 216" width="240" height="216" role="img" aria-label="30도의 새 판에서 이웃이 하나이면 4번 판이고 예측은 1이다.">
+    <path d="M10 146L230 146" class="axis"/>
+    <circle cx="204" cy="128" r="12" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <text x="204.0" y="132.5" class="label" text-anchor="middle">2</text>
+    <rect x="24" y="116" width="24" height="24" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <text x="36.0" y="132.5" class="label" text-anchor="middle">3</text>
+    <rect x="136" y="116" width="24" height="24" style="fill:var(--paper);stroke:var(--accent);stroke-width:4"/>
+    <text x="148.0" y="132.5" class="label" text-anchor="middle">4</text>
+    <rect x="24" y="86" width="24" height="24" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <text x="36.0" y="102.5" class="label" text-anchor="middle">6</text>
+    <circle cx="148" cy="98" r="12" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <text x="148.0" y="102.5" class="label" text-anchor="middle">8</text>
+    <rect x="24" y="56" width="24" height="24" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <text x="36.0" y="72.5" class="label" text-anchor="middle">10</text>
+    <circle cx="204" cy="98" r="12" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <text x="204.0" y="102.5" class="label" text-anchor="middle">11</text>
+    <rect x="135" y="51" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.6;stroke-dasharray:4 4"/>
+    <text x="148.0" y="69.0" class="label" text-anchor="middle">?</text>
+    <text x="148.0" y="42.0" class="label" text-anchor="middle">새 판</text>
+    <text x="36.0" y="164.0" class="tick" text-anchor="middle">20°C</text>
+    <text x="92.0" y="164.0" class="tick" text-anchor="middle">25°C</text>
+    <text x="148.0" y="164.0" class="tick" text-anchor="middle">30°C</text>
+    <text x="204.0" y="164.0" class="tick" text-anchor="middle">35°C</text>
+    <text x="120.0" y="188.0" class="label muted" text-anchor="middle">이웃의 답: 1</text>
+    <text x="120.0" y="209.0" class="label" text-anchor="middle">예측 1</text>
+  </svg></div>
+    <div><p class="cell-title">세 판의 다수결을 따를 때</p><svg class="plot" viewBox="0 0 240 216" width="240" height="216" role="img" aria-label="30도의 새 판에서 이웃이 셋이면 4번, 8번, 2번 판이고 예측은 0이다.">
+    <path d="M10 146L230 146" class="axis"/>
+    <circle cx="204" cy="128" r="12" style="fill:var(--paper);stroke:var(--accent);stroke-width:4"/>
+    <text x="204.0" y="132.5" class="label" text-anchor="middle">2</text>
+    <rect x="24" y="116" width="24" height="24" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <text x="36.0" y="132.5" class="label" text-anchor="middle">3</text>
+    <rect x="136" y="116" width="24" height="24" style="fill:var(--paper);stroke:var(--accent);stroke-width:4"/>
+    <text x="148.0" y="132.5" class="label" text-anchor="middle">4</text>
+    <rect x="24" y="86" width="24" height="24" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <text x="36.0" y="102.5" class="label" text-anchor="middle">6</text>
+    <circle cx="148" cy="98" r="12" style="fill:var(--paper);stroke:var(--accent);stroke-width:4"/>
+    <text x="148.0" y="102.5" class="label" text-anchor="middle">8</text>
+    <rect x="24" y="56" width="24" height="24" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <text x="36.0" y="72.5" class="label" text-anchor="middle">10</text>
+    <circle cx="204" cy="98" r="12" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <text x="204.0" y="102.5" class="label" text-anchor="middle">11</text>
+    <rect x="135" y="51" width="26" height="26" style="fill:none;stroke:var(--ink);stroke-width:1.6;stroke-dasharray:4 4"/>
+    <text x="148.0" y="69.0" class="label" text-anchor="middle">?</text>
+    <text x="148.0" y="42.0" class="label" text-anchor="middle">새 판</text>
+    <text x="36.0" y="164.0" class="tick" text-anchor="middle">20°C</text>
+    <text x="92.0" y="164.0" class="tick" text-anchor="middle">25°C</text>
+    <text x="148.0" y="164.0" class="tick" text-anchor="middle">30°C</text>
+    <text x="204.0" y="164.0" class="tick" text-anchor="middle">35°C</text>
+    <text x="120.0" y="188.0" class="label muted" text-anchor="middle">이웃의 답: 1, 0, 0</text>
+    <text x="120.0" y="209.0" class="label" text-anchor="middle">예측 0</text>
+  </svg></div>
+  </div>
+  <figcaption><b>몇 판을 보느냐에 따라 예측이 달라질 수 있다.</b> 네모는 싹이 튼 판, 동그라미는 트지 않은 판이다. 테두리가 굵은 판의 답으로 예측했다. 20&nbsp;°C보다 낮은 온도의 판은 그리지 않았다.</figcaption>
+</figure>
+
+<p>열두 판의 기록이 훈련 자료이고, 판 하나가 예 하나다.</p>
+
+<div class="box definition" id="def-knn">
+  <p class="box-label">정의 · k-nearest neighbors</p>
+  <p>훈련 자료의 예 $n$개, 두 입력 사이의 거리, 1 이상 $n$ 이하의 정수 $k$를 정해 둔다. 새 입력에서 거리가 가까운 예부터 차례로 $k$개를 <b>이웃</b>이라고 한다. 거리가 같으면 먼저 적힌 예부터 이웃으로 정한다.</p>
+  <p>이웃의 답 가운데 가장 많은 답으로 예측하는 방법을 <b>k-nearest neighbors</b>라고 한다. 다수결이 <a href="898-classification.html#tie-rule">동점</a>이면 수가 작은 답으로 정한다. 0과 1이 동점이면 0이다.</p>
+</div>
+
+<p>답이 두 가지이면 $k$를 홀수로 정해 동점을 피한다. $k$는 배우기 전에 정하는 <a href="892-cross-validation.html#validation">hyperparameter</a>다. <a href="892-cross-validation.html#def-k-fold">k-fold cross-validation</a>의 $k$는 묶음의 수였지만 이 장의 $k$는 이웃의 수다.</p>
+
+<h3 id="assumption">무엇을 가정했을까</h3>
+
+<p>k-nearest neighbors처럼 규칙의 꼴을 미리 정하지 않는 방법을 <a href="891-bias-variance-tradeoff.html#parametric">nonparametric 방법</a>이라고 한다. 그렇다고 가정이 하나도 없는 것은 아니다.</p>
+
+<p>25&nbsp;°C에 새 판을 두면 20&nbsp;°C와 30&nbsp;°C의 판이 똑같이 가깝고, 그 가운데 먼저 적힌 20&nbsp;°C의 3번 판이 이웃이다. 30&nbsp;°C에서도 이웃을 셋 보려고 35&nbsp;°C의 판을 넣었다. 같은 온도의 판이 없거나 $k$개보다 적으면, 가까운 온도에서는 답도 비슷하다고 가정하고 옆 온도의 답을 쓰는 것이다. <a href="890-inductive-bias.html#each-f">가까운 온도의 답을 적는 방법</a>에도 이와 비슷한 가정이 들어 있었다. 자료를 보기 전에 두는 이런 가정이 <a href="890-inductive-bias.html#def-bias">inductive bias</a>다.</p>
+
+<h2 id="double">이웃 하나의 답을 따르면 얼마나 틀릴까</h2>
+
+<p>먼저 이웃 하나만 따르는 $k=1$부터 보자. 얼마나 틀리는지 계산하려면 싹틀 확률이 필요하므로, <a href="889-generalization.html">Generalization 장</a>에서처럼 10&nbsp;°C부터 차례로 0.1, 0.3, 0.8, 0.9, 0.4, 0.1이라고 하자. 새 판의 온도도 주사위로 정한다. 예측할 때는 싹틀 확률을 쓰지 않는다.</p>
+
+<h3 id="at-twenty">20&nbsp;°C에서 두 답이 다를 확률</h3>
+
+<p>새 판이 20&nbsp;°C이고 이웃도 20&nbsp;°C의 판이라고 하자. 기록 하나를 정해 두면 이웃의 답도 정해진다. 그 답이 1이면 예측도 1이므로, 새 판에서 싹이 트지 않을 때 틀린다. 확률은 0.2다. 이웃의 답이 0이면 틀릴 확률은 0.8이다.</p>
+
+<p>기록도 다시 뽑으면 이웃의 답은 0.8의 확률로 1이고 0.2의 확률로 0이다. 이웃과 새 판은 따로 심었으므로 두 답은 서로 독립이다. 이웃이 1이고 새 판이 0이거나, 이웃이 0이고 새 판이 1이면 틀린다.</p>
+$$0.8\times0.2+0.2\times0.8=0.32$$
+
+<figure id="fig-disagree">
+  <svg class="plot" viewBox="0 0 300 246" width="300" height="246" role="img" aria-label="한 변이 1인 정사각형. 가로를 이웃의 답 1과 0에 0.8과 0.2로, 세로를 새 판의 답 1과 0에 0.8과 0.2로 나누었다. 두 답이 다른 두 칸의 넓이는 0.16씩이다.">
+    <rect x="92.0" y="44.0" width="152.0" height="152.0" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.4"/>
+    <rect x="244.0" y="44.0" width="38.0" height="152.0" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.4"/>
+    <path d="M244.0 48.5L248.5 44.0M244.0 57.5L257.5 44.0M244.0 66.5L266.5 44.0M244.0 75.5L275.5 44.0M244.0 84.5L282.0 46.5M244.0 93.5L282.0 55.5M244.0 102.5L282.0 64.5M244.0 111.5L282.0 73.5M244.0 120.5L282.0 82.5M244.0 129.5L282.0 91.5M244.0 138.5L282.0 100.5M244.0 147.5L282.0 109.5M244.0 156.5L282.0 118.5M244.0 165.5L282.0 127.5M244.0 174.5L282.0 136.5M244.0 183.5L282.0 145.5M244.0 192.5L282.0 154.5M249.5 196.0L282.0 163.5M258.5 196.0L282.0 172.5M267.5 196.0L282.0 181.5M276.5 196.0L282.0 190.5" class="line warm" style="stroke-width:1.4"/>
+    <rect x="92.0" y="196.0" width="152.0" height="38.0" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.4"/>
+    <path d="M92.0 200.5L96.5 196.0M92.0 209.5L105.5 196.0M92.0 218.5L114.5 196.0M92.0 227.5L123.5 196.0M94.5 234.0L132.5 196.0M103.5 234.0L141.5 196.0M112.5 234.0L150.5 196.0M121.5 234.0L159.5 196.0M130.5 234.0L168.5 196.0M139.5 234.0L177.5 196.0M148.5 234.0L186.5 196.0M157.5 234.0L195.5 196.0M166.5 234.0L204.5 196.0M175.5 234.0L213.5 196.0M184.5 234.0L222.5 196.0M193.5 234.0L231.5 196.0M202.5 234.0L240.5 196.0M211.5 234.0L244.0 201.5M220.5 234.0L244.0 210.5M229.5 234.0L244.0 219.5M238.5 234.0L244.0 228.5" class="line warm" style="stroke-width:1.4"/>
+    <rect x="244.0" y="196.0" width="38.0" height="38.0" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.4"/>
+    <text x="168.0" y="125.0" class="label muted" text-anchor="middle">0.64</text>
+    <text x="263.0" y="125.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4;stroke-linejoin:round">0.16</text>
+    <text x="168.0" y="220.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4;stroke-linejoin:round">0.16</text>
+    <text x="263.0" y="220.0" class="label muted" text-anchor="middle">0.04</text>
+    <text x="187.0" y="14.0" class="axis-label" text-anchor="middle">이웃의 답</text>
+    <text x="168.0" y="36.0" class="label" text-anchor="middle">1: 0.8</text>
+    <text x="269.0" y="36.0" class="label" text-anchor="middle">0: 0.2</text>
+    <text x="4.0" y="110.0" class="axis-label" text-anchor="start">새 판의 답</text>
+    <text x="84.0" y="130.0" class="label" text-anchor="end">1: 0.8</text>
+    <text x="84.0" y="220.0" class="label" text-anchor="end">0: 0.2</text>
+  </svg>
+  <figcaption><b>20&nbsp;°C에서 이웃과 새 판의 답.</b> 큰 정사각형의 한 변은 1이고, 칸의 넓이가 그 칸의 두 답이 나올 확률이다. 빗금 친 두 칸에서 두 답이 다르다.</figcaption>
+</figure>
+
+<p>20&nbsp;°C에서 가장 좋은 답은 1이고, 이렇게 답하면 0.2의 확률로 틀린다. 이웃을 따르면 0.32로 더 많이 틀리지만, 0.2의 두 배보다는 작다.</p>
+
+<h3 id="six-temperatures">다른 온도에서도 두 배보다 작을까</h3>
+
+<p>싹틀 확률을 $q$로 쓰면 같은 계산은 다음과 같다.</p>
+$$q(1-q)+(1-q)q=2q(1-q)$$
+
+<p>틀릴 확률은 10&nbsp;°C부터 차례로 0.18, 0.42, 0.32, 0.18, 0.48, 0.18이다. 온도마다 나올 확률이 $\frac16$이므로 평균하면 $\frac{22}{75}\approx0.2933$이다. 싹틀 확률을 알고 온도마다 가장 좋은 답으로 예측할 때의 오차, 즉 <a href="898-classification.html#tie-rule">Bayes error</a>는 0.2였다. 여기서도 그 두 배인 0.4를 넘지 않는다.</p>
+
+<p>까닭을 보려고 가장 좋은 답이 틀릴 확률을 $r$로 쓰자. $r$은 $q$와 $1-q$ 가운데 작은 쪽이다. $r=q$이든 $r=1-q$이든 $q(1-q)=r(1-r)$이므로, 이웃 하나를 따를 때 틀릴 확률은 $2r(1-r)$이다. $1-r$은 1 이하이므로 이 값은 $2r$을 넘지 않는다.</p>
+
+<figure id="fig-curve">
+  <svg class="plot" viewBox="0 0 312 46" width="312" height="46" aria-hidden="true">
+    <path d="M4 13L30 13" class="line accent" style="stroke-width:3.2"/>
+    <text x="37.0" y="18.0" class="label" text-anchor="start">이웃 하나를 따를 때</text>
+    <path d="M4 35L30 35" class="line curve"/>
+    <text x="37.0" y="40.0" class="label" text-anchor="start">가장 좋은 답</text>
+    <path d="M176 35L202 35" class="line warm dashed"/>
+    <text x="209.0" y="40.0" class="label" text-anchor="start">그 두 배</text>
+  </svg>
+  <div class="plot-host" id="curve-plot"></div>
+  <figcaption><b>이웃의 온도가 새 판과 같으면, 이웃 하나를 따를 때 틀릴 확률은 가장 좋은 답이 틀릴 확률의 두 배 이하다.</b> 가로는 가장 좋은 답이 틀릴 확률 $r$, 세로는 이웃을 따를 때 틀릴 확률이고, 기록도 다시 뽑아 구했다. 점은 여섯 온도이고, $r=0.1$에서는 세 온도가 겹친다. 마름모는 여섯 온도의 평균이다.</figcaption>
+</figure>
+
+<p>마름모와 20&nbsp;°C의 점은 둘 다 $r=0.2$에 있지만 마름모가 조금 낮다. $r$이 온도마다 다르고 곡선이 위로 볼록해서, 여섯 점의 높이를 평균한 값이 $r$의 평균에서 구한 곡선의 높이보다 작기 때문이다.</p>
+
+<p>두 배 이하라고 해서 잘 맞힌다는 뜻은 아니다. 30&nbsp;°C에서는 가장 좋은 답도 0.4의 확률로 틀린다. 이웃 하나를 따르면 0.48로, 동전을 던져 답할 때와 비슷하다.</p>
+
+<h3 id="many-examples">예가 한없이 많아지면</h3>
+
+<p>지금까지는 새 판과 온도가 같은 판이 기록에 있다고 했다. 판이 많아지면 그럴 확률은 1에 가까워진다.</p>
+
+<p>$R(\hat h_S)$는 훈련 자료 $S$ 하나로 배운 규칙이 새 예에서 틀릴 확률, 즉 <a href="889-generalization.html#formula-risk">risk</a>다. $E(R(\hat h_S))$는 훈련 자료도 다시 뽑아 그 risk를 평균한 값이다. 평균 오차라고 부르자.</p>
+
+<div class="box theorem" id="thm-nn">
+  <p class="box-label">정리 · 이웃 하나의 답을 따를 때의 평균 오차</p>
+  <p>입력은 유한 개이고 답은 0이나 1이다. 0–1 loss를 쓴다. 훈련 자료 $S$의 예 $n$개와 새 예를 같은 분포에서 서로 독립으로 뽑는다. 새 예의 입력을 $X$로 쓰고, 입력이 $x$일 때 답이 1일 확률을 $q(x)$로 쓴다.</p>
+  <p>두 입력의 거리는 같으면 0이고 다르면 양수다. 거리가 같은 예 가운데 어느 것을 이웃으로 할지는 답을 보지 않고 입력과 훈련 자료에 적힌 순서로 정한다. $k=1$로 배운 규칙을 $\hat h_S$, Bayes error를 $R^*$로 쓰자.</p>
+  <p>$n$이 한없이 커지면 $E(R(\hat h_S))$는 $E[2q(X)(1-q(X))]$에 수렴하고, 이 극한은 다음 부등식을 만족한다.</p>
+  $$\begin{aligned}R^*&amp;\le E[2q(X)(1-q(X))]\\&amp;\le2R^*(1-R^*)\le2R^*\end{aligned}$$
+</div>
+
+<div class="box proof" id="proof-nn">
+  <details>
+    <summary><span>증명 · 왜 극한이 Bayes error의 두 배를 넘지 않을까</span></summary>
+    <p>새 입력과 같은 입력의 예가 훈련 자료에 있으면 틀릴 확률을 정확히 구할 수 있다. 그런 예가 없을 확률은 0에 가까워지므로, 두 경우를 나누어 계산한다.</p>
+    <ol>
+      <li><b>새 입력과 같은 입력의 예가 훈련 자료에 없을 확률은 0에 수렴한다.</b>
+        <ul>
+          <li>새 입력이 $x$라 하고 $p=P(X=x)$로 쓰자. 확률이 0인 입력은 나오지 않으므로 $p\gt0$만 본다.</li>
+          <li>예는 서로 독립이므로, 예 $n$개의 입력이 모두 $x$와 다를 확률은 $(1-p)^n$이다.</li>
+          <li>$0\le1-p\lt1$이므로 $(1-p)^n$은 0에 수렴한다.</li>
+        </ul>
+      </li>
+      <li><b>같은 입력의 예가 있으면 틀릴 확률은 $2q(x)(1-q(x))$다.</b>
+        <ul>
+          <li>거리가 0인 예는 입력이 $x$인 예뿐이다. 그래서 이웃의 입력도 $x$다.</li>
+          <li>훈련 자료에 있는 입력을 모두 정해 두자. 이웃은 답을 보지 않고 정하므로 몇 번째 예가 이웃인지도 정해진다.</li>
+          <li>훈련 자료의 예끼리 서로 독립이고, 새 예도 이 예들과 독립이다. 그래서 입력을 정해 두어도 답들은 서로 독립이고, 답마다 1일 확률은 그 예의 입력으로만 정해진다.</li>
+          <li>따라서 이웃의 답과 새 예의 답은 서로 독립이고 각각 확률 $q(x)$로 1이다. 두 답이 다를 확률은 $q(x)(1-q(x))+(1-q(x))q(x)$다.</li>
+          <li>훈련 자료에 $x$가 있기만 하면 나머지 입력이 무엇이든 이 확률은 같다. <a href="277-conditional-expectation.html#thm-total">Law of total expectation</a>에 따라 입력을 다시 뽑아 평균해도 그대로다.</li>
+          <li>답을 보고 이웃을 정하면 이 단계가 성립하지 않을 수 있다. 모종판에서 온도가 같은 판 가운데 싹이 튼 판을 먼저 이웃으로 정하면, 판이 많아질수록 거의 늘 1로 예측하게 된다. 그러면 평균 오차의 극한은 $\frac{17}{30}\approx0.567$이다.</li>
+        </ul>
+      </li>
+      <li><b>평균 오차는 $E[2q(X)(1-q(X))]$에 수렴한다.</b>
+        <ul>
+          <li>훈련 자료에 $x$가 있을 확률은 $1-(1-p)^n$, 없을 확률은 $(1-p)^n$이다. 그래서 새 입력이 $x$일 때 틀릴 확률은 다음과 같다.
+            $$\begin{aligned}&amp;(1-(1-p)^n)\\&amp;\ \cdot2q(x)(1-q(x))\\&amp;+(1-p)^n\\&amp;\ \cdot(\text{없을 때 틀릴 확률})\end{aligned}$$</li>
+          <li>이 항목에서만 $2q(x)(1-q(x))$를 $a$, 없을 때 틀릴 확률을 $b$로 쓰자. 앞의 확률이 $a$에 수렴하는지 보려고 둘의 차를 구한다.
+            $$\begin{aligned}&amp;(1-(1-p)^n)a\\&amp;\ +(1-p)^nb-a\\&amp;=(1-p)^n(b-a)\end{aligned}$$
+            $a$와 $b$는 모두 0 이상 1 이하이므로 이 차의 절댓값은 $(1-p)^n$ 이하다. 1단계에 따라 차는 0에 수렴한다.</li>
+          <li>규칙 하나의 risk는 입력마다 틀릴 확률에 그 입력이 나올 확률을 곱해 더한 값이다. 합의 기댓값은 기댓값의 합이므로, $E(R(\hat h_S))$를 구할 때는 입력마다 훈련 자료를 다시 뽑아 틀릴 확률을 먼저 평균한 뒤, 그 입력이 나올 확률을 곱해 더해도 된다.</li>
+          <li>더하는 항이 유한 개이므로 항마다 수렴하면 합도 수렴한다. 극한은 $2q(x)(1-q(x))$에 $P(X=x)$를 곱해 더한 값, 즉 $E[2q(X)(1-q(X))]$다.</li>
+        </ul>
+      </li>
+      <li><b>이 극한은 $R^*$ 이상이고 $2R^*(1-R^*)$ 이하다.</b>
+        <ul>
+          <li>$q(x)$와 $1-q(x)$ 가운데 작은 쪽을 $r(x)$로 쓰자. $r(x)$는 둘 중 하나이므로 $q(x)(1-q(x))=r(x)(1-r(x))$다.</li>
+          <li>$r(x)$는 입력이 $x$일 때 가장 좋은 답이 틀릴 확률이다. <a href="898-classification.html#thm-bayes">Bayes error</a>는 이 확률의 평균이므로 $R^*=E(r(X))$다.</li>
+          <li>$r(x)\le\frac12$이므로 $2(1-r(x))\ge1$이고 $2r(x)(1-r(x))\ge r(x)$다. 양변을 평균하면 극한은 $R^*$ 이상이다.</li>
+          <li>극한은 $E[2r(X)-2r(X)^2]=2R^*-2E(r(X)^2)$로도 쓸 수 있다.</li>
+          <li>분산은 0 이상이므로 <a href="047-random-variables.html#formula-operations">분산의 공식</a>에서 $E(r(X)^2)-(R^*)^2\ge0$이다. 즉 $E(r(X)^2)\ge(R^*)^2$이다.</li>
+          <li>두 결과를 합치면 다음과 같다. 마지막 부등호는 $R^*\ge0$이기 때문이다.
+            $$\begin{aligned}&amp;2R^*-2E(r(X)^2)\\&amp;\quad\le2R^*-2(R^*)^2\\&amp;\quad=2R^*(1-R^*)\\&amp;\quad\le2R^*\end{aligned}$$</li>
+        </ul>
+      </li>
+    </ol>
+    <p><b>이 증명이 뜻하는 것.</b> 두 배가 나오는 까닭은 새 예와 이웃, 두 곳에서 드문 답이 나올 수 있기 때문이다. 드문 답은 두 답 가운데 나올 확률이 작은 쪽이다. 예가 아주 많으면 이웃의 입력은 거의 늘 새 입력과 같고, 그때 드문 답이 나올 확률은 두 곳에서 같다. 가장 좋은 규칙은 새 예에서 드문 답이 나올 때만 틀린다. 이웃을 따르면 이웃에서 드문 답이 나올 때도 틀릴 수 있다. 그래서 두 입력이 같으면, 이웃을 따를 때 틀릴 확률은 가장 좋은 규칙이 틀릴 확률의 두 배 이하다.</p>
+  </details>
+</div>
+
+<p>예가 유한하면 두 배를 넘을 수도 있다. 모종판에서 한 판만 심고 그 답을 따르면 평균 오차는 약 0.491로, Bayes error의 두 배인 0.4보다 크다.</p>
+
+<p>정리에는 ‘가까운 입력의 답은 비슷하다’는 가정이 없다. 입력이 유한 개이고 예가 한없이 많아지면, 새 입력과 같은 입력의 예가 훈련 자료에 있을 확률이 1에 가까워지기 때문이다. 그 가정은 예가 유한해서 같은 입력의 예가 없거나 $k$개보다 적을 때 쓴다.</p>
+
+<p>입력이 연속이면 정확히 같은 입력이 다시 나올 확률이 0이라 이 증명을 쓸 수 없다.</p>
+
+<h2 id="neighbors">이웃을 늘리면</h2>
+
+<p>모종판에서 이웃 하나를 따르면 판이 한없이 많아질 때 평균 오차는 0.2933에 가까워진다. 이 값은 Bayes error 0.2보다 크다. 이웃을 늘리면 이 차이를 줄일 수 있을까?</p>
+
+<p>20&nbsp;°C의 새 판에서 이웃 셋이 모두 20&nbsp;°C의 판이라고 하자. 다수결이 0이려면 답이 모두 0이거나 하나만 1이어야 한다. 그 확률은 $0.2^3+3\cdot0.8\cdot0.2^2=0.104$다. 이웃 하나의 답이 0일 확률 0.2보다 작다. 그래서 틀릴 확률도 0.32에서 $0.896\times0.2+0.104\times0.8\approx0.262$로 줄어든다.</p>
+
+<p>판이 한없이 많아서 이웃을 늘려도 모두 같은 온도의 판이라고 하자. 그러면 이웃을 늘릴수록 그 가운데 싹이 튼 비율은 <a href="047-random-variables.html#theorem-large-numbers">큰수의 법칙</a>에 따라 싹틀 확률에 가까워진다. 모종판의 싹틀 확률은 어느 온도에서도 $\frac12$이 아니다. 그래서 다수결이 가장 좋은 답과 같을 확률은 1에, 평균 오차는 0.2에 가까워진다.</p>
+
+<div class="table-wrap" id="table-k">
+<table>
+  <caption>기록과 새 판을 모두 다시 뽑은 평균 오차</caption>
+  <thead><tr><th>판의 수</th><th>$k=1$</th><th>$k=3$</th><th>$k=5$</th><th>$k=11$</th></tr></thead>
+  <tbody>
+    <tr><th>12</th><td>0.310</td><td>0.314</td><td>0.365</td><td>0.485</td></tr>
+    <tr><th>60</th><td>0.293</td><td>0.248</td><td>0.231</td><td>0.221</td></tr>
+    <tr><th>한없이<br>많을 때</th><td>0.293</td><td>0.248</td><td>0.231</td><td>0.215</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>판이 열둘이면 같은 온도의 판은 평균 두 판뿐이다. $k=11$이면 이웃은 대부분 다른 온도의 판이라 평균 오차가 오히려 커진다.</p>
+
+<p class="question">판이 60개일 때 $k$를 1에서 59까지 키우면 평균 오차는 어떻게 변할까? $k=59$이면 어느 온도에서 가장 많이 틀릴까? 먼저 예상하고 손잡이를 움직여 보자.</p>
+
+<figure class="interactive" id="fig-k">
+  <svg class="plot" viewBox="0 0 312 46" width="312" height="46" aria-hidden="true">
+    <rect x="4" y="5" width="20" height="15" class="fill-accent"/>
+    <text x="32.0" y="18.0" class="label" text-anchor="start">이웃의 다수결을 따를 때</text>
+    <path d="M2 35L26 35" class="line warm" style="stroke-width:4"/>
+    <text x="32.0" y="40.0" class="label" text-anchor="start">가장 좋은 답으로 예측할 때</text>
+  </svg>
+  <div class="plot-host" id="k-plot"></div>
+  <div class="readout" aria-live="polite">여섯 온도의 평균 <b id="k-mean">0.293</b></div>
+  <div class="controls">
+    <div class="control">
+      <label for="k-range">이웃의 수 $k$ = <b id="k-number">1</b></label>
+      <input type="range" id="k-range" min="0" max="10" step="1" value="0" aria-valuetext="이웃 1개">
+    </div>
+  </div>
+  <figcaption><b>판이 60개일 때 온도마다 틀릴 확률.</b> 가로는 새 판의 온도(°C), 막대의 높이는 기록을 다시 뽑아 평균한 값이다. 가장 좋은 답으로 예측할 때의 평균은 0.2다. 손잡이의 눈금은 간격이 같지 않다.</figcaption>
+</figure>
+
+<p>$k=11$까지 키우면 평균은 0.221로 줄고, 그 뒤 $k=45$일 때까지 다시 커진다. 이웃이 많으면 한 판에서 우연히 나온 답에는 덜 좌우된다. 하지만 같은 온도의 판은 평균 열 판뿐이라, 싹틀 확률이 다른 온도의 판도 점점 많이 들어온다.</p>
+
+<p>$k=59$이면 한 판만 빼고 모두 이웃이다. 여섯 싹틀 확률의 평균은 약 0.433으로 절반보다 작다. 그래서 어느 온도에서나 대개 0으로 예측하고, 싹이 틀 때가 더 많은 20&nbsp;°C와 25&nbsp;°C에서 가장 많이 틀린다.</p>
+
+<p>$k=45$이면 새 판에서 가장 먼 열다섯 판이 빠진다. 싹틀 확률이 0.8과 0.9인 20&nbsp;°C와 25&nbsp;°C는 여섯 온도의 가운데에 있다. 그래서 온도마다 판이 거의 같은 수라면, 새 판이 어느 온도에 있든 빠지는 판의 싹틀 확률은 모두 0.4 이하다. 그러면 남은 이웃에서는 1이 절반을 조금 넘기 쉽다. 판의 수는 기록마다 다르지만, 기록을 다시 뽑아 구해도 1로 예측할 확률은 어느 온도에서나 절반을 넘는다. $k=59$이면 약 0.17이다.</p>
+
+<p>그래서 $k=45$이면 0이 더 좋은 네 온도에서 많이 틀린다. $k$를 45에서 59로 키우면 이 네 온도에서는 오차가 줄고 20&nbsp;°C와 25&nbsp;°C에서는 늘어난다. 줄어든 양이 더 커서, 평균은 약 0.492에서 0.456으로 작아진다.</p>
+
+<h3 id="choose">기록만으로 $k$ 정하기</h3>
+
+<p>싹틀 확률을 모르면 <a href="#fig-k">온도마다 틀릴 확률의 그림</a>을 그릴 수 없다. 처음의 열두 판만으로 $k$를 정해 보자. 한 판씩 빼고 나머지 열한 판으로 그 판의 답을 예측하는 <a href="892-cross-validation.html#def-k-fold">leave-one-out cross-validation</a>을 쓴다. 예를 들어 4번 판을 빼면 30&nbsp;°C에는 답이 0인 8번 판만 남는다. $k=1$이면 0으로 예측해 틀린다.</p>
+
+<div class="table-wrap" id="table-loo">
+<table>
+  <caption>한 판씩 빼고 예측했을 때 틀린 판</caption>
+  <thead><tr><th>$k$</th><th>틀린 판의 번호</th><th>틀린 판의 수</th></tr></thead>
+  <tbody>
+    <tr><th>1</th><td>4, 8</td><td>2</td></tr>
+    <tr><th>3</th><td>4</td><td>1</td></tr>
+    <tr><th>5</th><td>2, 3, 4, 6, 8, 10, 11</td><td>7</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>틀린 판은 <a href="#fig-record">처음 기록</a>에서 확인할 수 있다. $k=5$이면 20&nbsp;°C의 세 판에서도 모두 틀린다. 한 판을 빼면 20&nbsp;°C에는 1이 둘만 남고, 다음으로 가까운 판 가운데 먼저 적힌 셋은 모두 15&nbsp;°C의 0이기 때문이다.</p>
+
+<p>틀린 판이 가장 적으므로 이 기록으로는 $k=3$으로 정한다. 그렇다고 $k=3$이 언제나 낫다는 뜻은 아니다. 앞의 <a href="#table-k">평균 오차 표</a>에서 열두 판을 다시 뽑아 평균한 값은 $k=1$이 0.310, $k=3$이 0.314로 $k=1$이 조금 더 작다. 또 틀린 비율 $\frac1{12}$은 $k$를 정하는 데 쓴 값이므로 <a href="892-cross-validation.html#smallest">새 판에서 틀릴 확률의 추정값</a>으로 쓰지 않는다.</p>
+
+<h2 id="distance">무엇이 가장 비슷한 예일까</h2>
+
+<p>지금까지는 온도의 차가 가장 작은 판을 ‘가장 비슷한 예’라고 했다. 물의 양도 함께 적어 두었다면 어떤 판이 더 비슷한지부터 정해야 한다.</p>
+
+<p>온도를 여섯 가지로 정해 두지 않은 다른 기록을 보자. 여섯 판의 온도(°C)와 물의 양(L)은 (21,&nbsp;3), (24,&nbsp;1), (8,&nbsp;3), (14,&nbsp;1), (27,&nbsp;3), (32,&nbsp;1)이다. 21&nbsp;°C의 판에서는 싹이 텄고 24&nbsp;°C의 판에서는 트지 않았다. 새 판은 (20,&nbsp;1)이다.</p>
+
+<p>이웃은 하나만 정하자. 두 판의 값의 차를 변수마다 구해 제곱하고, 모두 더해 제곱근을 구한다. 좌표평면에서 두 점 사이의 거리와 같은 계산이다. 변수가 몇이든 이렇게 구한 거리를 <b>Euclidean distance</b>라고 한다. 21&nbsp;°C의 판까지는 $\sqrt{1^2+2^2}\approx2.24$, 24&nbsp;°C의 판까지는 $\sqrt{4^2+0^2}=4$다. 21&nbsp;°C의 판이 이웃이다.</p>
+
+<p>물의 양을 적을 때 100&nbsp;mL를 1로 적으면 어떨까? 1&nbsp;L는 10, 3&nbsp;L는 30이 된다. 두 거리는 $\sqrt{1^2+20^2}\approx20.02$와 4로 바뀐다. 이번에는 24&nbsp;°C의 판이 이웃이다.</p>
+
+<figure id="fig-units">
+  <div class="small-multiples two">
+    <div><p class="cell-title">세로: 물의 양 (L)</p><svg class="plot" viewBox="0 0 240 272" width="240" height="272" role="img" aria-label="물의 양을 L로 적은 평면. 새 판 (20, 1)에서 싹이 튼 (21, 3)까지 거리는 2.24, 트지 않은 (24, 1)까지는 4다. 예측은 1이다.">
+    <rect x="34" y="10" width="196" height="196" style="fill:none;stroke:var(--rule);stroke-width:1.2"/>
+    <path d="M48.0 10L48.0 206" class="grid"/>
+    <text x="48.0" y="223.0" class="tick" text-anchor="middle">19</text>
+    <path d="M76.0 10L76.0 206" class="grid"/>
+    <text x="76.0" y="223.0" class="tick" text-anchor="middle">20</text>
+    <path d="M104.0 10L104.0 206" class="grid"/>
+    <text x="104.0" y="223.0" class="tick" text-anchor="middle">21</text>
+    <path d="M132.0 10L132.0 206" class="grid"/>
+    <text x="132.0" y="223.0" class="tick" text-anchor="middle">22</text>
+    <path d="M160.0 10L160.0 206" class="grid"/>
+    <text x="160.0" y="223.0" class="tick" text-anchor="middle">23</text>
+    <path d="M188.0 10L188.0 206" class="grid"/>
+    <text x="188.0" y="223.0" class="tick" text-anchor="middle">24</text>
+    <path d="M216.0 10L216.0 206" class="grid"/>
+    <text x="216.0" y="223.0" class="tick" text-anchor="middle">25</text>
+    <path d="M34 192.0L230 192.0" class="grid"/>
+    <text x="28.0" y="196.0" class="tick" text-anchor="end">0</text>
+    <path d="M34 164.0L230 164.0" class="grid"/>
+    <text x="28.0" y="168.0" class="tick" text-anchor="end">1</text>
+    <path d="M34 136.0L230 136.0" class="grid"/>
+    <text x="28.0" y="140.0" class="tick" text-anchor="end">2</text>
+    <path d="M34 108.0L230 108.0" class="grid"/>
+    <text x="28.0" y="112.0" class="tick" text-anchor="end">3</text>
+    <path d="M34 80.0L230 80.0" class="grid"/>
+    <text x="28.0" y="84.0" class="tick" text-anchor="end">4</text>
+    <path d="M34 52.0L230 52.0" class="grid"/>
+    <text x="28.0" y="56.0" class="tick" text-anchor="end">5</text>
+    <path d="M34 24.0L230 24.0" class="grid"/>
+    <text x="28.0" y="28.0" class="tick" text-anchor="end">6</text>
+    <path d="M76.0 164.0L104.0 108.0" class="line accent" style="stroke-width:3"/>
+    <path d="M76.0 164.0L188.0 164.0" class="line muted dashed"/>
+    <rect x="97.0" y="101.0" width="14" height="14" style="fill:var(--paper);stroke:var(--accent);stroke-width:4"/>
+    <circle cx="188.0" cy="164.0" r="7" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <path d="M69.0 157.0l14 14m0 -14l-14 14" class="line curve" style="stroke-width:2.6"/>
+    <text x="72.0" y="190.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">새 판</text>
+    <text x="118.0" y="136.0" class="label accent" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">2.24</text>
+    <text x="140.0" y="184.0" class="label muted" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">4</text>
+    <text x="230.0" y="240.0" class="axis-label" text-anchor="end">온도 (°C)</text>
+    <text x="132.0" y="264.0" class="label" text-anchor="middle">이웃은 21 °C의 판, 예측 1</text>
+  </svg></div>
+    <div><p class="cell-title">세로: 물의 양 (100&nbsp;mL)</p><svg class="plot" viewBox="0 0 240 272" width="240" height="272" role="img" aria-label="물의 양을 100 mL를 1로 적은 평면. 새 판 (20, 10)에서 싹이 튼 (21, 30)까지 거리는 20.02, 트지 않은 (24, 10)까지는 4다. 예측은 0이다.">
+    <rect x="34" y="10" width="196" height="196" style="fill:none;stroke:var(--rule);stroke-width:1.2"/>
+    <path d="M34.0 10L34.0 206" class="grid"/>
+    <text x="34.0" y="223.0" class="tick" text-anchor="middle">10</text>
+    <path d="M99.3 10L99.3 206" class="grid"/>
+    <text x="99.3" y="223.0" class="tick" text-anchor="middle">20</text>
+    <path d="M164.7 10L164.7 206" class="grid"/>
+    <text x="164.7" y="223.0" class="tick" text-anchor="middle">30</text>
+    <path d="M230.0 10L230.0 206" class="grid"/>
+    <text x="230.0" y="223.0" class="tick" text-anchor="middle">40</text>
+    <path d="M34 173.3L230 173.3" class="grid"/>
+    <text x="28.0" y="177.3" class="tick" text-anchor="end">10</text>
+    <path d="M34 108.0L230 108.0" class="grid"/>
+    <text x="28.0" y="112.0" class="tick" text-anchor="end">20</text>
+    <path d="M34 42.7L230 42.7" class="grid"/>
+    <text x="28.0" y="46.7" class="tick" text-anchor="end">30</text>
+    <path d="M99.3 173.3L125.5 173.3" class="line accent" style="stroke-width:3"/>
+    <path d="M99.3 173.3L105.9 42.7" class="line muted dashed"/>
+    <rect x="98.9" y="35.7" width="14" height="14" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.6"/>
+    <circle cx="125.5" cy="173.3" r="7" style="fill:var(--paper);stroke:var(--accent);stroke-width:4"/>
+    <path d="M92.3 166.3l14 14m0 -14l-14 14" class="line curve" style="stroke-width:2.6"/>
+    <text x="85.3" y="178.3" class="label" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">새 판</text>
+    <text x="115.9" y="112.0" class="label muted" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">20.02</text>
+    <text x="114.4" y="198.3" class="label accent" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">4</text>
+    <text x="230.0" y="240.0" class="axis-label" text-anchor="end">온도 (°C)</text>
+    <text x="132.0" y="264.0" class="label" text-anchor="middle">이웃은 24 °C의 판, 예측 0</text>
+  </svg></div>
+  </div>
+  <figcaption><b>단위를 바꾸자 이웃이 바뀌었다.</b> ×표는 새 판, 네모는 싹이 튼 21&nbsp;°C의 판, 동그라미는 트지 않은 24&nbsp;°C의 판이다. 굵은 선으로 이은 판이 이웃이다. 한 그림 안에서는 가로 1과 세로 1의 길이가 같다. 두 그림의 눈금은 다르다. 어느 단위로 적어도 이웃이 되지 않는 네 판은 그리지 않았다.</figcaption>
+</figure>
+
+<h3 id="scaling">Feature scaling: 변수의 크기 맞추기</h3>
+
+<p>단위에 따라 예측이 달라지지 않게 하려면 변수마다 평균을 빼고 표준편차로 나누는 <a href="102-principal-components.html#scaling">standardization</a>을 하면 된다. 여섯 판의 온도는 평균 21, 표준편차 8이고 물의 양은 평균 2, 표준편차 1이다. 두 값의 차에서는 평균이 상쇄되므로 차를 표준편차로 나누면 된다. 21&nbsp;°C의 판까지는 $\sqrt{(1/8)^2+2^2}\approx2.00$, 24&nbsp;°C의 판까지는 $4/8=0.5$다. 24&nbsp;°C의 판이 이웃이다.</p>
+
+<p>이제 물의 양을 100&nbsp;mL 단위로 적어도 이웃은 바뀌지 않는다. 차와 표준편차가 똑같이 10배가 되어 나눈 값이 그대로다.</p>
+
+<div class="box definition" id="def-scaling">
+  <p class="box-label">정의 · feature scaling</p>
+  <p>변수마다 정한 수를 빼고 양수로 나누어 변수들의 크기를 맞추는 일을 <b>feature scaling</b>이라고 한다. Standardization도 그중 하나다. 빼고 나눌 수는 훈련 자료에서만 구하고, 새 예에도 같은 수를 쓴다.</p>
+</div>
+
+<h3 id="metric">거리를 정하는 것도 가정이다</h3>
+
+<p>앞의 여섯 판에서 standardization을 하면 온도 8&nbsp;°C의 차와 물 1&nbsp;L의 차를 똑같이 센다. 그런데 싹트는 데 온도만 관계있고 물의 양은 관계없다고 하자. 그러면 더 비슷한 예는 온도가 1&nbsp;°C만 다른 21&nbsp;°C의 판이다. 하지만 standardization을 하면 24&nbsp;°C의 판이 이웃이 된다. 단위에 좌우되지 않는다고 해서 문제에 맞는 거리라는 보장은 없다.</p>
+
+<p>무엇을 가깝다고 볼지도 이 방법의 inductive bias다. 거리도 $k$처럼 배우기 전에 정하고, 후보가 여럿이면 cross-validation으로 비교할 수 있다.</p>
+
+<h3 id="cosine">Similarity measure와 cosine similarity</h3>
+
+<p>거리 말고도 두 예가 얼마나 비슷한지 수로 나타내는 방법이 있다. 거리까지 넣어 이런 방법을 <b>similarity measure</b>라고 한다. Euclidean distance는 작을수록 비슷하다고 본다. 영벡터가 아닌 두 벡터가 이루는 각의 코사인은 <b>cosine similarity</b>라 하고, 클수록 비슷하다고 본다. <a href="037-vectors.html#box-uses">벡터 장</a>에서 본 코사인 유사도다.</p>
+
+<p>그 장에서는 <a href="037-vectors.html#fig-words">세 글</a>에 두 낱말이 나온 횟수를 차례로 적었다. 글 가는 $(3,1)$, 글 나는 $(6,2)$, 글 다는 $(1,3)$이다. 거리는 글 가에서 글 나까지 약 3.16, 글 다까지 약 2.83이라 글 다가 더 비슷하다. Cosine similarity는 글 가와 방향이 같은 글 나에서 1, 글 다에서 0.6이라 글 나가 더 비슷하다. 구하는 방법에 따라 가장 비슷한 예가 달라질 수 있다.</p>
+
+<h2 id="answer">가장 비슷한 예의 답을 따르면</h2>
+
+<div class="box key" id="box-answer">
+  <p class="box-label">처음 질문에 대한 답</p>
+  <p><b>예가 한없이 많아지면, 가장 비슷한 예 하나의 답만 따라도 평균 오차의 극한은 Bayes error의 두 배를 넘지 않는다.</b> 입력이 유한 개이고 예와 새 예를 같은 분포에서 서로 독립으로 뽑을 때의 <a href="#thm-nn">정리</a>다. 예가 유한하면 두 배를 넘을 수도 있다.</p>
+  <ul>
+    <li><b>모종판에서는.</b> Bayes error가 0.2이고 이웃 하나를 따를 때의 극한은 약 0.293이다.</li>
+    <li><b>이웃을 늘리면.</b> 판의 수를 그대로 두고 $k$를 계속 키우면 한 판에서 우연히 나온 답에는 덜 좌우되지만, 싹틀 확률이 다른 온도의 판이 들어온다.</li>
+    <li><b>무엇을 가정하나.</b> 분포의 꼴은 정하지 않는다. 같은 입력의 예가 없거나 $k$개보다 적으면 가까운 입력의 답이 비슷하다고 가정한다. 무엇이 가까운지는 거리로 정한다.</li>
+  </ul>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>온도와 물의 양 말고도 백 가지를 더 적어 둔다면 가장 가까운 예는 정말 가까울까? <a href="900-curse-of-dimensionality.html">Curse of dimensionality</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li>이웃의 입력이 새 예의 입력과 같고 그 입력에서 답이 1일 확률이 $q$이면, 이웃 하나를 따를 때 <a href="#six-temperatures">틀릴 확률은 $2q(1-q)$</a>다. 이웃의 답과 새 예의 답이 서로 다를 확률이다.</li>
+    <li>$k$는 배우기 전에 정한다. 기록만 있으면 <a href="#choose">cross-validation</a>으로 비교한다.</li>
+    <li>변수의 <a href="#fig-units">단위를 바꾸면 이웃이 달라질 수 있다</a>. Standardization을 하면 단위의 영향은 없어지지만, 문제에 맞는 거리인지는 따로 따져야 한다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-limit">
+  <p class="box-label">질문 1 · 입력이 둘일 때의 극한</p>
+  <p>입력은 둘이고 나올 확률은 $\frac14$과 $\frac34$이다. 답이 1일 확률은 첫째 입력에서 0.9, 둘째 입력에서 0.3이다. 예가 한없이 많아질 때 이웃 하나를 따르는 규칙의 평균 오차는 어떤 값에 수렴할까? Bayes error는 얼마일까?</p>
+  <details><summary>답 보기</summary>
+    <p>입력마다 틀릴 확률은 $2\cdot0.9\cdot0.1=0.18$과 $2\cdot0.3\cdot0.7=0.42$다. 나올 확률을 곱해 더하면 $\frac14\cdot0.18+\frac34\cdot0.42=0.36$이다.</p>
+    <p>가장 좋은 답이 틀릴 확률은 0.1과 0.3이므로 Bayes error는 $\frac14\cdot0.1+\frac34\cdot0.3=0.25$다.</p>
+    <p>0.30이 나왔다면 나올 확률을 곱하지 않은 것이다. 0.375는 극한이 아니라 정리의 $2R^*(1-R^*)$이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-units">
+  <p class="box-label">질문 2 · 단위를 바꾼 뒤의 이웃</p>
+  <p>훈련 자료에서 온도는 평균 20&nbsp;°C, 표준편차 5&nbsp;°C이고 물의 양은 평균 2&nbsp;L, 표준편차 0.5&nbsp;L다. Standardization을 한 뒤 Euclidean distance로 이웃을 정한다. 새 판 (25,&nbsp;2)의 이웃 하나는 답이 1인 (24,&nbsp;3)과 답이 0인 (20,&nbsp;2.5) 가운데 어느 것일까? 물의 양을 mL로 바꾸어 적고 다시 standardization하면 이웃이 바뀔까?</p>
+  <details><summary>답 보기</summary>
+    <p>차를 표준편차로 나눈다. (24,&nbsp;3)까지는 $\sqrt{(1/5)^2+(1/0.5)^2}\approx2.01$, (20,&nbsp;2.5)까지는 $\sqrt{(5/5)^2+(0.5/0.5)^2}\approx1.41$이다. 이웃은 (20,&nbsp;2.5)이고 예측은 0이다.</p>
+    <p>mL로 적으면 물의 양의 차도 표준편차도 1000배가 되어 나눈 값이 같다. 이웃은 바뀌지 않는다.</p>
+    <p>(24,&nbsp;3)이 나왔다면 적힌 수 그대로 계산했거나 평균만 뺀 것이다. 이때 거리는 약 1.41과 5.02다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-sentence">
+  <p class="box-label">질문 3 · 틀린 문장 고치기</p>
+  <p>다음 문장은 왜 틀렸을까? ‘모종판 60개의 기록으로 이웃 하나를 따르는 규칙을 배웠다. Bayes error가 $\frac15$이므로 이 규칙이 새 판에서 틀릴 확률은 $\frac25$를 넘지 않는다.’</p>
+  <details><summary>답 보기</summary>
+    <p>정리는 훈련 자료를 다시 뽑아 평균한 오차의 극한에 관한 것이지, 기록 하나로 배운 규칙의 risk에 관한 것이 아니다.</p>
+    <p>예를 들어 온도마다 이웃이 된 판의 답이 10&nbsp;°C부터 차례로 1, 0, 1, 0, 0, 0이면, 이 규칙의 risk는 $\frac{0.9+0.3+0.2+0.9+0.4+0.1}6=\frac7{15}$로 $\frac25$보다 크다. 판이 60개이면 거의 모든 기록에 여섯 온도가 다 있다. 그런 기록만 보면, 기록을 다시 뽑을 때 risk가 $\frac25$를 넘는 비율은 약 10%다.</p>
+    <p>고친 문장은 이렇다. ‘판의 수를 한없이 늘리면, 기록을 다시 뽑아 평균한 오차의 극한은 $\frac25$를 넘지 않는다. 기록 하나로 배운 규칙은 이보다 많이 틀릴 수도 있다.’</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const byId = id => document.getElementById(id);
+  const best = [0.1, 0.3, 0.2, 0.1, 0.4, 0.1];
+  const tint = (node, css) => node.setAttribute('style', css);
+
+  Plot.create(byId('curve-plot'), {
+    x: [0, 0.5], y: [0, 0.6], aspect: 0.92, maxWidth: 460, pad: {l: 36, r: 14, t: 10, b: 42},
+    xTicks: [0, 0.1, 0.2, 0.3, 0.4, 0.5], yTicks: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
+    xLabel: '가장 좋은 답이 틀릴 확률 r',
+    label: '이웃 하나를 따를 때 틀릴 확률 2r(1-r)은 r과 2r 사이에 있다. 여섯 온도의 점과 평균 (0.2, 0.2933)이 있다.'
+  }, function (fig) {
+    const lead = (a, b) => tint(fig.line(a, b, {cls: 'muted'}), 'stroke-width:1.2');
+    fig.line([0, 0], [0.5, 0.5], {cls: 'curve'});
+    fig.line([0, 0], [0.3, 0.6], {cls: 'warm dashed'});
+    tint(fig.curve(r => 2 * r * (1 - r), {cls: 'accent'}), 'stroke-width:3.2');
+    lead([0.1, 0.18], [0.13, 0.075]);
+    lead([0.2, 0.32], [0.155, 0.45]);
+    lead([0.2, 22 / 75], [0.27, 0.165]);
+    lead([0.3, 0.42], [0.35, 0.275]);
+    [0.1, 0.2, 0.3, 0.4].forEach(r => fig.point([r, 2 * r * (1 - r)], {cls: 'accent', r: 5}));
+    const mark = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    mark.setAttribute('d', `M${fig.sx(0.2)} ${fig.sy(22 / 75) - 7}l7 7l-7 7l-7 -7z`);
+    mark.setAttribute('class', 'dot hollow');
+    fig.text([0, 0], '').parentNode.appendChild(mark);
+    fig.text([0.115, 0.04], '10, 25, 35 °C: 0.18');
+    fig.text([0.175, 0.465], '20 °C: 0.32', {anchor: 'end'});
+    fig.text([0.33, 0.235], '15 °C: 0.42');
+    fig.text([0.4, 0.48], '30 °C: 0.48', {anchor: 'middle', dy: -14});
+    fig.text([0.275, 0.13], '평균: 0.2933');
+  });
+
+  // 판 60개. 줄은 k, 칸은 10 °C부터 차례로 그 온도에서 틀릴 확률이다. 이항분포로 계산해 반올림했다.
+  const counts = [1, 3, 5, 7, 9, 11, 15, 21, 31, 45, 59];
+  const errors = [
+    [0.18000, 0.42000, 0.32000, 0.18000, 0.48000, 0.18000],
+    [0.12246, 0.38644, 0.26247, 0.12249, 0.47042, 0.12249],
+    [0.10714, 0.36570, 0.23534, 0.10735, 0.46369, 0.10735],
+    [0.10293, 0.35268, 0.22231, 0.10360, 0.45902, 0.10360],
+    [0.10194, 0.34601, 0.21720, 0.10336, 0.45667, 0.10339],
+    [0.10182, 0.34423, 0.21624, 0.10414, 0.45661, 0.10432],
+    [0.10300, 0.34703, 0.21770, 0.10600, 0.46024, 0.10929],
+    [0.11863, 0.35154, 0.21903, 0.10814, 0.46603, 0.15253],
+    [0.27642, 0.39522, 0.23968, 0.13125, 0.48934, 0.42196],
+    [0.53973, 0.51986, 0.41647, 0.36922, 0.52145, 0.58578],
+    [0.23863, 0.36931, 0.69603, 0.76137, 0.43466, 0.23863]
+  ];
+  const slider = byId('k-range');
+  const plot = Plot.create(byId('k-plot'), {
+    x: [0, 6], y: [0, 0.8], aspect: 0.6, maxWidth: 460, pad: {l: 36, r: 8, t: 10, b: 30},
+    xTicks: best.map((_, j) => j + 0.5), xFormat: x => String(10 + 5 * (x - 0.5)), yTicks: [0, 0.2, 0.4, 0.6, 0.8],
+    label: '새 판의 온도마다 틀릴 확률의 막대. 손잡이로 이웃의 수를 바꾼다.'
+  }, function (fig) {
+    errors[Number(slider.value)].forEach(function (e, j) {
+      fig.rect([j + 0.2, 0], [j + 0.8, e], {cls: 'fill-accent'});
+      tint(fig.line([j + 0.12, best[j]], [j + 0.88, best[j]], {cls: 'warm'}), 'stroke-width:4');
+    });
+  });
+  function draw() {
+    const i = Number(slider.value);
+    const mean = errors[i].reduce((a, b) => a + b, 0) / 6;
+    byId('k-number').textContent = counts[i];
+    byId('k-mean').textContent = (mean + 1e-9).toFixed(3);
+    slider.setAttribute('aria-valuetext', `이웃 ${counts[i]}개`);
+    plot.redraw();
+  }
+  slider.addEventListener('input', draw);
+  draw();
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
