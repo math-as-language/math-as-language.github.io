@@ -5,18 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Linear discriminant analysis · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="machine-learning">
 <meta name="book:order" content="4795">
-<meta name="book:summary" content="무리마다 잰 값의 분포를 배워 Bayes&#x27; theorem으로 뒤집으면, 경계를 바로 배우는 것과 무엇이 다른가?">
+<meta name="book:summary" content="무리마다 입력의 분포를 배워 Bayes&#x27; theorem으로 각 무리일 확률을 구하면, 그 확률을 바로 배우는 것과 무엇이 다른가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="무리마다 잰 값의 분포를 배워 Bayes&#x27; theorem으로 뒤집으면, 경계를 바로 배우는 것과 무엇이 다른가?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<style>
+#table-two table { width:100%; max-width:520px; }
+#table-two :is(td, th), #far-readout :is(td, th) { padding-inline:5px; text-align:center; }
+#far-readout th:first-child { text-align:left; }
+</style>
+<meta name="description" content="무리마다 입력의 분포를 배워 Bayes&#x27; theorem으로 각 무리일 확률을 구하면, 그 확률을 바로 배우는 것과 무엇이 다른가?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/901-linear-discriminant-analysis.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
 <meta property="og:title" content="Linear discriminant analysis">
-<meta property="og:description" content="무리마다 잰 값의 분포를 배워 Bayes&#x27; theorem으로 뒤집으면, 경계를 바로 배우는 것과 무엇이 다른가?">
+<meta property="og:description" content="무리마다 입력의 분포를 배워 Bayes&#x27; theorem으로 각 무리일 확률을 구하면, 그 확률을 바로 배우는 것과 무엇이 다른가?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/901-linear-discriminant-analysis.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -33,10 +39,759 @@
 
 <header class="chapter-head">
   <h1>Linear discriminant analysis</h1>
-  <p class="lead">무리마다 잰 값의 분포를 배워 Bayes&#x27; theorem으로 뒤집으면, 경계를 바로 배우는 것과 무엇이 다른가?</p>
+  <p class="lead">무리마다 입력의 분포를 배워 Bayes&#x27; theorem으로 각 무리일 확률을 구하면, 그 확률을 바로 배우는 것과 무엇이 다른가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">둘째 수치는 쓰지 않아도 될까</h2>
+
+<p>검사를 받는 사람 가운데 열두 명을 무작위로 뽑아 검사 수치 두 개를 적었다. 병이 없는 사람과 있는 사람이 여섯 명씩이었다. 수치는 설명을 위해 만든 것이다.</p>
+
+<figure id="fig-people">
+  <svg class="plot" viewBox="0 0 348 28" width="348" height="28" aria-hidden="true">
+    <circle cx="12.0" cy="12.0" r="6.5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="28.0" y="17.0" class="label" text-anchor="start">병이 없는 사람</text>
+    <rect x="142.0" y="6.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <text x="164.0" y="17.0" class="label" text-anchor="start">병이 있는 사람</text>
+    <path d="M277.5 5.5l13.0 13.0m0 -13.0l-13.0 13.0" class="line warm" style="stroke-width:3.2"/>
+    <text x="300.0" y="17.0" class="label" text-anchor="start">새 사람</text>
+  </svg>
+  <svg class="plot" viewBox="0 0 348 302" width="348" height="302" role="img" aria-label="열두 사람의 두 수치. 병이 없는 사람은 (5,7), (6,6), (3,3), (2,4), (5,4), (3,6), 병이 있는 사람은 (7,7), (8,6), (5,3), (4,4), (7,4), (5,6)이다. 새 사람은 (5.5,7)과 (5.5,4)다.">
+    <path d="M30.0 24V252.0" class="grid"/>
+    <text x="30.0" y="269.0" class="tick" text-anchor="middle">1</text>
+    <path d="M68.0 24V252.0" class="grid"/>
+    <text x="68.0" y="269.0" class="tick" text-anchor="middle">2</text>
+    <path d="M106.0 24V252.0" class="grid"/>
+    <text x="106.0" y="269.0" class="tick" text-anchor="middle">3</text>
+    <path d="M144.0 24V252.0" class="grid"/>
+    <text x="144.0" y="269.0" class="tick" text-anchor="middle">4</text>
+    <path d="M182.0 24V252.0" class="grid"/>
+    <text x="182.0" y="269.0" class="tick" text-anchor="middle">5</text>
+    <path d="M220.0 24V252.0" class="grid"/>
+    <text x="220.0" y="269.0" class="tick" text-anchor="middle">6</text>
+    <path d="M258.0 24V252.0" class="grid"/>
+    <text x="258.0" y="269.0" class="tick" text-anchor="middle">7</text>
+    <path d="M296.0 24V252.0" class="grid"/>
+    <text x="296.0" y="269.0" class="tick" text-anchor="middle">8</text>
+    <path d="M334.0 24V252.0" class="grid"/>
+    <text x="334.0" y="269.0" class="tick" text-anchor="middle">9</text>
+    <path d="M30 252.0H334.0" class="grid"/>
+    <text x="23.0" y="256.0" class="tick" text-anchor="end">2</text>
+    <path d="M30 214.0H334.0" class="grid"/>
+    <text x="23.0" y="218.0" class="tick" text-anchor="end">3</text>
+    <path d="M30 176.0H334.0" class="grid"/>
+    <text x="23.0" y="180.0" class="tick" text-anchor="end">4</text>
+    <path d="M30 138.0H334.0" class="grid"/>
+    <text x="23.0" y="142.0" class="tick" text-anchor="end">5</text>
+    <path d="M30 100.0H334.0" class="grid"/>
+    <text x="23.0" y="104.0" class="tick" text-anchor="end">6</text>
+    <path d="M30 62.0H334.0" class="grid"/>
+    <text x="23.0" y="66.0" class="tick" text-anchor="end">7</text>
+    <path d="M30 24.0H334.0" class="grid"/>
+    <text x="23.0" y="28.0" class="tick" text-anchor="end">8</text>
+    <path d="M30 24V252.0H334.0" class="axis" style="fill:none"/>
+    <text x="334.0" y="287.0" class="axis-label" text-anchor="end">첫째 수치</text>
+    <text x="30.0" y="18.0" class="axis-label" text-anchor="start">둘째 수치</text>
+    <circle cx="182.0" cy="62.0" r="6.5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="220.0" cy="100.0" r="6.5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="106.0" cy="214.0" r="6.5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="68.0" cy="176.0" r="6.5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="182.0" cy="176.0" r="6.5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="106.0" cy="100.0" r="6.5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <rect x="252.0" y="56.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="290.0" y="94.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="176.0" y="208.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="138.0" y="170.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="252.0" y="170.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="176.0" y="94.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <path d="M194.5 55.5l13.0 13.0m0 -13.0l-13.0 13.0" class="line warm" style="stroke-width:3.2"/>
+    <path d="M194.5 169.5l13.0 13.0m0 -13.0l-13.0 13.0" class="line warm" style="stroke-width:3.2"/>
+  </svg>
+  <figcaption><b>열두 사람의 기록과 새로 온 두 사람.</b> 새 사람의 수치는 (5.5,&nbsp;7)과 (5.5,&nbsp;4)다.</figcaption>
+</figure>
+
+<p>새 사람에게 병이 있을까? 없으면 0, 있으면 1로 예측하자. 병이 없는 무리와 있는 무리의 비율과 분포는 모른다.</p>
+
+<div class="box attempt" id="attempt-first">
+  <p class="box-label">시도 · 첫째 수치만 본다</p>
+  <p>둘째 수치의 평균은 두 무리에서 모두 5라 쓰지 않아도 될 것 같다. 첫째 수치의 평균은 병이 없는 무리에서 4, 있는 무리에서 6이다. 한가운데 5를 넘으면 1, 나머지는 0으로 예측하자. 새 사람은 둘 다 5.5라 예측도 둘 다 1이다.</p>
+  <p class="verdict"><b>막힌 곳.</b> 둘째 수치가 같은 사람끼리 비교하면 한가운데가 5가 아니다.</p>
+</div>
+
+<p>둘째 수치가 7인 두 사람의 첫째 수치는 병이 없는 쪽이 5, 있는 쪽이 7이라 한가운데는 6이다. 둘째 수치가 4인 네 사람에서는 첫째 수치의 평균이 병이 없는 쪽 3.5, 있는 쪽 5.5라 한가운데는 4.5다.</p>
+
+<figure id="fig-rows">
+  <svg class="plot" viewBox="0 0 348 54" width="348" height="54" aria-hidden="true">
+    <circle cx="12.0" cy="12.0" r="6.5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="28.0" y="17.0" class="label" text-anchor="start">병이 없는 사람</text>
+    <rect x="142.0" y="6.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <text x="164.0" y="17.0" class="label" text-anchor="start">병이 있는 사람</text>
+    <path d="M277.5 5.5l13.0 13.0m0 -13.0l-13.0 13.0" class="line warm" style="stroke-width:3.2"/>
+    <text x="300.0" y="17.0" class="label" text-anchor="start">새 사람</text>
+    <path d="M12.0 30.5l7.5 7.5l-7.5 7.5l-7.5 -7.5z" style="fill:var(--accent);stroke:var(--paper);stroke-width:1.2"/>
+    <text x="28.0" y="43.0" class="label" text-anchor="start">첫째 수치의 두 평균의 한가운데</text>
+  </svg>
+  <svg class="plot" viewBox="0 0 348 302" width="348" height="302" role="img" aria-label="둘째 수치가 같은 사람끼리 구한 한가운데. 둘째 수치가 3, 4, 6, 7일 때 첫째 수치의 한가운데는 4, 4.5, 5.5, 6이고 네 점은 한 직선 위에 있다.">
+    <path d="M30.0 24V252.0" class="grid"/>
+    <text x="30.0" y="269.0" class="tick" text-anchor="middle">1</text>
+    <path d="M68.0 24V252.0" class="grid"/>
+    <text x="68.0" y="269.0" class="tick" text-anchor="middle">2</text>
+    <path d="M106.0 24V252.0" class="grid"/>
+    <text x="106.0" y="269.0" class="tick" text-anchor="middle">3</text>
+    <path d="M144.0 24V252.0" class="grid"/>
+    <text x="144.0" y="269.0" class="tick" text-anchor="middle">4</text>
+    <path d="M182.0 24V252.0" class="grid"/>
+    <text x="182.0" y="269.0" class="tick" text-anchor="middle">5</text>
+    <path d="M220.0 24V252.0" class="grid"/>
+    <text x="220.0" y="269.0" class="tick" text-anchor="middle">6</text>
+    <path d="M258.0 24V252.0" class="grid"/>
+    <text x="258.0" y="269.0" class="tick" text-anchor="middle">7</text>
+    <path d="M296.0 24V252.0" class="grid"/>
+    <text x="296.0" y="269.0" class="tick" text-anchor="middle">8</text>
+    <path d="M334.0 24V252.0" class="grid"/>
+    <text x="334.0" y="269.0" class="tick" text-anchor="middle">9</text>
+    <path d="M30 252.0H334.0" class="grid"/>
+    <text x="23.0" y="256.0" class="tick" text-anchor="end">2</text>
+    <path d="M30 214.0H334.0" class="grid"/>
+    <text x="23.0" y="218.0" class="tick" text-anchor="end">3</text>
+    <path d="M30 176.0H334.0" class="grid"/>
+    <text x="23.0" y="180.0" class="tick" text-anchor="end">4</text>
+    <path d="M30 138.0H334.0" class="grid"/>
+    <text x="23.0" y="142.0" class="tick" text-anchor="end">5</text>
+    <path d="M30 100.0H334.0" class="grid"/>
+    <text x="23.0" y="104.0" class="tick" text-anchor="end">6</text>
+    <path d="M30 62.0H334.0" class="grid"/>
+    <text x="23.0" y="66.0" class="tick" text-anchor="end">7</text>
+    <path d="M30 24.0H334.0" class="grid"/>
+    <text x="23.0" y="28.0" class="tick" text-anchor="end">8</text>
+    <path d="M30 24V252.0H334.0" class="axis" style="fill:none"/>
+    <text x="334.0" y="287.0" class="axis-label" text-anchor="end">첫째 수치</text>
+    <text x="30.0" y="18.0" class="axis-label" text-anchor="start">둘째 수치</text>
+    <path d="M106.0 214.0H182.0" class="line muted"/>
+    <path d="M68.0 176.0H258.0" class="line muted"/>
+    <path d="M106.0 100.0H296.0" class="line muted"/>
+    <path d="M182.0 62.0H258.0" class="line muted"/>
+    <path d="M125.0 252.0L239.0 24.0" class="line accent"/>
+    <circle cx="182.0" cy="62.0" r="6.5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="220.0" cy="100.0" r="6.5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="106.0" cy="214.0" r="6.5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="68.0" cy="176.0" r="6.5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="182.0" cy="176.0" r="6.5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="106.0" cy="100.0" r="6.5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <rect x="252.0" y="56.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="290.0" y="94.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="176.0" y="208.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="138.0" y="170.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="252.0" y="170.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="176.0" y="94.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <path d="M194.5 55.5l13.0 13.0m0 -13.0l-13.0 13.0" class="line warm" style="stroke-width:3.2"/>
+    <path d="M194.5 169.5l13.0 13.0m0 -13.0l-13.0 13.0" class="line warm" style="stroke-width:3.2"/>
+    <path d="M144.0 206.5l7.5 7.5l-7.5 7.5l-7.5 -7.5z" style="fill:var(--accent);stroke:var(--paper);stroke-width:1.2"/>
+    <path d="M163.0 168.5l7.5 7.5l-7.5 7.5l-7.5 -7.5z" style="fill:var(--accent);stroke:var(--paper);stroke-width:1.2"/>
+    <path d="M201.0 92.5l7.5 7.5l-7.5 7.5l-7.5 -7.5z" style="fill:var(--accent);stroke:var(--paper);stroke-width:1.2"/>
+    <path d="M220.0 54.5l7.5 7.5l-7.5 7.5l-7.5 -7.5z" style="fill:var(--accent);stroke:var(--paper);stroke-width:1.2"/>
+  </svg>
+  <figcaption><b>둘째 수치가 크면 첫째 수치의 한가운데도 크다.</b> 가로선은 둘째 수치가 같은 사람을 이었다. 네 한가운데가 정확히 한 직선 위에 있게 만든 예다.</figcaption>
+</figure>
+
+<p>5.5는 둘째 수치가 7이면 한가운데보다 작고, 4이면 크다. 한 무리 안에서 두 수치가 함께 커지는 경향이 있어서, 기준이 둘째 수치에 따라 달라진다.</p>
+
+<p>기준을 둘째 수치마다 구하는 대신, 두 수치로 병이 있을 확률을 구하자. 두 길이 있다. 하나는 <a href="354-logistic-regression.html">logistic regression</a>처럼 확률의 식을 바로 정한다. 다른 하나는 무리마다 입력의 분포를 알아낸 뒤 <a href="276-conditional-distributions.html#thm-bayes-mixed">Bayes’ theorem</a>을 쓴다.</p>
+
+<figure id="fig-paths">
+  <div class="small-multiples two">
+  <div><p class="cell-title">확률을 바로 배우는 길</p><svg class="plot" viewBox="0 0 300 204" width="300" height="204" role="img" aria-label="기록에서 두 수치로 확률을 구하는 식을 바로 정하는 길">
+    <rect x="20.0" y="3.0" width="180" height="34" rx="7" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.4"/>
+    <text x="110.0" y="25.0" class="label" text-anchor="middle">열두 사람의 기록</text>
+    <path d="M110 38V165M104 158L110 166L116 158" class="line curve"/>
+    <text x="123.0" y="107.5" class="label muted" text-anchor="start">식을 바로 정한다</text>
+    <rect x="20.0" y="168.0" width="180" height="34" rx="7" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.4"/>
+    <text x="110.0" y="190.0" class="label" text-anchor="middle">병이 있을 확률</text>
+  </svg></div>
+  <div><p class="cell-title">분포를 배우는 길</p><svg class="plot" viewBox="0 0 300 204" width="300" height="204" role="img" aria-label="기록에서 무리마다 입력의 분포를 배우고 Bayes 정리로 확률을 구하는 길">
+    <rect x="20.0" y="3.0" width="180" height="34" rx="7" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.4"/>
+    <text x="110.0" y="25.0" class="label" text-anchor="middle">열두 사람의 기록</text>
+    <path d="M110 38V82M104 75L110 83L116 75" class="line curve"/>
+    <text x="123.0" y="66.0" class="label muted" text-anchor="start">분포를 배운다</text>
+    <rect x="20.0" y="85.0" width="180" height="34" rx="7" style="fill:var(--paper);stroke:var(--accent);stroke-width:2.4"/>
+    <text x="110.0" y="107.0" class="label" text-anchor="middle">무리마다 입력의 분포</text>
+    <path d="M110 120V165M104 158L110 166L116 158" class="line curve"/>
+    <text x="123.0" y="148.5" class="label muted" text-anchor="start">Bayes’ theorem</text>
+    <rect x="20.0" y="168.0" width="180" height="34" rx="7" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.4"/>
+    <text x="110.0" y="190.0" class="label" text-anchor="middle">병이 있을 확률</text>
+  </svg></div>
+  </div>
+  <figcaption><b>같은 기록에서 확률을 구하는 두 길.</b> 분포를 배우는 길로 먼저 가 보고 뒤에서 비교한다.</figcaption>
+</figure>
+
+<p class="question">무리마다 입력의 분포를 배워 Bayes’ theorem으로 각 무리일 확률을 구하면, 그 확률을 바로 배우는 것과 무엇이 다른가?</p>
+
+<h2 id="learn">Generative model: 무리마다 입력의 분포 배우기</h2>
+
+<p>두 수치를 모은 벡터 $x=(x_1,x_2)^T$가 입력이다.</p>
+
+<div class="box definition" id="def-generative">
+  <p class="box-label">정의 · generative model</p>
+  <p>무리의 비율과, 무리마다 입력의 분포를 정한 모형을 <b>generative model</b>이라고 한다. 비율대로 무리를 뽑고 그 무리의 분포에서 입력을 뽑으면 새 예를 만들 수 있다.</p>
+</div>
+
+<p>두 무리가 여섯 명씩이므로 비율은 둘 다 $\frac12$로 정하자. 입력은 무리마다 정규분포, 즉 <a href="291-multivariate-normal.html">multivariate normal distribution</a>을 따른다고 가정한다. 그러면 평균 벡터와 covariance matrix만 정하면 된다. 평균 벡터로는 무리마다 표본평균을 쓴다.</p>
+$$m_0=\begin{pmatrix}4\\5\end{pmatrix},\qquad m_1=\begin{pmatrix}6\\5\end{pmatrix}$$
+
+<p>사람마다 자기 무리의 평균을 뺀 편차를 구하자. 병이 없는 사람 (5,&nbsp;7)의 편차는 (4,&nbsp;5)를 뺀 (1,&nbsp;2)다. 이 예에서는 두 무리의 편차가 똑같이 (1,&nbsp;2), (2,&nbsp;1), (1,&nbsp;−1), (−1,&nbsp;−2), (−2,&nbsp;−1), (−1,&nbsp;1)이다.</p>
+
+<p>두 무리의 covariance matrix도 같다고 가정하고, 열두 편차를 모아 하나만 구하자. 두 성분의 제곱의 합은 각각 24, 곱의 합은 12다. 사람 수 12로 나눈다.</p>
+$$\Sigma=\begin{pmatrix}2&amp;1\\1&amp;2\end{pmatrix}$$
+
+<p>대각 성분은 두 수치의 분산이고, 나머지 성분은 covariance다. 함께 커지는 경향이 있어 covariance가 양수다.</p>
+
+<figure id="fig-contours">
+  <svg class="plot" viewBox="0 0 348 28" width="348" height="28" aria-hidden="true">
+    <path d="M8 12h22" class="line curve"/>
+    <text x="38.0" y="17.0" class="label" text-anchor="start">병이 없는 무리</text>
+    <path d="M142 12h22" class="line curve dashed"/>
+    <text x="172.0" y="17.0" class="label" text-anchor="start">병이 있는 무리</text>
+    <path d="M278.0 12.0h12M284.0 6.0v12" class="line curve" style="stroke-width:3"/>
+    <text x="306.0" y="17.0" class="label" text-anchor="start">평균</text>
+  </svg>
+  <svg class="plot" viewBox="0 0 348 378" width="348" height="378" role="img" aria-label="두 무리에서 배운 정규분포의 타원. 중심은 (4,5)와 (6,5)이고 두 타원의 모양과 크기는 같다. 무리마다 여섯 사람이 모두 자기 무리의 타원 안에 있다.">
+    <path d="M30.0 24V328.0" class="grid"/>
+    <text x="30.0" y="345.0" class="tick" text-anchor="middle">1</text>
+    <path d="M68.0 24V328.0" class="grid"/>
+    <text x="68.0" y="345.0" class="tick" text-anchor="middle">2</text>
+    <path d="M106.0 24V328.0" class="grid"/>
+    <text x="106.0" y="345.0" class="tick" text-anchor="middle">3</text>
+    <path d="M144.0 24V328.0" class="grid"/>
+    <text x="144.0" y="345.0" class="tick" text-anchor="middle">4</text>
+    <path d="M182.0 24V328.0" class="grid"/>
+    <text x="182.0" y="345.0" class="tick" text-anchor="middle">5</text>
+    <path d="M220.0 24V328.0" class="grid"/>
+    <text x="220.0" y="345.0" class="tick" text-anchor="middle">6</text>
+    <path d="M258.0 24V328.0" class="grid"/>
+    <text x="258.0" y="345.0" class="tick" text-anchor="middle">7</text>
+    <path d="M296.0 24V328.0" class="grid"/>
+    <text x="296.0" y="345.0" class="tick" text-anchor="middle">8</text>
+    <path d="M334.0 24V328.0" class="grid"/>
+    <text x="334.0" y="345.0" class="tick" text-anchor="middle">9</text>
+    <path d="M30 328.0H334.0" class="grid"/>
+    <text x="23.0" y="332.0" class="tick" text-anchor="end">1</text>
+    <path d="M30 290.0H334.0" class="grid"/>
+    <text x="23.0" y="294.0" class="tick" text-anchor="end">2</text>
+    <path d="M30 252.0H334.0" class="grid"/>
+    <text x="23.0" y="256.0" class="tick" text-anchor="end">3</text>
+    <path d="M30 214.0H334.0" class="grid"/>
+    <text x="23.0" y="218.0" class="tick" text-anchor="end">4</text>
+    <path d="M30 176.0H334.0" class="grid"/>
+    <text x="23.0" y="180.0" class="tick" text-anchor="end">5</text>
+    <path d="M30 138.0H334.0" class="grid"/>
+    <text x="23.0" y="142.0" class="tick" text-anchor="end">6</text>
+    <path d="M30 100.0H334.0" class="grid"/>
+    <text x="23.0" y="104.0" class="tick" text-anchor="end">7</text>
+    <path d="M30 62.0H334.0" class="grid"/>
+    <text x="23.0" y="66.0" class="tick" text-anchor="end">8</text>
+    <path d="M30 24.0H334.0" class="grid"/>
+    <text x="23.0" y="28.0" class="tick" text-anchor="end">9</text>
+    <path d="M30 24V328.0H334.0" class="axis" style="fill:none"/>
+    <text x="334.0" y="363.0" class="axis-label" text-anchor="end">첫째 수치</text>
+    <text x="30.0" y="18.0" class="axis-label" text-anchor="start">둘째 수치</text>
+    <path d="M251.5 122.3L251.3 116.3L250.6 110.6L249.4 105.1L247.8 100.0L245.8 95.2L243.3 90.7L240.4 86.6L237.1 82.9L233.4 79.6L229.3 76.7L224.8 74.2L220.0 72.2L214.9 70.6L209.4 69.4L203.7 68.7L197.7 68.5L191.5 68.7L185.1 69.4L178.5 70.6L171.8 72.2L165.0 74.2L158.0 76.7L151.0 79.6L144.0 82.9L137.0 86.6L130.0 90.7L123.0 95.2L116.2 100.0L109.5 105.1L102.9 110.6L96.5 116.3L90.3 122.3L84.3 128.5L78.6 134.9L73.1 141.5L68.0 148.2L63.2 155.0L58.7 162.0L54.6 169.0L50.9 176.0L47.6 183.0L44.7 190.0L42.2 197.0L40.2 203.8L38.6 210.5L37.4 217.1L36.7 223.5L36.5 229.7L36.7 235.7L37.4 241.4L38.6 246.9L40.2 252.0L42.2 256.8L44.7 261.3L47.6 265.4L50.9 269.1L54.6 272.4L58.7 275.3L63.2 277.8L68.0 279.8L73.1 281.4L78.6 282.6L84.3 283.3L90.3 283.5L96.5 283.3L102.9 282.6L109.5 281.4L116.2 279.8L123.0 277.8L130.0 275.3L137.0 272.4L144.0 269.1L151.0 265.4L158.0 261.3L165.0 256.8L171.8 252.0L178.5 246.9L185.1 241.4L191.5 235.7L197.7 229.7L203.7 223.5L209.4 217.1L214.9 210.5L220.0 203.8L224.8 197.0L229.3 190.0L233.4 183.0L237.1 176.0L240.4 169.0L243.3 162.0L245.8 155.0L247.8 148.2L249.4 141.5L250.6 134.9L251.3 128.5Z" class="line curve"/>
+    <path d="M327.5 122.3L327.3 116.3L326.6 110.6L325.4 105.1L323.8 100.0L321.8 95.2L319.3 90.7L316.4 86.6L313.1 82.9L309.4 79.6L305.3 76.7L300.8 74.2L296.0 72.2L290.9 70.6L285.4 69.4L279.7 68.7L273.7 68.5L267.5 68.7L261.1 69.4L254.5 70.6L247.8 72.2L241.0 74.2L234.0 76.7L227.0 79.6L220.0 82.9L213.0 86.6L206.0 90.7L199.0 95.2L192.2 100.0L185.5 105.1L178.9 110.6L172.5 116.3L166.3 122.3L160.3 128.5L154.6 134.9L149.1 141.5L144.0 148.2L139.2 155.0L134.7 162.0L130.6 169.0L126.9 176.0L123.6 183.0L120.7 190.0L118.2 197.0L116.2 203.8L114.6 210.5L113.4 217.1L112.7 223.5L112.5 229.7L112.7 235.7L113.4 241.4L114.6 246.9L116.2 252.0L118.2 256.8L120.7 261.3L123.6 265.4L126.9 269.1L130.6 272.4L134.7 275.3L139.2 277.8L144.0 279.8L149.1 281.4L154.6 282.6L160.3 283.3L166.3 283.5L172.5 283.3L178.9 282.6L185.5 281.4L192.2 279.8L199.0 277.8L206.0 275.3L213.0 272.4L220.0 269.1L227.0 265.4L234.0 261.3L241.0 256.8L247.8 252.0L254.5 246.9L261.1 241.4L267.5 235.7L273.7 229.7L279.7 223.5L285.4 217.1L290.9 210.5L296.0 203.8L300.8 197.0L305.3 190.0L309.4 183.0L313.1 176.0L316.4 169.0L319.3 162.0L321.8 155.0L323.8 148.2L325.4 141.5L326.6 134.9L327.3 128.5Z" class="line curve dashed"/>
+    <circle cx="182.0" cy="100.0" r="6.5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="220.0" cy="138.0" r="6.5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="106.0" cy="252.0" r="6.5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="68.0" cy="214.0" r="6.5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="182.0" cy="214.0" r="6.5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="106.0" cy="138.0" r="6.5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <rect x="252.0" y="94.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="290.0" y="132.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="176.0" y="246.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="138.0" y="208.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="252.0" y="208.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="176.0" y="132.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <path d="M138.0 176.0h12M144.0 170.0v12" class="line curve" style="stroke-width:3"/>
+    <path d="M214.0 176.0h12M220.0 170.0v12" class="line curve" style="stroke-width:3"/>
+  </svg>
+  <figcaption><b>기록에서 배운 두 정규분포.</b> 배운 분포가 맞다면 사람이 자기 무리의 타원 안에 들 <a href="291-multivariate-normal.html#formula-axes">확률</a>은 약 86.5%다. $\Sigma$가 같으므로 두 타원은 위치만 다르다.</figcaption>
+</figure>
+
+<p>비율, 평균 벡터, $\Sigma$를 이렇게 구한 까닭은 <a href="#mle">maximum likelihood 절</a>에서 보인다.</p>
+
+<h2 id="boundary">배운 분포로 확률 구하기</h2>
+
+<h3 id="two-people">새로 온 두 사람</h3>
+
+<p>두 무리의 비율을 $p_0,p_1$, 배운 정규분포의 밀도를 $f_0,f_1$로 쓰자. <a href="898-classification.html#one-value">Classification 장</a>에서 구간을 좁혀 얻은 Bayes’ theorem은, 구간 대신 작은 정사각형을 좁히면 수치가 둘일 때도 성립한다. 병이 있을 확률은 다음과 같다.</p>
+$$\frac{p_1f_1(x)}{p_0f_0(x)+p_1f_1(x)}$$
+
+<p>병이 없을 확률도 분모가 같으므로 odds는 $\frac{p_1f_1(x)}{p_0f_0(x)}$다. 두 비율이 같으므로 두 밀도의 비만 구하면 된다.</p>
+
+<p>정규분포의 밀도는 입력이 평균에서 멀수록 작다. 얼마나 먼지는 무리가 퍼진 모양에 맞추어 <a href="291-multivariate-normal.html#proof-density">표준화한 뒤의 거리</a>로 정한다. 그 거리의 제곱이 다음 값이다.</p>
+$$q_k(x)=(x-m_k)^T\Sigma^{-1}(x-m_k)$$
+
+<p><a href="291-multivariate-normal.html#thm-density">정규분포의 밀도</a> $f_k(x)$는 $e^{-q_k/2}$에 $\Sigma$로 정해지는 수를 곱한 값이다. $\Sigma$가 같아서 이 수는 비를 구할 때 약분되고, 밀도의 비 $\frac{f_1}{f_0}$은 $e^{(q_0-q_1)/2}$이다. 자연로그를 취하면 이 예의 log odds는 $\frac12(q_0-q_1)$이다. 그래서 이 거리로 평균이 더 가까운 무리의 확률이 더 크다. $q_k(x)$는 <a href="898-classification.html#ratio">Classification 장</a>에서 1일 확률로 쓴 $q(x)$와는 다른 값이다.</p>
+
+<p>역행렬을 구해 $q_k$를 계산하자. 평균을 뺀 벡터를 $(a,b)$로 쓴다.</p>
+$$\begin{gathered}\Sigma^{-1}=\frac13\begin{pmatrix}2&amp;-1\\-1&amp;2\end{pmatrix}\\q_k=\tfrac13(2a^2-2ab+2b^2)\end{gathered}$$
+
+<p>(5.5,&nbsp;7)에서 병이 없는 무리의 평균을 빼면 (1.5,&nbsp;2), 있는 무리의 평균을 빼면 (−0.5,&nbsp;2)다. $q_0=\frac13(4.5-6+8)=\frac{13}6$이고, 같은 식으로 $q_1=\frac72$이다. Log odds는 $-\frac23$이고, <a href="354-logistic-regression.html#formula-odds">확률로 바꾸면</a> 약 0.339다.</p>
+
+<div class="table-wrap" id="table-two">
+<table>
+  <caption>배운 정규분포가 맞다고 할 때 두 사람에게 병이 있을 확률</caption>
+  <thead><tr><th>새 사람</th><th>$q_0$</th><th>$q_1$</th><th>log odds</th><th>확률</th></tr></thead>
+  <tbody>
+  <tr><th>(5.5, 7)</th><td>$\frac{13}6$</td><td>$\frac72$</td><td>$-\frac23$</td><td>0.339</td></tr>
+  <tr><th>(5.5, 4)</th><td>$\frac{19}6$</td><td>$\frac12$</td><td>$\frac43$</td><td>0.791</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>(5.5,&nbsp;7)은 0, (5.5,&nbsp;4)는 1로 예측한다. (5.5,&nbsp;7)은 병이 있는 무리의 평균보다 둘째 수치는 큰데 첫째 수치는 작다. 두 수치가 함께 커지는 경향과 맞지 않아, 병이 없는 무리의 밀도보다 이 무리의 밀도가 작다.</p>
+
+<h3 id="general">모든 입력에서 쓰는 식</h3>
+
+<p>수치를 정하지 않고 $x_1,x_2$로 계산하자. $q_0$과 $q_1$에서 $a$는 $x_1-4$와 $x_1-6$이고, $b$는 둘 다 $x_2-5$다. $q_0$에서 $q_1$을 빼면 이차항이 모두 없어진다.</p>
+$$\tfrac12(q_0-q_1)=\tfrac43x_1-\tfrac23x_2-\tfrac{10}3$$
+
+<p>Log odds가 0인 곳은 <a href="#fig-rows">네 한가운데를 이은 직선</a> $2x_1-x_2=5$다. 이 직선의 오른쪽에서는 log odds가 양수라 1로 예측한다. 예측이 바뀌는 곳을 경계라고 하자. 평균 벡터와 공통 $\Sigma$를 다른 값으로 바꾸어도 이차항이 없어질까?</p>
+
+<div class="box theorem" id="thm-log-odds">
+  <p class="box-label">정리 · covariance matrix가 같은 두 정규분포의 log odds</p>
+  <p>두 무리의 비율 $p_0,p_1$은 양수다. 입력은 무리 0에서 $N(m_0,\Sigma)$, 무리 1에서 $N(m_1,\Sigma)$를 따르고 $\Sigma$는 <a href="098-positive-definite-matrices.html#def-positive-definite">positive definite</a>다. 그러면 모든 $x$에서 log odds는 다음과 같고, $x$의 이차항이 없다.</p>
+  $$\begin{aligned}&amp;\ln\frac{P(Y=1\mid X=x)}{P(Y=0\mid X=x)}\\&amp;=(m_1-m_0)^T\Sigma^{-1}x\\&amp;\quad-\tfrac12m_1^T\Sigma^{-1}m_1+\tfrac12m_0^T\Sigma^{-1}m_0\\&amp;\quad+\ln\frac{p_1}{p_0}\end{aligned}$$
+  <p>수치가 둘이고 $m_0\ne m_1$이면 두 확률이 같은 곳은 직선이다.</p>
+</div>
+
+<div class="box proof" id="proof-log-odds">
+  <p class="box-label">증명 · 왜 이차항이 없어질까</p>
+  <p>Odds를 밀도의 비로 쓰고, 두 $q_k$를 펼쳐서 뺀다.</p>
+  <ol>
+  <li><b>Log odds는 $\ln\frac{p_1}{p_0}+\frac12(q_0-q_1)$이다.</b>
+  <ul>
+  <li>두 확률의 분모는 같고, $\Sigma$가 같아서 두 밀도 앞의 수도 같다. 모두 약분하면 odds는 $\frac{p_1}{p_0}e^{(q_0-q_1)/2}$이다. 여기에 자연로그를 취한다.</li>
+  </ul>
+  </li>
+  <li><b>$q_0-q_1$에서 이차항 $x^T\Sigma^{-1}x$가 없어진다.</b>
+  <ul>
+  <li>$\Sigma^{-1}$도 symmetric이므로 $x^T\Sigma^{-1}m_k=m_k^T\Sigma^{-1}x$이고, 다음과 같이 펼쳐진다.
+  $$\begin{aligned}q_k&amp;=x^T\Sigma^{-1}x\\&amp;\quad-2m_k^T\Sigma^{-1}x\\&amp;\quad+m_k^T\Sigma^{-1}m_k\end{aligned}$$</li>
+  <li>첫 항은 두 무리에서 같으므로 빼면 없어진다. 남은 항을 2로 나누면 정리의 식이다.</li>
+  <li>$m_0\ne m_1$이면 계수의 벡터 $\Sigma^{-1}(m_1-m_0)$은 영벡터가 아니다. 그래서 수치가 둘이면 log odds가 0인 점은 직선을 이룬다.</li>
+  </ul>
+  </li>
+  </ol>
+  <p><b>이 증명이 뜻하는 것.</b> 두 정규분포가 똑같은 모양으로 퍼져 있으면 경계는 직선이다. 이차항은 퍼진 모양에서만 나오고, 그 모양이 같아 서로 없어진다.</p>
+</div>
+
+<div class="box definition" id="def-lda">
+  <p class="box-label">정의 · linear discriminant analysis</p>
+  <p>무리마다 입력이 multivariate normal distribution을 따르고 covariance matrix가 모두 같다고 가정한다. 비율, 평균 벡터, 공통 covariance matrix를 훈련 자료에서 구하고, Bayes’ theorem으로 구한 확률이 가장 큰 무리로 예측하는 방법을 <b>linear discriminant analysis</b>, 줄여서 LDA라고 한다. 확률이 같으면 번호가 앞선 무리로 예측한다.</p>
+</div>
+
+
+<h3 id="risk">둘째 수치를 쓰면 얼마나 덜 틀릴까</h3>
+
+<p>배운 비율과 정규분포가 맞다고 하자. LDA는 $2x_1-x_2$가 5보다 크면 1로 예측한다. 무리마다 $2X_1-X_2$는 <a href="291-multivariate-normal.html#thm-linear-image">정규분포를 따른다</a>. 평균은 병이 없는 무리에서 3, 있는 무리에서 7이고 분산은 둘 다 $4\cdot2-4\cdot1+2=6$이다. 경계의 5는 두 평균에서 2씩 떨어져 있다. 표준정규분포를 따르는 $Z$로 쓰면 틀릴 확률은 다음과 같다.</p>
+$$P\left(Z>\tfrac2{\sqrt6}\right)\approx0.207$$
+
+<p>첫째 수치만 쓰면 기준 5가 두 평균에서 1씩 떨어져 있고 분산은 2라 $P(Z>\frac1{\sqrt2})\approx0.240$으로 더 크다.</p>
+
+<p>둘째 수치는 covariance가 0이 아니어서 도움이 된다. Covariance만 0으로 바꾸면 경계는 $x_1=5$로 첫째 수치만 쓸 때와 같다.</p>
+
+<p>훈련 자료의 열두 사람에서는 LDA와 <a href="#attempt-first">첫째 수치만 보는 규칙</a>이 똑같이 네 명을 틀린다. 열두 명만으로는 0.207과 0.240의 차이를 알아볼 수 없다.</p>
+
+<h3 id="ratio">무리의 비율이 다르면</h3>
+
+<p>비율은 정리의 상수 $\ln\frac{p_1}{p_0}$에만 들어간다. 그래서 <a href="898-classification.html#proportion">비율만 달라지면</a> 경계가 평행하게 옮겨진다. 병이 있는 비율이 $\frac15$이면 경계는 $2x_1-x_2=5+\frac32\ln4\approx7.08$이다.</p>
+
+<h2 id="quadratic">Quadratic discriminant analysis: covariance matrix도 무리마다 구하기</h2>
+
+<p>두 무리의 covariance matrix가 $\Sigma_0$과 $\Sigma_1$로 다르면 $x^T\Sigma_0^{-1}x$와 $x^T\Sigma_1^{-1}x$의 차가 남는다. <a href="898-classification.html#spread">Classification 장</a>에서 두 무리의 표준편차가 다를 때 예측이 두 곳에서 바뀐 것도 이차항 때문이다.</p>
+
+<figure id="fig-ellipse">
+  <svg class="plot" viewBox="0 0 348 54" width="348" height="54" aria-hidden="true">
+    <path d="M8 12h22" class="line curve"/>
+    <text x="38.0" y="17.0" class="label" text-anchor="start">병이 없는 무리</text>
+    <path d="M142 12h22" class="line curve dashed"/>
+    <text x="172.0" y="17.0" class="label" text-anchor="start">병이 있는 무리</text>
+    <path d="M276 12h22" class="line accent" style="stroke-width:3.4"/>
+    <text x="306.0" y="17.0" class="label" text-anchor="start">경계</text>
+    <path d="M10.0 38.0h12M16.0 32.0v12" class="line curve" style="stroke-width:3"/>
+    <text x="38.0" y="43.0" class="label" text-anchor="start">평균</text>
+  </svg>
+  <div class="small-multiples two">
+  <div><p class="cell-title">두 무리 모두 $\Sigma$</p><svg class="plot" viewBox="0 0 306 312" width="306" height="312" role="img" aria-label="두 무리의 covariance matrix가 같을 때 경계는 직선이다.">
+    <path d="M47.0 22V274.0" class="grid"/>
+    <text x="47.0" y="291.0" class="tick" text-anchor="middle">0</text>
+    <path d="M89.0 22V274.0" class="grid"/>
+    <text x="89.0" y="291.0" class="tick" text-anchor="middle">2</text>
+    <path d="M131.0 22V274.0" class="grid"/>
+    <text x="131.0" y="291.0" class="tick" text-anchor="middle">4</text>
+    <path d="M173.0 22V274.0" class="grid"/>
+    <text x="173.0" y="291.0" class="tick" text-anchor="middle">6</text>
+    <path d="M215.0 22V274.0" class="grid"/>
+    <text x="215.0" y="291.0" class="tick" text-anchor="middle">8</text>
+    <path d="M257.0 22V274.0" class="grid"/>
+    <text x="257.0" y="291.0" class="tick" text-anchor="middle">10</text>
+    <path d="M299.0 22V274.0" class="grid"/>
+    <text x="299.0" y="291.0" class="tick" text-anchor="middle">12</text>
+    <path d="M26 253.0H299.0" class="grid"/>
+    <text x="19.0" y="257.0" class="tick" text-anchor="end">0</text>
+    <path d="M26 211.0H299.0" class="grid"/>
+    <text x="19.0" y="215.0" class="tick" text-anchor="end">2</text>
+    <path d="M26 169.0H299.0" class="grid"/>
+    <text x="19.0" y="173.0" class="tick" text-anchor="end">4</text>
+    <path d="M26 127.0H299.0" class="grid"/>
+    <text x="19.0" y="131.0" class="tick" text-anchor="end">6</text>
+    <path d="M26 85.0H299.0" class="grid"/>
+    <text x="19.0" y="89.0" class="tick" text-anchor="end">8</text>
+    <path d="M26 43.0H299.0" class="grid"/>
+    <text x="19.0" y="47.0" class="tick" text-anchor="end">10</text>
+    <path d="M26 22V274.0H299.0" class="axis" style="fill:none"/>
+    <text x="299.0" y="309.0" class="axis-label" text-anchor="end">첫째 수치</text>
+    <text x="26.0" y="16.0" class="axis-label" text-anchor="start">둘째 수치</text>
+    <path d="M89.0 274.0L215.0 22.0L299.0 22.0L299.0 274.0Z" class="band" style="fill-rule:evenodd"/>
+    <path d="M190.4 118.3L190.3 115.0L189.9 111.8L189.3 108.8L188.4 106.0L187.2 103.3L185.9 100.9L184.3 98.6L182.4 96.6L180.4 94.7L178.1 93.1L175.7 91.8L173.0 90.6L170.2 89.7L167.2 89.1L164.0 88.7L160.7 88.6L157.3 88.7L153.7 89.1L150.1 89.7L146.4 90.6L142.6 91.8L138.8 93.1L134.9 94.7L131.0 96.6L127.1 98.6L123.2 100.9L119.4 103.3L115.6 106.0L111.9 108.8L108.3 111.8L104.7 115.0L101.3 118.3L98.0 121.7L94.8 125.3L91.8 128.9L89.0 132.6L86.3 136.4L83.9 140.2L81.6 144.1L79.6 148.0L77.7 151.9L76.1 155.8L74.8 159.6L73.6 163.4L72.7 167.1L72.1 170.7L71.7 174.3L71.6 177.7L71.7 181.0L72.1 184.2L72.7 187.2L73.6 190.0L74.8 192.7L76.1 195.1L77.7 197.4L79.6 199.4L81.6 201.3L83.9 202.9L86.3 204.2L89.0 205.4L91.8 206.3L94.8 206.9L98.0 207.3L101.3 207.4L104.7 207.3L108.3 206.9L111.9 206.3L115.6 205.4L119.4 204.2L123.2 202.9L127.1 201.3L131.0 199.4L134.9 197.4L138.8 195.1L142.6 192.7L146.4 190.0L150.1 187.2L153.7 184.2L157.3 181.0L160.7 177.7L164.0 174.3L167.2 170.7L170.2 167.1L173.0 163.4L175.7 159.6L178.1 155.8L180.4 151.9L182.4 148.0L184.3 144.1L185.9 140.2L187.2 136.4L188.4 132.6L189.3 128.9L189.9 125.3L190.3 121.7Z" class="line curve"/>
+    <path d="M232.4 118.3L232.3 115.0L231.9 111.8L231.3 108.8L230.4 106.0L229.2 103.3L227.9 100.9L226.3 98.6L224.4 96.6L222.4 94.7L220.1 93.1L217.7 91.8L215.0 90.6L212.2 89.7L209.2 89.1L206.0 88.7L202.7 88.6L199.3 88.7L195.7 89.1L192.1 89.7L188.4 90.6L184.6 91.8L180.8 93.1L176.9 94.7L173.0 96.6L169.1 98.6L165.2 100.9L161.4 103.3L157.6 106.0L153.9 108.8L150.3 111.8L146.7 115.0L143.3 118.3L140.0 121.7L136.8 125.3L133.8 128.9L131.0 132.6L128.3 136.4L125.9 140.2L123.6 144.1L121.6 148.0L119.7 151.9L118.1 155.8L116.8 159.6L115.6 163.4L114.7 167.1L114.1 170.7L113.7 174.3L113.6 177.7L113.7 181.0L114.1 184.2L114.7 187.2L115.6 190.0L116.8 192.7L118.1 195.1L119.7 197.4L121.6 199.4L123.6 201.3L125.9 202.9L128.3 204.2L131.0 205.4L133.8 206.3L136.8 206.9L140.0 207.3L143.3 207.4L146.7 207.3L150.3 206.9L153.9 206.3L157.6 205.4L161.4 204.2L165.2 202.9L169.1 201.3L173.0 199.4L176.9 197.4L180.8 195.1L184.6 192.7L188.4 190.0L192.1 187.2L195.7 184.2L199.3 181.0L202.7 177.7L206.0 174.3L209.2 170.7L212.2 167.1L215.0 163.4L217.7 159.6L220.1 155.8L222.4 151.9L224.4 148.0L226.3 144.1L227.9 140.2L229.2 136.4L230.4 132.6L231.3 128.9L231.9 125.3L232.3 121.7Z" class="line curve dashed"/>
+    <path d="M89.0 274.0L215.0 22.0" class="line accent" style="stroke-width:3.4"/>
+    <path d="M126.0 148.0h10M131.0 143.0v10" class="line curve" style="stroke-width:3"/>
+    <path d="M168.0 148.0h10M173.0 143.0v10" class="line curve" style="stroke-width:3"/>
+    <text x="261.2" y="51.4" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">예측 1</text>
+    <text x="61.7" y="51.4" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">예측 0</text>
+  </svg></div>
+  <div><p class="cell-title">병이 있는 무리만 $4\Sigma$</p><svg class="plot" viewBox="0 0 306 312" width="306" height="312" role="img" aria-label="병이 있는 무리의 covariance matrix가 네 배일 때 경계는 중심이 (10/3, 5)인 타원이다. 안에서 0, 밖에서 1로 예측한다.">
+    <path d="M47.0 22V274.0" class="grid"/>
+    <text x="47.0" y="291.0" class="tick" text-anchor="middle">0</text>
+    <path d="M89.0 22V274.0" class="grid"/>
+    <text x="89.0" y="291.0" class="tick" text-anchor="middle">2</text>
+    <path d="M131.0 22V274.0" class="grid"/>
+    <text x="131.0" y="291.0" class="tick" text-anchor="middle">4</text>
+    <path d="M173.0 22V274.0" class="grid"/>
+    <text x="173.0" y="291.0" class="tick" text-anchor="middle">6</text>
+    <path d="M215.0 22V274.0" class="grid"/>
+    <text x="215.0" y="291.0" class="tick" text-anchor="middle">8</text>
+    <path d="M257.0 22V274.0" class="grid"/>
+    <text x="257.0" y="291.0" class="tick" text-anchor="middle">10</text>
+    <path d="M299.0 22V274.0" class="grid"/>
+    <text x="299.0" y="291.0" class="tick" text-anchor="middle">12</text>
+    <path d="M26 253.0H299.0" class="grid"/>
+    <text x="19.0" y="257.0" class="tick" text-anchor="end">0</text>
+    <path d="M26 211.0H299.0" class="grid"/>
+    <text x="19.0" y="215.0" class="tick" text-anchor="end">2</text>
+    <path d="M26 169.0H299.0" class="grid"/>
+    <text x="19.0" y="173.0" class="tick" text-anchor="end">4</text>
+    <path d="M26 127.0H299.0" class="grid"/>
+    <text x="19.0" y="131.0" class="tick" text-anchor="end">6</text>
+    <path d="M26 85.0H299.0" class="grid"/>
+    <text x="19.0" y="89.0" class="tick" text-anchor="end">8</text>
+    <path d="M26 43.0H299.0" class="grid"/>
+    <text x="19.0" y="47.0" class="tick" text-anchor="end">10</text>
+    <path d="M26 22V274.0H299.0" class="axis" style="fill:none"/>
+    <text x="299.0" y="309.0" class="axis-label" text-anchor="end">첫째 수치</text>
+    <text x="26.0" y="16.0" class="axis-label" text-anchor="start">둘째 수치</text>
+    <path d="M26.0 274.0H299.0V22.0H26.0ZM182.6 115.2L182.5 111.5L182.1 108.1L181.4 104.7L180.4 101.6L179.1 98.7L177.6 95.9L175.9 93.4L173.8 91.2L171.6 89.1L169.1 87.4L166.3 85.9L163.4 84.6L160.3 83.6L156.9 82.9L153.5 82.5L149.8 82.4L146.0 82.5L142.1 82.9L138.1 83.6L134.0 84.6L129.8 85.9L125.6 87.4L121.3 89.1L117.0 91.2L112.7 93.4L108.4 95.9L104.2 98.7L100.0 101.6L95.9 104.7L91.9 108.1L88.0 111.5L84.2 115.2L80.5 119.0L77.1 122.9L73.7 126.9L70.6 131.0L67.7 135.2L64.9 139.4L62.4 143.7L60.2 148.0L58.1 152.3L56.4 156.6L54.9 160.8L53.6 165.0L52.6 169.1L51.9 173.1L51.5 177.0L51.4 180.8L51.5 184.5L51.9 187.9L52.6 191.3L53.6 194.4L54.9 197.3L56.4 200.1L58.1 202.6L60.2 204.8L62.4 206.9L64.9 208.6L67.7 210.1L70.6 211.4L73.7 212.4L77.1 213.1L80.5 213.5L84.2 213.6L88.0 213.5L91.9 213.1L95.9 212.4L100.0 211.4L104.2 210.1L108.4 208.6L112.7 206.9L117.0 204.8L121.3 202.6L125.6 200.1L129.8 197.3L134.0 194.4L138.1 191.3L142.1 187.9L146.0 184.5L149.8 180.8L153.5 177.0L156.9 173.1L160.3 169.1L163.4 165.0L166.3 160.8L169.1 156.6L171.6 152.3L173.8 148.0L175.9 143.7L177.6 139.4L179.1 135.2L180.4 131.0L181.4 126.9L182.1 122.9L182.5 119.0Z" class="band" style="fill-rule:evenodd"/>
+    <path d="M190.4 118.3L190.3 115.0L189.9 111.8L189.3 108.8L188.4 106.0L187.2 103.3L185.9 100.9L184.3 98.6L182.4 96.6L180.4 94.7L178.1 93.1L175.7 91.8L173.0 90.6L170.2 89.7L167.2 89.1L164.0 88.7L160.7 88.6L157.3 88.7L153.7 89.1L150.1 89.7L146.4 90.6L142.6 91.8L138.8 93.1L134.9 94.7L131.0 96.6L127.1 98.6L123.2 100.9L119.4 103.3L115.6 106.0L111.9 108.8L108.3 111.8L104.7 115.0L101.3 118.3L98.0 121.7L94.8 125.3L91.8 128.9L89.0 132.6L86.3 136.4L83.9 140.2L81.6 144.1L79.6 148.0L77.7 151.9L76.1 155.8L74.8 159.6L73.6 163.4L72.7 167.1L72.1 170.7L71.7 174.3L71.6 177.7L71.7 181.0L72.1 184.2L72.7 187.2L73.6 190.0L74.8 192.7L76.1 195.1L77.7 197.4L79.6 199.4L81.6 201.3L83.9 202.9L86.3 204.2L89.0 205.4L91.8 206.3L94.8 206.9L98.0 207.3L101.3 207.4L104.7 207.3L108.3 206.9L111.9 206.3L115.6 205.4L119.4 204.2L123.2 202.9L127.1 201.3L131.0 199.4L134.9 197.4L138.8 195.1L142.6 192.7L146.4 190.0L150.1 187.2L153.7 184.2L157.3 181.0L160.7 177.7L164.0 174.3L167.2 170.7L170.2 167.1L173.0 163.4L175.7 159.6L178.1 155.8L180.4 151.9L182.4 148.0L184.3 144.1L185.9 140.2L187.2 136.4L188.4 132.6L189.3 128.9L189.9 125.3L190.3 121.7Z" class="line curve"/>
+    <path d="M291.8 88.6L291.5 82.0L290.8 75.7L289.5 69.7L287.7 64.0L285.5 58.7L282.8 53.8L279.5 49.2L275.9 45.1L271.8 41.5L267.2 38.2L262.3 35.5L257.0 33.3L251.3 31.5L245.3 30.2L239.0 29.5L232.4 29.2L225.5 29.5L218.5 30.2L211.2 31.5L203.7 33.3L196.2 35.5L188.5 38.2L180.8 41.5L173.0 45.1L165.2 49.2L157.5 53.8L149.8 58.7L142.3 64.0L134.8 69.7L127.5 75.7L120.5 82.0L113.6 88.6L107.0 95.5L100.7 102.5L94.7 109.8L89.0 117.3L83.7 124.8L78.8 132.5L74.2 140.2L70.1 148.0L66.5 155.8L63.2 163.5L60.5 171.2L58.3 178.7L56.5 186.2L55.2 193.5L54.5 200.5L54.2 207.4L54.5 214.0L55.2 220.3L56.5 226.3L58.3 232.0L60.5 237.3L63.2 242.2L66.5 246.8L70.1 250.9L74.2 254.5L78.8 257.8L83.7 260.5L89.0 262.7L94.7 264.5L100.7 265.8L107.0 266.5L113.6 266.8L120.5 266.5L127.5 265.8L134.8 264.5L142.3 262.7L149.8 260.5L157.5 257.8L165.2 254.5L173.0 250.9L180.8 246.8L188.5 242.2L196.2 237.3L203.7 232.0L211.2 226.3L218.5 220.3L225.5 214.0L232.4 207.4L239.0 200.5L245.3 193.5L251.3 186.2L257.0 178.7L262.3 171.2L267.2 163.5L271.8 155.8L275.9 148.0L279.5 140.2L282.8 132.5L285.5 124.8L287.7 117.3L289.5 109.8L290.8 102.5L291.5 95.5Z" class="line curve dashed"/>
+    <path d="M182.6 115.2L182.5 111.5L182.1 108.1L181.4 104.7L180.4 101.6L179.1 98.7L177.6 95.9L175.9 93.4L173.8 91.2L171.6 89.1L169.1 87.4L166.3 85.9L163.4 84.6L160.3 83.6L156.9 82.9L153.5 82.5L149.8 82.4L146.0 82.5L142.1 82.9L138.1 83.6L134.0 84.6L129.8 85.9L125.6 87.4L121.3 89.1L117.0 91.2L112.7 93.4L108.4 95.9L104.2 98.7L100.0 101.6L95.9 104.7L91.9 108.1L88.0 111.5L84.2 115.2L80.5 119.0L77.1 122.9L73.7 126.9L70.6 131.0L67.7 135.2L64.9 139.4L62.4 143.7L60.2 148.0L58.1 152.3L56.4 156.6L54.9 160.8L53.6 165.0L52.6 169.1L51.9 173.1L51.5 177.0L51.4 180.8L51.5 184.5L51.9 187.9L52.6 191.3L53.6 194.4L54.9 197.3L56.4 200.1L58.1 202.6L60.2 204.8L62.4 206.9L64.9 208.6L67.7 210.1L70.6 211.4L73.7 212.4L77.1 213.1L80.5 213.5L84.2 213.6L88.0 213.5L91.9 213.1L95.9 212.4L100.0 211.4L104.2 210.1L108.4 208.6L112.7 206.9L117.0 204.8L121.3 202.6L125.6 200.1L129.8 197.3L134.0 194.4L138.1 191.3L142.1 187.9L146.0 184.5L149.8 180.8L153.5 177.0L156.9 173.1L160.3 169.1L163.4 165.0L166.3 160.8L169.1 156.6L171.6 152.3L173.8 148.0L175.9 143.7L177.6 139.4L179.1 135.2L180.4 131.0L181.4 126.9L182.1 122.9L182.5 119.0Z" class="line accent" style="stroke-width:3.4"/>
+    <path d="M126.0 148.0h10M131.0 143.0v10" class="line curve" style="stroke-width:3"/>
+    <path d="M168.0 148.0h10M173.0 143.0v10" class="line curve" style="stroke-width:3"/>
+    <text x="261.2" y="232.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">예측 1</text>
+    <text x="112.1" y="177.4" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">예측 0</text>
+  </svg></div>
+  </div>
+  <figcaption><b>병이 있는 무리가 더 넓게 퍼지면 경계가 타원으로 바뀐다.</b> 색칠한 곳에서 1로 예측한다. 두 평균에서 아주 먼 곳에서는 더 넓게 퍼진 무리의 밀도가 더 크다. 무리가 이와 다르게 퍼지면 경계가 타원이 아닐 수도 있다.</figcaption>
+</figure>
+
+<div class="box definition" id="def-qda">
+  <p class="box-label">정의 · quadratic discriminant analysis</p>
+  <p>LDA에서 공통 covariance matrix 대신 무리마다 covariance matrix를 따로 구하는 방법을 <b>quadratic discriminant analysis</b>라고 한다.</p>
+</div>
+
+<p>대신 훈련 자료에서 구할 값이 많아진다. 수치가 $d$개이면 covariance matrix 하나에 $\frac{d(d+1)}2$개가 필요하다. 이 예에서는 LDA에 3개, 이 방법에 6개다.</p>
+
+<h2 id="mle">Maximum likelihood: 왜 비율과 표본평균을 썼을까</h2>
+
+<p>앞에서 구한 비율, 평균 벡터, $\Sigma$는 자료의 likelihood를 가장 크게 하는 값이다. $i$번째 사람의 무리를 $y_i$, 입력을 $x_i$로 쓰자. 이 절의 $x_i$는 수치 하나가 아니라 벡터다. 사람들을 서로 독립으로 뽑았다면 likelihood는 $p_{y_i}f_{y_i}(x_i)$를 모두 곱한 값이다. 자연로그를 취하면 두 합으로 나뉜다.</p>
+$$\ln L=\sum\ln p_{y_i}+\sum\ln f_{y_i}(x_i)$$
+
+<p>첫째 합에는 비율만, 둘째 합에는 평균 벡터와 $\Sigma$만 있으므로 따로 구하면 된다. 첫째 합은 $p_k$를 <a href="318-maximum-likelihood.html#formula-proportion">훈련 자료에서 무리 $k$가 차지하는 비율</a>로 정할 때 가장 크다.</p>
+
+<p>둘째 합이 가장 커지는 평균 벡터를 구하자. 밀도의 지수가 $-\frac12q_k$이므로, 무리 $k$의 사람들에서 $\sum(x_i-m)^T\Sigma^{-1}(x_i-m)$이 가장 작은 $m$을 찾는다. 이 무리의 사람 수를 $n_k$, 표본평균을 $\bar x_k$로 쓰자. <a href="318-maximum-likelihood.html#normal-mean">수치가 하나일 때처럼</a> $x_i-m$을 $(x_i-\bar x_k)+(\bar x_k-m)$으로 나누면, 편차의 합이 영벡터라 두 항의 곱은 없어진다. $m$이 들어 있는 항은 다음 하나만 남는다.</p>
+$$n_k(\bar x_k-m)^T\Sigma^{-1}(\bar x_k-m)$$
+
+<p>$\Sigma^{-1}$도 positive definite이므로 이 항은 $m=\bar x_k$일 때만 0이고 그 밖에서는 양수다. $\Sigma$가 무엇이든 표본평균이 답이다.</p>
+
+<div class="box theorem" id="thm-mle">
+  <p class="box-label">정리 · LDA의 maximum likelihood</p>
+  <p>훈련 자료의 예 $n$개를 서로 독립으로 뽑는다. 예마다 확률 $p_k$로 무리 $k$에 속하고, 그 무리에서 입력은 $N(m_k,\Sigma)$를 따른다. $p_0,p_1$은 양수, $\Sigma$는 positive definite이고 두 무리의 예가 모두 있다.</p>
+  <p>$i$번째 예의 입력에서 그 무리의 표본평균을 뺀 편차를 $e_i$로 쓰자.</p>
+  $$S=\frac1n\sum e_ie_i^T$$
+  <p>$S$가 positive definite이면 likelihood는 다음 값에서만 가장 크다.</p>
+  $$\hat p_k=\frac{n_k}n,\quad\hat m_k=\bar x_k,\quad\hat\Sigma=S$$
+  <p>$S$에 역행렬이 없으면 likelihood에는 최댓점이 없다.</p>
+</div>
+
+<div class="box proof" id="proof-covariance">
+  <details>
+  <summary><span>증명 · 왜 $\hat\Sigma=S$일까</span></summary>
+  <p>$\Sigma$ 하나를 정하는 문제를 eigenvalue마다의 문제로 바꾼다.</p>
+  <ol>
+  <li><b>$\ln\det\Sigma+\operatorname{tr}(\Sigma^{-1}S)$가 가장 작은 $\Sigma$를 찾으면 된다.</b>
+  <ul>
+  <li>평균에 표본평균을 대입하면, log likelihood에서 $\Sigma$가 들어 있는 부분은 $-\frac n2\ln\det\Sigma-\frac12\sum e_i^T\Sigma^{-1}e_i$다.</li>
+  <li><a href="096-diagonalizability.html#trace-product">곱하는 순서를 바꾸어도 trace는 같으므로</a> $e_i^T\Sigma^{-1}e_i=\operatorname{tr}(\Sigma^{-1}e_ie_i^T)$다. 모두 더하면 $n\operatorname{tr}(\Sigma^{-1}S)$이므로, 이 부분은 굵은 줄의 식의 $-\frac n2$배다.</li>
+  </ul>
+  </li>
+  <li><b>앞 단계의 식은 아래의 eigenvalue $\lambda_j$로 쓰면 $\ln\det S+\sum(\lambda_j-\ln\lambda_j)$다.</b>
+  <ul>
+  <li><a href="098-positive-definite-matrices.html#thm-cholesky">Cholesky factorization</a>으로 $S=LL^T$라 쓰고 $M=L^T\Sigma^{-1}L$로 두자. $L$에는 역행렬이 있다.</li>
+  <li>$M$은 symmetric이고, $v\ne0$이면 $v^TMv=(Lv)^T\Sigma^{-1}(Lv)\gt0$이다. 그래서 $M$의 eigenvalue $\lambda_j$는 모두 양수다.</li>
+  <li><a href="096-diagonalizability.html#thm-trace-det">Trace는 eigenvalue의 합</a>이므로 $\operatorname{tr}(\Sigma^{-1}LL^T)=\operatorname{tr}M=\sum\lambda_j$다.</li>
+  <li>Determinant는 eigenvalue의 곱이고 <a href="092-determinants.html#thm-product">$\det M=\frac{\det S}{\det\Sigma}$</a>이므로 $\ln\det\Sigma=\ln\det S-\sum\ln\lambda_j$다.</li>
+  </ul>
+  </li>
+  <li><b>$\Sigma=S$에서만 이 식의 값이 가장 작다.</b>
+  <ul>
+  <li><a href="318-maximum-likelihood.html#proof-kinds">$\ln t\le t-1$</a>이므로 $\lambda_j-\ln\lambda_j\ge1$이고, 등호는 $\lambda_j=1$일 때만 성립한다.</li>
+  <li>Eigenvalue가 모두 1인 symmetric matrix는 <a href="097-symmetric-matrices.html#thm-spectral">spectral theorem</a>에 따라 단위행렬뿐이다. $L^T\Sigma^{-1}L=I$를 풀면 $\Sigma=LL^T=S$다.</li>
+  </ul>
+  </li>
+  <li><b>$S$에 역행렬이 없으면 likelihood가 한없이 커진다.</b> 양수 $\varepsilon$으로 $\Sigma=S+\varepsilon I$라 하자.
+  <ul>
+  <li>$S$의 eigenvalue를 $s_j$로 쓰면 $\operatorname{tr}(\Sigma^{-1}S)=\sum\frac{s_j}{s_j+\varepsilon}$는 수치의 개수를 넘지 않는다.</li>
+  <li>$s_j$ 가운데 0이 있어서, $\varepsilon$이 0에 가까워지면 $\ln\det\Sigma$는 한없이 작아진다.</li>
+  </ul>
+  </li>
+  </ol>
+  <p><b>이 증명이 뜻하는 것.</b> 편차에서 구한 covariance matrix가 자료의 likelihood를 가장 크게 한다. 어떤 방향으로 편차가 전혀 없으면 그 방향으로 정규분포를 한없이 좁힐 수 있어서 답이 없다.</p>
+  </details>
+</div>
+
+<h2 id="compare">Logistic regression과 무엇이 다를까</h2>
+
+<div class="box definition" id="def-discriminative">
+  <p class="box-label">정의 · discriminative model</p>
+  <p>입력의 분포는 정하지 않고, 입력을 알 때 각 무리일 확률을 바로 정한 모형을 <b>discriminative model</b>이라고 한다. Logistic regression model이 그 예다.</p>
+</div>
+
+<h3 id="same-form">식의 꼴은 같다</h3>
+
+<p>LDA의 log odds는 <a href="354-logistic-regression.html#def-logistic-regression">logistic regression model</a>에서처럼 입력의 일차식이다. 거꾸로 모든 일차식 $\beta_0+\beta^Tx$도 LDA의 모형에서 나올 수 있다. $m_0=0$, $m_1=\beta$, $\Sigma=I$로 놓고 $\ln\frac{p_1}{p_0}=\beta_0+\frac12\beta^T\beta$가 되게 비율을 정하면 된다. 그래서 한 방법으로 나타낸 확률의 식은 다른 방법으로도 나타낼 수 있다. 다른 것은 자료로 식 하나를 정하는 방법이다.</p>
+
+<h3 id="likelihood">가장 크게 하는 likelihood가 다르다</h3>
+
+<p>무리를 가리지 않은 입력의 밀도를 $f(x)=p_0f_0(x)+p_1f_1(x)$로 쓰자. Bayes’ theorem의 양변에 $f(x)$를 곱한다.</p>
+$$p_yf_y(x)=P(Y=y\mid X=x)\,f(x)$$
+
+<p>LDA는 사람마다 구한 좌변의 곱을 가장 크게 한다. Logistic regression은 입력의 분포를 정하지 않으므로 우변의 첫 확률의 곱만 가장 크게 한다. $f(x)$가 계수와 관계없다면 두 답은 같았을 것이다.</p>
+
+<p>그런데 LDA에서는 $f(x)$도 계수도 비율, 평균 벡터, $\Sigma$로 정해진다. LDA는 입력의 밀도 $f(x)$까지 곱한 값이 가장 커지게 이 셋을 정한다. 이렇게 정한 계수는 첫 확률의 곱만 가장 크게 하는 계수와 다를 수 있다.</p>
+
+<p>열두 사람의 기록에 logistic regression을 쓰면 log odds는 다음과 같다.</p>
+$$1.2547x_1-0.6273x_2-3.1367$$
+
+<p>LDA의 $\frac43$, $-\frac23$, $-\frac{10}3$과 다르고, (5.5,&nbsp;7)에게 병이 있을 확률도 0.339가 아니라 0.348이다. 그런데 경계는 둘 다 $2x_1-x_2=5$다. 둘째 수치가 같은 줄마다 두 무리가 이 직선의 양쪽에 좌우 대칭으로 놓인 예이기 때문이다.</p>
+
+<h3 id="far">가정이 맞지 않으면</h3>
+
+<p>자료를 뽑을 때마다 생기는 차이를 빼고 두 방법을 비교하려고, 같은 분포에서 사람을 한없이 많이 뽑자.</p>
+
+<p>두 무리는 반반이고 앞에서 배운 정규분포를 따른다. 다만 병이 있는 사람의 10%는 첫째 수치에 일정한 값을 더해 오른쪽으로 옮기자. 더한 값을 거리라고 부르자. 거리가 0보다 크면 이 무리의 분포는 정규분포가 아니다.</p>
+
+<p class="question">거리를 0에서 14까지 늘리면 두 경계는 얼마나 움직일까? 예상한 뒤 손잡이를 움직여 보자.</p>
+
+<figure class="interactive" id="fig-far">
+  <svg class="plot" viewBox="0 0 348 80" width="348" height="80" aria-hidden="true">
+    <path d="M8 12h22" class="line curve"/>
+    <text x="38.0" y="17.0" class="label" text-anchor="start">병이 없는 무리</text>
+    <path d="M142 12h22" class="line curve dashed"/>
+    <text x="172.0" y="17.0" class="label" text-anchor="start">병이 있는 무리의 90%</text>
+    <path d="M8 38h22" class="line muted" style="stroke-width:2;stroke-dasharray:2 4"/>
+    <text x="38.0" y="43.0" class="label" text-anchor="start">나머지 10%</text>
+    <path d="M144.0 38.0h12M150.0 32.0v12" class="line curve" style="stroke-width:3"/>
+    <text x="172.0" y="43.0" class="label" text-anchor="start">병이 있는 무리의 평균</text>
+    <path d="M8 64h22" class="line accent" style="stroke-width:3.4"/>
+    <text x="38.0" y="69.0" class="label" text-anchor="start">LDA의 경계</text>
+    <path d="M142 64h22" class="line warm" style="stroke-width:3.2;stroke-dasharray:9 5"/>
+    <text x="172.0" y="69.0" class="label" text-anchor="start">logistic regression의 경계</text>
+  </svg>
+  <div class="plot-host" id="far-plot"></div>
+  <div class="table-wrap" id="far-readout" aria-live="polite">
+  <table>
+  <thead><tr><th></th><th>경계의<br>$2x_1-x_2$</th><th>틀릴 확률</th></tr></thead>
+  <tbody>
+  <tr><th>LDA</th><td id="lda-cut">5.00</td><td id="lda-risk">0.207</td></tr>
+  <tr><th>logistic<br>regression</th><td id="lr-cut">5.00</td><td id="lr-risk">0.207</td></tr>
+  </tbody>
+  </table>
+  </div>
+  <div class="controls">
+  <div class="control">
+  <label for="far-range">10%를 옮긴 거리 <b id="far-number">0</b></label>
+  <input type="range" id="far-range" min="0" max="14" step="2" value="0" aria-valuetext="거리 0">
+  </div>
+  </div>
+  <figcaption><b>사람을 한없이 많이 뽑을 때 두 방법의 경계.</b> 타원마다 그 분포의 86.5%가 안에 든다. 거리가 0이면 LDA의 가정이 맞아 두 경계가 겹친다.</figcaption>
+</figure>
+
+<p>LDA의 경계는 계속 움직인다. 거리가 14이면 $2x_1-x_2=6.4$이고 틀릴 확률은 0.223이다. Logistic regression의 경계는 5.16쯤에서 거의 멈추고, 틀릴 확률은 0.196이다. 처음의 0.207보다 작은 것은 멀리 옮긴 사람을 거의 틀리지 않기 때문이다.</p>
+
+<p>LDA의 경계가 움직이는 까닭은 평균이다. 병이 있는 무리의 첫째 수치의 평균은 $6+0.1\times14=7.4$로 커진다. 비율이 같으면 경계는 두 평균의 한가운데 $(5.7,5)$를 지나므로 $2\times5.7-5=6.4$다. 첫째 수치의 분산도 커지지만, 둘째 수치의 평균과 분산, covariance가 그대로라 기울기는 같다.</p>
+
+<p>$y$는 병이 있으면 1, 없으면 0이고, $p$는 계수로 구한 병이 있을 확률이다. Logistic regression은 <a href="354-logistic-regression.html#formula-score">$y-p$의 합과, $y-p$에 수치를 곱한 합</a>이 모두 0이 되는 계수를 구한다. 멀리 옮긴 사람은 거의 모두 경계의 오른쪽 먼 곳에 있다. $y=1$이고 $p$도 1에 아주 가까워 이 합들을 거의 바꾸지 않는다.</p>
+
+<p>그래서 이 사람들을 빼도 계수는 거의 같다. 남은 사람은 LDA의 가정에 맞고, 병이 없는 사람과 있는 사람의 비율은 $10:9$다. 따라서 <a href="#ratio">비율이 다를 때</a>처럼 경계가 $5+\frac32\ln\frac{10}9\approx5.16$으로 조금 옮겨진다.</p>
+
+<p>Logistic regression의 경계도 크게 움직일 때가 있다. 반대로 병이 있는 사람의 10%에서 첫째 수치가 14만큼 작으면, 거리가 0일 때의 계수로 구한 $p$가 0에 가까워 $y-p$가 1에 가깝다. 경계의 $2x_1-x_2$는 LDA의 3.6과 비슷한 3.65가 되고, 틀릴 확률은 둘 다 0.28을 넘는다.</p>
+
+<p>가정이 틀려도 LDA의 경계가 그대로일 수 있다. 병이 있는 사람의 10%는 14만큼 크고 병이 없는 사람의 10%는 14만큼 작으면 두 평균의 한가운데가 그대로다.</p>
+
+<p class="margin-note">Logistic regression의 경계와 틀릴 확률은 사람 수를 한없이 늘릴 때의 극한이고, 적분으로 구했다. 추정값이 이 극한에 가까워진다는 것은 증명하지 않는다.</p>
+
+<h3 id="separated">직선으로 완전히 나뉘는 자료</h3>
+
+<p>두 무리가 직선으로 완전히 나뉘면 logistic regression의 likelihood에는 <a href="354-logistic-regression.html#separated">최댓점이 없다</a>. 이때도 LDA의 likelihood에는 $S$가 positive definite이면 최댓점이 있다. 앞에서 배운 정규분포에서 두 무리를 합쳐 스무 명을 뽑는 모의실험에서는 약 8%의 자료가 이렇게 나뉘었다. 나머지 자료에서는 새 사람을 틀릴 확률의 평균이 LDA에서 더 작았지만, 차이는 0.005보다 작았다.</p>
+
+<p>교재 <i>An Introduction to Statistical Learning</i>도 입력이 무리마다 정규분포에 가깝고 표본이 작으면 LDA가 더 정확할 수 있다고 한다.</p>
+
+<h2 id="answer">분포를 배우는 것과 확률을 바로 배우는 것</h2>
+
+<div class="box key" id="box-answer">
+  <p class="box-label">처음 질문에 대한 답</p>
+  <p><b>분포를 배우는 방법은 입력의 분포까지 가정하고, 계수를 정할 때 그 분포도 쓴다는 점이 다르다.</b></p>
+  <ul>
+  <li><b>같은 점.</b> 두 무리의 입력이 covariance matrix가 같은 정규분포를 따른다고 가정하면, 확률의 식은 logistic regression과 같은 꼴이다.</li>
+  <li><b>다른 점.</b> LDA는 입력과 무리를 함께 본 likelihood를, logistic regression은 입력을 알 때 무리의 likelihood를 가장 크게 한다. 그래서 같은 자료에서도 계수가 다를 수 있다.</li>
+  <li><b>이 장의 예에서는.</b> 사람을 한없이 많이 뽑으면, 가정이 맞을 때 두 경계가 같았다. 첫째 수치가 아주 큰 사람이 병이 있는 무리에 섞이면 LDA의 경계가 더 많이 움직이고 더 많이 틀렸다.</li>
+  <li><b>두 무리가 직선으로 완전히 나뉘면.</b> Logistic regression의 likelihood에는 최댓점이 없지만, LDA에는 편차에서 구한 covariance matrix $S$가 positive definite이면 최댓점이 있다.</li>
+  </ul>
+</div>
+
+<h3 id="fisher">경계의 방향에는 정규분포가 필요 없다</h3>
+
+<p>정규분포를 가정하지 않아도 LDA 경계의 방향을 구할 수 있다. 두 수치에 계수를 곱해 더한 $a^Tx$로 두 무리를 구별하자. 두 평균의 차의 제곱을 무리 안의 분산으로 나눈 비가 클수록 구별하기 쉽다. 이 비는 $x_1$에서 $\frac{2^2}2=2$, $2x_1-x_2$에서 $\frac{4^2}6=\frac83$이다.</p>
+
+<div class="box theorem" id="thm-fisher">
+  <p class="box-label">정리 · 두 무리를 가장 잘 구별하는 방향</p>
+  <p>$m_0\ne m_1$이고 $\Sigma$가 positive definite이면, 영벡터가 아닌 $a$ 가운데 $w=\Sigma^{-1}(m_1-m_0)$의 실수배에서만 다음 비가 가장 크다.</p>
+  $$\frac{(a^T(m_1-m_0))^2}{a^T\Sigma a}$$
+  <details>
+  <summary>증명 보기</summary>
+  <p>$\Sigma$는 symmetric이고 positive definite이므로 $\langle a,b\rangle=a^T\Sigma b$는 <a href="091-inner-product-spaces.html#def-inner-product">inner product</a>다. $m_1-m_0=\Sigma w$이므로 위의 비는 $\frac{\langle a,w\rangle^2}{\langle a,a\rangle}$이고, <a href="091-inner-product-spaces.html#thm-cauchy">Cauchy–Schwarz inequality</a>에 따라 $\langle w,w\rangle$를 넘지 않는다. $a$와 $w$는 영벡터가 아니므로 등호는 $a$가 $w$의 실수배일 때만 성립한다.</p>
+  </details>
+</div>
+
+<p>$w$는 LDA의 log odds에서 $x$에 곱하는 계수의 벡터와 같다. Fisher의 이름으로 알려진 이 계산은 방향만 정한다. 상수와 확률을 구할 때는 정규분포를 가정한다.</p>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>메일에 낱말 5만 개가 각각 있는지 없는지로 스팸을 판단하려 한다. Covariance matrix 하나에만 12억 개가 넘는 수를 배워야 한다. 무리마다 입력의 분포를 더 단순하게 정할 수 있을까? <a href="902-naive-bayes.html">Naive Bayes classifier</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+  <li>평균이 같은 수치도 다른 수치와의 covariance가 0이 아니면 <a href="#risk">예측에 도움이 될 수 있다</a>.</li>
+  <li>무리마다 정규분포를 따르고 covariance matrix가 같으면 <a href="#thm-log-odds">log odds는 일차식</a>이다. Covariance matrix가 다르면 이차항이 남는다.</li>
+  <li>LDA와 logistic regression은 식의 꼴이 같아도 <a href="#likelihood">가장 크게 하는 likelihood</a>가 달라 계수가 다를 수 있다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-inverse">
+  <p class="box-label">질문 1 · 평균까지의 거리와 log odds</p>
+  <p>비율이 같은 두 무리에서 입력은 정규분포를 따르고 평균 벡터는 $(0,0)^T$과 $(1,1)^T$이다. 공통 covariance matrix는 대각 성분이 1과 4이고 나머지는 0이다. 입력이 $(0.8,-0.5)^T$이면 어느 무리로 예측할까?</p>
+  <details><summary>답 보기</summary>
+  <p>$\Sigma^{-1}$의 대각 성분은 1과 $\frac14$이다. 계수는 $(1,\frac14)^T$, 상수는 $-\frac12(1+\frac14)=-\frac58$이다. Log odds는 $0.8-0.125-0.625=0.05$로 양수이므로 1로 예측한다.</p>
+  <p>예측이 0이었다면 보통의 거리로 더 가까운 평균을 찾았거나 $\Sigma^{-1}$ 대신 $\Sigma$를 곱한 것이다. 분산이 큰 수치의 차이는 log odds를 적게 바꾼다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-ratio">
+  <p class="box-label">질문 2 · 무리의 비율 바꾸기</p>
+  <p>이 장의 예에서 병이 있는 비율만 $\frac23$로 바꾸자. (5.5,&nbsp;7)의 예측과 경계의 기울기는 바뀔까?</p>
+  <details><summary>답 보기</summary>
+  <p>상수에 $\ln\frac{2/3}{1/3}=\ln2$를 더한다. Log odds는 $-\frac23+\ln2\approx0.026$이고 확률은 약 0.507이라 예측이 1로 바뀐다. 기울기는 그대로다. 약 $-1.360$이 나왔다면 두 비율을 거꾸로 나눈 것이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-sentences">
+  <p class="box-label">질문 3 · 틀린 문장 고치기</p>
+  <p>다음 문장은 왜 틀렸을까? ‘Log odds가 입력의 일차식이면 입력은 무리마다 정규분포를 따른다.’</p>
+  <details><summary>답 보기</summary>
+  <p>‘Covariance matrix가 같은 정규분포이면 일차식이다’라고 고친다. 역은 성립하지 않는다. 비율이 같은 두 무리에서 입력이 평균 4와 6인 <a href="265-exponential-distribution.html">exponential distribution</a>을 따른다고 하자. $x\gt0$에서 log odds는 $\ln\frac{\frac16e^{-x/6}}{\frac14e^{-x/4}}=\ln\frac23+\frac x{12}$로 일차식이다.</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const byId = id => document.getElementById(id);
+  // 거리마다 LDA의 경계, 틀릴 확률, logistic regression의 경계, 틀릴 확률. 적분으로 구해 반올림했다.
+  const limits = [
+    [0, 5.00000, 0.20711, 5.00000, 0.20711],
+    [2, 5.20000, 0.19677, 5.12780, 0.19672],
+    [4, 5.40000, 0.19737, 5.15485, 0.19629],
+    [6, 5.60000, 0.19984, 5.15778, 0.19629],
+    [8, 5.80000, 0.20370, 5.15802, 0.19629],
+    [10, 6.00000, 0.20886, 5.15804, 0.19629],
+    [12, 6.20000, 0.21525, 5.15804, 0.19629],
+    [14, 6.40000, 0.22274, 5.15804, 0.19629]
+  ];
+  const slider = byId('far-range');
+  const plot = Plot.create(byId('far-plot'), {
+    x: [0, 24], y: [1, 9], aspect: 0.52, maxWidth: 620, pad: {l: 26, r: 8, t: 22, b: 40},
+    xTicks: [0, 4, 8, 12, 16, 20, 24], yTicks: [1, 3, 5, 7, 9], xLabel: '첫째 수치', yLabel: '둘째 수치',
+    label: '두 무리의 타원과 두 방법의 경계. 손잡이로 병이 있는 사람 10%의 거리를 바꾼다.'
+  }, function (fig) {
+    const away = Number(slider.value);
+    const row = limits[away / 2];
+    const layer = fig.text([0, 0], '').parentNode;
+    const path = function (d, cls, css) {
+      const node = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      node.setAttribute('d', d);
+      node.setAttribute('class', 'line ' + cls);
+      if (css) node.setAttribute('style', css);
+      layer.appendChild(node);
+      return node;
+    };
+    const ellipse = function (m, cls, css) {
+      const points = [];
+      for (let i = 0; i < 96; i++) {
+        const t = 2 * Math.PI * i / 96;
+        const x = m + 2 * Math.SQRT2 * Math.cos(t);
+        const y = 5 + Math.SQRT2 * Math.cos(t) + 2 * Math.sqrt(1.5) * Math.sin(t);
+        points.push(fig.sx(x).toFixed(1) + ' ' + fig.sy(y).toFixed(1));
+      }
+      path('M' + points.join('L') + 'Z', cls, css);
+    };
+    ellipse(4, 'curve');
+    ellipse(6, 'curve dashed');
+    ellipse(6 + away, 'muted', 'stroke-width:2;stroke-dasharray:2 4');
+    const cut = (c, cls) => fig.line([(c + 1) / 2, 1], [(c + 9) / 2, 9], {cls: cls});
+    cut(row[1], 'accent').setAttribute('style', 'stroke-width:3.4');
+    cut(row[3], 'warm').setAttribute('style', 'stroke-width:3.2;stroke-dasharray:9 5');
+    const px = fig.sx(6 + 0.1 * away), py = fig.sy(5);
+    path(`M${px - 6} ${py}h12M${px} ${py - 6}v12`, 'curve', 'stroke-width:3').setAttribute('id', 'far-mean');
+  });
+  function draw() {
+    const row = limits[Number(slider.value) / 2];
+    byId('far-number').textContent = row[0];
+    byId('lda-cut').textContent = (row[1] + 1e-9).toFixed(2);
+    byId('lda-risk').textContent = (row[2] + 1e-9).toFixed(3);
+    byId('lr-cut').textContent = (row[3] + 1e-9).toFixed(2);
+    byId('lr-risk').textContent = (row[4] + 1e-9).toFixed(3);
+    slider.setAttribute('aria-valuetext', `거리 ${row[0]}`);
+    plot.redraw();
+  }
+  slider.addEventListener('input', draw);
+  draw();
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
