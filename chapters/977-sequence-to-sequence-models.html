@@ -3,20 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sequence-to-sequence model · 수학이라는 언어</title>
+<title>Sequence-to-sequence model: 다 읽은 뒤에 한 글자씩 쓰기 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="deep-learning">
 <meta name="book:order" content="5175">
-<meta name="book:summary" content="입력과 출력의 길이가 다르고 낱말이 하나씩 짝지어지지 않는 번역 같은 문제를 어떻게 network로 적는가?">
+<meta name="book:summary" content="입력과 출력의 길이가 다르고 하나씩 짝지어지지도 않을 때, neural network로 어떻게 옮겨 쓰는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="입력과 출력의 길이가 다르고 낱말이 하나씩 짝지어지지 않는 번역 같은 문제를 어떻게 network로 적는가?">
-<meta name="robots" content="noindex">
+<style>
+.seq-key { margin: .9em 0 .4em; text-align: center; font: 14px/1.6 var(--sans); color: var(--ink-soft); }
+.seq-key + figure { margin-top: 0; }
+.chapter .table-wrap :is(td, th) { padding-inline: 8px; text-align: center; }
+.chapter .table-wrap td { font-variant-numeric: tabular-nums; }
+.chapter #table-inputs th[scope="row"] { white-space: normal; word-break: keep-all; }
+#fig-beam .button-row { justify-content: center; }
+@media (max-width: 380px) {
+  .chapter .table-wrap :is(td, th) { padding-inline: 4px; }
+}
+@media (max-width: 340px) {
+  .chapter .table-wrap table { font-size: 13.5px; }
+  .chapter .table-wrap :is(td, th) { padding-inline: 2px; }
+}
+</style>
+<meta name="description" content="입력과 출력의 길이가 다르고 하나씩 짝지어지지도 않을 때, neural network로 어떻게 옮겨 쓰는가?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/977-sequence-to-sequence-models.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="Sequence-to-sequence model">
-<meta property="og:description" content="입력과 출력의 길이가 다르고 낱말이 하나씩 짝지어지지 않는 번역 같은 문제를 어떻게 network로 적는가?">
+<meta property="og:title" content="Sequence-to-sequence model: 다 읽은 뒤에 한 글자씩 쓰기">
+<meta property="og:description" content="입력과 출력의 길이가 다르고 하나씩 짝지어지지도 않을 때, neural network로 어떻게 옮겨 쓰는가?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/977-sequence-to-sequence-models.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +47,427 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>Sequence-to-sequence model</h1>
-  <p class="lead">입력과 출력의 길이가 다르고 낱말이 하나씩 짝지어지지 않는 번역 같은 문제를 어떻게 network로 적는가?</p>
+  <h1>Sequence-to-sequence model: 다 읽은 뒤에 한 글자씩 쓰기</h1>
+  <p class="lead">입력과 출력의 길이가 다르고 하나씩 짝지어지지도 않을 때, neural network로 어떻게 옮겨 쓰는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">수를 한글로 적기</h2>
+
+<p>305를 한글로 적으면 삼백오다. 10은 십이고, 999는 구백구십구다.</p>
+
+<p class="seq-key">초록색은 숫자, 주황색은 글자다.</p>
+<figure id="fig-first">
+<svg class="plot" viewBox="0 0 330 136" width="440" role="img" aria-label="305는 숫자 세 개이고 한글로는 삼백오 세 글자다. 10은 숫자 두 개이고 십 한 글자다. 999는 숫자 세 개이고 구백구십구 다섯 글자다."><rect x="10" y="8" width="28" height="28" class="line accent" rx="4" style="stroke-width:1.8"/><text class="label accent" x="24" y="27" text-anchor="middle">3</text><rect x="41" y="8" width="28" height="28" class="line accent" rx="4" style="stroke-width:1.8"/><text class="label accent" x="55" y="27" text-anchor="middle">0</text><rect x="72" y="8" width="28" height="28" class="line accent" rx="4" style="stroke-width:1.8"/><text class="label accent" x="86" y="27" text-anchor="middle">5</text><path class="line muted" d="M116.0 22.0L150.0 22.0" style="stroke-width:1.6"/><path class="line muted" d="M144.3 18.9L150.0 22.0L144.3 25.1" style="stroke-width:1.6"/><rect x="166" y="8" width="28" height="28" class="line warm" rx="4" style="stroke-width:1.8"/><text class="label warm" x="180" y="27" text-anchor="middle">삼</text><rect x="197" y="8" width="28" height="28" class="line warm" rx="4" style="stroke-width:1.8"/><text class="label warm" x="211" y="27" text-anchor="middle">백</text><rect x="228" y="8" width="28" height="28" class="line warm" rx="4" style="stroke-width:1.8"/><text class="label warm" x="242" y="27" text-anchor="middle">오</text><rect x="10" y="54" width="28" height="28" class="line accent" rx="4" style="stroke-width:1.8"/><text class="label accent" x="24" y="73" text-anchor="middle">1</text><rect x="41" y="54" width="28" height="28" class="line accent" rx="4" style="stroke-width:1.8"/><text class="label accent" x="55" y="73" text-anchor="middle">0</text><path class="line muted" d="M116.0 68.0L150.0 68.0" style="stroke-width:1.6"/><path class="line muted" d="M144.3 64.9L150.0 68.0L144.3 71.1" style="stroke-width:1.6"/><rect x="166" y="54" width="28" height="28" class="line warm" rx="4" style="stroke-width:1.8"/><text class="label warm" x="180" y="73" text-anchor="middle">십</text><rect x="10" y="100" width="28" height="28" class="line accent" rx="4" style="stroke-width:1.8"/><text class="label accent" x="24" y="119" text-anchor="middle">9</text><rect x="41" y="100" width="28" height="28" class="line accent" rx="4" style="stroke-width:1.8"/><text class="label accent" x="55" y="119" text-anchor="middle">9</text><rect x="72" y="100" width="28" height="28" class="line accent" rx="4" style="stroke-width:1.8"/><text class="label accent" x="86" y="119" text-anchor="middle">9</text><path class="line muted" d="M116.0 114.0L150.0 114.0" style="stroke-width:1.6"/><path class="line muted" d="M144.3 110.9L150.0 114.0L144.3 117.1" style="stroke-width:1.6"/><rect x="166" y="100" width="28" height="28" class="line warm" rx="4" style="stroke-width:1.8"/><text class="label warm" x="180" y="119" text-anchor="middle">구</text><rect x="197" y="100" width="28" height="28" class="line warm" rx="4" style="stroke-width:1.8"/><text class="label warm" x="211" y="119" text-anchor="middle">백</text><rect x="228" y="100" width="28" height="28" class="line warm" rx="4" style="stroke-width:1.8"/><text class="label warm" x="242" y="119" text-anchor="middle">구</text><rect x="259" y="100" width="28" height="28" class="line warm" rx="4" style="stroke-width:1.8"/><text class="label warm" x="273" y="119" text-anchor="middle">십</text><rect x="290" y="100" width="28" height="28" class="line warm" rx="4" style="stroke-width:1.8"/><text class="label warm" x="304" y="119" text-anchor="middle">구</text></svg>
+<figcaption><b>숫자와 글자를 하나씩 짝지을 수 있을까?</b></figcaption>
+</figure>
+
+<p>1부터 9999까지의 수는 이렇게 적는다.</p>
+<ul>
+<li>0은 적지 않는다.</li>
+<li>천, 백, 십의 자리는 숫자와 단위를 적는다. 숫자가 1이면 단위만 적는다.</li>
+<li>일의 자리는 숫자만 적는다.</li>
+</ul>
+
+<p>1부터 9999까지의 수 가운데 숫자의 개수와 글자의 개수가 같은 것은 572개뿐이다. 글자는 적으면 한 개, 많으면 일곱 개다. 개수가 같아도 305처럼 하나씩 짝지어지지 않는 수가 많다. 0에는 글자가 없고, '백'이라는 숫자도 없다.</p>
+
+<p>이 규칙을 network에 알려 주지 않고, 수와 정답의 짝만으로 훈련하려고 한다. 번역도 이런 문제다. 'I read a book'과 '나는 책을 읽는다'는 낱말의 개수도, 낱말이 나오는 차례도 다르다.</p>
+
+<p><a href="976-long-short-term-memory.html#open">LSTM 장</a>에서는 긴 기록을 읽고 답 하나를 구했다. 이번에는 답도 길이가 정해지지 않은 글이다. 앞으로 network가 시각마다 숫자를 하나씩 받는 것을 <b>'읽는다'</b>고 하고, 시각마다 글자를 하나씩 정하는 것을 <b>'쓴다'</b>고 하자.</p>
+
+<p class="question">입력과 출력의 길이가 다르고 하나씩 짝지어지지도 않을 때, neural network로 어떻게 옮겨 쓰는가?</p>
+
+<h2 id="each">숫자를 읽을 때마다 쓰면</h2>
+
+<p><a href="975-recurrent-neural-networks.html#def-recurrent-neural-network">Recurrent neural network</a>로는 시각마다 글자의 점수를 구할 수 있다. 그러니 숫자 하나를 읽을 때마다 글자 하나를 쓰게 하면 어떨까? 10은 숫자가 두 개인데 글자는 한 개라서 개수부터 맞지 않는다. 한 시각에 글자를 안 쓰거나 여러 개 써도 된다면 개수는 맞출 수 있지만, 다음 어려움이 남는다.</p>
+
+<div class="box attempt" id="attempt-each">
+<p class="box-label">시도 · 지금까지 읽은 숫자만으로 쓴다</p>
+<p>첫 숫자로 3을 읽었다. 3으로 시작하는 수의 첫 글자는 언제나 '삼'이므로 바로 쓸 수 있다. 그다음에는 무엇을 써야 할까?</p>
+<p class="verdict"><b>막힌 곳.</b> 숫자가 몇 개 더 있는지 모르면 정할 수 없다. 수가 3이면 더 쓰지 않고, 30이면 '십', 300이면 '백', 3000이면 '천'을 써야 한다.</p>
+</div>
+
+<p class="seq-key">초록색은 숫자, 주황색은 글자다.</p>
+<figure id="fig-second">
+<svg class="plot" viewBox="0 0 270 186" width="370" role="img" aria-label="3, 30, 300, 3000의 숫자와 한글. 모두 삼으로 시작하고 삼 다음은 차례로 없음, 십, 백, 천이다."><text class="label" x="227" y="16" text-anchor="middle">'삼' 다음</text><rect x="10" y="28" width="28" height="28" class="line accent" rx="4" style="stroke-width:1.8"/><text class="label accent" x="24" y="47" text-anchor="middle">3</text><path class="line muted" d="M142.0 42.0L166.0 42.0" style="stroke-width:1.6"/><path class="line muted" d="M160.3 38.9L166.0 42.0L160.3 45.1" style="stroke-width:1.6"/><rect x="178" y="28" width="28" height="28" class="line warm" rx="4" style="stroke-width:1.8"/><text class="label warm" x="192" y="47" text-anchor="middle">삼</text><text class="label muted" x="227" y="47" text-anchor="middle">없음</text><rect x="10" y="68" width="28" height="28" class="line accent" rx="4" style="stroke-width:1.8"/><text class="label accent" x="24" y="87" text-anchor="middle">3</text><rect x="41" y="68" width="28" height="28" class="line accent" rx="4" style="stroke-width:1.8"/><text class="label accent" x="55" y="87" text-anchor="middle">0</text><path class="line muted" d="M142.0 82.0L166.0 82.0" style="stroke-width:1.6"/><path class="line muted" d="M160.3 78.9L166.0 82.0L160.3 85.1" style="stroke-width:1.6"/><rect x="178" y="68" width="28" height="28" class="line warm" rx="4" style="stroke-width:1.8"/><text class="label warm" x="192" y="87" text-anchor="middle">삼</text><rect x="213" y="68" width="28" height="28" class="line warm" rx="4" style="stroke-width:1.8"/><text class="label warm" x="227" y="87" text-anchor="middle">십</text><rect x="10" y="108" width="28" height="28" class="line accent" rx="4" style="stroke-width:1.8"/><text class="label accent" x="24" y="127" text-anchor="middle">3</text><rect x="41" y="108" width="28" height="28" class="line accent" rx="4" style="stroke-width:1.8"/><text class="label accent" x="55" y="127" text-anchor="middle">0</text><rect x="72" y="108" width="28" height="28" class="line accent" rx="4" style="stroke-width:1.8"/><text class="label accent" x="86" y="127" text-anchor="middle">0</text><path class="line muted" d="M142.0 122.0L166.0 122.0" style="stroke-width:1.6"/><path class="line muted" d="M160.3 118.9L166.0 122.0L160.3 125.1" style="stroke-width:1.6"/><rect x="178" y="108" width="28" height="28" class="line warm" rx="4" style="stroke-width:1.8"/><text class="label warm" x="192" y="127" text-anchor="middle">삼</text><rect x="213" y="108" width="28" height="28" class="line warm" rx="4" style="stroke-width:1.8"/><text class="label warm" x="227" y="127" text-anchor="middle">백</text><rect x="10" y="148" width="28" height="28" class="line accent" rx="4" style="stroke-width:1.8"/><text class="label accent" x="24" y="167" text-anchor="middle">3</text><rect x="41" y="148" width="28" height="28" class="line accent" rx="4" style="stroke-width:1.8"/><text class="label accent" x="55" y="167" text-anchor="middle">0</text><rect x="72" y="148" width="28" height="28" class="line accent" rx="4" style="stroke-width:1.8"/><text class="label accent" x="86" y="167" text-anchor="middle">0</text><rect x="103" y="148" width="28" height="28" class="line accent" rx="4" style="stroke-width:1.8"/><text class="label accent" x="117" y="167" text-anchor="middle">0</text><path class="line muted" d="M142.0 162.0L166.0 162.0" style="stroke-width:1.6"/><path class="line muted" d="M160.3 158.9L166.0 162.0L160.3 165.1" style="stroke-width:1.6"/><rect x="178" y="148" width="28" height="28" class="line warm" rx="4" style="stroke-width:1.8"/><text class="label warm" x="192" y="167" text-anchor="middle">삼</text><rect x="213" y="148" width="28" height="28" class="line warm" rx="4" style="stroke-width:1.8"/><text class="label warm" x="227" y="167" text-anchor="middle">천</text></svg>
+<figcaption><b>첫 숫자는 모두 3인데 '삼' 다음은 모두 다르다.</b></figcaption>
+</figure>
+
+<p>조금 늦게 쓰면 어떨까? 숫자를 하나 더 읽어도 30과 300은 똑같이 3, 0이다. 둘을 더 읽어도 300과 3000은 똑같이 3, 0, 0이다.</p>
+
+<div class="box theorem" id="formula-wait">
+<p class="box-label">성질 · 처음 몇 개의 숫자만 읽고 쓸 때</p>
+<p>숫자를 한 개, 두 개, 세 개 가운데 정해 둔 만큼만 읽고, 뒤에 숫자가 더 있는지는 모르는 채로 '삼' 다음에 무엇을 쓸지 정하는 규칙이 있다고 하자. 더 쓰지 않는다고 정해도 된다. 한 개를 읽는 규칙은 3과 30, 두 개는 30과 300, 세 개는 300과 3000 가운데 적어도 하나에서 틀린다.</p>
+</div>
+
+<div class="box proof" id="proof-wait">
+<p class="box-label">증명</p>
+<p>두 수는 읽은 숫자가 같으므로, 규칙으로 정한 것도 같다. 그런데 위의 그림처럼 '삼' 다음의 정답은 서로 다르다. 그러므로 적어도 하나는 틀린다. $\square$</p>
+</div>
+
+<p>네 자리까지라면 넷째 숫자를 읽거나, 숫자가 더 없다는 것을 안 뒤에 쓰면 된다. 수가 더 길면 기다릴 숫자도 늘어난다. 3, 0, 0, 0, 0까지 읽어도 30000(삼만)인지 300000(삼십만)인지 모르기 때문이다. 그러니 몇 개를 기다릴지 미리 정하지 말고, <b>끝까지 읽은 뒤에 쓰자</b>. 자릿수를 먼저 알려 주는 방법도 있다. 하지만 끝까지 읽는 방법은 낱말의 차례가 바뀌는 번역에도 쓸 수 있다.</p>
+
+<h2 id="read-first">끝까지 읽고 state를 넘긴다</h2>
+
+<p>305를 끝까지 읽었다면 무엇으로 글자를 구할까? 숫자의 개수를 $T$라고 하자. 앞 장의 <a href="976-long-short-term-memory.html#def-lstm">LSTM</a>에서 입력 전체를 거쳐 구한 것은 마지막 시각의 hidden state $h_T$와 cell state $C_T$다.</p>
+
+<p>글자를 쓰는 동안에도 어디까지 썼는지에 따라 다음 글자가 달라진다. 그래서 글자도 시각마다 state를 넘기는 LSTM으로 쓴다. 이 LSTM에도 처음 state가 있어야 한다. 앞 장에서는 영벡터로 정했다. <b>이번에는 $h_T$와 $C_T$로 정하자.</b></p>
+
+<p>읽는 LSTM을 <b>encoder</b>, 쓰는 LSTM을 <b>decoder</b>라고 한다. Encoder는 숫자를 받아 state를 구하고, decoder는 그 state로 글자의 확률을 구한다. 하는 계산이 다르므로 가중치는 따로 둔다.</p>
+
+<p class="seq-key">초록색은 읽는 encoder, 주황색은 쓰는 decoder다.</p>
+<figure id="fig-read">
+<svg class="plot" viewBox="0 0 346 148" width="470" role="img" aria-label="왼쪽 encoder에서 3, 0, 5가 차례로 들어가 h1, h2, h3을 구한다. h3과 C3이 오른쪽 decoder로 넘어간다. Decoder의 안은 아직 비어 있다."><text class="label accent" x="84" y="18" text-anchor="middle">encoder</text><text class="label warm" x="286" y="18" text-anchor="middle">decoder</text><rect x="10" y="45" width="36" height="34" class="line accent" rx="8" style="stroke-width:1.8"/><text class="label" x="28" y="67" text-anchor="middle">h<tspan dy="4" font-size="11">1</tspan></text><path class="line accent" d="M28.0 118.0L28.0 82.0" style="stroke-width:1.6"/><path class="line accent" d="M24.9 87.7L28.0 82.0L31.1 87.7" style="stroke-width:1.6"/><text class="label accent" x="28" y="136" text-anchor="middle">3</text><rect x="66" y="45" width="36" height="34" class="line accent" rx="8" style="stroke-width:1.8"/><text class="label" x="84" y="67" text-anchor="middle">h<tspan dy="4" font-size="11">2</tspan></text><path class="line accent" d="M84.0 118.0L84.0 82.0" style="stroke-width:1.6"/><path class="line accent" d="M80.9 87.7L84.0 82.0L87.1 87.7" style="stroke-width:1.6"/><text class="label accent" x="84" y="136" text-anchor="middle">0</text><path class="line accent" d="M47.0 62.0L64.0 62.0" style="stroke-width:1.6"/><path class="line accent" d="M58.3 58.9L64.0 62.0L58.3 65.1" style="stroke-width:1.6"/><rect x="122" y="45" width="36" height="34" class="line accent" rx="8" style="stroke-width:1.8"/><text class="label" x="140" y="67" text-anchor="middle">h<tspan dy="4" font-size="11">3</tspan></text><path class="line accent" d="M140.0 118.0L140.0 82.0" style="stroke-width:1.6"/><path class="line accent" d="M136.9 87.7L140.0 82.0L143.1 87.7" style="stroke-width:1.6"/><text class="label accent" x="140" y="136" text-anchor="middle">5</text><path class="line accent" d="M103.0 62.0L120.0 62.0" style="stroke-width:1.6"/><path class="line accent" d="M114.3 58.9L120.0 62.0L114.3 65.1" style="stroke-width:1.6"/><path class="line accent" d="M159.0 62.0L228.0 62.0" style="stroke-width:3"/><path class="line accent" d="M221.0 58.2L228.0 62.0L221.0 65.8" style="stroke-width:3"/><text class="label" x="193" y="46" text-anchor="middle">h<tspan dy="4" font-size="11">3</tspan><tspan dx="2" dy="-4">, C</tspan><tspan dy="4" font-size="11">3</tspan></text><rect x="232" y="34" width="108" height="104" class="line warm" rx="8" style="stroke-width:1.6;stroke-dasharray:4 4"/><text class="label warm" x="286" y="91" text-anchor="middle">?</text></svg>
+<figcaption><b>다 읽은 뒤의 state가 decoder의 처음 state가 된다.</b> 굵은 화살표로 $h_3$과 $C_3$을 넘긴다. 앞 시각의 cell state를 넘기는 것은 그리지 않았다.</figcaption>
+</figure>
+
+<p>숫자는 <a href="973-neural-language-models.html#lookup">one-hot vector</a>로 바꾸어 넣는다. 숫자가 0부터 9까지이므로 성분은 10개다. Decoder의 hidden state는 $h_t$와 구별해 $s_t$라고 하고, 쓸 때의 시각은 1부터 다시 센다. 그러면 $s_0=h_T$이고, decoder의 cell state도 $C_T$에서 시작한다.</p>
+
+<p>Decoder의 처음 state를 이렇게 정하려면 두 LSTM의 hidden unit의 수가 같아야 한다. 뒤에서 훈련할 network에서는 32개다. 그래서 몇 자리 수를 읽든 넘기는 수는 $h_T$와 $C_T$의 성분 32개씩, 모두 64개다.</p>
+
+<h2 id="write-back">방금 쓴 글자를 다시 넣는다</h2>
+
+<p>Decoder는 언제 멈추고, 시각마다 무엇을 입력으로 받을까?</p>
+
+<p>'삼십'에서 멈출지 '삼십일'로 이어 쓸지도 network가 정해야 한다. 그래서 <a href="973-neural-language-models.html#def-autoregressive">neural language model</a> 장의 문장처럼, 답의 글자 뒤에도 <b>'끝'</b>이라는 표시를 붙인다. Decoder는 시각마다 $s_t$로 각 글자와 '끝'의 점수를 구한다. 이 점수를 <a href="355-multinomial-logistic-regression.html#def-softmax">softmax function</a>에 넣어 확률을 구하고, 글자나 '끝'을 하나 쓴다. '끝'이 나오면 멈춘다.</p>
+
+<p>이제 입력을 정하자. 쓴 글자를 decoder에 다시 넣어야 할까? $s_t$로 구하는 것은 글자마다의 확률이다. 어느 글자를 쓸지는 $s_t$를 구한 다음에 정한다. 그래서 시각마다 영벡터만 넣으면 쓴 글자는 $s_1,s_2,\dots$의 계산에 들어가지 않고, 이 state들은 읽은 수만으로 모두 정해진다. 그러면 아직 끝나지 않았을 때 <b>다음 글자의 확률은 앞에 무엇을 썼든 같다.</b></p>
+
+<p>정답이 둘이면 다음 확률이 이렇게 같은 것이 문제가 될 수 있다. 우리 규칙에서 100은 '백' 하나지만, 반은 '백', 반은 '일백'으로 적은 자료가 있다고 하자. 첫 글자가 '백'일 확률을 $p$, 아직 끝나지 않았을 때 둘째가 '끝'일 확률을 $q$라고 하자. 자료에서 첫 글자는 '백'과 '일'이 반씩이고, 둘째는 '끝'과 '백'이 반씩이다. 이 비율대로 $p=q=\frac12$로 두면 다음과 같다.</p>
+
+<p class="seq-key">가로로는 첫 글자, 세로로는 둘째의 확률만큼 나누었다.<br>테를 두른 두 칸만 자료에 있다.</p>
+<figure id="fig-square">
+<svg class="plot" viewBox="0 0 290 236" width="350" role="img" aria-label="한 변이 1인 정사각형을 넷으로 나누었다. 첫 글자가 백이나 일일 확률이 반씩, 둘째가 끝이나 백일 확률이 반씩이어서 네 칸의 넓이가 모두 4분의 1이다. 자료에 있는 두 칸에 테를 둘렀다."><text class="label" x="186" y="16" text-anchor="middle">첫 글자</text><text class="label warm" x="141" y="38" text-anchor="middle">백 ½</text><text class="label warm" x="231" y="38" text-anchor="middle">일 ½</text><text class="label" x="8" y="38" text-anchor="start">둘째</text><text class="label warm" x="86" y="98" text-anchor="end">끝 ½</text><text class="label warm" x="86" y="188" text-anchor="end">백 ½</text><rect x="96" y="48" width="90" height="90" class="line muted" rx="0" style="stroke-width:1.2"/><rect x="96" y="138" width="90" height="90" class="line muted" rx="0" style="stroke-width:1.2"/><rect x="186" y="48" width="90" height="90" class="line muted" rx="0" style="stroke-width:1.2"/><rect x="186" y="138" width="90" height="90" class="line muted" rx="0" style="stroke-width:1.2"/><rect x="100" y="52" width="82" height="82" class="line warm" rx="4" style="stroke-width:2.6"/><rect x="190" y="142" width="82" height="82" class="line warm" rx="4" style="stroke-width:2.6"/><text class="label" x="141" y="90" text-anchor="middle">백, 끝</text><text class="label muted" x="141" y="110" text-anchor="middle">¼</text><text class="label" x="231" y="90" text-anchor="middle">일, 끝</text><text class="label muted" x="231" y="110" text-anchor="middle">¼</text><text class="label" x="141" y="180" text-anchor="middle">백, 백</text><text class="label muted" x="141" y="200" text-anchor="middle">¼</text><text class="label" x="231" y="180" text-anchor="middle">일, 백</text><text class="label muted" x="231" y="200" text-anchor="middle">¼</text></svg>
+<figcaption><b>앞에 쓴 글자와 관계없이 반씩 나오면 네 칸이 모두 나온다.</b> 처음 두 시각만 나타냈고, 칸의 넓이가 확률이다. 자료에 없는 '일'과, '백백'으로 시작하는 답도 $\frac14$씩이다.</figcaption>
+</figure>
+
+<p>$p$와 $q$를 다르게 정해도 두 답의 확률을 모두 $\frac12$로 만들 수는 없다. 답이 '백'일 확률은 $pq$다. $pq=\frac12$이면 $q\le1$이므로 $p\ge\frac12$이고, $p\le1$이므로 $q\ge\frac12$이다. 그런데 다른 글자가 나올 수도 있으므로 첫 글자가 '일'일 확률은 $1-p$ 이하다. 마찬가지로 아직 끝나지 않았을 때 둘째가 '백'일 확률은 $1-q$ 이하다. 그래서 답이 '일백'일 확률은 $(1-p)(1-q)$ 이하이고, 이 값은 $\frac12\cdot\frac12=\frac14$ 이하다.</p>
+
+<p><b>방금 쓴 글자를 다음 시각의 입력으로 넣으면</b> $s_2$가 첫 글자에 따라 달라질 수 있다. 그래서 '백' 뒤에는 '끝'의 확률을, '일' 뒤에는 '백'의 확률을 크게 할 수 있다. 첫 시각에는 방금 쓴 글자가 없으므로 <b>'시작'</b>이라는 표시를 넣는다.</p>
+
+<p>우리 자료에는 수마다 정답이 하나뿐이라 이런 문제가 없다. 실제로 뒤에서 훈련해 보면, <a href="#note-settings">글자를 넣지 않은 network</a> 100개 가운데 절반 넘게는 시험한 수를 모두 맞게 쓰거나 하나만 틀린다.</p>
+
+<p>하지만 번역처럼 정답이 여럿일 수 있는 문제에서는 쓴 글자에 따라 다음 확률이 달라져야 할 때가 있다. 그런 문제에도 같은 방법을 쓸 수 있게, <b>이 장에서도 방금 쓴 글자를 넣는다.</b></p>
+
+<p>이제 305를 읽고 쓰는 과정을 모두 그릴 수 있다.</p>
+
+<p class="seq-key">초록색은 읽는 encoder, 주황색은 쓰는 decoder다.<br>점선은 방금 쓴 글자를 다음 입력으로 넣는 것이다.</p>
+<figure id="fig-two">
+<svg class="plot" viewBox="0 0 346 190" width="520" role="img" aria-label="Encoder가 3, 0, 5를 받아 h1, h2, h3을 구하고 h3과 C3을 decoder로 넘긴다. Decoder의 s1, s2, s3, s4에는 시작, 삼, 백, 오가 차례로 들어가고 삼, 백, 오, 끝이 차례로 나온다. 점선은 나온 글자가 다음 입력으로 들어가는 길이다."><text class="label accent" x="68" y="14" text-anchor="middle">encoder</text><text class="label warm" x="247" y="14" text-anchor="middle">decoder</text><rect x="4" y="87" width="32" height="34" class="line accent" rx="8" style="stroke-width:1.8"/><text class="label" x="20" y="109" text-anchor="middle">h<tspan dy="4" font-size="11">1</tspan></text><path class="line accent" d="M20.0 160.0L20.0 124.0" style="stroke-width:1.6"/><path class="line accent" d="M16.9 129.7L20.0 124.0L23.1 129.7" style="stroke-width:1.6"/><text class="label accent" x="20" y="178" text-anchor="middle">3</text><rect x="50" y="87" width="32" height="34" class="line accent" rx="8" style="stroke-width:1.8"/><text class="label" x="66" y="109" text-anchor="middle">h<tspan dy="4" font-size="11">2</tspan></text><path class="line accent" d="M66.0 160.0L66.0 124.0" style="stroke-width:1.6"/><path class="line accent" d="M62.9 129.7L66.0 124.0L69.1 129.7" style="stroke-width:1.6"/><text class="label accent" x="66" y="178" text-anchor="middle">0</text><path class="line accent" d="M37.0 104.0L48.0 104.0" style="stroke-width:1.6"/><path class="line accent" d="M42.3 100.9L48.0 104.0L42.3 107.1" style="stroke-width:1.6"/><rect x="96" y="87" width="32" height="34" class="line accent" rx="8" style="stroke-width:1.8"/><text class="label" x="112" y="109" text-anchor="middle">h<tspan dy="4" font-size="11">3</tspan></text><path class="line accent" d="M112.0 160.0L112.0 124.0" style="stroke-width:1.6"/><path class="line accent" d="M108.9 129.7L112.0 124.0L115.1 129.7" style="stroke-width:1.6"/><text class="label accent" x="112" y="178" text-anchor="middle">5</text><path class="line accent" d="M83.0 104.0L94.0 104.0" style="stroke-width:1.6"/><path class="line accent" d="M88.3 100.9L94.0 104.0L88.3 107.1" style="stroke-width:1.6"/><path class="line accent" d="M129.0 104.0L155.0 104.0" style="stroke-width:3"/><path class="line accent" d="M148.0 100.2L155.0 104.0L148.0 107.8" style="stroke-width:3"/><text class="label" x="136" y="78" text-anchor="middle">h<tspan dy="4" font-size="11">3</tspan><tspan dx="2" dy="-4">, C</tspan><tspan dy="4" font-size="11">3</tspan></text><rect x="158" y="87" width="32" height="34" class="line warm" rx="8" style="stroke-width:1.8"/><text class="label" x="174" y="109" text-anchor="middle">s<tspan dy="4" font-size="11">1</tspan></text><path class="line warm" d="M174.0 160.0L174.0 124.0" style="stroke-width:1.6"/><path class="line warm" d="M170.9 129.7L174.0 124.0L177.1 129.7" style="stroke-width:1.6"/><text class="label warm" x="174" y="178" text-anchor="middle">시작</text><path class="line warm" d="M174.0 85.0L174.0 56.0" style="stroke-width:1.6"/><path class="line warm" d="M170.9 61.7L174.0 56.0L177.1 61.7" style="stroke-width:1.6"/><text class="label warm" x="174" y="46" text-anchor="middle">삼</text><rect x="207" y="87" width="32" height="34" class="line warm" rx="8" style="stroke-width:1.8"/><text class="label" x="223" y="109" text-anchor="middle">s<tspan dy="4" font-size="11">2</tspan></text><path class="line warm" d="M223.0 160.0L223.0 124.0" style="stroke-width:1.6"/><path class="line warm" d="M219.9 129.7L223.0 124.0L226.1 129.7" style="stroke-width:1.6"/><text class="label warm" x="223" y="178" text-anchor="middle">삼</text><path class="line warm" d="M223.0 85.0L223.0 56.0" style="stroke-width:1.6"/><path class="line warm" d="M219.9 61.7L223.0 56.0L226.1 61.7" style="stroke-width:1.6"/><text class="label warm" x="223" y="46" text-anchor="middle">백</text><path class="line warm" d="M191.0 104.0L205.0 104.0" style="stroke-width:1.6"/><path class="line warm" d="M199.3 100.9L205.0 104.0L199.3 107.1" style="stroke-width:1.6"/><path class="line muted" d="M184.0 41.0L198.5 41.0L198.5 173.0L214.0 173.0" style="stroke-width:1.3;stroke-dasharray:3 4"/><path class="line muted" d="M209.6 170.6L214.0 173.0L209.6 175.4" style="stroke-width:1.3"/><rect x="256" y="87" width="32" height="34" class="line warm" rx="8" style="stroke-width:1.8"/><text class="label" x="272" y="109" text-anchor="middle">s<tspan dy="4" font-size="11">3</tspan></text><path class="line warm" d="M272.0 160.0L272.0 124.0" style="stroke-width:1.6"/><path class="line warm" d="M268.9 129.7L272.0 124.0L275.1 129.7" style="stroke-width:1.6"/><text class="label warm" x="272" y="178" text-anchor="middle">백</text><path class="line warm" d="M272.0 85.0L272.0 56.0" style="stroke-width:1.6"/><path class="line warm" d="M268.9 61.7L272.0 56.0L275.1 61.7" style="stroke-width:1.6"/><text class="label warm" x="272" y="46" text-anchor="middle">오</text><path class="line warm" d="M240.0 104.0L254.0 104.0" style="stroke-width:1.6"/><path class="line warm" d="M248.3 100.9L254.0 104.0L248.3 107.1" style="stroke-width:1.6"/><path class="line muted" d="M233.0 41.0L247.5 41.0L247.5 173.0L263.0 173.0" style="stroke-width:1.3;stroke-dasharray:3 4"/><path class="line muted" d="M258.6 170.6L263.0 173.0L258.6 175.4" style="stroke-width:1.3"/><rect x="305" y="87" width="32" height="34" class="line warm" rx="8" style="stroke-width:1.8"/><text class="label" x="321" y="109" text-anchor="middle">s<tspan dy="4" font-size="11">4</tspan></text><path class="line warm" d="M321.0 160.0L321.0 124.0" style="stroke-width:1.6"/><path class="line warm" d="M317.9 129.7L321.0 124.0L324.1 129.7" style="stroke-width:1.6"/><text class="label warm" x="321" y="178" text-anchor="middle">오</text><path class="line warm" d="M321.0 85.0L321.0 56.0" style="stroke-width:1.6"/><path class="line warm" d="M317.9 61.7L321.0 56.0L324.1 61.7" style="stroke-width:1.6"/><text class="label warm" x="321" y="46" text-anchor="middle">끝</text><path class="line warm" d="M289.0 104.0L303.0 104.0" style="stroke-width:1.6"/><path class="line warm" d="M297.3 100.9L303.0 104.0L297.3 107.1" style="stroke-width:1.6"/><path class="line muted" d="M282.0 41.0L296.5 41.0L296.5 173.0L312.0 173.0" style="stroke-width:1.3;stroke-dasharray:3 4"/><path class="line muted" d="M307.6 170.6L312.0 173.0L307.6 175.4" style="stroke-width:1.3"/></svg>
+<figcaption><b>다 읽은 뒤에 한 글자씩 쓴다.</b> 아래는 들어가는 것, 위는 나온 것이다.</figcaption>
+</figure>
+
+<div class="box definition" id="def-encoder-decoder">
+<p class="box-label">정의 · encoder–decoder</p>
+<p>입력은 벡터 $x_1,\dots,x_T$이고 $T\ge1$이다. 쓸 수 있는 글자의 종류는 정해져 있다.</p>
+<ul>
+<li><b>Encoder</b>는 영벡터인 $h_0$, $C_0$에서 시작해 $x_1,\dots,x_T$를 차례로 받고 $h_T$와 $C_T$를 구하는 LSTM이다.</li>
+<li><b>Decoder</b>는 가중치를 따로 둔 LSTM이고, hidden unit의 수는 encoder와 같다. Hidden state $s_t$는 $s_0=h_T$에서, cell state는 $C_T$에서 시작한다. $t=1,2,\dots$에서 차례로 앞 시각의 글자 $y_{t-1}$의 one-hot vector를 받아 $s_t$를 구한다. $y_0$은 '시작'이다.</li>
+<li>가중치 $V$와 상수 $b$로 점수 $Vs_t+b$를 구해 softmax function에 넣는다. 그 값이 $t$번째에 각 글자나 '끝'이 올 확률이다. '끝'이 나오면 멈춘다.</li>
+</ul>
+<p>이렇게 encoder와 decoder로 나눈 구조를 <b>encoder–decoder</b>라고 한다. Sequence를 받아 sequence를 구하는 모형은 넓게 <b>sequence-to-sequence model</b>이라고 한다. 두 sequence의 길이는 달라도 된다.</p>
+</div>
+
+<p>여기서 $y_t$는 벡터가 아니라 글자나 표시다. 점수는 <a href="975-recurrent-neural-networks.html#language">recurrent neural network로 language model을 만들 때</a>와 같은 방법으로 구한다. LSTM 대신 다른 recurrent neural network를 쓸 수도 있다.</p>
+
+<h2 id="probability">답 전체의 확률</h2>
+
+<p>Decoder가 시각마다 구하는 것은 글자 하나의 확률이다. 답 전체의 확률은 얼마일까? 뒤에서 훈련할 network 하나가 훈련 도중에 305를 읽고 구한 확률을 보자. Decoder에는 정답의 글자를 차례로 넣었고, 확률은 소수 셋째 자리까지 반올림했다.</p>
+
+<div class="table-wrap" id="table-305">
+<table>
+<thead><tr><th scope="col">시각</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th><th scope="col">4</th></tr></thead>
+<tbody>
+<tr><th scope="row">넣는 것</th><td>시작</td><td>삼</td><td>백</td><td>오</td></tr>
+<tr><th scope="row">정답</th><td>삼</td><td>백</td><td>오</td><td>끝</td></tr>
+<tr><th scope="row">정답의 확률</th><td>0.993</td><td>0.781</td><td>0.991</td><td>0.999</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>첫 글자가 '삼'일 확률에, '삼'을 썼을 때 다음이 '백'일 확률을 곱한다. 이렇게 '끝'까지 곱하면 답이 '삼백오'일 확률은 약 0.768이다. '끝'의 확률은 곱하지 않고 글자 셋의 확률만 곱한 값은 '삼백오'로 <b>시작할</b> 확률이다. '삼백오십'처럼 더 이어지는 답의 확률까지 들어 있다.</p>
+
+<div class="box theorem" id="formula-answer">
+<p class="box-label">공식 · 답의 확률</p>
+<p>입력 전체를 $x$, 답의 글자를 $y_1,\dots,y_n$이라고 하자. $n\ge1$이고 $y_{n+1}$은 '끝'이다.</p>
+$$\begin{aligned}&amp;P(y_1,\dots,y_n,\text{끝}\mid x)\\&amp;\quad=\prod_{t=1}^{n+1}P(y_t\mid y_1,\dots,y_{t-1},x)\end{aligned}$$
+<p>$t=1$일 때의 조건은 $x$뿐이다. 글자마다의 확률에 '끝'의 확률까지 모두 $n+1$개를 곱한다.</p>
+</div>
+
+<p>$s_t$는 $x$와 앞에 쓴 글자로 정해지므로, decoder가 구하는 확률이 바로 이 조건부확률이다. 공식은 <a href="973-neural-language-models.html#formula-chain">neural language model</a> 장의 공식에서 조건에 $x$를 넣은 것이다. 그러니 decoder는 입력을 조건으로 둔 language model이다. <a href="046-conditional-probability.html#multiplication">확률의 곱셈정리</a>를 되풀이한 것이라, 글자들이 서로 독립일 필요는 없다.</p>
+
+<h2 id="train">훈련하고 세어 보기</h2>
+
+<p>정답의 확률이 커지게 훈련하자. 공식의 곱에 $-\ln$을 취하면 합이 된다.</p>
+$$\begin{aligned}&amp;-\ln P(y_1,\dots,y_n,\text{끝}\mid x)\\&amp;\quad=-\sum_{t=1}^{n+1}\ln P(y_t\mid y_1,\dots,y_{t-1},x)\end{aligned}$$
+<p>이 값을 답 하나의 loss로 정한다. 글자마다, 그리고 '끝'에서 구한 <a href="954-neural-networks.html#formula-cross-entropy">cross-entropy loss</a>를 더한 것이다.</p>
+
+<p>식의 조건에는 정답의 앞부분 $y_1,\dots,y_{t-1}$이 들어 있다. 그래서 훈련할 때는 decoder가 구한 확률이 어느 글자에서 가장 크든, 다음 시각에 <b>정답의 글자</b>를 넣는다. 이 방법을 <b>teacher forcing</b>이라고 한다. 훈련을 마치고 글자를 쓸 때는 정답이 없으므로 <b>방금 쓴 글자</b>를 넣는다. 시각마다 확률이 가장 큰 것을 쓰는 방법을 <b>greedy decoding</b>이라고 한다.</p>
+
+<p>4107을 '사천칠십'으로 잘못 쓴 network에서, 훈련할 때와 쓸 때의 입력을 비교하자. 뒤에서 2000번씩 고칠 network 100개 가운데 잘 안 된 것을 하나 뽑았다. 앞의 표에서 305의 확률을 구한 network와는 다르다. 4107은 이 network의 훈련에 없던 수다.</p>
+
+<div class="table-wrap" id="table-inputs">
+<table>
+<caption>4107로 훈련한다면 넣을 것과, 실제로 쓸 때 넣은 것. 굵은 글자는 정답과 다른 것이다.</caption>
+<thead><tr><th scope="col">시각</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th><th scope="col">4</th><th scope="col">5</th></tr></thead>
+<tbody>
+<tr><th scope="row">훈련할 때 넣을 것</th><td>시작</td><td>사</td><td>천</td><td>백</td><td>칠</td></tr>
+<tr><th scope="row">정답</th><td>사</td><td>천</td><td>백</td><td>칠</td><td>끝</td></tr>
+</tbody>
+<tbody>
+<tr><th scope="row">쓸 때 넣은 것</th><td>시작</td><td>사</td><td>천</td><td><b>칠</b></td><td><b>십</b></td></tr>
+<tr><th scope="row">쓴 것</th><td>사</td><td>천</td><td><b>칠</b></td><td><b>십</b></td><td>끝</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>쓸 때는 시각 3에서 틀린 글자가 시각 4의 입력이 된다. 그래서 뒤의 확률이 정답을 넣을 때와 달라질 수 있다.</p>
+
+<p>Gradient는 두 LSTM을 시각마다 펼쳐 구한다. 두 LSTM은 넘기는 state로 이어져 있어서, 펼치면 network 하나다. Loss에서 시작해 decoder의 마지막 시각부터 encoder의 첫 시각까지 거꾸로 구한다. 이 방법은 시각마다 loss가 있을 때의 <a href="975-recurrent-neural-networks.html#note-every-time">backpropagation through time</a>이다. 그래서 loss를 decoder의 확률로만 구해도 <b>encoder의 가중치까지 함께 고친다.</b></p>
+
+<h3 id="result">훈련에 없던 수</h3>
+
+<p>1부터 9999까지의 수에서 8000개를 무작위로 뽑아 훈련하고, 남은 1999개로 시험했다. Encoder와 decoder를 합쳐 network 하나로 센다. 뽑는 수와 처음 가중치를 바꾸며 network 100개를 따로 훈련했다. Network마다 가중치와 상수 11,821개를 2000번 고쳤다. 시험할 때는 greedy decoding으로 쓰고, '끝'까지 모두 맞아야 맞게 쓴 것으로 센다.</p>
+
+<p>앞에서 305의 확률을 적은 표는 network 100개 가운데 첫째를 500번 고친 뒤의 것이다. 305는 이 network의 훈련에 없던 수다. 답이 '삼백오'일 확률은 고치기 전에 약 0.00004, 500번 뒤에 약 0.768, 2000번 뒤에 약 0.999였다.</p>
+
+<p><b>2000번 고친 뒤에는 100개 가운데 57개가 시험한 수 1999개를 모두 맞게 썼다.</b> 절반이 넘으므로 맞게 쓴 개수의 중앙값도 1999다. 가장 적은 것은 1913개다. 이 57개의 network는 훈련에 넣은 8000개까지, 9999개를 모두 맞게 썼다. 그러니 모두 맞게 쓰는 가중치는 있지만, 훈련할 때마다 찾은 것은 아니다.</p>
+
+<p>시험한 수가 아주 낯설지도 않다. 305가 훈련에 없어도 304나 405는 있을 수 있다.</p>
+
+<p>어떤 수를 많이 틀렸을까? 자릿수마다 나누어 세면 다음과 같다.</p>
+
+<div class="table-wrap" id="table-digits">
+<table>
+<caption>Network 100개에서 시험한 것을 모두 합쳤다. 같은 수도 network가 다르면 따로 센다.</caption>
+<thead><tr><th scope="col">자릿수</th><th scope="col">시험한<br>개수</th><th scope="col">틀린<br>개수</th><th scope="col">틀린<br>비율</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>199</td><td>45</td><td>약 23%</td></tr>
+<tr><td>2</td><td>1,834</td><td>8</td><td>약 0.4%</td></tr>
+<tr><td>3</td><td>18,061</td><td>5</td><td>약 0.03%</td></tr>
+<tr><td>4</td><td>179,806</td><td>102</td><td>약 0.06%</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><b>훈련에 없던 한 자리 수에서는 틀린 비율이 컸다.</b> 틀린 45개 가운데 1을 '십'으로 쓴 것이 13개로 가장 많다. 훈련에 넣은 한 자리 수도 network 100개에서 모두 합치면 701개인데, 그 가운데 1개만 틀렸다. 한 자리 수는 모두 9개뿐이어서 network 하나의 시험에는 평균 두 개쯤만 들어간다. 그래서 1999개 가운데 맞게 쓴 개수만 보아서는 한 자리 수를 많이 틀리는 줄 알기 어렵다. 왜 많이 틀리는지는 확인하지 않았다.</p>
+
+<div class="box proof" id="note-settings">
+<p class="box-label">덧붙임 · 훈련의 설정과 다른 설정</p>
+<details>
+<summary>펼쳐 보기</summary>
+<ul>
+<li><b>크기.</b> Hidden unit은 32개씩이다. 숫자의 one-hot vector는 성분이 10개, 글자의 one-hot vector는 13개다. 12개는 글자 '일'부터 '구'까지와 '십', '백', '천'이고, 남은 하나는 입력에서는 '시작', 출력에서는 '끝'이다. 가중치와 상수는 encoder에 5504개, decoder의 LSTM에 5888개, $V$와 $b$에 429개다.</li>
+<li><b>처음 값.</b> 앞 state에 곱하는 행렬은 모두 서로 독립으로 뽑은 <a href="090-orthonormal-bases.html#def-orthogonal-matrix">orthogonal matrix</a>다. 입력에 곱하는 행렬과 $V$의 성분은 평균이 0, 분산이 $\frac1{32}$인 정규분포에서 뽑는다. Forget gate의 상수는 1, 나머지 상수는 0에서 시작한다.</li>
+<li><b>훈련.</b> 한 번 고칠 때마다 훈련할 8000개에서 64개를 뽑는다. 같은 수를 여러 개 뽑아도 된다. Loss의 평균으로 gradient를 구하고, 그 길이가 1보다 크면 1로 줄인 뒤 <a href="962-adaptive-learning-rates.html#def-adam">Adam</a>으로 가중치와 상수를 고친다. $\eta=0.01$, $\beta_1=0.9$, $\beta_2=0.999$, $\varepsilon=10^{-8}$이다.</li>
+<li><b>고친 횟수.</b> 맞게 쓴 개수는 다음과 같다. 한 자리 수를 틀린 비율은 1700번부터 2000번까지 0.23 안팎이었다.
+<div class="table-wrap" id="table-steps">
+<table>
+<thead><tr><th scope="col">고친<br>횟수</th><th scope="col">가장<br>작은 값</th><th scope="col">중앙값</th><th scope="col">모두 맞게<br>쓴 network</th></tr></thead>
+<tbody>
+<tr><td>500</td><td>1880</td><td>1970.5</td><td>0개</td></tr>
+<tr><td>1000</td><td>1956</td><td>1990</td><td>7개</td></tr>
+<tr><td>1500</td><td>1964</td><td>1998.5</td><td>50개</td></tr>
+<tr><td>2000</td><td>1913</td><td>1999</td><td>57개</td></tr>
+</tbody>
+</table>
+</div></li>
+<li><b>글자를 넣지 않는 decoder.</b> 시각마다 영벡터를 넣고 똑같이 훈련했다. 2000번 뒤 모두 맞게 쓴 network는 43개(글자를 넣으면 57개), 중앙값은 1998, 가장 작은 값은 1926이다. 500번 뒤의 중앙값은 1817.5로, 글자를 넣을 때와 차이가 더 컸다.</li>
+<li><b>숫자를 거꾸로 읽기.</b> 305를 5, 0, 3의 차례로 넣고 똑같이 훈련했다. 2000번 뒤 모두 맞게 쓴 network는 66개, 가장 작은 값은 1996이다. 난수를 바꾸면 57개와의 차이는 뒤집힐 수도 있다.</li>
+<li id="note-largest"><b>확률이 가장 큰 답 찾기.</b> <a href="#search">뒤에서</a> greedy decoding의 답과 비교하려고 구했다. Greedy decoding은 모든 시험에서 '끝'까지 썼다. 확률대로 글자를 뽑아 한 번 쓰면 답은 많아야 하나이므로 서로 다른 답의 확률은 모두 더해도 1을 넘지 않는다. 그래서 greedy decoding으로 쓴 답의 확률이 $\frac12$보다 크면 나머지의 합은 $\frac12$보다 작고, 이 답의 확률이 가장 크다. 199,900개 가운데 199,841개가 그랬다. 나머지 59개에서는 글자가 없는 것 하나에서 시작해, 남은 것 가운데 확률이 가장 큰 것을 빼고 거기에 다음 글자나 '끝'을 하나 붙인 것들을 넣는 일을 되풀이했다. 더 붙여도 확률은 커지지 않으므로, 남은 것 가운데 가장 큰 것에 '끝'이 붙어 있으면 그것이 확률이 가장 큰 답이다.</li>
+</ul>
+</details>
+</div>
+
+<div class="box key" id="answer">
+<p class="box-label">질문의 답</p>
+<p><b>읽는 LSTM과 쓰는 LSTM으로 나눈다.</b> Encoder가 입력을 끝까지 읽고 마지막 hidden state와 cell state를 넘긴다. Decoder는 이 두 state에서 시작해, 방금 쓴 글자를 다시 받으며 한 글자씩 쓴다. '끝'이 나오면 멈춘다. 그래서 입력과 출력이 하나씩 짝지어지지 않아도 되고, 출력의 길이를 미리 정하지 않아도 된다.</p>
+<ul>
+<li><b>정의에서 나온 것.</b> 답의 확률은 글자마다, 그리고 '끝'까지 <a href="#formula-answer">조건부확률을 곱한 값</a>이다. 훈련에서는 정답의 확률이 커지도록 두 LSTM의 가중치를 함께 고친다.</li>
+<li><b>훈련에서 센 것.</b> 1부터 9999까지의 수에서 8000개씩 뽑아 network 100개를 훈련하고, 가중치를 2000번씩 고쳤다. 훈련에 없던 1999개를 모두 맞게 쓴 network는 57개이고, 맞게 쓴 개수가 가장 적은 network는 1913개를 맞게 썼다.</li>
+<li><b>잘 안 된 것.</b> 훈련에 없던 한 자리 수는 network 100개의 시험을 합친 199개 가운데 45개를 틀렸다.</li>
+</ul>
+</div>
+
+<h2 id="search">확률이 가장 큰 글자만 써도 될까</h2>
+
+<p>지금까지는 시각마다 확률이 가장 큰 글자를 썼다. 이렇게 쓴 답의 확률은 모든 답 가운데 가장 클까? 4107을 '사천칠십'으로 쓴 network를 다시 보자. 이 network는 시험한 수 1999개 가운데 16개를 틀렸다.</p>
+
+<p class="seq-key">굵은 주황색은 greedy decoding으로 쓴 것이다.</p>
+<figure id="fig-4107">
+<svg class="plot" viewBox="0 0 346 176" width="500" role="img" aria-label="사천 다음에 칠이 0.555, 백이 0.444다. 칠 다음에는 십 0.540과 백 0.459로 나뉘고, 백 다음에는 칠이 1.000이다. 끝까지 곱하면 사천칠십 0.296, 사천칠백 0.218, 사천백칠 0.444다."><text class="tick" x="344" y="12" text-anchor="end">답의 확률</text><path class="line warm" d="M45.0 98.0L89.0 54.0" style="stroke-width:2.6"/><text class="tick" x="67" y="76" text-anchor="middle"></text><path class="line curve" d="M45.0 98.0L89.0 152.0" style="stroke-width:1.5"/><text class="tick" x="67" y="125" text-anchor="middle"></text><path class="line warm" d="M119.0 54.0L169.0 26.0" style="stroke-width:2.6"/><text class="tick" x="144" y="40" text-anchor="middle"></text><path class="line curve" d="M119.0 54.0L169.0 84.0" style="stroke-width:1.5"/><text class="tick" x="144" y="69" text-anchor="middle"></text><path class="line curve" d="M119.0 152.0L169.0 152.0" style="stroke-width:1.5"/><text class="tick" x="144" y="146" text-anchor="middle">1.000</text><text class="tick" x="64" y="64" text-anchor="end">0.555</text><text class="tick" x="56" y="142" text-anchor="end">0.444</text><text class="tick" x="144" y="30" text-anchor="end">0.540</text><text class="tick" x="144" y="86" text-anchor="end">0.459</text><rect x="4" y="84" width="40" height="28" class="line warm" rx="7" style="stroke-width:2.4"/><text class="label warm" x="24" y="103" text-anchor="middle">사천</text><rect x="90" y="40" width="28" height="28" class="line warm" rx="7" style="stroke-width:2.4"/><text class="label warm" x="104" y="59" text-anchor="middle">칠</text><rect x="90" y="138" width="28" height="28" class="line curve" rx="7" style="stroke-width:1.5"/><text class="label" x="104" y="157" text-anchor="middle">백</text><rect x="170" y="12" width="28" height="28" class="line warm" rx="7" style="stroke-width:2.4"/><text class="label warm" x="184" y="31" text-anchor="middle">십</text><rect x="170" y="70" width="28" height="28" class="line curve" rx="7" style="stroke-width:1.5"/><text class="label" x="184" y="89" text-anchor="middle">백</text><rect x="170" y="138" width="28" height="28" class="line curve" rx="7" style="stroke-width:1.5"/><text class="label" x="184" y="157" text-anchor="middle">칠</text><path class="line warm" d="M199.0 26.0L247.0 26.0" style="stroke-width:2.6"/><text class="tick" x="223" y="20" text-anchor="middle">0.987</text><rect x="248" y="12" width="28" height="28" class="line warm" rx="7" style="stroke-width:2.4"/><text class="label warm" x="262" y="31" text-anchor="middle">끝</text><text class="label warm" x="344" y="31" text-anchor="end">0.296</text><path class="line curve" d="M199.0 84.0L247.0 84.0" style="stroke-width:1.5"/><text class="tick" x="223" y="78" text-anchor="middle">0.856</text><rect x="248" y="70" width="28" height="28" class="line curve" rx="7" style="stroke-width:1.5"/><text class="label" x="262" y="89" text-anchor="middle">끝</text><text class="label" x="344" y="89" text-anchor="end">0.218</text><path class="line curve" d="M199.0 152.0L247.0 152.0" style="stroke-width:1.5"/><text class="tick" x="223" y="146" text-anchor="middle">0.999</text><rect x="248" y="138" width="28" height="28" class="line curve" rx="7" style="stroke-width:1.5"/><text class="label" x="262" y="157" text-anchor="middle">끝</text><text class="label" x="344" y="157" text-anchor="end">0.444</text></svg>
+<figcaption><b>'사천' 다음의 확률.</b> 선 위의 수는 다음 글자나 '끝'의 확률이고, 오른쪽은 '끝'까지 모두 곱한 것이다. '사천'까지의 확률은 거의 1이다. 확률이 작은 가지는 그리지 않았고, 수는 모두 반올림했다.</figcaption>
+</figure>
+
+<p><b>정답 '사천백칠'의 확률이 '사천칠십'보다 크다.</b> '사천' 다음에는 '칠'의 확률이 더 크지만, '칠'을 쓰면 그다음 확률이 '십'과 '백'으로 나뉜다. '백'을 쓰면 그다음은 거의 '칠' 하나다. 그래서 끝까지 곱하면 확률의 순서가 바뀐다.</p>
+
+<p>답을 모두 늘어놓고 비교하기에는 너무 많다. 글자가 '일'부터 '구'까지와 '십', '백', '천'의 12가지이므로 $n$글자인 답만 $12^n$개다. 그 대신 글자를 하나씩 붙여 가며, 그때까지 쓴 것 가운데 <b>확률이 큰 몇 개만 후보로 남기자</b>.</p>
+
+<div class="box definition" id="def-beam-search">
+<p class="box-label">정의 · beam search</p>
+<p>남길 후보의 수 $B$를 정하고, 글자가 없는 후보 하나에서 시작해 다음을 되풀이하는 방법을 <b>beam search</b>라고 한다. 처음 후보의 확률은 1이다.</p>
+<ol>
+<li>'끝'이 아직 붙지 않은 후보마다 글자나 '끝'을 하나 붙인 것을 모두 만든다. 새 후보의 확률은 붙이기 전 후보의 확률에, 새로 붙인 글자나 '끝'의 조건부확률을 곱해 구한다. '끝'이 붙은 후보는 그대로 둔다.</li>
+<li>이 가운데 확률이 큰 $B$개만 남긴다. $B$개가 안 되면 모두 남긴다. 글자와 '끝'의 차례는 미리 정해 둔다. 확률이 같으면 후보를 첫 글자부터 비교해, 처음으로 다른 곳에서 차례가 앞선 것을 남긴다.</li>
+<li>남긴 것 가운데 확률이 가장 큰 후보에 '끝'이 붙어 있으면 그것을 답으로 하고 멈춘다.</li>
+</ol>
+<p>정해 둔 글자 수까지 늘려도 멈추지 않으면 답을 구하지 못한 것으로 한다.</p>
+</div>
+
+<p>셋째 단계에서 멈춰도 된다. 1 이하인 수만 곱하므로, 남긴 다른 후보는 글자를 더 붙여도 확률이 커지지 않기 때문이다. $B=1$이면 시각마다 확률이 가장 큰 것 하나만 남기므로 greedy decoding이다. 4107에서는 $B=2$이면 '사천칠'과 '사천백'을 모두 남겨 '사천백칠'을 찾는다.</p>
+
+<div class="box proof" id="note-merge">
+<p class="box-label">덧붙임 · 마지막 글자가 같은 후보는 하나만 남겨도 될까</p>
+<details>
+<summary>펼쳐 보기</summary>
+<p><a href="045-network-optimization.html#idea">최단 경로</a>를 구할 때는 지점마다 가장 짧은 거리 하나만 남겼다. 여기서도 길이와 마지막 글자가 같은 후보 가운데 확률이 가장 큰 것만 남기면 어떨까?</p>
+<p>입력과 시각이 정해졌을 때 다음 확률이 마지막 글자만으로 정해진다면 그래도 된다. 두 후보에 같은 글자들을 이어 붙이면 똑같은 수를 곱하게 되므로, 작은 쪽이 더 커질 수 없다. 그러나 $s_t$는 앞에 쓴 글자 모두를 거쳐 구한다. 마지막 글자가 같아도 그 앞이 다르면 곱하는 수가 다를 수 있어서, 지금 작은 쪽이 나중에 더 커질 수도 있다.</p>
+</details>
+</div>
+
+<p>후보를 둘 남기면 언제나 확률이 가장 큰 답을 찾을까? 글자가 '가', '나', '다'뿐이고 답은 모두 두 글자인 작은 예로 해 보자. 두 글자 다음에는 확률 1로 끝난다. <b>$B=2$일 때 어떤 답이 나올지 먼저 예상해 보자.</b></p>
+
+<figure class="interactive" id="fig-beam">
+<p class="seq-key">굵은 주황색은 남긴 후보, 점선은 남기지 않은 후보,<br>가는 회색 실선은 앞 글자를 남기지 않아 늘려 보지 않은 것이다.</p>
+<svg class="plot" id="beam-plot" viewBox="0 0 346 300" width="480" role="img" aria-label="후보의 나무"></svg>
+<div class="readout" aria-live="polite"><div>나온 답 <b id="beam-answer"></b></div><div>그 확률 <b id="beam-value"></b></div></div>
+<div class="controls"><div class="button-row" role="group" aria-label="남길 후보의 수"><button type="button" class="tap" data-b="1" aria-pressed="true">$B=1$</button><button type="button" class="tap" data-b="2" aria-pressed="false">$B=2$</button><button type="button" class="tap" data-b="3" aria-pressed="false">$B=3$</button></div></div>
+<figcaption><b>남길 후보의 수 바꾸기.</b> 선 위의 수는 다음 글자의 확률이고, 오른쪽은 두 글자인 답의 확률이다. 남긴 것 가운데 확률이 가장 큰 것이 답이다.</figcaption>
+</figure>
+
+<p>$B=1$이면 '가가' 0.16, $B=2$이면 '나가' 0.21, $B=3$이면 '다가' 0.225가 나온다. 확률이 가장 큰 답은 '다가'인데, $B=2$이면 첫 글자에서 '다'를 남기지 않으므로 찾지 못한다. <b>Beam search를 해도 확률이 가장 큰 답을 찾지 못할 수 있다.</b></p>
+
+<p>우리 문제에서는 greedy decoding과 beam search의 차이가 작았다. 2000번 고친 network 100개가 시험에서 쓴 답 199,900개 가운데, greedy decoding은 11개에서 <a href="#note-largest">확률이 가장 큰 답</a>을 찾지 못했고, $B=2$인 beam search는 이 11개에서도 모두 찾았다. 다만 확률이 가장 큰 답이 정답이 아닐 때도 있다.</p>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="box-uses">
+<p class="box-label">번역</p>
+<p>Sutskever 등은 2014년 논문에서 영어 문장을 프랑스어로 옮겼다. 층이 네 개인 LSTM 두 개를 encoder와 decoder로 두었고, 영어 낱말은 거꾸로 넣었다. 번역문은 beam search로 구했다. $B=1$로도 잘 되었고, beam search로 얻는 이득의 대부분은 $B=2$에서 나왔다고 적었다.</p>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+<ul>
+<li>우리 network는 다섯 자리 수를 하나도 맞게 쓰지 못한다. 쓸 수 있는 글자에 '만'이 없기 때문이다. '만'을 더하고 여덟 자리 수까지 훈련하면 긴 수도 짧은 수만큼 잘 옮길까? <a href="978-attention-mechanism.html">Attention</a> 장에서 다룰 예정이다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+<div class="box recap" id="recap-box">
+<p class="box-label">이 장에서 기억할 것</p>
+<ul>
+<li>3, 30, 300, 3000에서는 '삼' 다음이 모두 다르다. <a href="#formula-wait">처음 몇 개의 숫자만 읽고</a> 뒤에 더 있는지 모르면 '삼' 다음을 정할 수 없을 때가 있다.</li>
+<li><a href="#def-encoder-decoder">Encoder</a>는 끝까지 읽고 마지막 state를 넘긴다. Decoder는 그 state에서 시작해 '끝'이 나올 때까지 쓴다.</li>
+<li>답의 확률은 <a href="#formula-answer">'끝'까지의 조건부확률</a>을 모두 곱한 값이다.</li>
+<li>훈련할 때는 <a href="#table-inputs">정답의 글자</a>를, 쓸 때는 방금 쓴 글자를 다음 시각에 넣는다.</li>
+<li>시각마다 확률이 가장 큰 글자를 써도 <a href="#fig-4107">답의 확률은 가장 크지 않을 수 있다</a>. 후보를 여럿 남기면 확률이 더 큰 답을 찾기도 하지만, 확률이 가장 큰 답을 <a href="#fig-beam">찾지 못할 수도 있다</a>.</li>
+</ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-probability">
+<p class="box-label">질문 1 · 답의 확률</p>
+<p>Encoder가 20을 읽은 뒤 decoder에 정답을 차례로 넣었다. 정답 글자의 확률은 '이' 0.9, '십' 0.8이고, 그다음 '끝'의 확률은 0.6이다. 답이 '이십'일 확률은 얼마인가?</p>
+<details><summary>답 보기</summary>
+<p>$0.9\cdot0.8\cdot0.6=0.432$다. 0.72가 나왔다면 '끝'을 빠뜨리고 '이십'으로 시작할 확률을 구한 것이다. 2.3은 곱하지 않고 더한 것이다. 확률은 1보다 클 수 없다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-inputs">
+<p class="box-label">질문 2 · 훈련할 때 넣는 것</p>
+<p>42를 '사십이'로 옮기도록 teacher forcing으로 훈련한다. Decoder에 차례로 넣는 것은 무엇이고, 시각마다 어느 것의 확률로 loss를 구하는가? 더하는 cross-entropy loss는 몇 개인가?</p>
+<details><summary>답 보기</summary>
+<p>넣는 것은 차례로 '시작', '사', '십', '이'의 네 가지다. Loss를 구할 때 쓰는 것은 '사', '십', '이', '끝'의 확률이고, 더하는 loss는 4개다. 첫 시각에 '사'를 넣는다고 했다면 한 시각씩 밀려, 지금 맞혀야 할 글자를 미리 넣은 것이다. 3개라고 했다면 '끝'을 빠뜨린 것이다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-beam">
+<p class="box-label">질문 3 · 후보 둘 남기기</p>
+<p>첫 글자의 확률은 '백' 0.6, '일' 0.4다. '백' 다음에는 '끝' 0.5, '이' 0.3, '삼' 0.2이고, '일' 다음에는 '백'이 1이다. '일백' 다음에는 '끝' 0.9, '이' 0.1이다. $B=2$인 <a href="#def-beam-search">beam search</a>의 답과 그 확률을 구해 보자.</p>
+<details><summary>답 보기</summary>
+<p>첫 글자에서는 '백' 0.6과 '일' 0.4를 모두 남긴다. 하나씩 더 붙이면 '일백' 0.4, '끝'이 붙은 '백' 0.3, '백이' 0.18, '백삼' 0.12다. 앞의 둘을 남긴다. 가장 큰 '일백'에 아직 '끝'이 없으므로 계속한다. '일백' 다음에 '끝'을 붙이면 0.36, '이'를 붙이면 0.04다. '끝'이 붙은 '일백'이 가장 크므로 답은 '일백'이고 확률은 0.36이다.</p>
+<p>'백' 0.3이 나왔다면 greedy decoding을 했거나, '끝'이 붙은 후보가 나오자마자 멈춘 것이다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-mistake">
+<p class="box-label">질문 4 · 틀린 문장 고치기</p>
+<p>"300과 3000은 숫자 세 개를 읽으면 구별된다. 그러니 셋째 숫자를 읽자마자 '삼' 다음 글자를 쓰면 된다." 이 문장은 왜 틀렸을까?</p>
+<details><summary>답 보기</summary>
+<p>두 수의 처음 세 숫자는 모두 3, 0, 0이다. 셋째 숫자를 읽은 때에는 어느 수인지 알 수 없는데, '삼' 다음은 300에서는 '백', 3000에서는 '천'이다. 숫자가 더 없다는 것을 알거나 넷째 숫자를 읽은 뒤에 써야 한다.</p>
+</details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const byId = id => document.getElementById(id);
+  const NS = 'http://www.w3.org/2000/svg';
+  const LETTERS = ['가', '나', '다'];
+  // 첫 글자의 확률과, 첫 글자마다의 둘째 글자의 확률
+  const FIRST = [0.4, 0.35, 0.25];
+  const SECOND = [[0.4, 0.3, 0.3], [0.6, 0.2, 0.2], [0.9, 0.05, 0.05]];
+  const show = v => String(Number(v.toFixed(4)));
+
+  function node(parent, tag, attrs, text) {
+    const el = document.createElementNS(NS, tag);
+    Object.keys(attrs).forEach(k => el.setAttribute(k, attrs[k]));
+    if (text !== undefined) el.textContent = text;
+    parent.appendChild(el);
+  }
+  // 확률이 큰 B개의 번호. 비기면 앞의 것을 남긴다.
+  function top(list, B) {
+    return list.slice().sort((a, b) => b.p - a.p || a.id - b.id).slice(0, B).map(c => c.id);
+  }
+  function draw(B) {
+    const svg = byId('beam-plot');
+    svg.textContent = '';
+    const keptFirst = top(FIRST.map((p, i) => ({ id: i, p: p })), B);
+    const leaves = [];
+    SECOND.forEach((row, i) => row.forEach((q, j) => leaves.push({ id: 3 * i + j, i: i, j: j, q: q, p: FIRST[i] * q })));
+    const keptLeaves = top(leaves.filter(c => keptFirst.includes(c.i)), B);
+    const answer = keptLeaves[0];
+    const LINE = {
+      kept: ['line warm', 'stroke-width:3', 'label warm'],
+      dropped: ['line curve', 'stroke-width:1.5;stroke-dasharray:4 4', 'label'],
+      unseen: ['line muted', 'stroke-width:1', 'label muted']
+    };
+    const leafY = id => 38 + 30 * id + 4 * Math.floor(id / 3);
+    const firstY = i => leafY(3 * i + 1);
+    const edge = (x1, y1, x2, y2, state) => node(svg, 'path', { class: LINE[state][0], d: 'M' + x1 + ' ' + y1 + 'L' + x2 + ' ' + y2, style: LINE[state][1] });
+    const box = (x, y, w, text, state) => {
+      node(svg, 'rect', { class: LINE[state][0], x: x, y: y - 12, width: w, height: 24, rx: 6, style: LINE[state][1] });
+      node(svg, 'text', { class: LINE[state][2], x: x + w / 2, y: y + 5, 'text-anchor': 'middle' }, text);
+    };
+    [['첫 글자', 109], ['두 글자', 232], ['답의 확률', 312]].forEach(t => node(svg, 'text', { class: 'tick', x: t[1], y: 14, 'text-anchor': 'middle' }, t[0]));
+    node(svg, 'circle', { class: 'dot curve', cx: 12, cy: firstY(1), r: 4.5 });
+    FIRST.forEach((p, i) => {
+      const state = keptFirst.includes(i) ? 'kept' : 'dropped';
+      const y = firstY(i);
+      edge(20, firstY(1) + 5 * (i - 1), 92, y, state);
+      node(svg, 'text', { class: 'tick', x: i === 1 ? 62 : 46, y: i === 1 ? y - 7 : i === 0 ? y + 32 : y - 24, 'text-anchor': i === 1 ? 'middle' : 'end' }, show(p));
+      box(95, y, 28, LETTERS[i], state);
+    });
+    leaves.forEach(c => {
+      const state = keptLeaves.includes(c.id) ? 'kept' : keptFirst.includes(c.i) ? 'dropped' : 'unseen';
+      const y = leafY(c.id);
+      edge(126, firstY(c.i) + 4 * (c.j - 1), 210, y, state);
+      node(svg, 'text', { class: 'tick', x: 190, y: c.j === 2 ? y + 9 : y - 5, 'text-anchor': 'middle' }, show(c.q));
+      box(213, y, 38, LETTERS[c.i] + LETTERS[c.j], state);
+      node(svg, 'text', { class: LINE[state][2], x: 312, y: y + 5, 'text-anchor': 'middle', 'data-leaf': c.id, 'data-state': state }, show(c.p));
+    });
+    const name = LETTERS[leaves[answer].i] + LETTERS[leaves[answer].j];
+    byId('beam-answer').textContent = name;
+    byId('beam-value').textContent = show(leaves[answer].p);
+    svg.setAttribute('aria-label', '남길 후보가 ' + B + '개일 때의 나무. 남긴 첫 글자는 ' + keptFirst.map(i => LETTERS[i]).join(', ') + ', 남긴 두 글자는 ' + keptLeaves.map(k => LETTERS[leaves[k].i] + LETTERS[leaves[k].j]).join(', ') + '이고, 나온 답은 ' + name + ', 확률은 ' + show(leaves[answer].p) + '이다.');
+    document.querySelectorAll('#fig-beam [data-b]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.b) === B)));
+  }
+  document.querySelectorAll('#fig-beam [data-b]').forEach(b => b.addEventListener('click', () => draw(Number(b.dataset.b))));
+  draw(1);
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
