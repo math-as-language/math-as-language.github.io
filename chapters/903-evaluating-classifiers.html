@@ -5,18 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Confusion matrix와 ROC curve · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="machine-learning">
 <meta name="book:order" content="4805">
-<meta name="book:summary" content="99%를 맞히는 분류기가 쓸모없을 수 있다면, 판단이 얼마나 좋은지는 무엇으로 재는가?">
+<meta name="book:summary" content="99%를 맞히는 classifier가 쓸모없을 수 있다면, 예측이 얼마나 좋은지는 무엇을 보고 알 수 있는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="99%를 맞히는 분류기가 쓸모없을 수 있다면, 판단이 얼마나 좋은지는 무엇으로 재는가?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<style>
+:is(#table-confusion, #table-rare, #table-losses, #table-threshold) :is(td, th) { padding-inline:5px; text-align:center; }
+@media (max-width: 340px) { :is(#table-confusion, #table-losses, #table-threshold) table { font-size:.8em; } }
+</style>
+<meta name="description" content="99%를 맞히는 classifier가 쓸모없을 수 있다면, 예측이 얼마나 좋은지는 무엇을 보고 알 수 있는가?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/903-evaluating-classifiers.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
 <meta property="og:title" content="Confusion matrix와 ROC curve">
-<meta property="og:description" content="99%를 맞히는 분류기가 쓸모없을 수 있다면, 판단이 얼마나 좋은지는 무엇으로 재는가?">
+<meta property="og:description" content="99%를 맞히는 classifier가 쓸모없을 수 있다면, 예측이 얼마나 좋은지는 무엇을 보고 알 수 있는가?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/903-evaluating-classifiers.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -33,10 +38,831 @@
 
 <header class="chapter-head">
   <h1>Confusion matrix와 ROC curve</h1>
-  <p class="lead">99%를 맞히는 분류기가 쓸모없을 수 있다면, 판단이 얼마나 좋은지는 무엇으로 재는가?</p>
+  <p class="lead">99%를 맞히는 classifier가 쓸모없을 수 있다면, 예측이 얼마나 좋은지는 무엇을 보고 알 수 있는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">99%를 맞혀도 환자를 찾지 못한다</h2>
+
+<p>1000명 가운데 10명에게 병이 있다고 하자. 병이 있으면 1, 없으면 0이라고 예측하는 규칙, 즉 <a href="898-classification.html#midpoint">classifier</a>를 쓰려고 한다. 누구에게나 0이라고 예측하면 990명을 맞힌다. 맞힌 비율은 99%인데 환자는 한 명도 찾지 못한다.</p>
+
+<p>같은 1000명에게 병 검사를 했더니 환자는 10명 가운데 9명, 병이 없는 사람은 990명 가운데 99명을 1이라고 예측했다. 수는 모두 예로 정했다.</p>
+
+<figure id="fig-thousand">
+  <svg class="plot" viewBox="0 0 348 26" width="348" height="26" aria-hidden="true">
+    <rect x="6.0" y="8.0" width="10.0" height="10.0" style="fill:var(--ink)"/>
+    <text x="22.0" y="18.0" class="label" text-anchor="start">환자</text>
+    <circle cx="80" cy="13" r="2.6" style="fill:var(--muted)"/>
+    <text x="90.0" y="18.0" class="label" text-anchor="start">병이 없는 사람</text>
+    <rect x="200.0" y="5.0" width="22.0" height="16.0" style="fill:var(--muted);fill-opacity:.16;stroke:var(--ink);stroke-width:2.2"/>
+    <text x="228.0" y="18.0" class="label" text-anchor="start">1이라고 예측</text>
+  </svg>
+  <div class="small-multiples two">
+  <div><p class="cell-title">모두 0이라고 예측하는 규칙</p><svg class="plot" viewBox="0 0 324 210" width="324" height="210" role="img" aria-label="환자 10명과 병이 없는 990명. 1이라고 예측한 사람은 없다.">
+    <rect x="4.7" y="8.7" width="5.4" height="5.4" style="fill:var(--ink)"/>
+    <rect x="11.7" y="8.7" width="5.4" height="5.4" style="fill:var(--ink)"/>
+    <rect x="18.7" y="8.7" width="5.4" height="5.4" style="fill:var(--ink)"/>
+    <rect x="25.7" y="8.7" width="5.4" height="5.4" style="fill:var(--ink)"/>
+    <rect x="32.7" y="8.7" width="5.4" height="5.4" style="fill:var(--ink)"/>
+    <rect x="39.7" y="8.7" width="5.4" height="5.4" style="fill:var(--ink)"/>
+    <rect x="46.7" y="8.7" width="5.4" height="5.4" style="fill:var(--ink)"/>
+    <rect x="53.7" y="8.7" width="5.4" height="5.4" style="fill:var(--ink)"/>
+    <rect x="60.7" y="8.7" width="5.4" height="5.4" style="fill:var(--ink)"/>
+    <rect x="75.7" y="8.7" width="5.4" height="5.4" style="fill:var(--ink)"/>
+    <text x="92.0" y="16.0" class="label" text-anchor="start">환자 10명</text>
+    <path d="M7.5 35.5h308.1M7.5 42.5h308.1M7.5 49.5h308.1M7.5 56.5h308.1M7.5 63.5h308.1M7.5 70.5h308.1M7.5 77.5h308.1M7.5 84.5h308.1M7.5 91.5h308.1M7.5 98.5h308.1M7.5 105.5h308.1M7.5 112.5h308.1M7.5 119.5h308.1M7.5 126.5h308.1M7.5 133.5h308.1M7.5 140.5h308.1M7.5 147.5h308.1M7.5 154.5h308.1M7.5 161.5h308.1M7.5 168.5h308.1M7.5 175.5h308.1M7.5 182.5h308.1" class="line muted" style="stroke-width:3.4;stroke-dasharray:0 7"/>
+    <text x="162.0" y="204.0" class="label" text-anchor="middle">병이 없는 사람 990명</text>
+  </svg></div>
+  <div><p class="cell-title">병 검사</p><svg class="plot" viewBox="0 0 324 210" width="324" height="210" role="img" aria-label="환자는 10명 가운데 9명, 병이 없는 사람은 990명 가운데 99명을 1이라고 예측했다.">
+    <rect x="2.0" y="6.0" width="66.0" height="11.0" style="fill:var(--muted);fill-opacity:.16;stroke:var(--ink);stroke-width:2.2"/>
+    <rect x="2.0" y="30.0" width="78.5" height="65.0" style="fill:var(--muted);fill-opacity:.16;stroke:var(--ink);stroke-width:2.2"/>
+    <rect x="4.7" y="8.7" width="5.4" height="5.4" style="fill:var(--ink)"/>
+    <rect x="11.7" y="8.7" width="5.4" height="5.4" style="fill:var(--ink)"/>
+    <rect x="18.7" y="8.7" width="5.4" height="5.4" style="fill:var(--ink)"/>
+    <rect x="25.7" y="8.7" width="5.4" height="5.4" style="fill:var(--ink)"/>
+    <rect x="32.7" y="8.7" width="5.4" height="5.4" style="fill:var(--ink)"/>
+    <rect x="39.7" y="8.7" width="5.4" height="5.4" style="fill:var(--ink)"/>
+    <rect x="46.7" y="8.7" width="5.4" height="5.4" style="fill:var(--ink)"/>
+    <rect x="53.7" y="8.7" width="5.4" height="5.4" style="fill:var(--ink)"/>
+    <rect x="60.7" y="8.7" width="5.4" height="5.4" style="fill:var(--ink)"/>
+    <rect x="75.7" y="8.7" width="5.4" height="5.4" style="fill:var(--ink)"/>
+    <text x="92.0" y="16.0" class="label" text-anchor="start">환자 10명</text>
+    <path d="M7.5 35.5h308.1M7.5 42.5h308.1M7.5 49.5h308.1M7.5 56.5h308.1M7.5 63.5h308.1M7.5 70.5h308.1M7.5 77.5h308.1M7.5 84.5h308.1M7.5 91.5h308.1M7.5 98.5h308.1M7.5 105.5h308.1M7.5 112.5h308.1M7.5 119.5h308.1M7.5 126.5h308.1M7.5 133.5h308.1M7.5 140.5h308.1M7.5 147.5h308.1M7.5 154.5h308.1M7.5 161.5h308.1M7.5 168.5h308.1M7.5 175.5h308.1M7.5 182.5h308.1" class="line muted" style="stroke-width:3.4;stroke-dasharray:0 7"/>
+    <text x="162.0" y="204.0" class="label" text-anchor="middle">병이 없는 사람 990명</text>
+  </svg></div>
+  </div>
+  <figcaption><b>같은 1000명을 두 방법으로 예측한 결과.</b> 네모나 점 하나가 한 사람이고, 1이라고 예측한 사람을 테두리로 묶었다. 병 검사에서는 테두리 밖의 네모 하나가 놓친 환자다.</figcaption>
+</figure>
+
+<div class="box attempt" id="attempt-accuracy">
+  <p class="box-label">시도 · 맞힌 비율이 높은 쪽으로 정한다</p>
+  <p>검사는 환자 9명과 병이 없는 891명, 모두 900명을 맞혔다. 맞힌 비율은 90%로 99%보다 낮다. 그러니 모두 0이라고 예측하자.</p>
+  <p class="verdict"><b>막힌 곳.</b> 그러면 환자 9명을 찾은 검사를 쓰지 않게 된다.</p>
+</div>
+
+<p>맞힌 비율을 구할 때는 환자를 놓친 것도, 병이 없는 사람을 1이라고 한 것도 똑같이 한 명 틀린 것으로 센다. 게다가 환자가 10명뿐이라, 모두 놓쳐도 이 비율은 1%포인트만 낮아진다.</p>
+
+<p class="question">99%를 맞히는 classifier가 쓸모없을 수 있다면, 예측이 얼마나 좋은지는 무엇을 보고 알 수 있는가?</p>
+
+<p>틀리는 경우가 두 가지이니 따로 세자. 맞힌 사람도 환자인지 아닌지에 따라 나누면 칸이 넷이다. 검사의 결과를 <a href="046-conditional-probability.html#fig-two-way">이원분할표</a>로 적는다.</p>
+
+<div class="table-wrap" id="table-confusion">
+<table>
+  <caption>1000명의 검사 결과</caption>
+  <thead><tr><th></th><th>1이라고 예측</th><th>0이라고 예측</th><th>합</th></tr></thead>
+  <tbody>
+  <tr><th>실제 답 1</th><td>찾은 환자<br><b>9</b> (TP)</td><td>놓친 환자<br><b>1</b> (FN)</td><td>10</td></tr>
+  <tr><th>실제 답 0</th><td>잘못 1로 예측<br><b>99</b> (FP)</td><td>맞게 0으로 예측<br><b>891</b> (TN)</td><td>990</td></tr>
+  <tr><th>합</th><td>108</td><td>892</td><td>1000</td></tr>
+  </tbody>
+</table>
+</div>
+
+<div class="box definition" id="def-confusion">
+  <p class="box-label">정의 · confusion matrix</p>
+  <p>실제 답과 예측을 짝지어, 네 경우에 든 예의 수를 적은 표를 <b>confusion matrix</b>라고 한다.</p>
+</div>
+
+<p class="margin-note">괄호 안의 약자에서 T와 F는 예측이 맞음(true)과 틀림(false), P와 N은 예측한 1(positive)과 0(negative)이다.</p>
+
+<h2 id="rates">Recall과 false positive rate: 실제 답이 같은 사람끼리 나누기</h2>
+
+<p>검사는 환자 1명을 놓쳤고, 병이 없는 99명을 1이라고 예측했다. 99가 1보다 더 나쁜 수일까? 놓친 1명은 환자 10명 가운데 나왔고, 99명은 병이 없는 990명 가운데 나왔다. 그래서 실제 답이 같은 사람의 수로 나눈다.</p>
+$$\begin{aligned}\frac{\text{찾은 환자}}{\text{환자}}&amp;=\frac9{10}\\[6pt]\frac{\text{잘못 1로 예측한 사람}}{\text{병이 없는 사람}}&amp;=\frac{99}{990}=\frac1{10}\end{aligned}$$
+
+<div class="box definition" id="def-rates">
+  <p class="box-label">정의 · recall, false positive rate</p>
+  <p>실제 답이 1인 예 가운데 1이라고 예측한 비율을 <b>recall</b>이라고 한다.</p>
+  <p>실제 답이 0인 예 가운데 1이라고 예측한 비율을 <b>false positive rate</b>라고 한다.</p>
+  <p>나누는 예가 하나도 없는 비율은 정하지 않는다.</p>
+</div>
+
+<p>Recall은 클수록, false positive rate는 작을수록 좋지만 둘을 함께 보아야 한다. 누구에게나 0이라고 예측하면 두 비율이 모두 0이고, 누구에게나 1이라고 예측하면 모두 1이다.</p>
+
+<p class="margin-note">Recall은 true positive rate나 sensitivity라고도 하고, 1에서 false positive rate를 뺀 값은 specificity라고 한다. ‘병이 없다’를 null hypothesis로 두면 false positive rate는 <a href="309-hypothesis-testing.html#guarantee">null hypothesis가 맞는데 기각하는</a> 비율이다.</p>
+
+<p>두 비율은 이 1000명에게서 센 값이라 새로 1000명을 뽑으면 달라질 수 있다. 자료로 배운 규칙이라면 두 비율은 <a href="889-generalization.html#test">배울 때 쓰지 않은 자료</a>에서 구한다.</p>
+
+<h2 id="precision">Precision: 1이라는 예측은 얼마나 맞을까</h2>
+
+<p>검사가 한 사람을 1이라고 예측했다. 이 사람에게 정말 병이 있을까? 이번에는 1이라고 예측한 108명만 보자. 환자는 9명이다.</p>
+$$\frac{\text{찾은 환자}}{\text{1이라고 예측한 사람}}=\frac9{108}=\frac1{12}$$
+
+<p>그래도 1000명 가운데 아무나 한 명 뽑을 때의 $\frac1{100}$보다는 크다.</p>
+
+<div class="box definition" id="def-precision">
+  <p class="box-label">정의 · precision</p>
+  <p>1이라고 예측한 예 가운데 실제 답이 1인 비율을 <b>precision</b>이라고 한다. 1이라고 예측한 예가 없으면 정하지 않는다.</p>
+</div>
+
+<p>모두 0이라고 예측하는 규칙에는 precision이 없다. 세 비율은 나누는 수가 모두 다르다.</p>
+
+<figure id="fig-three-ratios">
+  <svg class="plot" viewBox="0 0 300 26" width="300" height="26" aria-hidden="true">
+    <defs><pattern id="ratio-key" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M-1 1L1 -1M5 7L7 5" style="fill:none;stroke:var(--ink);stroke-width:1.5"/></pattern></defs>
+    <rect x="6.0" y="5.0" width="24.0" height="16.0" style="fill:none;stroke:var(--ink);stroke-width:3.2"/>
+    <text x="38.0" y="18.0" class="label" text-anchor="start">나누는 수</text>
+    <rect x="130.0" y="5.0" width="24.0" height="16.0" style="fill:url(#ratio-key);fill-opacity:.55;stroke:var(--muted);stroke-width:1"/>
+    <text x="162.0" y="18.0" class="label" text-anchor="start">나누어지는 수</text>
+  </svg>
+  <div class="small-multiples">
+  <div><p class="cell-title">recall</p><svg class="plot" viewBox="0 0 208 148" width="208" height="148" role="img" aria-label="10명 가운데 9명">
+    <defs><pattern id="ratio-recall" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M-1 1L1 -1M5 7L7 5" style="fill:none;stroke:var(--ink);stroke-width:1.5"/></pattern></defs>
+    <rect x="70.0" y="28.0" width="66.0" height="46.0" style="fill:url(#ratio-recall);fill-opacity:.55"/>
+    <path d="M70 28v92" class="grid" style="stroke:var(--muted)"/>
+    <path d="M70 28h132" class="grid" style="stroke:var(--muted)"/>
+    <path d="M136 28v92" class="grid" style="stroke:var(--muted)"/>
+    <path d="M70 74h132" class="grid" style="stroke:var(--muted)"/>
+    <path d="M202 28v92" class="grid" style="stroke:var(--muted)"/>
+    <path d="M70 120h132" class="grid" style="stroke:var(--muted)"/>
+    <rect x="70.0" y="28.0" width="132.0" height="46.0" style="fill:none;stroke:var(--ink);stroke-width:3.6"/>
+    <text x="103.0" y="19.0" class="axis-label" text-anchor="middle">예측 1</text>
+    <text x="169.0" y="19.0" class="axis-label" text-anchor="middle">예측 0</text>
+    <text x="62.0" y="56.0" class="axis-label" text-anchor="end">실제 1</text>
+    <text x="62.0" y="102.0" class="axis-label" text-anchor="end">실제 0</text>
+    <text x="103.0" y="56.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">9</text>
+    <text x="169.0" y="56.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">1</text>
+    <text x="103.0" y="102.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">99</text>
+    <text x="169.0" y="102.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">891</text>
+    <text x="136.0" y="141.0" class="label" text-anchor="middle">10명 가운데 9명</text>
+  </svg></div>
+  <div><p class="cell-title">false positive rate</p><svg class="plot" viewBox="0 0 208 148" width="208" height="148" role="img" aria-label="990명 가운데 99명">
+    <defs><pattern id="ratio-fpr" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M-1 1L1 -1M5 7L7 5" style="fill:none;stroke:var(--ink);stroke-width:1.5"/></pattern></defs>
+    <rect x="70.0" y="74.0" width="66.0" height="46.0" style="fill:url(#ratio-fpr);fill-opacity:.55"/>
+    <path d="M70 28v92" class="grid" style="stroke:var(--muted)"/>
+    <path d="M70 28h132" class="grid" style="stroke:var(--muted)"/>
+    <path d="M136 28v92" class="grid" style="stroke:var(--muted)"/>
+    <path d="M70 74h132" class="grid" style="stroke:var(--muted)"/>
+    <path d="M202 28v92" class="grid" style="stroke:var(--muted)"/>
+    <path d="M70 120h132" class="grid" style="stroke:var(--muted)"/>
+    <rect x="70.0" y="74.0" width="132.0" height="46.0" style="fill:none;stroke:var(--ink);stroke-width:3.6"/>
+    <text x="103.0" y="19.0" class="axis-label" text-anchor="middle">예측 1</text>
+    <text x="169.0" y="19.0" class="axis-label" text-anchor="middle">예측 0</text>
+    <text x="62.0" y="56.0" class="axis-label" text-anchor="end">실제 1</text>
+    <text x="62.0" y="102.0" class="axis-label" text-anchor="end">실제 0</text>
+    <text x="103.0" y="56.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">9</text>
+    <text x="169.0" y="56.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">1</text>
+    <text x="103.0" y="102.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">99</text>
+    <text x="169.0" y="102.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">891</text>
+    <text x="136.0" y="141.0" class="label" text-anchor="middle">990명 가운데 99명</text>
+  </svg></div>
+  <div><p class="cell-title">precision</p><svg class="plot" viewBox="0 0 208 148" width="208" height="148" role="img" aria-label="108명 가운데 9명">
+    <defs><pattern id="ratio-precision" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M-1 1L1 -1M5 7L7 5" style="fill:none;stroke:var(--ink);stroke-width:1.5"/></pattern></defs>
+    <rect x="70.0" y="28.0" width="66.0" height="46.0" style="fill:url(#ratio-precision);fill-opacity:.55"/>
+    <path d="M70 28v92" class="grid" style="stroke:var(--muted)"/>
+    <path d="M70 28h132" class="grid" style="stroke:var(--muted)"/>
+    <path d="M136 28v92" class="grid" style="stroke:var(--muted)"/>
+    <path d="M70 74h132" class="grid" style="stroke:var(--muted)"/>
+    <path d="M202 28v92" class="grid" style="stroke:var(--muted)"/>
+    <path d="M70 120h132" class="grid" style="stroke:var(--muted)"/>
+    <rect x="70.0" y="28.0" width="66.0" height="92.0" style="fill:none;stroke:var(--ink);stroke-width:3.6"/>
+    <text x="103.0" y="19.0" class="axis-label" text-anchor="middle">예측 1</text>
+    <text x="169.0" y="19.0" class="axis-label" text-anchor="middle">예측 0</text>
+    <text x="62.0" y="56.0" class="axis-label" text-anchor="end">실제 1</text>
+    <text x="62.0" y="102.0" class="axis-label" text-anchor="end">실제 0</text>
+    <text x="103.0" y="56.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">9</text>
+    <text x="169.0" y="56.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">1</text>
+    <text x="103.0" y="102.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">99</text>
+    <text x="169.0" y="102.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">891</text>
+    <text x="136.0" y="141.0" class="label" text-anchor="middle">108명 가운데 9명</text>
+  </svg></div>
+  </div>
+  <figcaption><b>같은 표에서 구한 세 비율.</b> 앞의 둘은 한 행의 합, precision은 한 열의 합으로 나눈다.</figcaption>
+</figure>
+
+
+<h3 id="rare">환자가 더 많아지면</h3>
+
+<p>Precision을 구할 때는 환자든 아니든 1이라고 예측한 사람을 한데 모은다. 그러면 precision은 환자의 비율에 따라 달라지지 않을까? 1000명 가운데 환자가 100명이고, 검사의 recall과 false positive rate는 그대로라고 하자. 환자 100명의 $\frac9{10}$인 90명을 찾고, 병이 없는 900명의 $\frac1{10}$인 90명을 잘못 1로 예측한다.</p>
+
+<div class="table-wrap" id="table-rare">
+<table>
+  <caption>1000명에서 환자의 수만 바꾼 결과</caption>
+  <thead><tr><th>환자</th><th>찾은<br>환자</th><th>잘못 1로<br>예측</th><th>precision</th></tr></thead>
+  <tbody>
+  <tr><th>10명</th><td>9</td><td>99</td><td>$\frac9{108}=\frac1{12}$</td></tr>
+  <tr><th>100명</th><td>90</td><td>90</td><td>$\frac{90}{180}=\frac12$</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>검사는 같은데 precision이 커진다. 환자의 비율을 $p_1$, 나머지의 비율을 $p_0$으로 쓰자. 전체에서 찾은 환자의 비율은 $p_1$에 recall을 곱한 값이고, 잘못 1로 예측한 사람의 비율은 $p_0$에 false positive rate를 곱한 값이다. <a href="046-conditional-probability.html#reverse">양성인 사람을 모아 나누던 때</a>처럼 앞의 비율을 둘의 합으로 나눈다.</p>
+
+<div class="box theorem" id="formula-precision">
+  <p class="box-label">공식 · 환자의 비율과 precision</p>
+  <p>Recall과 false positive rate가 정해지고, 1이라고 예측한 사람이 있다고 하자.</p>
+  $$\begin{aligned}&amp;\text{precision}\\&amp;=\frac{p_1\cdot\text{recall}}{\begin{gathered}p_1\cdot\text{recall}\\+p_0\cdot\text{false positive rate}\end{gathered}}\end{aligned}$$
+</div>
+
+<p>한 무리의 예가 다른 무리보다 훨씬 적은 것을 <b>class imbalance</b>라고 한다. 처음 1000명처럼 환자가 드물면 $p_0$이 $p_1$보다 훨씬 커서, false positive rate가 작아도 잘못 1로 예측한 사람이 찾은 환자보다 많을 수 있다. 그래서 precision도 함께 본다.</p>
+
+<p class="margin-note">Precision과 recall을 수 하나로 줄여 비교할 때도 있다. 둘 다 정해지고 0이 아닐 때 $\frac{2\cdot\text{precision}\cdot\text{recall}}{\text{precision}+\text{recall}}$을 F<sub>1</sub> score라고 한다. 이 수 하나만 보아서는 둘 가운데 어느 쪽이 낮은지 알 수 없다.</p>
+
+<h2 id="roc">ROC curve: 기준을 바꾸며 두 비율 보기</h2>
+
+<p>검사가 환자를 더 많이 찾게 할 수는 없을까? 결과에 0과 1만 적혀 있으면 바꿀 것이 없다. 그러나 수치가 적혀 있으면 얼마부터 1이라고 예측할지 바꿀 수 있다. 1000명의 표에는 수치가 없으므로 <a href="901-linear-discriminant-analysis.html#fig-people">Linear discriminant analysis 장의 열두 사람</a>을 다시 보자. 그 장의 두 수치 가운데 첫째를 점수로 쓴다. 점수가 클수록 1이라고 예측하는 쪽으로 정한다.</p>
+
+<figure id="fig-scores">
+  <svg class="plot" viewBox="0 0 300 26" width="300" height="26" aria-hidden="true">
+    <rect x="6.5" y="7.5" width="11.0" height="11.0" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <text x="24.0" y="18.0" class="label" text-anchor="start">환자</text>
+    <circle cx="90.0" cy="13.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.8"/>
+    <text x="103.0" y="18.0" class="label" text-anchor="start">병이 없는 사람</text>
+  </svg>
+  <svg class="plot" viewBox="0 0 340 124" width="340" height="124" role="img" aria-label="점수. 환자는 8, 7, 7, 5, 5, 4이고 병이 없는 사람은 6, 5, 5, 3, 3, 2다.">
+    <path d="M28 56H316" class="axis"/>
+    <path d="M28 52v8" class="axis"/>
+    <text x="28.0" y="76.0" class="tick" text-anchor="middle">1</text>
+    <path d="M64 52v8" class="axis"/>
+    <text x="64.0" y="76.0" class="tick" text-anchor="middle">2</text>
+    <path d="M100 52v8" class="axis"/>
+    <text x="100.0" y="76.0" class="tick" text-anchor="middle">3</text>
+    <path d="M136 52v8" class="axis"/>
+    <text x="136.0" y="76.0" class="tick" text-anchor="middle">4</text>
+    <path d="M172 52v8" class="axis"/>
+    <text x="172.0" y="76.0" class="tick" text-anchor="middle">5</text>
+    <path d="M208 52v8" class="axis"/>
+    <text x="208.0" y="76.0" class="tick" text-anchor="middle">6</text>
+    <path d="M244 52v8" class="axis"/>
+    <text x="244.0" y="76.0" class="tick" text-anchor="middle">7</text>
+    <path d="M280 52v8" class="axis"/>
+    <text x="280.0" y="76.0" class="tick" text-anchor="middle">8</text>
+    <path d="M316 52v8" class="axis"/>
+    <text x="316.0" y="76.0" class="tick" text-anchor="middle">9</text>
+    <rect x="274.5" y="32.5" width="11.0" height="11.0" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="130.5" y="32.5" width="11.0" height="11.0" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="166.5" y="32.5" width="11.0" height="11.0" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="166.5" y="16.5" width="11.0" height="11.0" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="238.5" y="32.5" width="11.0" height="11.0" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="238.5" y="16.5" width="11.0" height="11.0" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="64.0" cy="98.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.8"/>
+    <circle cx="100.0" cy="98.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.8"/>
+    <circle cx="100.0" cy="114.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.8"/>
+    <circle cx="172.0" cy="98.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.8"/>
+    <circle cx="172.0" cy="114.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.8"/>
+    <circle cx="208.0" cy="98.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.8"/>
+    <text x="316.0" y="95.0" class="axis-label" text-anchor="end">점수</text>
+  </svg>
+  <figcaption><b>열두 사람의 점수.</b> 선 위는 환자 여섯 명, 아래는 병이 없는 여섯 명이다. 점수가 같으면 위아래로 쌓았다.</figcaption>
+</figure>
+
+<p>점수가 $c$보다 크면 1, $c$ 이하이면 0이라고 예측하자. 이 $c$를 기준(threshold)이라고 한다. 기준이 5이면 점수가 5인 사람은 0이라고 예측한다. 환자 세 명과 병이 없는 한 명만 1이라고 예측하므로 recall은 $\frac36$, false positive rate는 $\frac16$이다.</p>
+
+<p>기준을 4로 낮추면 점수가 5인 환자 둘과 병이 없는 둘의 예측이 한꺼번에 1로 바뀐다. Recall은 $\frac56$, false positive rate는 $\frac36$으로 둘 다 커진다. 기준마다 이 두 수를 좌표로 하는 점을 찍자.</p>
+
+<figure id="fig-roc">
+  <svg class="plot" viewBox="0 0 320 324" width="320" height="324" role="img" aria-label="열두 사람의 ROC curve. 기준 8, 7, 6, 5, 4, 3, 2, 1의 점은 (0,0), (0,1/6), (0,1/2), (1/6,1/2), (1/2,5/6), (1/2,1), (5/6,1), (1,1)이다.">
+    <path d="M46.0 26v258" class="grid"/>
+    <path d="M46 284.0h258" class="grid"/>
+    <text x="46.0" y="301.0" class="tick" text-anchor="middle">0</text>
+    <text x="39.0" y="288.0" class="tick" text-anchor="end">0</text>
+    <path d="M89.0 26v258" class="grid"/>
+    <path d="M46 241.0h258" class="grid"/>
+    <text x="89.0" y="301.0" class="tick" text-anchor="middle">1/6</text>
+    <text x="39.0" y="245.0" class="tick" text-anchor="end">1/6</text>
+    <path d="M132.0 26v258" class="grid"/>
+    <path d="M46 198.0h258" class="grid"/>
+    <text x="132.0" y="301.0" class="tick" text-anchor="middle">1/3</text>
+    <text x="39.0" y="202.0" class="tick" text-anchor="end">1/3</text>
+    <path d="M175.0 26v258" class="grid"/>
+    <path d="M46 155.0h258" class="grid"/>
+    <text x="175.0" y="301.0" class="tick" text-anchor="middle">1/2</text>
+    <text x="39.0" y="159.0" class="tick" text-anchor="end">1/2</text>
+    <path d="M218.0 26v258" class="grid"/>
+    <path d="M46 112.0h258" class="grid"/>
+    <text x="218.0" y="301.0" class="tick" text-anchor="middle">2/3</text>
+    <text x="39.0" y="116.0" class="tick" text-anchor="end">2/3</text>
+    <path d="M261.0 26v258" class="grid"/>
+    <path d="M46 69.0h258" class="grid"/>
+    <text x="261.0" y="301.0" class="tick" text-anchor="middle">5/6</text>
+    <text x="39.0" y="73.0" class="tick" text-anchor="end">5/6</text>
+    <path d="M304.0 26v258" class="grid"/>
+    <path d="M46 26.0h258" class="grid"/>
+    <text x="304.0" y="301.0" class="tick" text-anchor="middle">1</text>
+    <text x="39.0" y="30.0" class="tick" text-anchor="end">1</text>
+    <path d="M46 26v258h258" class="axis" style="fill:none"/>
+    <text x="304.0" y="319.0" class="axis-label" text-anchor="end">false positive rate</text>
+    <text x="46.0" y="17.0" class="axis-label" text-anchor="start">recall</text>
+    <path d="M46.0 284.0L304.0 26.0" class="line muted dashed"/>
+    <path d="M46.0 284.0L46.0 241.0L46.0 155.0L89.0 155.0L175.0 69.0L175.0 26.0L261.0 26.0L304.0 26.0" class="line curve"/>
+    <circle cx="46.0" cy="284.0" r="5" class="dot curve"/>
+    <circle cx="46.0" cy="241.0" r="5" class="dot curve"/>
+    <circle cx="46.0" cy="155.0" r="5" class="dot curve"/>
+    <circle cx="89.0" cy="155.0" r="5" class="dot curve"/>
+    <circle cx="175.0" cy="69.0" r="5" class="dot curve"/>
+    <circle cx="175.0" cy="26.0" r="5" class="dot curve"/>
+    <circle cx="261.0" cy="26.0" r="5" class="dot curve"/>
+    <circle cx="304.0" cy="26.0" r="5" class="dot curve"/>
+    <text x="70.0" y="279.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">8</text>
+    <text x="59.0" y="246.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">7</text>
+    <text x="59.0" y="146.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">6</text>
+    <text x="101.0" y="171.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">5</text>
+    <text x="189.0" y="79.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">4</text>
+    <text x="165.0" y="42.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">3</text>
+    <text x="261.0" y="45.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">2</text>
+    <text x="302.0" y="47.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">1</text>
+  </svg>
+  <figcaption><b>기준마다 점 하나.</b> 점 옆의 수는 기준이다. 점수가 모두 정수라서 기준을 8부터 1까지 하나씩 낮추면 나올 수 있는 점이 모두 나온다. 굵은 선은 이웃한 점을 이었고, 파선은 두 비율이 같은 대각선이다.</figcaption>
+</figure>
+
+<p>위로 갈수록 환자를 많이 찾고, 왼쪽으로 갈수록 병이 없는 사람을 1이라고 하는 일이 적다. 점수를 보지 않고 사람마다 따로 확률 $r$로 1이라고 예측하면, 무리마다 여섯 명 가운데 1이라고 예측하는 사람은 <a href="203-linearity-of-expectation.html#thm-linearity">평균</a> $6r$명이다. 6으로 나누면 두 비율의 평균은 모두 $r$이라, 이 두 평균을 좌표로 하는 점은 대각선 위에 있다.</p>
+
+<p>기준이 5인 점과 4인 점을 이은 까닭도 비슷하다. 점수가 5보다 크면 1, 작으면 0이라고 예측하고, 5인 네 사람만 따로 확률 $r$로 1이라고 예측하자. 점수가 5보다 큰 사람은 병이 없는 1명과 환자 3명이고, 5인 사람은 2명씩이다. 그래서 false positive rate의 평균은 $\frac{1+2r}6$, recall의 평균은 $\frac{3+2r}6$이다. $r$을 0에서 1까지 키우면 평균을 좌표로 하는 점은 선분을 따라 옮겨진다.</p>
+
+<div class="box definition" id="def-roc">
+  <p class="box-label">정의 · ROC curve</p>
+  <p>실제 답이 1인 예와 0인 예가 모두 있다고 하자. 점수가 기준 $c$보다 크면 1, $c$ 이하이면 0이라고 예측한다. $c$를 모든 실수로 바꾸며 false positive rate를 가로, recall을 세로로 하는 점을 찍는다. 예가 유한하면 기준의 차례대로 이웃한 점을 선분으로 잇는다. 이렇게 얻은 선을 <b>ROC curve</b>(receiver operating characteristic curve)라고 한다.</p>
+  <p>$c$가 가장 큰 점수 이상이면 점은 $(0,0)$, 가장 작은 점수보다 작으면 $(1,1)$이다.</p>
+</div>
+
+<h3 id="threshold-curve">사람이 한없이 많으면</h3>
+
+<p>사람이 한없이 많으면 곡선은 어떤 모양일까? 한 사람씩 셀 수 없으므로 점수의 분포로 비율을 구하자. <a href="898-classification.html#midpoint">Classification 장의 검사</a>에서 수치 $X$는 병이 없으면 평균 4, 있으면 평균 6인 정규분포를 따르고 표준편차는 둘 다 1이다. 이 수치를 점수로 쓰고, 실제 답은 $Y$로 쓰자.</p>
+
+<p>이제 recall과 false positive rate라는 이름을 확률에도 쓴다. 각각 환자 한 사람과 병이 없는 한 사람을 뽑을 때 1이라고 예측할 확률이다.</p>
+$$\begin{aligned}&amp;\text{recall}=P(X>c\mid Y=1)\\&amp;\text{false positive rate}\\&amp;\quad=P(X>c\mid Y=0)\end{aligned}$$
+
+<p class="question">기준을 5에서 6으로, 다시 7로 올리면 두 비율은 그때마다 얼마나 줄어들까? 예상한 뒤 손잡이를 움직여 보자.</p>
+
+<figure class="interactive" id="fig-threshold">
+  <svg class="plot" viewBox="0 0 330 52" width="330" height="52" aria-hidden="true">
+    <defs><pattern id="key-accent" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 0L7 7M-1 6L1 8M6 -1L8 1" style="fill:none;stroke:var(--accent);stroke-width:1.6"/></pattern></defs>
+    <defs><pattern id="key-warm" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 7L7 0M-1 1L1 -1M6 8L8 6" style="fill:none;stroke:var(--warm);stroke-width:1.6"/></pattern></defs>
+    <path d="M4 13h24" class="line curve"/>
+    <text x="36.0" y="18.0" class="label" text-anchor="start">병이 없는 사람</text>
+    <path d="M172 13h24" class="line curve dashed"/>
+    <text x="204.0" y="18.0" class="label" text-anchor="start">환자</text>
+    <rect x="4.0" y="31.0" width="14.0" height="14.0" style="fill:url(#key-accent)"/>
+    <path d="M21 38h12" class="line accent" style="stroke-width:4"/>
+    <text x="40.0" y="43.0" class="label" text-anchor="start">false positive rate</text>
+    <rect x="172.0" y="31.0" width="14.0" height="14.0" style="fill:url(#key-warm)"/>
+    <path d="M189 38h19" class="line warm" style="stroke-width:4;stroke-dasharray:7 5"/>
+    <text x="215.0" y="43.0" class="label" text-anchor="start">recall</text>
+  </svg>
+  <div class="small-multiples two">
+  <div><p class="cell-title">점수의 분포와 기준</p><div class="plot-host" id="density-plot"></div></div>
+  <div><p class="cell-title">ROC curve 위의 점</p><div class="plot-host" id="curve-plot"></div></div>
+  </div>
+  <div class="readout" aria-live="polite">
+    <div>false positive rate <b id="fpr-value" style="color:var(--accent)">0.159</b></div>
+    <div>recall <b id="recall-value" style="color:var(--warm)">0.841</b></div>
+  </div>
+  <div class="controls">
+  <div class="control">
+  <label for="threshold-range">기준 <b id="threshold-number">5.0</b></label>
+  <input type="range" id="threshold-range" min="2" max="8" step="0.1" value="5" aria-valuetext="기준 5.0">
+  </div>
+  </div>
+  <figcaption><b>한 기준의 두 넓이가 곡선 위의 점 하나가 된다.</b> 세로 점선이 기준이다. 점수의 분포에서 기준 오른쪽의 두 넓이가 두 비율이고, ROC curve에서는 두 축에서 점까지 그은 두 선분의 길이다.</figcaption>
+</figure>
+
+<p>기준을 5, 6, 7로 올리면 recall은 0.841, 0.500, 0.159로 두 번 똑같이 줄어든다. 환자의 분포가 평균 6을 중심으로 대칭이라 5와 6 사이, 6과 7 사이의 넓이가 같기 때문이다. False positive rate는 0.159, 0.023, 0.001로 처음에는 약 0.14, 다음에는 약 0.02 줄어든다. 병이 없는 사람의 평균 4에서 오른쪽으로 멀어질수록 곡선이 낮아지기 때문이다.</p>
+
+<p>$c$가 한없이 커지면 점은 $(0,0)$에, 한없이 작아지면 $(1,1)$에 가까워진다. 이 두 점도 곡선의 양 끝으로 넣는다.</p>
+
+<p>두 비율은 무리마다 따로 구하므로, 무리마다 점수의 분포가 그대로이면 환자의 비율이 바뀌어도 ROC curve는 그대로다. Precision은 <a href="#rare">환자의 비율에 따라 바뀔 수 있으므로</a>, 환자가 드물면 기준을 바꾸며 recall을 가로, precision을 세로로 찍은 precision–recall curve도 함께 본다.</p>
+
+<h2 id="auc">AUC: 곡선 아래의 넓이는 무엇의 비율일까</h2>
+
+<p>점수를 정하는 방법이 여럿이면 ROC curve도 여럿이다. 곡선을 수 하나로 줄여 비교할 수 있을까? 곡선이 왼쪽 위로 올라갈수록 그 아래의 넓이가 커진다. <a href="#fig-roc">열두 사람의 곡선</a>에서 이 넓이를 구해 보자.</p>
+
+<p>가로축과 세로축의 0부터 1까지를 각각 여섯 칸으로 나누자. 가로 한 칸은 병이 없는 한 사람, 세로 한 칸은 환자 한 사람이다. 그러면 칸 하나는 두 사람의 쌍 하나이고, 넓이는 $\frac1{36}$이다. 가로는 왼쪽부터, 세로는 아래부터 점수가 큰 차례로 적는다.</p>
+
+<figure id="fig-grid">
+  <svg class="plot" viewBox="0 0 348 26" width="348" height="26" aria-hidden="true">
+    <defs><pattern id="grid-key" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M-1 1L1 -1M5 7L7 5" style="fill:none;stroke:var(--ink);stroke-width:1.5"/></pattern></defs>
+    <rect x="6.0" y="5.0" width="22.0" height="16.0" style="fill:var(--muted);fill-opacity:.3;stroke:var(--muted)"/>
+    <text x="35.0" y="18.0" class="label" text-anchor="start">환자의 점수가 더 큰 쌍</text>
+    <rect x="208.0" y="5.0" width="22.0" height="16.0" style="fill:url(#grid-key);stroke:var(--muted)"/>
+    <text x="237.0" y="18.0" class="label" text-anchor="start">동점의 절반</text>
+  </svg>
+  <svg class="plot" viewBox="0 0 320 324" width="320" height="324" role="img" aria-label="가로 여섯 칸은 병이 없는 사람 6, 5, 5, 3, 3, 2, 세로 여섯 칸은 아래에서 위로 환자 8, 7, 7, 5, 5, 4다. 곡선 아래에는 칸 27개와, 동점인 네 쌍의 정사각형의 절반이 있다.">
+    <defs><pattern id="grid-tie" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M-1 1L1 -1M5 7L7 5" style="fill:none;stroke:var(--ink);stroke-width:1.5"/></pattern></defs>
+    <rect x="46.0" y="241.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="46.0" y="198.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="46.0" y="155.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="89.0" y="241.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="89.0" y="198.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="89.0" y="155.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="132.0" y="241.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="132.0" y="198.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="132.0" y="155.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="175.0" y="241.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="175.0" y="198.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="175.0" y="155.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="175.0" y="112.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="175.0" y="69.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="175.0" y="26.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="218.0" y="241.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="218.0" y="198.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="218.0" y="155.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="218.0" y="112.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="218.0" y="69.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="218.0" y="26.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="261.0" y="241.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="261.0" y="198.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="261.0" y="155.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="261.0" y="112.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="261.0" y="69.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <rect x="261.0" y="26.0" width="43.0" height="43.0" style="fill:var(--muted);fill-opacity:.3"/>
+    <path d="M46.0 26v258" class="grid"/>
+    <path d="M46 284.0h258" class="grid"/>
+    <path d="M89.0 26v258" class="grid"/>
+    <path d="M46 241.0h258" class="grid"/>
+    <path d="M132.0 26v258" class="grid"/>
+    <path d="M46 198.0h258" class="grid"/>
+    <path d="M175.0 26v258" class="grid"/>
+    <path d="M46 155.0h258" class="grid"/>
+    <path d="M218.0 26v258" class="grid"/>
+    <path d="M46 112.0h258" class="grid"/>
+    <path d="M261.0 26v258" class="grid"/>
+    <path d="M46 69.0h258" class="grid"/>
+    <path d="M304.0 26v258" class="grid"/>
+    <path d="M46 26.0h258" class="grid"/>
+    <rect x="89.0" y="69.0" width="86.0" height="86.0" style="fill:var(--bg);stroke:var(--muted);stroke-width:1.2"/>
+    <path d="M89.0 155.0h86.0v-86.0z" class="area" style="fill:url(#grid-tie)"/>
+    <path d="M46 26v258h258" class="axis" style="fill:none"/>
+    <text x="304.0" y="319.0" class="axis-label" text-anchor="end">병이 없는 사람의 점수</text>
+    <text x="46.0" y="17.0" class="axis-label" text-anchor="start">환자의 점수</text>
+    <path d="M46.0 284.0L46.0 241.0L46.0 155.0L89.0 155.0L175.0 69.0L175.0 26.0L261.0 26.0L304.0 26.0" class="line curve" style="stroke-width:3"/>
+    <text x="67.5" y="301.0" class="tick" text-anchor="middle">6</text>
+    <text x="110.5" y="301.0" class="tick" text-anchor="middle">5</text>
+    <text x="153.5" y="301.0" class="tick" text-anchor="middle">5</text>
+    <text x="196.5" y="301.0" class="tick" text-anchor="middle">3</text>
+    <text x="239.5" y="301.0" class="tick" text-anchor="middle">3</text>
+    <text x="282.5" y="301.0" class="tick" text-anchor="middle">2</text>
+    <text x="38.0" y="266.5" class="tick" text-anchor="end">8</text>
+    <text x="38.0" y="223.5" class="tick" text-anchor="end">7</text>
+    <text x="38.0" y="180.5" class="tick" text-anchor="end">7</text>
+    <text x="38.0" y="137.5" class="tick" text-anchor="end">5</text>
+    <text x="38.0" y="94.5" class="tick" text-anchor="end">5</text>
+    <text x="38.0" y="51.5" class="tick" text-anchor="end">4</text>
+  </svg>
+  <figcaption><b>칸 하나가 쌍 하나다.</b> 굵은 선은 ROC curve다. 점수가 5로 같은 네 쌍은 정사각형 하나로 그렸고, 그 절반이 곡선 아래에 있다.</figcaption>
+</figure>
+
+<p>맨 왼쪽 세로줄은 점수가 6인 병이 없는 사람이다. 기준을 낮추어 이 사람의 예측이 1로 바뀔 때, 점수가 8, 7, 7인 세 환자는 이미 1로 바뀌어 있다. 그래서 곡선의 높이는 세 칸이고, 그 아래 세 칸은 환자의 점수가 더 큰 쌍이다.</p>
+
+<p>다른 세로줄의 회색 칸도 마찬가지다. 회색 칸은 모두 27개, 점수가 같은 쌍은 4개이므로 곡선 아래의 넓이는 다음과 같다.</p>
+$$\frac{27+\frac12\cdot4}{36}=\frac{29}{36}\approx0.806$$
+
+<p>ROC curve 아래의 넓이를 <b>AUC</b>(area under the curve)라고 한다.</p>
+
+<div class="box theorem" id="thm-auc">
+  <p class="box-label">정리 · 자료에서 구한 AUC</p>
+  <p>실제 답이 1인 예가 $n_1$개, 0인 예가 $n_0$개 있고 $n_1,n_0$은 1 이상이다. 1인 예와 0인 예를 하나씩 짝지은 $n_1n_0$쌍에서 AUC는 다음 두 값을 더한 것이다.</p>
+  <ul>
+  <li>1인 예의 점수가 더 큰 쌍의 비율</li>
+  <li>점수가 같은 쌍의 비율의 절반</li>
+  </ul>
+</div>
+
+<div class="box proof" id="proof-pairs">
+  <p class="box-label">증명 · 왜 쌍의 비율이 될까</p>
+  <p>기준을 낮추며 점이 한 번 옮겨질 때 늘어나는 넓이를 쌍의 수로 센다.</p>
+  <ol>
+  <li><b>점은 점수가 같은 예들의 예측이 1로 바뀔 때마다 옮겨진다.</b>
+  <ul>
+  <li>이번에 예측이 1로 바뀌는 예 가운데 실제 답이 1인 예가 $s$개, 0인 예가 $t$개이면 점은 오른쪽으로 $\frac t{n_0}$, 위로 $\frac s{n_1}$ 옮겨진다.</li>
+  </ul>
+  </li>
+  <li><b>이들보다 점수가 큰 1인 예가 $k$개이면, 이때 늘어나는 넓이에 $n_1n_0$을 곱한 값은 $tk+\frac12ts$다.</b>
+  <ul>
+  <li>옮겨지기 전의 높이는 $\frac k{n_1}$이므로 아래쪽 직사각형의 넓이는 $\frac t{n_0}\cdot\frac k{n_1}$다.</li>
+  <li>그 위의 삼각형의 넓이는 $\frac12\cdot\frac t{n_0}\cdot\frac s{n_1}$다.</li>
+  </ul>
+  </li>
+  <li><b>$tk$는 1인 예의 점수가 더 큰 쌍의 수, $ts$는 점수가 같은 쌍의 수다.</b>
+  <ul>
+  <li>두 수 모두, 이번에 예측이 1로 바뀐 실제 답 0인 예 $t$개가 들어 있는 쌍을 센 것이다.</li>
+  <li>예측은 예마다 한 번만 1로 바뀌므로, 모두 더하면 이 두 가지 쌍을 빠짐없이 한 번씩 센다. 1인 예의 점수가 더 작은 쌍은 세지 않는다.</li>
+  <li>앞 단계의 $tk+\frac12ts$를 모두 더해 $n_1n_0$으로 나누면 AUC다. 이 값은 1인 예의 점수가 더 큰 쌍의 비율에, 점수가 같은 쌍의 비율의 절반을 더한 것이다.</li>
+  </ul>
+  </li>
+  </ol>
+  <p><b>이 증명이 뜻하는 것.</b> 곡선 아래의 넓이를 구하는 일은 환자의 점수가 더 큰 쌍을 세는 일이다. 병이 없는 사람의 예측이 1로 바뀔 때마다, 점수가 더 커서 먼저 1로 바뀐 환자의 수만큼 칸이 늘어난다. 동점은 삼각형이 되어 절반만 들어간다.</p>
+</div>
+
+<p>점수의 분포를 알 때도 넓이의 뜻은 비슷하다. 병이 없는 사람 하나의 점수를 기준으로 삼으면, 그때의 recall은 환자의 점수가 그보다 클 확률이다. 곡선 아래의 넓이는 이 recall을 병이 없는 사람들에서 평균한 값이다.</p>
+
+<div class="box theorem" id="thm-auc-density">
+  <p class="box-label">정리 · 분포에서 구한 AUC</p>
+  <p>실제 답이 1인 예와 0인 예를 하나씩 서로 독립으로 뽑고, 두 점수를 차례로 $S_1,S_0$이라고 하자. 두 점수에 확률밀도함수가 있으면 AUC는 $P(S_1>S_0)$이다.</p>
+</div>
+
+<div class="box proof" id="proof-auc">
+  <details>
+  <summary><span>증명 · 왜 넓이가 $P(S_1>S_0)$일까</span></summary>
+  <p>높이가 $\frac1N$씩 커지는 곳마다 세로로 잘라 곡선 아래를 띠로 나눈다. 띠마다 그 넓이와, $S_0$이 그 띠의 두 기준 사이에 있으면서 $S_1>S_0$일 확률이 같은 두 수 사이에 있음을 보인다. 이 증명에서만 기준 $c$의 두 비율을 $u(c)=P(S_0>c)$, $v(c)=P(S_1>c)$로 쓴다.</p>
+  <figure id="fig-strips">
+    <svg class="plot" viewBox="0 0 320 324" width="320" height="324" role="img" aria-label="높이를 다섯으로 나눈 ROC curve. 높이가 3/5과 4/5 사이인 띠는 높이 3/5인 직사각형을 포함하고 높이 4/5인 직사각형에 들어 있다.">
+    <path d="M46 26v258h258" class="axis" style="fill:none"/>
+    <text x="304.0" y="319.0" class="axis-label" text-anchor="end">false positive rate</text>
+    <text x="46.0" y="17.0" class="axis-label" text-anchor="start">recall</text>
+    <path d="M46 284.0h258" class="grid"/>
+    <text x="39.0" y="288.0" class="tick" text-anchor="end">0</text>
+    <path d="M46 232.4h258" class="grid"/>
+    <text x="39.0" y="236.4" class="tick" text-anchor="end">1/5</text>
+    <path d="M46 180.8h258" class="grid"/>
+    <text x="39.0" y="184.8" class="tick" text-anchor="end">2/5</text>
+    <path d="M46 129.2h258" class="grid"/>
+    <text x="39.0" y="133.2" class="tick" text-anchor="end">3/5</text>
+    <path d="M46 77.6h258" class="grid"/>
+    <text x="39.0" y="81.6" class="tick" text-anchor="end">4/5</text>
+    <path d="M46 26.0h258" class="grid"/>
+    <text x="39.0" y="30.0" class="tick" text-anchor="end">1</text>
+    <defs><pattern id="strip-gap" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M-1 1L1 -1M5 7L7 5" style="fill:none;stroke:var(--ink);stroke-width:1.5"/></pattern></defs>
+    <rect x="104.7" y="129.2" width="54.0" height="154.8" style="fill:var(--muted);fill-opacity:.3;stroke:var(--ink);stroke-width:1.4"/>
+    <rect x="104.7" y="77.6" width="54.0" height="51.6" style="fill:url(#strip-gap);stroke:var(--ink);stroke-width:1.4"/>
+    <path d="M46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 284.0L46.0 283.9L46.0 283.9L46.0 283.9L46.0 283.9L46.0 283.9L46.0 283.9L46.0 283.8L46.0 283.8L46.0 283.8L46.0 283.7L46.0 283.7L46.0 283.6L46.0 283.5L46.0 283.4L46.0 283.3L46.0 283.2L46.0 283.1L46.0 283.0L46.0 282.8L46.0 282.6L46.1 282.4L46.1 282.2L46.1 281.9L46.1 281.6L46.1 281.2L46.1 280.8L46.2 280.4L46.2 279.9L46.2 279.4L46.3 278.8L46.3 278.1L46.4 277.4L46.5 276.6L46.6 275.7L46.7 274.7L46.8 273.7L46.9 272.5L47.0 271.2L47.2 269.9L47.4 268.4L47.6 266.8L47.8 265.0L48.1 263.2L48.4 261.2L48.8 259.0L49.2 256.7L49.6 254.3L50.1 251.7L50.6 249.0L51.2 246.1L51.9 243.1L52.6 239.9L53.4 236.5L54.3 233.0L55.3 229.3L56.3 225.5L57.5 221.6L58.8 217.5L60.1 213.2L61.6 208.9L63.2 204.4L65.0 199.8L66.8 195.1L68.8 190.3L71.0 185.4L73.3 180.5L75.7 175.4L78.3 170.4L81.0 165.3L83.9 160.1L86.9 155.0L90.1 149.9L93.5 144.7L97.0 139.6L100.7 134.6L104.5 129.5L108.4 124.6L112.5 119.7L116.8 114.9L121.1 110.2L125.6 105.6L130.2 101.1L134.9 96.8L139.7 92.5L144.6 88.4L149.5 84.5L154.6 80.7L159.6 77.0L164.7 73.5L169.9 70.1L175.0 66.9L180.1 63.9L185.3 61.0L190.4 58.3L195.4 55.7L200.5 53.3L205.4 51.0L210.3 48.8L215.1 46.8L219.8 45.0L224.4 43.2L228.9 41.6L233.2 40.1L237.5 38.8L241.6 37.5L245.5 36.3L249.3 35.3L253.0 34.3L256.5 33.4L259.9 32.6L263.1 31.9L266.1 31.2L269.0 30.6L271.7 30.1L274.3 29.6L276.7 29.2L279.0 28.8L281.2 28.4L283.2 28.1L285.0 27.8L286.8 27.6L288.4 27.4L289.9 27.2L291.2 27.0L292.5 26.9L293.7 26.8L294.7 26.7L295.7 26.6L296.6 26.5L297.4 26.4L298.1 26.3L298.8 26.3L299.4 26.2L299.9 26.2L300.4 26.2L300.8 26.1L301.2 26.1L301.6 26.1L301.9 26.1L302.2 26.1L302.4 26.1L302.6 26.0L302.8 26.0L303.0 26.0L303.1 26.0L303.2 26.0L303.3 26.0L303.4 26.0L303.5 26.0L303.6 26.0L303.7 26.0L303.7 26.0L303.8 26.0L303.8 26.0L303.8 26.0L303.9 26.0L303.9 26.0L303.9 26.0L303.9 26.0L303.9 26.0L303.9 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0L304.0 26.0" class="line curve"/>
+    <circle cx="104.7" cy="129.2" r="5" class="dot curve"/>
+    <circle cx="158.8" cy="77.6" r="5" class="dot curve"/>
+    <text x="95.7" y="120.2" class="label" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">기준 c₃</text>
+    <text x="168.8" y="95.6" class="label" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">기준 c₄</text>
+    <path d="M104.7 290.0v8M104.7 294.0H158.8M158.8 290.0v8" class="line curve" style="stroke-width:1.4"/>
+    <text x="131.7" y="312.0" class="label" text-anchor="middle">w₄</text>
+  </svg>
+    <figcaption><b>높이를 다섯으로 나눈 띠.</b> $N=5$일 때 넷째 띠이고 폭은 $w_4$다. 회색 직사각형은 곡선 아래에 있고, 빗금 친 부분까지 더하면 곡선을 덮는다. 평균의 차가 1이고 표준편차가 1인 두 정규분포로 그렸다.</figcaption>
+  </figure>
+  <ol>
+  <li><b>2 이상인 자연수 $N$마다 $v(c_k)=\frac kN$인 기준 $c_1>c_2>\cdots>c_{N-1}$이 있다.</b>
+  <ul>
+  <li>$v$는 1에서 cumulative distribution function을 뺀 함수다. 확률밀도함수가 있으므로 <a href="267-cumulative-distribution-function.html#thm-cdf-density">연속</a>이다. $u$도 그렇다.</li>
+  <li>$c$가 한없이 커지면 $v(c)$는 0에, 한없이 작아지면 1에 <a href="267-cumulative-distribution-function.html#thm-cdf">가까워진다</a>. 그래서 $v$가 $\frac1N$보다 작은 기준과 $\frac{N-1}N$보다 큰 기준이 있다.</li>
+  <li>두 기준을 양 끝으로 하는 닫힌구간에서 <a href="050-continuity.html#thm-intermediate">사잇값 정리</a>를 쓰면 이런 $c_k$가 있다. $v$는 $c$가 커질 때 커지지 않으므로 $c_k$는 차례로 작아진다.</li>
+  </ul>
+  </li>
+  <li><b>$k$번째 띠의 폭을 $w_k$라고 하면 띠의 넓이는 $\frac{k-1}Nw_k$ 이상 $\frac kNw_k$ 이하다.</b>
+  <ul>
+  <li>$k$번째 띠는 기준을 $c_{k-1}$에서 $c_k$로 낮출 때 점이 지나는 부분이다. 그동안 높이 $v$는 $\frac{k-1}N$과 $\frac kN$ 사이에 있다.</li>
+  <li>첫째 띠는 $(0,0)$에서 시작하고 마지막 띠는 $(1,1)$에서 끝난다.</li>
+  <li>곡선이 세로로 선 부분에서는 높이가 여럿이지만 폭이 0이라 넓이가 바뀌지 않는다.</li>
+  </ul>
+  </li>
+  <li><b>$S_0$이 $c_k$보다 크고 $c_{k-1}$ 이하이면서 $S_1>S_0$일 확률도 같은 두 수 사이에 있다.</b> 첫째 띠에서는 $c_1$보다 크다는 조건만, 마지막 띠에서는 $c_{N-1}$ 이하라는 조건만 둔다.
+  <ul>
+  <li>$S_0$이 이 범위에 있을 확률은 $u$가 늘어난 양, 즉 $w_k$다.</li>
+  <li>이때 $S_1>c_{k-1}$이면 $S_1>S_0$이다. $S_1$과 $S_0$은 독립이므로 구하는 확률은 $\frac{k-1}Nw_k$ 이상이다.</li>
+  <li>거꾸로 $S_1>S_0$이면 $S_1>c_k$이므로 구하는 확률은 $\frac kNw_k$ 이하다.</li>
+  <li>첫째 띠의 아래쪽 수는 0이고 마지막 띠의 위쪽 수는 $w_N$이므로, 두 띠에서도 성립한다.</li>
+  </ul>
+  </li>
+  <li><b>AUC와 $P(S_1>S_0)$의 차는 $\frac1N$을 넘지 않으므로 두 값은 같다.</b>
+  <ul>
+  <li>띠를 모두 더하면 AUC도 $P(S_1>S_0)$도 $\sum\frac{k-1}Nw_k$와 $\sum\frac kNw_k$ 사이에 있다.</li>
+  <li>폭의 합은 1이므로 두 합의 차는 $\sum\frac1Nw_k=\frac1N$이다. $N$은 얼마든지 크게 정할 수 있다.</li>
+  </ul>
+  </li>
+  </ol>
+  <p><b>이 증명이 뜻하는 것.</b> 곡선 아래의 넓이는 병이 없는 사람마다 환자의 점수가 그보다 클 확률을 구해 평균한 값이다. 띠의 폭은 병이 없는 사람의 점수가 두 기준 사이에 있을 확률이고, 높이는 그때 환자의 점수가 더 클 확률에 가깝다.</p>
+  </details>
+</div>
+
+<p><a href="898-classification.html#midpoint">Classification 장의 검사</a>에서 $S_1-S_0$은 평균이 2, 분산이 2인 <a href="290-bivariate-normal.html#thm-combination">정규분포를 따른다</a>. AUC는 이 차가 0보다 클 확률이다. 0에서 평균 2를 빼고 표준편차 $\sqrt2$로 나누면 $-\sqrt2$이므로, 표준정규분포를 따르는 $Z$로 쓰면 $P(Z>-\sqrt2)\approx0.921$이다.</p>
+
+<h3 id="same-order">AUC는 점수의 순서만 쓴다</h3>
+
+<p>쌍마다 어느 점수가 큰지만 보므로, 점수에 증가함수를 적용해도 AUC는 그대로다. 모든 점수를 절반으로 줄여도 누가 더 크고 누가 동점인지는 바뀌지 않는다. 기준을 낮출 때 예측이 1로 바뀌는 차례가 같아서 ROC curve도 그대로다.</p>
+
+<p class="margin-note">순서를 맞히도록 배우는 방법은 <a href="908-surrogate-loss-functions.html#rank">Surrogate loss 장</a>에서 다룬다. 그 장에서는 기준을 ‘문턱’이라고 쓴다.</p>
+
+<h2 id="cost">틀리는 방향에 따라 다른 loss로 비교하기</h2>
+
+<p>AUC가 큰 쪽을 쓰면 될까? AUC에는 환자를 놓치는 것이 얼마나 나쁜지 들어 있지 않다. 처음 1000명으로 돌아가, 환자를 한 명 놓칠 때의 loss를 $a$, 병이 없는 한 명을 1이라고 할 때의 loss를 1이라고 하자. 맞히면 0이다.</p>
+
+<p>환자의 절반인 5명만 1이라고 예측하고, 병이 없는 사람은 한 명도 1이라고 하지 않는 검사도 함께 비교하자. 세 방법의 AUC는 예측한 0과 1을 점수로 보고 구한다. 처음 검사에서 환자만 1이라고 예측한 쌍의 비율은 $\frac9{10}\cdot\frac9{10}=\frac{81}{100}$이고, 둘 다 1인 쌍과 둘 다 0인 쌍의 비율은 각각 $\frac9{100}$이다. 예측이 같은 쌍은 절반만 세므로 AUC는 $\frac{81}{100}+\frac9{100}=\frac9{10}$이다.</p>
+
+<div class="table-wrap" id="table-losses">
+<table>
+  <caption>1000명에서 세 방법의 AUC와 loss의 합</caption>
+  <thead><tr><th></th><th>놓친<br>환자</th><th>잘못 1로<br>예측</th><th>AUC</th><th>$a=10$</th><th>$a=100$</th></tr></thead>
+  <tbody>
+  <tr><th>모두 0</th><td>10</td><td>0</td><td>$\frac12$</td><td>100</td><td>1000</td></tr>
+  <tr><th>처음 검사</th><td>1</td><td>99</td><td>$\frac9{10}$</td><td>109</td><td>199</td></tr>
+  <tr><th>절반만<br>찾는 검사</th><td>5</td><td>0</td><td>$\frac34$</td><td>50</td><td>500</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>AUC는 처음 검사가 가장 크다. 그러나 이 검사의 loss 합은 $a=10$이면 가장 크고 $a=100$이면 가장 작다. 모든 $a$에서 loss의 합이 가장 작은 방법은 이 셋 가운데 없다.</p>
+
+<p>첫 절의 두 방법만 비교하면, 처음 검사의 loss 합이 더 작을 조건은 $a+99&lt;10a$, 즉 $a>11$이다.</p>
+
+<h3 id="threshold">Loss로 기준 정하기</h3>
+
+<p>점수가 있으면 기준도 loss로 정할 수 있다. 이번에는 합이 아니라 한 사람의 평균 loss를 구하자. 입력이 $x$일 때 <a href="898-classification.html#ratio">실제 답이 1일 확률</a> $q(x)$를 안다고 하자.</p>
+<ul>
+<li>0이라고 예측하면 실제 답이 1일 때만 틀린다. 이때의 loss를 $a$라고 하면 평균 loss는 $a\,q(x)$다.</li>
+<li>1이라고 예측하면 실제 답이 0일 때만 틀린다. 이때의 loss를 $b$라고 하면 평균 loss는 $b(1-q(x))$다.</li>
+</ul>
+
+<p>$b(1-q(x))&lt;a\,q(x)$이면 1이라고 예측하는 쪽이 낫다. 양변에 $b\,q(x)$를 더하면 $b&lt;(a+b)q(x)$이고, 양수 $a+b$로 나누면 다음 공식이 된다.</p>
+
+<div class="box theorem" id="formula-threshold">
+  <p class="box-label">공식 · 틀리는 방향에 따라 loss가 다를 때의 기준</p>
+  <p>맞히면 loss가 0, 실제 답이 1인데 0이라고 예측하면 $a$, 0인데 1이라고 예측하면 $b$다. $a,b$는 양수이고 입력마다 $q(x)$를 안다. 다음을 만족하면 1, 아니면 0이라고 예측할 때 평균 loss가 가장 작다.</p>
+  $$q(x)>\frac b{a+b}$$
+  <p>등호가 성립하면 어느 쪽으로 예측해도 평균 loss가 같다.</p>
+</div>
+
+<p><a href="898-classification.html#minimum">틀릴 확률</a>처럼, 입력마다 평균 loss를 가장 작게 하면 전체의 평균도 가장 작다. $q(x)$ 대신 자료로 추정한 확률을 쓰면 평균 loss가 가장 작다고 할 수 없다. 1을 놓치는 loss $a$만 키우면 기준은 낮아진다.</p>
+
+<p><a href="898-classification.html#loss">Classification 장</a>에서처럼 환자를 놓치는 loss $a$는 4, 병이 없는 사람을 1이라고 하는 loss $b$는 1이라고 하자. 공식에 따라 $q(x)>\frac15$이면 1이라고 예측한다.</p>
+
+<p>검사 수치로 기준을 구하려고 이 조건을 <a href="898-classification.html#formula-ratio">밀도의 비</a>로 바꾸자. $q(x)$가 $\frac15$이면 병이 있을 확률을 없을 확률로 나눈 odds는 $\frac15\div\frac45=\frac14$이다. $q(x)$가 크면 odds도 크므로, 조건은 odds가 $\frac14$보다 크다는 것과 같다. 환자와 병이 없는 사람의 수치의 확률밀도함수를 차례로 $f_1,f_0$이라고 하자. 병이 없는 사람은 80%, 환자는 20%이므로 다음과 같다.</p>
+$$\begin{aligned}\frac{f_1(x)}{f_0(x)}&amp;=\frac{q(x)}{1-q(x)}\cdot\frac{0.8}{0.2}\\&amp;>\frac14\cdot4=1\end{aligned}$$
+
+<p>이 검사에서 밀도의 비는 <a href="898-classification.html#cut">$e^{2(x-5)}$</a>이다. 이 값이 1보다 크려면 $2(x-5)>0$이어야 하므로 기준은 5다.</p>
+
+<p>틀릴 확률이 가장 작은 기준 $5+\ln2$와 비교하자. 기준이 5이면 두 무리에서 틀릴 확률이 모두 0.159다. 여기에 무리의 비율과 loss를 곱해 더하면 평균 loss는 $0.8\cdot0.159+4\cdot0.2\cdot0.159\approx0.254$다.</p>
+
+
+<div class="table-wrap" id="table-threshold">
+<table>
+  <caption>Classification 장의 검사에서 두 기준</caption>
+  <thead><tr><th>기준</th><th>false<br>positive rate</th><th>recall</th><th>틀릴<br>확률</th><th>평균<br>loss</th></tr></thead>
+  <tbody>
+  <tr><th>$5$</th><td>0.159</td><td>0.841</td><td>0.159</td><td>0.254</td></tr>
+  <tr><th>$5+\ln2$</th><td>0.045</td><td>0.621</td><td>0.112</td><td>0.340</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>틀릴 확률은 $5+\ln2$에서 더 작지만, 평균 loss는 5에서 더 작다. 두 기준은 같은 ROC curve 위의 두 점이다. 어느 점을 쓸지는 loss와 환자의 비율로 정한다.</p>
+
+<h2 id="answer">예측이 얼마나 좋은지 아는 법</h2>
+
+<div class="box key" id="box-answer">
+  <p class="box-label">처음 질문에 대한 답</p>
+  <p><b>실제 답과 예측을 짝지은 네 칸에서, 1을 0이라고 한 수와 0을 1이라고 한 수를 따로 세어 보면 알 수 있다.</b> 맞힌 비율 하나만으로는 알 수 없다.</p>
+  <ul>
+  <li><b>예측이 정해졌으면.</b> 1인 예를 얼마나 찾는지는 recall로, 0인 예를 얼마나 잘못 1이라고 하는지는 false positive rate로 본다. 1이라는 예측이 얼마나 맞는지는 precision으로 본다.</li>
+  <li><b>점수만 있고 기준을 정하지 않았으면.</b> ROC curve와 AUC로 점수의 순서를 본다.</li>
+  <li><b>틀리는 방향마다 loss를 알면.</b> Loss의 합이나 평균을 비교한다. 처음 1000명에서 환자 한 명을 놓치는 loss가 잘못 1로 예측한 한 명의 loss의 11배보다 크다고 하자. 그러면 90%를 맞힌 검사가 99%를 맞힌 규칙보다 loss의 합이 작다.</li>
+  </ul>
+</div>
+
+<h2 id="reject">Reject option: 꼭 0이나 1로 답해야 할까</h2>
+
+<p>$q(x)$가 $\frac12$에 가까우면 0과 1 가운데 어느 쪽으로 예측해도 틀릴 확률이 크다. 이럴 때는 답을 미루고 의사가 다시 검사하게 할 수 있다. 이 절에서는 틀리면 어느 쪽이든 loss가 1인 <a href="898-classification.html#midpoint">0–1 loss</a>를 쓴다.</p>
+
+<div class="box definition" id="def-reject">
+  <p class="box-label">정의 · reject option</p>
+  <p>0이나 1로 예측하는 대신 답을 미룰 수 있게 하는 것을 <b>reject option</b>이라고 한다.</p>
+</div>
+
+<p>미룰 때의 loss를 양수 $d$라고 하자. 평균 loss는 0이라고 예측하면 $q(x)$, 1이라고 예측하면 $1-q(x)$, 미루면 $d$다. 가장 작은 쪽으로 정하자. $q(x)$와 $1-q(x)$가 둘 다 $d$보다 크면 미루고, 아니면 확률이 더 큰 답으로 예측한다. 둘 중 작은 값은 $\frac12$을 넘지 못하므로 $d\ge\frac12$이면 미룰 까닭이 없다.</p>
+
+<figure id="fig-reject">
+  <svg class="plot" viewBox="0 0 340 258" width="340" height="258" role="img" aria-label="검사 수치에 따른 병이 있을 확률. 수치가 약 5.14와 6.24 사이이면 확률이 1/4과 3/4 사이라 미룬다.">
+    <rect x="162.2" y="26.0" width="62.6" height="190.0" style="fill:var(--muted);fill-opacity:.22"/>
+    <path d="M40 216.0H325" class="grid"/>
+    <text x="33.0" y="220.0" class="tick" text-anchor="end">0</text>
+    <path d="M40 168.5H325" class="grid"/>
+    <text x="33.0" y="172.5" class="tick" text-anchor="end">1/4</text>
+    <path d="M40 121.0H325" class="grid"/>
+    <text x="33.0" y="125.0" class="tick" text-anchor="end">1/2</text>
+    <path d="M40 73.5H325" class="grid"/>
+    <text x="33.0" y="77.5" class="tick" text-anchor="end">3/4</text>
+    <path d="M40 26.0H325" class="grid"/>
+    <text x="33.0" y="30.0" class="tick" text-anchor="end">1</text>
+    <text x="40.0" y="233.0" class="tick" text-anchor="middle">3</text>
+    <text x="97.0" y="233.0" class="tick" text-anchor="middle">4</text>
+    <text x="154.0" y="233.0" class="tick" text-anchor="middle">5</text>
+    <text x="211.0" y="233.0" class="tick" text-anchor="middle">6</text>
+    <text x="268.0" y="233.0" class="tick" text-anchor="middle">7</text>
+    <text x="325.0" y="233.0" class="tick" text-anchor="middle">8</text>
+    <path d="M162.2 26V216" class="line muted dashed"/>
+    <path d="M224.8 26V216" class="line muted dashed"/>
+    <path d="M40.0 215.1L42.8 215.0L45.7 214.9L48.5 214.8L51.4 214.7L54.2 214.6L57.1 214.4L60.0 214.3L62.8 214.1L65.7 213.9L68.5 213.7L71.3 213.4L74.2 213.2L77.0 212.9L79.9 212.5L82.8 212.2L85.6 211.8L88.5 211.4L91.3 210.9L94.2 210.4L97.0 209.8L99.8 209.2L102.7 208.5L105.6 207.7L108.4 206.9L111.2 206.0L114.1 205.0L116.9 203.9L119.8 202.7L122.7 201.4L125.5 200.0L128.3 198.5L131.2 196.8L134.1 195.0L136.9 193.1L139.8 191.0L142.6 188.7L145.4 186.3L148.3 183.7L151.2 180.9L154.0 178.0L156.9 174.9L159.7 171.6L162.6 168.1L165.4 164.4L168.2 160.5L171.1 156.5L173.9 152.4L176.8 148.1L179.7 143.7L182.5 139.1L185.4 134.5L188.2 129.8L191.1 125.1L193.9 120.3L196.8 115.6L199.6 110.9L202.4 106.2L205.3 101.6L208.2 97.1L211.0 92.7L213.9 88.5L216.7 84.3L219.6 80.4L222.4 76.6L225.2 73.0L228.1 69.5L230.9 66.3L233.8 63.2L236.7 60.3L239.5 57.6L242.4 55.0L245.2 52.6L248.1 50.4L250.9 48.4L253.8 46.5L256.6 44.7L259.4 43.1L262.3 41.6L265.1 40.2L268.0 39.0L270.9 37.8L273.7 36.8L276.6 35.8L279.4 34.9L282.2 34.1L285.1 33.3L288.0 32.7L290.8 32.1L293.6 31.5L296.5 31.0L299.3 30.5L302.2 30.1L305.1 29.7L307.9 29.4L310.8 29.1L313.6 28.8L316.5 28.5L319.3 28.3L322.2 28.1L325.0 27.9" class="line curve"/>
+    <circle cx="162.2" cy="168.5" r="5" class="dot curve"/>
+    <circle cx="224.8" cy="73.5" r="5" class="dot curve"/>
+    <text x="97.0" y="52.6" class="label" text-anchor="middle">0으로 예측</text>
+    <text x="193.5" y="52.6" class="label" text-anchor="middle">미룬다</text>
+    <text x="279.4" y="103.2" class="label" text-anchor="middle">1로 예측</text>
+    <text x="325.0" y="251.0" class="axis-label" text-anchor="end">검사 수치</text>
+    <text x="40.0" y="17.0" class="axis-label" text-anchor="start">병이 있을 확률</text>
+  </svg>
+  <figcaption><b>Classification 장의 검사에서 $d=\frac14$일 때.</b> 곡선은 $q(x)$다. 이 확률이 $\frac14$과 $\frac34$ 사이, 검사 수치로는 약 5.14와 6.24 사이이면 미룬다.</figcaption>
+</figure>
+
+<p>이 검사에서 모두 답하면 틀릴 확률의 최솟값은 0.112다. $d=\frac14$이면 17.1%의 사람에게는 답을 미루고, 답한 사람 가운데 틀릴 확률은 0.059로 줄어든다.</p>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>확률을 점수로 쓸 때, 모든 예의 확률을 절반으로 줄여 70%를 35%로 바꾸어도 <a href="#same-order">ROC curve는 그대로</a>다. 그러면 ‘비 올 확률 70%’의 70%라는 수가 맞는지는 무엇을 보고 알 수 있을까? <a href="904-uncertainty-quantification.html">Probability calibration과 scoring rule</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+  <li>맞힌 비율 하나만으로는 <a href="#table-confusion">어느 쪽으로 얼마나 틀렸는지</a> 알 수 없다. 네 칸으로 나누어 센다.</li>
+  <li><a href="#fig-three-ratios">무엇으로 나누느냐</a>에 따라 비율의 뜻이 다르다. Recall과 false positive rate는 실제 답이 같은 예로, precision은 1이라고 예측한 예로 나눈다.</li>
+  <li>무리마다 두 비율이 그대로여도 <a href="#rare">환자의 비율이 바뀌면 precision은 바뀔 수 있다</a>.</li>
+  <li><a href="#thm-auc">AUC</a>는 1인 예의 점수가 더 큰 쌍의 비율에, 점수가 같은 쌍의 비율의 절반을 더한 값이다.</li>
+  <li>$q(x)$를 알면 <a href="#formula-threshold">틀리는 방향에 따라 다른 loss</a>로 기준을 정할 수 있다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-divide">
+  <p class="box-label">질문 1 · 무엇으로 나눌까</p>
+  <p>1000명 가운데 환자가 40명이다. 검사는 150명을 1이라고 예측했고 그 가운데 30명이 환자다. Recall, false positive rate, precision을 구해 보자. 1000명 가운데 환자가 200명이고 앞의 두 비율이 그대로이면 precision은 얼마일까?</p>
+  <details><summary>답 보기</summary>
+  <p>Recall은 $\frac{30}{40}=\frac34$, false positive rate는 $\frac{120}{960}=\frac18$, precision은 $\frac{30}{150}=\frac15$이다. 환자가 200명이면 환자 150명과 병이 없는 100명을 1이라고 예측하므로 precision은 $\frac{150}{250}=\frac35$이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-loss">
+  <p class="box-label">질문 2 · loss와 기준</p>
+  <p>실제 답이 1인데 0이라고 예측하면 loss가 3, 0인데 1이라고 예측하면 2다. $q(x)=0.45$이면 어느 쪽으로 예측할까? 또 0–1 loss를 쓰고 미룰 때의 loss가 0.3이면, $q(x)=0.8$일 때 답을 미룰까?</p>
+  <details><summary>답 보기</summary>
+  <p>기준은 $\frac2{3+2}=0.4$이고 0.45는 이보다 크므로 1이라고 예측한다.</p>
+  <p>$q(x)=0.8$이면 1이라고 예측할 때 틀릴 확률이 0.2로 0.3보다 작다. 미루지 않고 1이라고 예측한다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-sentences">
+  <p class="box-label">질문 3 · 틀린 문장 고치기</p>
+  <p>다음 문장은 왜 틀렸을까? ‘검사 수치를 점수로 쓴 AUC가 $\frac12$이면 이 수치로는 병을 예측할 수 없다.’ 환자의 수치가 2, 8이고 병이 없는 사람의 수치가 4, 5, 6인 경우를 살펴보자.</p>
+  <details><summary>답 보기</summary>
+  <p>여섯 쌍 가운데 환자의 수치가 더 큰 쌍은 셋이라 AUC는 $\frac12$이다. 그러나 점수를 <a href="#same-order">증가함수</a>가 아닌 $|x-5|$로 바꾸면 환자는 3, 3, 병이 없는 사람은 1, 0, 1이 되어 AUC가 1이다. ‘이 수치가 클수록 1이라고 예측하면, 동점을 절반으로 셀 때 순서를 맞힌 쌍이 절반이다’라고 고친다.</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const byId = id => document.getElementById(id);
+  const NS = 'http://www.w3.org/2000/svg';
+  const height = z => Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI);
+  // 표준정규분포에서 z보다 클 확률. 0부터 z까지의 넓이를 급수로 구한다.
+  function above(z) {
+    let term = z, sum = z;
+    for (let k = 1; k < 200; k++) { term *= z * z / (2 * k + 1); sum += term; }
+    return 0.5 - height(z) * sum;
+  }
+  const slider = byId('threshold-range');
+  const cut = () => Math.round(Number(slider.value) * 10) / 10;
+  const add = function (parent, tag, attrs) {
+    const node = document.createElementNS(NS, tag);
+    for (const key in attrs) node.setAttribute(key, attrs[key]);
+    parent.appendChild(node);
+    return node;
+  };
+  const layerOf = fig => fig.text([0, 0], '').parentNode;
+  const trace = (fig, points) => 'M' + points.map(p => fig.sx(p[0]).toFixed(1) + ' ' + fig.sy(p[1]).toFixed(1)).join('L');
+  const density = Plot.create(byId('density-plot'), {
+    x: [0, 10], y: [0, 0.44], aspect: 0.54, maxWidth: 330, pad: {l: 12, r: 12, t: 24, b: 40},
+    xTicks: [0, 2, 4, 6, 8, 10], yTicks: [], xLabel: '검사 수치',
+    label: '병이 없는 사람과 환자의 점수의 분포. 기준 오른쪽의 두 넓이를 무늬로 칠했다.'
+  }, function (fig) {
+    const c = cut(), layer = layerOf(fig);
+    [[4, 'accent', 'M0 0L7 7M-1 6L1 8M6 -1L8 1'], [6, 'warm', 'M0 7L7 0M-1 1L1 -1M6 8L8 6']].forEach(function (g) {
+      const id = 'threshold-' + g[1];
+      const pattern = add(layer, 'pattern', {id: id, width: 7, height: 7, patternUnits: 'userSpaceOnUse'});
+      add(pattern, 'path', {d: g[2], style: `fill:none;stroke:var(--${g[1]});stroke-width:1.6`});
+      const points = [[c, 0]];
+      for (let i = 0; i <= 120; i++) { const x = c + (10 - c) * i / 120; points.push([x, height(x - g[0])]); }
+      points.push([10, 0]);
+      add(layer, 'path', {d: trace(fig, points) + 'Z', class: 'area', style: `fill:url(#${id})`});
+    });
+    fig.curve(x => height(x - 4), {cls: 'curve'});
+    fig.curve(x => height(x - 6), {cls: 'curve dashed'});
+    fig.line([c, 0], [c, 0.44], {cls: 'muted'}).setAttribute('style', 'stroke-width:2;stroke-dasharray:2 4');
+    fig.text([c, 0.44], '기준', {anchor: 'middle', dy: -7});
+  });
+  const curve = Plot.create(byId('curve-plot'), {
+    x: [0, 1], y: [0, 1], aspect: 0.74, maxWidth: 330, pad: {l: 34, r: 14, t: 24, b: 40},
+    xTicks: [0, 0.5, 1], yTicks: [0, 0.5, 1], xLabel: 'false positive rate',
+    label: '검사의 ROC curve와 지금 기준의 점. 점까지의 가로 길이는 false positive rate, 세로 길이는 recall이다.'
+  }, function (fig) {
+    const c = cut(), x = above(c - 4), y = above(c - 6), layer = layerOf(fig), points = [[0, 0]];
+    fig.text([0, 1], 'recall', {cls: 'muted', dy: -9});
+    for (let i = 0; i <= 240; i++) { const t = 10 - i * 0.05; points.push([above(t - 4), above(t - 6)]); }
+    points.push([1, 1]);
+    fig.line([0, y], [x, y], {cls: 'accent'}).setAttribute('style', 'stroke-width:4');
+    fig.line([x, 0], [x, y], {cls: 'warm'}).setAttribute('style', 'stroke-width:4;stroke-dasharray:7 5');
+    add(layer, 'path', {d: trace(fig, points), class: 'line curve'});
+    fig.point([x, y], {cls: 'curve', r: 6});
+  });
+  function draw() {
+    const c = cut(), name = c.toFixed(1);
+    byId('threshold-number').textContent = name;
+    byId('fpr-value').textContent = (above(c - 4) + 1e-9).toFixed(3);
+    byId('recall-value').textContent = (above(c - 6) + 1e-9).toFixed(3);
+    slider.setAttribute('aria-valuetext', '기준 ' + name);
+    density.redraw();
+    curve.redraw();
+  }
+  slider.addEventListener('input', draw);
+  draw();
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
