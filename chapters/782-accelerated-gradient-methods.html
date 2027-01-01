@@ -3,20 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nesterov&#x27;s accelerated gradient method · 수학이라는 언어</title>
+<title>Nesterov&#x27;s accelerated gradient method: 미리 움직인 점에서 gradient 구하기 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="optimization">
 <meta name="book:order" content="4200">
-<meta name="book:summary" content="이차식이 아닌 convex function에서도 그 빠르기를 보장할 수 있나?">
+<meta name="book:summary" content="이차함수가 아닌 convex function에서도, 지난 이동을 어떻게 이어 가면 gradient descent보다 적은 횟수로 최솟값에 가까워질 수 있는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+/* 좁은 화면에서 이 장의 표를 옆으로 밀지 않고 보게 칸의 좌우 여백을 줄인다 */
+@media screen and (max-width: 375px) {
+  #table-cycle :is(th, td), #table-three :is(th, td), #table-sum :is(th, td) { padding-inline: 4px; }
+}
+</style>
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="이차식이 아닌 convex function에서도 그 빠르기를 보장할 수 있나?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="이차함수가 아닌 convex function에서도, 지난 이동을 어떻게 이어 가면 gradient descent보다 적은 횟수로 최솟값에 가까워질 수 있는가?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/782-accelerated-gradient-methods.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="Nesterov&#x27;s accelerated gradient method">
-<meta property="og:description" content="이차식이 아닌 convex function에서도 그 빠르기를 보장할 수 있나?">
+<meta property="og:title" content="Nesterov&#x27;s accelerated gradient method: 미리 움직인 점에서 gradient 구하기">
+<meta property="og:description" content="이차함수가 아닌 convex function에서도, 지난 이동을 어떻게 이어 가면 gradient descent보다 적은 횟수로 최솟값에 가까워질 수 있는가?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/782-accelerated-gradient-methods.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,13 +39,398 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>Nesterov&#x27;s accelerated gradient method</h1>
-  <p class="lead">이차식이 아닌 convex function에서도 그 빠르기를 보장할 수 있나?</p>
+  <h1>Nesterov&#x27;s accelerated gradient method: 미리 움직인 점에서 gradient 구하기</h1>
+<p class="lead">이차함수가 아닌 convex function에서도, 지난 이동을 어떻게 이어 가면 gradient descent보다 적은 횟수로 최솟값에 가까워질 수 있는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<h2 id="problem">최솟점으로 가지 않고 세 점이 되풀이된다</h2>
+
+<p><a href="781-momentum-method.html#open">앞 장의 끝</a>에서 이차함수가 아니어도 momentum method로 횟수를 줄일 수 있는지 물었다. $L$-smooth이고 $\mu$-strongly convex인 함수라면 휜 정도의 최댓값과 최솟값 대신 $L$과 $\mu$를 대입해 step size $\eta$와 지난 이동에 곱하는 수 $\beta$를 정할 수 있다. 그런데 그렇게 정하면 다음과 같이 움직이는 함수가 있다. 최솟점은 0이다.</p>
+
+<figure id="fig-cycle"><div class="plot-host" id="cycle-plot"></div><figcaption><b>같은 함수에서 3.3을 출발한 두 방법.</b> 세로축은 위치다. Momentum method의 위치는 0에 수렴하지 않고 계속 오르내린다.</figcaption></figure>
+
+<p>이 함수에서는 $\eta=\frac1{25}$인 gradient descent가 두 번 만에 0에 도착한다. 그러나 <a href="781-momentum-method.html#table-counts">앞 장의 표</a>에서 $\kappa=25$인 이차함수는 gradient descent로 86번, momentum method로 23번이 걸렸다. 횟수를 줄이는 장점은 살리고, 수렴하지 않는 일은 없애고 싶다.</p>
+
+<ul>
+<li>$x&lt;1$이면 $f(x)=\frac{25}2x^2$이고 $f'(x)=25x$다.</li>
+<li>$1\le x&lt;2$이면 $f(x)=\frac12x^2+24x-12$이고 $f'(x)=x+24$다.</li>
+<li>$x\ge2$이면 $f(x)=\frac{25}2x^2-24x+36$이고 $f'(x)=25x-24$다.</li>
+</ul>
+
+<p>$x=1$과 $x=2$에서 두 식의 함숫값과 derivative가 각각 같으므로 $f$는 미분가능하다.</p>
+
+<figure id="fig-slopes"><div class="plot-host" id="slopes-plot"></div><figcaption><b>$y=f'(x)$의 그래프.</b> 1과 2 사이에서만 기울기가 1이고 나머지에서는 25다. 세 점은 아래에서 되풀이되는 위치다.</figcaption></figure>
+
+<p>그래프의 어떤 두 점을 이어도 기울기는 1 이상 25 이하다. 그래서 $f$는 <a href="773-gradient-descent.html#def-l-smooth">25-smooth</a>다. 또 $f'(x)-x$가 감소하지 않으므로 $f(x)-\frac12x^2$은 convex이고, $f$는 <a href="774-gradient-descent-convergence.html#def-strongly-convex">1-strongly convex</a>다. <a href="781-momentum-method.html#formula-best">앞 장의 공식</a>에 $\lambda_{\max}=25$, $\lambda_{\min}=1$을 대입하면 두 수는 다음과 같다.</p>
+
+$$\begin{aligned}
+\eta&amp;=\frac4{(5+1)^2}=\frac19\\
+\beta&amp;=\left(\frac{5-1}{5+1}\right)^2=\frac49
+\end{aligned}$$
+
+<p>이 두 수로 움직이면 다음 세 점이 차례로 되풀이될 수 있다.</p>
+<ul><li>$p=\frac{792}{1225}\approx0.647$</li>
+<li>$q=-\frac{2208}{1225}\approx-1.802$</li>
+<li>$r=\frac{2592}{1225}\approx2.116$</li></ul>
+
+<p>$r$에서 $p$로 왔다고 하고 다음 점을 구하자. Gradient로 생긴 부분은 $-\frac19f'$이고, 이어 간 부분은 지난 이동의 $\frac49$배다.</p>
+
+<div class="table-wrap" id="table-cycle"><table><caption><b>세 점이 되풀이되는 계산.</b> 모든 값에 1225를 곱했다.</caption><thead><tr><th>현재</th><th>gradient로<br>생긴 부분</th><th>이어 간<br>부분</th><th>다음</th></tr></thead><tbody><tr><td>$792$</td><td>$-2200$</td><td>$-800$</td><td>$-2208$</td></tr>
+<tr><td>$-2208$</td><td>$\frac{18400}3$</td><td>$-\frac{4000}3$</td><td>$2592$</td></tr>
+<tr><td>$2592$</td><td>$-\frac{11800}3$</td><td>$\frac{6400}3$</td><td>$792$</td></tr></tbody></table></div>
+
+<p>세 번 만에 위치도 지난 이동도 처음과 같아지므로, 그 뒤로도 정확히 되풀이된다. 3.3에서 멈춘 채 출발하면 3.3, −3.2, 2.8, 0.356, −1.719, 2.133, 0.586으로 움직이며 세 점에 가까워진다. 네 번째 수부터 $p,q,r$과 차례로 비교한 차는 점화식을 만족하고, characteristic equation의 근이 $-\frac23$뿐이어서 차가 0에 수렴하기 때문이다.</p>
+
+<div class="box proof" id="proof-cycle"><p class="box-label">증명 · 3.3에서 출발하면 세 점에 가까워진다</p><details><summary>증명 보기</summary>
+<p>세 번 움직인 뒤부터 $p,q,r,p,\ldots$와 차례로 비교한다. $x_{j+3}$에서 대응하는 점을 뺀 값을 $\varepsilon_j$라고 하자($j\ge0$).</p><ol><li><b>두 점이 $f'$의 기울기가 25인 같은 구간에 있으면 $\varepsilon_{j+1}=-\frac43\varepsilon_j-\frac49\varepsilon_{j-1}$이다.</b><ul><li>$f'$의 값의 차가 $25\varepsilon_j$이므로, $\varepsilon_j$의 계수는 $1+\frac49-\frac{25}9=-\frac43$이다.</li></ul>
+</li>
+<li><b>이 점화식이 계속 성립하면 $\varepsilon_j=(A+Bj)\left(-\frac23\right)^j$이다.</b><ul><li>Characteristic equation $\left(z+\frac23\right)^2=0$의 근은 <a href="076-linear-recurrences.html#formula-characteristic">중근이다</a>.</li>
+<li>$\varepsilon_0\approx-0.2910$, $\varepsilon_1\approx0.0839$에서 $A\approx-0.2910$, $B\approx0.1651$이다.</li></ul></li>
+<li><b>두 점은 모든 $j$에서 같은 구간에 있다.</b><ul><li>$p$와 $q$에서 경계 1까지, $r$에서 경계 2까지의 거리는 약 0.353, 2.802, 0.1159다.</li>
+<li>$j=0,1,2,3,4$일 때 차의 크기는 약 0.291, 0.084, 0.017, 0.061, 0.073이다. 차례로 $p,q,r,p,q$에서 경계까지의 거리보다 작다.</li>
+<li>$j\ge5$이면 $0&lt;A+Bj&lt;Bj$이므로 차의 크기는 $Bj\left(\frac23\right)^j$보다 작다. 이 값은 $j\ge2$에서 커지지 않고 $j=5$에서 약 0.109이므로, 차의 크기는 0.1159보다 작다.</li>
+<li>$j$번째까지 같은 구간에 있으면 $\varepsilon_{j+1}$도 일반항과 같고 경계까지의 거리보다 작다. 그래서 $j+1$번째 두 점도 같은 구간에 있다.</li></ul></li>
+<li><b>$\varepsilon_j\to0$이므로 $x_k$는 $p,q,r$에 번갈아 가까워지고 0에 수렴하지 않는다.</b></li></ol></details></div>
+
+<p>그러나 4나 5에서 멈춘 채 출발하면 0에 수렴한다.</p>
+
+<h2 id="values">맞는 $\beta$는 함수에 따라 달라진다</h2>
+
+<p>$\beta$만 다르게 정하면 해결되지 않을까? $f'$의 기울기가 1인 구간의 오른쪽 끝 2를 $\frac32$이나 3으로 바꾼 함수를 둘 더 만들자. 세 함수 모두 $L=25$, $\mu=1$이고 최솟점은 0이다.</p>
+
+<div class="box attempt" id="attempt-beta"><p class="box-label">시도 · $\beta$를 바꾸면 된다</p>
+<p>$\eta=\frac19$은 그대로 두고 $\beta$만 바꾼다. 모두 3.3에서 출발한다. 표는 계산한 결과다.</p>
+<div class="table-wrap" id="table-three"><table><caption><b>기울기가 1인 구간의 오른쪽 끝과 $\beta$에 따른 결과.</b></caption><thead><tr><th>$\beta$</th><th>끝이 2</th><th>끝이 $\frac32$</th><th>끝이 3</th></tr></thead><tbody><tr><td>$\frac49$</td><td><b>세 점에<br>가까워짐</b></td><td>0에<br>수렴</td><td>0에<br>수렴</td></tr>
+<tr><td>$\frac23$</td><td>0에<br>수렴</td><td><b>세 점에<br>가까워짐</b></td><td>0에<br>수렴</td></tr>
+<tr><td>$\frac45$</td><td>0에<br>수렴</td><td>0에<br>수렴</td><td><b>네 점에<br>가까워짐</b></td></tr></tbody></table></div>
+<p class="verdict"><b>막힌 곳.</b> 함수마다 맞는 $\beta$가 있다. 그러나 $L$과 $\mu$가 같은데도, 표의 세 값 가운데 세 함수에 모두 맞는 값은 없다.</p></div>
+
+<p>$f$에서 step size를 $\frac1{25}$로 줄이면, −10부터 10까지의 출발점 201개와 0부터 0.95까지의 $\beta$ 20개에서는 momentum method도 모두 0에 수렴한다. 그러나 함수 하나에서 계산한 결과로는 다른 함수에서도 수렴하는지 알 수 없다.</p>
+
+<p>그래서 $\mu$를 쓰지 않고, 모든 convex function에서 수렴한다고 증명할 수 있는 방법부터 찾자. Strongly convex function도 convex이므로 이 방법을 쓸 수 있다. $\mu$를 아는 경우는 <a href="#restart">그 결과를 이용해</a> 답한다.</p>
+
+<p class="question">모든 $L$-smooth convex function에서 쓰려면 지난 이동을 어떻게 이어 가야 하는가?</p>
+
+<h2 id="ahead">미리 움직인 점에서 gradient를 구한다</h2>
+
+<p>$p$에서 0을 한참 지나친 이동을 다시 보자. 1225를 곱한 값으로 쓰면, 792에서 gradient로 생긴 부분 −2200과 이어 간 부분 −800을 더해 −2208로 갔다.</p>
+
+<p>−800은 지난 이동만으로 정해지므로 gradient를 구하기 전에도 알 수 있다. 그런데 gradient는 그만큼 움직이기 전의 점에서 구했다. 순서를 바꾸어 보자. 먼저 −800만큼 움직여 0을 조금 지난 −8로 간다. 거기서 구한 gradient는 $25\cdot(-8)=-200$이다. $p$에서 구한 것과 부호가 다르고 크기도 훨씬 작다. −200에 $-\frac19$을 곱하면 약 22.2이므로 다음 점은 약 14.2다.</p>
+
+<figure id="fig-ahead">  <svg class="plot" viewBox="0 0 340 226" width="480" role="img" aria-label="수직선 위의 두 이동. momentum method는 792에서 gradient로 −2200, 이어 간 부분으로 −800을 움직여 −2208로 간다. 순서를 바꾸면 792에서 먼저 −800을 움직여 −8로 가고, gradient로 약 22.2를 움직여 14.2로 간다."><line class="grid" x1="236.0" y1="26" x2="236.0" y2="204"/><text class="tick" x="236.0" y="220" text-anchor="middle">0</text><text class="label " x="8" y="16" text-anchor="start">Momentum method</text><line class="axis" x1="10" y1="78" x2="330" y2="78"/><path class="line accent" d="M307.7 56H108.6M114.6 52L108.6 56L114.6 60"/><path class="line warm" d="M108.6 56H36.2M42.2 52L36.2 56L42.2 60"/><text class="label accent" x="208.1" y="46" text-anchor="middle">−2200</text><text class="label warm" x="72.4" y="46" text-anchor="middle">−800</text><circle class="dot curve" cx="307.7" cy="78" r="4.5"/><circle class="dot curve" cx="36.2" cy="78" r="4.5"/><text class="label " x="307.7" y="98" text-anchor="middle">792</text><text class="label " x="36.2" y="98" text-anchor="middle">−2208</text><text class="label " x="8" y="128" text-anchor="start">먼저 이어 가고 gradient를 구하면</text><line class="axis" x1="10" y1="184" x2="330" y2="184"/><path class="line warm" d="M307.7 162H235.3M241.3 158L235.3 162L241.3 166"/><line class="line accent" x1="235.3" y1="172" x2="237.3" y2="172" style="stroke-width:4"/><text class="label warm" x="271.5" y="152" text-anchor="middle">−800</text><text class="label accent" x="225.3" y="177" text-anchor="end">gradient로 22.2</text><circle class="dot curve" cx="307.7" cy="184" r="4.5"/><circle class="dot curve" cx="237.3" cy="184" r="4.5"/><text class="label " x="307.7" y="204" text-anchor="middle">792</text><text class="label " x="243.3" y="204" text-anchor="start">14.2</text></svg><figcaption><b>$p$에서 순서만 바꾼 한 번의 이동.</b> 아래에서는 먼저 −8로 가서 gradient를 구한다. 두 방법 모두 $\eta=\frac19$, $\beta=\frac49$이고, 모든 값에 1225를 곱했다.</figcaption></figure>
+
+<p>−2208보다 0에 훨씬 가깝다. 그런데 3.3에서 출발해 같은 두 수로 계속하면 −3.2, 10.8, −27.7로 멀어진다. 까닭은 step size에 있다. 미리 움직인 점을 $y$라고 하자. $y&lt;1$이면 $f'(y)=25y$이므로 다음 점은 이렇게 된다.</p>
+
+$$y-\tfrac19\cdot25y=-\tfrac{16}9y$$
+
+<p>0의 반대편으로 넘어가면서 0까지의 거리가 $\frac{16}9$배가 된다. $y\ge2$이면 이 값에 $\frac{24}9$를 더한 점으로 간다. 앞에서는 $y$가 거의 0이어서 다음 점도 0에 가까웠을 뿐이다.</p>
+
+<p>그래서 step size도 바꾼다. <a href="773-gradient-descent.html#formula-decrease">$\eta=\frac1L$이면</a> gradient를 구한 점에서 함숫값이 적어도 얼마나 줄어드는지 안다. 이 함수에서는 $\eta=\frac1{25}$이고, $y&lt;1$이면 다음 점이 정확히 0이다.</p>
+
+<p>이 방법을 여러 변수의 함수에서 정의하자. 지난 이동에 곱하는 수도 $k$에 따라 바꾸고 $\beta_k$로 쓴다. 현재 위치 $x_k$에서 지난 이동의 $\beta_k$배만큼 미리 움직인 점이 $y_k$다.</p>
+
+<div class="box definition" id="def-nesterov"><p class="box-label">정의 · Nesterov&#x27;s accelerated gradient method</p>
+<p>$f$는 $\mathbb R^n$에서 $L$-smooth이고 convex인 함수다. 지난 이동의 일부만큼 먼저 움직이고, 그 점에서 구한 gradient에 $\frac1L$을 곱해 그 점에서 뺀다. $x_{-1}=x_0$으로 정하고 이를 되풀이하는 방법을 <b>Nesterov&#x27;s accelerated gradient method</b>라고 한다.</p>
+$$\begin{aligned}
+y_k&amp;=x_k+\beta_k(x_k-x_{k-1})\\
+x_{k+1}&amp;=y_k-\tfrac1L\nabla f(y_k)
+\end{aligned}$$
+<p>$\beta_0=0$이고, $k\ge1$이면 $\beta_k=\dfrac{k-1}{k+2}$이다.</p></div>
+
+<p>$\beta_1=0$, $\beta_2=\frac14$, $\beta_3=\frac25$, $\beta_4=\frac12$이고, $k$가 커지면 $\beta_k$는 1에 가까워진다. 왜 이 식인지는 <a href="#choose-beta">상계를 구하며</a> 설명한다. $\beta_0$과 $\beta_1$이 0이므로 처음 두 이동은 gradient descent와 같다. Gradient는 이동마다 $y_k$에서 한 번만 구한다. 이 방법을 줄여 '새 방법'이라고 쓴다.</p>
+
+<p>Momentum method에서 바꾼 것은 gradient를 구하는 점, step size, 지난 이동에 곱하는 수의 셋이다.</p>
+
+<p>Gradient를 구한 점에서 $\frac1L\nabla f(y_k)$를 빼므로, $y_k$에서 $x_{k+1}$로 가는 이동에 <a href="773-gradient-descent.html#formula-decrease">줄어드는 양의 공식</a>을 쓸 수 있다. Momentum method에서는 이어 간 부분도 더하므로, 그 부분이 0이 아니면 이 공식을 쓸 수 없다.</p>
+
+<h2 id="far">Gradient가 그대로이면 이동이 계속 커진다</h2>
+
+<p>왜 $\beta_k$를 1에 가까워지게 할까? Gradient가 일정한 곳에서 이동의 크기를 구해 보자. 앞의 $f$에서는 gradient descent가 두 번에 끝나 비교할 것이 없으므로 함수를 바꾼다.</p>
+
+$$h(x)=\begin{cases}\frac12x^2&amp;(|x|\le1)\\|x|-\frac12&amp;(|x|&gt;1)\end{cases}$$
+
+<p>$h$는 1-smooth이고 convex이며 최솟값은 $h(0)=0$이다. $x_0=100$에서 출발하자.</p>
+
+<p>$x\ge1$이면 $h'(x)=1$이므로, 그동안 $\eta=1$인 gradient descent는 매번 1만큼만 움직인다. 같은 $\eta$의 momentum method에서도 이동은 <a href="781-momentum-method.html#why">$\frac1{1-\beta}$에 가까워질 뿐</a> 그보다 커지지 않는다. 이 값은 $\beta$가 1에 가까울수록 크다. 새 방법에서는 지난 이동의 $\beta_k$배에 1을 더한 만큼, 차례로 $1,1,\frac54,\frac32,\frac74,2,\ldots$만큼 움직인다. 두 번째부터는 $k$번째 이동의 크기가 $\frac{k+2}4$다. 그다음 이동은 $\frac14$만큼 더 크다.</p>
+
+$$\frac{k-1}{k+2}\cdot\frac{k+2}4+1=\frac{k+3}4$$
+
+<p>첫 이동 1에 두 번째부터 $k$번째까지의 이동을 더하면 움직인 거리다.</p>
+
+$$\begin{aligned}
+&amp;1+\tfrac14\bigl(4+5+\cdots+(k+2)\bigr)\\
+&amp;=\tfrac18(k^2+5k+2)
+\end{aligned}$$
+
+<p>Gradient descent로 움직인 거리는 $k$에 비례하지만, 이 거리는 $k$가 크면 $k^2$에 거의 비례한다. 이 식은 미리 움직인 점이 1 이상인 동안, 여기서는 25번째 이동까지 성립한다.</p>
+
+<figure id="fig-far"><div class="small-multiples two"><div><p class="cell-title">위치 $x_k$</p>
+<div class="plot-host" id="far-position"></div></div>
+<div><p class="cell-title">새 방법의 $h(x_k)-h(0)$, 20번부터</p>
+<div class="plot-host" id="far-error"></div></div></div><figcaption><b>$h$에서 $x_0=100$을 출발한 두 방법.</b> 새 방법은 점점 크게 움직이다가 0에 도착한 뒤 지나친다.</figcaption></figure>
+
+<p>함숫값과 최솟값의 차가 처음으로 0.5 이하가 되는 것은 gradient descent에서 99번, 새 방법에서 26번 움직인 뒤다. 26번 뒤에 정확히 0에 있지만, 바로 앞 이동 −6의 일부를 이어 가므로 멈추지 않는다. 차는 27번 뒤에 3.857, 30번 뒤에 8.839로 커진다. 이처럼 함숫값이 매번 줄어드는 것은 아니다.</p>
+
+<p>다른 함수와 출발점에서는 어떨까?</p>
+
+<h2 id="weights">두 점과 비교한 식을 더한다</h2>
+
+<p>$L$-smooth이고 convex이며 최솟점 $x^*$가 있는 모든 함수 $f$에서 성립하는 상계를 구한다. $e_k=f(x_k)-f(x^*)$를 오차라고 한다.</p>
+
+<p>$\eta=\frac1L$인 <a href="774-gradient-descent-convergence.html#sum-of-distances">gradient descent에서 상계를 얻은 방법</a>을 다시 보자. 움직인 뒤의 오차는 거리의 제곱이 줄어든 양에 $\frac L2$을 곱한 값을 넘지 않았다.</p>
+
+$$e_{k+1}\le\frac L2\bigl(\lVert x_k-x^*\rVert^2-\lVert x_{k+1}-x^*\rVert^2\bigr)$$
+
+<p>오차도 커지지 않으므로 $k\,e_{k+1}\le k\,e_k$다. 두 식을 더하고 이항하면 $(k+1)e_{k+1}+\frac L2\lVert x_{k+1}-x^*\rVert^2$은 다음 양을 넘지 않는다. 즉 다음 양은 늘지 않는다.</p>
+
+$$k\,e_k+\frac L2\lVert x_k-x^*\rVert^2$$
+
+<p>그래서 $k\,e_k$는 처음 값 $\frac L2\lVert x_0-x^*\rVert^2$을 넘지 않고, $e_k$의 상계는 $\frac1k$에 비례했다. 오차에 $k$ 대신 $k^2$에 비례하는 수를 곱해도 이런 양이 늘지 않는다면 상계는 $\frac1{k^2}$에 비례할 것이다.</p>
+
+<h3 id="two-comparisons">지난 점, 최솟점과 비교한다</h3>
+
+<p>새 방법에서 그런 양을 찾자. $g=\nabla f(y_k)$라고 쓰면 $f(x_{k+1})\le f(y_k)-\frac1{2L}\lVert g\rVert^2$이다. 앞에서 본 줄어드는 양의 공식이다.</p>
+
+<p>$f$가 convex이므로 그래프는 $y_k$에서 그은 <a href="145-convexity.html#thm-convex-tests">tangent plane보다 낮지 않다</a>. 이 사실을 $x_k$와 $x^*$에서 쓰면 $f(y_k)$의 상계가 두 가지 나온다.</p>
+
+$$\begin{aligned}
+f(y_k)&amp;\le f(x_k)+g^T(y_k-x_k)\\
+f(y_k)&amp;\le f(x^*)+g^T(y_k-x^*)
+\end{aligned}$$
+
+<p>각각을 앞의 부등식에 대입하고 양변에서 $f(x^*)$를 뺀다.</p>
+
+$$\begin{aligned}
+e_{k+1}&amp;\le e_k+g^T(y_k-x_k)-\tfrac1{2L}\lVert g\rVert^2\\
+e_{k+1}&amp;\le g^T(y_k-x^*)-\tfrac1{2L}\lVert g\rVert^2
+\end{aligned}$$
+
+<p>첫째 식은 이번 오차와 지난 오차를 비교한다. 둘째 식에는 최솟점까지의 벡터 $y_k-x^*$가 있다. 앞의 양처럼 오차와 거리를 한 식에 쓰려고, 첫째 식에 0 이상인 수를 곱해 둘째 식에 더하자. 더한 식에서 $e_{k+1}$의 계수를 $t_k$라고 하면, 곱한 수는 $t_k-1$이고 $t_k\ge1$이다.</p>
+
+$$\begin{aligned}
+&amp;t_ke_{k+1}-(t_k-1)e_k\\
+&amp;\le g^T\bigl((t_k-1)(y_k-x_k)+y_k-x^*\bigr)\\
+&amp;\quad-\tfrac{t_k}{2L}\lVert g\rVert^2
+\end{aligned}$$
+
+<p>$w_k=t_ky_k-(t_k-1)x_k$라고 하면 큰 괄호 안은 $w_k-x^*$이고, 우변은 이렇게 짧아진다.</p>
+
+$$g^T(w_k-x^*)-\frac{t_k}{2L}\lVert g\rVert^2$$
+
+<h3 id="to-distance">우변을 거리의 제곱으로 바꾼다</h3>
+
+<p>Gradient descent에서처럼 우변을 거리의 제곱이 줄어든 양으로 쓰고 싶다. 점 $w_k$에서 $\frac{t_k}Lg$를 빼면 거리의 제곱은 얼마나 줄어들까? 길이의 제곱을 전개하고 $\frac L2$을 곱한다.</p>
+
+$$\begin{aligned}
+&amp;\tfrac L2\bigl(\lVert w_k-x^*\rVert^2-\lVert w_k-\tfrac{t_k}Lg-x^*\rVert^2\bigr)\\
+&amp;=t_kg^T(w_k-x^*)-\tfrac{t_k^2}{2L}\lVert g\rVert^2
+\end{aligned}$$
+
+<p>$\frac1Lg$에 곱한 수는 첫 항에 그대로, 둘째 항에 제곱으로 들어간다. <a href="#two-comparisons">앞 소절</a>의 마지막 식에서는 두 항의 계수가 1과 $t_k$이므로, 이 수를 $t_k$로 정했다. 앞 소절의 부등식 전체에 $t_k$를 곱하면 두 우변이 같아진다.</p>
+
+$$\begin{aligned}
+&amp;t_k^2e_{k+1}-(t_k^2-t_k)e_k\\
+&amp;\le\tfrac L2\bigl(\lVert w_k-x^*\rVert^2\\
+&amp;\qquad-\lVert w_k-\tfrac{t_k}Lg-x^*\rVert^2\bigr)
+\end{aligned}$$
+
+<p>$e_{k+1}$의 계수가 $t_k^2$이 되었다. $t_k$를 $k$에 비례해 키울 수 있으면 이 계수는 찾던 대로 $k^2$에 비례한다.</p>
+
+<h2 id="choose-beta">이웃한 식을 이으면 $\beta_k$가 정해진다</h2>
+
+<p>여러 번 움직인 뒤의 상계를 얻으려면 이번 식과 다음 식이 이어져야 한다.</p>
+
+<p><b>거리.</b> 이번에 거리를 구한 마지막 점 $w_k-\frac{t_k}Lg$가 다음 식의 $w_{k+1}$이어야 한다. $x_{k+1}=y_k-\frac1Lg$이므로 이 점은 다음과 같다.</p>
+
+$$\begin{aligned}
+w_k-\tfrac{t_k}Lg&amp;=t_kx_{k+1}-(t_k-1)x_k\\
+&amp;=x_k+t_k(x_{k+1}-x_k)
+\end{aligned}$$
+
+<p>즉 $x_k$에서 이번 이동의 $t_k$배만큼 간 점이다. $w_{k+1}$의 식을 $t_{k+1}$로 묶으면 $x_{k+1}+t_{k+1}(y_{k+1}-x_{k+1})$이다. 두 점이 같다고 놓고 $y_{k+1}-x_{k+1}$을 구한다.</p>
+
+$$\begin{aligned}
+&amp;t_{k+1}(y_{k+1}-x_{k+1})\\
+&amp;=x_k-x_{k+1}+t_k(x_{k+1}-x_k)\\
+&amp;=(t_k-1)(x_{k+1}-x_k)
+\end{aligned}$$
+
+<p>그러므로 미리 움직일 양은 이번 이동의 $\frac{t_k-1}{t_{k+1}}$배여야 한다. 이것이 $\beta_{k+1}$이다.</p>
+
+<p><b>오차.</b> 이번 식에는 $t_k^2e_{k+1}$이 있고, 다음 식에서는 $(t_{k+1}^2-t_{k+1})e_{k+1}$을 뺀다. $e_{k+1}\ge0$이므로 $t_{k+1}^2-t_{k+1}\le t_k^2$이면 둘을 이을 수 있다. $t_k$를 매번 $c$만큼 키운다고 하고 $t_{k+1}=t_k+c$를 대입하면 조건은 다음과 같다.</p>
+
+$$(2c-1)t_k+c^2-c\le0$$
+
+<p>$c&gt;\frac12$이면 $t_k$가 커졌을 때 성립하지 않는다. $c=\frac12$이면 좌변이 $-\frac14$이므로 늘 성립한다. $t_k$가 클수록 오차의 상계가 작아지므로, 늘 성립하는 가장 큰 값인 $\frac12$씩 키운다. $k=0$인 식의 우변에 거리만 남으려면 $e_0$의 계수 $t_0^2-t_0$이 0이어야 하므로 $t_0=1$로 정한다. 이제 모두 정해진다.</p>
+
+$$\begin{aligned}
+t_k&amp;=1+\tfrac k2=\tfrac{k+2}2\\
+\beta_k&amp;=\frac{t_{k-1}-1}{t_k}=\frac{k-1}{k+2}\quad(k\ge1)
+\end{aligned}$$
+
+<p>정의에 있던 $\beta_k$다. $h$에서 $y_{10}$과 $w_{10}$의 위치를 보자.</p>
+
+<figure id="fig-line">  <svg class="plot" viewBox="0 0 340 132" width="480" role="img" aria-label="수직선 위에 x9는 84, x10은 81, y10은 78.75, w10은 67.5에 있다. 이동은 왼쪽으로 간다."><line class="axis" x1="10" y1="76" x2="334" y2="76"/><path class="line warm" d="M304.0 30H73.0M79.0 26L73.0 30L79.0 34"/><text class="label warm" x="188.5" y="20" text-anchor="middle">지난 이동의 5.5배</text><path class="line accent" d="M304.0 54H262.0M268.0 50L262.0 54L268.0 58"/><text class="label accent" x="256.0" y="58" text-anchor="end">지난 이동 −3</text><circle class="dot curve" cx="304.0" cy="76" r="4.5"/><text class="label" x="304.0" y="98" text-anchor="middle"><tspan font-style="italic">x</tspan><tspan font-size="10.5" dy="3">9</tspan></text><text class="tick" x="304.0" y="120" text-anchor="middle">84</text><circle class="dot curve" cx="262.0" cy="76" r="4.5"/><text class="label" x="262.0" y="98" text-anchor="middle"><tspan font-style="italic">x</tspan><tspan font-size="10.5" dy="3">10</tspan></text><text class="tick" x="262.0" y="120" text-anchor="middle">81</text><circle class="dot curve" cx="230.5" cy="76" r="4.5"/><text class="label" x="230.5" y="98" text-anchor="middle"><tspan font-style="italic">y</tspan><tspan font-size="10.5" dy="3">10</tspan></text><text class="tick" x="230.5" y="120" text-anchor="middle">78.75</text><circle class="dot curve" cx="73.0" cy="76" r="4.5"/><text class="label" x="73.0" y="98" text-anchor="middle"><tspan font-style="italic">w</tspan><tspan font-size="10.5" dy="3">10</tspan></text><text class="tick" x="73.0" y="120" text-anchor="middle">67.5</text></svg><figcaption><b>$h$에서 $k=10$일 때의 네 점.</b> $x_9$에서 $x_{10}$으로 간 이동은 −3이다. 그 $\beta_{10}=\frac34$배만큼 더 가면 $y_{10}$이고, $x_9$에서 $t_9=5.5$배만큼 간 점이 $w_{10}$이다.</figcaption></figure>
+
+<p>거리의 조건을 쓰고 이항하면 이번 식의 좌변은 $t_k^2e_{k+1}+\frac L2\lVert w_{k+1}-x^*\rVert^2$이고, 우변은 $(t_k^2-t_k)e_k+\frac L2\lVert w_k-x^*\rVert^2$이다. $k\ge1$이면 오차의 조건에 따라 우변은 좌변에서 $k$를 1 줄인 값을 넘지 않는다. 그래서 다음 양은 늘지 않는다. $t_{k-1}^2=\frac{(k+1)^2}4$이다.</p>
+
+$$E_k=\frac{(k+1)^2}4e_k+\frac L2\lVert w_k-x^*\rVert^2$$
+
+<div class="table-wrap" id="table-sum"><table><caption><b>$h$에서 구한 오차의 항과 거리의 항.</b> 합이 $E_k$다.</caption><thead><tr><th>$k$</th><th>$e_k$</th><th>오차의<br>항</th><th>거리의<br>항</th><th>합</th></tr></thead><tbody><tr><td>1</td><td>98.5</td><td>98.5</td><td>4900.5</td><td>4999</td></tr>
+<tr><td>20</td><td>36.75</td><td>4051.7</td><td>112.5</td><td>4164.2</td></tr>
+<tr><td>26</td><td>0</td><td>0</td><td>2812.5</td><td>2812.5</td></tr>
+<tr><td>27</td><td>3.857</td><td>756</td><td>1860.5</td><td>2616.5</td></tr></tbody></table></div>
+
+<p>26번에서 27번으로 갈 때 오차 $e_k$는 커지지만 합 $E_k$는 줄어든다. $t_0=1$로 정했으므로 이 합은 처음 거리로 구한 $\frac L2\lVert x_0-x^*\rVert^2$, 여기서는 5000도 넘지 않는다.</p>
+
+<h2 id="theorem">상계가 $\frac1{(k+1)^2}$에 비례한다</h2>
+
+<p>거리의 항은 0 이상이므로 오차의 항도 $\frac L2\lVert x_0-x^*\rVert^2$을 넘지 않는다. $e_k$의 계수로 나누면 다음 정리가 된다.</p>
+
+<div class="box theorem" id="thm-nesterov"><p class="box-label">정리 · Nesterov&#x27;s accelerated gradient method의 수렴</p>
+<p>$f$가 $\mathbb R^n$에서 $L$-smooth이고 convex이며, 최솟점 $x^*$가 있다고 하자. 어느 점 $x_0$에서 출발해도 <a href="#def-nesterov">정의의 방법</a>으로 움직이면 모든 $k\ge1$에서 다음이 성립한다. 최솟점이 여럿이면 $x^*$는 그 가운데 어느 점이어도 된다.</p>
+$$f(x_k)-f(x^*)\le\frac{2L\lVert x_0-x^*\rVert^2}{(k+1)^2}$$</div>
+
+<div class="box proof" id="proof-nesterov"><p class="box-label">증명 · 오차와 거리를 함께 더한 양은 늘지 않는다</p><details><summary>증명 보기</summary>
+<ol><li><b>모든 $k\ge0$에서 다음이 성립한다.</b>
+$$\begin{aligned}&amp;t_k^2e_{k+1}+\tfrac L2\lVert w_{k+1}-x^*\rVert^2\\&amp;\le(t_k^2-t_k)e_k+\tfrac L2\lVert w_k-x^*\rVert^2\end{aligned}$$<ul><li>$t_k\ge1$이므로 <a href="#two-comparisons">첫째 식</a>에 곱한 $t_k-1$은 음수가 아니다.</li>
+<li>$\beta_{k+1}=\frac{t_k-1}{t_{k+1}}$이므로 <a href="#to-distance">거리로 바꾼 식</a>의 마지막 점이 $w_{k+1}$이다.</li></ul></li>
+<li><b>$E_1\le\frac L2\lVert x_0-x^*\rVert^2$이다.</b><ul><li>1단계에 $k=0$을 대입한다. $t_0=1$이므로 $e_0$의 계수는 0이다.</li>
+<li>$\beta_0=0$에서 $y_0=x_0$이므로 $w_0=x_0$이다.</li></ul></li>
+<li><b>$k\ge1$이면 $E_{k+1}\le E_k$다.</b><ul><li>$t_k^2-t_k=\frac{k(k+2)}4=\frac{(k+1)^2-1}4$은 $\frac{(k+1)^2}4$보다 작다.</li>
+<li>$e_k\ge0$이므로 1단계의 우변은 $E_k$ 이하다. 좌변은 $E_{k+1}$이다.</li></ul></li>
+<li><b>모든 $k\ge1$에서 $\frac{(k+1)^2}4e_k\le E_k\le\frac L2\lVert x_0-x^*\rVert^2$이다.</b> $e_k$의 계수로 나누면 정리의 식이다.</li></ol>
+<p><b>이 증명이 뜻하는 것.</b> 오차에 곱하는 수를 $k^2$에 비례해 키울 수 있는 까닭은 둘이다. Gradient를 구한 점에서 $\frac1Lg$를 빼므로 줄어드는 양의 공식을 쓸 수 있다. 또 $\beta_k$를 알맞게 정하면 이번 거리의 끝점이 다음 거리의 시작점이 된다.</p></details></div>
+
+<p>같은 조건에서 $\eta=\frac1L$인 <a href="774-gradient-descent-convergence.html#thm-convex">gradient descent의 상계</a>는 $\frac{L\lVert x_0-x^*\rVert^2}{2k}$이었다. $(k+1)^2\ge4k$이므로 새 상계는 이 상계를 넘지 않는다. 이 정리로는 $x_k$가 한 점에 수렴하는지 알 수 없다.</p>
+
+<p>처음의 <a href="#problem">함수 $f$</a>도 25-smooth이고 convex이며 최솟점이 있다. 그러므로 새 방법에서는 어디서 출발해도 함숫값이 최솟값 0에 수렴한다. $f(x)\ge\frac12x^2$이므로 위치도 0에 수렴한다.</p>
+
+<div class="box key" id="answer"><p class="box-label">처음 질문의 답</p>
+<p>지난 이동의 $\beta_k=\frac{k-1}{k+2}$배만큼 미리 움직인 점에서 gradient를 구하고, 여기에 $\frac1L$을 곱해 그 점에서 뺀다. $f$가 $L$-smooth이고 convex이며 최솟점이 있으면, 함숫값과 최솟값의 차의 상계가 $\frac1k$ 대신 $\frac1{(k+1)^2}$에 비례한다. 그래서 차를 작은 값 이하로 만들기에 충분하다고 증명한 횟수가 gradient descent보다 적다. 실제 횟수가 모든 함수에서 더 적다는 뜻은 아니다.</p></div>
+
+<h2 id="restart">$\mu$를 알면 다시 시작한다</h2>
+
+<p>앞 장에서 물은 것은 $L$-smooth이고 $\mu$-strongly convex인 함수였다. $\mu$를 알면 정리를 되풀이해 써서 더 빨리 줄어드는 상계를 얻는다. 여기서는 $\kappa=\frac L\mu$로 쓴다. 이런 함수에는 <a href="774-gradient-descent-convergence.html#thm-strongly-convex">최솟점이 하나 있다</a>.</p>
+
+<p>최솟점에서 gradient는 0이므로, <a href="774-gradient-descent-convergence.html#def-strongly-convex">strongly convex function의 정의</a>에서 $e_0\ge\frac\mu2\lVert x_0-x^*\rVert^2$이다. 처음 거리의 상계를 $e_0$으로 나타내 정리에 대입한다.</p>
+
+$$e_k\le\frac{2L}{(k+1)^2}\cdot\frac2\mu e_0=\frac{4\kappa}{(k+1)^2}e_0$$
+
+<p>$(k+1)^2\ge8\kappa$이면 오차는 처음의 절반 이하다. 이 조건을 만족하는 가장 작은 자연수를 $K$라고 하자. $K$번 움직인 점을 새 $x_0$으로 삼아 $\beta_0$부터 다시 시작하면, $K$번 뒤에 오차가 다시 절반 이하가 된다. $N$번 되풀이하면 $NK$번 움직인 뒤의 오차는 처음의 $\frac1{2^N}$배 이하다. $K-1$은 이 조건을 만족하지 않으므로 $K$는 $\sqrt{8\kappa}$를 넘지 않는다.</p>
+
+<p>$\kappa=100$이면 $K=28$이고, <a href="774-gradient-descent-convergence.html#thm-strongly-convex">gradient descent의 정리</a>로 구하면 오차를 절반 이하로 만드는 데 69번이면 충분하다. 그러나 $\kappa=9$이면 각각 8번과 6번이어서 $K$가 더 크다. $K$의 상계 $\sqrt{8\kappa}$는 $\sqrt\kappa$에 비례하므로, $\kappa$가 크면 $K$가 더 작다. 앞 장과 달리 거리가 아니라 함숫값의 차로 얻은 결과다.</p>
+
+<aside class="margin-note">다시 시작하지 않고 $\beta_k$ 대신 $\frac{\sqrt\kappa-1}{\sqrt\kappa+1}$을 계속 쓰는 방법도 있다. 증명하지 않는다(Bubeck, <i>Convex Optimization</i>, 정리 3.18).</aside>
+
+<h2 id="open">아직 남은 질문</h2>
+<ul><li><b>더 빨라질 수 있을까?</b> 모든 $L$-smooth convex function에서 성립하면서 $\frac1{k^2}$보다 빨리 줄어드는 상계가 있을까? Gradient만 쓰는 방법의 한계는 <a href="783-oracle-complexity.html">oracle complexity</a> 장에서 다룰 예정이다.</li>
+<li><b>그래프가 꺾인 함수에서는 어떻게 할까?</b> $|x|$처럼 미분할 수 없는 점이 있는 함수가 더해진 경우는 <a href="784-proximal-gradient-method.html">proximal gradient method</a> 장에서 다룰 예정이다.</li></ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="box-recap"><p class="box-label">이 장에서 기억할 것</p><ul><li>이차함수의 공식으로 두 수를 정한 momentum method는 이차함수가 아닌 strongly convex function에서 <a href="#problem">수렴하지 않을 수 있다</a>.</li>
+<li><a href="#def-nesterov">Nesterov&#x27;s accelerated gradient method</a>에서는 지난 이동의 $\beta_k$배만큼 미리 움직인 점에서 gradient를 구하고, $\frac1L$을 곱해 그 점에서 뺀다.</li>
+<li>$L$-smooth이고 convex이며 최솟점이 있으면 함숫값과 최솟값의 차는 <a href="#thm-nesterov">$\frac{2L\lVert x_0-x^*\rVert^2}{(k+1)^2}$</a>을 넘지 않는다. 함숫값은 도중에 커질 수도 있다.</li></ul></div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="question-three-moves"><p class="box-label">질문 1</p>
+<p>$f(u,v)=\frac12(u^2+4v^2)$은 $L=4$인 convex function이다. $(4,1)$에서 출발해 새 방법으로 세 번 움직여 보자.</p><details><summary>답 보기</summary>
+<p>Gradient는 $(u,4v)$이므로, $\frac14$을 곱해 빼면 $u$는 $\frac34$배가 되고 $v$는 0이 된다. $\beta_0=\beta_1=0$이므로 $x_1=(3,0)$, $x_2=(2.25,0)$이다. $\beta_2=\frac14$이고 지난 이동이 $(-0.75,0)$이므로 $y_2=(2.0625,0)$이고, $x_3=(1.546875,0)$이다.</p>
+<p>1.5가 나왔다면 gradient를 $y_2$가 아니라 $x_2$에서 구한 것이다.</p></details></div>
+
+<div class="box try" id="question-every-move"><p class="box-label">질문 2</p>
+<p>"정리의 상계가 줄어드니 함숫값도 매번 줄어든다." 맞는지 $h$에서 확인해 보자.</p><details><summary>답 보기</summary>
+<p>맞지 않다. $h$의 값은 26번 뒤에 0이고 27번 뒤에 약 3.857이다. 27번 뒤의 상계는 $\frac{2\cdot1\cdot100^2}{28^2}\approx25.5$이므로 정리와 어긋나지 않는다.</p></details></div>
+
+<div class="box try" id="question-enough"><p class="box-label">질문 3</p>
+<p>$L=1$이고 $\lVert x_0-x^*\rVert=100$인 convex function이 있다. 오차를 0.5 이하로 만들기에 충분한 횟수를 gradient descent의 정리와 이 장의 정리로 각각 구해 보자. 꼭 그만큼 움직여야 하는가?</p><details><summary>답 보기</summary>
+<p>$\frac{100^2}{2k}\le0.5$에서 $k\ge10000$이고, $\frac{2\cdot100^2}{(k+1)^2}\le0.5$에서 $k+1\ge200$이다. 10000번과 199번이면 충분하다.</p>
+<p>꼭 그만큼 움직여야 하는 것은 아니다. $h$도 이 조건을 만족하는데 99번과 26번 만에 처음으로 0.5 이하가 되었다.</p></details></div>
 
 </article>
 </main>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  function host(id) { return document.getElementById(id); }
+  function minus(v) { return String(Math.round(v * 100) / 100).replace('-', '−'); }
+  /* 점을 차례로 이은 꺾은선과 점 */
+  function trail(fig, pts, cls, r) {
+    for (var i = 0; i + 1 < pts.length; i++) fig.line(pts[i], pts[i + 1], { cls: cls });
+    pts.forEach(function (p) { fig.point(p, { cls: cls, r: r }); });
+  }
+  function byCount(xs, from) { return xs.map(function (x, k) { return [k + (from || 0), x]; }); }
+
+  /* 반례의 derivative */
+  function df(x) { return x < 1 ? 25 * x : x < 2 ? x + 24 : 25 * x - 24; }
+  function momentum(n) {
+    var xs = [3.3], old = 3.3;
+    for (var k = 0; k < n; k++) { var x = xs[k]; xs.push(x - df(x) / 9 + 4 / 9 * (x - old)); old = x; }
+    return xs;
+  }
+  Plot.create(host('cycle-plot'), {
+    x: [0, 20], y: [-3.8, 4.4], aspect: 0.56, maxWidth: 560, pad: { l: 34, r: 14, t: 14, b: 44 },
+    xTicks: [5, 10, 15, 20], yTicks: [-3, -2, -1, 0, 1, 2, 3], xFormat: function () { return ''; }, yFormat: minus,
+    label: '3.3에서 출발한 momentum method의 위치는 −3.2, 2.8, 0.36, −1.72, 2.13으로 오르내리기를 계속한다. gradient descent의 위치는 0.96, 0이고 그 뒤로 0이다'
+  }, function (fig) {
+    var gd = [3.3];
+    for (var k = 0; k < 20; k++) gd.push(gd[k] - df(gd[k]) / 25);
+    trail(fig, byCount(momentum(20)), 'accent', 4);
+    trail(fig, byCount(gd), 'warm', 3.4);
+    fig.text([3.2, 3.6], 'momentum method', { cls: 'accent' });
+    fig.text([20, -3.2], 'gradient descent', { cls: 'warm', anchor: 'end' });
+    [0, 5, 10, 15, 20].forEach(function (k) { fig.text([k, -3.8], String(k), { dy: 16, anchor: 'middle' }).setAttribute('class', 'tick'); });
+    fig.text([20, -3.8], '움직인 횟수 k', { cls: 'muted', dy: 34, anchor: 'end' });
+  });
+
+  Plot.create(host('slopes-plot'), {
+    x: [-2.4, 2.9], y: [-52, 49], aspect: 0.6, maxWidth: 480, pad: { l: 14, r: 14, t: 14, b: 14 },
+    xTicks: [-2, -1, 1, 2], yTicks: [-50, -25, 25], xFormat: minus, yFormat: minus,
+    label: 'f′의 그래프. 1보다 왼쪽과 2보다 오른쪽은 가파르고 1과 2 사이는 거의 평평하다. 세 점 q, p, r이 그래프 위에 있다'
+  }, function (fig) {
+    var at = function (x) { return [x, df(x)]; };
+    fig.line(at(-2.08), at(1), { cls: 'accent' });
+    fig.line(at(1), at(2), { cls: 'warm' });
+    fig.line(at(2), at(2.9), { cls: 'accent' });
+    fig.text([1.5, df(1.5)], '기울기 1', { cls: 'warm', dy: -10, anchor: 'middle' });
+    fig.text([-0.95, df(-0.95)], '기울기 25', { cls: 'accent', dx: -10, anchor: 'end' });
+    [[-2208, 'q', 10, 5], [792, 'p', 10, 5], [2592, 'r', 10, 7]].forEach(function (s) {
+      fig.point(at(s[0] / 1225), { cls: 'curve', r: 5 });
+      fig.text(at(s[0] / 1225), s[1], { dx: s[2], dy: s[3] });
+    });
+  });
+
+  /* 기울기가 1로 일정한 구간이 있는 함수 */
+  function dh(x) { return Math.max(-1, Math.min(1, x)); }
+  function h(x) { var a = Math.abs(x); return a <= 1 ? x * x / 2 : a - 0.5; }
+  var fast = [100], slow = [100];
+  for (var k = 0; k < 60; k++) {
+    var b = k ? (k - 1) / (k + 2) : 0, y = fast[k] + b * (fast[k] - (k ? fast[k - 1] : 100));
+    fast.push(y - dh(y));
+    slow.push(slow[k] - dh(slow[k]));
+  }
+  Plot.create(host('far-position'), {
+    x: [0, 60], y: [-14, 104], aspect: 0.78, maxWidth: 380, pad: { l: 36, r: 12, t: 12, b: 40 },
+    xTicks: [20, 40, 60], yTicks: [0, 50, 100], yFormat: minus,
+    label: 'gradient descent의 위치는 100에서 60번 뒤 40까지 직선으로 내려간다. 새 방법의 위치는 점점 빨리 내려가 26번 뒤 0이 되고, 0보다 작아졌다가 돌아온다'
+  }, function (fig) {
+    trail(fig, byCount(slow), 'warm', 1.8);
+    trail(fig, byCount(fast), 'accent', 2.2);
+    fig.text([28, 78], 'gradient descent', { cls: 'warm' });
+    fig.text([16, 42], '새 방법', { cls: 'accent', dx: -8, anchor: 'end' });
+    fig.text([60, -14], '움직인 횟수 k', { cls: 'muted', dy: 32, anchor: 'end' });
+  });
+  Plot.create(host('far-error'), {
+    x: [20, 60], y: [0, 42], aspect: 0.78, maxWidth: 380, pad: { l: 36, r: 12, t: 12, b: 40 },
+    xTicks: [20, 30, 40, 50, 60], yTicks: [0, 10, 20, 30, 40],
+    label: '새 방법의 함숫값과 최솟값의 차는 20번 뒤 36.75에서 26번 뒤 0으로 줄었다가 30번 뒤 8.84까지 커지고 다시 줄어든다'
+  }, function (fig) {
+    trail(fig, byCount(fast.slice(20).map(h), 20), 'accent', 3);
+    fig.text([30, h(fast[30])], '30번 뒤 8.839', { dx: 6, dy: -9 });
+    fig.text([60, 0], '움직인 횟수 k', { cls: 'muted', dy: 36, anchor: 'end' });
+  });
+});
+</script>
 </body>
 </html>
