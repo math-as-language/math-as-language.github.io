@@ -5,18 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Support vector machine · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="machine-learning">
 <meta name="book:order" content="4840">
-<meta name="book:summary" content="두 무리가 조금 섞여 선으로 가를 수 없을 때, margin을 지키려면 무엇을 양보해야 하는가?">
+<meta name="book:summary" content="두 무리가 섞여 직선으로 가를 수 없을 때, margin을 가장 크게 하는 문제를 어떻게 바꾸어야 풀 수 있는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="두 무리가 조금 섞여 선으로 가를 수 없을 때, margin을 지키려면 무엇을 양보해야 하는가?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<style>
+.mm-key { text-align:center; font:14px/1.65 var(--sans); margin:0 0 .4em; }
+.mm-key .is-one { color:var(--accent); }
+.mm-key .is-zero { color:var(--warm); }
+.chapter .table-wrap :is(td,th) { text-align:center; padding-inline:6px; }
+#c-read { display:flex; flex-wrap:wrap; justify-content:center; gap:2px 18px; margin:.5em 0 0; font:15px/1.6 var(--sans); font-variant-numeric:tabular-nums; }
+#fig-c :is(.readout,label) i { font-family:serif; }
+#c-plot .halo { paint-order:stroke; stroke:var(--paper); stroke-width:4px; }
+#c-val { display:inline-block; min-width:2.8em; }
+</style>
+<meta name="description" content="두 무리가 섞여 직선으로 가를 수 없을 때, margin을 가장 크게 하는 문제를 어떻게 바꾸어야 풀 수 있는가?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/910-support-vector-machines.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
 <meta property="og:title" content="Support vector machine">
-<meta property="og:description" content="두 무리가 조금 섞여 선으로 가를 수 없을 때, margin을 지키려면 무엇을 양보해야 하는가?">
+<meta property="og:description" content="두 무리가 섞여 직선으로 가를 수 없을 때, margin을 가장 크게 하는 문제를 어떻게 바꾸어야 풀 수 있는가?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/910-support-vector-machines.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -33,10 +44,722 @@
 
 <header class="chapter-head">
   <h1>Support vector machine</h1>
-  <p class="lead">두 무리가 조금 섞여 선으로 가를 수 없을 때, margin을 지키려면 무엇을 양보해야 하는가?</p>
+  <p class="lead">두 무리가 섞여 직선으로 가를 수 없을 때, margin을 가장 크게 하는 문제를 어떻게 바꾸어야 풀 수 있는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="no-solution">다섯째 점을 더하면</h2>
+
+<p><a href="909-maximal-margin-classifier.html#thm-unique">앞 장</a>의 네 점 1번 $(1,1)$, 2번 $(3,0)$, 3번 $(0,2)$, 4번 $(1,-2)$에서는 margin이 가장 큰 직선이 하나뿐이었다. 이번에는 2번과 4번의 한가운데에 5번 $(2,-1)$을 더하자. 5번의 실제 답은 1이다.</p>
+
+<figure id="fig-midpoint">
+<p class="mm-key"><span class="is-one">●</span> 실제 답 1　<span class="is-zero">▲</span> 실제 답 0</p>
+<svg class="plot" viewBox="0 0 347.2 318.8" width="347.2" role="img" aria-label="앞 장의 네 점과 직선. 2번과 4번을 이은 선분의 한가운데에 실제 답이 1인 5번이 있다.">
+  <path class="grid" d="M32.4 12V308.8"/>
+  <path class="grid" d="M88.4 12V308.8"/>
+  <path class="grid" d="M144.4 12V308.8"/>
+  <path class="grid" d="M200.4 12V308.8"/>
+  <path class="grid" d="M256.4 12V308.8"/>
+  <path class="grid" d="M312.4 12V308.8"/>
+  <path class="grid" d="M10 275.2H329.2"/>
+  <path class="grid" d="M10 219.2H329.2"/>
+  <path class="grid" d="M10 163.2H329.2"/>
+  <path class="grid" d="M10 107.2H329.2"/>
+  <path class="grid" d="M10 51.2H329.2"/>
+  <path class="axis" d="M10 163.2H329.2"/>
+  <path class="axis" d="M88.4 12V308.8"/>
+  <text class="tick" x="32.4" y="179.2" text-anchor="middle">−1</text>
+  <text class="tick" x="144.4" y="179.2" text-anchor="middle">1</text>
+  <text class="tick" x="200.4" y="179.2" text-anchor="middle">2</text>
+  <text class="tick" x="256.4" y="179.2" text-anchor="middle">3</text>
+  <text class="tick" x="312.4" y="179.2" text-anchor="middle">4</text>
+  <text class="tick" x="81.4" y="279.2" text-anchor="end">−2</text>
+  <text class="tick" x="81.4" y="223.2" text-anchor="end">−1</text>
+  <text class="tick" x="81.4" y="111.2" text-anchor="end">1</text>
+  <text class="tick" x="81.4" y="55.2" text-anchor="end">2</text>
+  <path class="line muted dashed" d="M256.4 163.2L144.4 275.2"/>
+  <path class="line curve" d="M26.8 308.8L323.6 12"/>
+  <text class="label" x="337.2" y="168.2" text-anchor="start">s</text>
+  <text class="label" x="97.4" y="18" text-anchor="middle">t</text>
+  <circle class="dot accent" cx="144.4" cy="107.2" r="6"/>
+  <text class="label" x="140.4" y="95.2" text-anchor="middle">1번</text>
+  <path class="dot warm" d="M256.4 156.2l7 13h-14Z"/>
+  <text class="label" x="276.4" y="155.2" text-anchor="middle">2번</text>
+  <circle class="dot accent" cx="88.4" cy="51.2" r="6"/>
+  <text class="label" x="107.4" y="47.2" text-anchor="middle">3번</text>
+  <path class="dot warm" d="M144.4 268.2l7 13h-14Z"/>
+  <text class="label" x="122.4" y="281.2" text-anchor="middle">4번</text>
+  <circle class="dot accent" cx="200.4" cy="219.2" r="6"/>
+  <text class="label" x="221.4" y="228.2" text-anchor="middle">5번</text>
+</svg>
+<figcaption><b>실제 답이 0인 두 점의 한가운데에 있는 5번.</b> 실선은 앞 장에서 네 점으로 찾은 직선이다. 이 직선 위쪽을 1, 아래쪽을 0으로 예측한다. 파선은 2번과 4번을 이은 선분이다.</figcaption>
+</figure>
+
+<p>앞 장의 직선으로는 5번을 틀린다. 직선을 어떻게 바꾸어도 다섯 점을 모두 맞힐 수는 없다. 왜 그럴까?</p>
+
+<p>점수 $w^\top x_i+b$에 답의 부호 $y_i$를 곱한 값을 앞 장처럼 $z$라고 하자. $y_i$는 $i$번 점의 실제 답이 1이면 $+1$, 0이면 $-1$이다. 앞 장의 제약은 모든 점에서 $z$가 1 이상이라는 것이었다. 부호가 $-1$인 2번과 4번의 제약은 다음과 같다.</p>
+$$\begin{aligned}
+3w_1+b&amp;\le-1\\
+w_1-2w_2+b&amp;\le-1
+\end{aligned}$$
+<p>두 부등식을 더해 2로 나누면 $2w_1-w_2+b\le-1$이다. 5번이 한가운데에 있으므로 좌변은 바로 5번의 점수다. 그런데 5번의 제약에 따르면 이 점수는 1 이상이어야 한다. 그래서 제약을 모두 만족하는 $(w,b)$가 없다.</p>
+
+<p>두 무리를 가르는 직선도 없다. 있다면 $z$가 모두 양수이므로, <a href="909-maximal-margin-classifier.html#same-line">$w$와 $b$를 가장 작은 $z$로 나누어</a> 제약을 모두 만족하게 할 수 있기 때문이다.</p>
+
+<p class="question">이런 자료에서도 풀 수 있게 하려면 문제를 어떻게 바꾸어야 할까?</p>
+
+<h3 id="remove">점 하나를 지우면</h3>
+
+<p>방해되는 점을 지우고 앞 장의 방법을 그대로 쓰면 어떨까?</p>
+
+<div class="box attempt" id="attempt-remove">
+<p class="box-label">시도 · 점 하나를 지우고 margin이 가장 큰 직선을 찾는다</p>
+<p>2번, 4번, 5번 가운데 하나를 지우면 나머지 네 점을 가를 수 있다. 1번이나 3번을 지우면 2번, 4번, 5번이 남아 여전히 가를 수 없다.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>지운 점</th><th>$w$</th><th>$b$</th><th>지운 점의 $z$</th></tr></thead>
+<tbody>
+<tr><td>2번</td><td>$(1,1)$</td><td>0</td><td>−3</td></tr>
+<tr><td>4번</td><td>$(-\frac43,-\frac23)$</td><td>3</td><td>−3</td></tr>
+<tr><td>5번</td><td>$(-\frac23,\frac23)$</td><td>1</td><td>−1</td></tr>
+</tbody>
+</table>
+</div>
+<p class="verdict"><b>막힌 곳.</b> 어느 점을 지우느냐에 따라 직선이 달라지는데, 어느 점을 지워야 하는지 정할 기준이 없다. 지운 점이 제약을 얼마나 어겼는지도 직선을 정할 때 반영하지 못한다.</p>
+</div>
+
+<figure id="fig-remove">
+<p class="mm-key"><span class="is-one">●</span> 실제 답 1　<span class="is-zero">▲</span> 실제 답 0</p>
+<div class="small-multiples ">
+<div><p class="cell-title">2번을 지움</p><svg class="plot" viewBox="0 0 228 224" width="228" role="img" aria-label="2번을 지우고 나머지 네 점으로 찾은, margin이 가장 큰 직선.">
+  <path class="grid" d="M12 4V220"/>
+  <path class="grid" d="M52 4V220"/>
+  <path class="grid" d="M92 4V220"/>
+  <path class="grid" d="M132 4V220"/>
+  <path class="grid" d="M172 4V220"/>
+  <path class="grid" d="M212 4V220"/>
+  <path class="grid" d="M4 192H224"/>
+  <path class="grid" d="M4 152H224"/>
+  <path class="grid" d="M4 112H224"/>
+  <path class="grid" d="M4 72H224"/>
+  <path class="grid" d="M4 32H224"/>
+  <path class="axis" d="M4 112H224"/>
+  <path class="axis" d="M52 4V220"/>
+  <path class="line curve" d="M4 64L160 220"/>
+  <circle class="dot accent" cx="92" cy="72" r="6"/>
+  <text class="label" x="110" y="66" text-anchor="middle">1번</text>
+  <path class="dot warm" d="M172 105l7 13h-14Z"/>
+  <text class="label" x="176" y="95" text-anchor="middle">2번</text>
+  <circle class="dot accent" cx="52" cy="32" r="6"/>
+  <text class="label" x="71" y="28" text-anchor="middle">3번</text>
+  <path class="dot warm" d="M92 185l7 13h-14Z"/>
+  <text class="label" x="70" y="197" text-anchor="middle">4번</text>
+  <circle class="dot accent" cx="132" cy="152" r="6"/>
+  <text class="label" x="153" y="160" text-anchor="middle">5번</text>
+  <path class="line curve" style="stroke-width:2.6" d="M162 102L182 122M162 122L182 102"/>
+</svg></div>
+<div><p class="cell-title">4번을 지움</p><svg class="plot" viewBox="0 0 228 224" width="228" role="img" aria-label="4번을 지우고 나머지 네 점으로 찾은, margin이 가장 큰 직선.">
+  <path class="grid" d="M12 4V220"/>
+  <path class="grid" d="M52 4V220"/>
+  <path class="grid" d="M92 4V220"/>
+  <path class="grid" d="M132 4V220"/>
+  <path class="grid" d="M172 4V220"/>
+  <path class="grid" d="M212 4V220"/>
+  <path class="grid" d="M4 192H224"/>
+  <path class="grid" d="M4 152H224"/>
+  <path class="grid" d="M4 112H224"/>
+  <path class="grid" d="M4 72H224"/>
+  <path class="grid" d="M4 32H224"/>
+  <path class="axis" d="M4 112H224"/>
+  <path class="axis" d="M52 4V220"/>
+  <path class="line curve" d="M88 4L196 220"/>
+  <circle class="dot accent" cx="92" cy="72" r="6"/>
+  <text class="label" x="87" y="61" text-anchor="middle">1번</text>
+  <path class="dot warm" d="M172 105l7 13h-14Z"/>
+  <text class="label" x="176" y="99" text-anchor="middle">2번</text>
+  <circle class="dot accent" cx="52" cy="32" r="6"/>
+  <text class="label" x="71" y="28" text-anchor="middle">3번</text>
+  <path class="dot warm" d="M92 185l7 13h-14Z"/>
+  <text class="label" x="65" y="197" text-anchor="middle">4번</text>
+  <circle class="dot accent" cx="132" cy="152" r="6"/>
+  <text class="label" x="111" y="160" text-anchor="middle">5번</text>
+  <path class="line curve" style="stroke-width:2.6" d="M82 182L102 202M82 202L102 182"/>
+</svg></div>
+<div><p class="cell-title">5번을 지움</p><svg class="plot" viewBox="0 0 228 224" width="228" role="img" aria-label="5번을 지우고 나머지 네 점으로 찾은, margin이 가장 큰 직선.">
+  <path class="grid" d="M12 4V220"/>
+  <path class="grid" d="M52 4V220"/>
+  <path class="grid" d="M92 4V220"/>
+  <path class="grid" d="M132 4V220"/>
+  <path class="grid" d="M172 4V220"/>
+  <path class="grid" d="M212 4V220"/>
+  <path class="grid" d="M4 192H224"/>
+  <path class="grid" d="M4 152H224"/>
+  <path class="grid" d="M4 112H224"/>
+  <path class="grid" d="M4 72H224"/>
+  <path class="grid" d="M4 32H224"/>
+  <path class="axis" d="M4 112H224"/>
+  <path class="axis" d="M52 4V220"/>
+  <path class="line curve" d="M4 220L220 4"/>
+  <circle class="dot accent" cx="92" cy="72" r="6"/>
+  <text class="label" x="87" y="61" text-anchor="middle">1번</text>
+  <path class="dot warm" d="M172 105l7 13h-14Z"/>
+  <text class="label" x="176" y="99" text-anchor="middle">2번</text>
+  <circle class="dot accent" cx="52" cy="32" r="6"/>
+  <text class="label" x="71" y="28" text-anchor="middle">3번</text>
+  <path class="dot warm" d="M92 185l7 13h-14Z"/>
+  <text class="label" x="70" y="197" text-anchor="middle">4번</text>
+  <circle class="dot accent" cx="132" cy="152" r="6"/>
+  <text class="label" x="159" y="160" text-anchor="middle">5번</text>
+  <path class="line curve" style="stroke-width:2.6" d="M122 142L142 162M122 162L142 142"/>
+</svg></div>
+</div>
+<figcaption><b>지운 점에 따라 달라지는 직선.</b> ×를 그은 점을 지우고 나머지 네 점으로 찾은 직선이다.</figcaption>
+</figure>
+
+<h2 id="slack">모자란 만큼 더하기</h2>
+
+<p>점을 지우지 않고, 제약을 얼마나 어겼는지를 쓸 수는 없을까? <a href="908-surrogate-loss-functions.html#fig-hinge">Surrogate loss function</a> 장에서는 $z$가 1에 모자란 만큼을 loss로 삼았다.</p>
+
+<p>이번에는 점마다 변수 $\xi_i$를 하나씩 둔다. $\xi$는 ‘크시’라고 읽는다. $i$번 점에서는 $z$가 1보다 $\xi_i$만큼까지 작아도 되게 한다.</p>
+$$y_i(w^\top x_i+b)\ge1-\xi_i,\qquad \xi_i\ge0$$
+<p>그러면 어느 훈련 자료에나 제약을 만족하는 $w$, $b$, $\xi_i$가 있다. $w=0$, $b=0$이면 모든 점에서 $z=0$이므로 $\xi_i$를 모두 1로 두면 된다.</p>
+
+<p>그러나 $\xi_i$가 얼마든지 커도 되면 모든 직선이 제약을 만족한다. 그래서 $\xi_i$의 합도 작게 해야 한다. $w$와 $b$를 정했으면 $\xi_i$를 꼭 모자란 만큼으로 둘 때 합이 가장 작다.</p>
+
+<p><a href="#attempt-remove">5번을 지우고 얻은 직선</a>에서는 5번에서만 $z$가 1에 2만큼 모자란다. 이 수를 줄일 수 있을까?</p>
+
+<p>1번과 4번에서 $z$가 1이면 $w_1+w_2+b=1$이고 $w_1-2w_2+b=-1$이다. 두 식의 차에서 $w_2=\frac23$이고, 첫째 식에서 $b=\frac13-w_1$이므로, $w_1$만 바꾸어 직선을 돌릴 수 있다. $w=(-\frac12,\frac23)$, $b=\frac56$으로 돌리면 5번에서 모자란 만큼은 줄지만 2번에서도 모자라게 된다.</p>
+
+<div class="table-wrap" id="table-two-lines">
+<table>
+<caption>두 직선에서 모자란 만큼. 1, 3, 4번에서는 0이다</caption>
+<thead><tr><th>직선</th><th>2번</th><th>5번</th><th>합</th><th>$\frac12\lVert w\rVert^2$</th></tr></thead>
+<tbody>
+<tr><td>돌리기 전</td><td>0</td><td>2</td><td>2</td><td>$\frac49$<br>(약 0.444)</td></tr>
+<tr><td>돌린 뒤</td><td>$\frac13$</td><td>$\frac{11}6$</td><td>$\frac{13}6$</td><td>$\frac{25}{72}$<br>(약 0.347)</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>돌리면 합은 커지고 $\frac12\lVert w\rVert^2$은 작아진다. 합만 작게 하면 될까? 가를 수 있는 자료에서는 합이 0인 직선이 끝없이 많아 하나로 정할 수 없다. 앞 장에서는 그런 직선 가운데 $\frac12\lVert w\rVert^2$이 가장 작은 것을 찾았다. 그래서 $\frac12\lVert w\rVert^2$과 합을 함께 줄이되, 어느 쪽을 더 줄일지는 양수 $C$로 정한다.</p>
+
+<div class="box definition" id="def-soft-margin">
+<p class="box-label">정의 · soft margin 문제와 slack variable</p>
+<p>훈련 예는 유한 개이고 $C>0$은 배우기 전에 정하는 수다. 변수는 $w$, $b$와 모든 $\xi_i$다. 다음 문제를 <b>soft margin 문제</b>라 하고, $\xi_i$를 <b>slack variable</b>이라고 한다.</p>
+$$\begin{aligned}
+\text{가장 작게}\quad&amp;\tfrac12\lVert w\rVert^2+C\sum_i\xi_i\\
+\text{제약}\quad&amp;y_i(w^\top x_i+b)\ge1-\xi_i\\
+&amp;\xi_i\ge0
+\end{aligned}$$
+</div>
+
+<p>$C=\frac12$이면 목적함수의 값은 돌리기 전이 약 1.444, 돌린 뒤가 약 1.431이다. $C=1$이면 약 2.444와 2.514다. $C$에 따라 더 작은 쪽이 바뀐다. 더 작은 값이 있는지는 아직 모른다.</p>
+
+<h3 id="distance">$\frac1{\lVert w\rVert}$은 어디까지의 거리일까</h3>
+
+<p>돌린 직선을 그려 모자란 만큼을 거리로 보자.</p>
+
+<figure id="fig-slack">
+<p class="mm-key"><span class="is-one">●</span> 실제 답 1　<span class="is-zero">▲</span> 실제 답 0</p>
+<svg class="plot" viewBox="0 0 395.4 375.2" width="395.4" role="img" aria-label="경계와 점수가 1, −1인 두 직선. 2번에서 점수가 −1인 직선까지 0.4, 5번에서 점수가 1인 직선까지 2.2, 경계에서 점수가 1인 직선까지 1.2다.">
+  <path class="grid" d="M34.8 18V365.2"/>
+  <path class="grid" d="M96.8 18V365.2"/>
+  <path class="grid" d="M158.8 18V365.2"/>
+  <path class="grid" d="M220.8 18V365.2"/>
+  <path class="grid" d="M282.8 18V365.2"/>
+  <path class="grid" d="M344.8 18V365.2"/>
+  <path class="grid" d="M10 321.8H363.4"/>
+  <path class="grid" d="M10 259.8H363.4"/>
+  <path class="grid" d="M10 197.8H363.4"/>
+  <path class="grid" d="M10 135.8H363.4"/>
+  <path class="grid" d="M10 73.8H363.4"/>
+  <path class="axis" d="M10 197.8H363.4"/>
+  <path class="axis" d="M96.8 18V365.2"/>
+  <text class="tick" x="34.8" y="213.8" text-anchor="middle">−1</text>
+  <text class="tick" x="158.8" y="213.8" text-anchor="middle">1</text>
+  <text class="tick" x="220.8" y="213.8" text-anchor="middle">2</text>
+  <text class="tick" x="344.8" y="213.8" text-anchor="middle">4</text>
+  <text class="tick" x="89.8" y="325.8" text-anchor="end">−2</text>
+  <text class="tick" x="89.8" y="263.8" text-anchor="end">−1</text>
+  <text class="tick" x="89.8" y="77.8" text-anchor="end">2</text>
+  <path class="line curve" d="M10 340.4L363.4 75.3"/>
+  <path class="line muted dashed" d="M10 247.4L315.9 18"/>
+  <path class="line muted dashed" d="M100.9 365.2L363.4 168.3"/>
+  <text class="label" x="317.9" y="13" text-anchor="middle">1</text>
+  <text class="label" x="369.4" y="80.3" text-anchor="start">0</text>
+  <text class="label" x="369.4" y="173.3" text-anchor="start">−1</text>
+  <path class="line curve" style="stroke-width:4;stroke-dasharray:1 7" d="M282.8 197.8L297.7 217.6"/>
+  <path class="line curve" style="stroke-width:4;stroke-dasharray:1 7" d="M220.8 259.8L139 150.7"/>
+  <path class="line curve" d="M65.8 298.6L25.4 244.6"/>
+  <path transform="translate(21.2 239) rotate(-126.9)" style="fill:var(--ink)" d="M0 0l-11 -5 2 5 -2 5Z"/>
+  <path class="line curve" d="M21.2 239L61.6 292.9"/>
+  <path transform="translate(65.8 298.6) rotate(53.1)" style="fill:var(--ink)" d="M0 0l-11 -5 2 5 -2 5Z"/>
+  <text class="label" x="60.5" y="274.8" text-anchor="middle">1.2</text>
+  <text class="label" x="266.2" y="222.7" text-anchor="middle">0.4</text>
+  <text class="label" x="181.3" y="241.5" text-anchor="middle">2.2</text>
+  <text class="label" x="371.4" y="202.8" text-anchor="start">s</text>
+  <text class="label" x="105.8" y="24" text-anchor="middle">t</text>
+  <circle class="dot accent" cx="158.8" cy="135.8" r="6"/>
+  <text class="label" x="138.8" y="128.8" text-anchor="middle">1번</text>
+  <path class="dot warm" d="M282.8 190.8l7 13h-14Z"/>
+  <text class="label" x="288.8" y="184.8" text-anchor="middle">2번</text>
+  <circle class="dot accent" cx="96.8" cy="73.8" r="6"/>
+  <text class="label" x="115.8" y="69.8" text-anchor="middle">3번</text>
+  <path class="dot warm" d="M158.8 314.8l7 13h-14Z"/>
+  <text class="label" x="179.8" y="329.8" text-anchor="middle">4번</text>
+  <circle class="dot accent" cx="220.8" cy="259.8" r="6"/>
+  <text class="label" x="196.8" y="265.8" text-anchor="middle">5번</text>
+</svg>
+<figcaption><b>모자란 만큼을 거리로 보기.</b> 직선 끝의 수는 그 직선에서의 점수다. 실선은 경계다. 실제 답이 1인 점은 점수가 1인 파선에서, 0인 점은 −1인 파선에서 $z$가 1이다. 2번과 5번에서 $z$가 1인 파선까지 굵은 점선을 그었다. 화살표는 경계에서 파선까지의 거리다.</figcaption>
+</figure>
+
+<p>굵은 점선의 길이는 점과 파선에서의 점수 차를 $\lVert w\rVert=\frac56$으로 나누어 구한다. 2번에서는 $\frac13\div\frac56=0.4$, 5번에서는 $\frac{11}6\div\frac56=2.2$다. 모자란 만큼 자체가 거리인 것은 아니다.</p>
+
+<p>앞 장에서 $\frac1{\lVert w\rVert}$은 경계에서 가장 가까운 훈련 점까지의 거리였다. 이제는 그렇지 않을 수 있다. $w\ne0$이면 $\frac1{\lVert w\rVert}$은 <b>경계에서 $z$가 1인 직선까지의 거리</b>다. 그림에서는 1.2인데, 2번과 5번은 이보다 경계에 가깝다.</p>
+
+<h2 id="hinge-penalty">Hinge loss와 벌점</h2>
+
+<p>훈련 점이 천 개이면 변수 $\xi_i$도 천 개다. 이 변수들을 없앨 수 없을까?</p>
+
+<p>$(w,b)$를 정했다고 하자. 제약에 따라 $\xi_i$는 0 이상이면서 $1-z$ 이상이다. 그런 수 가운데 가장 작은 것은 0과 $1-z$ 가운데 큰 수, 즉 $\max(0,1-z)$다. $C>0$이므로 목적함수를 가장 작게 하려면 모든 $\xi_i$가 이 수여야 한다.</p>
+
+<p>이 수는 그 점의 <a href="908-surrogate-loss-functions.html#def-hinge">hinge loss</a>다. 이것을 목적함수에 넣고 전체를 $C$로 나누면 변수는 $w$와 $b$만 남는다. 양수로 나누어도 어디에서 가장 작은지는 바뀌지 않는다.</p>
+
+<div class="box theorem" id="thm-hinge">
+<p class="box-label">정리 · soft margin 문제는 hinge loss에 벌점을 더한 문제다</p>
+<p>훈련 예가 유한 개이고 $C>0$이라고 하자. $(w,b)$가 어떤 $\xi_i$들과 함께 <a href="#def-soft-margin">soft margin 문제</a>의 optimal solution일 필요충분조건은, $(w,b)$가 다음 값을 가장 작게 하는 것이다.</p>
+$$\begin{aligned}
+&amp;\sum_i\max\big(0,1-y_i(w^\top x_i+b)\big)\\
+&amp;\quad+\frac1{2C}\lVert w\rVert^2
+\end{aligned}$$
+<p>그때 $\xi_i$는 이 합의 $i$번 항인 hinge loss와 같다.</p>
+</div>
+
+<p>정리의 식은 loss의 합에 벌점 $\lVert w\rVert^2$의 $\lambda=\frac1{2C}$배를 더한 것이다. 그래서 soft margin 문제는 <a href="893-regularization.html#def-regularization">regularization</a>의 한 예다. $C$가 크면 $\lambda$는 작다. 이제부터 $(w,b)$만 optimal solution이라고도 한다.</p>
+
+<h2 id="exists">가장 작은 값이 있을까</h2>
+
+<p>제약을 만족하는 $w$, $b$, $\xi_i$가 있어도 가장 작은 값은 없을 수 있다. 두 무리를 가를 수 있는 자료에서 <a href="908-surrogate-loss-functions.html#formula-losses">logistic loss</a>의 합은 0에 한없이 가까워져도 0이 되지 않았다. Soft margin 문제는 어떨까?</p>
+
+<p>$w$를 $(-\frac14,\frac12)$로 정하고 $b$만 바꾸어 보자. $\frac12\lVert w\rVert^2$은 그대로이므로 hinge loss의 합만 비교한다. 다음 그림의 가로축은 $b$, 세로축은 이 합이다.</p>
+
+<figure id="fig-b">
+<svg class="plot" viewBox="0 0 378 296" width="378" role="img" aria-label="b에 따른 hinge loss의 합. 다섯 자리에서 꺾이고 1/4부터 3/4까지 가장 작은 값 2.75로 평평하다.">
+  <path class="grid" d="M34 262H356"/><text class="tick" x="26" y="266" text-anchor="end">2</text>
+  <path class="grid" d="M34 200H356"/><text class="tick" x="26" y="204" text-anchor="end">3</text>
+  <path class="grid" d="M34 138H356"/><text class="tick" x="26" y="142" text-anchor="end">4</text>
+  <path class="grid" d="M34 76H356"/><text class="tick" x="26" y="80" text-anchor="end">5</text>
+  <path class="grid" d="M34 14H356"/><text class="tick" x="26" y="18" text-anchor="end">6</text>
+  <path class="axis" d="M34 262H356"/>
+  <path class="axis" d="M34 262v5"/><text class="tick" x="34" y="282" text-anchor="middle">−1</text>
+  <path class="axis" d="M103 262v5"/><text class="tick" x="103" y="282" text-anchor="middle">−¼</text>
+  <path class="axis" d="M126 262v5"/><text class="tick" x="126" y="282" text-anchor="middle">0</text>
+  <path class="axis" d="M149 262v5"/><text class="tick" x="149" y="282" text-anchor="middle">¼</text>
+  <path class="axis" d="M195 262v5"/><text class="tick" x="195" y="282" text-anchor="middle">¾</text>
+  <path class="axis" d="M310 262v5"/><text class="tick" x="310" y="282" text-anchor="middle">2</text>
+  <text class="label" x="364" y="267">b</text>
+  <path class="line muted dashed" d="M103 169V262"/>
+  <path class="line muted dashed" d="M126 200V262"/>
+  <path class="line muted dashed" d="M149 215.5V262"/>
+  <path class="line muted dashed" d="M195 215.5V262"/>
+  <path class="line muted dashed" d="M310 138V262"/>
+  <path class="line curve" d="M34 29.5L103 169L126 200L149 215.5L195 215.5L310 138L356 76"/>
+  <circle class="dot curve" cx="195" cy="215.5" r="5"/>
+  <text class="label" x="195" y="203.5" text-anchor="middle">1번</text>
+  <circle class="dot curve" cx="103" cy="169" r="5"/>
+  <text class="label" x="99" y="157" text-anchor="start">2번</text>
+  <circle class="dot curve" cx="126" cy="200" r="5"/>
+  <text class="label" x="128" y="188" text-anchor="start">3번</text>
+  <circle class="dot curve" cx="149" cy="215.5" r="5"/>
+  <text class="label" x="149" y="203.5" text-anchor="start">4번</text>
+  <circle class="dot curve" cx="310" cy="138" r="5"/>
+  <text class="label" x="304" y="126" text-anchor="end">5번</text>
+</svg>
+<figcaption><b>$w$를 정하고 $b$만 바꾼 hinge loss의 합.</b> 꺾이는 자리에 점을 찍고, $z$가 1이 되는 훈련 점의 번호를 적었다. $b$가 $\frac14$부터 $\frac34$까지일 때 합은 $\frac{11}4$로 가장 작다. 세로축은 2부터 그렸다.</figcaption>
+</figure>
+
+<p>점마다 hinge loss는 $z$가 1이 되는 $b$에서만 꺾인다. 그래서 합의 그래프는 꺾이는 자리 사이에서 직선이고, 가장 작은 값은 꺾이는 자리 가운데 하나에서 나온다.</p>
+
+<p>남은 변수는 $w$다. 몇 번 점의 꺾이는 자리를 쓸지 정하자. $k$번 점의 자리에서는 점수가 $y_k$와 같으므로 $b=y_k-w^\top x_k$이고, $b$는 $w$의 일차식이다. 점마다 $z$가 1 이하인지 1 이상인지도 정하자. 1 이하인 점의 hinge loss는 $1-z$이고 나머지는 0이므로, 합도 $w$의 일차식이다. 그래서 목적함수를 완전제곱식으로 고치면 $\frac12\lVert w-u\rVert^2$에 상수를 더한 꼴이 된다.</p>
+
+<p>$u$는 훈련 점이 아니라 <a href="909-maximal-margin-classifier.html#fig-w-plane">앞 장의 $w$의 평면</a>의 한 점이다. $w$가 $u$에 가까울수록 목적함수가 작으므로, 위에서 정한 조건을 만족하는 $w$가 있으면 <a href="778-projected-gradient-methods.html#thm-projection">그 가운데 $u$에 가장 가까운 것이 있다</a>. 조건을 정하는 방법은 유한 가지이므로, 모두 해 보고 얻은 값 가운데 가장 작은 것이 있다.</p>
+
+<div class="box theorem" id="thm-solution">
+<p class="box-label">정리 · soft margin 문제에는 optimal solution이 있다</p>
+<p>훈련 예가 하나 이상 유한 개이고 입력은 $\mathbb R^d$의 벡터이며 $C>0$이라고 하자.</p>
+<ul>
+<li><a href="#def-soft-margin">Soft margin 문제</a>에는 optimal solution이 있다.</li>
+<li>모든 optimal solution에서 $w$가 같고 $\sum_i\xi_i$도 같다. $b$는 여럿일 수 있다.</li>
+</ul>
+</div>
+
+<div class="box proof" id="proof-solution">
+<details>
+<summary>증명 · 가장 가까운 점을 유한 번 찾는다</summary>
+<p><a href="#thm-hinge">앞 정리</a>의 식에 $C$를 곱한 다음 함수가 가장 작은 $(w,b)$를 찾으면 된다. $b$를 먼저 정하고 $w$를 찾는다.</p>
+$$\begin{aligned}
+F(w,b)&amp;=\tfrac12\lVert w\rVert^2\\
+&amp;\quad+C\sum_i\max(0,1-z_i)
+\end{aligned}$$
+<p>$z_i$는 $i$번 점의 $y_i(w^\top x_i+b)$다.</p>
+<ol>
+<li><b>$w$를 정하면, $b$는 어떤 점 $k$에서 $z_k=1$이 되는 값만 보면 된다.</b>
+<ul>
+<li>$i$번 점의 hinge loss는 $z_i=1$인 $b$, 즉 $b=y_i-w^\top x_i$에서만 꺾인다.</li>
+<li>꺾이는 자리가 둘 이상이면, 이웃한 두 자리 사이에서 합은 $b$의 일차식이다. 그래서 양 끝 가운데 하나에서 가장 작다.</li>
+<li>모든 꺾이는 자리의 왼쪽에서는 부호가 $-1$인 점의 loss가 0이고, $+1$인 점의 loss는 $b$가 커지면 줄어든다. 그래서 $b$를 가장 왼쪽의 꺾이는 자리까지 키워도 합은 커지지 않는다.</li>
+<li>모든 꺾이는 자리의 오른쪽에서는 부호가 $+1$인 점의 loss가 0이고, $-1$인 점의 loss는 $b$가 작아지면 줄어든다. 그래서 $b$를 가장 오른쪽의 꺾이는 자리까지 줄여도 합은 커지지 않는다.</li>
+</ul></li>
+<li><b>점 $k$와 점의 모임 $I$를 정했을 때, $z_k=1$이고 $I$의 점에서 $z_i\le1$, 나머지 점에서 $z_i\ge1$인 $w$가 있으면 그 가운데 $F$의 값이 가장 작은 것이 있다.</b>
+<ul>
+<li>$b=y_k-w^\top x_k$를 넣으면 $z_i=y_iw^\top(x_i-x_k)+y_iy_k$이므로 $z_i$는 $w$의 일차식이다.</li>
+<li>이런 $w$의 집합은 일차부등식으로 정하므로 <a href="145-convexity.html#half-spaces">convex set</a>이고, 부등식은 극한에서도 성립하므로 closed set이다.</li>
+<li>나머지 점의 loss는 0이다. 위의 $z_i$를 넣고 $w$와 곱한 벡터를 모아 $u=C\sum_{i\in I}y_i(x_i-x_k)$로 놓으면 $F$는 다음과 같다.
+$$\begin{aligned}
+F&amp;=\tfrac12\lVert w\rVert^2-u^\top w\\
+&amp;\quad+C\sum_{i\in I}(1-y_iy_k)\\
+&amp;=\tfrac12\lVert w-u\rVert^2+(\text{상수})
+\end{aligned}$$</li>
+<li><a href="778-projected-gradient-methods.html#thm-projection">비어 있지 않은 closed convex set에는 $u$에 가장 가까운 점이 있으므로</a>, 그 점에서 $F$가 가장 작다.</li>
+</ul></li>
+<li><b>이렇게 얻은 값 가운데 가장 작은 것이 $F$의 최솟값이다.</b>
+<ul>
+<li>$k$와 $I$를 정하는 방법은 유한 가지다.</li>
+<li>아무 $(w,b)$나 잡자. 1단계에 따라 $b$를 $z_k=1$인 값으로 바꾸어도 $F$가 커지지 않는 $k$가 있다.</li>
+<li>그때 $z_i\le1$인 점을 모두 모아 $I$로 잡으면, $w$는 $k$와 $I$로 정한 집합에 들어 있다. 그래서 비어 있지 않은 집합이 있고, $F(w,b)$는 얻은 값 가운데 가장 작은 것 이상이다.</li>
+</ul></li>
+<li><b>Optimal solution의 $w$는 하나뿐이고 $\sum_i\xi_i$도 하나로 정해진다.</b>
+<ul>
+<li>$F$가 가장 작은 $(w,b)$와 $(w',b')$에서 $w\ne w'$이라고 하자. 두 쌍을 평균한 쌍에서 $F$를 구한다.</li>
+<li>$z_i$는 두 값의 평균이다. Hinge loss는 convex function이므로 loss는 두 loss의 평균 이하다.</li>
+<li>$\frac12\big\lVert\frac{w+w'}2\big\rVert^2$은 $\frac12\lVert w\rVert^2$과 $\frac12\lVert w'\rVert^2$의 평균보다 $\frac18\lVert w-w'\rVert^2$만큼 작다.</li>
+<li>그러면 평균한 쌍에서 $F$가 최솟값보다 작아져 모순이다. 따라서 $w=w'$이다.</li>
+<li>$F$의 값과 $w$가 같고 $C>0$이므로 hinge loss의 합, 즉 $\sum_i\xi_i$도 같다.</li>
+</ul></li>
+</ol>
+<p><b>이 증명이 뜻하는 것.</b> 꺾인 함수라도 어느 점의 loss를 더할지 정하고 나면 이차함수다. $w$가 하나뿐인 까닭은 목적함수에 $\lVert w\rVert^2$이 있기 때문이다. $b$에는 그런 항이 없어 여럿일 수 있다.</p>
+</details>
+</div>
+
+<div class="box definition" id="def-svm">
+<p class="box-label">정의 · support vector machine</p>
+<p>Soft margin 문제의 optimal solution으로 점수 $w^\top x+b$를 구해, 양수이면 1, 아니면 0으로 예측하는 classifier를 <b>support vector machine</b>이라고 한다. $b$가 여럿이면 그 가운데 하나를 정해 쓴다.</p>
+</div>
+
+<p>Optimal solution에서 $w=0$일 수도 있다. 훈련 점이 둘뿐인데 위치가 같고 실제 답만 다르면, 두 점의 점수가 같아 $z$는 부호만 반대다. 그래서 hinge loss의 합은 $(1-z)+(1+z)=2$ 이상이고, $w=0$, $b=0$이면 꼭 2이고 벌점도 0이라 목적함수가 가장 작다. 이때는 점수가 늘 $b$라서 모든 입력에 같은 예측을 한다.</p>
+
+<h2 id="kinds">세 가지 점</h2>
+
+<p>Optimal solution을 어떻게 찾고 확인할까? <a href="909-maximal-margin-classifier.html#kkt">앞 장</a>처럼 KKT conditions를 쓰자. 제약을 0 이하인 꼴로 쓴다.</p>
+$$1-\xi_i-y_i(w^\top x_i+b)\le0,\qquad -\xi_i\le0$$
+<p>첫째 제약의 multiplier를 앞 장처럼 $\alpha_i\ge0$으로 쓴다. Lagrangian을 $w$와 $b$로 미분해 얻는 두 식은 앞 장과 같다. 새로운 것은 $\xi_i$로 미분한 식이다. 목적함수의 $C\xi_i$에서 $C$가, 첫째 제약에서 $-\alpha_i$가 나오고, 여기서 둘째 제약의 multiplier를 뺀다. 이 값이 0이어야 하므로 그 multiplier는 $C-\alpha_i$다. 이것도 0 이상이므로 $\alpha_i\le C$다. Complementary slackness에 따라 $(C-\alpha_i)\xi_i=0$이다.</p>
+
+<div class="box theorem" id="thm-kkt">
+<p class="box-label">정리 · soft margin 문제의 optimal solution인지 확인하는 조건</p>
+<p>훈련 예가 유한 개이고 $C>0$이라고 하자. $(w,b)$에서 $\xi_i=\max\big(0,1-y_i(w^\top x_i+b)\big)$로 둔다. $(w,b)$와 이 $\xi_i$들이 <a href="#def-soft-margin">soft margin 문제</a>의 optimal solution일 필요충분조건은, 다음을 모두 만족하는 $\alpha_i$들이 있는 것이다.</p>
+<ul>
+<li>$0\le\alpha_i\le C$</li>
+<li>$w=\sum_i\alpha_iy_ix_i$</li>
+<li>$\sum_i\alpha_iy_i=0$</li>
+<li>$\alpha_i\big\{y_i(w^\top x_i+b)-1+\xi_i\big\}=0$</li>
+<li>$(C-\alpha_i)\xi_i=0$</li>
+</ul>
+</div>
+
+<p>목적함수가 미분가능한 convex function이고 제약이 모두 일차식이므로, KKT conditions는 optimal solution이기 위한 <a href="786-kkt-and-lagrangian-duality.html#thm-necessary">필요조건</a>이면서 <a href="786-kkt-and-lagrangian-duality.html#thm-sufficient">충분조건</a>이다.</p>
+
+<p>마지막 두 줄에서 점의 위치를 알 수 있다. $\alpha_i&lt;C$이면 $\xi_i=0$이므로 $z$는 1 이상이다. $\alpha_i>0$이면 $z=1-\xi_i$이므로 $z$는 1 이하다.</p>
+
+<div class="table-wrap" id="table-kinds">
+<table>
+<caption>위 조건을 만족하는 $\alpha_i$와 점의 위치</caption>
+<thead><tr><th>$\alpha_i$</th><th>$z$</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>1 이상</td></tr>
+<tr><td>0보다 크고 $C$보다 작음</td><td>1</td></tr>
+<tr><td>$C$</td><td>1 이하</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>거꾸로 $z>1$이면 $\alpha_i=0$이고 $z&lt;1$이면 $\alpha_i=C$다. 그러나 $z=1$이면 세 줄 가운데 어느 것일 수도 있다.</p>
+
+<h3 id="find">다섯 점에서 찾기</h3>
+
+<p>$C=\frac12$일 때의 optimal solution을 찾아보자. <a href="#table-two-lines">앞에서 돌린 직선</a>에서처럼 $z$가 2번과 5번에서는 1보다 작고, 3번에서는 1보다 크고, 1번과 4번에서는 1이라고 짐작하자. 그러면 <a href="#table-kinds">위의 표</a>에 따라 $\alpha_2=\alpha_5=\frac12$, $\alpha_3=0$이다.</p>
+
+<p>$\sum_i\alpha_iy_i=0$에서 2번과 5번의 항이 상쇄되므로 $\alpha_1=\alpha_4$다. 이것을 $w=\sum_i\alpha_iy_ix_i$에 넣는다.</p>
+$$\begin{aligned}
+w_1&amp;=\alpha_1-3\cdot\tfrac12-\alpha_4+2\cdot\tfrac12=-\tfrac12\\
+w_2&amp;=\alpha_1+2\alpha_4-\tfrac12=3\alpha_1-\tfrac12
+\end{aligned}$$
+<p>1번과 4번에서 $z=1$이면 <a href="#slack">직선을 돌릴 때처럼</a> $w_2=\frac23$이고 $b=\frac13-w_1=\frac56$이다. $3\alpha_1-\frac12=\frac23$이므로 $\alpha_1=\alpha_4=\frac7{18}$이다.</p>
+
+<p>짐작이 맞는지 확인한다. $\frac7{18}$은 0과 $\frac12$ 사이다. 3번의 $z$는 $\frac{13}6$으로 1 이상이고, 2번과 5번의 $z$는 $\frac23$과 $-\frac56$으로 1 이하다. 조건을 모두 만족하므로 이 $(w,b)$가 optimal solution이다.</p>
+
+<figure id="fig-kinds">
+<p class="mm-key"><span class="is-one">●</span> 실제 답 1　<span class="is-zero">▲</span> 실제 답 0</p>
+<div class="small-multiples two">
+<div><p class="cell-title">$\alpha_i$에 따른 점의 위치</p><svg class="plot" viewBox="0 0 314 292" width="314" role="img" aria-label="경계와 점수가 1, −1인 두 직선. 3번은 파선 바깥, 1번과 4번은 파선 위, 2번과 5번은 z가 1인 파선을 넘어선 곳에 있다.">
+  <path class="grid" d="M19 18V288"/>
+  <path class="grid" d="M69 18V288"/>
+  <path class="grid" d="M119 18V288"/>
+  <path class="grid" d="M169 18V288"/>
+  <path class="grid" d="M219 18V288"/>
+  <path class="grid" d="M269 18V288"/>
+  <path class="grid" d="M4 253H284"/>
+  <path class="grid" d="M4 203H284"/>
+  <path class="grid" d="M4 153H284"/>
+  <path class="grid" d="M4 103H284"/>
+  <path class="grid" d="M4 53H284"/>
+  <path class="axis" d="M4 153H284"/>
+  <path class="axis" d="M69 18V288"/>
+  <path class="line curve" d="M4 264.2L284 54.3"/>
+  <path class="line muted dashed" d="M4 189.2L232.3 18"/>
+  <path class="line muted dashed" d="M72.3 288L284 129.2"/>
+  <text class="label" x="234.3" y="13" text-anchor="middle">1</text>
+  <text class="label" x="289" y="59.3" text-anchor="start">0</text>
+  <text class="label" x="289" y="134.2" text-anchor="start">−1</text>
+  <circle class="line curve" style="stroke-width:1.6" cx="119" cy="103" r="11"/>
+  <circle class="dot accent" cx="119" cy="103" r="6"/>
+  <text class="label" x="97" y="95" text-anchor="middle">1번</text>
+  <circle class="line curve" style="stroke-width:1.6" cx="219" cy="153" r="11"/>
+  <path class="dot warm" d="M219 146l7 13h-14Z"/>
+  <text class="label" x="239" y="138" text-anchor="middle">2번</text>
+  <circle class="dot accent" cx="69" cy="53" r="6"/>
+  <text class="label" x="88" y="49" text-anchor="middle">3번</text>
+  <circle class="line curve" style="stroke-width:1.6" cx="119" cy="253" r="11"/>
+  <path class="dot warm" d="M119 246l7 13h-14Z"/>
+  <text class="label" x="147" y="263" text-anchor="middle">4번</text>
+  <circle class="line curve" style="stroke-width:1.6" cx="169" cy="203" r="11"/>
+  <circle class="dot accent" cx="169" cy="203" r="6"/>
+  <text class="label" x="138" y="210" text-anchor="middle">5번</text>
+  <circle class="line curve" style="stroke-width:1.6" cx="219" cy="153" r="15"/>
+  <circle class="line curve" style="stroke-width:1.6" cx="169" cy="203" r="15"/>
+</svg></div>
+<div><p class="cell-title">네 점으로 만든 $w$</p><svg class="plot" viewBox="0 0 325.6 244" width="325.6" role="img" aria-label="네 화살표를 차례로 이으면 원점에서 (−1/2, 2/3)까지 간다.">
+  <path class="axis" d="M6 206H319.6"/><path class="axis" d="M230 14V238"/>
+  <path class="line curve" d="M230 206L170.2 126.3"/>
+  <path transform="translate(166 120.7) rotate(-126.9)" style="fill:var(--ink)" d="M0 0l-11 -5 2 5 -2 5Z"/>
+  <path class="line accent" d="M230 206L274.8 161.2"/>
+  <path transform="translate(279.8 156.2) rotate(-45.0)" style="fill:var(--accent)" d="M0 0l-11 -5 2 5 -2 5Z"/>
+  <path class="line warm" d="M279.8 156.2L94.8 156.2"/>
+  <path transform="translate(87.8 156.2) rotate(180.0)" style="fill:var(--warm)" d="M0 0l-11 -5 2 5 -2 5Z"/>
+  <path class="line warm" d="M87.8 156.2L41.1 62.9"/>
+  <path transform="translate(38 56.7) rotate(-116.6)" style="fill:var(--warm)" d="M0 0l-11 -5 2 5 -2 5Z"/>
+  <path class="line accent" d="M38 56.7L159.7 117.5"/>
+  <path transform="translate(166 120.7) rotate(26.6)" style="fill:var(--accent)" d="M0 0l-11 -5 2 5 -2 5Z"/>
+  <text class="label" x="274.9" y="189.1" text-anchor="middle">1번</text>
+  <text class="label" x="130.4" y="175.2" text-anchor="middle">2번</text>
+  <text class="label" x="42.9" y="110.4" text-anchor="middle">4번</text>
+  <text class="label" x="114" y="77.7" text-anchor="middle">5번</text>
+  <text class="label" x="197" y="143" text-anchor="middle">w</text>
+</svg></div>
+</div>
+<figcaption><b>$C=\frac12$일 때의 세 가지 점.</b> 첫 그림에서 직선 끝의 수는 점수다. 고리가 없는 3번은 $\alpha_i=0$, 고리가 하나인 1번과 4번은 0과 $C$ 사이, 고리가 둘인 2번과 5번은 $\alpha_i=C$다. 둘째 그림에서는 고리가 있는 네 점의 입력에 $\alpha_iy_i$를 곱한 화살표를 원점부터 차례로 이었다. 그 끝까지 그은 화살표가 $w$다.</figcaption>
+</figure>
+
+<p>목적함수가 이차식이고 제약이 일차부등식이므로 이 문제는 <a href="776-convex-optimization-problems.html#def-quadratic">quadratic program</a>이다. 훈련 점이 많으면 프로그램으로 푼다.</p>
+
+<h3 id="support">어느 점이 support vector일까</h3>
+
+<p>앞 장의 support vector는 $z=1$인 점이었다. 이제는 $z$가 1보다 작은 점도 $w$를 만드는 데 쓰인다.</p>
+
+<div class="box definition" id="def-support">
+<p class="box-label">정의 · soft margin 문제의 support vector</p>
+<p>훈련 예가 유한 개이고 $C>0$이라고 하자. <a href="#def-soft-margin">Soft margin 문제</a>의 optimal solution $(w^*,b^*)$를 하나 정했을 때, 다음을 만족하는 훈련 점을 <b>support vector</b>라고 한다.</p>
+$$y_i\big((w^*)^\top x_i+b^*\big)\le1$$
+</div>
+
+<p>$C=\frac12$이면 1, 2, 4, 5번이 support vector다. $\alpha_i>0$인 점은 모두 support vector이지만, support vector인데 $\alpha_i=0$일 수도 있다. $b^*$가 여럿이면 어느 것을 정하느냐에 따라 support vector가 달라질 수 있다.</p>
+
+<h2 id="move-c">$C$를 바꾸면</h2>
+
+<p>$C=\frac12$에서는 5번을 틀린다. $C$를 키우면 목적함수에서 모자란 만큼의 합에 더 큰 수를 곱한다.</p>
+
+<p class="question">그러면 5번도 맞히게 될까? 예상한 뒤 손잡이를 움직여 보자.</p>
+
+<figure id="fig-c" class="interactive">
+<p class="mm-key"><span class="is-one">●</span> 실제 답 1　<span class="is-zero">▲</span> 실제 답 0</p>
+<div class="plot-host" id="c-plot"></div>
+<p class="readout" id="c-read" aria-live="polite"><span>1/‖<i>w</i>‖ <b id="c-inv">1.200</b></span><span>모자란 만큼의 합 <b id="c-sum">2.167</b></span><span>틀린 점 <b id="c-bad">5번</b></span></p>
+<div class="controls"><div class="control"><label for="c-range"><i>C</i> = <b id="c-val">1/2</b></label><input id="c-range" type="range" min="3" max="12" step="1" value="6" aria-valuetext="1/2"></div></div>
+<figcaption><b>$C$에 따른 optimal solution.</b> 실선은 경계이고, 파선에서는 점수가 1이거나 −1이다. $z$가 1보다 작은 점에서 $z$가 1인 파선까지 굵은 점선을 그었다. $C=\frac14$에서는 $b$가 $\frac14$ 이상 $\frac34$ 이하이면 모두 optimal solution이므로 $b=\frac12$로 그렸다.</figcaption>
+</figure>
+
+<p>모든 눈금에서 5번만 틀린다. $C$를 키우면 파선과 모자란 만큼이 바뀌지만, $C$가 $\frac23$ 이상이면 더는 바뀌지 않는다. 이때의 경계는 5번을 지우고 얻은 직선과 같다. $\alpha_1$부터 차례로 $\frac49$, $\frac13+\frac C2$, $0$, $\frac19+\frac C2$, $C$로 두면 이 직선에서 <a href="#thm-kkt">KKT conditions</a>를 모두 만족하기 때문이다. 둘째 수가 $C$ 이하이려면 $C$가 $\frac23$ 이상이어야 한다.</p>
+
+<p>그렇다고 $C$가 크면 늘 5번을 지운 직선이 나오는 것은 아니다. 5번이 $(3,-1)$에 있었다고 하자. 5번을 지우면 앞의 직선을 얻고 2번을 맞힌다. 지우지 않고 풀면 $C$가 $\frac13$ 이상일 때 $w=(0,\frac23)$, $b=\frac13$이고, 5번뿐 아니라 2번도 틀린다.</p>
+
+<p>조작 그림에서는 $C$를 키울 때 모자란 만큼의 합과 $\frac1{\lVert w\rVert}$이 모두 줄거나 그대로였다. 다른 자료에서는 어떨까?</p>
+
+<div class="box theorem" id="thm-c">
+<p class="box-label">정리 · $C$를 크게 하면</p>
+<p>같은 훈련 자료에서 $0&lt;C&lt;C'$이라고 하자. $C'$일 때의 optimal solution을 $C$일 때와 비교하면 $\lVert w\rVert$는 작아지지 않고 $\sum_i\xi_i$는 커지지 않는다.</p>
+</div>
+
+<p>제약에는 $C$가 없으므로, 한 문제의 optimal solution은 다른 문제의 제약도 만족한다. $C$일 때의 $\frac12\lVert w\rVert^2$과 $\sum_i\xi_i$를 $A$, $B$라 하고, $C'$일 때의 두 값을 $A'$, $B'$이라고 하자. 각 문제의 목적함수는 그 문제의 optimal solution에서 가장 작다.</p>
+$$\begin{aligned}
+A+CB&amp;\le A'+CB'\\
+A'+C'B'&amp;\le A+C'B
+\end{aligned}$$
+<p>두 부등식을 더하면 $A$와 $A'$이 없어져 $CB+C'B'\le CB'+C'B$이고, 정리하면 $(C'-C)(B'-B)\le0$이다. $C'>C$이므로 $B'\le B$다. 첫째 부등식에서 $A\le A'+C(B'-B)$이고 $B'-B\le0$이므로 $A\le A'$이다.</p>
+
+<p>이 정리는 틀린 점의 수에 관한 것이 아니다. 합이 줄어도 틀린 점은 늘어날 수 있다.</p>
+
+<h3 id="choose-c">$C$는 어떻게 정할까</h3>
+
+<p>훈련 자료에서 모자란 만큼의 합만 비교해서는 정할 수 없다. <a href="#thm-c">방금 본 정리</a>에 따라 후보 가운데 가장 큰 $C$로 구한 합은 다른 후보로 구한 합보다 크지 않다. 작은 $C$로 배운 규칙이 새 예에서 덜 틀리더라도 그렇다. 그래서 배울 때 쓰지 않은 예로 비교하는 <a href="892-cross-validation.html#def-k-fold">cross-validation</a>으로 정한다.</p>
+
+<p>입력의 단위를 바꾸면 같은 점수를 얻는 데 필요한 $w$의 크기가 달라지므로 벌점도 달라진다. 그래서 특징마다 단위가 다르면 흔히 <a href="893-regularization.html#units">standardization</a>을 먼저 한다.</p>
+
+<h2 id="answer">처음 질문의 답</h2>
+
+<div class="box key" id="box-answer">
+<p class="box-label">가를 수 없을 때 문제를 바꾸는 법</p>
+<p><b>점마다 slack variable $\xi_i\ge0$을 두어 제약을 $y_i(w^\top x_i+b)\ge1-\xi_i$로 바꾸고, $\frac12\lVert w\rVert^2$에 $C\sum_i\xi_i$를 더한 값을 가장 작게 한다.</b> $C$는 미리 정한 양수다.</p>
+<p>훈련 예가 하나 이상 유한 개이면 가를 수 없는 자료에서도 optimal solution이 있고, $w$는 하나뿐이다. 이 문제는 hinge loss의 합에 $\lVert w\rVert^2$의 $\frac1{2C}$배를 더해 가장 작게 하는 것과 같다.</p>
+<p>다섯 점에서 $C=\frac12$이면 $w=(-\frac12,\frac23)$, $b=\frac56$이다. 이 직선으로는 5번만 틀린다.</p>
+</div>
+
+<details id="regression">
+<summary>수를 예측할 때: support vector regression</summary>
+<p>여기서 $y_i$는 부호가 아니라 예측할 수다. 예측 $f(x_i)=w^\top x_i+b$와 $y_i$의 차가 $\varepsilon$ 이하이면 loss를 0으로, 넘으면 넘은 만큼으로 하자.</p>
+<div class="box definition" id="def-svr">
+<p class="box-label">정의 · support vector regression</p>
+<p>훈련 예가 유한 개이고 $\varepsilon\ge0$과 $C>0$은 배우기 전에 정하는 수다. 다음 loss를 <b>ε-insensitive loss</b>라고 한다.</p>
+$$\max\big(0,\lvert y_i-f(x_i)\rvert-\varepsilon\big)$$
+<p>$\frac12\lVert w\rVert^2$에 이 loss의 합의 $C$배를 더한 값을 가장 작게 하는 $w$, $b$로 예측하는 방법을 <b>support vector regression</b>이라고 한다.</p>
+</div>
+<figure id="fig-insensitive">
+<svg class="plot" viewBox="0 0 338 144" width="338" role="img" aria-label="ε가 1일 때의 ε-insensitive loss. 가로축의 차가 −1 이상 1 이하이면 0이고 양쪽으로 벗어날수록 커진다.">
+  <path class="grid" d="M12 70H268"/><text class="tick" x="133" y="66" text-anchor="end">1</text>
+  <path class="grid" d="M12 30H268"/><text class="tick" x="133" y="26" text-anchor="end">2</text>
+  <path class="axis" d="M12 110H268"/><path class="axis" d="M140 14V110"/>
+  <path class="axis" d="M20 110v5"/><text class="tick" x="20" y="130" text-anchor="middle">−3</text>
+  <path class="axis" d="M60 110v5"/><text class="tick" x="60" y="130" text-anchor="middle">−2</text>
+  <path class="axis" d="M100 110v5"/><text class="tick" x="100" y="130" text-anchor="middle">−1</text>
+  <path class="axis" d="M140 110v5"/><text class="tick" x="140" y="130" text-anchor="middle">0</text>
+  <path class="axis" d="M180 110v5"/><text class="tick" x="180" y="130" text-anchor="middle">1</text>
+  <path class="axis" d="M220 110v5"/><text class="tick" x="220" y="130" text-anchor="middle">2</text>
+  <path class="axis" d="M260 110v5"/><text class="tick" x="260" y="130" text-anchor="middle">3</text>
+  <path class="line curve" d="M12 22L100 110H180L268 22"/>
+  <text class="label" x="274" y="115">y<tspan dx="1" dy="4" style="font-size:9px">i</tspan><tspan dx="1" dy="-4">−f(x</tspan><tspan dx="1" dy="4" style="font-size:9px">i</tspan><tspan dx="1" dy="-4">)</tspan></text>
+</svg>
+<figcaption><b>$\varepsilon=1$일 때의 ε-insensitive loss.</b> 가로축은 실제 수에서 예측을 뺀 값이고 세로축은 loss다.</figcaption>
+</figure>
+</details>
+
+<h2 id="open">아직 남은 질문</h2>
+<ul>
+<li>가운데 무리를 다른 무리가 둘러싸고 있으면 $C$를 아무리 바꾸어도 직선 하나로는 잘 가를 수 없다. 그런데 $w=\sum_i\alpha_iy_ix_i$이므로 점수는 $\sum_i\alpha_iy_ix_i^\top x+b$다. 예측할 때 새 입력 $x$는 훈련 입력 $x_i$와의 내적에만 나온다. 이 내적을 다른 함수로 바꾸면 어떻게 될까? <a href="911-kernel-methods.html">Kernel method</a> 장에서 다룰 예정이다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+<div class="box recap">
+<p class="box-label">이 장에서 기억할 것</p>
+<p>훈련 예가 하나 이상 유한 개이고 $C>0$이라고 하자.</p>
+<ul>
+<li>제약을 $y_i(w^\top x_i+b)\ge1-\xi_i$로 바꾸고 slack variable $\xi_i$의 합에 $C$를 곱해 $\frac12\lVert w\rVert^2$에 더한 값을 가장 작게 한다. <a href="#thm-solution">가를 수 없는 자료에서도 optimal solution이 있다</a>.</li>
+<li>$w\ne0$이면 $\frac1{\lVert w\rVert}$은 <a href="#distance">경계에서 $y_i(w^\top x_i+b)=1$인 직선까지의 거리</a>다. 이보다 가까운 훈련 점이 있을 수 있다.</li>
+<li><a href="#thm-kkt">KKT conditions를 만족하는 $\alpha_i$</a>가 0보다 크고 $C$보다 작으면 그 점에서 $y_i(w^\top x_i+b)=1$이다. 거꾸로 이 값이 1이어도 $\alpha_i$는 0이나 $C$일 수 있다.</li>
+<li><a href="#thm-c">$C$를 크게 하면</a> $\lVert w\rVert$는 작아지지 않고 $\sum_i\xi_i$는 커지지 않는다.</li>
+</ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="q-distance">
+<p class="box-label">질문 1 · 가장 가까운 점</p>
+<p><a href="#fig-kinds">$C=\frac12$일 때의 optimal solution</a>에서 경계에 가장 가까운 훈련 점은 몇 번이고, 그 거리는 얼마인가?</p>
+<details><summary>답 보기</summary>
+<p>2번이고 거리는 0.8이다. 1번부터 차례로 $z$는 $1,\frac23,\frac{13}6,1,-\frac56$이다. 거리는 $z$의 절댓값을 $\lVert w\rVert=\frac56$으로 나눈 값이므로 1.2, 0.8, 2.6, 1.2, 1이다.</p>
+<p>$\frac1{\lVert w\rVert}=1.2$는 $z=1$인 직선까지의 거리이므로 답이 아니다.</p>
+</details>
+</div>
+
+<div class="box try" id="q-alpha">
+<p class="box-label">질문 2 · $z=1$인 점의 $\alpha_i$</p>
+<p>다섯 점에서 $C=\frac13$일 때의 optimal solution은 $w=(-\frac13,\frac23)$, $b=\frac23$이다. 1번의 $z$는 얼마인가? $\alpha_1$은 0보다 크고 $\frac13$보다 작은가?</p>
+<details><summary>답 보기</summary>
+<p>1번의 $z$는 1이지만 $\alpha_1=\frac13=C$다. 그래서 $C$보다 작지 않다.</p>
+<p>2번부터 차례로 $z$는 $\frac13,2,1,-\frac23$이므로 $\alpha_3=0$, $\alpha_2=\alpha_5=\frac13$이다. $\sum_i\alpha_iy_i=0$에서 $\alpha_1=\alpha_4$다. $w_2=3\alpha_1-\frac13=\frac23$이므로 $\alpha_1=\frac13$이다.</p>
+</details>
+</div>
+
+<div class="box try" id="q-separable">
+<p class="box-label">질문 3 · 가를 수 있는 자료라면</p>
+<p>5번을 $(2,0)$으로 옮기면 다섯 점을 가를 수 있다. 앞 장의 문제에서 optimal solution은 $w=(-2,2)$, $b=5$이고 $\alpha=(0,3,0,1,4)$다. Soft margin 문제에서 $C=5$와 $C=1$일 때도 이것이 optimal solution인가? $C=1$에서는 $w=(-\frac23,\frac23)$, $b=1$일 때의 목적함수의 값과 비교해 보자.</p>
+<details><summary>답 보기</summary>
+<p>$C=5$이면 그렇다. $\alpha_i$가 모두 5 이하이고 $\xi_i$가 모두 0이므로 <a href="#thm-kkt">이 장의 조건</a>을 만족한다. 다른 optimal solution은 없다. 있다면 <a href="#thm-solution">$\sum_i\xi_i$가 같으므로</a> $\xi_i$가 모두 0이고 $w$도 같다. 그러면 앞 장의 문제에서도 optimal solution인데, <a href="909-maximal-margin-classifier.html#thm-unique">그것은 하나뿐</a>이다.</p>
+<p>$C=1$이면 아니다. $w=(-2,2)$, $b=5$에서는 목적함수의 값이 4다. $w=(-\frac23,\frac23)$, $b=1$에서는 5번만 $\frac43$이 모자라 값이 $\frac49+\frac43=\frac{16}9$으로 더 작다.</p>
+</details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  // C, 12배 한 (w1, w2, b), z가 1보다 작은 점, 1/|w|, 모자란 만큼의 합, 틀린 점
+  const states = [["1/4", [-3, 6, 6], [0, 1, 3, 4], "1.789", "2.750", "5번"], ["1/3", [-4, 8, 8], [1, 4], "1.342", "2.333", "5번"], ["5/12", [-5, 8, 9], [1, 4], "1.272", "2.250", "5번"], ["1/2", [-6, 8, 10], [1, 4], "1.200", "2.167", "5번"], ["7/12", [-7, 8, 11], [1, 4], "1.129", "2.083", "5번"], ["2/3", [-8, 8, 12], [4], "1.061", "2.000", "5번"], ["3/4", [-8, 8, 12], [4], "1.061", "2.000", "5번"], ["5/6", [-8, 8, 12], [4], "1.061", "2.000", "5번"], ["11/12", [-8, 8, 12], [4], "1.061", "2.000", "5번"], ["1", [-8, 8, 12], [4], "1.061", "2.000", "5번"]];
+  const points = [[1, 1], [3, 0], [0, 2], [1, -2], [2, -1]];
+  const signs = [1, -1, 1, -1, 1];
+  const range = document.getElementById('c-range');
+  const current = () => states[Number(range.value) - 3];
+  const box = {x: [-1.6, 4.4], y: [-3, 3.2]};
+  const fig = Plot.create(document.getElementById('c-plot'), {
+    x: box.x, y: box.y, aspect: 6.2 / 6, maxWidth: 430,
+    xTicks: [-1, 1, 2, 3, 4], yTicks: [-2, -1, 1, 2, 3],
+    xFormat: () => '', yFormat: () => '',
+    pad: {l: 12, r: 26, t: 18, b: 12},
+    label: '다섯 점과 soft margin 문제의 경계. C를 키우면 파선이 바뀌다가 2/3부터 그대로다.'
+  }, function (fig) {
+    const s = current(), w = [s[1][0] / 12, s[1][1] / 12], b = s[1][2] / 12;
+    // 점수가 k인 직선
+    const line = (k, cls, dash) => {
+      const at = x => [x, (k - b - w[0] * x) / w[1]];
+      const node = fig.line(at(box.x[0]), at(box.x[1]), {cls: cls});
+      if (dash) node.style.strokeDasharray = dash;
+      const end = at(box.x[1])[1] <= box.y[1] ? at(box.x[1]) : [(k - b - w[1] * box.y[1]) / w[0], box.y[1]];
+      const top = end[1] === box.y[1];
+      fig.text(end, String(k).replace('-', '−'), {dx: top ? 2 : 6, dy: top ? -5 : 5, anchor: top ? 'middle' : 'start'});
+    };
+    line(1, 'muted', '6 5');
+    line(-1, 'muted', '6 5');
+    line(0, 'curve');
+    s[2].forEach(i => {
+      const p = points[i], r = (w[0] * p[0] + w[1] * p[1] + b - signs[i]) / (w[0] * w[0] + w[1] * w[1]);
+      const node = fig.line(p, [p[0] - r * w[0], p[1] - r * w[1]], {cls: 'curve'});
+      node.style.strokeWidth = '4';
+      node.style.strokeDasharray = '1 7';
+    });
+    points.forEach((p, i) => {
+      if (signs[i] > 0) fig.point(p, {cls: 'accent', r: 6});
+      else {
+        const mark = fig.point(p, {cls: 'warm', r: 6});
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('class', 'dot warm');
+        path.setAttribute('d', 'M' + fig.sx(p[0]) + ' ' + (fig.sy(p[1]) - 7) + 'l7 13h-14Z');
+        mark.replaceWith(path);
+      }
+    });
+    const near = [[16, 9, 'start'], [2, -13, 'middle'], [-12, 4, 'end'], [-14, 2, 'end'], [-14, 5, 'end']];
+    points.forEach((p, i) => fig.text(p, (i + 1) + '번', {dx: near[i][0], dy: near[i][1], anchor: near[i][2]}).classList.add('halo'));
+  });
+  function show() {
+    const s = current();
+    document.getElementById('c-val').textContent = s[0];
+    range.setAttribute('aria-valuetext', s[0]);
+    document.getElementById('c-inv').textContent = s[3];
+    document.getElementById('c-sum').textContent = s[4];
+    document.getElementById('c-bad').textContent = s[5];
+    fig.redraw();
+  }
+  range.addEventListener('input', show);
+  show();
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
