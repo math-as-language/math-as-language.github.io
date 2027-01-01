@@ -3,20 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>max-flow min-cut theorem과 duality · 수학이라는 언어</title>
+<title>Max-flow min-cut theorem: dual의 답에서 minimum cut 찾기 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="optimization">
 <meta name="book:order" content="1100">
-<meta name="book:summary" content="학교에서 본 &quot;최대 흐름 = 최소 절단&quot;은 linear programming duality의 한 경우인가?">
+<meta name="book:summary" content="Maximum flow를 구하는 linear program의 dual은 왜 minimum cut을 찾는 문제가 되나?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="학교에서 본 &quot;최대 흐름 = 최소 절단&quot;은 linear programming duality의 한 경우인가?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js"></script>
+<meta name="description" content="Maximum flow를 구하는 linear program의 dual은 왜 minimum cut을 찾는 문제가 되나?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/160-max-flow-min-cut-duality.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="max-flow min-cut theorem과 duality">
-<meta property="og:description" content="학교에서 본 &quot;최대 흐름 = 최소 절단&quot;은 linear programming duality의 한 경우인가?">
+<meta property="og:title" content="Max-flow min-cut theorem: dual의 답에서 minimum cut 찾기">
+<meta property="og:description" content="Maximum flow를 구하는 linear program의 dual은 왜 minimum cut을 찾는 문제가 되나?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/160-max-flow-min-cut-duality.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,13 +33,528 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>max-flow min-cut theorem과 duality</h1>
-  <p class="lead">학교에서 본 &quot;최대 흐름 = 최소 절단&quot;은 linear programming duality의 한 경우인가?</p>
+<h1>Max-flow min-cut theorem: dual의 답에서 minimum cut 찾기</h1>
+<p class="lead">Maximum flow를 구하는 linear program의 dual은 왜 minimum cut을 찾는 문제가 되나?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<h2 id="problem">가장 큰 흐름도 6, 가장 작은 cut도 6</h2>
+
+<p><a href="045-network-optimization.html#flow">연결망 위의 최적화</a> 장에서는 관마다 용량이 정해진 연결망에서 S부터 T까지 물을 가장 많이 보냈다. 앞 장처럼 꼭짓점을 node, 방향이 있는 관을 arc라고 하자. Arc $e$의 용량 $c(e)$는 $u_e$로, 보내는 양 $f(e)$는 $x_e$로 쓴다.</p>
+
+<figure id="fig-network">
+<div class="plot-host" id="network-plot"></div>
+<figcaption><b>크기가 6인 흐름과 용량이 6인 cut.</b> Arc 옆의 수는 '보내는 양/용량'이다. 색칠한 S, A, C의 무리에서 나가는 arc는 주황색이다. S와 T가 아닌 node에서는 들어오는 양과 나가는 양이 같다.</figcaption>
+</figure>
+
+<p>S에서 나가는 양 $4+2=6$이 흐름의 크기다. 그 장에서는 S의 무리와 T의 무리로 나눈 것을 절단이라고 했고, 여기서는 <b>cut</b>이라고 쓴다. S의 무리에서 나가는 arc의 용량을 더한 $2+2+2=6$이 이 cut의 용량이다. 어떤 흐름의 크기도 어떤 cut의 용량보다 크지 않으므로 이 흐름과 이 cut이 모두 최적이다. 크기가 가장 큰 흐름을 <b>maximum flow(최대 흐름)</b>, 용량이 가장 작은 cut을 <b>minimum cut(최소 절단)</b>이라고 한다.</p>
+
+<p>그 장에서는 증가 경로로 흐름을 늘려 두 수가 같음을 보였다. 여기서는 상계에서 시작한다. Maximum flow를 구하는 문제는 linear program이므로, 가장 작은 상계를 구하는 dual이 있다. <a href="153-strong-duality.html#thm-strong-duality">Strong duality</a>에 따라 이 연결망에서는 dual의 최솟값도 6이다.</p>
+
+<p>그런데 cut은 A, B, C, D를 각각 S의 무리에 넣을지 말지만 정하면 되므로 $2^4=16$개뿐이다. Dual의 변수는 실수여서 가능한 해가 무한히 많다.</p>
+
+<p class="question">실수 전체에서 구한 dual의 최솟값이 왜 cut 16개의 용량 가운데 가장 작은 것과 같을까?</p>
+
+<h2 id="multiply">Flow balance 식을 더하면 cut의 용량이 상계로 나온다</h2>
+
+<p>Dual을 만들려면 먼저 maximum flow를 구하는 문제를 등식과 부등식으로 써야 한다. 앞 장의 <a href="159-min-cost-flow-and-unimodularity.html#def-min-cost-flow">flow balance 식</a>은 node에서 나가는 양에서 들어오는 양을 뺀 값이 net supply와 같다는 식이었다. A, B, C, D의 net supply는 0이지만, S와 T의 net supply는 구하려는 크기로 정해지므로 아직 모른다.</p>
+
+<p>그래서 T에 온 양을 S로 돌려보내는 arc TS를 더한다. 그러면 모든 node의 net supply가 0이 되고, TS로 보내는 양 $x_{TS}$가 흐름의 크기다. TS에는 용량의 제한이 없다. 처음부터 있던 arc의 집합을 $E$로 쓰고, TS는 $E$에 넣지 않는다.</p>
+
+<p>$x_{TS}$의 상계를 구하자. S, A, C의 식은 차례로 다음과 같다.</p>
+
+$$\begin{aligned}
+&amp;x_{SA}+x_{SB}-x_{TS}=0\\
+&amp;x_{AB}+x_{AC}-x_{SA}=0\\
+&amp;x_{CD}-x_{AC}=0
+\end{aligned}$$
+
+<p>세 식을 모두 더하면 $x_{SA}$와 $x_{AC}$는 한 식에서 더하고 다른 식에서 빼므로 없어진다.</p>
+
+$$\begin{aligned}
+x_{TS}&amp;=x_{SB}+x_{AB}+x_{CD}\\
+&amp;\le2+2+2=6
+\end{aligned}$$
+
+<p>S, A, C의 무리에서 나가는 arc만 남아서 우변이 cut의 용량이다. 연결망 위의 최적화 장에서 한 계산과 같다.</p>
+
+<p>무리로 들어오는 arc가 있으면 어떻게 될까? S의 식에 B의 식 $x_{BD}+x_{BT}-x_{SB}-x_{AB}=0$을 더하면, A에서 B로 들어오는 $x_{AB}$가 빼는 항으로 남는다.</p>
+
+$$\begin{aligned}
+x_{TS}&amp;=x_{SA}+x_{BD}+x_{BT}-x_{AB}\\
+&amp;\le5+3+4=12
+\end{aligned}$$
+
+<p>$x_{AB}\ge0$이므로 $-x_{AB}$는 0 이하다. 그래서 들어오는 arc의 용량은 상계에 넣지 않아도 된다.</p>
+
+<figure id="fig-multipliers">
+<div class="plot-host" id="multipliers-plot"></div>
+<figcaption><b>S와 B의 식만 더한다.</b> Node 옆의 수는 그 node의 식에 곱한 수다. 상계에는 1을 곱한 node에서 0을 곱한 node로 가는 주황색 arc의 용량만 들어간다. 점선은 들어오는 arc다.</figcaption>
+</figure>
+
+<div class="box definition" id="def-cut">
+<p class="box-label">정의 · cut과 용량</p>
+<p>유한한 유향그래프에 서로 다른 두 node S와 T가 있다고 하자. S는 들어 있고 T는 들어 있지 않은 node의 집합 $R$을 <b>cut</b>이라고 한다.</p>
+<p>$R$의 node에서 $R$ 밖의 node로 가는 arc의 용량을 모두 더한 값을 <b>$R$의 용량</b>이라고 한다. $R$로 들어오는 arc의 용량은 더하지 않는다.</p>
+</div>
+
+<p>S로 들어오는 arc가 있는 연결망도 있으므로, 흐름의 크기는 S에서 나가는 양에서 S로 들어오는 양을 뺀 값으로 정한다. 이 값도 $x_{TS}$다. 어느 cut $R$이든 $R$의 node의 식을 모두 더하면, $x_{TS}$는 $R$에서 나가는 흐름의 합에서 들어오는 흐름의 합을 뺀 값이다. 그래서 $R$의 용량 이하다.</p>
+
+<h2 id="dual">곱하는 수를 정하는 문제가 dual이다</h2>
+
+<p>지금까지는 식마다 1이나 0을 곱해 더했다. 등식의 양변에는 어떤 수를 곱해도 되는데, 꼭 0과 1이어야 할까?</p>
+
+<p>S, A, C의 식에는 1을, B와 D의 식에는 $\frac12$을, T의 식에는 0을 곱해 더해 보자. D의 식은 $x_{DT}-x_{CD}-x_{BD}=0$이다.</p>
+
+$$\begin{aligned}
+&amp;x_{TS}=x_{SB}+x_{AB}+x_{CD}\\
+&amp;\quad+\tfrac12(x_{BD}+x_{BT}-x_{SB}-x_{AB})\\
+&amp;\quad+\tfrac12(x_{DT}-x_{CD}-x_{BD})\\
+&amp;=\tfrac12(x_{SB}+x_{AB}+x_{CD})\\
+&amp;\quad+\tfrac12(x_{DT}+x_{BT})\\
+&amp;\le\tfrac12(2+2+2+3+4)=\tfrac{13}2
+\end{aligned}$$
+
+<p>$\frac{13}2$도 흐름의 크기의 상계다. 그러나 이 연결망에서는 cut의 용량이 모두 정수이므로 $\frac{13}2$은 어느 cut의 용량도 아니다.</p>
+
+<figure id="fig-half">
+<div class="plot-host" id="half-plot"></div>
+<figcaption><b>$\frac12$을 곱해도 상계가 나온다.</b> 주황색 arc의 용량에는 시작 node의 수에서 끝 node의 수를 뺀 $\frac12$을 곱한다. 회색 arc는 두 수가 같아서 상계에 들어가지 않는다.</figcaption>
+</figure>
+
+<p>상계가 나오는 수의 조건을 문자로 쓰자. Node $v$의 식에 곱하는 수를 $\pi_v$로 쓴다. Node $i$에서 node $j$로 가는 arc $e$의 $x_e$는 $i$의 식에서 더하고 $j$의 식에서 빼므로, 모두 더하면 계수가 $\pi_i-\pi_j$다. $x_{TS}$의 계수는 $\pi_T-\pi_S$이고, 이 항을 이항하면 다음 등식을 얻는다.</p>
+
+$$(\pi_S-\pi_T)x_{TS}=\sum_{e\in E}(\pi_i-\pi_j)x_e$$
+
+<p>우변의 $x_e$를 용량으로 바꾸려면 계수가 0 이상이어야 한다. 그래서 $\pi_i-\pi_j$ 이상이면서 0 이상인 수 $y_e$를 arc마다 정해 계수를 바꾼다.</p>
+
+$$\begin{aligned}
+x_{TS}&amp;\le(\pi_S-\pi_T)x_{TS}\\
+&amp;\le\sum_{e\in E}y_ex_e\le\sum_{e\in E}u_ey_e
+\end{aligned}$$
+
+<p>첫째 부등식은 $\pi_S-\pi_T\ge1$이고 $x_{TS}\ge0$이면 성립한다. 둘째는 위의 등식과 $y_e\ge\pi_i-\pi_j$, $x_e\ge0$에서 나오고, 셋째는 $y_e\ge0$이고 $x_e\le u_e$여서 성립한다. 이렇게 얻는 상계 가운데 가장 작은 것을 구하는 문제가 dual이다.</p>
+
+<div class="box theorem" id="formula-dual">
+<p class="box-label">공식 · maximum flow를 구하는 linear program과 그 dual</p>
+<p>$A$는 arc TS까지 넣은 그래프의 <a href="159-min-cost-flow-and-unimodularity.html#def-incidence">incidence matrix</a>, $x$는 $x_{TS}$까지 넣은 벡터다. Arc $e$는 node $i$에서 node $j$로 간다.</p>
+$$\begin{aligned}
+\text{maximize }&amp;x_{TS}\\
+\text{subject to }&amp;Ax=0,\ x_{TS}\ge0,\\
+&amp;0\le x_e\le u_e\quad(e\in E)
+\end{aligned}$$
+$$\begin{aligned}
+\text{minimize }&amp;\sum_{e\in E}u_ey_e\\
+\text{subject to }&amp;\pi_S-\pi_T\ge1,\\
+&amp;y_e\ge\pi_i-\pi_j,\\
+&amp;y_e\ge0\quad(e\in E)
+\end{aligned}$$
+<p>모든 $x_e$가 0인 흐름의 크기가 0이므로 $x_{TS}\ge0$을 넣어도 최댓값은 같다.</p>
+<p>$\pi_v$는 등식에 곱하는 수이므로 음수여도 되고, $y_e$는 부등식 $x_e\le u_e$에 곱하는 수이므로 0 이상이어야 한다. $\pi$를 정했을 때 가장 작은 $y_e$는 $(\pi_i-\pi_j)^+$다. $z^+$는 $z&gt;0$이면 $z$, 아니면 0이다.</p>
+</div>
+
+<p>Dual의 feasible solution에서 $\sum u_ey_e$의 값을 dual의 값이라고 하자. Cut $R$의 node에 1, 나머지 node에 0을 곱하고 $y_e$를 가장 작게 잡아 보자. $R$에서 나가는 arc에서만 $y_e=1-0=1$이고 나머지 arc에서는 $y_e=0$이다. 그래서 dual의 값은 $R$의 용량이다. <b>Cut마다 0과 1만 쓴 dual의 feasible solution이 하나씩 나온다.</b></p>
+
+<p>그러므로 dual의 최솟값은 minimum cut의 용량 이하다. 0과 1이 아닌 수까지 쓰면 더 작아질 수도 있을까? 이 연결망에서는 크기가 6인 흐름이 있어 그럴 수 없다. 흐름을 찾지 않고도 더 작아지지 않는다는 것을 알 수 있을까?</p>
+
+<h2 id="levels">$\frac{13}2$은 두 cut의 용량의 평균이다</h2>
+
+<p>$\frac{13}2$을 얻을 때 B와 D에 곱한 $\frac12$을 0이나 1로 바꾸면 cut이 된다.</p>
+
+<div class="box attempt" id="attempt-round">
+<p class="box-label">시도 · $\frac12$을 모두 1로, 또는 모두 0으로 바꾼다</p>
+<p>모두 1로 바꾸면 cut {S, A, B, C, D}의 용량 $3+4=7$이, 모두 0으로 바꾸면 cut {S, A, C}의 용량 6이 나온다.</p>
+<p class="verdict"><b>막힌 곳.</b> 하나는 $\frac{13}2$보다 크고 하나는 작다. 용량을 계산하기 전에는 어느 쪽이 작은지 모른다. $\frac13$과 $\frac23$처럼 0과 1 사이의 수가 여럿이면 어디까지 1로 바꿀지도 정해야 한다.</p>
+</div>
+
+<p>하나를 정하지 말고 두 cut을 함께 보자. $\frac{13}2$을 구한 식은 다음처럼 묶을 수 있다.</p>
+
+$$\tfrac{13}2=\tfrac12(2+2+2)+\tfrac12(3+4)$$
+
+<p>앞의 괄호는 {S, A, C}의 용량, 뒤의 괄호는 {S, A, B, C, D}의 용량이다. $\frac{13}2$은 두 cut의 용량의 평균이다. 두 용량이 모두 평균보다 클 수는 없으므로 적어도 하나는 $\frac{13}2$ 이하다.</p>
+
+<p>0과 1 사이의 수가 여럿이면 $0&lt;t\le1$인 기준 $t$를 정해, 곱하는 수가 $t$ 이상인 node를 모은다. S의 수는 1이고 T의 수는 0이므로 모은 집합은 cut이다. 앞의 예에서는 $t\le\frac12$이면 {S, A, B, C, D}, $t&gt;\frac12$이면 {S, A, C}다. 두 구간의 길이가 평균에서 두 용량에 곱한 가중치와 같다.</p>
+
+<p>A와 C에 곱하는 수 $a$, B와 D에 곱하는 수 $b$를 바꾸어 보자. $y_e$는 늘 가장 작게 잡는다. Dual의 값을 6보다 작게 만들 수 있을까? $a=\frac23$, $b=\frac13$이면 cut은 몇 개 나올까?</p>
+
+<figure class="interactive" id="fig-levels">
+<div class="plot-host" id="levels-plot"></div>
+<p class="readout" id="levels-readout" aria-live="polite"></p>
+<div class="controls">
+<div class="control"><label for="levels-a">A와 C에 곱하는 수 $a$ = <b id="levels-a-value">1</b></label><input type="range" id="levels-a" min="0" max="12" step="1" value="12"></div>
+<div class="control"><label for="levels-b">B와 D에 곱하는 수 $b$ = <b id="levels-b-value">1/2</b></label><input type="range" id="levels-b" min="0" max="12" step="1" value="6"></div>
+</div>
+<figcaption><b>기준 $t$의 구간마다 cut이 하나씩 나온다.</b> Node 옆의 수는 곱한 수이고, $y_e&gt;0$인 arc는 주황색이다. 아래 막대는 $0&lt;t\le1$을 cut이 같은 구간으로 나눈 것이고, 안의 수는 그 cut의 용량이다.</figcaption>
+</figure>
+
+<p>$a=\frac23$, $b=\frac13$이면 cut이 셋 나오고 용량은 $t$가 작은 쪽부터 7, 6, 7이다. Dual의 값 $\frac{20}3$은 세 용량에 구간의 길이 $\frac13$을 곱해 더한 값이다. 왜 이런 평균이 되는지 arc마다 살펴보자.</p>
+
+<figure id="fig-intervals">
+<svg class="plot" viewBox="0 0 360 292" width="360" height="292" role="img" aria-label="arc마다 그 arc가 cut에서 나가는 기준 t의 구간을 막대로 그렸다. SA는 2/3부터 1까지, SB는 1/3부터 1까지, AB와 CD는 1/3부터 2/3까지, DT와 BT는 0부터 1/3까지다. 세로로 더하면 7, 6, 7이고 오른쪽의 길이 곱하기 용량을 더하면 20/3이다.">
+<text class="label muted" x="82" y="16" text-anchor="middle" style="font-size:12.5px">{S, A, B,</text>
+<text class="label muted" x="82" y="31" text-anchor="middle" style="font-size:12.5px">C, D}</text>
+<text class="label muted" x="158" y="30" text-anchor="middle" style="font-size:12.5px">{S, A, C}</text>
+<text class="label muted" x="234" y="30" text-anchor="middle" style="font-size:12.5px">{S}</text>
+<text class="label muted" x="317" y="16" text-anchor="middle" style="font-size:12.5px">길이</text><text class="label muted" x="317" y="31" text-anchor="middle" style="font-size:12.5px">× 용량</text>
+<path class="grid" fill="none" d="M44 40V222 M120 40V222 M196 40V222 M272 40V222"/>
+<text class="label" x="34" y="60" text-anchor="end">SA</text><rect class="area fill-warm" x="196" y="44" width="76" height="22"/>
+<text class="label" x="234" y="60" text-anchor="middle">5</text>
+<text class="label" x="317" y="60" text-anchor="middle">5/3</text>
+<text class="label" x="34" y="89" text-anchor="end">SB</text><rect class="area fill-warm" x="120" y="73" width="152" height="22"/>
+<text class="label" x="158" y="89" text-anchor="middle">2</text>
+<text class="label" x="234" y="89" text-anchor="middle">2</text>
+<text class="label" x="317" y="89" text-anchor="middle">4/3</text>
+<text class="label" x="34" y="118" text-anchor="end">AB</text><rect class="area fill-warm" x="120" y="102" width="76" height="22"/>
+<text class="label" x="158" y="118" text-anchor="middle">2</text>
+<text class="label" x="317" y="118" text-anchor="middle">2/3</text>
+<text class="label" x="34" y="147" text-anchor="end">CD</text><rect class="area fill-warm" x="120" y="131" width="76" height="22"/>
+<text class="label" x="158" y="147" text-anchor="middle">2</text>
+<text class="label" x="317" y="147" text-anchor="middle">2/3</text>
+<text class="label" x="34" y="176" text-anchor="end">DT</text><rect class="area fill-warm" x="44" y="160" width="76" height="22"/>
+<text class="label" x="82" y="176" text-anchor="middle">3</text>
+<text class="label" x="317" y="176" text-anchor="middle">1</text>
+<text class="label" x="34" y="205" text-anchor="end">BT</text><rect class="area fill-warm" x="44" y="189" width="76" height="22"/>
+<text class="label" x="82" y="205" text-anchor="middle">4</text>
+<text class="label" x="317" y="205" text-anchor="middle">4/3</text>
+<path class="axis" fill="none" d="M44 222H272"/>
+<text class="tick" x="44" y="239" text-anchor="middle">0</text>
+<text class="tick" x="120" y="239" text-anchor="middle">1/3</text>
+<text class="tick" x="196" y="239" text-anchor="middle">2/3</text>
+<text class="tick" x="272" y="239" text-anchor="middle">1</text>
+<text class="tick" x="34" y="239" text-anchor="end">t</text>
+<text class="label" x="34" y="273" text-anchor="end">합</text>
+<text class="label accent" x="82" y="273" text-anchor="middle" style="font-size:16px">7</text>
+<text class="label accent" x="158" y="273" text-anchor="middle" style="font-size:16px">6</text>
+<text class="label accent" x="234" y="273" text-anchor="middle" style="font-size:16px">7</text>
+<text class="label accent" x="317" y="273" text-anchor="middle" style="font-size:16px">20/3</text>
+</svg>
+<figcaption><b>같은 막대를 세로로도 가로로도 더한다.</b> $a=\frac23$, $b=\frac13$인 해다. 막대는 그 arc가 cut에서 나가는 $t$의 구간이고, 안의 수는 용량이다. AC와 BD는 어느 $t$에서도 나가지 않는다. 세로로 더한 7, 6, 7에 각각 길이 $\frac13$을 곱해 더해도 $\frac{20}3$이다.</figcaption>
+</figure>
+
+<p>Node $i$에서 node $j$로 가는 arc $e$는 $i$가 cut에 들어 있고 $j$는 들어 있지 않을 때, 즉 $\pi_j&lt;t\le\pi_i$일 때 cut에서 나간다. 이 구간의 길이는 $\pi_i-\pi_j$이고, $\pi_i\le\pi_j$이면 이런 $t$가 없다. 두 경우 모두 길이는 $(\pi_i-\pi_j)^+$, 즉 가장 작게 잡은 $y_e$다. 그래서 arc마다 막대의 길이에 용량을 곱해 더하면 dual의 값 $\sum u_ey_e$다. 구간마다 안의 수를 세로로 더하면 그 구간의 cut의 용량이 나온다. 여기에 구간의 길이를 곱해 모두 더해도 된다. 두 계산은 더하는 순서만 다르므로 값이 같고, 구간의 길이를 모두 더하면 1이다.</p>
+
+<p><b>$\pi_S=1$, $\pi_T=0$이고 나머지 $\pi_v$가 0 이상 1 이하이며 $y_e$를 가장 작게 잡으면, dual의 값은 기준 $t$로 만든 cut의 용량의 가중평균이다.</b> 그래서 그 가운데 용량이 dual의 값 이하인 cut이 있다. 첫 연결망에서는 cut의 용량이 모두 6 이상이므로 평균도 6보다 작아질 수 없다.</p>
+
+<h2 id="theorem">용량이 0 이상의 실수이면 dual의 최솟값은 minimum cut의 용량이다</h2>
+
+<p>Dual의 feasible solution에는 $\pi_v$가 0보다 작거나 1보다 큰 것도, $y_e$를 필요한 것보다 크게 잡은 것도 있다. 이런 해는 값을 키우지 않고 평균이 되는 해로 바꿀 수 있다. 모든 $\pi_v$에서 $\pi_T$를 빼고, 1보다 큰 수는 1로, 0보다 작은 수는 0으로 바꾼다. 그러면 S의 수는 1, T의 수는 0이 된다. 두 수의 대소는 반대가 되지 않고 차의 절댓값도 커지지 않으므로 $(\pi_i-\pi_j)^+$는 커지지 않는다. 용량이 0 이상이므로, $y_e$를 가장 작게 다시 잡으면 dual의 값도 커지지 않는다.</p>
+
+<p>바꾼 해의 값은 cut의 용량의 가중평균이므로, 처음의 해가 무엇이든 용량이 그 값 이하인 cut이 있다. 따라서 dual의 최솟값은 minimum cut의 용량과 같다.</p>
+
+<div class="box theorem" id="thm-max-flow-min-cut">
+<p class="box-label">정리 1 · max-flow min-cut theorem</p>
+<p>Node와 arc가 유한 개이고, S와 T는 서로 다른 node이며, 용량은 모두 0 이상의 실수라고 하자. 그러면 maximum flow가 있고, 그 크기는 minimum cut의 용량과 같다.</p>
+</div>
+
+<div class="box proof" id="proof-max-flow-min-cut">
+<p class="box-label">증명 · dual의 최적해를 cut의 평균으로 나타낸다</p>
+<details>
+<summary>증명 보기</summary>
+<p>Strong duality로 얻은 dual의 최적해를 모든 $\pi_v$가 0 이상 1 이하인 최적해로 바꾼다. 그 값을 cut의 용량의 가중평균으로 쓰면, 평균에 들어간 cut이 모두 minimum cut이다.</p>
+<ol>
+<li><b>Maximum flow와 dual의 최적해가 있고, 크기와 dual의 값은 같다. 어느 cut의 용량도 이 값 이상이다.</b>
+<ul>
+<li>모든 $x_e$가 0인 흐름의 크기가 0이므로 크기가 음수인 흐름은 maximum flow가 아니다. 그래서 $x_{TS}\ge0$을 넣어도 크기의 최댓값은 같다.</li>
+<li>등식 $Ax=0$을 두 부등식 $Ax\le0$, $-Ax\le0$으로 쓰자. 등식마다 생기는 두 가중치의 차에는 <a href="153-strong-duality.html#other-forms">부호 조건이 없다</a>. 그 차에 $-1$을 곱한 수를 $\pi_v$로 쓰자. 그러면 $x_e$의 dual 제약은 $y_e-(\pi_i-\pi_j)\ge0$, $x_{TS}$의 dual 제약은 $\pi_S-\pi_T\ge1$이 되어 <a href="#formula-dual">위의 dual</a>과 같다.</li>
+<li>모든 변수가 0이면 제약을 만족한다. 또 S로 들어오는 양은 0 이상이므로 $x_{TS}$는 S에서 나가는 arc의 용량의 합 이하다. 즉 이 linear program은 feasible이고 목적함수의 값에 상계가 있다.</li>
+<li><a href="153-strong-duality.html#thm-strong-duality">Strong duality</a>에 따라 두 문제에 최적해가 있고 최적값이 같다. 그 값을 $M$이라고 하자.</li>
+<li>Cut마다 값이 그 용량과 같은 dual의 feasible solution이 있다. $M$은 dual의 최솟값이므로 모든 cut의 용량은 $M$ 이상이다.</li>
+</ul>
+</li>
+<li><b>$\pi_S=1$, $\pi_T=0$이고 모든 $\pi_v$가 0 이상 1 이하이며 $y_e=(\pi_i-\pi_j)^+$인 dual의 최적해가 있다.</b>
+<ul>
+<li>Dual의 최적해를 하나 잡고 모든 $\pi_v$에서 $\pi_T$를 뺀다. 제약에는 차만 있으므로 제약은 그대로 성립하고 값도 같다. 이제 $\pi_T=0$이고 $\pi_S\ge1$이다.</li>
+<li>1보다 큰 수는 1로, 0보다 작은 수는 0으로 바꾼다. $\pi_S$는 1이 되고 $\pi_T$는 0 그대로다.</li>
+<li>두 수의 대소는 반대가 되지 않고 차의 절댓값은 커지지 않는다. 그래서 $(\pi_i-\pi_j)^+$도 커지지 않는다.</li>
+<li>$y_e$를 바꾼 $\pi$의 $(\pi_i-\pi_j)^+$로 정한다. 제약을 모두 만족하고, 처음의 $y_e$ 이하다.</li>
+<li>$u_e\ge0$이므로 dual의 값은 커지지 않는다. 처음의 값이 최솟값 $M$이었으므로 바꾼 뒤의 값도 $M$이다.</li>
+</ul>
+</li>
+<li><b>$M$은 cut 하나 이상의 용량의 가중평균이고, 가중치는 모두 양수다.</b>
+<ul>
+<li>$\pi_v$에 나오는 서로 다른 수를 $0=t_0&lt;t_1&lt;\cdots&lt;t_q=1$이라 하고, $l=1,\ldots,q$마다 $\pi_v\ge t_l$인 node의 집합을 $R_l$이라고 하자.</li>
+<li>$\pi_S=1\ge t_l$이고 $\pi_T=0&lt;t_l$이므로 $R_l$은 cut이다. Node $i$에서 node $j$로 가는 arc $e$가 $R_l$에서 나갈 필요충분조건은 $\pi_j&lt;t_l\le\pi_i$다.</li>
+<li>$\pi_i=t_m$, $\pi_j=t_n$이라고 하자. $m&gt;n$이면 이런 $l$은 $n+1,\ldots,m$이고, $t_l-t_{l-1}$을 모두 더하면 $t_m-t_n=\pi_i-\pi_j$다. $m\le n$이면 이런 $l$이 없어 합은 0이다. 두 경우 모두 합은 $y_e$다.</li>
+<li>$u_e$를 곱해 모든 arc에서 더한 뒤 더하는 순서를 바꾼다.
+$$\begin{aligned}
+&amp;\sum_{l=1}^q(t_l-t_{l-1})(R_l\text{의 용량})\\
+&amp;\quad=\sum_{e\in E}u_ey_e=M
+\end{aligned}$$</li>
+<li>가중치 $t_l-t_{l-1}$은 모두 양수이고, 더하면 $t_q-t_0=1$이다.</li>
+</ul>
+</li>
+<li><b>$R_1,\ldots,R_q$는 모두 minimum cut이고 용량은 $M$이다.</b>
+<ul>
+<li>1단계에 따라 모든 cut의 용량은 $M$ 이상이다. 가중치가 모두 양수이므로 $R_1,\ldots,R_q$의 용량이 하나라도 $M$보다 크면 가중평균도 $M$보다 크다.</li>
+<li>따라서 이 cut들은 모두 용량이 $M$인 minimum cut이다. $M$은 maximum flow의 크기이기도 하다.</li>
+</ul>
+</li>
+</ol>
+</details>
+<p><b>이 증명이 뜻하는 것.</b> 평균이 가장 작은 값과 같으려면 평균에 들어간 값이 모두 가장 작아야 한다. 그래서 dual의 최적해에 분수가 있어도, 위의 방법으로 모든 수를 0 이상 1 이하로 바꾸면 $0&lt;t\le1$인 어느 기준 $t$에서나 minimum cut이 나온다.</p>
+</div>
+
+<p><a href="045-network-optimization.html#formula-flow">연결망 위의 최적화</a> 장에서는 용량이 정수이면 증가 경로로 흐름을 늘리는 일이 끝나고, 그때 용량이 흐름의 크기와 같은 cut이 있음을 보였다. 실수 용량에서는 정리가 성립한다고만 적었다. 정리 1의 증명에서는 용량이 정수라는 조건을 쓰지 않았고, maximum flow가 있다는 것도 strong duality에서 얻었다.</p>
+
+<p>용량에 무리수가 있으면 경로를 정하는 차례에 따라 흐름을 늘리는 일이 끝나지 않고, 흐름의 크기가 maximum flow의 크기보다 작은 수에 수렴할 수도 있다.</p>
+
+<details id="endless">
+<summary>흐름을 늘리는 일이 끝나지 않는 예</summary>
+<p>Node는 S, 1, 2, 3, 4, T이고 $r=\frac{\sqrt5-1}2\approx0.618$이다. 용량은 2→1과 2→3이 1, 4→3이 $r$이고, S→1, S→2, S→4, 1→T, 3→T, 4→T가 모두 4다.</p>
+<p>경로는 지나는 node를 차례로 적는다. 화살표와 반대로 지나는 arc에서는 그 경로로 늘리는 양만큼 흐름을 줄인다. 먼저 S23T로 1을 보낸다. 그 뒤로 S4321T, S234T, S4321T, S123T를 차례로 되풀이하며, 매번 그 경로로 늘릴 수 있는 만큼 늘린다. 늘어나는 양이 언제나 양수여서 끝나지 않고, 흐름의 크기는 $2+\sqrt5\approx4.236$에 수렴한다.</p>
+<p>그러나 S1T로 4, S4T로 4, S23T로 1을 보낸 흐름의 크기는 9다.</p>
+</details>
+
+<p>Minimum cut 하나로 해를 만들면 값이 dual의 최솟값과 같다. 그래서 <b>0과 1로 된 dual의 최적해가 언제나 있다.</b> 그러나 모든 최적해가 0과 1로 되어 있는 것은 아니다. SB의 용량을 2에서 3으로 늘려 보자.</p>
+
+<figure id="fig-two-cuts">
+<div class="plot-host" id="two-cuts-plot"></div>
+<figcaption><b>SB의 용량이 3이면 minimum cut이 둘이다.</b> 두 점선은 {S, A, C}와 {S, A, B, C, D}의 경계이고 두 용량은 모두 7이다. Node 옆에는 두 cut의 0과 1을 평균한 수를 적었다. $y_e$를 가장 작게 잡으면 값이 7이므로 이 해도 dual의 최적해다.</figcaption>
+</figure>
+
+<p>용량이 모두 정수이면 모든 $x_e$가 정수인 maximum flow도 있다. TS의 단위 비용을 $-1$, 나머지 단위 비용과 net supply를 모두 0으로 두면 비용 $-x_{TS}$가 아래로 유계여서, 앞 장의 <a href="159-min-cost-flow-and-unimodularity.html#thm-flow-integrality">흐름의 정수 최적해</a> 정리를 쓸 수 있다. 0과 1로 된 dual의 최적해는 용량이 정수가 아니어도 있다.</p>
+
+<div class="box key" id="key-answer">
+<p class="box-label">답</p>
+<p>Cut마다 값이 그 용량과 같은 dual의 feasible solution이 있고, dual의 feasible solution마다 용량이 그 값 이하인 cut이 있기 때문이다. Cut에 들어 있는 node의 flow balance 식에 1, 나머지 식에 0을 곱하고 $y_e$를 가장 작게 잡으면 dual의 값은 그 cut의 용량이다.</p>
+<p>S의 식에 1, T의 식에 0, 나머지 식에 0 이상 1 이하의 수를 곱하고 $y_e$를 가장 작게 잡으면 dual의 값은 cut의 용량의 가중평균이어서, 용량이 그 값 이하인 cut이 있다. 용량이 모두 0 이상의 실수이므로, 다른 feasible solution은 값을 키우지 않고 이런 해로 바꿀 수 있다. 그래서 dual의 최솟값은 minimum cut의 용량이고, strong duality에 따라 maximum flow의 크기와 같다.</p>
+</div>
+
+<h2 id="use-cut">Minimum cut으로 할 수 있는 일</h2>
+
+<p>다음 두 결과는 모두 maximum flow의 크기와 minimum cut의 용량이 같다는 정리 1에서 나온다.</p>
+
+<h3 id="saturated">흐름과 cut이 둘 다 최적인지 확인한다</h3>
+
+<p>흐름의 크기는 cut $R$에서 나가는 흐름의 합에서 들어오는 흐름의 합을 뺀 값이었다. 그래서 다음이 성립한다.</p>
+
+$$\begin{aligned}
+&amp;(R\text{의 용량})-x_{TS}\\
+&amp;\quad=\sum_{\text{나가는 }e}(u_e-x_e)+\sum_{\text{들어오는 }e}x_e
+\end{aligned}$$
+
+<p>첫째 합은 $R$에서 나가는 arc에 남은 용량, 둘째 합은 $R$로 들어오는 흐름이다.</p>
+
+<p>첫 그림의 흐름에서 cut {S, A, C, D}를 보자. 나가는 arc는 모두 용량만큼 차 있지만 BD로 1이 들어오므로, 용량은 크기보다 1 큰 7이다. 나가는 arc만 보면 minimum cut인지 알 수 없다.</p>
+
+<div class="box theorem" id="thm-saturated">
+<p class="box-label">정리 2 · 흐름과 cut이 둘 다 최적일 조건</p>
+<p>정리 1의 연결망에서 어떤 흐름이 maximum flow이고 cut $R$이 minimum cut일 필요충분조건은 다음 두 조건이 모두 성립하는 것이다.</p>
+<ul>
+<li>$R$에서 나가는 arc에서는 모두 $x_e=u_e$다.</li>
+<li>$R$로 들어오는 arc에서는 모두 $x_e=0$이다.</li>
+</ul>
+</div>
+
+<p>위 등식의 우변의 항은 모두 0 이상이다. 둘 다 최적이면 정리 1에 따라 좌변이 0이므로 모든 항이 0이다. 거꾸로 모든 항이 0이면 흐름의 크기와 $R$의 용량이 같다. 어떤 흐름의 크기도 어떤 cut의 용량보다 크지 않으므로 둘 다 최적이다. <a href="153-strong-duality.html#thm-complementary-slackness">Complementary slackness</a>를 흐름과 cut에 쓴 것과 같다.</p>
+
+<h3 id="wider">어느 arc의 용량을 늘려야 하나</h3>
+
+<p>Arc $e$의 용량을 $\delta$만큼 늘리면 $e$가 나가는 cut의 용량만 $\delta$만큼 늘어난다. 새 크기는 정리 1에 따라 늘린 뒤의 cut의 용량 가운데 가장 작은 것이다.</p>
+
+<div class="box theorem" id="thm-capacity">
+<p class="box-label">정리 3 · 용량을 늘릴 때의 maximum flow</p>
+<p>정리 1의 연결망에서 maximum flow의 크기가 $M$이라고 하자. 나머지 용량은 그대로 두고 arc $e$의 용량만 $\delta&gt;0$만큼 늘린다.</p>
+<ul>
+<li>$e$가 <b>모든</b> minimum cut에서 나간다고 하자. $M+\delta$가 $e$가 나가지 않는 cut의 최소 용량 이하이면 크기는 $M+\delta$가 된다. $e$가 나가지 않는 cut이 없으면 $\delta$가 얼마이든 그렇다.</li>
+<li>$e$가 나가지 않는 minimum cut이 하나라도 있으면, $\delta$가 얼마이든 크기는 $M$ 그대로다.</li>
+</ul>
+</div>
+
+<p>첫째 경우에는 $e$가 나가지 않는 cut의 용량이 모두 $M$보다 크므로, 그 차이만큼 늘릴 때까지는 $e$가 나가는 cut의 용량이 가장 작다. 둘째 경우에는 용량이 $M$ 그대로인 cut이 있다.</p>
+
+<p>첫 그림의 연결망에서는 minimum cut이 {S, A, C} 하나이고 나머지 cut의 용량은 모두 7 이상이다. 그래서 SB, AB, CD 가운데 하나의 용량을 1 늘리면 크기가 7이 된다. SB의 용량 $s$만 바꾸어 보자.</p>
+
+<figure id="fig-sb">
+<div class="plot-host" id="sb-plot"></div>
+<figcaption><b>SB의 용량과 maximum flow의 크기.</b> 점선은 SB가 나가는 cut의 최소 용량 $4+s$와 나가지 않는 cut의 최소 용량 7이다. 굵은 선은 둘 가운데 작은 값이고, 점은 $s=2$일 때다.</figcaption>
+</figure>
+
+<p>$s=3$이면 minimum cut이 둘이고, 두 cut에서 모두 나가는 arc가 없다. 그래서 어느 arc 하나를 늘려도 크기는 7이다. 용량을 줄일 때는 $e$가 나가는 minimum cut이 <b>하나라도</b> 있으면 줄인 만큼 크기도 작아진다. $s=3$일 때 SB를 1 줄이면 크기는 6이다. 늘릴 때와 줄일 때의 변화율이 다르므로 <a href="154-sensitivity-analysis.html#def-shadow-price">shadow price</a>를 하나로 정하지 않는다.</p>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<ul>
+<li>떼어 놓을 node의 쌍이 둘 이상일 때도 0과 1 사이의 해에서 값이 같은 cut을 얻을 수 있을까? <a href="1221-multicut-approximation.html">Multiway cut과 multicut</a> 장에서 다룰 예정이다.</li>
+<li>Arc가 아니라 node를 없앤다면, 몇 개를 없애야 S에서 T로 갈 수 없게 될까? <a href="473-graph-connectivity.html">Connectivity와 Menger's Theorem</a> 장에서 다룰 예정이다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="box-recap">
+<p class="box-label">이 장에서 기억할 것</p>
+<ul>
+<li>Maximum flow의 <a href="#formula-dual">dual</a>에서 $\pi_S=1$, $\pi_T=0$이고 나머지가 0이나 1이며 $y_e$를 가장 작게 잡으면, dual의 값은 cut 하나의 용량이다. 나머지가 0 이상 1 이하이면 cut의 용량의 가중평균이다.</li>
+<li>용량이 모두 0 이상의 실수인 유한한 연결망에서는 <a href="#thm-max-flow-min-cut">maximum flow의 크기와 minimum cut의 용량이 같다</a>.</li>
+<li>Arc 하나의 용량만 늘려 maximum flow의 크기를 키우려면 그 arc가 <a href="#thm-capacity">모든 minimum cut에서 나가야</a> 한다.</li>
+</ul>
+</div>
+
+<div class="box try" id="question-cut">
+<p class="box-label">질문 1</p>
+<p>Cut {S, B, D}의 용량은 얼마인가? <a href="#fig-network">첫 그림</a>에서 이 cut에서 나가는 양과 들어오는 양을 구해 흐름의 크기도 확인하자.</p>
+<details>
+<summary>답 보기</summary>
+<p>나가는 arc는 SA, BT, DT이므로 용량은 $5+4+3=12$다. 나가는 양은 $4+3+3=10$, 들어오는 양은 $2+2=4$이므로 크기는 $10-4=6$이다.</p>
+</details>
+</div>
+
+<div class="box try" id="question-wider">
+<p class="box-label">질문 2</p>
+<p>첫 그림에서는 DT도 용량만큼 차 있다. DT의 용량을 3에서 4로 늘리면 maximum flow의 크기는 얼마가 될까?</p>
+<details>
+<summary>답 보기</summary>
+<p>6이다. DT는 minimum cut {S, A, C}에서 나가지 않으므로 이 cut의 용량은 그대로 6이다.</p>
+</details>
+</div>
+
+<div class="box try" id="question-average">
+<p class="box-label">질문 3</p>
+<p>본문의 연결망에서 $\pi_S=\pi_A=1$, $\pi_C=\frac14$이고 $\pi_B=\pi_D=\pi_T=0$이다. $y_e$는 가장 작게 잡는다.</p>
+<ol>
+<li>Dual의 값은 얼마인가? <a href="#fig-intervals">막대 그림</a>처럼 구간을 나누면 어떤 cut의 용량을 어떤 가중치로 평균한 것인가?</li>
+<li>용량을 계산하지 않고도 minimum cut의 용량이 이 값보다 크지 않다고 할 수 있나? 까닭도 적어 보자.</li>
+</ol>
+<details>
+<summary>답 보기</summary>
+<ol>
+<li>0이 아닌 $y_e$는 SB와 AB의 1, AC의 $\frac34$, CD의 $\frac14$이므로 값은 $2+2+\frac34\cdot3+\frac14\cdot2=\frac{27}4$이다. $t\le\frac14$이면 용량 6인 {S, A, C}, $t&gt;\frac14$이면 용량 7인 {S, A}가 나온다. $\frac14\cdot6+\frac34\cdot7=\frac{27}4$이다.</li>
+<li>할 수 있다. 두 용량이 모두 가중평균보다 클 수는 없다. 따라서 적어도 한 cut의 용량은 $\frac{27}4$ 이하이고, minimum cut의 용량은 그 이하다.</li>
+</ol>
+</details>
+</div>
 
 </article>
 </main>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  function host(id) { return document.getElementById(id); }
+  function el(tag, attrs, parent, text) {
+    var node = document.createElementNS(NS, tag);
+    Object.keys(attrs).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    if (text !== undefined) node.textContent = text;
+    parent.appendChild(node);
+    return node;
+  }
+
+  /* 연결망 위의 최적화 장과 같은 위치와 용량 */
+  var POS = { S: [40, 120], A: [150, 40], C: [290, 40], D: [330, 140], B: [170, 220], T: [430, 220] };
+  var NUMBER = { S: [0, -27], A: [0, -27], C: [0, -27], D: [31, -6], B: [0, 32], T: [0, 32] };
+  var CAP = { SA: 5, SB: 2, AB: 2, AC: 3, CD: 2, BD: 3, DT: 3, BT: 4 };
+  var R = 15, FONT = 'font-size:17px';
+
+  /* o.pi: node의 진하기(0~1), o.numbers: node 옆의 수, o.label(arc): arc의 이름표, o.out: 주황색 arc, o.back: 점선 arc, o.cuts: 점선 경계 */
+  function net(id, o) {
+    var box = host(id);
+    while (box.firstChild) box.removeChild(box.firstChild);
+    var svg = el('svg', { class: 'plot', viewBox: '0 0 470 ' + (o.height || 268), width: 470, height: o.height || 268, role: 'img', 'aria-label': o.aria }, box);
+    (o.cuts || []).forEach(function (d) { el('path', { class: 'line accent dashed', d: d }, svg); });
+    Object.keys(CAP).forEach(function (e) {
+      var p = POS[e[0]], q = POS[e[1]], dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+      var warm = o.out.indexOf(e) >= 0, back = (o.back || []).indexOf(e) >= 0;
+      el('line', { class: 'line ' + (warm ? 'warm' : 'muted') + (back ? ' dashed' : ''), x1: p[0] + ux * R, y1: p[1] + uy * R, x2: q[0] - ux * R, y2: q[1] - uy * R }, svg);
+      var ax = q[0] - ux * (R + 1), ay = q[1] - uy * (R + 1);
+      el('polygon', { points: [ax, ay, ax - ux * 12 - uy * 5, ay - uy * 12 + ux * 5, ax - ux * 12 + uy * 5, ay - uy * 12 - ux * 5].join(' '), style: 'stroke:none;fill:var(--' + (warm ? 'warm' : 'muted') + ')' }, svg);
+      var mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, nx = -uy, ny = ux, text = o.label(e);
+      var side = (mx - 240) * nx + (my - 130) * ny >= 0 ? 1 : -1;
+      if (e === 'BD') side = -side;
+      var gap = 12 + Math.abs(nx) * text.length * 4.4 + Math.abs(ny) * 4;
+      el('text', { class: 'label ' + (warm ? 'warm' : 'muted'), x: mx + nx * gap * side, y: my + ny * gap * side + 6, 'text-anchor': 'middle', style: FONT }, svg, text);
+    });
+    Object.keys(POS).forEach(function (v) {
+      var p = POS[v], f = o.pi[v];
+      el('circle', { class: 'dot hollow', cx: p[0], cy: p[1], r: R }, svg);
+      if (f > 0) el('circle', { cx: p[0], cy: p[1], r: R, style: 'fill:var(--accent);stroke:none;fill-opacity:' + f }, svg);
+      el('text', { class: 'label', x: p[0], y: p[1] + 6, 'text-anchor': 'middle', style: FONT + (f > 0.6 ? ';fill:var(--paper)' : '') }, svg, v);
+      if (o.numbers) el('text', { class: 'label accent', x: p[0] + NUMBER[v][0], y: p[1] + NUMBER[v][1] + 6, 'text-anchor': 'middle', style: FONT }, svg, o.numbers[v]);
+    });
+    return svg;
+  }
+  function capacity(e) { return String(CAP[e]); }
+
+  var flow = { SA: 4, SB: 2, AB: 2, AC: 2, CD: 2, BD: 1, DT: 3, BT: 3 };
+  net('network-plot', {
+    aria: '보내는 양과 용량. SA 4/5, SB 2/2, AB 2/2, AC 2/3, CD 2/2, BD 1/3, DT 3/3, BT 3/4. S, A, C를 색칠했고 SB, AB, CD가 이 무리에서 나간다.',
+    pi: { S: 1, A: 1, C: 1, B: 0, D: 0, T: 0 }, out: ['SB', 'AB', 'CD'], label: function (e) { return flow[e] + '/' + CAP[e]; }
+  });
+  net('multipliers-plot', {
+    aria: 'S와 B의 식에 1, 나머지 식에 0을 곱한다. 나가는 arc는 SA 5, BD 3, BT 4이고 들어오는 arc는 AB다.',
+    pi: { S: 1, B: 1, A: 0, C: 0, D: 0, T: 0 }, numbers: { S: '1', B: '1', A: '0', C: '0', D: '0', T: '0' },
+    out: ['SA', 'BD', 'BT'], back: ['AB'], label: capacity
+  });
+  net('half-plot', {
+    aria: 'S, A, C의 식에 1, B와 D의 식에 1/2, T의 식에 0을 곱한다. SB, AB, CD의 용량 2와 DT의 용량 3, BT의 용량 4에 1/2을 곱한다.',
+    pi: { S: 1, A: 1, C: 1, B: 0.5, D: 0.5, T: 0 }, numbers: { S: '1', A: '1', C: '1', B: '1/2', D: '1/2', T: '0' },
+    out: ['SB', 'AB', 'CD', 'DT', 'BT'], label: function (e) { return (e === 'SA' || e === 'AC' || e === 'BD') ? capacity(e) : '½×' + CAP[e]; }
+  });
+  net('two-cuts-plot', {
+    aria: 'SB의 용량은 3이다. 점선 하나는 S, A, C를, 다른 하나는 T를 나머지 node와 나눈다. node 옆의 수는 S, A, C가 1, B와 D가 1/2, T가 0이다.',
+    pi: { S: 1, A: 1, C: 1, B: 0.5, D: 0.5, T: 0 }, numbers: { S: '1', A: '1', C: '1', B: '1/2', D: '1/2', T: '0' },
+    out: ['SB', 'AB', 'CD', 'DT', 'BT'], label: function (e) { return e === 'SB' ? '3' : capacity(e); },
+    cuts: ['M20 182Q110 90 420 40', 'M352 262L446 122']
+  });
+
+  /* 기준 t로 만든 cut. 곱하는 수는 모두 1/12의 배수이므로 정수 n으로 계산한다 */
+  function gcd(a, b) { return b ? gcd(b, a % b) : a; }
+  function fraction(n) { var g = gcd(n, 12); return 12 / g === 1 ? String(n / g) : n / g + '/' + 12 / g; }
+  var sliderA = host('levels-a'), sliderB = host('levels-b');
+  function update() {
+    var a = Number(sliderA.value), b = Number(sliderB.value);
+    var pi = { S: 12, A: a, C: a, B: b, D: b, T: 0 }, shade = {}, numbers = {}, total = 0;
+    Object.keys(pi).forEach(function (v) { shade[v] = pi[v] / 12; numbers[v] = fraction(pi[v]); });
+    var out = Object.keys(CAP).filter(function (e) { return pi[e[0]] > pi[e[1]]; });
+    out.forEach(function (e) { total += CAP[e] * (pi[e[0]] - pi[e[1]]); });
+    var levels = [0, a, b, 12].sort(function (x, y) { return x - y; }).filter(function (v, i, all) { return !i || v !== all[i - 1]; });
+    var pieces = levels.slice(1).map(function (top, i) {
+      var inside = 'SABCD'.split('').filter(function (v) { return pi[v] >= top; }), sum = 0;
+      Object.keys(CAP).forEach(function (e) { if (inside.indexOf(e[0]) >= 0 && inside.indexOf(e[1]) < 0) sum += CAP[e]; });
+      return { from: levels[i], to: top, cut: '{' + inside.join(', ') + '}', cap: sum };
+    });
+    var svg = net('levels-plot', {
+      height: 336, pi: shade, numbers: numbers, out: out, label: capacity,
+      aria: 'A와 C에 곱하는 수 ' + fraction(a) + ', B와 D에 곱하는 수 ' + fraction(b) + '. ' + pieces.map(function (p) { return p.cut + '의 용량 ' + p.cap; }).join(', ') + '. dual의 값 ' + fraction(total)
+    });
+    function x(n) { return 30 + 410 * n / 12; }
+    pieces.forEach(function (p) {
+      el('rect', { class: 'area fill-accent', x: x(p.from), y: 280, width: x(p.to) - x(p.from), height: 28 }, svg);
+      el('text', { class: 'label', x: (x(p.from) + x(p.to)) / 2, y: 300, 'text-anchor': 'middle', style: FONT }, svg, String(p.cap));
+    });
+    el('text', { class: 'tick', x: x(0), y: 328, 'text-anchor': 'middle', style: FONT }, svg, '0');
+    el('text', { class: 'tick', x: x(12), y: 328, 'text-anchor': 'middle', style: FONT }, svg, '1');
+    el('text', { class: 'tick', x: x(6), y: 328, 'text-anchor': 'middle', style: FONT }, svg, '기준 t');
+    host('levels-a-value').textContent = fraction(a);
+    host('levels-b-value').textContent = fraction(b);
+    sliderA.setAttribute('aria-valuetext', fraction(a));
+    sliderB.setAttribute('aria-valuetext', fraction(b));
+    var wide = '<span style="flex-basis:100%">';
+    /* 줄 수가 바뀌어 그림이 움직이지 않게 언제나 세 줄을 둔다 */
+    var lines = [0, 1, 2].map(function (i) {
+      var p = pieces[i];
+      return wide + (p ? fraction(p.from) + ' &lt; t ≤ ' + fraction(p.to) + ': ' + p.cut + ', 용량 ' + p.cap : '&nbsp;') + '</span>';
+    });
+    host('levels-readout').innerHTML = lines.join('') + wide + 'dual의 값 = ' +
+      pieces.map(function (p) { return (p.to - p.from === 12 ? '1' : fraction(p.to - p.from)) + '·' + p.cap; }).join(' + ') + ' = <b>' + fraction(total) + '</b></span>';
+  }
+  sliderA.addEventListener('input', update);
+  sliderB.addEventListener('input', update);
+  update();
+
+  /* SB의 용량 s와 크기. 꺾이는 점을 그대로 잇는다 */
+  Plot.create(host('sb-plot'), {
+    x: [0, 5], y: [0, 10], aspect: 0.6, maxWidth: 520, pad: { l: 34, r: 16, t: 18, b: 42 },
+    xTicks: [0, 1, 2, 3, 4, 5], yTicks: [0, 2, 4, 6, 8, 10], xLabel: 'SB의 용량 s', yLabel: '흐름의 크기',
+    label: 'SB의 용량이 0에서 3까지 커지면 maximum flow의 크기는 4에서 7까지 1씩 커지고, 3부터는 7이다.'
+  }, function (fig) {
+    fig.line([0, 4], [5, 9], { cls: 'muted dashed' });
+    fig.line([0, 7], [5, 7], { cls: 'muted dashed' });
+    fig.line([0, 4], [3, 7], { cls: 'accent' });
+    fig.line([3, 7], [5, 7], { cls: 'accent' });
+    fig.point([2, 6], { cls: 'warm', r: 5 });
+    fig.text([2, 6], '(2, 6)', { cls: 'warm', dx: 9, dy: 15 });
+    fig.text([4.5, 8.5], '4 + s', { cls: 'muted', dx: -8, dy: -8, anchor: 'end' });
+    fig.text([0, 7], '7', { cls: 'muted', dx: 10, dy: -7 });
+  });
+});
+</script>
 </body>
 </html>
