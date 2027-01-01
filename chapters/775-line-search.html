@@ -3,20 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>line search · 수학이라는 언어</title>
+<title>Line search: 함숫값을 확인하며 step size 정하기 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="optimization">
 <meta name="book:order" content="4165">
-<meta name="book:summary" content="걸음의 크기를 미리 알 수 없을 때 걸음마다 어떻게 정하나?">
+<meta name="book:summary" content="$L$을 모를 때 움직일 때마다 step size를 어떻게 정하나?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+/* 이 장의 조작 그림에서만 쓴다: 값의 줄 수를 고정한다 */
+#armijo-readout { display: block; text-align: center; }
+#armijo-readout span { display: block; white-space: nowrap; }
+.plot .line.accepted { stroke: var(--warm); stroke-width: 9; opacity: .55; stroke-linecap: butt; }
+</style>
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="걸음의 크기를 미리 알 수 없을 때 걸음마다 어떻게 정하나?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="$L$을 모를 때 움직일 때마다 step size를 어떻게 정하나?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/775-line-search.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="line search">
-<meta property="og:description" content="걸음의 크기를 미리 알 수 없을 때 걸음마다 어떻게 정하나?">
+<meta property="og:title" content="Line search: 함숫값을 확인하며 step size 정하기">
+<meta property="og:description" content="$L$을 모를 때 움직일 때마다 step size를 어떻게 정하나?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/775-line-search.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,13 +39,458 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>line search</h1>
-  <p class="lead">걸음의 크기를 미리 알 수 없을 때 걸음마다 어떻게 정하나?</p>
+  <h1>Line search: 함숫값을 확인하며 step size 정하기</h1>
+  <p class="lead">$L$을 모를 때 움직일 때마다 step size를 어떻게 정하나?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<h2 id="problem">$L$을 모르면 줄어들 때까지 줄여 볼까</h2>
+
+<p>앞 장의 두 정리에서는 step size를 $\eta=\frac1L$로 정했다. <a href="773-gradient-descent.html#def-l-smooth">$L$</a>은 gradient가 바뀌는 빠르기의 상계다. 두 점에서 구한 gradient의 차의 길이는 두 점 사이의 거리의 $L$배를 넘지 않는다. 식이 복잡하면 이런 $L$을 구하기 어렵다.</p>
+
+<p><a href="773-gradient-descent.html#problem">Gradient descent 장</a>의 장대를 다시 보자. 평평한 땅의 $(0,0)$, $(10,0)$, $(3,8)$에 고리가 하나씩 있다. 높이가 6&nbsp;m인 장대를 세우고 꼭대기에서 고리마다 줄을 곧게 맨다. 줄의 길이의 합 $f(x)$가 줄어들도록 장대의 밑 $x$를 옮긴다. 움직일 때마다 gradient에 step size $\eta$를 곱한 만큼 반대쪽으로 간다.</p>
+
+$$x_{k+1}=x_k-\eta\nabla f(x_k)$$
+
+<p>지금 장대는 $(10,8)$에 있고, 이번에는 $L$을 모른다고 하자. $\eta=8$로 움직이면 합이 0.36&nbsp;m 늘어난다. 절반인 $\eta=4$로 움직이면 8.69&nbsp;m 줄어든다.</p>
+
+<figure id="fig-halve">
+  <div class="small-multiples two">
+    <div>
+      <p class="cell-title">위에서 본 장대의 밑</p>
+      <svg class="plot" viewBox="0 0 330 278" width="345" role="img" aria-label="위에서 본 고리 셋과 장대의 밑 (10, 8). gradient의 반대쪽으로 그은 한 직선 위에 η가 4일 때의 점 (4.13, 2.54)와 η가 8일 때의 점 (−1.73, −2.93)이 있다."><path class="line muted dashed" d="M267.4 43L44.5 250.6"/><path class="line accent" d="M267.4 43L156 146.8"/><circle class="dot hollow" cx="77.4" cy="195" r="4.5"/><text class="label muted" x="68.4" y="187" text-anchor="end">고리</text><circle class="dot hollow" cx="267.4" cy="195" r="4.5"/><text class="label muted" x="267.4" y="215" text-anchor="middle">고리</text><circle class="dot hollow" cx="134.4" cy="43" r="4.5"/><text class="label muted" x="134.4" y="32" text-anchor="middle">고리</text><circle class="dot curve" cx="267.4" cy="43" r="5.5"/><text class="label" x="265.4" y="31" text-anchor="middle">지금 (10, 8)</text><circle class="dot accent" cx="156" cy="146.8" r="5.5"/><text class="label accent" x="166" y="160.8" text-anchor="start">η = 4</text><circle class="dot hollow" cx="44.5" cy="250.6" r="5.5"/><text class="label" x="56.5" y="256.6" text-anchor="start">η = 8</text></svg>
+    </div>
+    <div>
+      <p class="cell-title">합의 변화 (m)</p>
+      <svg class="plot" viewBox="0 0 330 178" width="345" role="img" aria-label="지금의 합을 0으로 한 막대. η가 8이면 오른쪽으로 0.36 늘었고, η가 4이면 왼쪽으로 8.69 줄었다."><text class="label muted" x="226" y="18" text-anchor="middle">지금의 합</text><text class="label" x="216" y="70" text-anchor="end">η = 8</text><rect class="fill-warm" x="226" y="54" width="8" height="24"/><text class="label warm" x="241" y="71" text-anchor="start">0.36 늘었다</text><text class="label" x="236" y="139" text-anchor="start">η = 4</text><rect class="fill-accent" x="34.9" y="122" width="191.1" height="24"/><text class="label accent" x="130.4" y="139" text-anchor="middle">8.69 줄었다</text><path class="line curve" d="M226 28L226 164"/></svg>
+    </div>
+  </div>
+  <figcaption><b>$(10,8)$에서 두 step size를 확인한다.</b></figcaption>
+</figure>
+
+<p class="question">움직일 때마다 함숫값이 줄어들 때까지 step size를 절반으로 줄이면 되지 않을까?</p>
+
+<h2 id="any-decrease">함숫값이 줄어도 최솟값에 수렴하지 않을 수 있다</h2>
+
+<p>이 규칙으로 함숫값이 언제나 최솟값에 수렴하는지, 줄이 하나뿐인 장대로 확인하자.</p>
+
+<div class="box attempt" id="attempt-any-decrease">
+  <p class="box-label">시도 · 함숫값이 줄어들기만 하면 받는다</p>
+  <p>처음 step size를 하나 정해 두고, 움직일 때마다 그 값부터 확인한다. 함숫값이 줄어들면 그 step size를 받아 움직이고, 그렇지 않으면 절반으로 줄인다.</p>
+  <p>고리를 수직선의 0에, 장대의 밑을 $x$에 두면 줄의 길이는 $f(x)=\sqrt{x^2+36}$이다. $x=0$에서 가장 짧고 6&nbsp;m다. $f'(x)=\frac x{f(x)}$이므로 $\eta$로 움직인 위치는 다음과 같다.</p>
+  $$x-\eta f'(x)=x\left(1-\frac\eta{f(x)}\right)$$
+  <p>$x=5$에서 출발하고 처음 step size를 14로 정하자. 처음 여덟 번은 모두 14를 바로 받는다. 길이는 7.810&nbsp;m에서 차례로 7.190, 7.077, 7.034, 7.016&nbsp;m가 되고, 여덟 번 뒤에는 7.0007&nbsp;m다.</p>
+  <p class="verdict"><b>막힌 곳.</b> 길이는 매번 줄어드는데 7&nbsp;m보다 짧아지지 않는다. 최솟값은 6&nbsp;m다.</p>
+</div>
+
+<figure id="fig-stuck">
+  <div class="plot-host" id="stuck-plot"></div>
+  <figcaption><b>줄 하나의 길이와 장대의 위치.</b> 수는 움직인 횟수이고 점선은 길이 7&nbsp;m를 나타낸다.</figcaption>
+</figure>
+
+<p>왜 7&nbsp;m일까? 길이가 7&nbsp;m인 위치에서 step size 14로 움직이면 $x\left(1-\frac{14}7\right)=-x$가 된다. 0의 반대쪽으로 가지만 줄의 길이는 그대로 7&nbsp;m다. 길이가 7&nbsp;m에 가까울수록 이 경우와 비슷해져서, 한 번에 줄어드는 양이 0에 가까워진다.</p>
+
+<p>아래에서 증명하듯이, 길이가 7&nbsp;m보다 길고 처음 길이 이하이면 움직인 뒤에도 7&nbsp;m보다 길다. 그래서 7&nbsp;m를 지나치지도 않는다.</p>
+
+<div class="box proof" id="proof-stuck">
+  <p class="box-label">증명 · 길이는 7 m보다 짧아지지 않는다</p>
+  <details>
+    <summary>증명 보기</summary>
+    <p>움직이기 전과 뒤에 0까지의 거리 $|x|$를 비교한다. 길이가 7인 위치에서는 $|x|=\sqrt{13}$이다.</p>
+    <ol>
+      <li><b>$7&lt;f(x)&lt;14$이면 길이가 줄어들어 14를 받는다.</b> 움직인 뒤의 거리는 $|x|\left(\frac{14}{f(x)}-1\right)$이다. 괄호 안은 0보다 크고 1보다 작으므로 거리가 줄어들고, 줄의 길이도 줄어든다.</li>
+      <li><b>$\sqrt{13}&lt;|x|\le5$이면 움직인 뒤의 거리도 $\sqrt{13}$보다 크다.</b> 움직인 뒤의 거리를 $|x|$로 미분하면 $\frac{14\cdot36}{f(x)^3}-1$이다. $f(x)^3\le61\sqrt{61}&lt;477$이고 $14\cdot36=504$이므로 도함수는 양수다. 그래서 $|x|$가 클수록 움직인 뒤의 거리도 크고, $|x|=\sqrt{13}$이면 움직인 뒤에도 $\sqrt{13}$이다.</li>
+      <li><b>두 결론을 되풀이해 쓴다.</b> 처음에 $|x|=5$다. 움직일 때마다 거리는 줄어들지만 $\sqrt{13}$보다 크므로, 길이는 언제나 7보다 크다.</li>
+    </ol>
+    <p><b>이 증명이 뜻하는 것.</b> 함숫값이 매번 줄어들어도, 줄어든 양을 끝없이 더한 합이 처음 함숫값과 최솟값의 차보다 작을 수 있다.</p>
+  </details>
+</div>
+
+<p>다른 처음 step size로는 최솟값에 수렴하기도 한다. 그러나 줄었는지만 보아서는 두 경우를 구별할 수 없다.</p>
+
+<h2 id="expected">예상한 양의 일부만큼은 줄어야 받는다</h2>
+
+<p>얼마나 줄었는지도 보자. 비교할 양은 움직이기 전에 구한 gradient에서 얻는다. <a href="773-gradient-descent.html#gap">움직이는 동안 gradient가 그대로라면</a> 함숫값의 변화는 gradient와 움직인 벡터 $-\eta\nabla f(x)$의 내적 $-\eta\lVert\nabla f(x)\rVert^2$이다. 이때 줄어드는 양 $\eta\lVert\nabla f(x)\rVert^2$을 <b>gradient로 예상한 양</b>이라고 하자.</p>
+
+<div class="table-wrap" id="table-ratio">
+<table>
+  <caption><b>막힌 예에서 비교한 두 양.</b> 비는 실제로 줄어든 양 나누기 예상한 양이다.</caption>
+  <thead><tr><th>몇 번째<br>이동</th><th>실제로<br>줄어든 양</th><th>예상한<br>양</th><th>비</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>0.620</td><td>5.74</td><td>0.108</td></tr>
+    <tr><td>2</td><td>0.113</td><td>4.25</td><td>0.027</td></tr>
+    <tr><td>3</td><td>0.043</td><td>3.94</td><td>0.011</td></tr>
+    <tr><td>4</td><td>0.018</td><td>3.81</td><td>0.005</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>예상한 양 $14f'(x)^2=14\left(1-\frac{36}{f(x)^2}\right)$은 $f(x)&gt;7$이므로 언제나 3.71보다 크다. 그런데 실제로 줄어든 양은 0에 가까워진다. 그래서 0과 1 사이의 수 $c$를 미리 정하고, 실제로 줄어든 양이 예상한 양의 $c$배 이상일 때만 받는다.</p>
+
+$$f\bigl(x-\eta\nabla f(x)\bigr)\le f(x)-c\,\eta\lVert\nabla f(x)\rVert^2$$
+
+<p>이 조건을 <b>Armijo condition</b>이라고 하고, 우변을 기준이라고 하자. 이 장의 예에서는 $c=\frac14$을 쓴다. 막힌 예의 첫 이동은 비가 0.108이라 받지 않는다. $c$가 더 작아도 비가 0에 가까워지므로 14를 끝없이 받지는 않는다.</p>
+
+<p>그림의 곡선은 줄이 하나인 장대를 $x=5$에서 step size $\eta$로 움직인 뒤의 길이다. $c$를 1에 가깝게 하면 받는 $\eta$의 범위가 없어지기도 할까? 예상한 다음 $c$를 바꾸어 보자.</p>
+
+<figure class="interactive" id="fig-armijo">
+  <div class="plot-host" id="armijo-plot"></div>
+  <p class="readout" id="armijo-readout" aria-live="polite"></p>
+  <div class="controls">
+    <div class="control">
+      <label for="armijo-c">상수 $c$</label>
+      <input type="range" id="armijo-c" min="0.05" max="0.95" step="0.05" value="0.25">
+    </div>
+  </div>
+  <figcaption><b>곡선이 기준보다 높지 않은 $\eta$를 받는다.</b> 비스듬한 점선은 예상한 양만큼 모두 줄었을 때의 길이다. 가로축에 굵게 칠한 곳이 $x=5$에서 받는 범위다. $\eta=14$인 점은 14를 받으면 채우고, 받지 않으면 비운다.</figcaption>
+</figure>
+
+<p>$c$가 클수록 기준이 낮아져 범위가 좁아진다. 그래도 0보다 조금 큰 $\eta$는 언제나 범위에 들어 있다(<a href="#thm-terminates">정리 1</a>).</p>
+
+<p>$c=1$이면 예상한 양만큼 모두 줄어야 받는다. 비스듬한 점선이 이때의 기준이고, $\eta&gt;0$이면 곡선이 언제나 더 높아서 어떤 $\eta$도 받을 수 없다. <a href="145-convexity.html#thm-convex-tests">미분가능한 convex function의 그래프는 tangent plane보다 낮지 않으므로</a>, 줄의 길이처럼 convex인 함수에서는 실제로 줄어든 양이 예상한 양을 넘지 않는다. 그래서 일부만 줄어도 받는다.</p>
+
+<h2 id="directions">같은 조건을 방향 $d$로 쓴다</h2>
+
+<p>다른 방향으로 움직이는 방법에서도 쓰도록 같은 조건을 방향 $d$로 쓰자. 이 장의 예와 정리 2, 3에서는 $d=-\nabla f(x)$다. Gradient descent 장의 $d$는 움직인 벡터였지만, 여기서는 움직인 벡터가 $\eta d$다.</p>
+
+<div class="box definition" id="def-descent-direction">
+  <p class="box-label">정의 · descent direction</p>
+  <p>실숫값 함수 $f$가 점 $x$에서 미분가능하다고 하자. $\nabla f(x)^Td&lt;0$인 벡터 $d$를 $x$에서 $f$의 <b>descent direction</b>이라고 한다.</p>
+</div>
+
+<p>이런 $d$ 방향의 <a href="127-gradient.html#thm-directional">directional derivative</a>는 음수이므로, 그 방향으로 조금 움직이면 함숫값이 줄어든다. gradient가 0이 아니면 $-\nabla f(x)$는 gradient와의 내적이 $-\lVert\nabla f(x)\rVert^2$이므로 descent direction이다.</p>
+
+<div class="box definition" id="def-armijo">
+  <p class="box-label">정의 · Armijo condition</p>
+  <p>실숫값 함수 $f$가 $\mathbb R^n$에서 정의되고 $x$에서 미분가능하다고 하자. $d$는 $x$에서 $f$의 descent direction이고 $c$는 $0&lt;c&lt;1$인 수다. 양수 $\eta$가 다음을 만족하면 $\eta$는 <b>Armijo condition</b>을 만족한다고 한다.</p>
+  $$f(x+\eta d)\le f(x)+c\,\eta\,\nabla f(x)^Td$$
+</div>
+
+<p>$\eta\nabla f(x)^Td$는 gradient로 예상한 변화이고 음수다. $d=-\nabla f(x)$이면 <a href="#expected">앞의 식</a>과 같다.</p>
+
+<h2 id="backtracking">조건을 만족할 때까지 절반으로 줄인다</h2>
+
+<p>줄어들기만 하면 받던 규칙에서 조건만 Armijo condition으로 바꾸자.</p>
+
+<div class="box definition" id="def-backtracking">
+  <p class="box-label">정의 · backtracking line search</p>
+  <p>움직일 방향을 정한 뒤 그 방향의 함숫값을 확인해 step size를 정하는 방법을 <b>line search</b>라고 한다.</p>
+  <p>상수 $0&lt;c&lt;1$과 처음 step size $\bar\eta&gt;0$을 정해 둔다. 움직일 때마다 $\eta=\bar\eta$에서 시작해, Armijo condition을 만족하지 않으면 $\eta$를 절반으로 줄여 다시 확인한다. 처음으로 만족한 $\eta$로 움직인다. 이 방법을 <b>backtracking line search</b>라고 한다.</p>
+</div>
+
+<p>$\bar\eta$는 '에타 바'라고 읽는다. $\nabla f(x)=0$이면 descent direction이 없으므로 멈춘다.</p>
+
+<p>절반으로 줄이는 일이 끝나지 않을 수도 있을까?</p>
+
+<div class="box theorem" id="thm-terminates">
+  <p class="box-label">정리 1 · 절반으로 줄이는 일은 끝난다</p>
+  <p>$f$가 $x$에서 미분가능하고 $\nabla f(x)^Td&lt;0$이라고 하자. $0&lt;c&lt;1$인 $c$와 양수 $\bar\eta$를 어떻게 정해도, 유한 번 안에 Armijo condition을 만족하는 $\eta$가 나온다.</p>
+</div>
+
+<p><b>증명.</b> 양수 $\eta$가 0에 가까워지면 <a href="127-gradient.html#thm-directional">directional derivative의 정리</a>에 따라 다음이 성립한다. 그 정리의 단위벡터를 $\frac d{\lVert d\rVert}$, 움직인 길이를 $\eta\lVert d\rVert$로 정하고 양변에 $\lVert d\rVert$를 곱한다.</p>
+
+$$\frac{f(x+\eta d)-f(x)}\eta\ \to\ \nabla f(x)^Td$$
+
+<p>$\nabla f(x)^Td$는 음수이고 $c&lt;1$이므로 $\nabla f(x)^Td&lt;c\,\nabla f(x)^Td$다. 그래서 $\eta$가 충분히 작으면 화살표 왼쪽의 비율은 $c\,\nabla f(x)^Td$보다 작다. 양변에 $\eta$를 곱하고 $f(x)$를 더하면 Armijo condition이다. 절반으로 계속 줄이면 $\eta$는 언젠가 그만큼 작아진다.</p>
+
+<h3 id="again">막힌 예와 장대에서 다시 움직인다</h3>
+
+<p>줄이 하나인 장대를 $x=5$에서 $\bar\eta=14$, $c=\frac14$로 다시 움직여 보자.</p>
+
+<div class="table-wrap" id="table-again">
+<table>
+  <caption><b>움직인 뒤의 길이와 기준 (m).</b></caption>
+  <thead><tr><th>출발한 $x$</th><th>$\eta$</th><th>길이</th><th>기준</th></tr></thead>
+  <tbody>
+    <tr><td>5</td><td>14</td><td>7.1904</td><td>6.3758</td></tr>
+    <tr><td></td><td>7</td><td>6.0224</td><td>7.0930</td></tr>
+    <tr><td>0.5187</td><td>14</td><td>6.0392</td><td>5.9964</td></tr>
+    <tr><td></td><td>7</td><td>6.0006</td><td>6.0094</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>두 번 모두 길이가 기준보다 긴 14는 받지 않고 7을 받아, 길이는 6.0006&nbsp;m가 된다. backtracking line search가 길이를 가장 많이 줄이는 $\eta$를 찾는 것은 아니다. $x=5$에서는 $\eta=f(5)=\sqrt{61}\approx7.81$이면 한 번에 $x=0$으로 가지만, 먼저 조건을 만족한 7을 받았다.</p>
+
+<p>줄이 셋인 장대도 $(10,8)$에서 $\bar\eta=8$, $c=\frac14$로 움직이자. $\eta=8$이면 합 33.73이 기준 25.33보다 커서 받지 않고, $\eta=4$이면 합 24.67이 기준 29.35보다 작아서 받는다. 계속하면 매번 4를 받아, 4번 움직였을 때 gradient의 길이가 처음으로 0.001보다 작아진다. 그동안 함숫값을 확인한 점은 8개다.</p>
+
+<p>$\bar\eta=64$로 정해도 4번 움직이고, 함숫값을 확인한 점만 20개로 늘어난다. 이 출발점에서는 줄어들기만 하면 받는 규칙으로도 똑같이 움직인다.</p>
+
+<h2 id="without-l">$L$을 몰라도 충분히 줄어든다</h2>
+
+<p>받는 $\eta$가 점점 작아져 거의 움직이지 않게 되지는 않을까? $f$가 $L$-smooth이면 그렇지 않다.</p>
+
+<div class="box theorem" id="thm-step-bound">
+  <p class="box-label">정리 2 · 받은 step size의 하계</p>
+  <p>$f$가 $\mathbb R^n$에서 $L$-smooth이고 $\nabla f(x)\ne0$, $d=-\nabla f(x)$, $0&lt;c&lt;1$이라고 하자. $0&lt;\eta\le\frac{2(1-c)}L$인 모든 $\eta$는 Armijo condition을 만족한다. 따라서 처음 step size가 $\bar\eta$인 backtracking line search가 받은 $\eta$는 다음을 만족한다.</p>
+  $$\eta\ge\eta_{\min}=\min\left\{\bar\eta,\ \frac{1-c}L\right\}$$
+</div>
+
+<p><b>증명.</b> <a href="773-gradient-descent.html#formula-decrease">Gradient descent 장의 줄어드는 양의 공식</a>에 따라, 함숫값은 $\eta\left(1-\frac{L\eta}2\right)\lVert\nabla f(x)\rVert^2$ 이상 줄어든다. $\eta\le\frac{2(1-c)}L$이면 $\frac{L\eta}2\le1-c$이므로 괄호 안은 $c$ 이상이고, Armijo condition이 성립한다.</p>
+
+<p>$\bar\eta$를 바로 받았으면 $\eta=\bar\eta$다. 그렇지 않으면 절반으로 줄이기 전에 확인한 $2\eta$는 조건을 만족하지 않았다. 그러면 $2\eta&gt;\frac{2(1-c)}L$이므로 $\eta&gt;\frac{1-c}L$이다.</p>
+
+<figure id="fig-bound">
+  <svg class="plot" viewBox="0 0 345 182" width="480" role="img" aria-label="η의 수직선. 0보다 크고 9 이하인 범위를 칠했다. 받지 않은 14에서 절반인 7로 화살표가 있다. 9의 절반인 4.5에도 표시가 있다."><rect class="fill-accent" x="22" y="111" width="174.6" height="18"/><path class="line muted" d="M22 120L332.4 120"/><path class="line curve" d="M22 115L22 125"/><text class="tick" x="22" y="147" text-anchor="middle">0</text><path class="line curve" d="M109.3 115L109.3 125"/><text class="tick" x="109.3" y="147" text-anchor="middle">4.5</text><path class="line curve" d="M196.6 115L196.6 125"/><text class="tick" x="196.6" y="147" text-anchor="middle">9</text><path class="line curve" d="M332.4 115L332.4 125"/><text class="tick" x="332.4" y="147" text-anchor="middle">16</text><path class="line warm" d="M293.6 109Q225.7 13 157.8 109"/><path d="M157.8 109L159.2 100.2L165.7 104.8Z" style="fill:var(--warm)"/><path class="line muted dashed" d="M196.6 109Q152.9 59 109.3 109"/><path d="M109.3 109L111.5 100.3L117.6 105.6Z" style="fill:var(--muted)"/><circle class="dot hollow" cx="293.6" cy="120" r="5.5"/><circle class="dot curve" cx="157.8" cy="120" r="5.5"/><text class="tick" x="157.8" y="147" text-anchor="middle">7</text><text class="tick" x="293.6" y="147" text-anchor="middle">14</text><text class="label warm" x="225.7" y="54" text-anchor="middle">절반</text><text class="label muted" x="105.4" y="82" text-anchor="end">9의 절반</text><text class="label accent" x="109.3" y="170" text-anchor="middle">반드시 받는다</text><text class="label muted" x="266.4" y="170" text-anchor="middle">받을 수도 있다</text></svg>
+  <figcaption><b>$x=5$에서 확인한 $\eta$의 수직선.</b> 줄 하나의 길이는 <a href="773-gradient-descent.html#one-rope">$\frac16$-smooth</a>이므로 $\frac{2(1-c)}L=9$ 이하이면 반드시 받는다. 9보다 큰 수를 절반으로 줄이면 4.5보다 크다.</figcaption>
+</figure>
+
+<p>이 하계로 gradient가 0에 수렴한다는 것을 보일 수 있다.</p>
+
+<div class="box theorem" id="thm-convergence">
+  <p class="box-label">정리 3 · backtracking line search의 수렴</p>
+  <p>$f$가 $\mathbb R^n$에서 $L$-smooth이고 모든 점에서 $f(x)\ge m$인 수 $m$이 있다고 하자. 점 $x_0$에서 출발해 $d=-\nabla f(x_k)$와 같은 $c$, $\bar\eta$로 backtracking line search를 되풀이하면, gradient가 0인 점에서 멈추거나 다음이 성립한다.</p>
+  $$\lim_{k\to\infty}\lVert\nabla f(x_k)\rVert=0$$
+  <p>$f$가 $\mu$-strongly convex이기도 할 때 최솟점을 $x^*$라고 하면, 멈추기 전까지 모든 $k$에서 다음이 성립한다.</p>
+  $$\begin{aligned}
+&amp;f(x_{k+1})-f(x^*)\\
+&amp;\le(1-2\mu c\,\eta_{\min})\bigl(f(x_k)-f(x^*)\bigr)
+\end{aligned}$$
+</div>
+
+<p><b>증명.</b> Armijo condition과 정리 2에 따라 함숫값은 한 번에 다음만큼은 줄어든다.</p>
+
+$$f(x_k)-f(x_{k+1})\ge c\,\eta_{\min}\lVert\nabla f(x_k)\rVert^2$$
+
+<p>줄어든 양은 모두 더해도 $f(x_0)-m$을 넘지 않는다. gradient의 길이가 어떤 양수 $\varepsilon$ 이상일 때마다 함숫값은 $c\,\eta_{\min}\varepsilon^2$ 이상 줄어들므로, 그런 일은 유한 번만 일어난다. $\varepsilon$은 어떤 양수여도 되므로 gradient의 길이는 0에 수렴한다.</p>
+
+<p>$\mu$-strongly convex이면 <a href="774-gradient-descent-convergence.html#thm-strongly-convex">최솟점 $x^*$가 하나 있고</a>, 앞 장의 <a href="774-gradient-descent-convergence.html#guarantee">부등식</a> $\lVert\nabla f(x_k)\rVert^2\ge2\mu(f(x_k)-f(x^*))$가 성립한다. 이 부등식을 증명 첫머리의 부등식에 쓰면 $f(x_k)-f(x_{k+1})\ge2\mu c\,\eta_{\min}(f(x_k)-f(x^*))$이고, 정리하면 정리 3의 둘째 식이 된다.</p>
+<p>$\mu\le L$이고 $\eta_{\min}\le\frac{1-c}L$이므로 $2\mu c\,\eta_{\min}\le2c(1-c)$이다. $c(1-c)$의 최댓값은 $\frac14$이므로 우변은 $\frac12$ 이하다. 그래서 $1-2\mu c\,\eta_{\min}$은 $\frac12$ 이상 1 미만이고, 함숫값과 최솟값의 차는 <a href="774-gradient-descent-convergence.html#def-linear-convergence">linear convergence</a>를 한다.</p>
+
+<p>막힌 예에서도 backtracking line search로 움직이면, 줄의 길이는 $\frac16$-smooth이고 6 이상이므로 정리 3에 따라 $f'(x_k)$는 0에 수렴한다. $f'$은 증가함수이고 $x=0$에서만 0이므로 $x_k$는 0에, 길이는 6&nbsp;m에 수렴한다.</p>
+
+<ul>
+  <li><b>gradient가 0에 수렴해도 함숫값이 언제나 최솟값에 수렴하는 것은 아니다.</b> <a href="773-gradient-descent.html#not-lowest">최솟점이 아닌 local minimum에 가까워질 수도 있다</a>.</li>
+  <li><b>$L$의 값은 몰라도 되지만, 정리 2와 3을 쓰려면 그런 $L$이 있어야 한다.</b> 그런 $L$이 없다고 backtracking line search가 반드시 실패하는 것은 아니다.</li>
+</ul>
+
+<h2 id="answer">처음 질문에 답하기</h2>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">$L$을 모를 때 step size를 정하는 방법</p>
+  <p>처음 step size $\bar\eta$에서 시작해, 함숫값이 줄어든 양이 gradient로 예상한 양의 $c$배 이상이 될 때까지 step size를 절반으로 줄인다. $c$는 0과 1 사이에서 미리 정한다.</p>
+  <p>$f$가 미분가능하고 gradient가 0이 아니면 이 일은 유한 번에 끝난다. $f$가 $L$-smooth이고 함숫값에 하계가 있으면, gradient가 0인 점에서 멈추거나 gradient의 길이가 0에 수렴한다. 받은 step size가 언제나 $\min\{\bar\eta,\frac{1-c}L\}$ 이상이기 때문이다. $L$의 값은 몰라도 된다.</p>
+</div>
+
+<h2 id="exact">가장 낮은 곳까지 가면 더 나을까</h2>
+
+<p>정한 방향에서 가장 낮은 곳까지 가면, 움직이는 횟수가 더 적지 않을까? $\eta&gt;0$에서 $f(x+\eta d)$를 가장 작게 하는 $\eta$가 있을 때, 그 $\eta$를 쓰는 방법을 <b>exact line search</b>라고 한다. <a href="773-gradient-descent.html#question-far">Gradient descent 장의 $\sqrt{1+x^2}-x$</a>처럼 이런 $\eta$가 없는 함수도 있다.</p>
+
+<p>앞 장의 <a href="774-gradient-descent-convergence.html#problem">좁은 그릇</a> $\frac12(u^2+9v^2)$에서 exact line search의 $\eta$를 구해 보자. $(9,1)$에서 출발할 것이므로 $(9a,a)$ 꼴의 점에서 계산한다. $a\ne0$이면 gradient $(u,9v)$는 $(9a,9a)$다. $\eta$로 움직인 점은 $\bigl(9a(1-\eta),\,a(1-9\eta)\bigr)$이고 함숫값은 다음과 같다.</p>
+
+$$\frac{9a^2}2\bigl(9(1-\eta)^2+(1-9\eta)^2\bigr)$$
+
+<p>$\eta$로 미분한 식을 0으로 놓고 양변을 $-81a^2$으로 나누면 $(1-\eta)+(1-9\eta)=0$이므로 $\eta=0.2$다. $\eta^2$의 계수가 양수이므로 여기서 가장 작다. 움직인 점은 $(7.2a,-0.8a)$이고, 두 성분의 절댓값의 비는 여전히 9대 1이다. 함수는 $v$의 부호를 바꾸어도 그대로이므로 다음에도 $\eta=0.2$이고, 원점까지의 거리는 매번 0.8배가 된다.</p>
+
+<p>$(9,1)$에서 출발해 원점까지의 거리가 0.01 이하가 될 때까지 움직이면 exact line search는 31번이다. $c=\frac14$인 backtracking line search는 처음 step size가 $\frac12$이면 17번, 0.1이면 65번이다. 0.1은 정리 2의 $\frac{2(1-c)}L=\frac16$보다 작아서 언제나 바로 받는다.</p>
+
+<figure id="fig-two-rules">
+  <div class="plot-host" id="rules-plot"></div>
+  <figcaption><b>좁은 그릇에서 움직인 횟수와 원점까지의 거리.</b> 세로축은 로그 눈금이고 점선은 거리 0.01이다.</figcaption>
+</figure>
+
+<p>그 방향에서 가장 낮은 곳까지 가도 움직이는 전체 횟수가 언제나 가장 적은 것은 아니다. 위의 비교에서 exact line search로 두 번 움직이면 두 성분의 절댓값이 0.64배가 된다. 처음 step size가 $\frac12$인 backtracking line search는 둘째 이동부터 $\frac18$과 $\frac12$을 번갈아 받아, 두 번 움직이면 약 0.44배가 된다.</p>
+
+<h2 id="golden">함숫값만으로 구간을 줄인다</h2>
+
+<p>exact line search의 $\eta$를 식으로 구할 수 없을 때도 있다. 그래도 $\eta$의 함수 $f(x+\eta d)$가 한 번만 줄었다가 늘어나면, 함숫값만 비교해 최솟점이 있는 구간을 줄일 수 있다.</p>
+
+<div class="box definition" id="def-unimodal">
+  <p class="box-label">정의 · unimodal function</p>
+  <p>닫힌구간에서 정의된 실숫값 함수 $\varphi$가 있다. $\varphi$가 왼쪽 끝부터 $p$까지 순감소하고 $p$부터 오른쪽 끝까지 순증가하는 점 $p$가 구간에 있으면, $\varphi$를 그 구간에서 <b>unimodal</b>이라고 한다. $p$가 끝점이어도 된다.</p>
+</div>
+
+<p>이때 $p$는 하나뿐인 최솟점이다. 안쪽의 한 점에서만 함숫값을 구하면 $p$가 어느 쪽에 있는지 알 수 없으므로, 두 점 $s&lt;t$에서 구해 비교한다.</p>
+
+<ul>
+  <li><b>$\varphi(s)\le\varphi(t)$이면 $t$의 오른쪽을 뺀다.</b> $p$가 $t$ 이상이면 $t$까지 순감소하므로 $\varphi(s)&gt;\varphi(t)$가 되어 모순이다. 그래서 $p$는 $t$보다 작다.</li>
+  <li><b>$\varphi(s)&gt;\varphi(t)$이면 $s$의 왼쪽을 뺀다.</b> $p$가 $s$ 이하이면 $s$부터 순증가하므로 $\varphi(s)&lt;\varphi(t)$가 되어 모순이다. 그래서 $p$는 $s$보다 크다.</li>
+</ul>
+
+<p>두 점은 왼쪽 끝에서 폭의 약 0.382배와 0.618배만큼 떨어진 곳에 둔다. 그러면 남은 구간에서도 이미 계산한 점이 이 두 위치 가운데 하나에 있다. 아래 그림의 3.06은 폭 8의 약 0.382배이고, 새 폭 4.94의 약 0.618배다. 이렇게 한 번 줄일 때마다 함숫값을 하나만 새로 계산하는 방법을 <b>golden-section search</b>라고 한다.</p>
+
+<p>줄이 셋인 장대를 $(10,8)$에서 $\eta$로 움직인 뒤의 합을 $\varphi(\eta)$라고 하자. $\varphi$는 $0\le\eta\le8$에서 unimodal이다.</p>
+
+<figure id="fig-golden">
+  <svg class="plot" viewBox="0 0 345 310" width="480" role="img" aria-label="위는 한 번 내려갔다 올라가는 φ의 그래프, 아래는 구간 셋. 0부터 8까지에서 3.06과 4.94를, 0부터 4.94까지에서 1.89를, 1.89부터 4.94까지에서 3.78을 새로 계산한다. 3.06은 세 구간에서 모두 쓴다."><path class="line muted dashed" d="M140.9 119.4L140.9 282"/><path class="line curve" d="M26 29L27.9 31.2L29.8 33.4L31.6 35.6L33.5 37.7L35.4 39.8L37.3 41.9L39.2 44L41 46.1L42.9 48.2L44.8 50.2L46.7 52.2L48.6 54.2L50.4 56.1L52.3 58.1L54.2 60L56.1 61.9L58 63.8L59.8 65.6L61.7 67.5L63.6 69.3L65.5 71.1L67.4 72.8L69.2 74.5L71.1 76.3L73 77.9L74.9 79.6L76.8 81.2L78.6 82.8L80.5 84.4L82.4 86L84.3 87.5L86.2 89L88 90.4L89.9 91.9L91.8 93.3L93.7 94.7L95.6 96L97.4 97.4L99.3 98.7L101.2 99.9L103.1 101.2L105 102.4L106.8 103.5L108.7 104.7L110.6 105.8L112.5 106.9L114.4 107.9L116.2 109L118.1 110L120 110.9L121.9 111.8L123.8 112.7L125.6 113.6L127.5 114.4L129.4 115.2L131.3 116L133.2 116.7L135 117.4L136.9 118.1L138.8 118.7L140.7 119.3L142.6 119.9L144.4 120.4L146.3 120.9L148.2 121.4L150.1 121.8L152 122.3L153.8 122.6L155.7 123L157.6 123.3L159.5 123.6L161.4 123.8L163.2 124L165.1 124.2L167 124.3L168.9 124.4L170.8 124.5L172.6 124.6L174.5 124.6L176.4 124.6L178.3 124.5L180.2 124.4L182 124.3L183.9 124.2L185.8 124L187.7 123.8L189.6 123.6L191.4 123.3L193.3 123L195.2 122.7L197.1 122.3L199 121.9L200.8 121.5L202.7 121L204.6 120.5L206.5 120L208.4 119.4L210.2 118.8L212.1 118.2L214 117.6L215.9 116.9L217.8 116.2L219.6 115.4L221.5 114.7L223.4 113.8L225.3 113L227.2 112.1L229 111.2L230.9 110.3L232.8 109.3L234.7 108.4L236.6 107.3L238.4 106.3L240.3 105.2L242.2 104.1L244.1 102.9L246 101.8L247.8 100.5L249.7 99.3L251.6 98L253.5 96.7L255.4 95.4L257.2 94.1L259.1 92.7L261 91.3L262.9 89.8L264.8 88.3L266.6 86.8L268.5 85.3L270.4 83.7L272.3 82.1L274.2 80.5L276 78.9L277.9 77.2L279.8 75.5L281.7 73.8L283.6 72L285.4 70.2L287.3 68.4L289.2 66.6L291.1 64.7L293 62.9L294.8 60.9L296.7 59L298.6 57.1L300.5 55.1L302.4 53.1L304.2 51L306.1 49L308 46.9L309.9 44.8L311.8 42.7L313.6 40.6L315.5 38.4L317.4 36.2L319.3 34L321.2 31.8L323 29.6L324.9 27.3L326.8 25"/><text class="label" x="67.4" y="59.6" text-anchor="start">φ(η)</text><path class="line curve" d="M26 178L326.8 178"/><path class="line curve" d="M26 172L26 184"/><path class="line curve" d="M326.8 172L326.8 184"/><circle class="dot warm" cx="140.9" cy="178" r="5"/><circle class="dot warm" cx="140.9" cy="119.4" r="4.5"/><text class="label warm" x="134.9" y="198" text-anchor="end">3.06</text><circle class="dot warm" cx="211.9" cy="178" r="5"/><circle class="dot warm" cx="211.9" cy="118.3" r="4.5"/><text class="label warm" x="211.9" y="198" text-anchor="middle">4.94</text><text class="tick" x="26" y="168" text-anchor="middle">0</text><text class="tick" x="326.8" y="168" text-anchor="middle">8</text><path class="line curve" d="M26 230L211.9 230"/><path class="line curve" d="M26 224L26 236"/><path class="line curve" d="M211.9 224L211.9 236"/><circle class="dot warm" cx="97" cy="230" r="5"/><circle class="dot warm" cx="97" cy="97.1" r="4.5"/><text class="label warm" x="83" y="250" text-anchor="middle">1.89</text><circle class="dot curve" cx="140.9" cy="230" r="5"/><text class="label" x="134.9" y="250" text-anchor="end">3.06</text><text class="tick" x="26" y="220" text-anchor="middle">0</text><text class="tick" x="211.9" y="220" text-anchor="middle">4.94</text><path class="line curve" d="M97 282L211.9 282"/><path class="line curve" d="M97 276L97 288"/><path class="line curve" d="M211.9 276L211.9 288"/><circle class="dot curve" cx="140.9" cy="282" r="5"/><text class="label" x="134.9" y="302" text-anchor="end">3.06</text><circle class="dot warm" cx="168" cy="282" r="5"/><circle class="dot warm" cx="168" cy="124.4" r="4.5"/><text class="label warm" x="169" y="302" text-anchor="start">3.78</text><text class="tick" x="97" y="272" text-anchor="middle">1.89</text><text class="tick" x="211.9" y="272" text-anchor="middle">4.94</text></svg>
+  <figcaption><b>구간을 두 번 줄이는 과정.</b> $\varphi(3.06)\approx25.1$이 $\varphi(4.94)\approx25.2$보다 작아서 4.94의 오른쪽을 뺀다. $\varphi(1.89)\approx27.2$는 $\varphi(3.06)$보다 커서 1.89의 왼쪽을 뺀다. 주황색 점에서만 함숫값을 새로 계산한다.</figcaption>
+</figure>
+
+<p>구간을 14번 줄이면 폭이 0.01보다 작아진다. 함숫값은 처음에만 둘이 필요하므로 모두 15개를 계산한다. golden-section search를 unimodal이 아닌 함수에 쓰면 최솟점이 있는 쪽을 뺄 수도 있다.</p>
+
+<details id="golden-detail">
+  <summary>0.618의 계산, 그리고 장대의 합이 unimodal인 까닭</summary>
+  <p><b>0.618.</b> 폭이 1인 구간에서 남는 폭을 $r$이라고 하자. 어느 쪽을 빼도 남는 폭이 같으려면 두 점은 왼쪽 끝에서 $1-r$과 $r$만큼 떨어져야 한다. 왼쪽 구간을 남기면 새 두 점은 왼쪽 끝에서 $r(1-r)$과 $r^2$만큼 떨어져야 한다. 이미 계산한 $1-r$을 오른쪽 점으로 쓰려면 $r^2=1-r$이어야 하고, 양수인 해는 $r=\frac{\sqrt5-1}2\approx0.618$이다. 오른쪽을 남길 때는 좌우를 바꾸면 된다. $\frac1r\approx1.618$이 golden ratio다.</p>
+  <p><b>$\varphi$가 unimodal인 까닭.</b> 줄 하나의 길이의 제곱은 $\eta$의 이차식이므로 길이는 $\sqrt{A(\eta-B)^2+C}$ 꼴이다. 장대가 움직이므로 $A&gt;0$이고, 줄의 길이는 6 이상이므로 $C\ge36$이다. 그러면 second derivative $\frac{AC}{(A(\eta-B)^2+C)^{3/2}}$는 양수다. 세 줄을 더해도 양수이므로 $\varphi'$은 증가한다. $\varphi'(0)\approx-4.02$이고 $\varphi'(8)\approx4.16$이므로 $\varphi'$의 부호는 음수에서 양수로 한 번만 바뀐다.</p>
+</details>
+
+<details id="polyak">
+  <summary>최솟값을 미리 알 때 step size를 정하는 방법: Polyak step size</summary>
+  <p>해가 있는 연립방정식 $Ax=b$를 풀려고 $\lVert Ax-b\rVert^2$을 줄일 때는 최솟값이 0이다. $f$가 $\mathbb R^n$에서 미분가능한 convex function이고 최솟점 $x^*$가 있을 때, 다음 $\eta_k$를 <b>Polyak step size</b>라고 한다.</p>
+  $$\eta_k=\frac{f(x_k)-f(x^*)}{\lVert\nabla f(x_k)\rVert^2}$$
+  <p>$\nabla f(x_k)=0$이면 $x_k$가 최솟점이므로 멈춘다. <a href="774-gradient-descent-convergence.html#sum-of-distances">앞 장에서처럼</a> $f(x_k)-f(x^*)\le\nabla f(x_k)^T(x_k-x^*)$이다. $x_{k+1}=x_k-\eta\nabla f(x_k)$를 $\lVert x_{k+1}-x^*\rVert^2$에 대입해 전개하고 이 부등식을 쓰면 다음을 얻는다. 우변을 가장 작게 하는 $\eta$가 $\eta_k$다.</p>
+  $$\begin{aligned}
+&amp;\lVert x_{k+1}-x^*\rVert^2\\
+&amp;\le\lVert x_k-x^*\rVert^2-2\eta\bigl(f(x_k)-f(x^*)\bigr)\\
+&amp;\quad+\eta^2\lVert\nabla f(x_k)\rVert^2
+\end{aligned}$$
+  <p>그래서 $\eta_k$로 움직이면 $x^*$까지의 거리의 제곱은 $\frac{(f(x_k)-f(x^*))^2}{\lVert\nabla f(x_k)\rVert^2}$ 이상 줄어든다.</p>
+  <p>$f$가 $L$-smooth이기도 하면 $\nabla f(x^*)=0$이므로 $\lVert\nabla f(x_k)\rVert\le L\lVert x_k-x^*\rVert$이다. 거리는 늘어나지 않으므로 위의 분모는 $L^2\lVert x_0-x^*\rVert^2$ 이하다. 그래서 $f(x_k)-f(x^*)$가 어떤 양수 $\varepsilon$ 이상일 때마다 거리의 제곱은 정해진 양수 이상 줄어든다. 거리의 제곱은 0 이상이므로 그런 일은 유한 번만 일어난다. 멈추지 않으면 함숫값은 최솟값에 수렴한다.</p>
+</details>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>좁은 그릇의 $(9,1)$에서 원점으로 가는 벡터는 $(-9,-1)$이고, gradient의 반대쪽은 $(-9,-9)$다. 그래서 step size만 바꾸어서는 한 번에 원점에 갈 수 없다. 방향을 바꾸는 방법은 <a href="794-multivariable-newton-method.html">multivariable Newton's method</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="box-recap">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li>움직일 때마다 함숫값이 줄어든다는 것만으로는 <a href="#any-decrease">최솟값에 수렴한다고 할 수 없다</a>.</li>
+    <li><a href="#def-armijo">Armijo condition</a> $f(x+\eta d)\le f(x)+c\,\eta\,\nabla f(x)^Td$는 gradient로 예상한 양의 $c$배 이상 줄어야 받는다는 뜻이다. $d$는 descent direction이고 $0&lt;c&lt;1$이다.</li>
+    <li><a href="#def-backtracking">backtracking line search</a>는 이 조건을 만족할 때까지 $\eta$를 절반으로 줄인다. $f$가 $L$-smooth이고 $d=-\nabla f(x)\ne0$이면, $L$의 값을 몰라도 받은 $\eta$는 <a href="#thm-step-bound">점 $x$와 상관없는 양수보다 작아지지 않는다</a>.</li>
+    <li>그 방향에서 가장 낮은 곳까지 가도 <a href="#exact">움직이는 전체 횟수가 언제나 가장 적은 것은 아니다</a>.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="question-accept">
+  <p class="box-label">질문 1</p>
+  <p>줄 하나 $f(x)=\sqrt{x^2+36}$의 $x=8$에서 $\bar\eta=16$, $c=\frac14$로 backtracking line search를 쓴다.</p>
+  <ol>
+    <li>받는 $\eta$는 얼마인가?</li>
+    <li>이 $\eta$로 움직이면 그 방향에서 줄이 가장 짧아지는가?</li>
+  </ol>
+  <details>
+    <summary>답 보기</summary>
+    <ol>
+      <li>8이다. $f(8)=10$, $f'(8)=0.8$이므로 기준은 $10-\frac14\eta\cdot0.64$다. $\eta=16$이면 $x=-4.8$이고, 길이 7.68은 10보다 짧지만 기준 7.44보다 커서 받지 않는다. $\eta=8$이면 $x=1.6$이고, 길이 6.21은 기준 8.72보다 작아서 받는다.</li>
+      <li>아니다. $\eta=10$이면 $x=0$이고 길이는 가장 짧은 6이다.</li>
+    </ol>
+    <p>막혔다면 <a href="#again">'막힌 예와 장대에서 다시 움직인다'</a>를 다시 읽어 보자.</p>
+  </details>
+</div>
+
+<div class="box try" id="question-need-l">
+  <p class="box-label">질문 2</p>
+  <p>누군가 "받은 $\eta$의 하계에 $L$이 있으니 $L$을 구해야 backtracking line search를 쓸 수 있다. $\bar\eta$도 $\frac2L$보다 작아야 한다"라고 말했다. $f$는 5-smooth이고 $c=\frac14$이라고 하자.</p>
+  <ol>
+    <li>이 말은 맞는가?</li>
+    <li>$\bar\eta=8$이고 gradient가 0이 아닐 때, gradient의 반대쪽으로 한 번 움직이려고 함숫값을 확인하는 점은 많아야 몇 개인가?</li>
+  </ol>
+  <details>
+    <summary>답 보기</summary>
+    <ol>
+      <li>두 문장 모두 틀렸다. backtracking line search에는 함숫값과 gradient만 쓴다. $\bar\eta$가 크면 함숫값을 확인하는 점이 늘어날 수 있지만, 조건을 만족하지 않는 $\eta$는 받지 않는다.</li>
+      <li>6개다. $\frac{2(1-c)}L=0.3$ 이하이면 반드시 받는다. 차례로 확인하는 값은 8, 4, 2, 1, 0.5, 0.25이고 0.25는 0.3보다 작다.</li>
+    </ol>
+    <p>막혔다면 <a href="#without-l">'$L$을 몰라도 충분히 줄어든다'</a> 절을 다시 읽어 보자.</p>
+  </details>
+</div>
+
+<div class="box try" id="question-c-one">
+  <p class="box-label">질문 3</p>
+  <p>누군가 "$c=1$로 정하면 가장 많이 줄어든 이동만 받으니 더 좋다"라고 말했다. $f(x)=x^2$의 $x=1$에서 $d=-f'(1)$로 움직일 때 어떤 $\eta$를 받는가?</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>받는 $\eta$가 없다. $f'(1)=2$이므로 $c=1$일 때의 조건은 $(1-2\eta)^2\le1-4\eta$다. 정리하면 $4\eta^2\le0$이고, 이런 양수 $\eta$는 없다. 그래서 절반으로 줄이는 일이 끝나지 않는다.</p>
+    <p>막혔다면 <a href="#expected">'예상한 양의 일부만큼은 줄어야 받는다'</a> 절을 다시 읽어 보자.</p>
+  </details>
+</div>
 
 </article>
 </main>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  function host(id) { return document.getElementById(id); }
+  function minus(v) { return String(v).replace('-', '−'); }
+  function rope(x) { return Math.sqrt(x * x + 36); }
+
+  /* 세로축을 왼쪽 끝에 두려고 가로 좌표는 x + 6을 쓴다 */
+  Plot.create(host('stuck-plot'), {
+    x: [0, 12], y: [5.2, 8.6], aspect: 0.72, maxWidth: 540, pad: { l: 34, r: 16, t: 26, b: 42 },
+    xTicks: [0, 2, 4, 6, 8, 10, 12], yTicks: [6, 7, 8], xFormat: function (v) { return minus(v - 6); }, xLabel: '장대의 위치 x (m)',
+    label: '아래로 볼록한 곡선 위에서 x = 5에서 출발한 점이 양쪽을 번갈아 오가며 길이 7에 가까워진다. 가장 낮은 점은 길이 6이다'
+  }, function (fig) {
+    fig.text([0, 8.6], '길이 (m)', { cls: 'muted', dy: -9 });
+    fig.line([0, 7], [12, 7], { cls: 'muted dashed' });
+    fig.curve(function (v) { return rope(v - 6); }, { cls: 'curve' });
+    var x = 5, p = [[11, rope(5)]];
+    for (var k = 0; k < 4; k++) { x = x * (1 - 14 / rope(x)); p.push([x + 6, rope(x)]); }
+    for (k = 0; k < 4; k++) fig.line(p[k], p[k + 1], { cls: 'accent' });
+    p.forEach(function (q) { fig.point(q, { cls: 'accent', r: 4 }); });
+    fig.text(p[0], '0', { cls: 'accent', dx: 11, dy: 8 });
+    fig.text(p[3], '1, 3', { cls: 'accent', dx: -6, dy: 22, anchor: 'end' });
+    fig.text(p[2], '2, 4', { cls: 'accent', dx: 9, dy: 22 });
+    fig.point([6, 6], { cls: 'curve' });
+    fig.text([6, 6], '최솟값 6', { dy: 22, anchor: 'middle' });
+  });
+
+  /* 줄 하나, x = 5에서 eta로 움직인 뒤의 길이와 기준 */
+  var f5 = rope(5), slope = 25 / 61;
+  function moved(e) { return rope(5 - e * 5 / f5); }
+  function end(c) {
+    var a = 0.01, b = 30;
+    for (var i = 0; i < 60; i++) { var m = (a + b) / 2; if (moved(m) <= f5 - c * slope * m) a = m; else b = m; }
+    return a;
+  }
+  var slider = host('armijo-c'), readout = host('armijo-readout');
+  var armijo = Plot.create(host('armijo-plot'), {
+    x: [0, 16], y: [0, 11], aspect: 0.72, maxWidth: 540, pad: { l: 32, r: 16, t: 14, b: 42 },
+    xTicks: [0, 2, 4, 6, 8, 10, 12, 14, 16], yTicks: [0, 2, 4, 6, 8], xLabel: 'step size η', label: '움직인 뒤의 길이의 곡선과 기울기가 다른 두 직선. 곡선이 기준 직선보다 높지 않은 범위를 가로축에 굵게 칠했다'
+  }, function (fig) {
+    var c = Number(slider.value), top = end(c);
+    fig.line([0, 0], [top, 0], { cls: 'accepted' });
+    fig.line([0, f5], [16, f5 - 16 * slope], { cls: 'accent dashed' });
+    fig.line([0, f5], [16, f5 - 16 * c * slope], { cls: 'warm' });
+    fig.line([top, 0], [top, moved(top)], { cls: 'muted dashed' });
+    fig.curve(moved, { cls: 'curve' });
+    fig.point([0, f5], { cls: 'curve' });
+    fig.point([14, moved(14)], { cls: 14 <= top ? 'curve' : 'hollow', r: 5.5 });
+    [[0.4, 10.3, 'curve', '실제 길이', ''], [6.6, 10.3, 'warm', '기준', 'warm'], [0.4, 9.3, 'accent dashed', '예상한 양만큼 줄었을 때', 'accent']].forEach(function (s) {
+      fig.line([s[0], s[1]], [s[0] + 1.3, s[1]], { cls: s[2] });
+      fig.text([s[0] + 1.3, s[1]], s[3], { cls: s[4], dx: 6, dy: 4 });
+    });
+  });
+  function update() {
+    var c = Number(slider.value).toFixed(2), top = end(Number(slider.value)).toFixed(2);
+    readout.innerHTML = '<span>c = <b>' + c + '</b></span><span>받는 범위: 0보다 크고 약 <b>' + top + '</b> 이하</span>';
+    slider.setAttribute('aria-valuetext', c);
+    armijo.redraw();
+  }
+  slider.addEventListener('input', update);
+  update();
+
+  /* 좁은 그릇 (u² + 9v²)/2에서 (9, 1)을 출발해 거리가 0.01 이하가 될 때까지의 거리 */
+  function bowl(p) { return (p[0] * p[0] + 9 * p[1] * p[1]) / 2; }
+  function distances(first) {
+    var p = [9, 1], d = [Math.hypot(9, 1)];
+    while (d[d.length - 1] > 0.01) {
+      var g = [p[0], 9 * p[1]], q = g[0] * g[0] + g[1] * g[1], e = first || q / (g[0] * g[0] + 9 * g[1] * g[1]);
+      var to = function (s) { return [p[0] - s * g[0], p[1] - s * g[1]]; };
+      if (first) while (bowl(to(e)) > bowl(p) - e * q / 4) e /= 2;
+      p = to(e);
+      d.push(Math.hypot(p[0], p[1]));
+    }
+    return d;
+  }
+  function log3(v) { return Math.log(v) / Math.LN10 + 3; }
+  Plot.create(host('rules-plot'), {
+    x: [0, 70], y: [0.6, 5.5], aspect: 0.8, maxWidth: 540, pad: { l: 50, r: 16, t: 26, b: 42 },
+    xTicks: [0, 10, 20, 30, 40, 50, 60, 70], yTicks: [1, 2, 3, 4], yFormat: function (y) { return ['', '0.01', '0.1', '1', '10'][y]; }, xLabel: '움직인 횟수',
+    label: '로그 눈금에서 거리 0.01에 이르는 횟수는 처음 step size가 2분의 1인 backtracking이 17번, exact line search가 31번, 처음 step size가 0.1인 backtracking이 65번이다'
+  }, function (fig) {
+    fig.text([0, 5.5], '원점까지의 거리', { cls: 'muted', dy: -9 });
+    fig.line([0, 1], [70, 1], { cls: 'muted dashed' });
+    [[0.1, 'warm', 'backtracking, 처음 0.1: 65번', 5.1], [0, 'curve', 'exact line search: 31번', 4.65], [0.5, 'accent', 'backtracking, 처음 1/2: 17번', 4.2]].forEach(function (s) {
+      var d = distances(s[0]).map(log3);
+      for (var k = 1; k < d.length; k++) fig.line([k - 1, d[k - 1]], [k, d[k]], { cls: s[1] });
+      d.forEach(function (y, i) { fig.point([i, y], { cls: s[1], r: 2.8 }); });
+      fig.text([70, s[3]], s[2], { cls: s[1] === 'curve' ? '' : s[1], anchor: 'end' });
+    });
+  });
+});
+</script>
 </body>
 </html>
