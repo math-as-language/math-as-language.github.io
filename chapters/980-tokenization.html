@@ -3,20 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tokenization · 수학이라는 언어</title>
+<title>Tokenization: 정해 둔 사전으로 글 나누기 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="deep-learning">
 <meta name="book:order" content="5190">
-<meta name="book:summary" content="낱말은 끝없이 새로 생기는데, 유한한 사전으로 어떤 글이든 적으려면 무엇을 단위로 삼아야 하는가?">
+<meta name="book:summary" content="처음 보는 낱말도 빠뜨리지 않으면서 글자 하나씩 나눌 때보다 짧게 하려면, 글을 무엇으로 나누어야 하는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="낱말은 끝없이 새로 생기는데, 유한한 사전으로 어떤 글이든 적으려면 무엇을 단위로 삼아야 하는가?">
-<meta name="robots" content="noindex">
+<style>
+.seq-key { margin: .9em 0 .4em; text-align: center; font: 14px/1.6 var(--sans); color: var(--ink-soft); }
+.seq-key + figure { margin-top: 0; }
+.tok { font-family: var(--sans); font-size: .95em; white-space: nowrap; }
+.tok i { margin: 0 .2em; font-style: normal; color: var(--accent); }
+.nb { white-space: nowrap; }
+#fig-play .button-row { justify-content: center; }
+#fig-play .readout b { display: inline-block; min-width: 2.2em; }
+.chapter .table-wrap :is(td, th) { padding-inline: 8px; text-align: center; }
+.chapter .table-wrap td { font-variant-numeric: tabular-nums; }
+@media (max-width: 411px) { .chapter .table-wrap :is(td, th) { padding-inline: 4px; } }
+@media (max-width: 359px) {
+  .chapter .table-wrap table { font-size: 13.5px; }
+  .chapter .table-wrap :is(td, th) { padding-inline: 2px; }
+}
+</style>
+<meta name="description" content="처음 보는 낱말도 빠뜨리지 않으면서 글자 하나씩 나눌 때보다 짧게 하려면, 글을 무엇으로 나누어야 하는가?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/980-tokenization.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="Tokenization">
-<meta property="og:description" content="낱말은 끝없이 새로 생기는데, 유한한 사전으로 어떤 글이든 적으려면 무엇을 단위로 삼아야 하는가?">
+<meta property="og:title" content="Tokenization: 정해 둔 사전으로 글 나누기">
+<meta property="og:description" content="처음 보는 낱말도 빠뜨리지 않으면서 글자 하나씩 나눌 때보다 짧게 하려면, 글을 무엇으로 나누어야 하는가?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/980-tokenization.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +48,372 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>Tokenization</h1>
-  <p class="lead">낱말은 끝없이 새로 생기는데, 유한한 사전으로 어떤 글이든 적으려면 무엇을 단위로 삼아야 하는가?</p>
+  <h1>Tokenization: 정해 둔 사전으로 글 나누기</h1>
+  <p class="lead">처음 보는 낱말도 빠뜨리지 않으면서 글자 하나씩 나눌 때보다 짧게 하려면, 글을 무엇으로 나누어야 하는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">낱말로 된 글을 넣으려면</h2>
+
+<p><a href="979-transformers.html#mask">앞 장의 transformer</a>는 305를 읽고 '삼백오'를 썼다. 숫자 하나, 글자 하나마다 벡터를 하나씩 두고 한 행에 하나씩 넣었다. 쓸 글자가 12가지뿐이라 글자의 벡터는 '시작'까지 13개면 되었다.</p>
+
+<p>이번에는 여러 낱말로 된 글을 넣자. <a href="973-neural-language-models.html#problem">Neural language model 장</a>처럼 띄어 쓴 단위를 조사까지 붙인 채 낱말 하나로 센다. 낱말의 종류는 훨씬 많다. Sennrich 등이 2016년 논문에서 훈련에 쓴 독일어 글에는 문장부호까지 세어 약 175만 가지가 나왔다.</p>
+
+<p>행 하나에 무엇을 넣어야 할까? 훈련할 글에 나온 낱말이 '학생이', '학생은', '대학에', '대학이', '생활은'뿐이라고 하자. 훈련을 마친 뒤 처음 보는 낱말 '대학은'을 읽어야 한다.</p>
+
+<p class="seq-key">상자 하나가 행 하나가 된다.<br>주황색은 훈련할 글에 없던 것이다.</p>
+<figure id="fig-first">
+<svg class="plot" viewBox="0 0 320 92" width="440" role="img" aria-label="처음 보는 낱말 대학은. 낱말로 나누면 상자 하나이고 훈련할 글에 없던 것이다. 글자로 나누면 대, 학, 은, 낱말 끝의 표시로 상자 넷이다."><text class="label" x="96" y="29" text-anchor="end">낱말로 나누면</text><rect x="110" y="10" width="104" height="28" rx="5" class="line warm" style="fill:var(--warm);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="126" y="29.5" text-anchor="middle" style="font-size:16px">대</text><text class="label" x="162" y="29.5" text-anchor="middle" style="font-size:16px">학</text><text class="label" x="198" y="29.5" text-anchor="middle" style="font-size:16px">은</text><text class="label" x="310" y="29" text-anchor="end">행 1개</text><text class="label" x="96" y="73" text-anchor="end">글자로 나누면</text><rect x="110" y="54" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="126" y="73.5" text-anchor="middle" style="font-size:16px">대</text><rect x="146" y="54" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="162" y="73.5" text-anchor="middle" style="font-size:16px">학</text><rect x="182" y="54" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="198" y="73.5" text-anchor="middle" style="font-size:16px">은</text><rect x="218" y="54" width="22" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="229" y="73.5" text-anchor="middle" style="font-size:16px">_</text><text class="label" x="310" y="73" text-anchor="end">행 4개</text></svg>
+<figcaption><b>'대학은'은 낱말로 나누면 훈련할 글에 없던 것이고, 글자로 나누면 행이 는다.</b> <span class="nb"><span class="tok">_</span>는</span> 낱말의 끝을 나타내는 표시다.</figcaption>
+</figure>
+
+<p class="question">처음 보는 낱말도 빠뜨리지 않으면서 글자 하나씩 나눌 때보다 짧게 하려면, 글을 무엇으로 나누어야 하는가?</p>
+
+<h2 id="tries">낱말로 나누기와 글자로 나누기</h2>
+
+<div class="box attempt" id="attempt-word">
+<p class="box-label">시도 · 낱말 하나를 행 하나로</p>
+<p>훈련할 글에 나온 다섯 낱말마다 벡터를 하나씩 두고 훈련으로 정한다. '대학은'은 다섯 낱말에 없어 벡터도 없다. 그러니 처음 보는 낱말에는 모두 '모름'의 벡터 하나를 쓰기로 하자.</p>
+<p class="verdict"><b>막힌 곳.</b> '대학은'을 넣어도 '생활이'를 넣어도 똑같은 벡터가 들어가, 어느 낱말이었는지 구별할 수 없다. 쓸 때도 막힌다. Decoder는 미리 정해 둔 낱말의 점수만 구하므로 '대학은'을 쓸 수 없다.</p>
+</div>
+
+<p>그러면 글자로 나누자. 이 장에서는 '학' 같은 한글 음절 하나를 글자 하나로 센다. ㅎ, ㅏ, ㄱ 같은 자모로 더 나누지 않는다.</p>
+
+<div class="box attempt" id="attempt-char">
+<p class="box-label">시도 · 글자 하나를 행 하나로</p>
+<p>'대', '학', '은'은 모두 훈련할 글에 나온 글자라 벡터가 있다. 띄어 쓴 곳도 나타내야 하므로 낱말 끝마다 표시 <span class="nb"><span class="tok">_</span>를</span> 붙이고, 이 표시도 글자 하나로 센다. 그러면 '대학은'을 빠뜨리지 않고 넣을 수 있다.</p>
+<p class="verdict"><b>막힌 곳.</b> 낱말 하나가 네 행이 된다. Self-attention은 <a href="979-transformers.html#cost">점수를 head마다 길이의 제곱만큼</a> 구하므로, 1개이던 점수가 $4^2=16$개가 된다. 글을 쓸 때는 하나씩 차례로 쓰므로 기다리는 단계도 는다.</p>
+</div>
+
+<p>Sennrich 등이 독일어 글을 두 방법으로 나누어 센 결과에도 두 문제가 모두 보인다.</p>
+
+<div class="table-wrap" id="table-real-two">
+<table>
+<caption>훈련에 쓴 독일어 글을 나눈 결과. 문장부호도 세었고, 길이와 종류는 어림수다. 마지막 열은 훈련에 쓰지 않은 다른 글에서 센 수다.</caption>
+<thead><tr><th scope="col">나눈 방법</th><th scope="col">길이</th><th scope="col">종류</th><th scope="col">훈련에 쓴 글에<br>없던 것</th></tr></thead>
+<tbody>
+<tr><th scope="row">낱말</th><td>1억</td><td>175만</td><td>1079</td></tr>
+<tr><th scope="row">글자</th><td>5억 5000만</td><td>3000</td><td>0</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>두 방법 모두 행 하나에 넣을 것을 미리 모아 둔다. 다른 것은 낱말을 모았는지 글자를 모았는지다. 이렇게 모은 것에 이름을 붙이자.</p>
+
+<div class="box definition" id="def-token">
+<p class="box-label">정의 · token과 tokenization</p>
+<p>글을 나눌 때 쓸 것을 미리 정해 모은 유한집합을 <b>사전</b>(vocabulary)이라 하고, 그 원소를 <b>token</b>이라고 한다. Token은 글자 하나이거나 이어진 글자 여러 개다. 글을 사전의 token이 차례로 이어진 것으로 나누는 것을 <b>tokenization</b>이라고 한다.</p>
+<p>사전에 있는 token의 수를 <b>사전의 크기</b>라 하고 $k$로 쓴다. 나눈 글에 있는 token의 수는 <b>길이</b> $T$다.</p>
+</div>
+
+<p>Token마다 벡터를 하나씩 두고, 나눈 글의 token 하나를 행 하나에 넣는다. 그래서 $T$는 <a href="975-recurrent-neural-networks.html#problem">sequence의 길이</a>이고 앞 장의 행의 수다. $k$는 <a href="973-neural-language-models.html#vector">neural language model 장</a>에서 낱말의 수였다.</p>
+
+<h2 id="merge">자주 이웃한 둘을 합친다</h2>
+
+<p>글자보다 길고 낱말보다 짧은 token도 사전에 넣을 수 있다. 무엇을 넣을까? '학생이'와 '학생은'에서는 '학' 바로 뒤에 '생'이 온다. <b>이렇게 자주 이웃하는 둘을 이어 붙여 token으로 정하면,</b> 그 둘이 나올 때마다 행이 하나씩 준다.</p>
+
+<p>그러니 이웃한 쌍의 횟수를 세자. 사전을 정하려고 모은 글을 <b>말뭉치</b>(corpus)라고 한다. 여기서는 network를 훈련할 글을 말뭉치로 쓴다. 우리 말뭉치는 보여 주려고 만든 글이다. 낱말은 앞에 나온 다섯 가지이고, 나온 수를 더하면 18이다.</p>
+
+<p>쌍은 낱말 안에서만 세고, 낱말의 경계를 넘어서는 세지 않는다. 그러면 같은 낱말은 한 번만 나누어 보고 낱말이 나온 수를 곱하면 된다. <span class="nb">(학, 생)은</span> '학생이'에서 6번, '학생은'에서 3번, 모두 9번이다.</p>
+
+<p class="seq-key">초록색은 <span class="nb">(학, 생)이다.</span></p>
+<figure id="fig-count">
+<div class="small-multiples two"><div><p class="cell-title">말뭉치의 낱말과 나온 수</p><svg class="plot" viewBox="0 0 216 206" width="250" role="img" aria-label="말뭉치의 낱말. 학생이 6번, 학생은 3번, 대학에 3번, 대학이 2번, 생활은 4번. 학생이와 학생은의 학, 생에 색을 칠했다."><rect x="10" y="8" width="32" height="28" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="26" y="27.5" text-anchor="middle" style="font-size:16px">학</text><rect x="46" y="8" width="32" height="28" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="62" y="27.5" text-anchor="middle" style="font-size:16px">생</text><rect x="82" y="8" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="98" y="27.5" text-anchor="middle" style="font-size:16px">이</text><rect x="118" y="8" width="22" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="129" y="27.5" text-anchor="middle" style="font-size:16px">_</text><text class="label" x="200" y="28" text-anchor="end">6번</text><rect x="10" y="48" width="32" height="28" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="26" y="67.5" text-anchor="middle" style="font-size:16px">학</text><rect x="46" y="48" width="32" height="28" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="62" y="67.5" text-anchor="middle" style="font-size:16px">생</text><rect x="82" y="48" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="98" y="67.5" text-anchor="middle" style="font-size:16px">은</text><rect x="118" y="48" width="22" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="129" y="67.5" text-anchor="middle" style="font-size:16px">_</text><text class="label" x="200" y="68" text-anchor="end">3번</text><rect x="10" y="88" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="26" y="107.5" text-anchor="middle" style="font-size:16px">대</text><rect x="46" y="88" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="62" y="107.5" text-anchor="middle" style="font-size:16px">학</text><rect x="82" y="88" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="98" y="107.5" text-anchor="middle" style="font-size:16px">에</text><rect x="118" y="88" width="22" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="129" y="107.5" text-anchor="middle" style="font-size:16px">_</text><text class="label" x="200" y="108" text-anchor="end">3번</text><rect x="10" y="128" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="26" y="147.5" text-anchor="middle" style="font-size:16px">대</text><rect x="46" y="128" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="62" y="147.5" text-anchor="middle" style="font-size:16px">학</text><rect x="82" y="128" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="98" y="147.5" text-anchor="middle" style="font-size:16px">이</text><rect x="118" y="128" width="22" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="129" y="147.5" text-anchor="middle" style="font-size:16px">_</text><text class="label" x="200" y="148" text-anchor="end">2번</text><rect x="10" y="168" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="26" y="187.5" text-anchor="middle" style="font-size:16px">생</text><rect x="46" y="168" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="62" y="187.5" text-anchor="middle" style="font-size:16px">활</text><rect x="82" y="168" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="98" y="187.5" text-anchor="middle" style="font-size:16px">은</text><rect x="118" y="168" width="22" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="129" y="187.5" text-anchor="middle" style="font-size:16px">_</text><text class="label" x="200" y="188" text-anchor="end">4번</text></svg></div><div><p class="cell-title">이웃한 쌍의 횟수</p><svg class="plot" viewBox="0 0 226 230" width="270" role="img" aria-label="이웃한 쌍의 횟수. 학 생 9, 이 _ 8, 은 _ 7, 생 이 6, 대 학 5, 생 활 4, 활 은 4, 생 은 3, 학 에 3, 에 _ 3, 학 이 2"><text class="label" x="52" y="18.5" text-anchor="end">학, 생</text><rect x="62" y="7" width="135" height="14" rx="2" style="fill:var(--accent);fill-opacity:.7"/><text class="label" x="203" y="18.5" text-anchor="start">9</text><text class="label" x="52" y="38.5" text-anchor="end">이, _</text><rect x="62" y="27" width="120" height="14" rx="2" style="fill:var(--ink);fill-opacity:.25"/><text class="label" x="188" y="38.5" text-anchor="start">8</text><text class="label" x="52" y="58.5" text-anchor="end">은, _</text><rect x="62" y="47" width="105" height="14" rx="2" style="fill:var(--ink);fill-opacity:.25"/><text class="label" x="173" y="58.5" text-anchor="start">7</text><text class="label" x="52" y="78.5" text-anchor="end">생, 이</text><rect x="62" y="67" width="90" height="14" rx="2" style="fill:var(--ink);fill-opacity:.25"/><text class="label" x="158" y="78.5" text-anchor="start">6</text><text class="label" x="52" y="98.5" text-anchor="end">대, 학</text><rect x="62" y="87" width="75" height="14" rx="2" style="fill:var(--ink);fill-opacity:.25"/><text class="label" x="143" y="98.5" text-anchor="start">5</text><text class="label" x="52" y="118.5" text-anchor="end">생, 활</text><rect x="62" y="107" width="60" height="14" rx="2" style="fill:var(--ink);fill-opacity:.25"/><text class="label" x="128" y="118.5" text-anchor="start">4</text><text class="label" x="52" y="138.5" text-anchor="end">활, 은</text><rect x="62" y="127" width="60" height="14" rx="2" style="fill:var(--ink);fill-opacity:.25"/><text class="label" x="128" y="138.5" text-anchor="start">4</text><text class="label" x="52" y="158.5" text-anchor="end">생, 은</text><rect x="62" y="147" width="45" height="14" rx="2" style="fill:var(--ink);fill-opacity:.25"/><text class="label" x="113" y="158.5" text-anchor="start">3</text><text class="label" x="52" y="178.5" text-anchor="end">학, 에</text><rect x="62" y="167" width="45" height="14" rx="2" style="fill:var(--ink);fill-opacity:.25"/><text class="label" x="113" y="178.5" text-anchor="start">3</text><text class="label" x="52" y="198.5" text-anchor="end">에, _</text><rect x="62" y="187" width="45" height="14" rx="2" style="fill:var(--ink);fill-opacity:.25"/><text class="label" x="113" y="198.5" text-anchor="start">3</text><text class="label" x="52" y="218.5" text-anchor="end">학, 이</text><rect x="62" y="207" width="30" height="14" rx="2" style="fill:var(--ink);fill-opacity:.25"/><text class="label" x="98" y="218.5" text-anchor="start">2</text></svg></div></div>
+<figcaption><b>가장 자주 이웃한 쌍은 <span class="nb">(학, 생)이다.</span></b> 한 낱말에는 이웃한 쌍이 세 개씩 있다.</figcaption>
+</figure>
+
+<p><span class="nb">(학, 생)을</span> 모두 합치고 '학생'을 사전에 넣는다. 아홉 곳에서 둘이 하나가 되어 말뭉치의 길이는 $4\cdot18=72$에서 63으로 준다. '학'과 '생'도 사전에 그대로 둔다. '대학에'의 '학'과 '생활은'의 '생'은 아직 따로 있기 때문이다.</p>
+
+<p>그다음에는 횟수를 <b>다시 센다.</b> '학생이'에서 <span class="nb">(생, 이)는</span> 없어지고 <span class="nb">(학생, 이)가</span> 새로 생겼다. 이제 가장 많은 쌍은 <span class="nb">(이, _)다.</span> '학생이'에서 6번, '대학이'에서 2번, 모두 8번이다. 이 둘을 합치고 또 세기를 되풀이한다.</p>
+
+<p class="seq-key">초록색은 방금 합친 token이다.</p>
+<figure id="fig-steps">
+<svg class="plot" viewBox="0 0 306 426" width="400" role="img" aria-label="합치기마다 바뀐 낱말. 첫째 학생|이|_, 학생|은|_. 둘째 학생|이_, 대|학|이_. 셋째 학생|은_, 생|활|은_. 넷째 학생이_. 다섯째 대학|에|_, 대학|이_. 여섯째 생활|은_"><text class="label" x="8" y="23" text-anchor="start">첫째</text><text class="label" x="66" y="23" text-anchor="start">학 + 생</text><rect x="152" y="4" width="68" height="28" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="168" y="23.5" text-anchor="middle" style="font-size:16px">학</text><text class="label" x="204" y="23.5" text-anchor="middle" style="font-size:16px">생</text><rect x="224" y="4" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="240" y="23.5" text-anchor="middle" style="font-size:16px">이</text><rect x="260" y="4" width="22" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="271" y="23.5" text-anchor="middle" style="font-size:16px">_</text><rect x="152" y="38" width="68" height="28" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="168" y="57.5" text-anchor="middle" style="font-size:16px">학</text><text class="label" x="204" y="57.5" text-anchor="middle" style="font-size:16px">생</text><rect x="224" y="38" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="240" y="57.5" text-anchor="middle" style="font-size:16px">은</text><rect x="260" y="38" width="22" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="271" y="57.5" text-anchor="middle" style="font-size:16px">_</text><path class="line muted" d="M6 77 H300" style="stroke-width:.8;stroke-dasharray:2 4"/><text class="label" x="8" y="106" text-anchor="start">둘째</text><text class="label" x="66" y="106" text-anchor="start">이 + _</text><rect x="152" y="87" width="68" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="168" y="106.5" text-anchor="middle" style="font-size:16px">학</text><text class="label" x="204" y="106.5" text-anchor="middle" style="font-size:16px">생</text><rect x="224" y="87" width="58" height="28" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="240" y="106.5" text-anchor="middle" style="font-size:16px">이</text><text class="label" x="271" y="106.5" text-anchor="middle" style="font-size:16px">_</text><rect x="152" y="121" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="168" y="140.5" text-anchor="middle" style="font-size:16px">대</text><rect x="188" y="121" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="204" y="140.5" text-anchor="middle" style="font-size:16px">학</text><rect x="224" y="121" width="58" height="28" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="240" y="140.5" text-anchor="middle" style="font-size:16px">이</text><text class="label" x="271" y="140.5" text-anchor="middle" style="font-size:16px">_</text><path class="line muted" d="M6 160 H300" style="stroke-width:.8;stroke-dasharray:2 4"/><text class="label" x="8" y="189" text-anchor="start">셋째</text><text class="label" x="66" y="189" text-anchor="start">은 + _</text><rect x="152" y="170" width="68" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="168" y="189.5" text-anchor="middle" style="font-size:16px">학</text><text class="label" x="204" y="189.5" text-anchor="middle" style="font-size:16px">생</text><rect x="224" y="170" width="58" height="28" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="240" y="189.5" text-anchor="middle" style="font-size:16px">은</text><text class="label" x="271" y="189.5" text-anchor="middle" style="font-size:16px">_</text><rect x="152" y="204" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="168" y="223.5" text-anchor="middle" style="font-size:16px">생</text><rect x="188" y="204" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="204" y="223.5" text-anchor="middle" style="font-size:16px">활</text><rect x="224" y="204" width="58" height="28" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="240" y="223.5" text-anchor="middle" style="font-size:16px">은</text><text class="label" x="271" y="223.5" text-anchor="middle" style="font-size:16px">_</text><path class="line muted" d="M6 243 H300" style="stroke-width:.8;stroke-dasharray:2 4"/><text class="label" x="8" y="272" text-anchor="start">넷째</text><text class="label" x="66" y="272" text-anchor="start">학생 + 이_</text><rect x="152" y="253" width="130" height="28" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="168" y="272.5" text-anchor="middle" style="font-size:16px">학</text><text class="label" x="204" y="272.5" text-anchor="middle" style="font-size:16px">생</text><text class="label" x="240" y="272.5" text-anchor="middle" style="font-size:16px">이</text><text class="label" x="271" y="272.5" text-anchor="middle" style="font-size:16px">_</text><path class="line muted" d="M6 292 H300" style="stroke-width:.8;stroke-dasharray:2 4"/><text class="label" x="8" y="321" text-anchor="start">다섯째</text><text class="label" x="66" y="321" text-anchor="start">대 + 학</text><rect x="152" y="302" width="68" height="28" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="168" y="321.5" text-anchor="middle" style="font-size:16px">대</text><text class="label" x="204" y="321.5" text-anchor="middle" style="font-size:16px">학</text><rect x="224" y="302" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="240" y="321.5" text-anchor="middle" style="font-size:16px">에</text><rect x="260" y="302" width="22" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="271" y="321.5" text-anchor="middle" style="font-size:16px">_</text><rect x="152" y="336" width="68" height="28" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="168" y="355.5" text-anchor="middle" style="font-size:16px">대</text><text class="label" x="204" y="355.5" text-anchor="middle" style="font-size:16px">학</text><rect x="224" y="336" width="58" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="240" y="355.5" text-anchor="middle" style="font-size:16px">이</text><text class="label" x="271" y="355.5" text-anchor="middle" style="font-size:16px">_</text><path class="line muted" d="M6 375 H300" style="stroke-width:.8;stroke-dasharray:2 4"/><text class="label" x="8" y="404" text-anchor="start">여섯째</text><text class="label" x="66" y="404" text-anchor="start">생 + 활</text><rect x="152" y="385" width="68" height="28" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="168" y="404.5" text-anchor="middle" style="font-size:16px">생</text><text class="label" x="204" y="404.5" text-anchor="middle" style="font-size:16px">활</text><rect x="224" y="385" width="58" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="240" y="404.5" text-anchor="middle" style="font-size:16px">은</text><text class="label" x="271" y="404.5" text-anchor="middle" style="font-size:16px">_</text></svg>
+<figcaption><b>합칠 때마다 바뀐 낱말.</b> 바뀌지 않은 낱말은 그리지 않았다.</figcaption>
+</figure>
+
+<p>넷째에서는 이미 합친 '학생'과 <span class="nb"><span class="tok">이_</span>를</span> 다시 합친다. 가장 많이 나온 낱말 '학생이'가 token 하나가 되었다.</p>
+
+<p>여섯째에서는 <span class="nb">(생, 활)과</span> <span class="nb">(활, 은_)이</span> 모두 4번이다. 횟수가 같을 때 합칠 쌍도 미리 정해 두어야 결과가 하나로 정해진다. 여기서는 말뭉치의 그림에서 위에 있는 낱말, 같은 낱말에서는 왼쪽에 먼저 나온 쌍을 합치기로 한다. 그래서 '생활은'에서 더 왼쪽에 있는 <span class="nb">(생, 활)을</span> 합친다.</p>
+
+<div class="table-wrap" id="table-steps">
+<table>
+<caption>사전의 크기와 말뭉치의 길이는 합친 뒤의 수다.</caption>
+<thead><tr><th scope="col">합치기</th><th scope="col">쌍</th><th scope="col">횟수</th><th scope="col">사전의<br>크기</th><th scope="col">말뭉치의<br>길이</th></tr></thead>
+<tbody>
+<tr><th scope="row">처음</th><td></td><td></td><td>8</td><td>72</td></tr>
+<tr><th scope="row">첫째</th><td>학, 생</td><td>9</td><td>9</td><td>63</td></tr>
+<tr><th scope="row">둘째</th><td>이, _</td><td>8</td><td>10</td><td>55</td></tr>
+<tr><th scope="row">셋째</th><td>은, _</td><td>7</td><td>11</td><td>48</td></tr>
+<tr><th scope="row">넷째</th><td>학생, 이_</td><td>6</td><td>12</td><td>42</td></tr>
+<tr><th scope="row">다섯째</th><td>대, 학</td><td>5</td><td>13</td><td>37</td></tr>
+<tr><th scope="row">여섯째</th><td>생, 활</td><td>4</td><td>14</td><td>33</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>처음 사전은 말뭉치에 나온 글자 학, 생, 이, 은, 대, 에, 활과 <span class="nb"><span class="tok">_</span>의</span> 8개다. 합칠 때마다 token이 하나씩 늘어 14개가 되었다. 사전의 크기는 사람이 정한다. 여기서는 14에서 멈추자.</p>
+
+<div class="box definition" id="def-bpe">
+<p class="box-label">정의 · byte-pair encoding</p>
+<p>말뭉치의 낱말을 글자로 나누고 끝에 <span class="nb"><span class="tok">_</span>를</span> 붙인다. 이때 나온 글자와 <span class="nb"><span class="tok">_</span>를</span> 모두 모은 것이 처음 사전이다. 횟수가 같을 때 합칠 쌍을 정하는 규칙도 미리 정한다. 다음을 되풀이한다.</p>
+<ol>
+<li>낱말 안에서 이웃한 두 token의 쌍마다 횟수를 센다.</li>
+<li>횟수가 가장 큰 쌍을 낱말마다 왼쪽부터 겹치지 않게 모두 합치고, 이어 붙인 것을 사전에 넣는다. 이렇게 하는 것을 <b>합치기</b>(merge)라고 한다.</li>
+</ol>
+<p>사전이 정한 크기가 되거나 이웃한 쌍이 없으면 멈춘다. 합친 쌍은 차례대로 적어 둔다. 이렇게 말뭉치에서 횟수를 세어 합칠 쌍과 그 차례를 정하는 것을 <b>합치기를 배운다</b>고 한다. 만든 사전과 배운 합치기로 글을 나누는 방법을 <b>byte-pair encoding</b>이라고 한다.</p>
+</div>
+
+<p>이처럼 낱말의 일부도 token이 될 수 있는 tokenization을 <b>subword tokenization</b>이라고 한다.</p>
+
+<p>낱말은 다섯 가지뿐인데 사전의 token은 14개라 더 많아졌다. 말뭉치가 아주 작아서 그렇다. 낱말의 종류가 많은 진짜 글에서 어떻게 되는지는 뒤에서 확인한다.</p>
+
+<div class="box proof" id="note-merge">
+<p class="box-label">덧붙임 · 같은 token이 이어질 때와 사전의 크기</p>
+<details>
+<summary>펼쳐 보기</summary>
+<p>'하하하'에서 <span class="nb">(하, 하)는</span> 두 번 이웃한다. 왼쪽부터 겹치지 않게 합치면 <span class="nb"><span class="tok">하하<i>|</i>하<i>|</i>_</span>이라,</span> 횟수는 2이지만 길이는 1만 준다. 쌍의 두 token이 서로 다르면 겹치는 곳이 없어 횟수만큼 준다.</p>
+<p>합칠 때마다 사전이 꼭 하나씩 느는 까닭은 다음과 같다. 이어 붙인 것 $s$가 이미 사전에 있지 않음을 보이면 된다. $s$는 두 글자 이상이라 처음 사전에는 없다.</p>
+<ol>
+<li><b>$s$의 안은 어디서나 똑같이 합쳐진다.</b> 지금 이웃한 두 token을 이으면 $s$라고 하자. 합치기는 나눈 곳을 없애기만 하므로, $s$의 양 끝은 지금까지 늘 나뉘어 있었다. 그래서 왼쪽부터 합치는 일은 $s$의 왼쪽 끝에서 새로 시작하고, $s$의 안은 $s$만 따로 놓고 합친 것과 같다.</li>
+<li><b>$s$는 전에 token이 된 적이 없다.</b> 전에 다른 곳에서 $s$가 token 하나가 되었다면, 그곳에서도 그때까지 $s$의 양 끝이 나뉘어 있었다. 그러면 여기서도 그때 하나가 되었어야 한다. 그런데 아직 둘로 나뉘어 있다. $\square$</li>
+</ol>
+</details>
+</div>
+
+<h2 id="encode">처음 보는 낱말을 나눈다</h2>
+
+<p>'대학은'은 말뭉치에 없었다. 이 낱말을 나눌 때는 <b>횟수를 다시 세지 않는다.</b> 글자로 나누고 <span class="nb"><span class="tok">_</span>를</span> 붙인 뒤, 배운 합치기를 첫째부터 차례로 한 번씩 적용한다.</p>
+
+<p class="seq-key">초록색은 방금 합친 token이다.</p>
+<figure id="fig-encode">
+<svg class="plot" viewBox="0 0 284 126" width="380" role="img" aria-label="대학은을 나누는 과정. 처음 대|학|은|_, 셋째 합치기 뒤 대|학|은_, 다섯째 합치기 뒤 대학|은_"><text class="label" x="122" y="28" text-anchor="end">처음</text><rect x="138" y="8" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="154" y="27.5" text-anchor="middle" style="font-size:16px">대</text><rect x="174" y="8" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="190" y="27.5" text-anchor="middle" style="font-size:16px">학</text><rect x="210" y="8" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="226" y="27.5" text-anchor="middle" style="font-size:16px">은</text><rect x="246" y="8" width="22" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="257" y="27.5" text-anchor="middle" style="font-size:16px">_</text><text class="label" x="122" y="70" text-anchor="end">셋째 합치기 뒤</text><rect x="138" y="50" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="154" y="69.5" text-anchor="middle" style="font-size:16px">대</text><rect x="174" y="50" width="32" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="190" y="69.5" text-anchor="middle" style="font-size:16px">학</text><rect x="210" y="50" width="58" height="28" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="226" y="69.5" text-anchor="middle" style="font-size:16px">은</text><text class="label" x="257" y="69.5" text-anchor="middle" style="font-size:16px">_</text><text class="label" x="122" y="112" text-anchor="end">다섯째 합치기 뒤</text><rect x="138" y="92" width="68" height="28" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="154" y="111.5" text-anchor="middle" style="font-size:16px">대</text><text class="label" x="190" y="111.5" text-anchor="middle" style="font-size:16px">학</text><rect x="210" y="92" width="58" height="28" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="226" y="111.5" text-anchor="middle" style="font-size:16px">은</text><text class="label" x="257" y="111.5" text-anchor="middle" style="font-size:16px">_</text></svg>
+<figcaption><b>'대학은'에서는 셋째와 다섯째 합치기만 쓰인다.</b> 나머지 넷은 합칠 쌍이 이웃한 곳이 없다.</figcaption>
+</figure>
+
+<p>'대학은'은 <span class="nb"><span class="tok">대학<i>|</i>은_</span>,</span> 네 행에서 두 행이 되었다. 역시 말뭉치에 없던 '생활이'는 <span class="nb"><span class="tok">생활<i>|</i>이_</span>가</span> 된다. '모름' 하나로 넣을 때와 달리 두 낱말이 구별된다.</p>
+
+<p>왜 배운 차례를 지킬까? 여섯째부터 거꾸로 적용하면, 말뭉치에 있던 '학생이'도 <span class="nb"><span class="tok">학생<i>|</i>이_</span>로</span> 나뉜다. 넷째 <span class="nb">(학생, 이_)를</span> 적용할 때 '학생'이 아직 없기 때문이다. 배운 차례대로 하면 말뭉치에서 했던 계산을 그대로 되풀이하므로, 말뭉치의 낱말은 사전을 다 만들었을 때와 똑같이 나뉜다.</p>
+
+<p>합치기를 더 배우면 어떻게 될까? 이 말뭉치에서는 열한째까지 합칠 수 있다. <b>여섯 번에서 더 합치면 '대학은'도 token 하나가 될까?</b> 먼저 예상하고 눌러 보자.</p>
+
+<figure class="interactive" id="fig-play">
+<p class="seq-key">초록색은 방금 합친 token이다.<br>'대학은'만 말뭉치에 없던 낱말이다.</p>
+<svg class="plot" id="play-plot" viewBox="0 0 300 232" width="380" role="img" aria-label="합치기를 적용해 나눈 낱말 여섯 개"></svg>
+<div class="readout" aria-live="polite"><div>합치기 <b id="play-n"></b></div><div>방금 합친 쌍 <b id="play-pair"></b></div><div>사전의 크기 <b id="play-k"></b></div><div>말뭉치의 길이 <b id="play-t"></b></div></div>
+<div class="controls"><div class="button-row" role="group" aria-label="합치기의 수"><button type="button" class="tap" id="play-less">하나 덜</button><button type="button" class="tap" id="play-more">하나 더</button></div></div>
+<figcaption><b>합치기의 수 바꾸기.</b> 0번부터 11번까지 바꿀 수 있다.</figcaption>
+</figure>
+
+<p>열한째까지 합치면 말뭉치의 다섯 낱말은 모두 token 하나가 되지만, '대학은'은 그대로 둘이다. 말뭉치에서 '대학' 바로 뒤에 <span class="nb"><span class="tok">은_</span>이</span> 나온 적이 없어 이 둘의 합치기를 배우지 못했다.</p>
+
+<p>나눌 수 없는 낱말도 있다. '학교에'의 '교'는 말뭉치에 나오지 않아 사전에 없다. <b>처음 보는 낱말은 그 글자가 모두 처음 사전에 있을 때만 나눌 수 있다.</b> 컴퓨터는 글을 byte로 저장하고, byte는 256가지뿐이다. 그래서 글자 대신 byte에서 시작하고 256가지를 모두 처음 사전에 넣으면 이런 일을 막을 수 있다.</p>
+
+<div class="box proof" id="note-bytes">
+<p class="box-label">덧붙임 · byte에서 시작하기</p>
+<details>
+<summary>펼쳐 보기</summary>
+<p>Byte 하나는 0부터 255까지의 정수다. 널리 쓰이는 저장 방법인 UTF-8에서는 한글 음절 하나가 byte 셋이고, '학'은 237, 149, 153이다. 정의의 '글자'를 byte로 바꾸면 token이 글자의 일부일 수도 있다. 나누기 시작할 때의 길이도 는다. '대학생활'은 글자로 4, byte로 12다.</p>
+<p>GPT-2라는 language model은 256가지 byte에서 시작해 만든 사전을 쓰고, 그 크기는 50,257이다. 낱말의 경계를 다루는 규칙은 이 장과 다르다.</p>
+<p>Byte-pair encoding이라는 이름은 자주 이웃한 byte의 쌍을 쓰이지 않은 byte 하나로 바꾸는 압축 방법에서 왔다. Sennrich 등이 byte 대신 글자를 합치도록 바꾸어 글을 나누는 데 썼다.</p>
+</details>
+</div>
+
+<h2 id="facts">합치기를 더하면 언제나 짧아질까</h2>
+
+<p>'대학은'의 길이는 합치기를 더해도 그대로일 때가 있었다. 거꾸로 길어질 수도 있을까? 합쳤다가 글의 내용이 바뀌지는 않을까?</p>
+
+<p>'대학은 생활이'를 나누면 <span class="nb"><span class="tok">대학<i>|</i>은_<i>|</i>생활<i>|</i>이_</span>다.</span> 모두 이어 붙이고 <span class="nb"><span class="tok">_</span>를</span> 빈칸으로 바꾼 뒤 맨 끝의 빈칸을 빼면 '대학은 생활이'로 돌아온다. 언제나 그럴까?</p>
+
+<div class="box theorem" id="thm-merge">
+<p class="box-label">정리 · 합치기와 나눈 글</p>
+<p>글은 낱말을 빈칸 하나씩으로 띄어 쓴 것이고, 글자는 모두 처음 사전에 있으며, <span class="nb"><span class="tok">_</span>는</span> 글에 나오지 않는다고 하자. 배운 합치기를 차례대로 적용해 나눈다.</p>
+<ul>
+<li>나눈 token을 이어 붙여 <span class="nb"><span class="tok">_</span>를</span> 빈칸으로 바꾸고 맨 끝의 빈칸을 빼면 원래 글이다.</li>
+<li>맨 뒤에 합치기를 하나 더 배우면, 나눈 글의 길이는 그 합치기로 합친 곳의 수만큼 준다. 합친 곳이 없으면 그대로다.</li>
+</ul>
+</div>
+
+<div class="box proof" id="proof-merge">
+<p class="box-label">증명</p>
+<details>
+<summary>펼쳐 보기</summary>
+<ol>
+<li><b>합쳐도 이어 붙인 글자는 그대로다.</b> 처음에 글자로 나누고 낱말 끝마다 <span class="nb"><span class="tok">_</span>를</span> 붙였다. 합치기는 이웃한 둘을 이어 붙일 뿐이라 글자도 그 순서도 바꾸지 않는다. <span class="nb"><span class="tok">_</span>는</span> 낱말 끝에만 있으므로, 빈칸으로 바꾸고 맨 끝의 것을 빼면 원래 글이다.</li>
+<li><b>더 배운 합치기는 맨 나중에 적용한다.</b> 그래서 그 앞까지 나눈 결과는 전과 같다. 여기서 합친 곳마다 token 둘이 하나가 되어 길이가 1씩 준다. $\square$</li>
+</ol>
+<p><b>이 증명이 뜻하는 것.</b> 합치기는 글의 내용은 그대로 두고 나눈 곳만 없앤다.</p>
+</details>
+</div>
+
+<p>합치기를 하나도 배우지 않으면 글자 하나씩 나눈 것이다. 여기에 합치기를 하나씩 더하므로, <b>글자 하나씩 나눌 때보다 길어지지 않는다.</b></p>
+
+<p>언제 짧아지는지도 알 수 있다. 배운 합치기 가운데 글자 둘을 합치는 것이 있고, 그 두 글자가 글의 한 낱말에서 이웃한다고 하자. 그 합치기의 차례가 왔을 때 둘이 아직 따로 있으면 이 둘이 합쳐진다. 다만 같은 글자가 셋 이상 이어지면 왼쪽 글자가 그 앞의 글자와 합쳐질 수도 있다. 그래도 합친 곳은 있다. 차례가 오기 전에 둘 가운데 적어도 하나가 이미 다른 것과 합쳐졌을 수도 있다. 어느 쪽이든 글자 하나씩 나눌 때보다 짧다.</p>
+
+<p><a href="#thm-merge">위의 정리</a>는 같은 말뭉치에서 합치기를 더하는 경우를 말한다. 서로 다른 말뭉치로 만든 사전끼리는 큰 쪽이 더 길게 나눌 수도 있다. '대학은'만 있는 말뭉치에서 끝까지 합치면 사전의 크기는 7뿐이지만 '대학은'이 token 하나가 된다. 우리 사전은 크기가 14인데도 '대학은'이 token 둘이다.</p>
+
+<h2 id="shorter">가장 짧게 나눈 것일까</h2>
+
+<p>'대학생활은'을 크기가 14인 우리 사전으로 나누어 보자. 첫째 합치기에서 가운데의 '학'과 '생'이 '학생'이 된다. 그래서 다섯째 <span class="nb">(대, 학)과</span> 여섯째 <span class="nb">(생, 활)은</span> 합칠 곳이 없다.</p>
+
+<p class="seq-key">상자 하나가 token 하나다.</p>
+<figure id="fig-two-ways">
+<svg class="plot" viewBox="0 0 300 142" width="400" role="img" aria-label="대학생활은. 배운 합치기를 적용하면 대|학생|활|은_로 넷, 가장 짧게 나누면 대학|생활|은_로 셋이다."><text class="label" x="12" y="18" text-anchor="start">배운 합치기를 차례대로 적용</text><rect x="12" y="27" width="34" height="32" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="29" y="48.5" text-anchor="middle" style="font-size:16px">대</text><rect x="50" y="27" width="72" height="32" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="67" y="48.5" text-anchor="middle" style="font-size:16px">학</text><text class="label" x="105" y="48.5" text-anchor="middle" style="font-size:16px">생</text><rect x="126" y="27" width="34" height="32" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="143" y="48.5" text-anchor="middle" style="font-size:16px">활</text><rect x="164" y="27" width="60" height="32" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="181" y="48.5" text-anchor="middle" style="font-size:16px">은</text><text class="label" x="213" y="48.5" text-anchor="middle" style="font-size:16px">_</text><text class="label" x="292" y="48" text-anchor="end">4개</text><text class="label" x="12" y="91" text-anchor="start">이 사전으로 가장 짧게</text><rect x="12" y="100" width="72" height="32" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="29" y="121.5" text-anchor="middle" style="font-size:16px">대</text><text class="label" x="67" y="121.5" text-anchor="middle" style="font-size:16px">학</text><rect x="88" y="100" width="72" height="32" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="105" y="121.5" text-anchor="middle" style="font-size:16px">생</text><text class="label" x="143" y="121.5" text-anchor="middle" style="font-size:16px">활</text><rect x="164" y="100" width="60" height="32" rx="5" class="line curve" style="stroke-width:1.3"/><text class="label" x="181" y="121.5" text-anchor="middle" style="font-size:16px">은</text><text class="label" x="213" y="121.5" text-anchor="middle" style="font-size:16px">_</text><text class="label" x="292" y="121" text-anchor="end">3개</text></svg>
+<figcaption><b>더 짧게 나눌 수 있는데도 넷으로 나뉘었다.</b> 아래의 세 token도 모두 우리 사전에 있다.</figcaption>
+</figure>
+
+<p>Byte-pair encoding은 가장 짧은 것을 찾지 않는다. 배운 합치기를 차례대로 적용할 뿐이다. 그래서 가장 짧게 나누지 못할 때도 있다.</p>
+
+<p><b>나눈 token이 뜻의 단위가 아닐 때도 있다.</b> '대학생활은'은 '대학'의 '생활'이라는 뜻인데, 위에서는 '대'와 '학생'과 '활'로 나뉘었다. 합칠 때 쓴 것은 이웃한 횟수뿐이고 낱말의 뜻은 쓰지 않았다.</p>
+
+<h2 id="size">사전은 얼마나 크게 만들까</h2>
+
+<p>한 말뭉치에서 합치기를 더하면 글은 짧아지거나 그대로다. 그러면 많이 합칠수록 좋을까? 대신 늘어나는 것이 있다.</p>
+
+<p>Token마다 벡터를 하나씩 둔다. 벡터의 성분이 $d$개이면, 벡터를 행으로 모은 $k\times d$ 행렬의 성분은 $kd$개다. <a href="973-neural-language-models.html#vector">Neural language model 장</a>의 표 $E$는 벡터를 열로 놓았지만 성분의 수는 같다. <a href="979-transformers.html#def-transformer">Decoder의 마지막 행렬</a>도 token마다 점수를 하나씩 구하므로 $kd$개다. 모두 훈련으로 정할 수다. 앞 장처럼 '시작'의 벡터와 '끝'의 점수까지 두면 두 행렬에 $d$개씩 더 있지만, 이 성분은 빼고 세었다. <b>합치기를 하나 더하면 이런 행렬마다 성분이 $d$개씩 는다.</b></p>
+
+<p>진짜 글의 수로 비교하자. 낱말로 나누면 길이가 100인 글이 있고, 길이의 비율은 앞의 독일어 글과 같다고 하자. Sennrich 등이 byte-pair encoding으로 나눈 결과는 길이 약 1억 1200만, 종류 약 6만 3000이었다. 훈련에 쓰지 않은 글을 나누었을 때, 훈련에 쓴 글에 없던 것은 하나도 나오지 않았다.</p>
+
+<p class="seq-key">정사각형의 한 변은 길이 $T$, 넓이는 점수의 수 $T^2$이다.</p>
+<figure id="fig-squares">
+<svg class="plot" viewBox="0 0 346 292" width="460" role="img" aria-label="한 변이 100, 112, 550인 정사각형 세 개. 넓이는 10,000, 12,544, 302,500이다."><rect x="15.8" y="175.6" width="36.4" height="36.4" class="line curve" style="fill:var(--ink);fill-opacity:.14;stroke-width:1.3"/><text class="label" x="34" y="232" text-anchor="middle">낱말</text><text class="label" x="34" y="268" text-anchor="middle">100²</text><text class="label" x="34" y="286" text-anchor="middle">= 10,000</text><rect x="83.6" y="171.3" width="40.7" height="40.7" class="line curve" style="fill:var(--ink);fill-opacity:.14;stroke-width:1.3"/><text class="label" x="104" y="232" text-anchor="middle">byte-pair</text><text class="label" x="104" y="248" text-anchor="middle">encoding</text><text class="label" x="104" y="268" text-anchor="middle">112²</text><text class="label" x="104" y="286" text-anchor="middle">= 12,544</text><rect x="142.0" y="12.0" width="200.0" height="200.0" class="line curve" style="fill:var(--ink);fill-opacity:.14;stroke-width:1.3"/><text class="label" x="242" y="232" text-anchor="middle">글자</text><text class="label" x="242" y="268" text-anchor="middle">550²</text><text class="label" x="242" y="286" text-anchor="middle">= 302,500</text></svg>
+<figcaption><b>낱말로 나눌 때와 비교하면 점수의 수는 byte-pair encoding에서 약 1.25배, 글자로 나눌 때 약 30배다.</b> Head 하나에서 구하는 점수의 수다.</figcaption>
+</figure>
+
+<p>사전의 크기 $k$는 훈련에 쓴 독일어 글 전체를 나누었을 때 나온 종류의 수로 하고, $d$는 Vaswani 등의 transformer처럼 512로 정하자.</p>
+
+<div class="table-wrap" id="table-cost">
+<table>
+<caption>벡터를 모은 행렬 하나의 성분의 수. 독일어 글 하나의 어림수로 계산했다.</caption>
+<thead><tr><th scope="col">나눈 방법</th><th scope="col">$T$</th><th scope="col">$k$</th><th scope="col">$512k$</th></tr></thead>
+<tbody>
+<tr><th scope="row">낱말</th><td>100</td><td>175만</td><td>8억 9600만</td></tr>
+<tr><th scope="row">Byte-pair<br>encoding</th><td>112</td><td>6만 3000</td><td>약 3226만</td></tr>
+<tr><th scope="row">글자</th><td>550</td><td>3000</td><td>약 154만</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>이 글에서 byte-pair encoding의 행렬은 낱말로 나눌 때의 3.6%이고, 길이는 글자로 나눌 때의 약 5분의 1이다. 글자로 나누면 행렬은 더 작지만 점수가 많다. 어느 크기가 알맞은지 정하는 식은 여기서 나오지 않는다. Sennrich 등도 자신들이 정한 크기가 어느 정도 임의라고 적었다.</p>
+
+<div class="box key" id="answer">
+<p class="box-label">질문의 답</p>
+<p><b>무엇으로 나누는가.</b> 글자와, 자주 이웃한 글자들을 이어 붙인 token으로 나눈다. <a href="#def-bpe">Byte-pair encoding</a>은 글자에서 시작해 말뭉치에서 가장 자주 이웃한 쌍을 합치기를 되풀이해 이 token을 정한다.</p>
+<p><b>처음 보는 낱말.</b> 그 낱말의 글자가 모두 처음 사전에 있으면, 배운 합치기를 차례대로 적용해 나눈다. '대학은'은 말뭉치에 없었지만 <span class="nb"><span class="tok">대학<i>|</i>은_</span>이</span> 된다. 처음 사전에 없는 글자가 있으면 나눌 수 없다.</p>
+<p><b>길이.</b> 글자 하나씩 나눌 때보다 <a href="#thm-merge">길어지지 않는다</a>. 글자 둘을 합치는 것을 배웠고 그 두 글자가 글의 한 낱말에서 이웃하면 짧아진다. 가장 짧게 나누지 못할 때도 있고, 나눈 것이 뜻의 단위가 아닐 때도 있다.</p>
+<p><b>대신 느는 것.</b> 합치기를 하나 더하면 사전의 token이 하나 늘고, 훈련으로 정할 token의 벡터도 하나 는다.</p>
+</div>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="box-uses">
+<p class="box-label">번역</p>
+<p>앞 장에서 본 Vaswani 등의 영어–독일어 번역도 글을 byte-pair encoding으로 나누었다. 두 언어가 token 약 37,000개의 사전 하나를 함께 썼다.</p>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+<ul>
+<li>'학생'과 <span class="nb"><span class="tok">학생이_</span>는</span> 서로 다른 token이라 벡터도 따로 정한다. 쓰임이 비슷한 낱말의 벡터를 서로 가깝게 만들 수 있을까? <a href="974-word-embeddings.html">Word embedding 장</a>에서 다룰 예정이다.</li>
+<li>이렇게 나눈 글이 아주 많지만 정답은 따로 적혀 있지 않다면, network에 무엇을 맞히게 할까? <a href="982-pretrained-language-models.html">Pretrained language model 장</a>에서 다룰 예정이다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+<div class="box recap" id="recap-box">
+<p class="box-label">이 장에서 기억할 것</p>
+<ul>
+<li><a href="#def-token">Tokenization</a>은 글을 미리 정한 사전의 token으로 나누는 것이다. Token 하나가 행 하나가 된다.</li>
+<li><a href="#def-bpe">Byte-pair encoding</a>은 말뭉치에서 가장 자주 이웃한 쌍을 합치고 다시 세기를 되풀이한다.</li>
+<li>새 글은 횟수를 다시 세지 않고 <a href="#encode">배운 차례대로 합쳐</a> 나눈다. 글자가 모두 처음 사전에 있어야 한다.</li>
+<li>같은 말뭉치에서 합치기를 더하면 글의 길이는 줄거나 그대로이고, <a href="#size">훈련으로 정할 수</a>는 는다.</li>
+</ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-train">
+<p class="box-label">질문 1 · 손으로 합치기</p>
+<p>말뭉치에 '우산이', '우산은', '우산을'이 1번씩, '바다에'가 5번 나온다. 이 순서로 위에서부터 적고, 횟수가 같으면 본문의 규칙을 따른다. 두 번 합치면 어떤 token이 생기고, 말뭉치의 길이는 어떻게 바뀔까?</p>
+<details><summary>답 보기</summary>
+<p>'바다'와 '바다에'가 생기고, 길이는 32, 27, 22로 준다. 처음에는 <span class="nb">(바, 다)</span>, <span class="nb">(다, 에)</span>, <span class="nb">(에, _)가</span> 모두 5번이라 가장 왼쪽의 <span class="nb">(바, 다)를</span> 합친다. 다음에는 <span class="nb">(바다, 에)와</span> <span class="nb">(에, _)가</span> 5번이라 왼쪽의 <span class="nb">(바다, 에)를</span> 합친다.</p>
+<p>'우산'이 먼저 생긴다고 답했다면 낱말이 나온 수를 곱하지 않은 것이다. <span class="nb">(우, 산)은</span> 세 낱말에 있지만 3번뿐이다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-encode">
+<p class="box-label">질문 2 · 처음 보는 낱말</p>
+<p>본문의 합치기 여섯 개로 '대학생은'을 나누면 어떻게 될까?</p>
+<details><summary>답 보기</summary>
+<p><span class="nb"><span class="tok">대<i>|</i>학생<i>|</i>은_</span>이다.</span> 첫째에서 '학생'이, 셋째에서 <span class="nb"><span class="tok">은_</span>이</span> 생기고, 나머지는 합칠 곳이 없다.</p>
+<p><span class="nb"><span class="tok">대학<i>|</i>생<i>|</i>은_</span>은</span> 왼쪽부터 사전에 있는 가장 긴 token을 찾은 것이다. 배운 차례를 따르지 않았다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-mistake">
+<p class="box-label">질문 3 · 틀린 문장 고치기</p>
+<p>본문의 일곱째 합치기는 <span class="nb">(생활, 은_)이다.</span> "합치기를 하나 더 배우면 사전이 커지므로 어떤 글이든 길이가 준다." 이 문장은 왜 틀렸을까?</p>
+<details><summary>답 보기</summary>
+<p>합칠 곳이 없는 글은 길이가 그대로다. 일곱째까지 적용해도 '대학은'은 <span class="nb"><span class="tok">대학<i>|</i>은_</span>,</span> 둘이다. 글자가 모두 처음 사전에 있는 글이라면 길이가 늘지 않는다는 말은 맞다.</p>
+</details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const merges = [['학', '생'], ['이', '_'], ['은', '_'], ['학생', '이_'], ['대', '학'], ['생', '활'], ['생활', '은_'], ['학생', '은_'], ['대학', '에'], ['대학에', '_'], ['대학', '이_']];
+  const corpus = [['학생이', 6], ['학생은', 3], ['대학에', 3], ['대학이', 2], ['생활은', 4]];
+  const plot = document.getElementById('play-plot'), less = document.getElementById('play-less'), more = document.getElementById('play-more');
+  const NS = 'http://www.w3.org/2000/svg';
+  let n = 6;
+  function split(word, count) {
+    let s = [...word, '_'];
+    for (const [a, b] of merges.slice(0, count)) {
+      const out = [];
+      for (let i = 0; i < s.length; i++) {
+        if (s[i] === a && s[i + 1] === b) { out.push(a + b); i++; } else out.push(s[i]);
+      }
+      s = out;
+    }
+    return s;
+  }
+  function add(tag, attrs, text) {
+    const el = document.createElementNS(NS, tag);
+    for (const key in attrs) el.setAttribute(key, attrs[key]);
+    if (text) el.textContent = text;
+    plot.appendChild(el);
+  }
+  function draw() {
+    plot.textContent = '';
+    const last = n ? merges[n - 1].join('') : '';
+    const read = [];
+    corpus.concat([['대학은', 0]]).forEach(([word, times], row) => {
+      const y = 6 + row * 37 + (times ? 0 : 8), s = split(word, n);
+      add('text', { class: 'label', x: 66, y: y + 20, 'text-anchor': 'end' }, word);
+      let x = 84;
+      s.forEach(token => {
+        const width = [...token].reduce((sum, c) => sum + (c === '_' ? 26 : 36), 0), now = token === last;
+        add('rect', { class: now ? 'line accent' : 'line curve', x: x + 2, y: y, width: width - 4, height: 28, rx: 5, style: now ? 'fill:var(--accent);fill-opacity:.2;stroke-width:1.8' : 'stroke-width:1.3' });
+        let cx = x;
+        [...token].forEach(c => { const w = c === '_' ? 26 : 36; add('text', { class: 'label', x: cx + w / 2, y: y + 19.5, 'text-anchor': 'middle', style: 'font-size:16px' }, c); cx += w; });
+        x += width;
+      });
+      add('text', { class: 'label', x: 290, y: y + 20, 'text-anchor': 'end' }, s.length + '개');
+      read.push(word + ' ' + s.join('|'));
+    });
+    plot.setAttribute('aria-label', '합치기 ' + n + '번 뒤. ' + read.join(', '));
+    document.getElementById('play-n').textContent = n + '번';
+    document.getElementById('play-pair').textContent = n ? '(' + merges[n - 1].join(', ') + ')' : '없음';
+    document.getElementById('play-k').textContent = 8 + n;
+    document.getElementById('play-t').textContent = corpus.reduce((sum, [word, times]) => sum + times * split(word, n).length, 0);
+    less.disabled = n === 0;
+    more.disabled = n === merges.length;
+  }
+  less.addEventListener('click', () => { if (n > 0) { n--; draw(); } });
+  more.addEventListener('click', () => { if (n < merges.length) { n++; draw(); } });
+  draw();
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
