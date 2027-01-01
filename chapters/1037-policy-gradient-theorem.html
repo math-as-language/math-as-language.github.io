@@ -54,9 +54,9 @@
 
 <p>REINFORCE는 episode 하나를 겪을 때마다 gradient를 어림하고, 그만큼 parameter $\theta$를 고친다. 어림의 기댓값은 gradient와 같다. 그런데 어림 하나는 gradient에서 얼마나 떨어져 있을까?</p>
 
-<p><a href="1036-policy-gradient-methods.html#fig-rules">Policy gradient methods</a> 장의 세 칸 길에서 재 보자. 칸 1에서 시작해 걸음마다 오른쪽이나 왼쪽을 택하고, 도착할 때까지 한 걸음에 −1을 받는다. 칸 2에서만 방향이 뒤바뀌어, 오른쪽을 택하면 칸 1로, 왼쪽을 택하면 칸 3으로 간다. 어느 칸에서나 오른쪽을 택할 확률은 같은 수 ${p=\frac1{1+e^{-\theta}}}$이다. 할인은 하지 않는다(${\gamma=1}$).</p>
+<p><a href="1036-policy-gradient-methods.html#fig-rules">Policy gradient methods</a> 장의 세 칸 길을 예로 들어 그 차이를 구해 보자. 칸 1에서 시작해 걸음마다 오른쪽이나 왼쪽을 택하고, 도착할 때까지 한 걸음에 −1을 받는다. 칸 2에서만 방향이 뒤바뀌어, 오른쪽을 택하면 칸 1로, 왼쪽을 택하면 칸 3으로 간다. 어느 칸에서나 오른쪽을 택할 확률은 같은 수 ${p=\frac1{1+e^{-\theta}}}$이다. 할인은 하지 않는다(${\gamma=1}$).</p>
 
-<p>${p=\frac12}$이면 return의 평균은 −12다. 평균의 식을 $\theta$로 미분해 구한 정확한 기울기는 2다. Episode 하나로 구한 어림은 어떤 값이 나올까?</p>
+<p>${p=\frac12}$이면 return의 평균은 −12다. 평균의 식을 $\theta$로 미분해 구한 정확한 기울기는 2다. Episode 하나로 어림하면 어떤 값을 얻을까?</p>
 
 <figure id="fig-opening">
 <svg class="plot" viewBox="0 0 340 222" width="422" height="276" role="img" aria-labelledby="fig-opening-title">
@@ -100,12 +100,12 @@
 <text x="172.4" y="17" class="label " text-anchor="middle" style="font-size:13px">기댓값 2, 양쪽으로 표준편차 44.26</text>
 <text x="177.2" y="64" class="label " text-anchor="start" style="font-size:12.5px">0.39</text>
 </svg>
-<figcaption><b>기댓값은 정확한 기울기 2와 같지만, 어림 하나는 2에서 멀리 떨어질 때가 많다.</b> 막대의 높이는 폭 10인 구간에 어림이 들 확률이다. 끊어진 선이 기댓값이다. 양 끝의 막대에는 그보다 바깥의 확률도 모두 더했다.</figcaption>
+<figcaption><b>기댓값은 정확한 기울기 2와 같지만, 어림 하나는 2에서 멀리 떨어질 때가 많다.</b> 막대의 높이는 어림이 폭 10인 구간에 속할 확률을 나타낸다. 끊어진 선으로 기댓값을 표시했다. 양 끝의 막대에는 그보다 바깥의 확률도 모두 더했다.</figcaption>
 </figure>
 
 <p>어림의 표준편차는 약 44.26으로 기댓값의 스무 배가 넘는다. 2에서 10 이내에 있을 확률은 약 0.58뿐이다. 어림을 여러 개 평균하면 <a href="048-sampling.html#formula-sample-mean">표준편차가 작아지지만</a>, 1 이하로 줄이려면 서로 독립인 episode가 1,959개 있어야 한다.</p>
 
-<p>Episode를 더 겪지 않고 어림 하나의 표준편차를 줄일 수 있을까? 어림은 return에 $\nabla_\theta\ln\pi$의 합을 곱한 것이다. $\nabla_\theta\ln\pi$는 policy로 정해진다. 바꾸어 볼 수 있는 것은 거기에 곱하는 return이다.</p>
+<p>Episode를 더 겪지 않고 어림 하나의 표준편차를 줄일 수 있을까? 어림은 return에 $\nabla_\theta\ln\pi$의 합을 곱한 것이다. $\nabla_\theta\ln\pi$는 policy로 정해진다. 이 합에 곱하는 return은 바꾸어 볼 수 있다.</p>
 
 <p class="question">REINFORCE로 어림한 gradient는 episode마다 크게 다르다. 기댓값은 바꾸지 않으면서 덜 흔들리게 하려면, return 대신 무엇을 곱해야 할까?</p>
 
@@ -158,13 +158,13 @@
 
 $$\begin{aligned}G_0&amp;=\underbrace{R_1+\gamma R_2+\cdots+\gamma^{t-1}R_t}_{A_t\text{를 택하기 전에 받은 것}}\\&amp;\quad+\gamma^t\,\underbrace{(R_{t+1}+\gamma R_{t+2}+\cdots)}_{G_t}\end{aligned}$$
 
-<p>앞의 묶음은 $A_t$를 무엇으로 택하든 달라지지 않는다. 이 묶음을 빼고 곱해도 어림의 기댓값이 그대로일까?</p>
+<p>어떤 $A_t$를 택하든 앞부분의 합은 같다. 이 합을 빼고 곱해도 어림의 기댓값이 그대로일까?</p>
 
 <h2 id="before">먼저 정해진 수를 곱하면 평균이 0이다</h2>
 
-<p>앞의 묶음을 곱한 항만 따로 평균해 보자. $A_t$를 택하기 전까지의 기록을 알면, 앞의 묶음은 정해진 수 하나다. 예를 들어 그 수가 −5라고 하자. 아직 정해지지 않은 것은 $A_t$뿐이다.</p>
+<p>앞부분의 합을 곱한 항만 따로 평균해 보자. $A_t$를 택하기 전까지의 기록을 알면 이 합도 알 수 있다. 예를 들어 그 수가 −5라고 하자. 아직 정해지지 않은 것은 $A_t$뿐이다.</p>
 
-<p>${p=\frac12}$이면 두 확률이 같아 너무 쉽다. 오른쪽 확률이 ${p=0.2}$일 때를 보자. Log 확률의 미분은 오른쪽을 택하면 ${1-p=0.8}$이고, 왼쪽을 택하면 ${-p=-0.2}$다.</p>
+<p>${p=\frac12}$이면 두 확률이 같아 계산이 간단하다. 오른쪽 확률이 ${p=0.2}$일 때를 보자. Log 확률의 미분은 오른쪽을 택하면 ${1-p=0.8}$이고, 왼쪽을 택하면 ${-p=-0.2}$다.</p>
 
 <figure id="fig-zero">
 <svg class="plot" viewBox="0 0 340 268" width="422" height="333" role="img" aria-labelledby="fig-zero-title">
@@ -189,7 +189,7 @@ $$\begin{aligned}G_0&amp;=\underbrace{R_1+\gamma R_2+\cdots+\gamma^{t-1}R_t}_{A_
 <figcaption><b>같은 수를 곱하면 평균은 여전히 0이다.</b> 폭은 action의 확률, 높이는 log 확률의 미분(위)과 거기에 −5를 곱한 값(아래)이다. 가로선 위와 아래의 넓이가 같다. 위 그림과 아래 그림의 세로 눈금은 다르다.</figcaption>
 </figure>
 
-<p>오른쪽은 0.8에 확률 0.2를, 왼쪽은 −0.2에 확률 0.8을 곱하므로 더하면 0이다. 두 값에 −5를 곱해도 0의 −5배이므로 0이다.</p>
+<p>오른쪽은 0.8에 확률 0.2를, 왼쪽은 −0.2에 확률 0.8을 곱한다. 두 곱을 더하면 0이다. 각각에 −5를 곱한 뒤 더해도 합은 0의 −5배이므로 0이다.</p>
 
 <div class="box theorem" id="thm-before">
 <p class="box-label">정리 · action보다 먼저 정해진 수를 곱한 항</p>
@@ -208,7 +208,7 @@ $$\begin{aligned}&amp;Y\sum_a\pi(a\mid S_t,\theta)\,\nabla_\theta\ln\pi(a\mid S_
 <p><b>이 증명이 뜻하는 것.</b> Action의 확률을 모두 더하면 언제나 1이다. 그래서 한 확률이 커지면 나머지 확률의 합은 그만큼 작아진다. 모든 action에 같은 수를 곱하면 그 변화가 상쇄되어 평균에 남지 않는다.</p>
 </div>
 
-<p>먼저 받은 reward의 묶음은 $S_t$까지의 기록으로 정해진다. 따라서 어느 걸음의 항에서 빼도 그 항의 기댓값은 그대로다. <a href="1036-policy-gradient-methods.html#thm-gradient">Policy gradient methods</a> 장의 식에서 걸음마다 이 묶음을 빼면 다음 식이 남는다.</p>
+<p>먼저 받은 reward를 할인해 더한 합은 $S_t$까지의 기록으로 정해진다. 따라서 어느 걸음의 항에서 빼도 그 항의 기댓값은 그대로다. <a href="1036-policy-gradient-methods.html#thm-gradient">Policy gradient methods</a> 장의 식에서 걸음마다 이 합을 빼면 다음과 같다.</p>
 
 <div class="box formula" id="formula-from-now">
 <p class="box-label">공식 · 그 action부터 받은 return을 곱한다</p>
@@ -219,19 +219,19 @@ $$\begin{aligned}\nabla F(\theta)&amp;=E_\pi\Bigl(\sum_{t=0}^{T-1}\gamma^t G_t\\
 <p>그 action부터 받은 return을 영어로 reward-to-go라고도 한다. $G_0$ 대신 $\gamma^tG_t$를 곱하는 방법도 REINFORCE라고 부르는 책이 있다. 세 칸 길에서 ${p=\frac12}$일 때 이렇게 바꾸면 표준편차가 44.26에서 27.07로 줄어든다.</p>
 
 <details id="sum-by-step">
-<summary>걸음 수에 한계가 없어도 걸음마다 바꾸어 더할 수 있는 까닭</summary>
+<summary>걸음 수에 상계가 없어도 걸음마다 바꾸어 더할 수 있는 까닭</summary>
 <p>앞의 정리는 한 걸음의 항 하나만 다룬다. 처음 $m$걸음의 항만 더하면 항이 유한 개이므로, 걸음마다 바꾸어도 합의 기댓값은 같다. 이제 $m$걸음 뒤의 항을 모두 더한 것의 기댓값이 $m$을 늘릴 때 0에 수렴함을 보이면 된다. Reward의 절댓값은 $c$ 이하이고, $\nabla_\theta\ln\pi(a\mid s,\theta)$의 성분의 절댓값은 $M$ 이하라고 하자. State와 action이 유한 개이므로 이런 $M$이 있다.</p>
 <ul>
 <li><b>${\gamma=1}$이고 어느 state에서나 종료에 갈 수 있을 때.</b> Return의 절댓값도, 먼저 받은 reward의 합의 절댓값도 $cT$ 이하다. 항은 $T$개이므로 $m$걸음 뒤의 항을 더한 것의 절댓값은 ${T\gt m}$이면 $cMT^2$ 이하이고, 아니면 0이다. <a href="1020-monte-carlo-prediction.html#converge">$T^2$의 기댓값은 유한하므로</a>, 그 가운데 ${T\gt m}$인 부분은 $m$을 늘리면 0에 수렴한다.</li>
 <li><b>${\gamma\lt1}$일 때.</b> $\gamma^tG_t$의 절댓값은 $\frac{c\gamma^t}{1-\gamma}$ 이하다. $m$걸음 뒤의 항을 더한 것의 절댓값은 $\frac{cM\gamma^m}{(1-\gamma)^2}$ 이하이므로 0에 수렴한다. Episode가 끝나지 않아도 된다.</li>
-<li><b>${\gamma\lt1}$이고 먼저 받은 묶음을 뺄 때.</b> 묶음에는 $\gamma^t$이 앞에 곱해져 있지 않다. 그래서 여기서는 어느 state에서나 종료에 갈 수 있다고 하자. 묶음의 절댓값이 $\frac c{1-\gamma}$ 이하이고 $T$의 기댓값이 유한하므로, $m$걸음 뒤의 항을 더한 것의 기댓값은 0에 수렴한다.</li>
+<li><b>${\gamma\lt1}$이고 먼저 받은 reward를 할인해 더한 합을 뺄 때.</b> 이 합에는 $\gamma^t$을 곱하지 않았다. 그래서 여기서는 어느 state에서나 종료에 갈 수 있다고 하자. 이 합의 절댓값이 $\frac c{1-\gamma}$ 이하이고 $T$의 기댓값이 유한하므로, $m$걸음 뒤의 항을 더한 것의 기댓값은 0에 수렴한다.</li>
 </ul>
-<p>아래에서 state마다 정한 수 $b(s)$를 빼거나 $G_t$를 $q_\pi$로 바꿀 때도 같다. $b(s)$와 $q_\pi(s,a)$의 절댓값에도 가장 큰 값이 있어서, 첫째와 둘째 경우처럼 뒤의 항을 더한 것의 기댓값이 0에 수렴한다.</p>
+<p>아래에서 state마다 정한 수 $b(s)$를 빼거나 $G_t$를 $q_\pi$로 바꿀 때도 같다. $b(s)$와 $q_\pi(s,a)$의 절댓값에도 각각 최댓값이 있으므로, 첫째와 둘째 경우처럼 뒤의 항을 더한 것의 기댓값이 0에 수렴한다.</p>
 </details>
 
 <h2 id="baseline">State만 보고 정한 수를 빼도 된다</h2>
 
-<p>정리의 $Y$는 $S_t$까지의 기록으로 정해지고 $\lvert Y\rvert$의 기댓값이 유한하면 된다. State마다 정해 둔 수는 state가 유한 개이므로 이 조건에 맞는다. 그러니 먼저 받은 reward만이 아니라, 지금 state만 보고 정한 수도 $G_t$에서 뺄 수 있다.</p>
+<p>정리의 $Y$는 $S_t$까지의 기록으로 정해지고 $\lvert Y\rvert$의 기댓값이 유한하면 된다. State가 유한 개이므로 state마다 수를 하나씩 정해 두면 이 조건을 만족한다. 그러니 먼저 받은 reward만이 아니라, 지금 state만 보고 정한 수도 $G_t$에서 뺄 수 있다.</p>
 
 <div class="box definition" id="def-baseline">
 <p class="box-label">정의 · baseline</p>
@@ -247,22 +247,22 @@ $$\sum_{t=0}^{T-1}\gamma^t\bigl(G_t-b(S_t)\bigr)\nabla_\theta\ln\pi(A_t\mid S_t,
 <figure class="interactive" id="fig-baseline">
 <p class="cell-title">Episode 200개에서 구한 어림</p>
 <div class="plot-host" id="cloud-plot"></div>
-<p class="cell-title">움직여 본 $b$에서의 표준편차</p>
+<p class="cell-title">$b$의 값에 따른 표준편차</p>
 <div class="plot-host" id="sd-plot"></div>
 <div class="readout" id="baseline-readout">기댓값 <b>2</b> 표준편차 <b id="baseline-sd">27.07</b></div>
 <div class="controls"><div class="control"><label for="baseline-b">빼는 수 $b$ = <span id="baseline-b-value">0</span></label><input type="range" id="baseline-b" min="-30" max="10" step="1" value="0"></div><div class="button-row" style="justify-content:center"><button type="button" class="tap" id="baseline-reset">처음으로</button></div></div>
-<figcaption><b>$b$를 바꾸며 점들이 언제 가장 좁게 모이는지 찾아보자.</b> 위 그림에서 점 하나가 episode 하나의 어림이다. $b$를 바꾸어도 같은 episode 200개를 쓴다. 세로 위치에는 뜻이 없다. 끊어진 선은 기댓값 2, 옅은 띠는 기댓값에서 양쪽으로 표준편차만큼 뻗은 구간이다. 기댓값과 표준편차는 확률로 정확히 계산했다. −122보다 작거나 122보다 큰 값은 각각 −122와 122에 모았다. 아래 그림에는 움직여 본 $b$의 점만 남고, 큰 점이 지금의 $b$다.</figcaption>
+<figcaption><b>$b$를 바꾸며 점들이 언제 가장 좁게 모이는지 찾아보자.</b> 위 그림에서 점 하나가 episode 하나의 어림이다. $b$를 바꾸어도 같은 episode 200개를 쓴다. 세로 위치에는 뜻이 없다. 끊어진 선은 기댓값 2를 나타낸다. 옅은 띠는 기댓값에서 양쪽으로 표준편차만큼 뻗은 구간이다. 기댓값과 표준편차는 확률로 정확히 계산했다. −122보다 작거나 122보다 큰 값은 각각 −122와 122에 모았다. 아래 그림에는 지금까지 써 본 $b$의 값마다 점을 하나씩 표시한다. 큰 점은 현재 $b$의 값을 나타낸다.</figcaption>
 </figure>
 
 <p>표준편차는 $b$가 −12쯤일 때 16.6으로 가장 작고, 더 내리면 다시 커진다. ${b=-30}$이면 34.83, ${b=10}$이면 42.11로, 빼지 않을 때의 27.07보다 크다.</p>
 
-<p>빼기 좋은 수로 먼저 떠오르는 것은 그 state에서 받는 return의 평균이다. 이 값이 <a href="1016-bellman-equation.html#def-value-function">value function</a> $v_\pi(s)$다. 세 칸 길에서는 칸 1, 2, 3에서 차례로 −12, −10, −6이다. ${b(s)=v_\pi(s)}$로 두면 평균보다 많이 받은 action에는 양수를, 적게 받은 action에는 음수를 곱한다. 이때 표준편차는 17.18로, 모든 칸에서 −12를 뺄 때의 16.64보다 조금 크다. $v_\pi(s)$가 언제나 표준편차를 가장 작게 하는 것은 아니다.</p>
+<p>먼저 그 state에서 받는 return의 평균을 baseline으로 써 보자. 이 값이 <a href="1016-bellman-equation.html#def-value-function">value function</a> $v_\pi(s)$다. 세 칸 길에서 칸 1, 2, 3의 value는 차례로 −12, −10, −6이다. ${b(s)=v_\pi(s)}$로 두면, action을 택한 뒤에 받은 return이 평균보다 클 때는 양수를 곱하고 작을 때는 음수를 곱한다. 이때 표준편차는 17.18로, 모든 칸에서 −12를 뺄 때의 16.64보다 조금 크다. $v_\pi(s)$가 언제나 표준편차를 가장 작게 하는 것은 아니다.</p>
 
 <p>빼는 수가 action에 따라 다르면 정리를 쓸 수 없다. 확률의 변화가 상쇄되지 않을 수 있어서, 기댓값이 바뀔 수도 있다. <a href="#check-action">질문 3</a>에서 그런 예를 계산한다.</p>
 
 <h2 id="mean">Action 뒤의 우연을 평균으로 바꾼다</h2>
 
-<p>$G_t$ 안에도 우연이 많이 남아 있다. 칸 2에서 왼쪽을 택했다고 하자. 칸 3으로 간 뒤에는 바로 도착할 수도 있고, 칸 2로 돌아와 한참 걸을 수도 있다. 같은 칸에서 같은 action을 택해도 그때부터 받는 return은 다를 수 있다.</p>
+<p>$G_t$의 값도 우연에 따라 크게 달라질 수 있다. 칸 2에서 왼쪽을 택했다고 하자. 칸 3으로 간 뒤에는 바로 도착할 수도 있고, 칸 2로 돌아와 한참 걸을 수도 있다. 같은 칸에서 같은 action을 택해도 그때부터 받는 return은 다를 수 있다.</p>
 
 <figure id="fig-mean">
 <svg class="plot" viewBox="0 0 340 192" width="422" height="238" role="img" aria-labelledby="fig-mean-title">
@@ -303,7 +303,7 @@ $$\sum_{t=0}^{T-1}\gamma^t\bigl(G_t-b(S_t)\bigr)\nabla_\theta\ln\pi(A_t\mid S_t,
 <figcaption><b>Return은 그때그때 다를 수 있지만, 거기에 곱하는 수는 언제나 같다.</b> ${p=\frac12}$일 때 칸 2에서 왼쪽을 택한 뒤의 return이다. 막대의 높이는 확률이다. 점선으로 두른 왼쪽 끝 막대에는 −22 이하의 확률을 모두 더했다.</figcaption>
 </figure>
 
-<p>State가 칸 2이고 action이 왼쪽이면 log 확률의 미분은 $-\frac12$로 정해져 있다. 여러 return에 모두 $-\frac12$을 곱해 평균한 것은, return을 먼저 평균하고 $-\frac12$을 한 번 곱한 것과 같다. Return의 평균이 −7이므로, 곱한 값의 평균은 $\frac72$이다.</p>
+<p>State가 칸 2이고 action이 왼쪽이면 log 확률의 미분은 $-\frac12$로 정해져 있다. 여러 return에 각각 $-\frac12$을 곱해 평균해도 되고, return을 먼저 평균한 뒤 $-\frac12$을 한 번 곱해도 값은 같다. Return의 평균이 −7이므로, 곱한 값의 평균은 $\frac72$이다.</p>
 
 <p>State가 $s$이고 action이 $a$일 때 그 뒤 return의 평균이 <a href="1016-bellman-equation.html#def-action-value">action-value function</a> $q_\pi(s,a)$다.</p>
 
@@ -325,13 +325,13 @@ $$\begin{aligned}&amp;E_\pi\bigl(G_t\,\nabla_\theta\ln\pi(A_t\mid S_t,\theta)\bi
 
 <p>여기서도 state만 보고 정한 수를 뺄 수 있다. 걸음마다 $\gamma^t\bigl(q_\pi(S_t,A_t)-b(S_t)\bigr)$를 곱해도 어림의 기댓값은 $\gamma^tG_t$를 곱할 때와 같다. 세 칸 길에서 ${p=\frac12}$일 때 정확한 $q_\pi$에서 정확한 $v_\pi$를 빼고 곱하면 표준편차가 1.73이다. 까닭은 <a href="#compare">표준편차를 비교할 때</a> 설명한다.</p>
 
-<p>지금까지는 REINFORCE의 식에서 시작해 곱하는 수를 바꾸었다. 그런데 <a href="1036-policy-gradient-methods.html#no-bound">Policy gradient methods</a> 장에서는 걸음 수에 한계가 없을 때 그 식을 증명하지 않고 받아들였다. 세 칸 길도 그런 문제다. 이제 $q_\pi$를 쓴 식을 state마다 묶자. State마다의 value는 Bellman equation으로 이어져 있으므로, 그 식을 미분한 것과 비교하자. 그러면 REINFORCE의 식을 빌리지 않고도 그 기댓값이 정말 $\nabla F(\theta)$인지 확인할 수 있다.</p>
+<p>지금까지는 REINFORCE의 식에서 시작해 곱하는 수를 바꾸었다. 그런데 <a href="1036-policy-gradient-methods.html#no-bound">Policy gradient methods</a> 장에서는 걸음 수에 상계가 없을 때 그 식을 증명하지 않고 받아들였다. 세 칸 길도 그런 문제다. 이제 $q_\pi$를 쓴 식을 state마다 묶자. 각 state의 value 사이의 관계는 Bellman equation으로 나타낼 수 있다. 이 방정식을 미분해 앞에서 묶은 식과 비교하자. 그러면 REINFORCE의 식을 쓰지 않고도 그 기댓값이 정말 $\nabla F(\theta)$인지 확인할 수 있다.</p>
 
 <h2 id="theorem">State마다 묶으면 정리가 된다</h2>
 
 <p>Episode에서 같은 state를 여러 번 지날 수 있다. State $s$를 지날 때마다 더하는 양의 평균은 같다. 그래서 전체의 평균을 구하려면, state마다 지나는 횟수의 평균에 한 번 지날 때 더하는 양의 평균을 곱해 모두 더하면 된다.</p>
 
-<p>할인하는 문제에서는 시각 $t$의 항에 $\gamma^t$이 곱해져 있으므로 횟수에도 $\gamma^t$을 곱해 센다.</p>
+<p>할인하는 문제에서는 시각 $t$의 항에 $\gamma^t$을 곱하므로 횟수에도 $\gamma^t$을 곱해 센다.</p>
 
 <div class="box definition" id="def-occupancy">
 <p class="box-label">정의 · occupancy measure</p>
@@ -346,7 +346,7 @@ $$\begin{aligned}d_\pi(s)&amp;=\sum_{t=0}^\infty\gamma^tP(S_t=s)\\d_\pi(s,a)&amp
 
 $$\sum_aq_\pi(s,a)\,\nabla_\theta\pi(a\mid s,\theta)$$
 
-<p>이 합은 아래 정리의 식에서 안쪽에 있다. <b>안쪽의 합</b>이라고 부르자.</p>
+<p>아래 정리의 첫째 식에는 합 기호가 두 번 나온다. 그중 위와 같이 action별로 더한 합을 <b>안쪽의 합</b>이라고 하자.</p>
 
 <div class="box theorem" id="thm-policy-gradient">
 <p class="box-label">정리 · policy gradient theorem</p>
@@ -369,7 +369,7 @@ $$\begin{aligned}\nabla F(\theta)&amp;=E_\pi\Bigl(\sum_{t=0}^\infty\gamma^tq_\pi
 
 <div class="table-wrap" id="table-corridor">
 <table>
-<caption>${p=\frac12}$에서 칸마다의 $q_\pi$와 안쪽의 합</caption>
+<caption>${p=\frac12}$에서 각 칸의 $q_\pi$와 안쪽의 합</caption>
 <thead><tr><th scope="col">칸</th><th scope="col">$q_\pi$ 오른쪽</th><th scope="col">$q_\pi$ 왼쪽</th><th scope="col">안쪽의 합</th></tr></thead>
 <tbody>
 <tr><th scope="row">1</th><td>−11</td><td>−13</td><td>$\frac12$</td></tr>
@@ -401,7 +401,7 @@ $$\begin{aligned}\nabla F(\theta)&amp;=E_\pi\Bigl(\sum_{t=0}^\infty\gamma^tq_\pi
 
 <h2 id="proof">증명: value의 미분도 Bellman equation을 따른다</h2>
 
-<p>정리의 식이 $\nabla F(\theta)$와 같은 까닭은 무엇일까? 세 칸 길의 value를 $\theta$의 식으로 구해 ${p=\frac12}$에서 미분하면 칸 1, 2, 3에서 차례로 2, 1, 3이다. 이 미분들 사이의 관계를 value 사이의 관계와 나란히 놓아 보자.</p>
+<p>정리의 식이 $\nabla F(\theta)$와 같은 까닭은 무엇일까? 세 칸 길의 value를 $\theta$의 식으로 구해 ${p=\frac12}$에서 미분하면 칸 1, 2, 3에서 차례로 2, 1, 3이다. 미분한 값 사이의 관계와 value 사이의 관계를 비교해 보자.</p>
 
 <figure id="fig-recursion">
 <svg class="plot" viewBox="0 0 340 176" width="422" height="218" role="img" aria-labelledby="fig-recursion-title">
@@ -440,7 +440,7 @@ $$\begin{aligned}\nabla F(\theta)&amp;=E_\pi\Bigl(\sum_{t=0}^\infty\gamma^tq_\pi
 <figcaption><b>Value의 식과 미분한 값의 식은 꼴이 같다.</b> 칸 1의 식이다. 끊어진 선으로 이은 것끼리 같은 자리에 있다. Reward −1이 있던 자리에 안쪽의 합 $\frac12$이 들어가고, 다음 칸의 확률 $\frac12$은 그대로다.</figcaption>
 </figure>
 
-<p>Value의 식을 풀면, value는 state마다의 reward의 평균에 그 state를 지나는 횟수의 평균을 곱해 더한 것이다. 꼴이 같은 식은 같은 방법으로 풀린다. 그러므로 value의 미분은 안쪽의 합에 지나는 횟수의 평균을 곱해 더한 것이다. 아래에서 차례로 확인한다.</p>
+<p>Value의 식을 풀어 보자. 각 state에서 받는 reward의 평균에 그 state를 지나는 횟수의 평균을 곱해 모두 더하면 value를 구할 수 있다. 꼴이 같은 식은 같은 방법으로 풀 수 있다. 그러므로 value의 미분은 안쪽의 합에 지나는 횟수의 평균을 곱해 더한 것이다. 아래에서 차례로 확인한다.</p>
 
 <div class="box proof" id="proof-policy-gradient">
 <p class="box-label">증명 · policy gradient theorem</p>
@@ -469,7 +469,7 @@ $$\sum_{t=0}^\infty\gamma^tP(S_t=s'\mid S_0=s)$$</li>
 <li>$F(\theta)$는 state마다 $P(S_0=s)\,v_\pi(s)$를 모두 더한 것이고, $P(S_0=s)$에는 $\theta$가 없다. 그러니 앞의 결과에 $P(S_0=s)$를 곱해 모두 더하면 $\nabla F(\theta)$다.</li>
 <li>$P(S_0=s)\,P(S_t=s'\mid S_0=s)$를 모든 $s$에서 더하면 $P(S_t=s')$이다. 그래서 $s'$의 안쪽의 합에 곱해진 수는 $\gamma^tP(S_t=s')$을 $t$마다 더한 것, 곧 $d_\pi(s')$이다. 정리의 첫째 식을 얻었다.</li>
 </ul></li>
-<li><b>확률이 양수이면 기댓값으로 쓸 수 있다.</b> ${\nabla_\theta\pi=\pi\,\nabla_\theta\ln\pi}$를 넣고 $d_\pi(s)$를 시각마다의 합으로 되돌린다. 시각 $t$의 항은 ${S_t=s}$, ${A_t=a}$일 확률에 $\gamma^tq_\pi(s,a)\nabla_\theta\ln\pi(a\mid s,\theta)$를 곱해 더한 것, 곧 시각 $t$에 더하는 양의 기댓값이다. 시각마다의 기댓값을 더해도 되는 까닭은 <a href="#sum-by-step">걸음마다 바꾸어 더할 때</a>와 같다.</li>
+<li><b>확률이 양수이면 기댓값으로 쓸 수 있다.</b> ${\nabla_\theta\pi=\pi\,\nabla_\theta\ln\pi}$를 대입하고 $d_\pi(s)$를 다시 시각별로 더한 합으로 쓴다. 시각 $t$의 항은 ${S_t=s}$, ${A_t=a}$일 확률에 $\gamma^tq_\pi(s,a)\nabla_\theta\ln\pi(a\mid s,\theta)$를 곱해 더한 것, 곧 시각 $t$에 더하는 양의 기댓값이다. 각 시각의 기댓값을 더해도 되는 까닭은 <a href="#sum-by-step">걸음마다 바꾸어 더할 때</a>와 같다.</li>
 </ol>
 <p><b>이 증명이 뜻하는 것.</b> $\theta$를 바꾸면 state를 지나는 횟수도 바뀔 수 있지만, 그 효과는 $q_\pi$에 이미 들어 있어 따로 미분하지 않는다. State를 지날 때마다 reward 대신 ‘이번 한 걸음에서만 확률을 조금 바꿀 때 return의 평균이 변하는 정도’를 받는다고 보면 된다. 그래서 지나는 횟수를 곱해 더한다.</p>
 </details>
@@ -477,15 +477,15 @@ $$\sum_{t=0}^\infty\gamma^tP(S_t=s'\mid S_0=s)$$</li>
 
 <h3 id="no-bound-proved">걸음 수에 한계가 없는 REINFORCE의 식도 증명되었다</h3>
 
-<p>이 증명에는 REINFORCE의 식을 쓰지 않았다. 그러니 거꾸로 이 정리에서 그 식을 얻을 수 있다. 정리의 둘째 식에서 시작해, <a href="#thm-after">$q_\pi$를 $G_t$로 되돌리고</a> <a href="#thm-before">먼저 받은 묶음을 다시 더한다</a>. 어느 쪽도 기댓값을 바꾸지 않는다.</p>
+<p>이 증명에는 REINFORCE의 식을 쓰지 않았다. 그러니 거꾸로 이 정리에서 그 식을 얻을 수 있다. 정리의 둘째 식에서 시작해, <a href="#thm-after">$q_\pi$를 $G_t$로 되돌리고</a> <a href="#thm-before">먼저 받은 reward를 할인해 구한 합을 다시 더한다</a>. 두 번 모두 기댓값은 그대로다.</p>
 
 $$\begin{aligned}\nabla F(\theta)&amp;=E_\pi\Bigl(G_0\\&amp;\quad\cdot\sum_{t=0}^{T-1}\nabla_\theta\ln\pi(A_t\mid S_t,\theta)\Bigr)\end{aligned}$$
 
-<p>정리의 조건이 성립하고, 할 수 있는 모든 action의 확률이 양수이고, 어느 state에서나 종료에 갈 수 있으면 된다. 세 칸 길이 그렇다. <a href="1036-policy-gradient-methods.html#no-bound">Policy gradient methods</a> 장에서 더한 $\nabla_\theta\pi$가 연속이라는 조건은 필요 없다. 끝나지 않는 문제에서는 이 꼴을 항상 쓸 수 있는 것은 아니다. $\nabla_\theta\ln\pi$를 끝없이 더한 합이 수렴한다는 보장이 없기 때문이다.</p>
+<p>정리의 조건이 성립하고, 할 수 있는 모든 action의 확률이 양수이고, 어느 state에서나 종료에 갈 수 있으면 된다. 세 칸 길이 그렇다. <a href="1036-policy-gradient-methods.html#no-bound">Policy gradient methods</a> 장에서 더한 $\nabla_\theta\pi$가 연속이라는 조건은 필요 없다. 끝나지 않는 문제에서는 이 꼴을 항상 쓸 수 있는 것은 아니다. $\nabla_\theta\ln\pi$를 끝없이 더한 합이 수렴하지 않을 수도 있기 때문이다.</p>
 
 <h2 id="shift">지나는 횟수는 미분하지 않아도 된다</h2>
 
-<p>정리의 식을 보면 이상한 점이 있다. $\theta$를 바꾸면 policy가 바뀌고, state를 지나는 횟수의 평균도 바뀔 수 있다. 그런데 식에는 $d_\pi(s)$의 미분이 없다. 횟수가 바뀌는 영향은 식의 어디에 들어 있을까?</p>
+<p>정리의 식을 보면 이상한 점이 있다. $\theta$를 바꾸면 policy가 바뀌고, state를 지나는 횟수의 평균도 바뀔 수 있다. 그런데 식에는 $d_\pi(s)$의 미분이 없다. 지나는 횟수가 달라진 영향은 식의 어느 항에 나타날까?</p>
 
 <p>세 칸 길에서는 횟수의 평균을 직접 미분할 수 있다. 한 걸음마다 −1을 받으므로 $F(\theta)$는 세 평균의 합에 −1을 곱한 것이다. 이렇게 구한 기울기를 정리로 구한 것과 비교하자.</p>
 
@@ -502,7 +502,7 @@ $$\begin{aligned}\nabla F(\theta)&amp;=E_\pi\Bigl(G_0\\&amp;\quad\cdot\sum_{t=0}
 </table>
 </div>
 
-<p>칸마다의 수는 다르지만 합은 같다. 첫째 방법에서는 횟수의 평균을 미분했다. 둘째 방법에서는 확률만 미분하는 대신, reward보다 많은 것이 담긴 $q_\pi$를 곱했다. 칸 1에서 오른쪽을 택하면 왼쪽을 택할 때보다 그 뒤 return의 평균이 2 크다(−11과 −13). 도착할 때까지 칸을 지나는 횟수의 평균이 2만큼 적기 때문이다. 횟수가 바뀌는 영향은 이렇게 $q_\pi$의 차이에 이미 들어 있다.</p>
+<p>두 방법으로 구한 값은 칸마다 다르지만, 세 칸의 값을 더한 합은 같다. 첫째 방법에서는 횟수의 평균을 미분했다. 둘째 방법에서는 확률만 미분하는 대신, 한 걸음의 reward뿐 아니라 그 뒤에 받을 reward까지 고려한 $q_\pi$를 곱했다. 칸 1에서 오른쪽을 택하면 왼쪽을 택할 때보다 그 뒤 return의 평균이 2 크다(−11과 −13). 도착할 때까지 칸을 지나는 횟수의 평균이 2만큼 적기 때문이다. 이처럼 지나는 횟수의 평균이 달라진 영향은 두 action에 대한 $q_\pi$의 차이로 나타난다.</p>
 
 <p>$d_\pi(s)$를 직접 미분하려면 다음 state의 확률을 알아야 한다. 정리의 식에서는 미분하지도, 따로 계산하지도 않아도 된다. Policy를 따라 episode를 겪으며 시각 $t$의 항에 $\gamma^t$을 곱해 더하면, 평균해서 state마다 $d_\pi(s)$를 곱한 것과 같기 때문이다.</p>
 
@@ -510,7 +510,7 @@ $$\begin{aligned}\nabla F(\theta)&amp;=E_\pi\Bigl(G_0\\&amp;\quad\cdot\sum_{t=0}
 <summary>횟수의 식과 그 미분</summary>
 <p>칸 1, 2, 3을 지나는 횟수의 평균을 $d_1,d_2,d_3$으로 쓰자. 칸마다 들어오는 경우를 모두 더하면 된다. 칸 1은 처음에 한 번, 칸 1에서 왼쪽, 칸 2에서 오른쪽일 때 지난다. 나머지 두 칸도 같다.</p>
 $$\begin{aligned}d_1&amp;=1+(1-p)d_1+pd_2\\d_2&amp;=pd_1+(1-p)d_3\\d_3&amp;=(1-p)d_2\end{aligned}$$
-<p>풀고 ${p=\frac1{1+e^{-\theta}}}$을 넣으면 다음과 같다.</p>
+<p>식을 풀고 ${p=\frac1{1+e^{-\theta}}}$을 대입하면 다음과 같다.</p>
 $$\begin{aligned}d_1&amp;=3+e^\theta+2e^{-\theta}\\d_2&amp;=2+e^\theta+e^{-\theta}\\d_3&amp;=1+e^{-\theta}\end{aligned}$$
 <p>${\theta=0}$에서 미분하면 차례로 ${1-2=-1}$, ${1-1=0}$, $-1$이다. −1을 곱하면 표의 1, 0, 1이다.</p>
 </details>
@@ -534,7 +534,7 @@ $$\begin{aligned}d_1&amp;=3+e^\theta+2e^{-\theta}\\d_2&amp;=2+e^\theta+e^{-\thet
 </table>
 </div>
 
-<p>마지막 줄의 ${q_\pi(s,a)-v_\pi(s)}$는 <a href="1019-policy-iteration.html#def-advantage">advantage function</a>이다. $a$를 택할 때 return의 평균이 그 state에서의 평균보다 얼마나 큰지를 나타낸다. Advantage를 곱하면 두 생각을 함께 쓰게 된다. Action 뒤의 우연을 평균으로 바꾸고, 그 state에서 받는 return의 평균도 뺐다.</p>
+<p>마지막 줄의 ${q_\pi(s,a)-v_\pi(s)}$는 <a href="1019-policy-iteration.html#def-advantage">advantage function</a>이다. $a$를 택할 때 return의 평균이 그 state에서의 평균보다 얼마나 큰지를 나타낸다. Advantage를 곱할 때는 앞에서 살펴본 두 방법을 함께 쓴다. Action을 택한 뒤에 받는 return을 그 state와 action에서의 평균으로 바꾼 뒤 그 state에서 받는 return의 평균을 뺀다.</p>
 
 <figure id="fig-spread">
 <svg class="plot" viewBox="0 0 340 408" width="422" height="506" role="img" aria-labelledby="fig-spread-title">
@@ -630,11 +630,11 @@ $$\begin{aligned}d_1&amp;=3+e^\theta+2e^{-\theta}\\d_2&amp;=2+e^\theta+e^{-\thet
 <figcaption><b>넷 모두 기댓값은 2인데 퍼진 정도가 다르다.</b> 막대는 폭 10인 구간의 확률이고, 네 그림의 눈금은 같다. 위의 가로선은 기댓값에서 양쪽으로 표준편차만큼 뻗어 있고, 오른쪽의 수가 표준편차다. −85와 85 밖은 그리지 않았다.</figcaption>
 </figure>
 
-<p>표준편차가 44.26에서 1.73으로 줄었다. 평균한 값의 표준편차를 1 이하로 줄이는 데 서로 독립인 episode 1,959개가 필요했는데, 이 길에서 정확한 advantage를 쓰면 3개면 된다. 다만 이렇게 많이 줄어든 것은 ${p=\frac12}$이기 때문이기도 하다. Action이 둘이고 확률이 $\frac12$씩이면, 어느 action을 택하든 advantage에 log 확률의 미분을 곱한 값이 같다. 또 이 길에는 할인이 없다. 그래서 칸마다 몇 번 지나는지만 정해지면 어림이 정해지고, 남은 분산은 그 횟수에서만 나온다.</p>
+<p>표준편차가 44.26에서 1.73으로 줄었다. 평균한 값의 표준편차를 1 이하로 줄이는 데 서로 독립인 episode 1,959개가 필요했는데, 이 길에서 정확한 advantage를 쓰면 3개만 필요하다. 다만 이렇게 많이 줄어든 것은 ${p=\frac12}$이기 때문이기도 하다. Action이 둘이고 확률이 $\frac12$씩이면, 어느 action을 택하든 advantage에 log 확률의 미분을 곱한 값이 같다. 또 이 길에는 할인이 없다. 따라서 각 칸을 몇 번 지났는지 알면 어림을 구할 수 있다. 그 횟수가 달라지기 때문에 분산이 생긴다.</p>
 
-<p>표에서 본 표준편차의 순서가 모든 문제에서 같은 것은 아니다. 할인하지 않고 두 걸음 만에 끝나는 문제를 생각하자. 어느 action을 택하든 첫 reward는 1, 둘째 reward는 −1이다. 두 action의 확률은 $\frac12$씩이고 log 확률의 미분은 $\frac12$이나 $-\frac12$이다. Return은 언제나 0이므로 $G_0$을 곱한 어림도 언제나 0이다. 먼저 받은 1을 빼면 둘째 action에 −1을 곱하게 되어 분산이 $\frac14$이 된다. 표준편차가 오히려 커졌다. 기댓값이 그대로라는 것은 정리이지만, 표준편차가 줄어드는 것은 문제마다 확인해야 한다.</p>
+<p>표에서 본 표준편차의 순서가 모든 문제에서 같은 것은 아니다. 할인하지 않고 두 걸음 만에 끝나는 문제를 생각하자. 어느 action을 택하든 첫 reward는 1, 둘째 reward는 −1이다. 두 action의 확률은 $\frac12$씩이고 log 확률의 미분은 $\frac12$이나 $-\frac12$이다. Return은 언제나 0이므로 $G_0$을 곱한 어림도 언제나 0이다. 먼저 받은 1을 빼면 둘째 action에 −1을 곱하게 되어 분산이 $\frac14$이 된다. 표준편차가 오히려 커졌다. 앞의 정리에 따라 기댓값은 그대로다. 표준편차가 줄어드는지는 문제마다 확인해야 한다.</p>
 
-<p>표에서 겪은 기록만으로 바로 구할 수 있는 것은 위의 세 줄이다. 셋째 줄의 12는 미리 정한 수라서 추정하지 않아도 된다. 아래 세 줄에는 정확한 value가 필요하다.</p>
+<p>표의 첫 세 행에서 각 걸음의 log 확률의 미분에 곱하는 수는 episode의 기록만으로 바로 구할 수 있다. 셋째 행의 12는 미리 정한 수라서 추정하지 않아도 된다. 나머지 세 행의 값을 구하려면 정확한 value를 알아야 한다.</p>
 
 <h2 id="answer">답</h2>
 
@@ -642,7 +642,7 @@ $$\begin{aligned}d_1&amp;=3+e^\theta+2e^{-\theta}\\d_2&amp;=2+e^\theta+e^{-\thet
 <p class="box-label">질문의 답</p>
 <p>Episode 전체의 return $G_0$ 대신, 그 action부터 받은 return $G_t$를 곱한다. State와 action을 알 때 $G_t$의 평균인 $q_\pi(S_t,A_t)$를 곱해도 된다. 둘 가운데 어느 것에서든 state만 보고 정한 baseline $b(S_t)$를 먼저 뺄 수 있다. 그다음 시각 $t$의 항에 $\gamma^t$을 곱한다. <a href="#thm-policy-gradient">정리</a>의 조건이 성립하고 할 수 있는 모든 action의 확률이 양수이면, 이 가운데 어느 것을 곱해도 어림의 기댓값은 다음 gradient다.</p>
 $$\begin{aligned}\nabla F(\theta)&amp;=\sum_sd_\pi(s)\\&amp;\quad\cdot\sum_aq_\pi(s,a)\,\nabla_\theta\pi(a\mid s,\theta)\end{aligned}$$
-<p>기댓값이 그대로인 까닭은 두 가지다. Action보다 먼저 정해진 수를 곱한 항은 평균이 0이다. Action 뒤의 우연은 평균으로 바꾸어도 기댓값이 같다.</p>
+<p>기댓값이 그대로인 까닭은 두 가지다. Action보다 먼저 정해진 수를 곱한 항은 평균이 0이다. Action을 택한 뒤에 받는 return을 그 state와 action에서의 평균으로 바꾸어도 기댓값이 같다.</p>
 <p>세 칸 길에서 ${p=\frac12}$일 때 표준편차는 $G_0$을 곱하면 44.26, $G_t$를 곱하면 27.07이다. $q_\pi$와 $v_\pi$를 정확히 알아서 ${q_\pi(S_t,A_t)-v_\pi(S_t)}$를 곱하면 1.73이다. 모든 문제에서 이 순서로 줄어드는 것은 아니다.</p>
 </div>
 
@@ -667,7 +667,7 @@ $$\begin{aligned}\nabla F(\theta)&amp;=\sum_sd_\pi(s)\\&amp;\quad\cdot\sum_aq_\p
 
 <h2 id="open">남은 질문</h2>
 
-<p>정리의 식에는 $q_\pi$가 있지만 우리는 그 값을 모른다. $G_t$를 쓰면 episode가 끝날 때까지 기다려야 한다. 겪으면서 value를 추정하고 return 대신 그 추정값을 넣으면, 걸음마다 $\theta$를 고칠 수 있을까? 그러면 어림의 기댓값은 어떻게 될까? <a href="1038-actor-critic.html">Actor-critic</a> 장에서 다룬다.</p>
+<p>정리의 식에 나오는 $q_\pi$의 값은 모른다. $G_t$를 쓰면 episode가 끝날 때까지 기다려야 한다. Episode를 겪으면서 value를 추정해 그 추정값을 return 대신 쓰면, 걸음마다 $\theta$를 고칠 수 있을까? 그러면 어림의 기댓값은 어떻게 될까? <a href="1038-actor-critic.html">Actor-critic</a> 장에서 다룬다.</p>
 
 <h2 id="recap">돌아보기</h2>
 
@@ -690,7 +690,7 @@ $$\begin{aligned}\nabla F(\theta)&amp;=\sum_sd_\pi(s)\\&amp;\quad\cdot\sum_aq_\p
 <details><summary>답 보기</summary>
 <p>오른쪽 확률의 미분은 ${0.2\cdot0.8=0.16}$이다. 칸마다 오른쪽의 $q_\pi$에서 왼쪽의 $q_\pi$를 빼고 0.16을 곱한다. 한 걸음의 −1은 양쪽에 있으므로, 다음 칸의 value끼리 빼면 된다.</p>
 $$\begin{aligned}&amp;0.16\,(-17.5+22.5)=0.8\\&amp;0.16\,(-22.5+15)=-1.2\\&amp;0.16\,(0+17.5)=2.8\end{aligned}$$
-<p>횟수의 평균을 곱하면 9, −7.5, 14로 칸 3에서 가장 크고, 합은 15.5다. <a href="1036-policy-gradient-methods.html#formula-corridor">직접 미분한 식</a> ${F'(\theta)=-2(e^\theta-2e^{-\theta})}$에 ${e^\theta=\frac14}$을 넣은 값과 같다.</p>
+<p>횟수의 평균을 곱하면 9, −7.5, 14로 칸 3에서 가장 크고, 합은 15.5다. <a href="1036-policy-gradient-methods.html#formula-corridor">직접 미분한 식</a> ${F'(\theta)=-2(e^\theta-2e^{-\theta})}$에 ${e^\theta=\frac14}$을 대입해 구한 값과 같다.</p>
 </details>
 </div>
 
@@ -698,7 +698,7 @@ $$\begin{aligned}&amp;0.16\,(-17.5+22.5)=0.8\\&amp;0.16\,(-22.5+15)=-1.2\\&amp;0
 <p class="box-label">질문 2 · 틀린 문장 고치기</p>
 <p>‘모든 reward에 100을 더하면 모든 action이 똑같이 좋아진다. 그래서 $G_0$을 곱하는 어림의 기댓값도 표준편차도 그대로다.’ <a href="1036-policy-gradient-methods.html#one-step">치료 셋 문제</a>와 세 칸 길에서 이 문장이 맞는지 각각 확인해 보자. 치료 문제는 한 걸음에 끝난다.</p>
 <details><summary>답 보기</summary>
-<p>치료 문제에서는 기댓값이 그대로다. 100은 치료를 정하기 전에 정해진 수이므로, 100을 곱한 항은 평균이 0이다. 그러나 표준편차는 그대로가 아니다. 치료를 $\frac13$씩의 확률로 줄 때, gradient의 셋째 성분을 어림한 값은 기댓값이 0.1로 같지만 표준편차는 약 0.367에서 47.447로 커진다. 여기서 return의 평균 100.5를 baseline으로 빼면 약 0.213으로 작아진다.</p>
+<p>치료 문제에서는 기댓값이 그대로다. 100은 치료를 정하기 전에 정해진 수이므로, 100을 곱한 항은 평균이 0이다. 그러나 표준편차는 그대로가 아니다. 치료를 $\frac13$씩의 확률로 줄 때 gradient의 셋째 성분을 어림한다고 하자. 어림의 기댓값은 0.1로 같지만 표준편차는 약 0.367에서 47.447로 커진다. 여기서 return의 평균 100.5를 baseline으로 빼면 약 0.213으로 작아진다.</p>
 <p>세 칸 길에서는 기댓값도 바뀐다. 걸음마다 −1이 아니라 99를 받으면 오래 걸을수록 많이 받는다. $F(\theta)$는 원래의 −99배가 되고, ${p=\frac12}$에서 기울기는 2가 아니라 −198이다. 걸음 수가 action에 따라 달라지면, reward마다 더한 100을 모두 합한 것도 action에 따라 달라지기 때문이다.</p>
 </details>
 </div>
@@ -747,7 +747,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var tried = [0], levels = [0, 10, 20, 30, 40, 50];
   function dashed(node, width) { node.style.stroke = 'var(--ink)'; node.style.strokeWidth = width; node.style.strokeDasharray = '6 4'; return node; }
 
-  var cloud = Plot.create(byId('cloud-plot'), { x: [-125, 125], y: [0, 21], aspect: 0.42, maxWidth: 480, pad: { l: 40, r: 18, t: 8, b: 30 }, xTicks: [-100, -50, 0, 50, 100], yTicks: [], xFormat: function (x) { return decimal(x, 0); }, label: 'episode 200개에서 구한 어림. 끊어진 선이 기댓값 2, 띠가 거기서 양쪽으로 표준편차만큼이다.' }, function (fig) {
+  var cloud = Plot.create(byId('cloud-plot'), { x: [-125, 125], y: [0, 21], aspect: 0.42, maxWidth: 480, pad: { l: 40, r: 18, t: 8, b: 30 }, xTicks: [-100, -50, 0, 50, 100], yTicks: [], xFormat: function (x) { return decimal(x, 0); }, label: 'episode 200개에서 구한 어림. 끊어진 선은 기댓값 2를 나타낸다. 띠는 기댓값에서 양쪽으로 표준편차만큼 뻗어 있다.' }, function (fig) {
     var b = nowB(), sd = spread(b);
     var band = fig.rect([2 - sd, 0], [2 + sd, 21], { cls: '' });
     band.style.fill = 'var(--accent)'; band.style.fillOpacity = 0.13; band.style.stroke = 'none';
@@ -757,7 +757,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     dashed(fig.line([2, 0], [2, 21], { cls: '' }), 1.8);
   });
-  var curve = Plot.create(byId('sd-plot'), { x: [-31, 11], y: [0, 50], aspect: 0.42, maxWidth: 480, pad: { l: 40, r: 18, t: 10, b: 44 }, xTicks: [-30, -20, -10, 0, 10], yTicks: levels, xFormat: function (x) { return decimal(x, 0); }, yFormat: function () { return ''; }, label: '움직여 본 b에서의 표준편차' }, function (fig) {
+  var curve = Plot.create(byId('sd-plot'), { x: [-31, 11], y: [0, 50], aspect: 0.42, maxWidth: 480, pad: { l: 40, r: 18, t: 10, b: 44 }, xTicks: [-30, -20, -10, 0, 10], yTicks: levels, xFormat: function (x) { return decimal(x, 0); }, yFormat: function () { return ''; }, label: 'b의 값에 따른 표준편차' }, function (fig) {
     /* 눈금의 수를 왼쪽 끝에 두어 점과 겹치지 않게 한다. */
     levels.forEach(function (y) { fig.text([-31, y], String(y), { dx: -8, dy: 4, anchor: 'end', cls: 'muted' }).style.fontSize = '13px'; });
     tried.forEach(function (b) { fig.point([b, spread(b)], { cls: 'curve', r: b === nowB() ? 6.5 : 3.2 }); });
@@ -767,7 +767,7 @@ document.addEventListener('DOMContentLoaded', function () {
     byId('baseline-b-value').textContent = decimal(nowB(), 0);
     byId('baseline-sd').textContent = decimal(spread(nowB()), 2);
     cloud.redraw(); curve.redraw();
-    byId('sd-plot').querySelector('svg').setAttribute('aria-label', '움직여 본 b에서의 표준편차. 점은 ' + tried.length + '개다. 지금 b는 ' + decimal(nowB(), 0) + '이고 표준편차는 ' + decimal(spread(nowB()), 2) + '이다.');
+    byId('sd-plot').querySelector('svg').setAttribute('aria-label', 'b의 값에 따른 표준편차. 점은 ' + tried.length + '개다. 지금 b는 ' + decimal(nowB(), 0) + '이고 표준편차는 ' + decimal(spread(nowB()), 2) + '이다.');
   }
   input.value = 0;
   input.addEventListener('input', function () { if (tried.indexOf(nowB()) < 0) tried.push(nowB()); show(); });
