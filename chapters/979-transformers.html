@@ -3,20 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Transformer · 수학이라는 언어</title>
+<title>Transformer: attention만으로 sequence를 읽고 쓰기 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="deep-learning">
 <meta name="book:order" content="5185">
-<meta name="book:summary" content="재귀를 아예 없애고 attention만으로 열을 읽으면, 무엇을 얻고 무엇을 따로 채워야 하는가?">
+<meta name="book:summary" content="Recurrent network 없이 attention만으로 글을 읽고 쓸 수 있는가? 그러려면 무엇을 더해야 하는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="재귀를 아예 없애고 attention만으로 열을 읽으면, 무엇을 얻고 무엇을 따로 채워야 하는가?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<style>
+.seq-key { margin: .9em 0 .4em; text-align: center; font: 14px/1.6 var(--sans); color: var(--ink-soft); }
+.seq-key + figure { margin-top: 0; }
+.chapter .table-wrap :is(td, th) { padding-inline: 8px; text-align: center; }
+.chapter .table-wrap td { font-variant-numeric: tabular-nums; }
+.chapter .table-wrap small { display: block; font-size: 12.5px; font-weight: 400; color: var(--muted); white-space: nowrap; }
+@media (max-width: 411px) { .chapter .table-wrap :is(td, th) { padding-inline: 4px; } }
+@media (max-width: 359px) {
+  .chapter .table-wrap table { font-size: 13.5px; }
+  .chapter .table-wrap :is(td, th) { padding-inline: 2px; }
+}
+</style>
+<meta name="description" content="Recurrent network 없이 attention만으로 글을 읽고 쓸 수 있는가? 그러려면 무엇을 더해야 하는가?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/979-transformers.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="Transformer">
-<meta property="og:description" content="재귀를 아예 없애고 attention만으로 열을 읽으면, 무엇을 얻고 무엇을 따로 채워야 하는가?">
+<meta property="og:title" content="Transformer: attention만으로 sequence를 읽고 쓰기">
+<meta property="og:description" content="Recurrent network 없이 attention만으로 글을 읽고 쓸 수 있는가? 그러려면 무엇을 더해야 하는가?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/979-transformers.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +45,457 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>Transformer</h1>
-  <p class="lead">재귀를 아예 없애고 attention만으로 열을 읽으면, 무엇을 얻고 무엇을 따로 채워야 하는가?</p>
+  <h1>Transformer: attention만으로 sequence를 읽고 쓰기</h1>
+  <p class="lead">Recurrent network 없이 attention만으로 글을 읽고 쓸 수 있는가? 그러려면 무엇을 더해야 하는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">앞의 결과를 기다리지 않고 읽기</h2>
+
+<p>305를 읽고 '삼백오'를 쓰는 <a href="978-attention-mechanism.html#def-attention-decoder">앞 장의 network</a>에서, encoder는 숫자마다 $h_j$를 하나씩 구한다. LSTM은 $h_{j-1}$을 받아야 $h_j$를 구할 수 있으므로, $h_3$은 $h_2$를, $h_2$는 $h_1$을 기다린다. 숫자가 늘면 기다리는 단계도 는다.</p>
+
+<p>$h_{j-1}$은 앞의 숫자들을 반영하려고 넣는다. 그런데 attention도 여러 벡터를 하나로 모은다. <b>숫자마다 모든 숫자의 벡터를 attention으로 평균하면 어떨까?</b> 입력한 숫자는 처음부터 모두 있으므로, 앞의 결과를 기다리지 않아도 된다.</p>
+
+<p class="seq-key">상자 안의 수는 몇 번째로 구할 수 있는지다.</p>
+<figure id="fig-first">
+<div class="small-multiples two"><div><p class="cell-title">앞 장의 LSTM</p><svg class="plot" viewBox="0 0 270 182" width="300" role="img" aria-label="3, 0, 5에서 차례로 상자 1, 2, 3으로 이어진다. 상자 1에서 2로, 2에서 3으로도 화살표가 있다."><text class="label accent" x="55" y="172" text-anchor="middle" style="font-size:17px">3</text><rect x="35" y="30" width="40" height="40" rx="8" class="line accent" style="stroke-width:2"/><text class="label" x="55" y="56" text-anchor="middle" style="font-size:18px">1</text><path class="line accent" d="M55 152L55 74" style="stroke-width:1.5"/><path class="line accent" d="M51.9 79.7L55 74L58.1 79.7" style="stroke-width:1.5"/><path class="line accent" d="M77 50L112 50" style="stroke-width:2.4"/><path class="line accent" d="M106.3 46.9L112 50L106.3 53.1" style="stroke-width:2.4"/><text class="label accent" x="135" y="172" text-anchor="middle" style="font-size:17px">0</text><rect x="115" y="30" width="40" height="40" rx="8" class="line accent" style="stroke-width:2"/><text class="label" x="135" y="56" text-anchor="middle" style="font-size:18px">2</text><path class="line accent" d="M135 152L135 74" style="stroke-width:1.5"/><path class="line accent" d="M131.9 79.7L135 74L138.1 79.7" style="stroke-width:1.5"/><path class="line accent" d="M157 50L192 50" style="stroke-width:2.4"/><path class="line accent" d="M186.3 46.9L192 50L186.3 53.1" style="stroke-width:2.4"/><text class="label accent" x="215" y="172" text-anchor="middle" style="font-size:17px">5</text><rect x="195" y="30" width="40" height="40" rx="8" class="line accent" style="stroke-width:2"/><text class="label" x="215" y="56" text-anchor="middle" style="font-size:18px">3</text><path class="line accent" d="M215 152L215 74" style="stroke-width:1.5"/><path class="line accent" d="M211.9 79.7L215 74L218.1 79.7" style="stroke-width:1.5"/></svg></div><div><p class="cell-title">숫자마다 attention</p><svg class="plot" viewBox="0 0 270 182" width="300" role="img" aria-label="3, 0, 5에서 세 상자로 화살표가 모두 이어진다. 세 상자에 모두 1이 적혀 있고 상자끼리는 이어지지 않는다."><text class="label accent" x="55" y="172" text-anchor="middle" style="font-size:17px">3</text><rect x="35" y="30" width="40" height="40" rx="8" class="line accent" style="stroke-width:2"/><text class="label" x="55" y="56" text-anchor="middle" style="font-size:18px">1</text><path class="line accent" d="M55 152L55 74" style="stroke-width:1.3"/><path class="line accent" d="M51.9 79.7L55 74L58.1 79.7" style="stroke-width:1.3"/><path class="line accent" d="M135 152L64 74" style="stroke-width:1.3"/><path class="line accent" d="M65.5 80.3L64 74L70.1 76.1" style="stroke-width:1.3"/><path class="line accent" d="M215 152L73 74" style="stroke-width:1.3"/><path class="line accent" d="M76.5 79.5L73 74L79.5 74.0" style="stroke-width:1.3"/><text class="label accent" x="135" y="172" text-anchor="middle" style="font-size:17px">0</text><rect x="115" y="30" width="40" height="40" rx="8" class="line accent" style="stroke-width:2"/><text class="label" x="135" y="56" text-anchor="middle" style="font-size:18px">1</text><path class="line accent" d="M55 152L126 74" style="stroke-width:1.3"/><path class="line accent" d="M119.9 76.1L126 74L124.5 80.3" style="stroke-width:1.3"/><path class="line accent" d="M135 152L135 74" style="stroke-width:1.3"/><path class="line accent" d="M131.9 79.7L135 74L138.1 79.7" style="stroke-width:1.3"/><path class="line accent" d="M215 152L144 74" style="stroke-width:1.3"/><path class="line accent" d="M145.5 80.3L144 74L150.1 76.1" style="stroke-width:1.3"/><text class="label accent" x="215" y="172" text-anchor="middle" style="font-size:17px">5</text><rect x="195" y="30" width="40" height="40" rx="8" class="line accent" style="stroke-width:2"/><text class="label" x="215" y="56" text-anchor="middle" style="font-size:18px">1</text><path class="line accent" d="M55 152L197 74" style="stroke-width:1.3"/><path class="line accent" d="M190.5 74.0L197 74L193.5 79.5" style="stroke-width:1.3"/><path class="line accent" d="M135 152L206 74" style="stroke-width:1.3"/><path class="line accent" d="M199.9 76.1L206 74L204.5 80.3" style="stroke-width:1.3"/><path class="line accent" d="M215 152L215 74" style="stroke-width:1.3"/><path class="line accent" d="M211.9 79.7L215 74L218.1 79.7" style="stroke-width:1.3"/></svg></div></div>
+<figcaption><b>LSTM은 차례로 세 번, attention은 한꺼번에 구한다.</b> 가로 화살표는 앞의 state를 넘기는 것이다.</figcaption>
+</figure>
+
+<p>0부터 9까지의 숫자마다 벡터를 하나씩 두고, 성분은 훈련으로 정한다. <b>같은 숫자에는 언제나 같은 벡터를 쓴다.</b> 왼쪽부터 $j$번째 숫자의 <b>번호</b>를 $j$라 하고, 그 벡터를 $x_j$로 쓴다. 305에서 5의 번호는 3이다.</p>
+
+<p class="question">Recurrent network 없이 attention만으로 글을 읽고 쓸 수 있는가? 그러려면 무엇을 더해야 하는가?</p>
+
+<h2 id="self">숫자마다 모든 숫자를 평균한다</h2>
+
+<p>이 장에서는 <b>벡터를 행으로 놓고 행렬을 오른쪽에 곱한다.</b> 그러면 여러 벡터를 행렬 하나의 행으로 모아 한꺼번에 계산할 수 있다. 앞 장의 $q_t=W_qs_t$라면 양변을 전치해 $q_t^{\mathsf T}=s_t^{\mathsf T}W_q^{\mathsf T}$으로 적는 것이다.</p>
+
+<p>앞 장에서는 query를 decoder의 $s_t$로 만들었다. 이제는 숫자마다 평균을 하나씩 구하므로 query, key, value를 모두 숫자의 벡터로 만든다.</p>
+
+<h3 id="three">한 벡터로 셋을 만든다</h3>
+
+<p>$x_i$를 그대로 query와 key로 쓰면 어떨까? 305에서 3의 query와 5의 key의 점수 $x_1\cdot x_3$을 키우면, 5의 query와 3의 key의 점수 $x_3\cdot x_1$도 똑같이 커진다. 내적은 순서를 바꾸어도 같기 때문이다.</p>
+
+<p>그래서 <b>query로 쓸 벡터와 key로 쓸 벡터를 다르게 만든다.</b> 훈련으로 정하는 행렬 $W_Q$와 $W_K$를 $x_i$에 곱한다. <a href="978-attention-mechanism.html#note-additive">하나만 곱해도</a> 위의 두 점수는 서로 다를 수 있지만, 보통 둘 다 곱한다. 그러면 query와 key의 성분의 수를 $x_i$와 다르게 정할 수 있다.</p>
+
+<p>점수를 구하기 좋은 벡터와 곱해 더하기 좋은 벡터는 다를 수 있으므로, value를 만드는 행렬 $W_V$도 따로 둔다.</p>
+
+<p>손으로 구해 보자. 3, 0, 5의 벡터를 표처럼 정하고, $W_K$는 단위행렬이라 key가 벡터와 같다고 하자.</p>
+$$W_Q=\begin{pmatrix}0&amp;2\\1&amp;0\end{pmatrix},\quad W_V=\begin{pmatrix}2&amp;0\\0&amp;1\end{pmatrix}$$
+
+<div class="table-wrap" id="table-hand">
+<table>
+<thead><tr><th scope="col">숫자</th><th scope="col">벡터, key</th><th scope="col">query</th><th scope="col">value</th></tr></thead>
+<tbody>
+<tr><th scope="row">3</th><td>$(1,0)$</td><td>$(0,2)$</td><td>$(2,0)$</td></tr>
+<tr><th scope="row">0</th><td>$(0,1)$</td><td>$(1,0)$</td><td>$(0,1)$</td></tr>
+<tr><th scope="row">5</th><td>$(1,1)$</td><td>$(1,2)$</td><td>$(2,1)$</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>3의 query $(0,2)$와 세 key의 점수는 0, 2, 2이고, attention weight는 약 0.063, 0.468, 0.468이다. 이 수를 곱해 value를 더하면 3에서 나온 벡터는 약 $(1.063,0.937)$이다.</p>
+
+<h3 id="rows">모든 숫자를 한꺼번에</h3>
+
+<p>세 숫자의 벡터를 행으로 모은 행렬을 $X$라고 하자. $XW_Q$의 $i$행은 번호가 $i$인 숫자의 query다. $XW_K$와 $XW_V$의 행은 key와 value다. 셋을 차례로 $Q$, $K$, $V$로 쓴다. 앞 장에서 글자의 점수를 구할 때 쓴 $V$와 다르다. $QK^{\mathsf T}$의 $i$행 $j$열은 $i$행의 query와 $j$행의 key의 점수다.</p>
+
+<p class="seq-key">진하게 칠한 행은 3의 query에서 나온 것이다.</p>
+<figure id="fig-rows">
+<svg class="plot" viewBox="0 0 346 266" width="480" role="img" aria-label="위 줄은 3행 2열 Q와 2행 3열 K 전치를 곱해 3행 3열 점수를 얻는 것, 아래 줄은 행마다 softmax를 한 attention weight에 3행 2열 V를 곱해 3행 2열의 결과를 얻는 것이다. 첫째 행만 진하게 칠했다."><text class="label" x="40" y="16" text-anchor="middle" style="font-style:italic">Q</text><rect x="16" y="24" width="48" height="24" style="fill:var(--ink);fill-opacity:.13"/><rect x="16" y="24" width="48" height="72" rx="2" class="line curve" style="stroke-width:1.3"/><text class="label" x="28" y="40.5" text-anchor="middle" style="font-weight:500">0</text><text class="label" x="52" y="40.5" text-anchor="middle" style="font-weight:500">2</text><text class="label" x="28" y="64.5" text-anchor="middle" style="font-weight:500">1</text><text class="label" x="52" y="64.5" text-anchor="middle" style="font-weight:500">0</text><text class="label" x="28" y="88.5" text-anchor="middle" style="font-weight:500">1</text><text class="label" x="52" y="88.5" text-anchor="middle" style="font-weight:500">2</text><text class="label" x="82" y="65" text-anchor="middle">×</text><text class="label" x="135" y="16" text-anchor="middle"><tspan font-style="italic">K</tspan><tspan dy="-4" font-size="10">T</tspan></text><rect x="99" y="36" width="72" height="48" rx="2" class="line curve" style="stroke-width:1.3"/><text class="label" x="111" y="52.5" text-anchor="middle" style="font-weight:500">1</text><text class="label" x="135" y="52.5" text-anchor="middle" style="font-weight:500">0</text><text class="label" x="159" y="52.5" text-anchor="middle" style="font-weight:500">1</text><text class="label" x="111" y="76.5" text-anchor="middle" style="font-weight:500">0</text><text class="label" x="135" y="76.5" text-anchor="middle" style="font-weight:500">1</text><text class="label" x="159" y="76.5" text-anchor="middle" style="font-weight:500">1</text><text class="label" x="190" y="65" text-anchor="middle">=</text><text class="label" x="244" y="16" text-anchor="middle">점수</text><rect x="208" y="24" width="72" height="24" style="fill:var(--ink);fill-opacity:.13"/><rect x="208" y="24" width="72" height="72" rx="2" class="line curve" style="stroke-width:1.3"/><text class="label" x="220" y="40.5" text-anchor="middle" style="font-weight:500">0</text><text class="label" x="244" y="40.5" text-anchor="middle" style="font-weight:500">2</text><text class="label" x="268" y="40.5" text-anchor="middle" style="font-weight:500">2</text><text class="label" x="220" y="64.5" text-anchor="middle" style="font-weight:500">1</text><text class="label" x="244" y="64.5" text-anchor="middle" style="font-weight:500">0</text><text class="label" x="268" y="64.5" text-anchor="middle" style="font-weight:500">1</text><text class="label" x="220" y="88.5" text-anchor="middle" style="font-weight:500">1</text><text class="label" x="244" y="88.5" text-anchor="middle" style="font-weight:500">2</text><text class="label" x="268" y="88.5" text-anchor="middle" style="font-weight:500">3</text><text class="tick" x="40" y="112" text-anchor="middle">3 × 2</text><text class="tick" x="135" y="112" text-anchor="middle">2 × 3</text><text class="tick" x="244" y="112" text-anchor="middle">3 × 3</text><path class="line muted" d="M244 118V126H63V144" style="stroke-width:1.5"/><path class="line muted" d="M63 140L63 148" style="stroke-width:1.5"/><path class="line muted" d="M66.1 142.3L63 148L59.9 142.3" style="stroke-width:1.5"/><text class="tick" x="154" y="141" text-anchor="middle">행마다 softmax</text><text class="label" x="63" y="164" text-anchor="middle">attention weight</text><rect x="1" y="172" width="124.5" height="24" style="fill:var(--ink);fill-opacity:.13"/><rect x="1" y="172" width="124.5" height="72" rx="2" class="line curve" style="stroke-width:1.3"/><text class="label" x="21.75" y="188.5" text-anchor="middle" style="font-weight:500">0.063</text><text class="label" x="63.25" y="188.5" text-anchor="middle" style="font-weight:500">0.468</text><text class="label" x="104.75" y="188.5" text-anchor="middle" style="font-weight:500">0.468</text><text class="label" x="21.75" y="212.5" text-anchor="middle" style="font-weight:500">0.422</text><text class="label" x="63.25" y="212.5" text-anchor="middle" style="font-weight:500">0.155</text><text class="label" x="104.75" y="212.5" text-anchor="middle" style="font-weight:500">0.422</text><text class="label" x="21.75" y="236.5" text-anchor="middle" style="font-weight:500">0.090</text><text class="label" x="63.25" y="236.5" text-anchor="middle" style="font-weight:500">0.245</text><text class="label" x="104.75" y="236.5" text-anchor="middle" style="font-weight:500">0.665</text><text class="label" x="135.5" y="213" text-anchor="middle">×</text><text class="label" x="168" y="164" text-anchor="middle" style="font-style:italic">V</text><rect x="146" y="172" width="44" height="72" rx="2" class="line curve" style="stroke-width:1.3"/><text class="label" x="157" y="188.5" text-anchor="middle" style="font-weight:500">2</text><text class="label" x="179" y="188.5" text-anchor="middle" style="font-weight:500">0</text><text class="label" x="157" y="212.5" text-anchor="middle" style="font-weight:500">0</text><text class="label" x="179" y="212.5" text-anchor="middle" style="font-weight:500">1</text><text class="label" x="157" y="236.5" text-anchor="middle" style="font-weight:500">2</text><text class="label" x="179" y="236.5" text-anchor="middle" style="font-weight:500">1</text><text class="label" x="201" y="213" text-anchor="middle">=</text><text class="label" x="258" y="164" text-anchor="middle">나온 행</text><rect x="214" y="172" width="88" height="24" style="fill:var(--ink);fill-opacity:.13"/><rect x="214" y="172" width="88" height="72" rx="2" class="line curve" style="stroke-width:1.3"/><text class="label" x="236" y="188.5" text-anchor="middle" style="font-weight:500">1.063</text><text class="label" x="280" y="188.5" text-anchor="middle" style="font-weight:500">0.937</text><text class="label" x="236" y="212.5" text-anchor="middle" style="font-weight:500">1.689</text><text class="label" x="280" y="212.5" text-anchor="middle" style="font-weight:500">0.578</text><text class="label" x="236" y="236.5" text-anchor="middle" style="font-weight:500">1.511</text><text class="label" x="280" y="236.5" text-anchor="middle" style="font-weight:500">0.910</text><text class="tick" x="63" y="260" text-anchor="middle">3 × 3</text><text class="tick" x="168" y="260" text-anchor="middle">3 × 2</text><text class="tick" x="258" y="260" text-anchor="middle">3 × 2</text></svg>
+<figcaption><b>세 숫자의 결과를 한꺼번에 구한다.</b> 3의 query와 0의 key의 점수는 2, 0의 query와 3의 key의 점수는 1로 다르다. 소수는 반올림한 수다.</figcaption>
+</figure>
+
+<div class="box definition" id="def-self-attention">
+<p class="box-label">정의 · self-attention</p>
+<p>$X$는 $T\times d$ 행렬이고 $T\ge1$이다. Query, key, value를 모두 같은 $X$의 행에서 만드는 attention을 <b>self-attention</b>이라고 한다. 이 장에서는 훈련으로 정하는 행렬을 곱해 만든다.</p>
+$$\begin{aligned}Q&amp;=XW_Q\\K&amp;=XW_K\\V&amp;=XW_V\end{aligned}$$
+<p>Query와 key의 성분은 $d_k$개, value의 성분은 $d_v$개라, $W_Q$와 $W_K$는 $d\times d_k$, $W_V$는 $d\times d_v$ 행렬이다. 점수를 내적으로 구하면 결과는 다음 $T\times d_v$ 행렬이다.</p>
+$$\operatorname{softmax}(QK^{\mathsf T})V$$
+<p>Softmax function은 행마다 따로 계산한다. 결과의 $i$행이 $X$의 $i$행에서 나온 벡터다.</p>
+</div>
+
+<h2 id="order">305와 503을 구별할 수 있을까</h2>
+
+<p>숫자의 순서만 다른 503을 넣어 보자. 같은 숫자에는 같은 벡터를 쓰므로, $X$는 행의 순서만 바뀐다.</p>
+
+<p><b>Decoder가 encoder에서 받는 것은 나온 행들뿐이고, 행마다 똑같은 계산으로 attention의 key와 value만 만든다고 하자.</b> 앞 장과 달리 넘길 마지막 state가 없다. 다음은 나온 행이 그대로 key와 value이고 decoder의 query가 $(1,0)$일 때다.</p>
+
+<p class="seq-key">주황색은 decoder가 구한 것이다.</p>
+<figure id="fig-swap">
+<svg class="plot" viewBox="0 0 346 260" width="480" role="img" aria-label="왼쪽은 305, 오른쪽은 503이다. 숫자마다 나온 행은 같고 위아래 순서만 반대다. 입력마다 세 행을 따로 평균하면 둘 다 (1.485, 0.776)이라, 같은 글자를 쓴다."><text class="label" x="82" y="16" text-anchor="middle" style="font-size:15px">입력 305</text><rect x="4" y="28" width="28" height="28" rx="5" class="line curve" style="fill:var(--ink);fill-opacity:0;stroke-width:1.5"/><text class="label" x="18" y="47" text-anchor="middle" style="font-size:16px">3</text><path class="line muted" d="M35 42L53 42" style="stroke-width:1.5"/><path class="line muted" d="M47.3 38.9L53 42L47.3 45.1" style="stroke-width:1.5"/><rect x="56" y="28" width="104" height="28" rx="5" class="line curve" style="fill:var(--ink);fill-opacity:0;stroke-width:1.5"/><text class="label" x="108" y="47" text-anchor="middle">(1.063, 0.937)</text><rect x="4" y="64" width="28" height="28" rx="5" class="line curve" style="fill:var(--ink);fill-opacity:0.13;stroke-width:1.5"/><text class="label" x="18" y="83" text-anchor="middle" style="font-size:16px">0</text><path class="line muted" d="M35 78L53 78" style="stroke-width:1.5"/><path class="line muted" d="M47.3 74.9L53 78L47.3 81.1" style="stroke-width:1.5"/><rect x="56" y="64" width="104" height="28" rx="5" class="line curve" style="fill:var(--ink);fill-opacity:0.13;stroke-width:1.5"/><text class="label" x="108" y="83" text-anchor="middle">(1.689, 0.578)</text><rect x="4" y="100" width="28" height="28" rx="5" class="line curve" style="fill:var(--ink);fill-opacity:0.34;stroke-width:1.5"/><text class="label" x="18" y="119" text-anchor="middle" style="font-size:16px">5</text><path class="line muted" d="M35 114L53 114" style="stroke-width:1.5"/><path class="line muted" d="M47.3 110.9L53 114L47.3 117.1" style="stroke-width:1.5"/><rect x="56" y="100" width="104" height="28" rx="5" class="line curve" style="fill:var(--ink);fill-opacity:0.34;stroke-width:1.5"/><text class="label" x="108" y="119" text-anchor="middle">(1.511, 0.910)</text><path class="line warm" d="M108 138L108 160" style="stroke-width:2"/><path class="line warm" d="M111.1 154.3L108 160L104.9 154.3" style="stroke-width:2"/><rect x="56" y="163" width="104" height="30" rx="5" class="line warm" style="stroke-width:2"/><text class="label" x="108" y="183" text-anchor="middle">(1.485, 0.776)</text><text class="label warm" x="50" y="183" text-anchor="end">평균</text><path class="line warm" d="M108 195L163.5 223" style="stroke-width:2"/><path class="line warm" d="M159.8 217.6L163.5 223L157.0 223.2" style="stroke-width:2"/><text class="label" x="264" y="16" text-anchor="middle" style="font-size:15px">입력 503</text><rect x="186" y="28" width="28" height="28" rx="5" class="line curve" style="fill:var(--ink);fill-opacity:0.34;stroke-width:1.5"/><text class="label" x="200" y="47" text-anchor="middle" style="font-size:16px">5</text><path class="line muted" d="M217 42L235 42" style="stroke-width:1.5"/><path class="line muted" d="M229.3 38.9L235 42L229.3 45.1" style="stroke-width:1.5"/><rect x="238" y="28" width="104" height="28" rx="5" class="line curve" style="fill:var(--ink);fill-opacity:0.34;stroke-width:1.5"/><text class="label" x="290" y="47" text-anchor="middle">(1.511, 0.910)</text><rect x="186" y="64" width="28" height="28" rx="5" class="line curve" style="fill:var(--ink);fill-opacity:0.13;stroke-width:1.5"/><text class="label" x="200" y="83" text-anchor="middle" style="font-size:16px">0</text><path class="line muted" d="M217 78L235 78" style="stroke-width:1.5"/><path class="line muted" d="M229.3 74.9L235 78L229.3 81.1" style="stroke-width:1.5"/><rect x="238" y="64" width="104" height="28" rx="5" class="line curve" style="fill:var(--ink);fill-opacity:0.13;stroke-width:1.5"/><text class="label" x="290" y="83" text-anchor="middle">(1.689, 0.578)</text><rect x="186" y="100" width="28" height="28" rx="5" class="line curve" style="fill:var(--ink);fill-opacity:0;stroke-width:1.5"/><text class="label" x="200" y="119" text-anchor="middle" style="font-size:16px">3</text><path class="line muted" d="M217 114L235 114" style="stroke-width:1.5"/><path class="line muted" d="M229.3 110.9L235 114L229.3 117.1" style="stroke-width:1.5"/><rect x="238" y="100" width="104" height="28" rx="5" class="line curve" style="fill:var(--ink);fill-opacity:0;stroke-width:1.5"/><text class="label" x="290" y="119" text-anchor="middle">(1.063, 0.937)</text><path class="line warm" d="M290 138L290 160" style="stroke-width:2"/><path class="line warm" d="M293.1 154.3L290 160L286.9 154.3" style="stroke-width:2"/><rect x="238" y="163" width="104" height="30" rx="5" class="line warm" style="stroke-width:2"/><text class="label" x="290" y="183" text-anchor="middle">(1.485, 0.776)</text><text class="label warm" x="232" y="183" text-anchor="end">평균</text><path class="line warm" d="M290 195L235.5 223" style="stroke-width:2"/><path class="line warm" d="M242.0 223.2L235.5 223L239.1 217.6" style="stroke-width:2"/><text class="label warm" x="178" y="184" text-anchor="middle" style="font-size:18px">=</text><rect x="135.5" y="226" width="128" height="30" rx="5" class="line warm" style="stroke-width:2"/><text class="label" x="199.5" y="246" text-anchor="middle">같은 글자</text></svg>
+<figcaption><b>나온 행의 순서만 바뀌고, 입력마다 따로 구한 평균은 같다.</b> 행렬은 앞의 손 계산과 같다.</figcaption>
+</figure>
+
+<p>행 하나를 구할 때는 그 행의 query와, 모든 행의 key와 value를 쓴다. 더하는 순서가 바뀌어도 합은 같다. <b>몇 번째 행인지는 계산에 들어가지 않는다.</b></p>
+
+<p>행의 순서를 바꾸는 것은 <a href="084-lu-factorization.html#def-permutation">permutation matrix</a> $P$를 왼쪽에 곱하는 것이다.</p>
+
+<div class="box theorem" id="thm-equivariance">
+<p class="box-label">정리 · self-attention과 행의 순서</p>
+<p>Self-attention의 결과를 $\operatorname{SA}(X)=\operatorname{softmax}(QK^{\mathsf T})V$라고 하자. 모든 $T\times T$ permutation matrix $P$에 대하여 다음이 성립한다.</p>
+$$\operatorname{SA}(PX)=P\operatorname{SA}(X)$$
+<p>이 성질을 <b>permutation equivariance</b>라고 한다. 뒤에서처럼 점수를 모두 같은 양수로 나누어도 성립한다.</p>
+</div>
+
+<div class="box proof" id="proof-equivariance">
+<p class="box-label">증명</p>
+<details>
+<summary>펼쳐 보기</summary>
+<p>$PX$의 $i$행이 $X$의 $\pi(i)$행이라고 하자. 나온 $i$행도 원래의 $\pi(i)$행임을 보이면 된다. 원래의 것은 $q_j$, $k_j$, $v_j$, $\alpha_{ij}$로 쓴다.</p>
+<ol>
+<li><b>새 $i$행 $j$열의 점수는 원래의 $\pi(i)$행 $\pi(j)$열의 점수다.</b> $(PX)W_Q=P(XW_Q)$이므로 새 query의 $i$행은 $q_{\pi(i)}$다. $W_K$와 $W_V$를 곱해도 이와 같아서 새 key와 value의 $j$행은 $k_{\pi(j)}$, $v_{\pi(j)}$다. 점수를 모두 같은 양수로 나누어도 그렇다.</li>
+<li><b>새 attention weight는 $\alpha_{\pi(i)\pi(j)}$다.</b> $\pi(1),\dots,\pi(T)$에는 1부터 $T$까지가 한 번씩 나오므로, softmax function의 분모는 원래 $\pi(i)$행의 분모와 더하는 순서만 다르다.</li>
+<li><b>나온 $i$행은 원래의 $\pi(i)$행이다.</b> $\sum_j\alpha_{\pi(i)\pi(j)}v_{\pi(j)}$에서 더하는 순서만 바꾸면 $\sum_l\alpha_{\pi(i)l}v_l$이다. $\square$</li>
+</ol>
+
+<p><b>이 증명이 뜻하는 것.</b> 몇 번째 행인지는 계산에 들어가지 않는다.</p>
+</details>
+</div>
+
+<div class="box theorem" id="formula-same-answer">
+<p class="box-label">정리 · 순서만 다른 두 입력의 답</p>
+<p>다음을 가정하고, 반올림 오차는 없다고 하자.</p>
+<ul>
+<li>Encoder에는 숫자의 벡터만 넣는다. 그 행의 순서를 바꾸면 나오는 행도 똑같은 순서로 바뀌기만 한다.</li>
+<li>Decoder가 encoder에서 받는 것은 나온 행뿐이고, 행마다 똑같은 계산으로 attention의 key와 value만 만든다.</li>
+<li><a href="977-sequence-to-sequence-models.html#train">Greedy decoding</a>으로 쓰고, 점수가 가장 큰 글자가 여럿일 때 쓸 글자도 미리 정해 둔다.</li>
+</ul>
+<p>그러면 숫자의 순서만 다른 두 입력에 같은 답을 쓴다.</p>
+</div>
+
+<p>행의 순서를 바꾸어도 key와 value의 짝은 그대로이므로, query가 같으면 $\sum_j\alpha_jv_j$도 같다. 처음에는 둘 다 '시작'을 넣으므로 query가 같다. 그래서 글자의 점수가 같고, 쓰는 첫 글자도 같다. 다음으로 넣는 글자도 같으므로, 이렇게 '끝'까지 모두 같다.</p>
+
+<p>그러니 305와 503 가운데 적어도 하나는 틀린다. 1부터 9999까지에서는 몇 개나 맞힐 수 있을까? 숫자의 종류와 개수가 같은 수를 한 묶음이라고 하자. 305, 350, 503, 530이 한 묶음이다. 정답은 수마다 다르므로 <b>한 묶음에서 많아야 하나를 맞힌다.</b></p>
+
+<p>두 자리 수의 묶음은 같은 숫자 둘이 10가지, 다른 숫자 둘이 ${}_{10}\mathrm C_2=45$가지다. 0만 둘이면 맨 앞에 놓을 숫자가 없으므로 빼면 54개다. 자릿수가 $m$이면 숫자 10가지에서 $m$개를 택하는 <a href="027-permutations-and-combinations.html">중복조합</a>의 수에서 1을 뺀 ${}_{m+9}\mathrm C_m-1$개다.</p>
+
+<div class="table-wrap" id="table-groups">
+<table>
+<thead><tr><th scope="col">자릿수</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th><th scope="col">4</th><th scope="col">합</th></tr></thead>
+<tbody>
+<tr><th scope="row">수</th><td>9</td><td>90</td><td>900</td><td>9000</td><td>9999</td></tr>
+<tr><th scope="row">묶음</th><td>9</td><td>54</td><td>219</td><td>714</td><td>996</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><b>많아야 996개, 약 10%다.</b> 더 훈련하거나 network를 크게 해도 이 상한은 그대로다.</p>
+
+<h2 id="position">번호의 벡터를 더한다</h2>
+
+<p>입력에 순서를 나타내자. 번호 $j$마다 벡터 $p_j$를 하나씩 두고, $X$의 $j$행을 $x_j$ 대신 $x_j+p_j$로 바꾼다. 305의 3에는 $p_1$을, 503의 3에는 $p_3$을 더한다. 손 계산에서 $p_1=(0,0)$, $p_2=(0,1)$, $p_3=(1,0)$이라고 하자.</p>
+
+<p class="seq-key">초록색은 번호의 벡터다.</p>
+<figure id="fig-position">
+<div class="small-multiples two"><div><p class="cell-title">입력 305</p><svg class="plot" viewBox="0 0 270 176" width="300" role="img" aria-label="305의 숫자마다 번호의 벡터를 더한 입력은 차례로 (1, 0), (0, 2), (2, 1)이고, 평균은 (3.46, 0.97)다."><rect x="6" y="6" width="28" height="28" rx="5" class="line curve" style="fill:var(--ink);fill-opacity:0;stroke-width:1.5"/><text class="label" x="20" y="25" text-anchor="middle" style="font-size:16px">3</text><text class="label" x="64" y="25" text-anchor="middle">(1, 0)</text><text class="label" x="91" y="25" text-anchor="middle">+</text><text class="label accent" x="120" y="25" text-anchor="middle">(0, 0)</text><text class="label" x="148" y="25" text-anchor="middle">=</text><rect x="160" y="6" width="60" height="28" rx="5" class="line curve" style="stroke-width:1.5"/><text class="label" x="190" y="25" text-anchor="middle">(1, 0)</text><rect x="6" y="42" width="28" height="28" rx="5" class="line curve" style="fill:var(--ink);fill-opacity:0.13;stroke-width:1.5"/><text class="label" x="20" y="61" text-anchor="middle" style="font-size:16px">0</text><text class="label" x="64" y="61" text-anchor="middle">(0, 1)</text><text class="label" x="91" y="61" text-anchor="middle">+</text><text class="label accent" x="120" y="61" text-anchor="middle">(0, 1)</text><text class="label" x="148" y="61" text-anchor="middle">=</text><rect x="160" y="42" width="60" height="28" rx="5" class="line curve" style="stroke-width:1.5"/><text class="label" x="190" y="61" text-anchor="middle">(0, 2)</text><rect x="6" y="78" width="28" height="28" rx="5" class="line curve" style="fill:var(--ink);fill-opacity:0.34;stroke-width:1.5"/><text class="label" x="20" y="97" text-anchor="middle" style="font-size:16px">5</text><text class="label" x="64" y="97" text-anchor="middle">(1, 1)</text><text class="label" x="91" y="97" text-anchor="middle">+</text><text class="label accent" x="120" y="97" text-anchor="middle">(1, 0)</text><text class="label" x="148" y="97" text-anchor="middle">=</text><rect x="160" y="78" width="60" height="28" rx="5" class="line curve" style="stroke-width:1.5"/><text class="label" x="190" y="97" text-anchor="middle">(2, 1)</text><path class="line warm" d="M190 114L190 138" style="stroke-width:2"/><path class="line warm" d="M193.1 132.3L190 138L186.9 132.3" style="stroke-width:2"/><text class="tick" x="182" y="130" text-anchor="end">self-attention</text><rect x="130" y="141" width="120" height="30" rx="5" class="line warm" style="stroke-width:2"/><text class="label" x="190" y="161" text-anchor="middle">(3.46, 0.97)</text><text class="label warm" x="122" y="161" text-anchor="end">평균</text></svg></div><div><p class="cell-title">입력 503</p><svg class="plot" viewBox="0 0 270 176" width="300" role="img" aria-label="503의 숫자마다 번호의 벡터를 더한 입력은 차례로 (1, 1), (0, 2), (2, 0)이고, 평균은 (3.46, 0.27)다."><rect x="6" y="6" width="28" height="28" rx="5" class="line curve" style="fill:var(--ink);fill-opacity:0.34;stroke-width:1.5"/><text class="label" x="20" y="25" text-anchor="middle" style="font-size:16px">5</text><text class="label" x="64" y="25" text-anchor="middle">(1, 1)</text><text class="label" x="91" y="25" text-anchor="middle">+</text><text class="label accent" x="120" y="25" text-anchor="middle">(0, 0)</text><text class="label" x="148" y="25" text-anchor="middle">=</text><rect x="160" y="6" width="60" height="28" rx="5" class="line curve" style="stroke-width:1.5"/><text class="label" x="190" y="25" text-anchor="middle">(1, 1)</text><rect x="6" y="42" width="28" height="28" rx="5" class="line curve" style="fill:var(--ink);fill-opacity:0.13;stroke-width:1.5"/><text class="label" x="20" y="61" text-anchor="middle" style="font-size:16px">0</text><text class="label" x="64" y="61" text-anchor="middle">(0, 1)</text><text class="label" x="91" y="61" text-anchor="middle">+</text><text class="label accent" x="120" y="61" text-anchor="middle">(0, 1)</text><text class="label" x="148" y="61" text-anchor="middle">=</text><rect x="160" y="42" width="60" height="28" rx="5" class="line curve" style="stroke-width:1.5"/><text class="label" x="190" y="61" text-anchor="middle">(0, 2)</text><rect x="6" y="78" width="28" height="28" rx="5" class="line curve" style="fill:var(--ink);fill-opacity:0;stroke-width:1.5"/><text class="label" x="20" y="97" text-anchor="middle" style="font-size:16px">3</text><text class="label" x="64" y="97" text-anchor="middle">(1, 0)</text><text class="label" x="91" y="97" text-anchor="middle">+</text><text class="label accent" x="120" y="97" text-anchor="middle">(1, 0)</text><text class="label" x="148" y="97" text-anchor="middle">=</text><rect x="160" y="78" width="60" height="28" rx="5" class="line curve" style="stroke-width:1.5"/><text class="label" x="190" y="97" text-anchor="middle">(2, 0)</text><path class="line warm" d="M190 114L190 138" style="stroke-width:2"/><path class="line warm" d="M193.1 132.3L190 138L186.9 132.3" style="stroke-width:2"/><text class="tick" x="182" y="130" text-anchor="end">self-attention</text><rect x="130" y="141" width="120" height="30" rx="5" class="line warm" style="stroke-width:2"/><text class="label" x="190" y="161" text-anchor="middle">(3.46, 0.27)</text><text class="label warm" x="122" y="161" text-anchor="end">평균</text></svg></div></div>
+<figcaption><b>이번에는 두 평균이 다르다.</b> 더한 세 행을 self-attention에 넣고, 나온 행을 query $(1,0)$으로 평균했다.</figcaption>
+</figure>
+
+<p>두 입력의 답이 같다는 정리는 왜 쓸 수 없을까? 두 입력에서 0의 행은 같다. 나머지 두 행이 순서만 바뀐 것이 되려면 3과 5의 벡터가 같거나 $p_1=p_3$이어야 한다. 둘 다 아니면 503의 입력은 305의 입력에서 행의 순서만 바꾼 것이 아니다. 그렇다고 답이 반드시 달라지는 것은 아니다.</p>
+
+<div class="box definition" id="def-positional-encoding">
+<p class="box-label">정의 · positional encoding</p>
+<p>번호마다 정한 벡터를 입력의 벡터에 더해 순서를 나타내는 방법을 <b>positional encoding</b>이라고 한다.</p>
+</div>
+
+<p>뒤에서 훈련할 때는 번호의 벡터도 훈련으로 정한다. Encoder에는 번호 4까지만 두므로 다섯 자리 수는 넣을 수 없다.</p>
+
+<div class="box proof" id="note-sinusoid">
+<p class="box-label">덧붙임 · 식으로 정하는 번호의 벡터</p>
+<details>
+<summary>펼쳐 보기</summary>
+<p>식으로 정하면 번호가 아무리 커도 벡터를 구할 수 있다. Vaswani 등은 2017년 논문에서 sine과 cosine을 썼다. $d$가 짝수일 때 $i=0,\dots,\frac d2-1$마다 $p_j$의 $2i+1$번째와 $2i+2$번째 성분은 다음과 같다. $\omega_i=10000^{-2i/d}$이다.</p>
+$$\sin(j\omega_i),\quad\cos(j\omega_i)$$
+<p>훈련으로 정한 벡터를 써도 결과가 거의 같았다고 적었다.</p>
+
+</details>
+</div>
+
+<h2 id="mask">쓰는 쪽도 한꺼번에</h2>
+
+<p>Decoder의 LSTM도 $s_{t-1}$을 기다린다. 대신 앞의 글자들을 self-attention으로 평균하자. 훈련할 때는 정답을 모두 알므로 모든 행을 한꺼번에 계산할 수 있을 것 같다.</p>
+
+<p>앞 장처럼 $t$번째 글자 $y_t$를 맞힐 때는 바로 앞의 정답 $y_{t-1}$을 넣는다. 글자마다 벡터를 하나씩 두고, <b>$t$행에 $y_{t-1}$의 벡터와 번호 $t$의 벡터를 더해 넣는다.</b> $y_0$은 '시작'이다.</p>
+
+<div class="box attempt" id="attempt-mask">
+<p class="box-label">시도 · 모든 행을 평균한다</p>
+<p>305로 훈련하면 네 행에 '시작', '삼', '백', '오'를 넣고 '삼', '백', '오', '끝'을 맞혀야 한다.</p>
+<p class="verdict"><b>막힌 곳.</b> 첫 행에서 맞힐 '삼'은 둘째 행에 넣은 글자라, 모든 행을 평균하면 정답을 넣고 정답을 맞히게 된다. 실제로 쓸 때는 아직 쓰지 않은 글자라 넣을 수 없다.</p>
+</div>
+
+<p>그러니 $t$행에서는 $t$행까지만 더하자. $t$행에 넣은 것은 이미 쓴 $y_{t-1}$이므로 더해도 된다.</p>
+
+<p class="seq-key">칠한 칸만 더한다.</p>
+<figure id="fig-mask">
+<svg class="plot" viewBox="0 0 346 188" width="460" role="img" aria-label="가로줄은 시작, 삼, 백, 오를 넣은 행이고 맞힐 글자는 차례로 삼, 백, 오, 끝이다. 첫 행은 한 칸, 둘째 행은 두 칸, 셋째 행은 세 칸, 넷째 행은 네 칸을 칠했다. 나머지 여섯 칸은 −∞다."><text class="tick" x="160" y="15" text-anchor="middle">더할 행에 넣은 글자</text><text class="tick" x="304" y="37" text-anchor="middle">맞힐 글자</text><text class="tick" x="40" y="37" text-anchor="middle">넣은 글자</text><text class="label warm" x="97" y="37" text-anchor="middle">시작</text><text class="label warm" x="139" y="37" text-anchor="middle">삼</text><text class="label warm" x="181" y="37" text-anchor="middle">백</text><text class="label warm" x="223" y="37" text-anchor="middle">오</text><text class="label warm" x="40" y="68" text-anchor="middle">시작</text><path class="line muted" d="M252 63L278 63" style="stroke-width:1.5"/><path class="line muted" d="M272.3 59.9L278 63L272.3 66.1" style="stroke-width:1.5"/><text class="label warm" x="304" y="68" text-anchor="middle">삼</text><rect x="76" y="46" width="42" height="34" style="fill:var(--warm);fill-opacity:0.3;stroke:var(--muted);stroke-width:1"/><rect x="118" y="46" width="42" height="34" style="fill:var(--warm);fill-opacity:0;stroke:var(--muted);stroke-width:1"/><text class="label muted" x="139" y="68" text-anchor="middle">−∞</text><rect x="160" y="46" width="42" height="34" style="fill:var(--warm);fill-opacity:0;stroke:var(--muted);stroke-width:1"/><text class="label muted" x="181" y="68" text-anchor="middle">−∞</text><rect x="202" y="46" width="42" height="34" style="fill:var(--warm);fill-opacity:0;stroke:var(--muted);stroke-width:1"/><text class="label muted" x="223" y="68" text-anchor="middle">−∞</text><text class="label warm" x="40" y="102" text-anchor="middle">삼</text><path class="line muted" d="M252 97L278 97" style="stroke-width:1.5"/><path class="line muted" d="M272.3 93.9L278 97L272.3 100.1" style="stroke-width:1.5"/><text class="label warm" x="304" y="102" text-anchor="middle">백</text><rect x="76" y="80" width="42" height="34" style="fill:var(--warm);fill-opacity:0.3;stroke:var(--muted);stroke-width:1"/><rect x="118" y="80" width="42" height="34" style="fill:var(--warm);fill-opacity:0.3;stroke:var(--muted);stroke-width:1"/><rect x="160" y="80" width="42" height="34" style="fill:var(--warm);fill-opacity:0;stroke:var(--muted);stroke-width:1"/><text class="label muted" x="181" y="102" text-anchor="middle">−∞</text><rect x="202" y="80" width="42" height="34" style="fill:var(--warm);fill-opacity:0;stroke:var(--muted);stroke-width:1"/><text class="label muted" x="223" y="102" text-anchor="middle">−∞</text><text class="label warm" x="40" y="136" text-anchor="middle">백</text><path class="line muted" d="M252 131L278 131" style="stroke-width:1.5"/><path class="line muted" d="M272.3 127.9L278 131L272.3 134.1" style="stroke-width:1.5"/><text class="label warm" x="304" y="136" text-anchor="middle">오</text><rect x="76" y="114" width="42" height="34" style="fill:var(--warm);fill-opacity:0.3;stroke:var(--muted);stroke-width:1"/><rect x="118" y="114" width="42" height="34" style="fill:var(--warm);fill-opacity:0.3;stroke:var(--muted);stroke-width:1"/><rect x="160" y="114" width="42" height="34" style="fill:var(--warm);fill-opacity:0.3;stroke:var(--muted);stroke-width:1"/><rect x="202" y="114" width="42" height="34" style="fill:var(--warm);fill-opacity:0;stroke:var(--muted);stroke-width:1"/><text class="label muted" x="223" y="136" text-anchor="middle">−∞</text><text class="label warm" x="40" y="170" text-anchor="middle">오</text><path class="line muted" d="M252 165L278 165" style="stroke-width:1.5"/><path class="line muted" d="M272.3 161.9L278 165L272.3 168.1" style="stroke-width:1.5"/><text class="label warm" x="304" y="170" text-anchor="middle">끝</text><rect x="76" y="148" width="42" height="34" style="fill:var(--warm);fill-opacity:0.3;stroke:var(--muted);stroke-width:1"/><rect x="118" y="148" width="42" height="34" style="fill:var(--warm);fill-opacity:0.3;stroke:var(--muted);stroke-width:1"/><rect x="160" y="148" width="42" height="34" style="fill:var(--warm);fill-opacity:0.3;stroke:var(--muted);stroke-width:1"/><rect x="202" y="148" width="42" height="34" style="fill:var(--warm);fill-opacity:0.3;stroke:var(--muted);stroke-width:1"/></svg>
+<figcaption><b>맞힐 글자와 그 뒤의 글자는 더하지 않는다.</b></figcaption>
+</figure>
+
+<div class="box definition" id="def-causal-mask">
+<p class="box-label">정의 · causal mask</p>
+<p>Self-attention의 $t$행에서 $j\gt t$인 점수를 모두 $-\infty$로 바꾸는 것을 <b>causal mask</b>라고 한다. $e^{-\infty}=0$으로 정하므로, $j\gt t$인 항은 softmax function의 분모와 평균에서 빠진다.</p>
+</div>
+
+<div class="box theorem" id="thm-mask">
+<p class="box-label">정리 · causal mask와 뒤의 글자</p>
+<p>Decoder가 다음을 만족한다고 하자.</p>
+<ul>
+<li>처음 입력의 $j$행은 $y_{j-1}$의 벡터와 번호 $j$의 벡터를 더한 것이다.</li>
+<li>모든 self-attention에 causal mask가 있다.</li>
+<li>나머지 계산은 행마다 따로 하거나, 두 행렬의 같은 행끼리 더하는 것이다.</li>
+</ul>
+<p>그러면 $t$행에서 구한 글자의 점수는 encoder에서 받은 행과 $y_0,\dots,y_{t-1}$로 정해진다.</p>
+</div>
+
+<p>Encoder의 행을 key와 value로 쓰는 cross-attention은 query의 행마다 따로 하는 계산이라 셋째 조건에 맞고, mask가 필요 없다. 그래서 어느 계산에서도 $t$행에 뒤의 행이 들어가지 않는다. Mask가 있으면 첫 행에서는 그 행만 더하므로, 행의 순서를 바꾸면 결과도 순서만 바뀐다는 <a href="#thm-equivariance">정리</a>는 일반적으로 성립하지 않는다.</p>
+
+<div class="box proof" id="proof-mask">
+<p class="box-label">증명</p>
+<details>
+<summary>펼쳐 보기</summary>
+<p>Encoder에서 받은 행은 정해져 있다고 하자. 계산을 하나 지날 때마다 '모든 $t$에서 $t$행은 처음 입력의 $t$행까지로 정해진다'가 그대로 맞는지 확인한다.</p>
+<ol>
+<li><b>처음에는 맞다.</b> $t$행은 처음 입력의 $t$행 자신이다.</li>
+<li><b>Causal mask가 있는 self-attention을 지나도 맞다.</b> 새 $t$행은 $j\le t$인 $j$행만으로 구하고, 그 $j$행은 처음 입력의 $j$행까지로 정해진다.</li>
+<li><b>나머지 계산을 지나도 맞다.</b> 새 $t$행은 앞에서 구한 $t$행들만으로 구한다.</li>
+<li><b>그래서 $t$행의 점수는 $y_0,\dots,y_{t-1}$로 정해진다.</b> 첫째 조건에서 처음 입력의 $t$행까지에 든 글자가 이것뿐이다. $\square$</li>
+</ol>
+
+</details>
+</div>
+
+<p>정답을 한꺼번에 넣고 구한 $t$행의 점수는 $y_{t-1}$까지만 넣고 구한 점수와 같다. <b>그래서 훈련할 때는 모든 글자의 점수를 한꺼번에 구한다. 쓸 때는 여전히 한 글자씩 쓴다.</b> 방금 쓴 글자가 있어야 다음 행을 넣을 수 있기 때문이다.</p>
+
+<p>이제 recurrent network 없이 읽고 쓰는 계산이 모두 있다. Vaswani 등이 2017년 논문에서 만든 network에는 몇 가지가 더 있다. 그 가운데 다섯 가지를 다음 세 절에서 넣고 훈련하자. 이것들 없이는 훈련해 보지 않았다.</p>
+
+<h2 id="scale">점수의 크기를 맞춘다</h2>
+
+<p>Query와 key의 성분이 많으면 내적에서 더하는 항도 많다. 그러면 점수의 차이가 커서 attention weight 하나가 1에 가까워지기 쉽다.</p>
+
+<div class="box theorem" id="thm-variance">
+<p class="box-label">정리 · 내적의 분산</p>
+<p>$q$와 $k$의 성분 $2d_k$개가 모두 서로 독립이고 평균이 0, 분산이 1이면 $q\cdot k$의 평균은 0, 분산은 $d_k$다. 그래서 $q\cdot k$를 $\sqrt{d_k}$로 나누면 분산이 1이다.</p>
+</div>
+
+<div class="box proof" id="proof-variance">
+<p class="box-label">증명</p>
+<details>
+<summary>펼쳐 보기</summary>
+<p>$q$와 $k$의 $i$번째 성분을 $q_i$, $k_i$라고 하자. 독립이므로 $E(q_ik_i)=E(q_i)E(k_i)=0$이고, $q_i^2$과 $k_i^2$도 독립이다.</p>
+$$V(q_ik_i)=E(q_i^2)E(k_i^2)-0^2=1$$
+<p>$i$가 다른 $q_ik_i$끼리는 독립이라 covariance가 0이므로, <a href="270-covariance.html#thm-sum-many">합의 분산</a>은 $d_k$다. $\frac1{\sqrt{d_k}}$을 곱하면 분산은 $\frac1{d_k}$배인 1이다. $\square$</p>
+
+</details>
+</div>
+
+<div class="table-wrap" id="table-scale">
+<table>
+<caption>Query 하나와 key 10개의 성분을 표준정규분포에서 뽑아 구한 가장 큰 attention weight. 40,000번 뽑은 평균이다.</caption>
+<thead><tr><th scope="col">$d_k$</th><th scope="col">그대로</th><th scope="col">$\sqrt{d_k}$로 나눔</th></tr></thead>
+<tbody>
+<tr><td>8</td><td>0.62</td><td>0.31</td></tr>
+<tr><td>32</td><td>0.81</td><td>0.32</td></tr>
+<tr><td>512</td><td>0.95</td><td>0.32</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>나누지 않으면 $d_k$가 클수록 가장 큰 attention weight가 1에 가깝다. $\alpha_j$를 점수로 미분한 값은 <a href="355-multinomial-logistic-regression.html#score">$\ln\alpha_j$를 미분한 값</a>에 $\alpha_j$를 곱한 $\alpha_j(1-\alpha_j)$나 $-\alpha_j\alpha_l$이다($l\ne j$). 하나가 1에 가까우면 나머지는 0에 가까워 이 값이 모두 작고, 점수를 거쳐 구하는 gradient도 작아지기 쉽다. Vaswani 등은 성분이 많을 때 dot-product attention이 잘 되지 않는 까닭을 이것으로 짐작하고, 점수를 $\sqrt{d_k}$로 나누었다.</p>
+$$\operatorname{softmax}(QK^{\mathsf T}/\sqrt{d_k})V$$
+<p>이것을 <b>scaled dot-product attention</b>이라고 한다. 훈련한 query와 key가 정리의 가정을 만족한다는 뜻은 아니다.</p>
+
+<h2 id="heads">Attention weight를 여러 가지로</h2>
+
+<p>한 행에서 나온 벡터는 $\sum_j\alpha_jv_j$다. Value의 모든 성분에 같은 $\alpha_j$를 곱한다. Value가 $(1,0)$과 $(0,1)$로 정해져 있다고 하자. 첫 성분은 첫째 value에서, 둘째 성분은 둘째 value에서 받아 $(1,1)$에 가까운 벡터를 만들고 싶다. 그런데 나온 벡터는 $\alpha_1(1,0)+\alpha_2(0,1)=(\alpha_1,\alpha_2)$라 성분의 합이 언제나 1이다. 합이 2인 $(1,1)$에는 가까워질 수 없다.</p>
+
+<p><b>성분마다 attention weight를 따로 구하면 된다.</b> 첫 성분에는 0.99와 0.01을, 둘째 성분에는 0.01과 0.99를 곱하면 $(0.99,0.99)$가 나온다.</p>
+
+<figure id="fig-heads">
+<div class="plot-host" id="heads-plot"></div>
+<figcaption><b>Attention 하나로는 선분 위의 점만 나온다.</b> Attention weight가 0보다 커서 두 끝점인 value는 나오지 않는다.</figcaption>
+</figure>
+
+<div class="box definition" id="def-multi-head">
+<p class="box-label">정의 · multi-head attention</p>
+<p>행렬 $W_{Q,i}$, $W_{K,i}$, $W_{V,i}$를 여럿 두고, $i$마다 scaled dot-product attention을 따로 계산한다. 이 계산 하나를 <b>head</b>라고 한다. Head마다 attention weight가 다를 수 있다. 나온 행렬들을 옆으로 이어 붙이고 훈련으로 정하는 행렬 $W_O$를 곱하는 것을 <b>multi-head attention</b>이라고 한다.</p>
+</div>
+
+<p>뒤에서 훈련할 network는 $d=32$, head 4개, $d_k=d_v=8$이라, 이어 붙인 행의 성분이 다시 32개다. Query, key, value의 행렬은 head 넷을 합쳐 $4\cdot32\cdot8=1024$개씩이고 $W_O$도 1024개라, 가중치는 모두 4096개다. $d_k=d_v=32$인 head 하나를 쓸 때와 같다.</p>
+
+<h2 id="network">부품을 모두 잇는다</h2>
+
+<p>Attention weight가 정해지면 나온 행은 value에 그 수를 곱해 더한 것뿐이다. 그 뒤에서 일차식이 아닌 계산도 하도록, hidden layer가 하나인 작은 <a href="954-neural-networks.html#def-neural-network">neural network</a>를 둔다. 행 $z$마다 똑같은 가중치로 다음을 구한다.</p>
+$$\operatorname{ReLU}(zW_1+c_1)W_2+c_2$$
+
+<p>Attention이나 작은 network의 계산이 $F$이고 받은 행렬이 $Z$이면, $F(Z)$ 대신 다음을 구한다.</p>
+$$\operatorname{LN}(Z+F(Z))$$
+<p>받은 것을 그대로 더하는 것은 <a href="960-residual-networks.html#def-residual">residual connection</a>이고, $\operatorname{LN}$은 행마다 따로 하는 <a href="959-normalization-layers.html#def-layer-normalization">layer normalization</a>이다. <a href="960-residual-networks.html#size">Residual network 장</a>과 달리, Vaswani 등처럼 더한 뒤에 크기를 맞춘다.</p>
+
+<div class="box definition" id="def-transformer">
+<p class="box-label">정의 · transformer</p>
+<p>다음 encoder와 decoder로 된 network를 <b>transformer</b>라고 한다. Attention은 모두 multi-head attention이고, attention과 작은 network마다 $\operatorname{LN}(Z+F(Z))$를 구한다.</p>
+<ul>
+<li><b>Encoder의 layer</b>는 self-attention과 작은 network를 차례로 이은 것이다.</li>
+<li><b>Decoder의 layer</b>는 causal mask가 있는 self-attention, cross-attention, 작은 network를 차례로 이은 것이다. Cross-attention의 key와 value는 encoder에서 나온 행으로 만든다.</li>
+<li>처음 입력은 숫자나 글자의 벡터에 번호의 벡터를 더한 것이다. Layer는 여러 개 이어도 된다.</li>
+<li>Decoder의 마지막 layer에서 나온 행마다 행렬을 곱하고 상수를 더해 글자의 점수를 구한다.</li>
+</ul>
+
+</div>
+
+<p class="seq-key">아래에서 위로 계산한다.</p>
+<figure id="fig-transformer">
+<svg class="plot" viewBox="0 119 346 397" width="460" role="img" aria-label="왼쪽 encoder는 숫자의 벡터와 번호의 벡터를 더하고 self-attention과 작은 network를 지난다. 오른쪽 decoder는 글자의 벡터와 번호의 벡터를 더하고 causal mask가 있는 self-attention, cross-attention, 작은 network를 지나 글자의 점수를 구한다. Encoder에서 나온 행은 cross-attention의 key와 value가 된다."><text class="label accent" x="79" y="260" text-anchor="middle" style="font-size:15px">encoder</text><text class="label accent" x="79" y="508" text-anchor="middle">3, 0, 5</text><path class="line accent" d="M79 492L79 481" style="stroke-width:1.5"/><path class="line accent" d="M75.9 486.7L79 481L82.1 486.7" style="stroke-width:1.5"/><rect x="16" y="452" width="126" height="26" rx="5" class="line accent" style="stroke-width:1.6"/><text class="label" x="79" y="469" text-anchor="middle">숫자 + 번호의 벡터</text><path class="line accent" d="M79 452L79 435" style="stroke-width:1.5"/><path class="line accent" d="M75.9 440.7L79 435L82.1 440.7" style="stroke-width:1.5"/><rect x="16" y="406" width="126" height="26" rx="5" class="line accent" style="stroke-width:1.6"/><text class="label" x="79" y="423" text-anchor="middle">self-attention</text><path class="line accent" d="M79 406L79 398" style="stroke-width:1.5"/><rect x="16" y="377" width="126" height="20" rx="4" style="fill:var(--accent);fill-opacity:.2"/><text class="label" x="79" y="391.5" text-anchor="middle" style="font-weight:500;font-size:12.5px">더하고 맞추기</text><path class="line accent" d="M79.0 446H7V387" style="stroke-width:1.3"/><path class="line accent" d="M7 387L15 387" style="stroke-width:1.3"/><path class="line accent" d="M9.3 383.9L15 387L9.3 390.1" style="stroke-width:1.3"/><path class="line accent" d="M79 377L79 360" style="stroke-width:1.5"/><path class="line accent" d="M75.9 365.7L79 360L82.1 365.7" style="stroke-width:1.5"/><rect x="16" y="331" width="126" height="26" rx="5" class="line accent" style="stroke-width:1.6"/><text class="label" x="79" y="348" text-anchor="middle">작은 network</text><path class="line accent" d="M79 331L79 323" style="stroke-width:1.5"/><rect x="16" y="302" width="126" height="20" rx="4" style="fill:var(--accent);fill-opacity:.2"/><text class="label" x="79" y="316.5" text-anchor="middle" style="font-weight:500;font-size:12.5px">더하고 맞추기</text><path class="line accent" d="M79.0 371H7V312" style="stroke-width:1.3"/><path class="line accent" d="M7 312L15 312" style="stroke-width:1.3"/><path class="line accent" d="M9.3 308.9L15 312L9.3 315.1" style="stroke-width:1.3"/><text class="label warm" x="263" y="508" text-anchor="middle">시작, 삼, 백, 오</text><path class="line warm" d="M263 492L263 481" style="stroke-width:1.5"/><path class="line warm" d="M259.9 486.7L263 481L266.1 486.7" style="stroke-width:1.5"/><rect x="200" y="452" width="126" height="26" rx="5" class="line warm" style="stroke-width:1.6"/><text class="label" x="263" y="469" text-anchor="middle">글자 + 번호의 벡터</text><path class="line warm" d="M263 452L263 435" style="stroke-width:1.5"/><path class="line warm" d="M259.9 440.7L263 435L266.1 440.7" style="stroke-width:1.5"/><rect x="200" y="390" width="126" height="42" rx="5" class="line warm" style="stroke-width:1.6"/><text class="label" x="263" y="407" text-anchor="middle">self-attention</text><text class="label" x="263" y="423" text-anchor="middle">(causal mask)</text><path class="line warm" d="M263 390L263 382" style="stroke-width:1.5"/><rect x="200" y="361" width="126" height="20" rx="4" style="fill:var(--warm);fill-opacity:.2"/><text class="label" x="263" y="375.5" text-anchor="middle" style="font-weight:500;font-size:12.5px">더하고 맞추기</text><path class="line warm" d="M263.0 446H335V371" style="stroke-width:1.3"/><path class="line warm" d="M335 371L327 371" style="stroke-width:1.3"/><path class="line warm" d="M332.7 374.1L327 371L332.7 367.9" style="stroke-width:1.3"/><path class="line warm" d="M263 361L263 344" style="stroke-width:1.5"/><path class="line warm" d="M259.9 349.7L263 344L266.1 349.7" style="stroke-width:1.5"/><rect x="200" y="315" width="126" height="26" rx="5" class="line warm" style="stroke-width:1.6"/><text class="label" x="263" y="332" text-anchor="middle">cross-attention</text><path class="line warm" d="M263 315L263 307" style="stroke-width:1.5"/><rect x="200" y="286" width="126" height="20" rx="4" style="fill:var(--warm);fill-opacity:.2"/><text class="label" x="263" y="300.5" text-anchor="middle" style="font-weight:500;font-size:12.5px">더하고 맞추기</text><path class="line warm" d="M263.0 355H335V296" style="stroke-width:1.3"/><path class="line warm" d="M335 296L327 296" style="stroke-width:1.3"/><path class="line warm" d="M332.7 299.1L327 296L332.7 292.9" style="stroke-width:1.3"/><path class="line warm" d="M263 286L263 269" style="stroke-width:1.5"/><path class="line warm" d="M259.9 274.7L263 269L266.1 274.7" style="stroke-width:1.5"/><rect x="200" y="240" width="126" height="26" rx="5" class="line warm" style="stroke-width:1.6"/><text class="label" x="263" y="257" text-anchor="middle">작은 network</text><path class="line warm" d="M263 240L263 232" style="stroke-width:1.5"/><rect x="200" y="211" width="126" height="20" rx="4" style="fill:var(--warm);fill-opacity:.2"/><text class="label" x="263" y="225.5" text-anchor="middle" style="font-weight:500;font-size:12.5px">더하고 맞추기</text><path class="line warm" d="M263.0 280H335V221" style="stroke-width:1.3"/><path class="line warm" d="M335 221L327 221" style="stroke-width:1.3"/><path class="line warm" d="M332.7 224.1L327 221L332.7 217.9" style="stroke-width:1.3"/><path class="line warm" d="M263 211L263 200" style="stroke-width:1.5"/><path class="line warm" d="M259.9 205.7L263 200L266.1 205.7" style="stroke-width:1.5"/><rect x="200" y="171" width="126" height="26" rx="5" class="line warm" style="stroke-width:1.6"/><text class="label" x="263" y="188" text-anchor="middle">글자의 점수</text><path class="line accent" d="M79 302V290H171V328.0H180" style="stroke-width:2.4"/><path class="line accent" d="M180 328L197 328" style="stroke-width:2.4"/><path class="line accent" d="M191.3 324.9L197 328L191.3 331.1" style="stroke-width:2.4"/><text class="label accent" x="126" y="283" text-anchor="middle">key와 value</text><path class="line warm" d="M263 171L263 159" style="stroke-width:1.5"/><path class="line warm" d="M259.9 164.7L263 159L266.1 164.7" style="stroke-width:1.5"/><text class="label warm" x="263" y="153" text-anchor="middle">삼, 백, 오, 끝</text><text class="label warm" x="263" y="135" text-anchor="middle" style="font-size:15px">decoder</text></svg>
+<figcaption><b>Encoder와 decoder의 layer가 하나씩인 transformer.</b> '더하고 맞추기'는 옆으로 온 $Z$를 더하고 layer normalization을 하는 것이다.</figcaption>
+</figure>
+
+<p>$W_O$를 곱하는 것, 작은 network, layer normalization은 행마다 똑같은 계산이라, 행의 순서를 바꾸면 결과의 순서도 그대로 바뀐다. 더하기도 $PZ+PF(Z)=P(Z+F(Z))$라 그렇고, 이런 계산을 차례로 이어도 그렇다. 그래서 <b><a href="#formula-same-answer">순서만 다른 두 입력의 답이 같다는 정리</a>는 encoder에서 번호의 벡터를 뺀 transformer에도 적용된다.</b> <a href="#thm-mask">Causal mask의 정리</a>도 이 decoder에서 성립한다.</p>
+
+<h2 id="train">번호의 벡터를 빼고 훈련하면</h2>
+
+<p>1부터 9999까지의 수에서 8000개를 무작위로 뽑아 훈련하고, 남은 1999개로 시험했다. Layer는 encoder와 decoder에 하나씩이고, 번호의 벡터를 더한 network의 가중치와 상수는 22,541개다. 비교할 network는 <b>encoder의 입력에 번호의 벡터를 더하지 않고, decoder에는 더한다.</b></p>
+
+<p>훈련할 수와 처음 가중치를 바꾸며 100쌍을 훈련했고, 한 쌍의 둘에는 같은 것을 썼다. 가중치는 2000번씩 고쳤다. Greedy decoding으로 쓰고 '끝'까지 모두 맞아야 맞힌 것으로 센다.</p>
+
+<div class="table-wrap" id="table-train">
+<table>
+<caption>Network 100개씩의 평균. 작은 글자는 최솟값과 최댓값이다.</caption>
+<thead><tr><th scope="col">Encoder의<br>입력에</th><th scope="col">훈련에 없던<br>1999개에서</th><th scope="col">1~9999에서<br>맞힌 수</th></tr></thead>
+<tbody>
+<tr><th scope="row">번호의 벡터를<br>더함</th><td>99.97%<small>99.75~100</small></td><td>9998.4개<small>9989~9999</small></td></tr>
+<tr><th scope="row">더하지 않음</th><td>5.4%<small>4.4~6.6</small></td><td>710.9개<small>701~723</small></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>번호의 벡터를 더한 100개는 모두 305와 503을 맞게 썼다. 더하지 않은 100개는 모두 둘에 같은 답을 썼다.</p>
+
+<p>더하지 않은 network가 맞힌 약 711개 가운데 약 604개는 훈련에 쓴 수다. 그래서 훈련에 없던 1999개에서는 약 107개, 5.4%만 맞혔다. 996묶음 가운데 약 285묶음에서는 하나도 맞히지 못했는데, 그 까닭은 모른다.</p>
+
+<p>LSTM과 비교한 실험은 아니다.</p>
+
+<div class="box proof" id="note-settings">
+<p class="box-label">덧붙임 · 훈련의 설정</p>
+<details>
+<summary>펼쳐 보기</summary>
+<ul>
+<li><b>크기.</b> 작은 network의 ReLU unit은 64개다. 글자의 벡터는 글자 12개와 '시작'에 하나씩 13개, 번호의 벡터는 encoder에 4개, decoder에 8개다. 점수는 글자 12개와 '끝'에서 구한다.</li>
+<li><b>처음 값.</b> 행렬의 성분은 평균이 0인 정규분포에서 뽑고, 분산은 그 행렬의 행의 수의 역수다. 숫자, 글자, encoder의 번호, decoder의 번호의 벡터도 저마다 행렬로 본다. 상수와 layer normalization의 $\beta$는 0, $\gamma$는 1에서 시작한다.</li>
+<li><b>고치기.</b> <a href="977-sequence-to-sequence-models.html#note-settings">Sequence-to-sequence model 장</a>과 같은 loss를 쓰고, 한 번에 64개를 같은 방법으로 뽑는다. Gradient의 길이가 1보다 크면 1로 줄여 <a href="962-adaptive-learning-rates.html#def-adam">Adam</a>으로 고친다. 끝까지 $\eta=0.001$, $\beta_1=0.9$, $\beta_2=0.999$, $\varepsilon=10^{-8}$이다.</li>
+<li><b>빈칸.</b> 길이를 맞추려고 넣은 빈칸은 점수를 $-\infty$로 바꾸어 뺀다.</li>
+<li><b>$\eta$를 정한 방법.</b> 번호의 벡터를 더한 network만 다른 난수로 10개씩 훈련해 0.001, 0.002, 0.005, 0.01을 시험했다. 훈련에 없던 1999개에서 맞힌 수의 평균은 2000번 뒤에 0.002가 조금 높았지만, 0.002에는 1000번 뒤에 1972개만 맞힌 network가 있어 0.001로 정했다. 맞힌 수를 보고 정했으므로 99.97%는 조금 높게 나온 값일 수 있다. 더하지 않은 network에서는 $\eta$를 시험하지 않았지만, 상한 996개는 $\eta$와 관계없다.</li>
+<li><b>반올림 오차.</b> 32비트 수로 계산하니 반올림 때문에 번호의 벡터를 더하지 않은 network 하나에서 996묶음 가운데 한 묶음의 답이 갈렸다.</li>
+</ul>
+
+</details>
+</div>
+
+<h2 id="cost">덜 기다리는 대신</h2>
+
+<p><b>앞의 결과를 기다려야 하는 계산이 몇 단계인지</b> 세어 보자. 행렬의 곱과 softmax function은 길이가 얼마든 한 단계로 센다. Self-attention은 $Q$, $K$, $V$, 점수, attention weight, 평균을 차례로 구하면 끝이라, 숫자가 늘어도 단계는 늘지 않는다.</p>
+
+<p>대신 점수를 head마다 $T^2$개 구한다.</p>
+
+<div class="table-wrap" id="table-cost">
+<table>
+<caption>Layer 하나의 계산</caption>
+<thead><tr><th scope="col"></th><th scope="col">기다리는<br>단계</th><th scope="col">곱셈의 수</th></tr></thead>
+<tbody>
+<tr><th scope="row">Recurrent<br>network</th><td>$T$에 비례</td><td>$Td^2$에 비례</td></tr>
+<tr><th scope="row">Self-attention</th><td>$T$와<br>관계없음</td><td>점수와 평균에 $2T^2d$<br>행렬 넷에 $4Td^2$</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>행렬 넷은 $W_Q$, $W_K$, $W_V$, $W_O$다. $d_k=d_v$이고 head의 수를 곱하면 $d$일 때다. 걸리는 시간은 비교하지 않았다. 글자 $n$개를 쓸 때는 '끝'까지 $n+1$번을 차례로 한다.</p>
+
+<div class="box proof" id="note-efficient">
+<p class="box-label">덧붙임 · 점수의 수를 줄이는 방법</p>
+<details>
+<summary>펼쳐 보기</summary>
+<p>행마다 가까운 $r$개의 행만 더하면 점수는 많아야 $rT$개다. 대신 멀리 있는 행을 반영하려면 layer를 여러 개 지나야 한다. 계산을 이렇게 줄인 transformer를 <b>efficient transformer</b>라고 한다.</p>
+</details>
+</div>
+
+<div class="box key" id="answer">
+<p class="box-label">질문의 답</p>
+<p><b>Recurrent network 없이 읽고 쓸 수 있다.</b> <a href="#def-self-attention">Self-attention</a>으로 행마다 여러 행을 평균하면, 앞의 state를 기다리지 않는다.</p>
+<p><b>더해야 하는 것.</b> 숫자의 순서를 나타내야 한다. 번호마다 다른 벡터를 더하는 것이 한 방법이다. 정답을 한꺼번에 넣어 훈련할 때는 decoder의 self-attention에서 <a href="#def-causal-mask">causal mask</a>로 뒤의 글자를 뺀다.</p>
+<p><b>증명한 것.</b> Mask가 없는 encoder에 순서를 나타내는 것을 전혀 넣지 않았다고 하자. Decoder는 encoder에서 나온 행만 받아, 행마다 똑같이 key와 value를 만드는 데만 쓴다. 이런 network가 greedy decoding으로 쓰면, 반올림 오차가 없을 때 305와 503에 <a href="#formula-same-answer">같은 답</a>을 쓴다. 1부터 9999까지에서는 많아야 996개를 맞힌다.</p>
+<p><b>훈련에서 센 것.</b> 훈련에 없던 1999개에서 번호의 벡터를 더한 network 100개는 평균 약 99.97%, 더하지 않은 100개는 약 5.4%를 맞혔다. 여기에는 점수를 나누는 것, 여러 head, 작은 network, residual connection, layer normalization도 들어 있고, 빼도 되는지는 확인하지 않았다.</p>
+</div>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="box-uses">
+<p class="box-label">번역</p>
+<p>Vaswani 등은 layer를 6개씩 이은 transformer로 영어를 독일어로 옮겼다. 번역이 얼마나 정확한지 매긴 값이 그때까지 발표된 결과보다 높았다고 적었다.</p>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+<ul>
+<li>지금까지는 글자 하나가 행 하나였다. 낱말이 수십만 가지인 글에서는 무엇을 행 하나로 정할까? <a href="980-tokenization.html">Tokenization 장</a>에서 다룰 예정이다.</li>
+<li>정답을 따로 적어 두지 않은 글로도 훈련할 수 있을까? <a href="982-pretrained-language-models.html">Pretrained language model 장</a>에서 다룰 예정이다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+<div class="box recap" id="recap-box">
+<p class="box-label">이 장에서 기억할 것</p>
+<ul>
+<li><a href="#def-self-attention">Self-attention</a>은 같은 행렬의 행에서 query, key, value를 만든다.</li>
+<li>Mask가 없는 self-attention에서는 입력의 행의 순서를 바꾸면 <a href="#thm-equivariance">결과의 행도 같은 순서로 바뀌기만 한다</a>. <a href="#def-positional-encoding">번호의 벡터를 더하는 것</a>은 입력에 순서를 나타내는 한 방법이다.</li>
+<li><a href="#def-causal-mask">Causal mask</a>는 뒤의 행을 평균에서 뺀다. 그래서 훈련할 때 정답을 한꺼번에 넣을 수 있다.</li>
+<li>Self-attention layer 하나에서는 길이가 늘어도 기다리는 단계가 늘지 않지만, <a href="#table-cost">점수의 수</a>는 길이의 제곱에 비례한다.</li>
+</ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-hand">
+<p class="box-label">질문 1 · 손으로 구하기</p>
+<p>Self-attention의 둘째 행에서 query와 세 key의 내적이 차례로 2, 4, 6이고 value가 10, 20, 30이다. $d_k=4$인 scaled dot-product attention이고 causal mask가 있다. 둘째 행에서 나온 값은 얼마인가?</p>
+<details><summary>답 보기</summary>
+<p>점수는 1, 2, 3이고, 셋째를 $-\infty$로 바꾼다. Attention weight는 약 0.269, 0.731, 0이고, 나온 값은 약 17.3이다.</p>
+<p>25.8은 mask를 쓰지 않은 것, 27.3은 셋째 대신 첫째를 뺀 것이다. 18.8은 2로 나누지 않은 것, 16.2는 4로 나눈 것이다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-count">
+<p class="box-label">질문 2 · 많아야 몇 개</p>
+<p>번호의 벡터를 더하지 않은 encoder로 1부터 99까지의 수를 읽는다. <a href="#formula-same-answer">순서만 다른 두 입력의 답에 대한 정리</a>의 가정은 모두 성립한다. 많아야 몇 개를 맞힐 수 있을까?</p>
+<details><summary>답 보기</summary>
+<p>한 자리 수는 9묶음, 두 자리 수는 54묶음이므로 많아야 63개다. 54개는 한 자리 수나 11 같은 수를 빠뜨린 것이다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-mistake">
+<p class="box-label">질문 3 · 틀린 문장 고치기</p>
+<p>Head가 4개인 self-attention 하나의 행렬만 세자. 번호의 벡터는 뺀다. "숫자가 4개에서 8개로 늘면 가중치의 수도 네 배가 된다." 이 문장은 왜 틀렸을까?</p>
+<details><summary>답 보기</summary>
+<p>행렬의 크기는 $d$, $d_k$, $d_v$로 정해지므로 가중치의 수는 그대로다. 네 배가 되는 것은 점수의 수다. Head 넷을 합쳐 $4\cdot4^2=64$개에서 $4\cdot8^2=256$개가 된다.</p>
+</details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  Plot.create(document.getElementById('heads-plot'), {
+    x: [-0.12, 1.3], y: [-0.12, 1.2], xTicks: [0, 0.5, 1], yTicks: [0, 0.5, 1], aspect: 0.8, maxWidth: 400,
+    pad: { l: 40, r: 12, t: 12, b: 42 }, xLabel: '첫 성분', yLabel: '둘째 성분',
+    label: '(1, 0)과 (0, 1)을 잇는 선분과, 그 밖에 있는 점 (0.99, 0.99)'
+  }, function (fig) {
+    fig.line([1, 0], [0, 1], { cls: 'curve' });
+    fig.point([1, 0], { cls: 'hollow', r: 5 });
+    fig.point([0, 1], { cls: 'hollow', r: 5 });
+    fig.point([0.99, 0.99], { cls: 'accent', r: 6 });
+    fig.text([0.5, 0.5], 'attention 하나', { dx: -10, dy: 16, anchor: 'end' });
+    fig.text([0.99, 0.99], '성분마다 따로', { dx: 0, dy: -12, anchor: 'middle' });
+  });
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
