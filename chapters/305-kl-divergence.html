@@ -3,20 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kullback–Leibler divergence · 수학이라는 언어</title>
+<title>Kullback–Leibler divergence와 cross-entropy · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="probability">
 <meta name="book:order" content="1825">
-<meta name="book:summary" content="참 분포 대신 어림한 분포를 쓰면 무엇을 얼마나 잃는가?">
+<meta name="book:summary" content="어림한 분포가 실제 분포와 얼마나 다른지를 수 하나로 어떻게 나타내는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="참 분포 대신 어림한 분포를 쓰면 무엇을 얼마나 잃는가?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="어림한 분포가 실제 분포와 얼마나 다른지를 수 하나로 어떻게 나타내는가?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/305-kl-divergence.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="Kullback–Leibler divergence">
-<meta property="og:description" content="참 분포 대신 어림한 분포를 쓰면 무엇을 얼마나 잃는가?">
+<meta property="og:title" content="Kullback–Leibler divergence와 cross-entropy">
+<meta property="og:description" content="어림한 분포가 실제 분포와 얼마나 다른지를 수 하나로 어떻게 나타내는가?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/305-kl-divergence.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +33,599 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>Kullback–Leibler divergence</h1>
-  <p class="lead">참 분포 대신 어림한 분포를 쓰면 무엇을 얼마나 잃는가?</p>
+  <h1>Kullback–Leibler divergence와 cross-entropy</h1>
+  <p class="lead">어림한 분포가 실제 분포와 얼마나 다른지를 수 하나로 어떻게 나타내는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">확률을 잘못 알고 물으면</h2>
+
+<p>상자 네 개 가운데 하나에 열쇠가 들어 있다. ‘예’나 ‘아니요’로 대답할 수 있는 질문만 해서 열쇠가 든 상자를 찾는다. 번호는 상자의 이름일 뿐이다.</p>
+
+<p>열쇠가 1번부터 4번 상자에 있을 실제 확률은 차례로 $\frac12,\frac14,\frac18,\frac18$이다. 그런데 이 확률을 $\frac18,\frac18,\frac14,\frac12$로 잘못 알고 있다고 하자. 어떻게 알고 있든, 알고 있는 확률이 큰 상자부터 ‘1번인가?’처럼 하나씩 묻는다.</p>
+
+<figure id="fig-orders">
+  <svg class="plot" viewBox="0 0 348 264" width="348" height="264" role="img" aria-label="네 상자의 실제 확률은 1/2, 1/4, 1/8, 1/8이고 잘못 안 확률은 1/8, 1/8, 1/4, 1/2이다. 실제 확률을 알면 차례로 한 번, 두 번, 세 번, 세 번 묻고, 잘못 알면 세 번, 세 번, 두 번, 한 번 묻는다.">
+    <defs><pattern id="q-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V6" style="stroke:var(--warm);stroke-width:2"/></pattern></defs>
+    <rect x="8" y="6" width="22" height="13" class="fill-accent"/>
+    <circle cx="42" cy="12.5" r="5.5" class="dot accent"/>
+    <text x="55" y="17" class="label" text-anchor="start" style="font-size:13px">실제 확률을 알 때</text>
+    <rect x="176" y="6" width="22" height="13" style="fill:url(#q-hatch);stroke:var(--warm);stroke-width:1.2"/>
+    <rect x="204.5" y="7.5" width="10" height="10" class="dot warm"/>
+    <text x="221" y="17" class="label" text-anchor="start" style="font-size:13px">확률을 잘못 알 때</text>
+    <text x="40" y="46" class="axis-label" text-anchor="start">열쇠가 있을 확률</text>
+    <text x="212" y="46" class="axis-label" text-anchor="start">묻는 횟수</text>
+    <text x="8" y="81" class="label" text-anchor="start">1번</text>
+    <rect x="40" y="58" width="115" height="15" class="fill-accent"/>
+    <text x="161" y="70" class="tick" text-anchor="start">1/2</text>
+    <rect x="40" y="78" width="28.75" height="15" style="fill:url(#q-hatch);stroke:var(--warm);stroke-width:1.2"/>
+    <text x="74.75" y="90" class="tick" text-anchor="start">1/8</text>
+    <circle cx="218" cy="65.5" r="5.5" class="dot accent"/>
+    <text x="276" y="70" class="label accent" text-anchor="start" style="font-size:13px">한 번</text>
+    <rect x="213" y="80.5" width="10" height="10" class="dot warm"/>
+    <rect x="231" y="80.5" width="10" height="10" class="dot warm"/>
+    <rect x="249" y="80.5" width="10" height="10" class="dot warm"/>
+    <text x="276" y="90" class="label warm" text-anchor="start" style="font-size:13px">세 번</text>
+    <text x="8" y="133" class="label" text-anchor="start">2번</text>
+    <rect x="40" y="110" width="57.5" height="15" class="fill-accent"/>
+    <text x="103.5" y="122" class="tick" text-anchor="start">1/4</text>
+    <rect x="40" y="130" width="28.75" height="15" style="fill:url(#q-hatch);stroke:var(--warm);stroke-width:1.2"/>
+    <text x="74.75" y="142" class="tick" text-anchor="start">1/8</text>
+    <circle cx="218" cy="117.5" r="5.5" class="dot accent"/>
+    <circle cx="236" cy="117.5" r="5.5" class="dot accent"/>
+    <text x="276" y="122" class="label accent" text-anchor="start" style="font-size:13px">두 번</text>
+    <rect x="213" y="132.5" width="10" height="10" class="dot warm"/>
+    <rect x="231" y="132.5" width="10" height="10" class="dot warm"/>
+    <rect x="249" y="132.5" width="10" height="10" class="dot warm"/>
+    <text x="276" y="142" class="label warm" text-anchor="start" style="font-size:13px">세 번</text>
+    <text x="8" y="185" class="label" text-anchor="start">3번</text>
+    <rect x="40" y="162" width="28.75" height="15" class="fill-accent"/>
+    <text x="74.75" y="174" class="tick" text-anchor="start">1/8</text>
+    <rect x="40" y="182" width="57.5" height="15" style="fill:url(#q-hatch);stroke:var(--warm);stroke-width:1.2"/>
+    <text x="103.5" y="194" class="tick" text-anchor="start">1/4</text>
+    <circle cx="218" cy="169.5" r="5.5" class="dot accent"/>
+    <circle cx="236" cy="169.5" r="5.5" class="dot accent"/>
+    <circle cx="254" cy="169.5" r="5.5" class="dot accent"/>
+    <text x="276" y="174" class="label accent" text-anchor="start" style="font-size:13px">세 번</text>
+    <rect x="213" y="184.5" width="10" height="10" class="dot warm"/>
+    <rect x="231" y="184.5" width="10" height="10" class="dot warm"/>
+    <text x="276" y="194" class="label warm" text-anchor="start" style="font-size:13px">두 번</text>
+    <text x="8" y="237" class="label" text-anchor="start">4번</text>
+    <rect x="40" y="214" width="28.75" height="15" class="fill-accent"/>
+    <text x="74.75" y="226" class="tick" text-anchor="start">1/8</text>
+    <rect x="40" y="234" width="115" height="15" style="fill:url(#q-hatch);stroke:var(--warm);stroke-width:1.2"/>
+    <text x="161" y="246" class="tick" text-anchor="start">1/2</text>
+    <circle cx="218" cy="221.5" r="5.5" class="dot accent"/>
+    <circle cx="236" cy="221.5" r="5.5" class="dot accent"/>
+    <circle cx="254" cy="221.5" r="5.5" class="dot accent"/>
+    <text x="276" y="226" class="label accent" text-anchor="start" style="font-size:13px">세 번</text>
+    <rect x="213" y="236.5" width="10" height="10" class="dot warm"/>
+    <text x="276" y="246" class="label warm" text-anchor="start" style="font-size:13px">한 번</text>
+  </svg>
+  <figcaption><b>확률을 잘못 알아 묻는 순서가 달라졌다.</b> 잘못 알면 4번, 3번, 1번의 차례로 묻는다. 1번도 아니면 열쇠는 2번에 있으므로 더 묻지 않는다.</figcaption>
+</figure>
+
+<p>같은 놀이를 되풀이할 때 묻는 횟수의 평균, 즉 <a href="047-random-variables.html#def-expectation">기댓값</a>을 구하자. 열쇠는 실제 확률에 따라 들어 있으므로, 확률을 잘못 알 때도 실제 확률을 곱한다. 실제 확률을 알 때의 평균은 다음과 같다.</p>
+
+$$\frac12\cdot1+\frac14\cdot2+\frac18\cdot3+\frac18\cdot3=1.75$$
+
+<p>확률을 잘못 알 때의 평균은 다음과 같다.</p>
+
+$$\frac12\cdot3+\frac14\cdot3+\frac18\cdot2+\frac18\cdot1=2.625$$
+
+<p>평균 0.875번을 더 묻는다. <a href="302-entropy.html#thm-questions">Entropy 장</a>에서 보았듯이 1.75번은 모든 질문 방법 가운데 가장 작은 평균이다.</p>
+
+<p>잘못 안 확률 넷도 더하면 1이므로 하나의 분포다. 이 분포로 실제 분포를 어림했다고 하자. 두 분포가 같았다면 더 묻지 않았을 것이다. 더 묻는 횟수의 평균 0.875번은 어림한 분포가 실제 분포와 얼마나 다른지를 나타낸다고 볼 수 있다.</p>
+
+<p class="question">어림한 분포가 실제 분포와 얼마나 다른지를 수 하나로 어떻게 나타내는가?</p>
+
+<p>질문 놀이가 아닐 때도 쓸 수 있는 수를 찾으려면, 상자마다 더 묻는 횟수가 두 확률로 어떻게 정해지는지 알아야 한다. 횟수를 다루는 동안에는 밑이 2인 로그를 쓰고, 정의부터는 자연로그로 바꾼다.</p>
+
+<h2 id="attempts">확률의 차를 더하면</h2>
+
+<div class="box attempt" id="attempt-difference">
+  <p class="box-label">시도 · 확률의 차를 모두 더한다</p>
+  <p>상자마다 두 확률의 차를 구해 절댓값을 더하면 어떨까? 실제 확률은 $\frac12,\frac14,\frac18,\frac18$ 그대로 두고, 아래 표의 두 분포로 어림한 경우를 비교해 보자. 첫째 분포로 어림하면 묻는 횟수는 1번 상자부터 차례로 2, 3, 3, 1번이다. 둘째 분포로 어림하면 3, 2, 3, 1번이다.</p>
+  <div class="table-wrap" id="table-same-sum">
+  <table>
+    <caption>확률의 차의 합이 같은 두 분포</caption>
+    <thead><tr><th>어림한 분포</th><th>차의 <br>합</th><th>묻는 <br>횟수의 <br>평균</th><th>더 묻는 <br>횟수의 <br>평균</th></tr></thead>
+    <tbody>
+      <tr><th>$\frac14,\frac18,\frac18,\frac12$</th><td>$\frac34$</td><td>2.25</td><td>0.5</td></tr>
+      <tr><th>$\frac18,\frac14,\frac18,\frac12$</th><td>$\frac34$</td><td>2.5</td><td>0.75</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="verdict"><b>막힌 곳.</b> 차의 합이 같은데 더 묻는 횟수의 평균은 다르다. 차의 합만으로는 이 평균을 알 수 없다.</p>
+</div>
+
+<aside class="margin-note">이 합도 쓰는 곳이 있다. 한 사건의 확률은 두 분포에서 많아야 이 합의 절반만큼 다르다. <a href="306-total-variation-distance.html">Total variation distance</a> 장에서 다룰 예정이다.</aside>
+
+<p>첫째 분포에서 1번과 2번 상자를 보자. 실제 확률이 $\frac12$인 1번을 $\frac14$로, $\frac14$인 2번을 $\frac18$로 어림했다. 차는 $\frac14$과 $\frac18$로 다른데 두 상자 모두 한 번씩 더 묻는다. 두 상자에서 같은 것은 <b>확률의 비</b>다. 실제 확률을 어림한 확률로 나누면 둘 다 2다.</p>
+
+<h2 id="ratio">비에 로그를 취해 평균한다</h2>
+
+<p>처음 놀이로 돌아가 상자마다 더 묻는 횟수를 식으로 적자. 아직 남은 상자들의 어림한 확률을 더한 값은 처음에 1이다. 어림한 확률이 $\frac12$인 4번 상자부터 물으면, 이 합은 물을 때마다 $\frac12,\frac14,\frac18$로 반이 된다. 그래서 어림한 확률이 $\frac18$인 상자는 세 번 만에 찾는다. 3은 $\log_28$이다.</p>
+
+<p>이 놀이에서 $i$번 상자의 어림한 확률을 $q_i$라고 하면, 그 상자를 찾는 횟수는 $\log_2\frac1{q_i}$이다. 실제 확률 $p_i$를 알고 물을 때도 <a href="302-entropy.html#definition">같은 까닭으로</a> $\log_2\frac1{p_i}$번 묻는다. 두 횟수의 차가 더 묻는 횟수다. <a href="036-exponential-and-log.html#formula-log-laws">로그의 차는 비의 로그</a>이므로 다음과 같다.</p>
+
+$$\log_2\frac1{q_i}-\log_2\frac1{p_i}=\log_2\frac{p_i}{q_i}$$
+
+<p>비 $\frac{p_i}{q_i}$는 1번부터 차례로 $4,2,\frac12,\frac14$이다. 그래서 더 묻는 횟수는 2, 1, −1, −2다. 음수는 그만큼 덜 묻는다는 뜻이다.</p>
+
+<p>열쇠는 실제 확률에 따라 들어 있으므로, 상자마다 더 묻는 횟수에 $p_i$를 곱해 평균한다.</p>
+
+$$\begin{aligned}
+&amp;\frac12\cdot2+\frac14\cdot1+\frac18\cdot(-1)+\frac18\cdot(-2)\\
+&amp;=0.875
+\end{aligned}$$
+
+<p>다음 그림에서 빗금은 더 묻는 상자, 점무늬는 덜 묻는 상자다. 칸의 세로는 횟수의 차이고 가로는 실제 확률이다. 넓이에 부호를 붙이면 위 식의 항이다.</p>
+
+<figure id="fig-areas">
+  <svg class="plot" viewBox="0 0 348 274" width="348" height="274" role="img" aria-label="네 상자의 칸. 가로는 실제 확률 1/2, 1/4, 1/8, 1/8이다. 실선의 높이는 1, 2, 3, 3이고 점선의 높이는 3, 3, 2, 1이다. 두 선 사이의 넓이는 차례로 더하기 1, 더하기 1/4, 빼기 1/8, 빼기 1/4이다.">
+    <defs><pattern id="kl-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V6" style="stroke:var(--muted);stroke-width:2"/></pattern><pattern id="kl-dots" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="1.5" style="fill:var(--muted)"/></pattern></defs>
+    <path d="M8 13L32 13" class="line accent" fill="none" style="stroke-width:3"/>
+    <text x="38" y="17.5" class="label" text-anchor="start" style="font-size:13px">log₂(1/실제 확률)</text>
+    <path d="M176 13L200 13" class="line warm dashed" fill="none" style="stroke-width:3"/>
+    <text x="206" y="17.5" class="label" text-anchor="start" style="font-size:13px">log₂(1/어림한 확률)</text>
+    <path d="M40 228L328 228" class="grid" fill="none"/>
+    <text x="32" y="232" class="tick" text-anchor="end">0</text>
+    <path d="M40 182L328 182" class="grid" fill="none"/>
+    <text x="32" y="186" class="tick" text-anchor="end">1</text>
+    <path d="M40 136L328 136" class="grid" fill="none"/>
+    <text x="32" y="140" class="tick" text-anchor="end">2</text>
+    <path d="M40 90L328 90" class="grid" fill="none"/>
+    <text x="32" y="94" class="tick" text-anchor="end">3</text>
+    <rect x="40" y="90" width="144" height="92" style="fill:url(#kl-hatch);stroke:var(--muted);stroke-width:1"/>
+    <text x="112" y="79" class="label" text-anchor="middle">+1</text>
+    <text x="112" y="246" class="tick" text-anchor="middle">1/2</text>
+    <text x="112" y="220" class="label" text-anchor="middle" style="font-size:13px">1번</text>
+    <rect x="184" y="90" width="72" height="46" style="fill:url(#kl-hatch);stroke:var(--muted);stroke-width:1"/>
+    <text x="220" y="79" class="label" text-anchor="middle">+1/4</text>
+    <text x="220" y="246" class="tick" text-anchor="middle">1/4</text>
+    <text x="220" y="220" class="label" text-anchor="middle" style="font-size:13px">2번</text>
+    <path d="M184 228L184 136" class="grid" fill="none"/>
+    <rect x="256" y="90" width="36" height="46" style="fill:url(#kl-dots);stroke:var(--muted);stroke-width:1"/>
+    <text x="274" y="79" class="label" text-anchor="middle">−1/8</text>
+    <text x="274" y="246" class="tick" text-anchor="middle">1/8</text>
+    <text x="274" y="220" class="label" text-anchor="middle" style="font-size:13px">3번</text>
+    <path d="M256 228L256 136" class="grid" fill="none"/>
+    <rect x="292" y="90" width="36" height="92" style="fill:url(#kl-dots);stroke:var(--muted);stroke-width:1"/>
+    <text x="310" y="79" class="label" text-anchor="middle">−1/4</text>
+    <text x="310" y="246" class="tick" text-anchor="middle">1/8</text>
+    <text x="310" y="220" class="label" text-anchor="middle" style="font-size:13px">4번</text>
+    <path d="M292 228L292 182" class="grid" fill="none"/>
+    <path d="M41 182L183 182" class="line accent" fill="none" style="stroke-width:3"/>
+    <path d="M41 90L183 90" class="line warm dashed" fill="none" style="stroke-width:3"/>
+    <path d="M185 136L255 136" class="line accent" fill="none" style="stroke-width:3"/>
+    <path d="M185 90L255 90" class="line warm dashed" fill="none" style="stroke-width:3"/>
+    <path d="M257 90L291 90" class="line accent" fill="none" style="stroke-width:3"/>
+    <path d="M257 136L291 136" class="line warm dashed" fill="none" style="stroke-width:3"/>
+    <path d="M293 90L327 90" class="line accent" fill="none" style="stroke-width:3"/>
+    <path d="M293 182L327 182" class="line warm dashed" fill="none" style="stroke-width:3"/>
+    <path d="M40 228L328 228" class="axis" fill="none"/>
+    <path d="M40 228L40 78" class="axis" fill="none"/>
+    <text x="328" y="266" class="axis-label" text-anchor="end">가로: 실제 확률</text>
+    <text x="8" y="46" class="axis-label" text-anchor="start">세로: 횟수</text>
+  </svg>
+  <figcaption><b>빗금 친 넓이에서 점무늬 넓이를 빼면 0.875다.</b> 칸 위의 수는 부호를 붙인 넓이다. 실선이 더 높은 상자의 수는 음수다.</figcaption>
+</figure>
+
+<p>열쇠가 3번이나 4번 상자에 있으면 덜 묻지만, 그런 일이 드물어서 평균하면 더 묻는다.</p>
+
+<h3 id="meaning">횟수가 아닐 때는 무엇을 나타내나</h3>
+
+<p>두 분포의 확률이 모두 $\frac12$의 거듭제곱이면 <a href="302-entropy.html#how-to-reach">물을 때마다 남은 확률의 합이 반이 되게</a> 물을 수 있다. 그렇게 물으면 네 상자에서처럼 $\log_2\frac{p_i}{q_i}$의 평균이 더 묻는 횟수의 평균과 같다. 다른 확률에서는 두 평균이 다를 수 있다. 상자가 둘이고 실제 확률은 0.9와 0.1인데 0.5씩으로 알고 있다고 하자. 이렇게 알고 있어도 실제 확률을 알 때처럼 한 번 물으므로 더 묻지 않는다. 그런데 로그의 평균은 0이 아니다.</p>
+
+$$0.9\log_2\frac{0.9}{0.5}+0.1\log_2\frac{0.1}{0.5}\approx0.531$$
+
+<p>그러면 로그의 평균은 무엇을 나타낼까? <a href="302-entropy.html#any-probability">Entropy 장</a>에서 $\log_2\frac1p$은 확률이 $p$인 결과가 나왔을 때 얼마나 뜻밖인지를 나타냈다. 확률이 작을수록 크고, $p=1$이면 0이다. 확률을 $q_i$로 알고 있으면 결과 $i$는 $\log_2\frac1{q_i}$만큼 뜻밖이다. 여기서 실제 확률을 알 때의 $\log_2\frac1{p_i}$을 빼면 $\log_2\frac{p_i}{q_i}$다. 그래서 $\log_2\frac{p_i}{q_i}$는 결과 $i$가 실제 확률을 알 때보다 <b>얼마나 더 뜻밖인지</b>를 나타낸다.</p>
+
+<p>이 로그의 값을 실제 확률로 평균하면, 결과가 평균적으로 얼마나 더 뜻밖인지를 알 수 있다. 두 상자의 예에서는 질문의 횟수가 같아도, 0.5씩으로 알고 있으면 실제 확률을 알 때보다 결과가 평균 0.531 bit만큼 더 뜻밖이다.</p>
+
+<h2 id="definition">KL divergence를 정의한다</h2>
+
+<p>이제 로그의 밑을 2에서 $e$로 바꾼다. 뒤의 여러 장에서 <a href="053-derivative-rules.html#natural-log">자연로그</a>를 쓰기 때문이다. $\ln x=\ln2\cdot\log_2x$이므로 모든 값에 같은 양수 $\ln2$를 곱하는 것과 같다. 그래서 어림한 분포가 둘일 때 어느 쪽의 값이 더 큰지는 바뀌지 않는다. 자연로그로 구한 값의 단위는 nat이고, $\ln2$로 나누면 밑이 2일 때의 값이 된다.</p>
+
+<div class="box definition" id="def-kl">
+  <p class="box-label">정의 · Kullback–Leibler divergence</p>
+  <p>$p=(p_1,\ldots,p_n)$과 $q=(q_1,\ldots,q_n)$이 같은 유한 개의 결과에 대한 분포라고 하자. $p_i&gt;0$인 결과마다 $\ln\frac{p_i}{q_i}$를 구해 $p$로 평균한 수를 $q$에 대한 $p$의 <b>Kullback–Leibler divergence</b>(KL divergence)라고 한다. $p$로 평균한다는 것은 확률 $p_i$를 곱해 더한다는 뜻이다. $p_i&gt;0$인 모든 결과에서 $q_i&gt;0$이면 다음과 같다.</p>
+  $$D_{\mathrm{KL}}(p\|q)=\sum_{p_i&gt;0}p_i\ln\frac{p_i}{q_i}$$
+  <p>$p_i&gt;0$인데 $q_i=0$인 결과가 하나라도 있으면 $D_{\mathrm{KL}}(p\|q)=\infty$로 정한다.</p>
+</div>
+
+<p>$D_{\mathrm{KL}}(p\|q)$는 ‘$q$에 대한 $p$의 KL divergence’라고 읽는다. 앞에 적는 $p$가 실제 분포이고, 평균할 때도 $p$를 쓴다. 뒤에 적는 $q$는 어림한 분포다. KL divergence를 relative entropy라고도 한다. 처음 놀이의 KL divergence는 $0.875\ln2\approx0.607$ nat다.</p>
+
+<aside class="margin-note">같은 놀이를 서로 <a href="046-conditional-probability.html#independence">독립</a>으로 $N$번 하면, 그 결과들이 차례로 나올 확률은 각 확률의 곱이다. 그래서 실제 확률과 어림한 확률의 비도 곱해지고, 비의 로그는 더해진다. <a href="203-linearity-of-expectation.html#thm-linearity">합의 평균은 평균의 합</a>이므로, $N$번의 결과를 차례로 적은 것을 하나의 결과로 보면 KL divergence는 한 번일 때의 $N$배다.</aside>
+
+<h3 id="zero">확률이 0인 결과</h3>
+
+<p>$p_i=0$인 결과는 실제로 나오지 않으므로 더하지 않는다. $p_i&gt;0$인데 $q_i=0$이면, 절대 일어나지 않는다고 알고 있던 일이 실제로는 일어날 수 있다. $q_i$가 0에 가까워질수록 $\ln\frac{p_i}{q_i}$는 한없이 커진다. 그래서 값을 $\infty$로 정한다.</p>
+
+<p>실제 확률이 0.9와 0.1인 두 상자를 1과 0으로 알고 있으면 KL divergence는 $\infty$다. 이 사람은 묻지도 않고 1번이라고 답하므로, 열쇠가 2번에 있으면 찾지 못한다. 거꾸로 실제 확률이 1과 0인데 0.9와 0.1로 알고 있으면 KL divergence는 $\ln\frac1{0.9}\approx0.105$ nat다.</p>
+
+<h2 id="nonnegative">평균은 음수가 되지 않는다</h2>
+
+<p>두 분포가 같으면 KL divergence는 0이다. 얼마나 다른지를 나타내려면, 다를 때는 0보다 커야 한다. 그런데 3번과 4번 상자에서처럼 $\ln\frac{p_i}{q_i}$는 음수일 수 있다. 그러면 평균도 음수가 되게 $q$를 정할 수 있을까? 그럴 수 있다면 확률을 잘못 알고 있는데도 결과가 평균적으로 덜 뜻밖일 것이다.</p>
+
+<p>KL divergence는 로그의 평균이다. <a href="302-entropy.html#formula-log-mean">로그의 평균은 평균의 로그보다 크지 않으므로</a>, 비의 평균을 알면 로그의 평균이 얼마 이하인지 알 수 있다. 그런데 비의 평균을 구하려고 $\frac{p_i}{q_i}$에 $p_i$를 곱하면 약분되지 않는다. 비를 뒤집으면 약분되고, 로그는 부호만 바뀐다.</p>
+
+$$\ln\frac{q_i}{p_i}=-\ln\frac{p_i}{q_i}$$
+
+<p>$\frac{q_i}{p_i}$를 실제 확률로 평균하면 $p_i\cdot\frac{q_i}{p_i}=q_i$이므로 $q_i$의 합이 된다. 처음 놀이에서는 비가 $\frac14,\frac12,2,4$이고 평균은 1이다.</p>
+
+$$\begin{aligned}
+&amp;\frac12\cdot\frac14+\frac14\cdot\frac12+\frac18\cdot2+\frac18\cdot4\\
+&amp;=\frac18+\frac18+\frac14+\frac12=1
+\end{aligned}$$
+
+<p>따라서 처음 놀이에서 이 비의 로그의 평균은 $\ln1=0$보다 크지 않다. 이 평균의 부호를 바꾼 수가 KL divergence이므로 0보다 작지 않다.</p>
+
+<p>다음 그림에서 동그라미는 상자마다 비 $\frac{q_i}{p_i}$와 그 로그를 좌표로 하는 점이고, 괄호 안은 실제 확률이다. 마름모는 네 점을 실제 확률로 평균한 점이다. 점선은 $x=1$에서 그은 접선이다.</p>
+
+<figure id="fig-mean">
+  <svg class="plot" viewBox="0 0 348 276" width="348" height="276" role="img" aria-label="y = ln x의 그래프와 x = 1에서 그은 접선 y = x − 1. 그래프 위의 점은 x가 1/4, 1/2, 2, 4인 네 점이다. 실제 확률로 평균한 점 (1, −0.607)은 접선보다 낮다.">
+    <path d="M36 126L339.6 126" class="grid" fill="none"/>
+    <path d="M36 76L339.6 76" class="grid" fill="none"/>
+    <path d="M36 26L339.6 26" class="grid" fill="none"/>
+    <text x="28" y="230" class="tick" text-anchor="end">−1</text>
+    <text x="28" y="180" class="tick" text-anchor="end">0</text>
+    <text x="28" y="130" class="tick" text-anchor="end">1</text>
+    <text x="28" y="80" class="tick" text-anchor="end">2</text>
+    <text x="28" y="30" class="tick" text-anchor="end">3</text>
+    <text x="111" y="194" class="tick" text-anchor="middle">1</text>
+    <text x="168" y="194" class="tick" text-anchor="middle">2</text>
+    <text x="234" y="194" class="tick" text-anchor="middle">3</text>
+    <text x="300" y="194" class="tick" text-anchor="middle">4</text>
+    <path d="M36 176L339.6 176" class="axis" fill="none"/>
+    <path d="M36 263.5L36 16" class="axis" fill="none"/>
+    <path d="M36 226L309.9 18.5" class="line muted dashed" fill="none"/>
+    <path d="M48.06 261L48.39 259.66L48.72 258.31L49.07 256.97L49.43 255.62L49.79 254.28L50.17 252.93L50.55 251.59L50.95 250.25L51.36 248.9L51.78 247.56L52.21 246.21L52.65 244.87L53.1 243.53L53.57 242.18L54.05 240.84L54.54 239.49L55.04 238.15L55.56 236.8L56.09 235.46L56.64 234.12L57.2 232.77L57.78 231.43L58.38 230.08L58.99 228.74L59.61 227.4L60.26 226.05L60.92 224.71L61.6 223.36L62.29 222.02L63.01 220.67L63.74 219.33L64.5 217.99L65.28 216.64L66.08 215.3L66.89 213.95L67.74 212.61L68.6 211.26L69.49 209.92L70.4 208.58L71.34 207.23L72.3 205.89L73.29 204.54L74.31 203.2L75.35 201.86L76.42 200.51L77.53 199.17L78.66 197.82L79.82 196.48L81.01 195.13L82.24 193.79L83.5 192.45L84.79 191.1L86.12 189.76L87.49 188.41L88.89 187.07L90.33 185.73L91.81 184.38L93.34 183.04L94.9 181.69L96.5 180.35L98.15 179L99.84 177.66L101.58 176.32L103.37 174.97L105.21 173.63L107.09 172.28L109.03 170.94L111.02 169.6L113.06 168.25L115.16 166.91L117.32 165.56L119.54 164.22L121.81 162.87L124.15 161.53L126.55 160.19L129.02 158.84L131.56 157.5L134.16 156.15L136.83 154.81L139.58 153.46L142.4 152.12L145.3 150.78L148.28 149.43L151.34 148.09L154.48 146.74L157.71 145.4L161.03 144.06L164.44 142.71L167.94 141.37L171.53 140.02L175.22 138.68L179.02 137.33L182.91 135.99L186.92 134.65L191.03 133.3L195.25 131.96L199.59 130.61L204.05 129.27L208.63 127.93L213.33 126.58L218.17 125.24L223.13 123.89L228.23 122.55L233.47 121.2L238.85 119.86L244.37 118.52L250.05 117.17L255.89 115.83L261.88 114.48L268.03 113.14L274.35 111.79L280.85 110.45L287.52 109.11L294.37 107.76L301.41 106.42L308.65 105.07L316.08 103.73L323.71 102.39L331.55 101.04L339.6 99.7" class="line curve" fill="none"/>
+    <path d="M102 176L102 206.33" class="line accent" fill="none" style="stroke-width:3"/>
+    <circle cx="52.5" cy="245.31" r="5" class="dot curve"/>
+    <text x="64.5" y="250.31" class="label" text-anchor="start" style="font-size:13px">1번 (1/2)</text>
+    <circle cx="69" cy="210.66" r="5" class="dot curve"/>
+    <text x="79" y="230.66" class="label" text-anchor="start" style="font-size:13px">2번 (1/4)</text>
+    <circle cx="168" cy="141.34" r="5" class="dot curve"/>
+    <text x="176" y="159.34" class="label" text-anchor="start" style="font-size:13px">3번 (1/8)</text>
+    <circle cx="300" cy="106.69" r="5" class="dot curve"/>
+    <text x="300" y="130.69" class="label" text-anchor="middle" style="font-size:13px">4번 (1/8)</text>
+    <path d="M102 199.33l7 7l-7 7l-7 -7z" class="dot accent"/>
+    <text x="115" y="211.33" class="label accent" text-anchor="start" style="font-size:13px">평균 (1, −0.607)</text>
+    <text x="237.3" y="48.5" class="label muted" text-anchor="end">y = x − 1</text>
+    <text x="339.6" y="92" class="label" text-anchor="end">y = ln x</text>
+    <text x="339.6" y="267.5" class="axis-label" text-anchor="end">가로: 어림한 확률/실제 확률</text>
+  </svg>
+  <figcaption><b>평균한 점은 접선보다 높지 않다.</b> 굵은 세로선의 길이가 KL divergence인 약 0.607이다.</figcaption>
+</figure>
+
+<p>네 동그라미는 모두 접선보다 높지 않으므로 평균한 점도 그렇다. 평균한 점의 $x$좌표는 1이고 접선은 그곳에서 높이가 0이다. 그래서 평균한 점의 높이는 0보다 클 수 없다. 다른 분포에서도 그런지 증명하자.</p>
+
+<div class="box theorem" id="thm-nonnegative">
+  <p class="box-label">정리 · KL divergence는 0 이상이다</p>
+  <p>같은 유한 개의 결과에 대한 두 분포 $p$, $q$에서 다음이 성립한다.</p>
+  $$D_{\mathrm{KL}}(p\|q)\ge0$$
+  <p>등호는 모든 결과에서 $p_i=q_i$일 때만 성립한다.</p>
+</div>
+
+<div class="box proof" id="proof-nonnegative">
+  <p class="box-label">증명 · 비 $\frac{q_i}{p_i}$의 로그를 평균한다</p>
+  <p>확률이 약분되게 비를 뒤집어 놓고, 로그의 평균을 평균의 로그와 비교한다.</p>
+  <ol>
+    <li><b>$p_i&gt;0$인데 $q_i=0$인 결과가 있으면 정리가 성립한다.</b>
+      <ul>
+        <li>이때 KL divergence는 $\infty$이므로 0보다 크고, 그 결과에서 $p_i\ne q_i$다.</li>
+        <li>이제부터 $p_i&gt;0$인 모든 결과에서 $q_i&gt;0$이라고 하자.</li>
+      </ul>
+    </li>
+    <li><b>$-D_{\mathrm{KL}}(p\|q)\le\ln\sum_{p_i&gt;0}q_i$이다.</b>
+      <ul>
+        <li>실제 분포 $p$에 따라 나온 결과가 $i$일 때 값이 $\frac{q_i}{p_i}$인 확률변수를 $Y$라고 하자. $Y$의 값은 유한 개이고 모두 양수다.</li>
+        <li><a href="203-linearity-of-expectation.html#thm-function">결과마다 값에 확률을 곱해 더하면</a> $Y$와 $\ln Y$의 평균을 얻는다. $$\begin{aligned}
+E(Y)&amp;=\sum_{p_i&gt;0}p_i\cdot\frac{q_i}{p_i}\\
+&amp;=\sum_{p_i&gt;0}q_i\\
+E(\ln Y)&amp;=\sum_{p_i&gt;0}p_i\ln\frac{q_i}{p_i}\\
+&amp;=-D_{\mathrm{KL}}(p\|q)
+\end{aligned}$$</li>
+        <li><a href="302-entropy.html#formula-log-mean">로그의 평균에 관한 공식</a>은 $E(\log_2Y)\le\log_2E(Y)$이다. 양변에 양수 $\ln2$를 곱하면 $E(\ln Y)\le\ln E(Y)$이고, 등호 조건은 그대로다.</li>
+      </ul>
+    </li>
+    <li><b>$D_{\mathrm{KL}}(p\|q)\ge0$이다.</b>
+      <ul>
+        <li>$q_i$를 모든 결과에서 더하면 1이다. $p_i=0$인 결과를 빼고 더한 $\sum_{p_i&gt;0}q_i$는 1 이하다.</li>
+        <li>따라서 $-D_{\mathrm{KL}}(p\|q)\le\ln\sum_{p_i&gt;0}q_i\le\ln1=0$이다.</li>
+      </ul>
+    </li>
+    <li><b>등호가 성립하면 $p=q$다.</b>
+      <ul>
+        <li>$D_{\mathrm{KL}}(p\|q)=0$이면 3단계의 두 부등호가 모두 등호다.</li>
+        <li>첫 부등호가 등호이면 $Y$는 확률 1로 상수다. 그 상수를 $c$라고 하자. $p_i&gt;0$인 결과는 모두 양의 확률로 나오므로, 그 모든 결과에서 $q_i=cp_i$이다.</li>
+        <li>그 결과들에서 더하면 $\sum_{p_i&gt;0}q_i=c$다. 둘째 부등호도 등호이므로 이 합은 1이다. 따라서 $c=1$이고 $q_i=p_i$다.</li>
+        <li>합이 이미 1이므로 $p_i=0$인 나머지 결과에서는 $q_i=0$이다.</li>
+        <li>거꾸로 $p=q$이면 모든 항이 $p_i\ln1=0$이다.</li>
+      </ul>
+    </li>
+  </ol>
+  <p><b>이 증명이 뜻하는 것.</b> 확률을 어떻게 어림해도, 실제 확률을 알 때보다 결과가 평균적으로 덜 뜻밖일 수는 없다. 한 결과의 확률을 실제보다 크게 어림하면 그 결과는 덜 뜻밖이다. 그러나 확률의 합은 1이므로, 실제보다 작게 어림해 더 뜻밖인 결과도 있다. 비 $\frac{q_i}{p_i}$의 평균은 1을 넘지 못하고, 로그의 평균은 평균의 로그보다 크지 않다. 그래서 평균하면 덜 뜻밖인 정도가 더 뜻밖인 정도보다 클 수 없다.</p>
+</div>
+
+<h2 id="direction">두 분포를 서로 바꾸면</h2>
+
+<p>실제 분포와 어림한 분포를 서로 바꾸어도 값이 같을까? $p=(\frac12,\frac14,\frac18,\frac18)$은 그대로 두고, $q$는 <a href="#table-same-sum">앞의 표</a>의 첫째 분포 $(\frac14,\frac18,\frac18,\frac12)$로 하자.</p>
+
+<p>$p$가 실제 분포일 때 로그의 값 $\ln\frac{p_i}{q_i}$는 $\ln2$의 1, 1, 0, −2배다. $p$로 평균하면 다음과 같다.</p>
+
+$$\begin{aligned}
+&amp;D_{\mathrm{KL}}(p\|q)\\
+&amp;=\left(\tfrac12\cdot1+\tfrac14\cdot1+\tfrac18\cdot0-\tfrac18\cdot2\right)\ln2\\
+&amp;=0.5\ln2\approx0.347
+\end{aligned}$$
+
+<p>이번에는 실제 분포가 $q$인데 $p$로 알고 있다고 하자. 비가 뒤집혀 로그의 값은 $\ln2$의 −1, −1, 0, 2배다. 평균할 때도 $q$를 쓴다.</p>
+
+$$\begin{aligned}
+&amp;D_{\mathrm{KL}}(q\|p)\\
+&amp;=\left(-\tfrac14\cdot1-\tfrac18\cdot1+\tfrac18\cdot0+\tfrac12\cdot2\right)\ln2\\
+&amp;=0.625\ln2\approx0.433
+\end{aligned}$$
+
+<p>그림의 세로는 로그의 값을 $\ln2$로 나눈 수이고, 가로는 평균할 때 쓰는 확률이다.</p>
+
+<figure id="fig-directions">
+  <div class="small-multiples two">
+    <div><p class="cell-title">실제 분포가 $p$일 때</p>
+  <svg class="plot" viewBox="0 0 312 238" width="312" height="238" role="img" aria-label="실제 분포가 p이고 로그의 값은 ln 2의 1, 1, 0, −2배다. 직사각형의 폭은 1/2, 1/4, 1/8, 1/8이다. 넓이를 부호대로 더하면 1/2이다.">
+    <path d="M36 176L300 176" class="grid" fill="none"/>
+    <path d="M36 140L300 140" class="grid" fill="none"/>
+    <path d="M36 68L300 68" class="grid" fill="none"/>
+    <path d="M36 32L300 32" class="grid" fill="none"/>
+    <text x="28" y="180" class="tick" text-anchor="end">−2</text>
+    <text x="28" y="144" class="tick" text-anchor="end">−1</text>
+    <text x="28" y="108" class="tick" text-anchor="end">0</text>
+    <text x="28" y="72" class="tick" text-anchor="end">1</text>
+    <text x="28" y="36" class="tick" text-anchor="end">2</text>
+    <rect x="36" y="68" width="132" height="36" class="fill-accent"/>
+    <text x="102" y="61" class="label accent" text-anchor="middle">1/2</text>
+    <text x="102" y="212" class="label" text-anchor="middle" style="font-size:13px">1번</text>
+    <text x="102" y="231" class="tick" text-anchor="middle">1/2</text>
+    <rect x="168" y="68" width="66" height="36" class="fill-accent"/>
+    <text x="201" y="61" class="label accent" text-anchor="middle">1/4</text>
+    <text x="201" y="212" class="label" text-anchor="middle" style="font-size:13px">2번</text>
+    <text x="201" y="231" class="tick" text-anchor="middle">1/4</text>
+    <text x="250.5" y="97" class="label accent" text-anchor="middle">0</text>
+    <text x="250.5" y="212" class="label" text-anchor="middle" style="font-size:13px">3번</text>
+    <text x="250.5" y="231" class="tick" text-anchor="middle">1/8</text>
+    <rect x="267" y="104" width="33" height="72" class="fill-accent"/>
+    <text x="283.5" y="192" class="label accent" text-anchor="middle">−1/4</text>
+    <text x="283.5" y="212" class="label" text-anchor="middle" style="font-size:13px">4번</text>
+    <text x="283.5" y="231" class="tick" text-anchor="middle">1/8</text>
+    <path d="M36 104L300 104" class="axis" fill="none"/>
+    <path d="M36 186.8L36 21.2" class="axis" fill="none"/>
+  </svg>
+    </div>
+    <div><p class="cell-title">실제 분포가 $q$일 때</p>
+  <svg class="plot" viewBox="0 0 312 238" width="312" height="238" role="img" aria-label="실제 분포가 q이고 로그의 값은 ln 2의 −1, −1, 0, 2배다. 직사각형의 폭은 1/4, 1/8, 1/8, 1/2이다. 넓이를 부호대로 더하면 5/8이다.">
+    <path d="M36 176L300 176" class="grid" fill="none"/>
+    <path d="M36 140L300 140" class="grid" fill="none"/>
+    <path d="M36 68L300 68" class="grid" fill="none"/>
+    <path d="M36 32L300 32" class="grid" fill="none"/>
+    <text x="28" y="180" class="tick" text-anchor="end">−2</text>
+    <text x="28" y="144" class="tick" text-anchor="end">−1</text>
+    <text x="28" y="108" class="tick" text-anchor="end">0</text>
+    <text x="28" y="72" class="tick" text-anchor="end">1</text>
+    <text x="28" y="36" class="tick" text-anchor="end">2</text>
+    <rect x="36" y="104" width="66" height="36" style="fill:url(#q-hatch);stroke:var(--warm);stroke-width:1.2"/>
+    <text x="69" y="156" class="label warm" text-anchor="middle">−1/4</text>
+    <text x="69" y="212" class="label" text-anchor="middle" style="font-size:13px">1번</text>
+    <text x="69" y="231" class="tick" text-anchor="middle">1/4</text>
+    <rect x="102" y="104" width="33" height="36" style="fill:url(#q-hatch);stroke:var(--warm);stroke-width:1.2"/>
+    <text x="118.5" y="156" class="label warm" text-anchor="middle">−1/8</text>
+    <text x="118.5" y="212" class="label" text-anchor="middle" style="font-size:13px">2번</text>
+    <text x="118.5" y="231" class="tick" text-anchor="middle">1/8</text>
+    <text x="151.5" y="97" class="label warm" text-anchor="middle">0</text>
+    <text x="151.5" y="212" class="label" text-anchor="middle" style="font-size:13px">3번</text>
+    <text x="151.5" y="231" class="tick" text-anchor="middle">1/8</text>
+    <rect x="168" y="32" width="132" height="72" style="fill:url(#q-hatch);stroke:var(--warm);stroke-width:1.2"/>
+    <text x="234" y="25" class="label warm" text-anchor="middle">1</text>
+    <text x="234" y="212" class="label" text-anchor="middle" style="font-size:13px">4번</text>
+    <text x="234" y="231" class="tick" text-anchor="middle">1/2</text>
+    <path d="M36 104L300 104" class="axis" fill="none"/>
+    <path d="M36 186.8L36 21.2" class="axis" fill="none"/>
+  </svg>
+    </div>
+  </div>
+  <figcaption><b>높이는 부호만 바뀌고, 폭은 달라진다.</b> 직사각형에 적은 수는 부호를 붙인 넓이다. 더하면 실제 분포가 $p$일 때 $\frac12$, $q$일 때 $\frac58$이다. 3번 상자는 높이가 0이고 폭도 같다.</figcaption>
+</figure>
+
+<p>로그의 값은 부호만 반대가 되지만, 평균할 때 곱하는 확률이 $p$에서 $q$로 바뀐다. 4번 상자에 곱하는 확률은 $\frac18$에서 $\frac12$이 된다. 그래서 두 값이 다르다.</p>
+
+<p>두 점 사이의 거리는 두 점을 서로 바꾸어도 같다. KL divergence는 두 분포를 바꾸면 달라질 수 있으므로 거리가 아니다.</p>
+
+<h2 id="cross-entropy">실제 확률을 모르면 무엇을 비교할까</h2>
+
+<p>$\ln\frac{p_i}{q_i}$를 구하려면 실제 확률 $p_i$를 알아야 한다. 그런데 대개는 실제 확률을 모르고 나온 결과만 안다. 그때도 어림한 두 분포 가운데 어느 쪽의 KL divergence가 작은지 알 수 있을까? 먼저 식에서 $q$가 들어 있는 부분을 따로 보자.</p>
+
+$$\ln\frac{p_i}{q_i}=-\ln q_i-\ln\frac1{p_i}$$
+
+<p>$q$는 $-\ln q_i$에만 들어 있다. $-\ln q_i$를 실제 분포 $p$로 평균한 수를 <b>cross-entropy</b>라고 하고 $H(p,q)$로 쓴다. 이 수는 확률을 $q$로 알고 있을 때 결과가 평균적으로 얼마나 뜻밖인지를 나타낸다. 위 식에서 $-\ln q_i=\ln\frac1{p_i}+\ln\frac{p_i}{q_i}$이므로, 양변을 $p$로 평균하면 다음 공식이 된다.</p>
+
+<div class="box theorem" id="formula-cross">
+  <p class="box-label">공식 · cross-entropy</p>
+  <p>$p$와 $q$는 같은 유한 개의 결과에 대한 분포이고, $H(p)$는 자연로그로 구한 $p$의 entropy다. $p_i&gt;0$인 모든 결과에서 $q_i&gt;0$이면 다음이 성립한다.</p>
+  $$\begin{aligned}
+H(p,q)&amp;=-\sum_{p_i&gt;0}p_i\ln q_i\\
+&amp;=H(p)+D_{\mathrm{KL}}(p\|q)
+\end{aligned}$$
+  <p>cross-entropy는 실제 분포의 entropy에 KL divergence를 더한 수다. $p_i&gt;0$인데 $q_i=0$인 결과가 있으면 $H(p,q)$도 $\infty$로 정한다.</p>
+</div>
+
+<aside class="margin-note">괄호 안이 $H(X,Y)$처럼 확률변수이면 둘을 함께 본 결과의 entropy이고, $H(p,q)$처럼 분포이면 cross-entropy다.</aside>
+
+<p>처음 놀이에서 entropy는 $H(p)=1.75\ln2$이고 KL divergence는 $0.875\ln2$다. 둘을 더한 cross-entropy는 $2.625\ln2\approx1.820$ nat다. 2.625는 확률을 잘못 알 때 묻는 횟수의 평균이었다.</p>
+
+<p>$H(p)$에는 $q$가 없으므로 $q$를 어떻게 정해도 그대로다. 그래서 어림한 두 분포 가운데 cross-entropy가 작은 쪽이 KL divergence도 작다.</p>
+
+<h3 id="data">나온 결과로 평균한다</h3>
+
+<p>실제 확률을 모르면 $p$로 평균할 수 없다. 대신 나온 결과로 평균하자. 상자가 둘인 놀이를 10번 했더니 열쇠가 1번 상자에서 6번, 2번 상자에서 4번 나왔다. 두 상자의 확률을 $q_1$과 $q_2=1-q_1$로 어림한다.</p>
+
+<p>놀이를 한 번 할 때마다 열쇠가 나온 상자의 $-\ln q_i$를 적고, 10번의 평균을 구한다. $q_1=0.5$이면 어느 상자에서 나오든 $-\ln0.5\approx0.693$이므로 평균도 0.693 nat다. $q_1$을 얼마로 바꾸면 이 평균이 가장 작을까? 먼저 짐작하고 손잡이를 움직여 보자.</p>
+
+<figure class="interactive" id="fig-data">
+  <div class="plot-host" id="data-bar"></div>
+  <div class="plot-host" id="data-curve"></div>
+  <p class="readout" aria-live="polite"><span>$-\ln q_i$의 평균 <b id="data-mean">0.865</b> nat</span></p>
+  <div class="controls">
+    <div class="control">
+      <label for="data-range">1번 상자의 어림한 확률 $q_1$ <b id="data-q" style="display:inline-block;min-width:2.3em">0.30</b></label>
+      <input type="range" id="data-range" min="1" max="19" step="1" value="6" aria-valuetext="0.30">
+    </div>
+  </div>
+  <figcaption><b>$q_1$을 바꾸며 10번의 평균을 구한다.</b> 막대의 전체 길이와 아래 점의 높이가 모두 이 평균이다. 손잡이를 움직일 때 막대의 어느 부분이 달라지는지도 보자. 두 부분의 뜻은 그림 다음에 설명한다.</figcaption>
+</figure>
+
+<p>$q_1=0.6$일 때 가장 작다. 까닭을 알아보려고 같은 결과끼리 모아 평균을 적자.</p>
+
+$$\begin{aligned}
+&amp;\frac{6(-\ln q_1)+4(-\ln q_2)}{10}\\
+&amp;=-0.6\ln q_1-0.4\ln q_2
+\end{aligned}$$
+
+<p>0.6과 0.4는 10번 가운데 열쇠가 1번과 2번 상자에서 나온 비율이다. 이 비율을 $\hat p=(0.6,0.4)$로 쓰고 ‘피 햇’이라고 읽는다. $\hat p$도 더하면 1이므로 분포이고, 위 식은 cross-entropy $H(\hat p,q)$다. 그래서 막대가 $H(\hat p)$와 $D_{\mathrm{KL}}(\hat p\|q)$로 나뉜다.</p>
+
+<p>손잡이를 움직여도 $H(\hat p)\approx0.673$은 그대로이고 KL divergence만 달라진다. KL divergence는 $q=\hat p$일 때만 0이므로 $q_1=0.6$에서 평균이 가장 작다. 그때의 평균은 0이 아니라 $H(\hat p)$다. 1번에서 더 많이 나왔다고 $q_1$을 1에 가깝게 하면, 2번에서 나온 네 번의 $-\ln q_2$가 아주 커져 평균도 커진다.</p>
+
+<div class="box theorem" id="formula-data">
+  <p class="box-label">공식 · 나온 결과로 구한 평균</p>
+  <p>놀이를 $N$번 해서 결과 $i$가 나온 비율을 $\hat p_i$라고 하자. $\hat p_i&gt;0$인 모든 결과에서 $q_i&gt;0$이면, $N$번 나온 결과의 $-\ln q_i$를 평균한 값은 다음과 같다.</p>
+  $$H(\hat p,q)=H(\hat p)+D_{\mathrm{KL}}(\hat p\|q)$$
+  <p>$\hat p_i&gt;0$인데 $q_i=0$인 결과가 있으면 평균을 $\infty$로 정한다.</p>
+</div>
+
+<p>$q$를 미리 정한 후보 가운데서만 찾을 때도, 평균이 가장 작은 $q$가 있으면 그 $q$에서 $D_{\mathrm{KL}}(\hat p\|q)$가 가장 작다.</p>
+
+<p>앞에서 물은 것은 실제 분포와의 KL divergence였다. 그런데 나온 결과의 평균으로 비교한 것은 <b>자료의 비율</b>과의 KL divergence다. 실제 확률이 0.5씩이어도 10번 가운데 6번과 4번이 나올 수 있다. 그러면 평균은 $q_1=0.5$일 때보다 $q_1=0.6$일 때 작지만, 실제 분포와의 KL divergence는 $q_1=0.5$일 때 0으로 더 작다. 그래서 평균이 작은 쪽이 실제 분포와의 KL divergence도 작다고 확신할 수는 없다.</p>
+
+<p id="later">예측하는 확률을 자료로 정할 때도 이런 평균을 줄이는 방법이 있다. <a href="954-neural-networks.html#formula-cross-entropy">Neural network</a> 장에서는 관찰한 답의 확률에 $-\ln$을 취한 값을 cross-entropy loss라고 한다. 답의 실제 분포가 $p$이고 답이 언제나 같으면 $H(p)=0$이므로, 그 답의 확률을 1로 어림할 때 cross-entropy가 0이 된다. 답이 여러 가지로 나올 수 있으면 $H(p)&gt;0$이므로 cross-entropy는 0까지 줄지 않는다.</p>
+
+<h2 id="answer">처음 질문의 답</h2>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">처음 질문의 답</p>
+  <p>실제로 나올 수 있는 결과마다 실제 확률을 어림한 확률로 나누고, 그 비의 $\ln$을 실제 분포로 평균한다. 이 수가 KL divergence $D_{\mathrm{KL}}(p\|q)$다. 실제 확률을 알 때보다, 어림한 분포로 알고 있을 때 결과가 평균적으로 얼마나 더 뜻밖인지를 나타낸다.</p>
+  <p>이 수는 0 이상이고 두 분포가 같을 때만 0이다. 실제로 나올 수 있는 결과의 확률을 0으로 어림하면 $\infty$다.</p>
+  <p>두 분포를 서로 바꾸면 값이 달라질 수 있으므로 거리가 아니다. 두 분포가 얼마나 다른지를 나타내는 수는 이 밖에도 있다.</p>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>KL divergence가 작으면 한 사건의 확률은 두 분포에서 많아야 얼마나 다를까? <a href="306-total-variation-distance.html">Total variation distance와 Pinsker's inequality</a> 장에서 다룰 예정이다.</p>
+
+<p>평균 같은 몇 가지만 알 때는 어느 분포로 어림하면 좋을까? <a href="307-maximum-entropy.html">Maximum entropy principle</a> 장에서 다룰 예정이다.</p>
+
+<p>예측한 확률은 실제로 나온 결과로 어떻게 채점할까? <a href="904-uncertainty-quantification.html">Probability calibration과 scoring rule</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li><a href="#def-kl">KL divergence</a> $D_{\mathrm{KL}}(p\|q)$는 $\ln\frac{p_i}{q_i}$를 실제 분포 $p$로 평균한 수다.</li>
+    <li><a href="#thm-nonnegative">0 이상</a>이고 $p=q$일 때만 0이다. $p_i&gt;0$인데 $q_i=0$인 결과가 있으면 $\infty$다.</li>
+    <li><a href="#direction">두 분포를 서로 바꾸면</a> 값이 달라질 수 있다. 평균할 때 쓰는 분포가 바뀌기 때문이다.</li>
+    <li><a href="#formula-cross">Cross-entropy</a>는 $H(p)+D_{\mathrm{KL}}(p\|q)$다. 나온 결과로 구한 $-\ln q_i$의 평균은 <a href="#formula-data">자료의 비율과 $q$의 cross-entropy</a>다.</li>
+  </ul>
+</div>
+
+<h3 id="check-questions">확인 질문</h3>
+
+<div class="box try" id="check-directions">
+  <p class="box-label">질문 1 · 두 방향의 값</p>
+  <p>실제 분포가 $p=(\frac12,\frac12,0)$이고 어림한 분포가 $q=(\frac14,\frac12,\frac14)$이다. $D_{\mathrm{KL}}(p\|q)$와 $D_{\mathrm{KL}}(q\|p)$를 구해 보자.</p>
+  <details><summary>답 보기</summary>
+    <p>$p$로 평균할 때는 확률이 0인 셋째 결과를 더하지 않는다.</p>
+    $$\frac12\ln2+\frac12\ln1=\frac12\ln2\approx0.347$$
+    <p>$D_{\mathrm{KL}}(p\|q)$는 약 0.347 nat다. 두 분포를 바꾸면 $q$가 실제 분포다. 셋째 결과의 실제 확률은 $\frac14$인데 어림한 확률은 0이므로 $D_{\mathrm{KL}}(q\|p)=\infty$다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-data">
+  <p class="box-label">질문 2 · 여덟 번의 놀이</p>
+  <p>상자가 둘인 놀이를 8번 했더니 열쇠가 1번 상자에서 2번, 2번 상자에서 6번 나왔다. $q=(\frac12,\frac12)$일 때 $-\ln q_i$의 평균을 구해 보자. 이 평균이 가장 작은 $q$와 그때의 평균도 구해 보자.</p>
+  <details><summary>답 보기</summary>
+    <p>$q$가 $\frac12$씩이면 8번 모두 $-\ln\frac12$이므로 평균은 $\ln2\approx0.693$ nat다.</p>
+    <p>자료의 비율은 $\hat p=(\frac14,\frac34)$이다. 평균은 $H(\hat p)+D_{\mathrm{KL}}(\hat p\|q)$이므로 $q=(\frac14,\frac34)$일 때 가장 작고, 그때의 값은 $H(\hat p)$다.</p>
+    $$\frac14\ln4+\frac34\ln\frac43\approx0.562$$
+    <p>많이 나온 2번 상자의 확률을 1로 어림하면 1번 상자의 확률이 0이 되어 평균은 $\infty$다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-sentences">
+  <p class="box-label">질문 3 · 틀린 문장 고치기</p>
+  <p>다음 문장은 왜 틀렸을까? 바르게 고쳐 보자.</p>
+  <ol>
+    <li>KL divergence는 거리이므로 두 분포를 서로 바꾸어도 같다.</li>
+    <li>$p_i&lt;q_i$인 결과가 있으면 KL divergence가 음수일 수 있다.</li>
+    <li>나온 결과로 구한 $-\ln q_i$의 평균이 가장 작은 $q$가 실제 분포다.</li>
+  </ol>
+  <details><summary>답 보기</summary>
+    <ol>
+      <li><a href="#fig-directions">네 상자의 예</a>에서 한쪽은 약 0.347 nat이고 다른 쪽은 약 0.433 nat다. 고친 문장: 두 분포를 서로 바꾸면 KL divergence가 달라질 수 있다.</li>
+      <li><a href="#thm-nonnegative">KL divergence는 언제나 0 이상</a>이다. 처음 놀이의 3번과 4번 상자처럼 로그의 값이 음수인 결과가 있어도 평균은 음수가 되지 않는다. 고친 문장: $p_i&lt;q_i$인 결과가 있어도 KL divergence는 0 이상이다.</li>
+      <li>평균이 가장 작은 $q$는 자료의 비율로 정해진다. 실제 확률이 0.5씩이어도 10번 가운데 6번과 4번이 나올 수 있다. 고친 문장: 모든 분포 가운데 그 평균이 가장 작은 $q$는 자료의 비율이다.</li>
+    </ol>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const byId = id => document.getElementById(id);
+  const slider = byId('data-range');
+  const show = v => (v + 1e-9).toFixed(3);
+  const mean = k => -0.6 * Math.log(k / 20) - 0.4 * Math.log(1 - k / 20);
+  const entropy = mean(12);
+  const tick = () => Number(slider.value);
+  let low = tick(), high = tick();
+
+  const bar = Plot.create(byId('data-bar'), {
+    x: [0, 1.9], y: [0, 1], aspect: 0.26, maxWidth: 460, pad: {l: 34, r: 14, t: 26, b: 30},
+    xTicks: [], yTicks: [], label: '−ln q의 평균을 자료의 비율의 entropy와 KL divergence로 나눈 막대.'
+  }, function (fig) {
+    const total = mean(tick());
+    fig.rect([0, 0.08], [entropy, 1], {cls: 'fill-accent'});
+    if (total - entropy > 1e-9) {
+      fig.rect([entropy, 0.08], [total, 1], {cls: ''}).setAttribute('style', 'opacity:1;fill-opacity:1;fill:url(#kl-hatch);stroke:var(--muted);stroke-width:1.2');
+    }
+    fig.text([0, 1], '자료의 비율의 entropy ' + show(entropy), {cls: 'accent', dy: -11});
+    fig.text([entropy, 0], 'KL divergence ' + show(total - entropy), {dy: 21});
+  });
+
+  const curve = Plot.create(byId('data-curve'), {
+    x: [0, 1], y: [0, 2], aspect: 0.5, maxWidth: 460, pad: {l: 34, r: 14, t: 24, b: 40},
+    xTicks: [0, 0.2, 0.4, 0.6, 0.8, 1], yTicks: [0, 0.5, 1, 1.5, 2], xLabel: '1번 상자의 어림한 확률',
+    label: '1번 상자의 어림한 확률에 따른 −ln q의 평균. 손잡이가 지나간 눈금의 점을 선분으로 잇는다.'
+  }, function (fig) {
+    fig.text([0, 2], '평균 (nat)', {dx: -26, dy: -9}).setAttribute('class', 'axis-label');
+    for (let k = low; k < high; k++) fig.line([k / 20, mean(k)], [(k + 1) / 20, mean(k + 1)], {cls: 'curve'});
+    fig.point([tick() / 20, mean(tick())], {cls: 'curve', r: 6});
+  });
+
+  slider.addEventListener('input', function () {
+    const q = (tick() / 20).toFixed(2);
+    low = Math.min(low, tick());
+    high = Math.max(high, tick());
+    byId('data-q').textContent = q;
+    byId('data-mean').textContent = show(mean(tick()));
+    slider.setAttribute('aria-valuetext', q);
+    bar.redraw();
+    curve.redraw();
+  });
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
