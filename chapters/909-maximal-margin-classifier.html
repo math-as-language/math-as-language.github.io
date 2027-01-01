@@ -5,18 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Maximal margin classifier · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="machine-learning">
 <meta name="book:order" content="4835">
-<meta name="book:summary" content="두 무리를 가르는 선이 여럿일 때 어느 것을 골라야 하는가?">
+<meta name="book:summary" content="두 무리를 가르는 직선이 여럿일 때, 가장 가까운 훈련 점까지의 거리가 가장 큰 직선은 어떻게 찾는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="두 무리를 가르는 선이 여럿일 때 어느 것을 골라야 하는가?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<style>
+.mm-key { text-align:center; font:14px/1.65 var(--sans); margin:0 0 .4em; }
+.mm-key .is-one { color:var(--accent); }
+.mm-key .is-zero { color:var(--warm); }
+.chapter .table-wrap :is(td,th) { text-align:center; padding-inline:6px; }
+#move-read { display:flex; flex-wrap:wrap; justify-content:center; gap:2px 18px; margin:.5em 0 0; font:15px/1.6 var(--sans); font-variant-numeric:tabular-nums; }
+#move-read i { font-family:serif; }
+#move-plot .halo { paint-order:stroke; stroke:var(--paper); stroke-width:4px; }
+#move-hv { display:inline-block; min-width:2.6em; }
+</style>
+<meta name="description" content="두 무리를 가르는 직선이 여럿일 때, 가장 가까운 훈련 점까지의 거리가 가장 큰 직선은 어떻게 찾는가?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/909-maximal-margin-classifier.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
 <meta property="og:title" content="Maximal margin classifier">
-<meta property="og:description" content="두 무리를 가르는 선이 여럿일 때 어느 것을 골라야 하는가?">
+<meta property="og:description" content="두 무리를 가르는 직선이 여럿일 때, 가장 가까운 훈련 점까지의 거리가 가장 큰 직선은 어떻게 찾는가?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/909-maximal-margin-classifier.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -33,10 +44,764 @@
 
 <header class="chapter-head">
   <h1>Maximal margin classifier</h1>
-  <p class="lead">두 무리를 가르는 선이 여럿일 때 어느 것을 골라야 하는가?</p>
+  <p class="lead">두 무리를 가르는 직선이 여럿일 때, 가장 가까운 훈련 점까지의 거리가 가장 큰 직선은 어떻게 찾는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="lines">네 점을 모두 맞히는 직선이 셋 나온다</h2>
+
+<p>동그라미에는 1, 세모에는 0이라고 답하려고 한다. 이렇게 입력을 보고 어느 무리인지 예측하는 규칙이 <a href="898-classification.html#midpoint">classifier</a>다. <a href="907-perceptron.html#run">Perceptron</a> 장의 네 점을 다시 쓰되, 점을 보는 차례를 바꾸어 보았다. 차례에 따라 네 점을 모두 맞히는 직선이 셋 나왔다.</p>
+
+<figure id="fig-three-lines">
+<p class="mm-key"><span class="is-one">●</span> 실제 답 1　<span class="is-zero">▲</span> 실제 답 0</p>
+<svg class="plot" viewBox="0 0 373.2 318.8" width="373.2" role="img" aria-label="네 점과, 네 점을 모두 맞히는 세 직선.">
+  <path class="grid" d="M32.4 12V308.8"/>
+  <path class="grid" d="M88.4 12V308.8"/>
+  <path class="grid" d="M144.4 12V308.8"/>
+  <path class="grid" d="M200.4 12V308.8"/>
+  <path class="grid" d="M256.4 12V308.8"/>
+  <path class="grid" d="M312.4 12V308.8"/>
+  <path class="grid" d="M10 275.2H329.2"/>
+  <path class="grid" d="M10 219.2H329.2"/>
+  <path class="grid" d="M10 163.2H329.2"/>
+  <path class="grid" d="M10 107.2H329.2"/>
+  <path class="grid" d="M10 51.2H329.2"/>
+  <path class="axis" d="M10 163.2H329.2"/>
+  <path class="axis" d="M88.4 12V308.8"/>
+  <text class="tick" x="32.4" y="179.2" text-anchor="middle">−1</text>
+  <text class="tick" x="144.4" y="179.2" text-anchor="middle">1</text>
+  <text class="tick" x="200.4" y="179.2" text-anchor="middle">2</text>
+  <text class="tick" x="256.4" y="179.2" text-anchor="middle">3</text>
+  <text class="tick" x="312.4" y="179.2" text-anchor="middle">4</text>
+  <text class="tick" x="81.4" y="279.2" text-anchor="end">−2</text>
+  <text class="tick" x="81.4" y="223.2" text-anchor="end">−1</text>
+  <text class="tick" x="81.4" y="111.2" text-anchor="end">1</text>
+  <text class="tick" x="81.4" y="55.2" text-anchor="end">2</text>
+  <path class="line curve" d="M10 230.4L329.2 70.8"/>
+  <text class="label" x="334.2" y="75.8" text-anchor="start">첫째</text>
+  <path class="line curve" style="stroke-dasharray:9 6" d="M10 234.1L329.2 21.3"/>
+  <text class="label" x="334.2" y="26.3" text-anchor="start">둘째</text>
+  <path class="line curve" style="stroke-dasharray:1 6" d="M10 202.4L329.2 42.8"/>
+  <text class="label" x="334.2" y="47.8" text-anchor="start">셋째</text>
+  <text class="label" x="337.2" y="168.2" text-anchor="start">s</text>
+  <text class="label" x="97.4" y="18" text-anchor="middle">t</text>
+  <circle class="dot accent" cx="144.4" cy="107.2" r="6"/>
+  <text class="label" x="145.4" y="95.2" text-anchor="middle">1번</text>
+  <path class="dot warm" d="M256.4 156.2l7 13h-14Z"/>
+  <text class="label" x="277.4" y="155.2" text-anchor="middle">2번</text>
+  <circle class="dot accent" cx="88.4" cy="51.2" r="6"/>
+  <text class="label" x="107.4" y="47.2" text-anchor="middle">3번</text>
+  <path class="dot warm" d="M144.4 268.2l7 13h-14Z"/>
+  <text class="label" x="165.4" y="281.2" text-anchor="middle">4번</text>
+</svg>
+<figcaption><b>네 점을 모두 맞히는 세 직선.</b> 직선 위쪽을 1, 아래쪽을 0으로 예측한다.</figcaption>
+</figure>
+
+<p>그 장의 점 A, B, C, D를 이 장에서는 1, 2, 3, 4번이라고 부른다. 가로 좌표는 $s$, 세로 좌표는 $t$로 쓴다. 그 장의 직선은 원점을 지났지만, 이번에는 <a href="907-perceptron.html#trays">입력에 1을 덧붙여</a> 상수항 $b$도 배운다. 점수는 $w^\top x+b$이고, 점수가 0인 직선이 경계다.</p>
+
+<p>그 장처럼 $w$와 $b$를 모두 0에서 시작해, 예를 들어 1, 2, 3, 4번 차례로 보면 $w=(-1,2)$, $b=1$에서 멈춘다. 이것이 첫째 직선 $-s+2t+1=0$이다. 셋째 직선은 $b=0$이 되어 그 장에서 마지막에 얻은 직선과 같다.</p>
+
+<p>차례 24가지를 모두 해 보면 이 방법으로 얻는 직선은 셋이다. 그러나 네 점을 모두 맞히는 직선은 끝없이 많다. 세 직선의 기울기나 위치를 아주 조금 바꾸어도 네 점을 여전히 모두 맞힌다.</p>
+
+<p class="question">모두 맞히는 직선이 이렇게 많다면 무엇으로 비교할까?</p>
+
+<p>경계는 그대로 두고 훈련 점 하나를 옮겨 보자. 경계까지의 거리보다 짧게 옮기면 경계에 닿지 못하므로 예측이 그대로다. 그래서 가장 가까운 점까지의 거리보다 짧게 옮기면 어느 훈련 점에서도 예측이 바뀌지 않는다.</p>
+
+<figure id="fig-circles">
+<div class="small-multiples ">
+<div><p class="cell-title">첫째 · 0.894</p><svg class="plot" viewBox="0 0 224 256" width="224" role="img" aria-label="첫째 직선. 네 점을 중심으로 반지름이 약 0.894인 원을 그리면 가장 가까운 점의 원이 직선에 닿는다.">
+  <path class="grid" d="M12 4V252"/>
+  <path class="grid" d="M52 4V252"/>
+  <path class="grid" d="M92 4V252"/>
+  <path class="grid" d="M132 4V252"/>
+  <path class="grid" d="M172 4V252"/>
+  <path class="grid" d="M212 4V252"/>
+  <path class="grid" d="M4 248H220"/>
+  <path class="grid" d="M4 208H220"/>
+  <path class="grid" d="M4 168H220"/>
+  <path class="grid" d="M4 128H220"/>
+  <path class="grid" d="M4 88H220"/>
+  <path class="grid" d="M4 48H220"/>
+  <path class="grid" d="M4 8H220"/>
+  <path class="axis" d="M4 128H220"/>
+  <path class="axis" d="M52 4V252"/>
+  <circle cx="92" cy="88" r="35.8" style="fill:var(--muted);fill-opacity:.16;stroke:var(--muted)"/>
+  <circle cx="172" cy="128" r="35.8" style="fill:var(--muted);fill-opacity:.16;stroke:var(--muted)"/>
+  <circle cx="52" cy="48" r="35.8" style="fill:var(--muted);fill-opacity:.16;stroke:var(--muted)"/>
+  <circle cx="92" cy="208" r="35.8" style="fill:var(--muted);fill-opacity:.16;stroke:var(--muted)"/>
+  <path class="line curve" d="M4 172L220 64"/>
+  <circle class="dot accent" cx="92" cy="88" r="6"/>
+  <text class="label" x="88" y="77" text-anchor="middle">1번</text>
+  <path class="dot warm" d="M172 121l7 13h-14Z"/>
+  <text class="label" x="175" y="148" text-anchor="middle">2번</text>
+  <circle class="dot accent" cx="52" cy="48" r="6"/>
+  <text class="label" x="70" y="41" text-anchor="middle">3번</text>
+  <path class="dot warm" d="M92 201l7 13h-14Z"/>
+  <text class="label" x="111" y="214" text-anchor="middle">4번</text>
+</svg></div>
+<div><p class="cell-title">둘째 · 0.555</p><svg class="plot" viewBox="0 0 224 256" width="224" role="img" aria-label="둘째 직선. 네 점을 중심으로 반지름이 약 0.555인 원을 그리면 가장 가까운 점의 원이 직선에 닿는다.">
+  <path class="grid" d="M12 4V252"/>
+  <path class="grid" d="M52 4V252"/>
+  <path class="grid" d="M92 4V252"/>
+  <path class="grid" d="M132 4V252"/>
+  <path class="grid" d="M172 4V252"/>
+  <path class="grid" d="M212 4V252"/>
+  <path class="grid" d="M4 248H220"/>
+  <path class="grid" d="M4 208H220"/>
+  <path class="grid" d="M4 168H220"/>
+  <path class="grid" d="M4 128H220"/>
+  <path class="grid" d="M4 88H220"/>
+  <path class="grid" d="M4 48H220"/>
+  <path class="grid" d="M4 8H220"/>
+  <path class="axis" d="M4 128H220"/>
+  <path class="axis" d="M52 4V252"/>
+  <circle cx="92" cy="88" r="22.2" style="fill:var(--muted);fill-opacity:.16;stroke:var(--muted)"/>
+  <circle cx="172" cy="128" r="22.2" style="fill:var(--muted);fill-opacity:.16;stroke:var(--muted)"/>
+  <circle cx="52" cy="48" r="22.2" style="fill:var(--muted);fill-opacity:.16;stroke:var(--muted)"/>
+  <circle cx="92" cy="208" r="22.2" style="fill:var(--muted);fill-opacity:.16;stroke:var(--muted)"/>
+  <path class="line curve" style="stroke-dasharray:9 6" d="M4 173.3L220 29.3"/>
+  <circle class="dot accent" cx="92" cy="88" r="6"/>
+  <text class="label" x="88" y="77" text-anchor="middle">1번</text>
+  <path class="dot warm" d="M172 121l7 13h-14Z"/>
+  <text class="label" x="175" y="148" text-anchor="middle">2번</text>
+  <circle class="dot accent" cx="52" cy="48" r="6"/>
+  <text class="label" x="70" y="41" text-anchor="middle">3번</text>
+  <path class="dot warm" d="M92 201l7 13h-14Z"/>
+  <text class="label" x="111" y="214" text-anchor="middle">4번</text>
+</svg></div>
+<div><p class="cell-title">셋째 · 0.447</p><svg class="plot" viewBox="0 0 224 256" width="224" role="img" aria-label="셋째 직선. 네 점을 중심으로 반지름이 약 0.447인 원을 그리면 가장 가까운 점의 원이 직선에 닿는다.">
+  <path class="grid" d="M12 4V252"/>
+  <path class="grid" d="M52 4V252"/>
+  <path class="grid" d="M92 4V252"/>
+  <path class="grid" d="M132 4V252"/>
+  <path class="grid" d="M172 4V252"/>
+  <path class="grid" d="M212 4V252"/>
+  <path class="grid" d="M4 248H220"/>
+  <path class="grid" d="M4 208H220"/>
+  <path class="grid" d="M4 168H220"/>
+  <path class="grid" d="M4 128H220"/>
+  <path class="grid" d="M4 88H220"/>
+  <path class="grid" d="M4 48H220"/>
+  <path class="grid" d="M4 8H220"/>
+  <path class="axis" d="M4 128H220"/>
+  <path class="axis" d="M52 4V252"/>
+  <circle cx="92" cy="88" r="17.9" style="fill:var(--muted);fill-opacity:.16;stroke:var(--muted)"/>
+  <circle cx="172" cy="128" r="17.9" style="fill:var(--muted);fill-opacity:.16;stroke:var(--muted)"/>
+  <circle cx="52" cy="48" r="17.9" style="fill:var(--muted);fill-opacity:.16;stroke:var(--muted)"/>
+  <circle cx="92" cy="208" r="17.9" style="fill:var(--muted);fill-opacity:.16;stroke:var(--muted)"/>
+  <path class="line curve" style="stroke-dasharray:1 6" d="M4 152L220 44"/>
+  <circle class="dot accent" cx="92" cy="88" r="6"/>
+  <text class="label" x="88" y="77" text-anchor="middle">1번</text>
+  <path class="dot warm" d="M172 121l7 13h-14Z"/>
+  <text class="label" x="175" y="148" text-anchor="middle">2번</text>
+  <circle class="dot accent" cx="52" cy="48" r="6"/>
+  <text class="label" x="70" y="41" text-anchor="middle">3번</text>
+  <path class="dot warm" d="M92 201l7 13h-14Z"/>
+  <text class="label" x="111" y="214" text-anchor="middle">4번</text>
+</svg></div>
+</div>
+<figcaption><b>예측을 바꾸지 않고 옮길 수 있는 범위.</b> 제목의 수는 그 직선에서 가장 가까운 점까지의 거리이고, 네 원의 반지름이다. 그래서 가장 가까운 점의 원만 직선에 닿는다. 첫째 직선에서는 1번과 2번이 똑같이 가장 가깝다.</figcaption>
+</figure>
+
+<p>이 거리가 크다는 것만으로 새 예에서 덜 틀린다고 할 수는 없다. 둘의 관계는 <a href="1285-generalization-bounds.html">Rademacher complexity</a> 장에서 다룰 예정이다.</p>
+
+<p>$i$번 점의 실제 답이 1이면 부호 $y_i$를 $+1$, 0이면 $-1$로 정한다. 거리는 <a href="907-perceptron.html#formula-margin">점수에 이 부호를 곱한 뒤 $\lVert w\rVert$로 나누어</a> 구한다. <a href="089-orthogonality.html#formula-distance">상수항 $b$가 있어도</a> 원점을 지나는 직선에서처럼 $\lVert w\rVert$로 나눈다. 첫째 직선에서 1번의 점수는 2이고 $w=(-1,2)$이므로 거리는 $\frac2{\sqrt5}\approx0.894$다.</p>
+
+<div class="box definition" id="def-margin">
+<p class="box-label">정의 · 상수항이 있을 때의 margin</p>
+<p>훈련 예가 유한 개이고, $w\ne0$이며, 모든 $i$에서 $y_i(w^\top x_i+b)>0$이라고 하자. 경계 $w^\top x+b=0$에서 가장 가까운 훈련 점까지의 거리를 이 경계의 <b>margin</b>이라고 한다.</p>
+$$\min_i\frac{y_i(w^\top x_i+b)}{\lVert w\rVert}$$
+<p><a href="907-perceptron.html#def-margin">경계가 원점을 지나면</a> 이 식에서 $b=0$이다. 가장 가까운 점까지의 거리의 두 배를 margin이라고 하는 책도 있다. 점수에 답의 부호를 곱한 값을 functional margin, 그 값을 $\lVert w\rVert$로 나눈 거리를 geometric margin이라고 하기도 한다.</p>
+</div>
+
+<h2 id="two-points">가장 가까운 두 점의 한가운데에 그으면</h2>
+
+<p>Margin이 가장 큰 직선은 어떻게 찾을까? 두 무리가 가장 가까이 있는 곳에서 양쪽으로 똑같이 떨어지게 그으면 될 것 같다.</p>
+
+<div class="box attempt" id="attempt-bisector">
+<p class="box-label">시도 · 가장 가까운 두 점의 수직이등분선</p>
+<p>실제 답이 다른 두 점의 거리를 제곱하면 1번과 2번이 5, 1번과 4번이 9, 3번과 2번이 13, 3번과 4번이 17이다. 1번 $(1,1)$과 2번 $(3,0)$이 가장 가깝다.</p>
+<p>두 점의 가운데는 $(2,\frac12)$이다. 2번에서 1번으로 가는 벡터 $(-2,1)$이 직선의 법선벡터다.</p>
+$$\begin{aligned}
+-2(s-2)+(t-\tfrac12)&amp;=0\\
+-2s+t+\tfrac72&amp;=0
+\end{aligned}$$
+<p>1번부터 차례로 점수에 답의 부호를 곱하면 $\frac52,\frac52,\frac{11}2,\frac12$이다. $\sqrt5$로 나누면 거리는 약 1.118, 1.118, 2.460, 0.224다.</p>
+<p class="verdict"><b>막힌 곳.</b> 네 점을 모두 맞히지만 4번까지의 거리가 0.224뿐이다. Margin이 <a href="#fig-circles">앞의 세 직선</a>보다도 작다. 두 점만 보고 정하면 나머지 점이 얼마나 가까운지 알 수 없다.</p>
+</div>
+
+<figure id="fig-bisector">
+<p class="mm-key"><span class="is-one">●</span> 실제 답 1　<span class="is-zero">▲</span> 실제 답 0</p>
+<svg class="plot" viewBox="0 0 336 324.4" width="336" role="img" aria-label="1번과 2번을 이은 선분의 수직이등분선. 4번이 이 직선에 아주 가깝다.">
+  <path class="grid" d="M21.2 12V314.4"/>
+  <path class="grid" d="M77.2 12V314.4"/>
+  <path class="grid" d="M133.2 12V314.4"/>
+  <path class="grid" d="M189.2 12V314.4"/>
+  <path class="grid" d="M245.2 12V314.4"/>
+  <path class="grid" d="M301.2 12V314.4"/>
+  <path class="grid" d="M10 275.2H318"/>
+  <path class="grid" d="M10 219.2H318"/>
+  <path class="grid" d="M10 163.2H318"/>
+  <path class="grid" d="M10 107.2H318"/>
+  <path class="grid" d="M10 51.2H318"/>
+  <path class="axis" d="M10 163.2H318"/>
+  <path class="axis" d="M77.2 12V314.4"/>
+  <text class="tick" x="21.2" y="179.2" text-anchor="middle">−1</text>
+  <text class="tick" x="133.2" y="179.2" text-anchor="middle">1</text>
+  <text class="tick" x="189.2" y="179.2" text-anchor="middle">2</text>
+  <text class="tick" x="245.2" y="179.2" text-anchor="middle">3</text>
+  <text class="tick" x="301.2" y="179.2" text-anchor="middle">4</text>
+  <text class="tick" x="70.2" y="279.2" text-anchor="end">−2</text>
+  <text class="tick" x="70.2" y="223.2" text-anchor="end">−1</text>
+  <text class="tick" x="70.2" y="111.2" text-anchor="end">1</text>
+  <text class="tick" x="70.2" y="55.2" text-anchor="end">2</text>
+  <path class="line muted dashed" d="M133.2 107.2L245.2 163.2"/>
+  <path class="line curve" d="M99.6 314.4L250.8 12"/>
+  <path class="line muted" d="M196.4 138.8L199.9 131.6L192.8 128"/>
+  <path class="line curve" d="M133.2 275.2L122 269.6"/>
+  <text class="label" x="147.2" y="141.2" text-anchor="middle">1.118</text>
+  <text class="label" x="233.2" y="137.2" text-anchor="middle">1.118</text>
+  <text class="label" x="106.9" y="248.4" text-anchor="middle">0.224</text>
+  <text class="label" x="326" y="168.2" text-anchor="start">s</text>
+  <text class="label" x="86.2" y="18" text-anchor="middle">t</text>
+  <circle class="dot accent" cx="133.2" cy="107.2" r="6"/>
+  <text class="label" x="129.2" y="95.2" text-anchor="middle">1번</text>
+  <path class="dot warm" d="M245.2 156.2l7 13h-14Z"/>
+  <text class="label" x="266.2" y="155.2" text-anchor="middle">2번</text>
+  <circle class="dot accent" cx="77.2" cy="51.2" r="6"/>
+  <text class="label" x="96.2" y="47.2" text-anchor="middle">3번</text>
+  <path class="dot warm" d="M133.2 268.2l7 13h-14Z"/>
+  <text class="label" x="154.2" y="284.2" text-anchor="middle">4번</text>
+</svg>
+<figcaption><b>두 점에서는 멀지만 4번에는 가깝다.</b> 실선이 1번과 2번을 이은 파선의 수직이등분선이다. 그림에 써넣은 수는 1, 2, 4번에서 실선까지의 거리다.</figcaption>
+</figure>
+
+<h2 id="scale">가장 가까운 점에서 1이 되게 맞추기</h2>
+
+<p>이제 모든 점을 함께 보자. 두 무리를 가르는 $(w,b)$ 가운데 <a href="#def-margin">margin</a>이 가장 큰 것을 찾자. Margin의 식에는 분수와 최솟값이 들어 있어 그대로는 풀기 어렵다. 그런데 같은 직선을 나타내는 $(w,b)$는 여럿이므로, 그 가운데 계산하기 쉬운 것을 쓰자.</p>
+
+<h3 id="same-line">같은 직선을 나타내는 여러 $(w,b)$</h3>
+
+<p>둘째 직선에서는 $w=(-2,3)$, $b=1$이다. <a href="908-surrogate-loss-functions.html#sign">앞 장</a>처럼 점수에 답의 부호를 곱한 값을 $z$라고 하자. 1번부터 차례로 $z$는 2, 5, 7, 7이다.</p>
+
+<p>$w$와 $b$를 모두 두 배로 하면 $z$도 두 배가 된다. 그러나 점수가 0인 직선은 그대로이고, $\lVert w\rVert$도 두 배이므로 거리도 그대로다.</p>
+
+<p>이번에는 가장 작은 $z$인 2로 $w$와 $b$를 나누자. $w=(-1,\frac32)$, $b=\frac12$이고 $z$는 $1,\frac52,\frac72,\frac72$이다. 가장 작은 $z$가 1이므로 margin은 1을 $\lVert w\rVert=\frac{\sqrt{13}}2$으로 나눈 $\frac2{\sqrt{13}}\approx0.555$로 그대로다.</p>
+
+<figure id="fig-scale">
+<div class="small-multiples two">
+<div><p class="cell-title">$w=(-2,3)$, $b=1$</p><svg class="plot" viewBox="0 0 314 298" width="314" role="img" aria-label="같은 경계와 점수가 1, −1인 두 직선. 1번이 점수가 1인 직선보다 위에 있다.">
+  <path class="grid" d="M19 4V294"/>
+  <path class="grid" d="M69 4V294"/>
+  <path class="grid" d="M119 4V294"/>
+  <path class="grid" d="M169 4V294"/>
+  <path class="grid" d="M219 4V294"/>
+  <path class="grid" d="M269 4V294"/>
+  <path class="grid" d="M4 269H284"/>
+  <path class="grid" d="M4 219H284"/>
+  <path class="grid" d="M4 169H284"/>
+  <path class="grid" d="M4 119H284"/>
+  <path class="grid" d="M4 69H284"/>
+  <path class="grid" d="M4 19H284"/>
+  <path class="axis" d="M4 169H284"/>
+  <path class="axis" d="M69 4V294"/>
+  <path class="line curve" d="M4 229L284 42.3"/>
+  <path class="line muted dashed" d="M4 212.3L284 25.7"/>
+  <path class="line muted dashed" d="M4 245.7L284 59"/>
+  <text class="label" x="289" y="30.7" text-anchor="start">1</text>
+  <text class="label" x="289" y="47.3" text-anchor="start">0</text>
+  <text class="label" x="289" y="64" text-anchor="start">−1</text>
+  <circle class="dot accent" cx="119" cy="119" r="6"/>
+  <text class="label" x="121" y="107" text-anchor="middle">1번</text>
+  <path class="dot warm" d="M219 162l7 13h-14Z"/>
+  <text class="label" x="223" y="190" text-anchor="middle">2번</text>
+  <circle class="dot accent" cx="69" cy="69" r="6"/>
+  <text class="label" x="88" y="65" text-anchor="middle">3번</text>
+  <path class="dot warm" d="M119 262l7 13h-14Z"/>
+  <text class="label" x="140" y="275" text-anchor="middle">4번</text>
+</svg></div>
+<div><p class="cell-title">$w=(-1,\frac32)$, $b=\frac12$</p><svg class="plot" viewBox="0 0 314 298" width="314" role="img" aria-label="같은 경계와 점수가 1, −1인 두 직선. 점수가 1인 직선이 1번을 지난다.">
+  <path class="grid" d="M19 4V294"/>
+  <path class="grid" d="M69 4V294"/>
+  <path class="grid" d="M119 4V294"/>
+  <path class="grid" d="M169 4V294"/>
+  <path class="grid" d="M219 4V294"/>
+  <path class="grid" d="M269 4V294"/>
+  <path class="grid" d="M4 269H284"/>
+  <path class="grid" d="M4 219H284"/>
+  <path class="grid" d="M4 169H284"/>
+  <path class="grid" d="M4 119H284"/>
+  <path class="grid" d="M4 69H284"/>
+  <path class="grid" d="M4 19H284"/>
+  <path class="axis" d="M4 169H284"/>
+  <path class="axis" d="M69 4V294"/>
+  <path class="line curve" d="M4 229L284 42.3"/>
+  <path class="line muted dashed" d="M4 195.7L284 9"/>
+  <path class="line muted dashed" d="M4 262.3L284 75.7"/>
+  <text class="label" x="289" y="14" text-anchor="start">1</text>
+  <text class="label" x="289" y="47.3" text-anchor="start">0</text>
+  <text class="label" x="289" y="80.7" text-anchor="start">−1</text>
+  <circle class="dot accent" cx="119" cy="119" r="6"/>
+  <text class="label" x="113" y="108" text-anchor="middle">1번</text>
+  <path class="dot warm" d="M219 162l7 13h-14Z"/>
+  <text class="label" x="223" y="190" text-anchor="middle">2번</text>
+  <circle class="dot accent" cx="69" cy="69" r="6"/>
+  <text class="label" x="88" y="65" text-anchor="middle">3번</text>
+  <path class="dot warm" d="M119 262l7 13h-14Z"/>
+  <text class="label" x="140" y="275" text-anchor="middle">4번</text>
+</svg></div>
+</div>
+<figcaption><b>같은 경계, 다른 점수.</b> 실선은 경계이고, 오른쪽 끝의 수는 그 직선에서의 점수다. $w$와 $b$를 2로 나누면 점수가 1인 파선이 가장 가까운 1번을 지난다.</figcaption>
+</figure>
+
+<p>두 무리를 가르는 직선은 모두 이렇게 쓸 수 있다. 가장 작은 $z$를 $m$이라고 하면 $m>0$이고, $w$와 $b$를 $m$으로 나누면 가장 작은 $z$가 1이 된다. 나눈 뒤의 벡터를 다시 $w$라고 쓰면, 분자가 1이므로 margin은 $\frac1{\lVert w\rVert}$이다. 3으로 맞추어도 직선은 같지만, 1로 맞추면 식이 간단하다.</p>
+
+<h3 id="constraints">최솟값을 부등식으로 바꾸기</h3>
+
+<p>‘가장 작은 $z$가 꼭 1이다’에는 최솟값이 들어 있다. ‘모든 점에서 $z$가 1 이상이다’로 바꾸면 점마다 일차부등식이 하나씩 생긴다.</p>
+
+<p>그러면 가장 작은 $z$가 1보다 큰 $(w,b)$도 조건을 만족한다. 그래도 $\frac1{\lVert w\rVert}$을 가장 크게, 곧 $\lVert w\rVert$를 가장 작게 하는 $(w,b)$는 바뀌지 않는다.</p>
+
+<p>훈련 예에 실제 답 1과 0이 모두 있다고 하자. $w=0$이면 모든 점수가 $b$로 같아 두 무리를 가를 수 없다. 그래서 $\lVert w\rVert>0$이다. 가장 작은 $z$가 $m>1$이면 $w$와 $b$를 $m$으로 나누어도 조건을 만족하고 $\lVert w\rVert$는 줄어든다. 따라서 $\lVert w\rVert$가 가장 작을 때는 가장 작은 $z$가 꼭 1이다.</p>
+
+<p>이제 $\lVert w\rVert$ 대신 $\frac12\lVert w\rVert^2$을 가장 작게 하자. 제곱해도 크기의 순서가 같고 제곱근이 없어진다. $\frac12$을 곱하면 $w$로 미분한 값이 $w$가 되어 간단하다. 거리의 분모에는 $b$가 없으므로 $b$는 목적함수에 넣지 않는다.</p>
+
+<div class="box theorem" id="formula-program">
+<p class="box-label">공식 · margin을 가장 크게 하는 문제</p>
+<p>훈련 예는 유한 개이고 실제 답 1과 0이 모두 있으며, 두 무리를 가를 수 있다고 하자. 변수는 $w$와 $b$다.</p>
+$$\begin{aligned}
+\text{가장 작게}\quad&amp;\tfrac12\lVert w\rVert^2\\
+\text{제약}\quad&amp;y_i(w^\top x_i+b)\ge1
+\end{aligned}$$
+<p>제약을 모두 만족하는 $(w,b)$ 가운데 $w$가 가장 짧은 것을 찾는다.</p>
+</div>
+
+<h3 id="one-answer">이 문제의 답은 하나뿐일까</h3>
+
+<p>제약이 일차부등식이고 목적함수가 이차식이므로 이 문제는 <a href="776-convex-optimization-problems.html#def-quadratic">quadratic program</a>이다. 그런데 목적함수에 $b$가 없으므로 $w$는 같고 $b$만 다른 optimal solution이 여럿 있을 수도 있다. 하나뿐인지는 따로 보아야 한다.</p>
+
+<p>$w=(w_1,w_2)$라고 하면 1번의 제약은 $w_1+w_2+b\ge1$이고 2번의 제약은 $-3w_1-b\ge1$이다. 더하면 $b$가 없어진다. 실제 답이 다른 네 쌍에서 이렇게 더한다.</p>
+$$\begin{aligned}
+\text{1번과 2번}\quad&amp;{-2}w_1+w_2\ge2\\
+\text{1번과 4번}\quad&amp;3w_2\ge2\\
+\text{3번과 2번}\quad&amp;{-3}w_1+2w_2\ge2\\
+\text{3번과 4번}\quad&amp;{-w_1}+4w_2\ge2
+\end{aligned}$$
+<p>거꾸로 네 조건을 만족하는 $w$에는 제약을 모두 만족하는 $b$가 있다(<a href="#proof-unique">아래 증명</a>의 첫 단계). 그러므로 그런 $w$ 가운데 길이가 가장 짧은 것을 찾으면 된다. 가로축이 $w_1$, 세로축이 $w_2$인 평면에서는 원점에서 가장 가까운 점이다.</p>
+
+<figure id="fig-w-plane">
+<svg class="plot" viewBox="0 0 334 252" width="334" role="img" aria-label="w의 평면. 네 조건을 모두 만족하는 영역과, 그 영역에서 원점에 가장 가까운 점.">
+  <path d="M151.3 140.3L215.5 12L8 12L8 140.3Z" style="fill:var(--muted);fill-opacity:.22"/>
+  <path class="axis" d="M8 207H308"/><path class="axis" d="M218 12V242"/>
+  <text class="tick" x="18" y="224" text-anchor="middle">−2</text>
+  <text class="tick" x="125" y="224" text-anchor="middle">−1</text>
+  <text class="tick" x="226" y="111" text-anchor="start">1</text>
+  <path class="line curve" style="stroke-width:1.6;" d="M100.5 242L215.5 12"/>
+  <path class="line curve" style="stroke-width:1.6;" d="M8 140.3L308 140.3"/>
+  <path class="line curve" style="stroke-width:1.6;" d="M128 242L281.3 12"/>
+  <path class="line curve" style="stroke-width:1.6;" d="M8 209.5L308 134.5"/>
+  <text class="label" x="98" y="231" text-anchor="end">1·2번</text>
+  <text class="label" x="10" y="158.3" text-anchor="start">1·4번</text>
+  <text class="label" x="275" y="35" text-anchor="start">3·2번</text>
+  <text class="label" x="308" y="125.5" text-anchor="end">3·4번</text>
+  <path class="line accent" style="stroke-width:3" d="M218 207L151.3 140.3"/>
+  <circle class="dot curve" cx="218" cy="207" r="4.5"/>
+  <circle class="dot accent" cx="151.3" cy="140.3" r="7"/>
+  <text class="label" x="228" y="224" text-anchor="middle">O</text>
+  <text class="label" x="314" y="212" text-anchor="start">w₁</text>
+  <text class="label" x="232" y="18" text-anchor="middle">w₂</text>
+</svg>
+<figcaption><b>원점에서 가장 가까운 $w$.</b> 이 그림의 점 하나는 훈련 점이 아니라 $w$ 하나다. 네 직선에서는 거기 적힌 쌍의 조건에서 등호가 성립하고, 색칠한 영역에서는 네 조건을 모두 만족한다. 굵은 선분은 원점 O에서 이 영역의 가장 가까운 점까지 그었다.</figcaption>
+</figure>
+
+<p>색칠한 영역은 closed convex set이다. <a href="778-projected-gradient-methods.html#thm-projection">비어 있지 않은 closed convex set에는 원점에서 가장 가까운 점이 하나뿐</a>이므로 $w$가 하나로 정해진다. 이 $w$에 맞는 $b$도 하나뿐이다. 둘 이상이면 $w$를 더 짧게 할 수 있기 때문이다(아래 증명의 셋째 단계).</p>
+
+<div class="box theorem" id="thm-unique">
+<p class="box-label">정리 · margin이 가장 큰 경계는 하나뿐이다</p>
+<p>훈련 예가 유한 개이고 입력은 $\mathbb R^d$의 벡터다. 실제 답 1과 0이 모두 있고, 모든 $i$에서 $y_i(w^\top x_i+b)>0$인 $(w,b)$가 있다고 하자.</p>
+<ul>
+<li><a href="#formula-program">위 문제</a>에는 optimal solution $(w^*,b^*)$가 하나뿐이고 $w^*\ne0$이다.</li>
+<li>$(w^*,b^*)$에서 가장 작은 $y_i(w^\top x_i+b)$는 1이고, margin은 $\frac1{\lVert w^*\rVert}$이다.</li>
+<li>두 무리를 가르는 다른 모든 경계의 margin은 이보다 작다.</li>
+</ul>
+</div>
+
+<div class="box proof" id="proof-unique">
+<details>
+<summary>증명 · $b$를 없애고 원점에서 가장 가까운 $w$를 찾는다</summary>
+<p>목적함수에 $b$가 없으므로, $b$를 없애 $w$를 먼저 찾고 그다음에 $b$를 정한다.</p>
+<ol>
+<li><b>$w$에 맞는 $b$가 있을 필요충분조건은, 부호가 $+1$인 모든 $x_i$와 $-1$인 모든 $x_j$에서 $w^\top(x_i-x_j)\ge2$인 것이다.</b>
+<ul>
+<li>두 부호의 제약은 각각 $b\ge1-w^\top x_i$와 $b\le-1-w^\top x_j$다.</li>
+<li>실제 답 1과 0이 모두 있고 점이 유한 개이므로, $1-w^\top x_i$의 최댓값과 $-1-w^\top x_j$의 최솟값이 있다. 앞의 것이 뒤의 것 이하일 때만 그 사이에서 $b$를 정할 수 있다.</li>
+<li>이 조건은 모든 쌍에서 $1-w^\top x_i\le-1-w^\top x_j$라는 뜻이다. 이항하면 $w^\top(x_i-x_j)\ge2$다.</li>
+</ul></li>
+<li><b>이런 $w$ 가운데 길이가 가장 짧은 $w^*$가 하나뿐이고, $w^*\ne0$이다.</b>
+<ul>
+<li>1단계의 조건을 만족하는 $w$의 집합을 $C$라고 하자.</li>
+<li>두 무리를 가르는 $(w,b)$를 가장 작은 $z$로 나누면 제약을 모두 만족한다. 그래서 $C$는 비어 있지 않다.</li>
+<li>$C$는 일차부등식으로 정한 영역이므로 <a href="145-convexity.html#half-spaces">convex set</a>이다.</li>
+<li>$C$의 수열이 수렴하면 각 항에서 2 이상인 일차식 $w^\top(x_i-x_j)$는 극한에서도 2 이상이다. 그래서 $C$는 closed set이다.</li>
+<li>그러므로 <a href="778-projected-gradient-methods.html#thm-projection">원점에 가장 가까운 $C$의 점</a>은 정확히 하나 있다. 이 점이 $w^*$다.</li>
+<li>$w=0$은 $C$에 없으므로 $w^*\ne0$이다.</li>
+</ul></li>
+<li><b>$w^*$에 맞는 $b$도 하나뿐이다.</b>
+<ul>
+<li>$b$가 둘 이상이면 1단계의 최댓값이 최솟값보다 작다. 그러면 모든 쌍에서 $1-(w^*)^\top x_i&lt;-1-(w^*)^\top x_j$다. 이항하면 $(w^*)^\top(x_i-x_j)>2$다.</li>
+<li>쌍은 유한 개이므로 이 가운데 가장 작은 값 $c$도 2보다 크다.</li>
+<li>그러면 $\frac2cw^*$도 $C$에 있고 $w^*$보다 짧다. 2단계에 모순이다.</li>
+</ul></li>
+<li><b>$(w^*,b^*)$의 경계는 margin이 $\frac1{\lVert w^*\rVert}$이고, 두 무리를 가르는 다른 경계의 margin은 이보다 작다.</b>
+<ul>
+<li><a href="#constraints">앞에서</a> 본 대로 $(w^*,b^*)$에서 가장 작은 $z$는 1이고 margin은 $\frac1{\lVert w^*\rVert}$이다.</li>
+<li>두 무리를 가르는 경계를 하나 잡고, 가장 작은 $z$가 1이 되게 $(w,b)$를 맞추자.</li>
+<li><a href="#constraints">앞에서</a> 본 대로 $w\ne0$이고, margin은 $\frac1{\lVert w\rVert}$이다.</li>
+<li>이 $(w,b)$는 제약을 만족하므로 $\lVert w\rVert\ge\lVert w^*\rVert$다. 그래서 margin은 $\frac1{\lVert w^*\rVert}$ 이하다.</li>
+<li>등호이면 $w$의 길이도 가장 짧으므로 2단계에서 $w=w^*$이고, 3단계에서 $b=b^*$다. 같은 경계다.</li>
+</ul></li>
+</ol>
+<p><b>이 증명이 뜻하는 것.</b> 훈련 점에서 가장 멀리 떨어진 경계를 찾는 일이 원점에서 가장 가까운 점을 찾는 일로 바뀌었다. 그런 점이 하나뿐이고 그에 맞는 $b$도 하나뿐이라서 경계도 하나뿐이다. 실제 답 1과 0이 모두 있어야 쌍을 만들 수 있다. 실제 답이 모두 1이면 $w=0$과 1 이상인 모든 $b$가 optimal solution이다.</p>
+</details>
+</div>
+
+<div class="box definition" id="def-maximal">
+<p class="box-label">정의 · maximal margin classifier</p>
+<p>훈련 예가 유한 개이고 실제 답 1과 0이 모두 있으며, 두 무리를 가를 수 있다고 하자. 두 무리를 가르는 경계 가운데 margin이 가장 큰 경계로 예측하는 classifier를 <b>maximal margin classifier</b>라고 한다.</p>
+<p><a href="#formula-program">위 문제</a>의 optimal solution $(w^*,b^*)$로 $(w^*)^\top x+b^*$를 구해, 양수이면 1, 아니면 0으로 예측한다.</p>
+</div>
+
+<p><a href="907-perceptron.html#thm-convergence">Perceptron</a> 장의 $w^*$는 단위벡터였지만, 여기서는 길이가 1이 아닐 수 있다. 입력의 성분이 셋 이상이면 경계는 직선이 아니라 hyperplane이다.</p>
+
+<h2 id="check">짐작한 직선이 답인지 확인하기</h2>
+
+<p>네 점에서는 어느 직선의 margin이 가장 클까? <a href="#fig-bisector">막힌 시도</a>의 직선을 기울기까지 바꾸어 4번에서 멀어지게 하면, 1, 2, 4번까지의 거리가 모두 같아질 것 같다. 그래서 세 점의 $z$를 모두 1로 놓는다. 2번과 4번은 부호가 $-1$이므로 점수가 $-1$이다.</p>
+$$\begin{aligned}
+w_1+w_2+b&amp;=1\\
+3w_1+b&amp;=-1\\
+w_1-2w_2+b&amp;=-1
+\end{aligned}$$
+<p>셋째 식에서 둘째 식을 빼면 $w_1=-w_2$다. 그러면 첫째 식에서 $b=1$이고, 둘째 식에서 $w_1=-\frac23$이다. 따라서 $w=(-\frac23,\frac23)$이다.</p>
+
+<p>3번의 $z$는 $\frac43+1=\frac73$이므로 네 점 모두 제약을 만족한다. 경계는 $s-t=\frac32$다. $\lVert w\rVert^2=\frac89$이므로 margin은 $\frac3{2\sqrt2}\approx1.061$이다. 앞의 세 직선보다 크지만, 이보다 큰 직선은 없을까?</p>
+
+<h3 id="kkt">KKT conditions로 확인하기</h3>
+
+<p>가르는 직선을 모두 비교하는 대신 <a href="786-kkt-and-lagrangian-duality.html#def-kkt">KKT conditions</a>를 확인한다. 제약을 0 이하인 꼴로 쓴다.</p>
+$$g_i(w,b)=1-y_i(w^\top x_i+b)\le0$$
+<p>목적함수와 $g_i$가 모두 미분가능한 convex function이므로, <a href="786-kkt-and-lagrangian-duality.html#thm-sufficient">KKT conditions를 만족하면 optimal solution</a>이다.</p>
+
+<p><a href="893-regularization.html">Regularization</a> 장의 $\lambda$와 구별하려고, <a href="786-kkt-and-lagrangian-duality.html">KKT conditions</a> 장의 multiplier $\lambda_i$를 여기서는 $\alpha_i$로 쓴다. Lagrangian $\frac12\lVert w\rVert^2+\sum_i\alpha_ig_i$를 $w$로 미분하면 $w-\sum_i\alpha_iy_ix_i$이고, $b$로 미분하면 $-\sum_i\alpha_iy_i$다. 둘을 0으로 놓으면 다음과 같다.</p>
+$$w=\sum_i\alpha_iy_ix_i,\qquad \sum_i\alpha_iy_i=0$$
+<p>네 점에 이런 $\alpha_i\ge0$이 있을까? 3번의 제약에서는 등호가 성립하지 않으므로 complementary slackness에 따라 $\alpha_3=0$이다. 나머지 셋은 다음을 만족해야 한다.</p>
+$$\begin{aligned}
+\alpha_1-\alpha_2-\alpha_4&amp;=0\\
+\alpha_1-3\alpha_2-\alpha_4&amp;=-\tfrac23\\
+\alpha_1+2\alpha_4&amp;=\tfrac23
+\end{aligned}$$
+<p>첫째 식은 $\sum_i\alpha_iy_i=0$이고, 나머지 둘은 $w$의 두 성분이다. 첫째 식에서 둘째 식을 빼면 $2\alpha_2=\frac23$이므로 $\alpha_2=\frac13$이다. 첫째 식의 $\alpha_1=\frac13+\alpha_4$를 셋째 식에 넣으면 $3\alpha_4=\frac13$이므로 $\alpha_4=\frac19$, $\alpha_1=\frac49$다. 모두 0 이상이므로 짐작한 $(w,b)$가 optimal solution이다. <a href="#fig-w-plane">$w$의 평면</a>에서 굵은 선분의 끝점이 바로 이 $w$다.</p>
+
+<figure id="fig-combination">
+<p class="mm-key"><span class="is-one">●</span> 실제 답 1　<span class="is-zero">▲</span> 실제 답 0</p>
+<div class="small-multiples two">
+<div><p class="cell-title">등호가 성립하는 세 점</p><svg class="plot" viewBox="0 0 314 278" width="314" role="img" aria-label="경계 s−t=3/2와 점수가 1, −1인 두 직선. 1번은 점수가 1인 직선, 2번과 4번은 −1인 직선 위에 있다.">
+  <path class="grid" d="M19 4V274"/>
+  <path class="grid" d="M69 4V274"/>
+  <path class="grid" d="M119 4V274"/>
+  <path class="grid" d="M169 4V274"/>
+  <path class="grid" d="M219 4V274"/>
+  <path class="grid" d="M269 4V274"/>
+  <path class="grid" d="M4 239H284"/>
+  <path class="grid" d="M4 189H284"/>
+  <path class="grid" d="M4 139H284"/>
+  <path class="grid" d="M4 89H284"/>
+  <path class="grid" d="M4 39H284"/>
+  <path class="axis" d="M4 139H284"/>
+  <path class="axis" d="M69 4V274"/>
+  <path class="line curve" d="M9 274L279 4"/>
+  <path class="line muted dashed" d="M4 204L204 4"/>
+  <path class="line muted dashed" d="M84 274L284 74"/>
+  <text class="label" x="184" y="14" text-anchor="middle">1</text>
+  <text class="label" x="259" y="14" text-anchor="middle">0</text>
+  <text class="label" x="289" y="79" text-anchor="start">−1</text>
+  <circle class="line curve" style="stroke-width:1.6" cx="119" cy="89" r="11"/>
+  <circle class="dot accent" cx="119" cy="89" r="6"/>
+  <text class="label" x="99" y="81" text-anchor="middle">1번</text>
+  <circle class="line curve" style="stroke-width:1.6" cx="219" cy="139" r="11"/>
+  <path class="dot warm" d="M219 132l7 13h-14Z"/>
+  <text class="label" x="241" y="152" text-anchor="middle">2번</text>
+  <circle class="dot accent" cx="69" cy="39" r="6"/>
+  <text class="label" x="88" y="35" text-anchor="middle">3번</text>
+  <circle class="line curve" style="stroke-width:1.6" cx="119" cy="239" r="11"/>
+  <path class="dot warm" d="M119 232l7 13h-14Z"/>
+  <text class="label" x="147" y="247" text-anchor="middle">4번</text>
+</svg></div>
+<div><p class="cell-title">세 점으로 만든 $w$</p><svg class="plot" viewBox="0 0 292 250" width="292" role="img" aria-label="세 화살표를 차례로 이으면 원점에서 (−2/3, 2/3)까지 간다.">
+  <path class="axis" d="M6 204H286"/><path class="axis" d="M166 20V244"/>
+  <path class="line curve" d="M166 204L64.3 102.3"/>
+  <path transform="translate(59.3 97.3) rotate(-135.0)" style="fill:var(--ink)" d="M0 0l-11 -5 2 5 -2 5Z"/>
+  <path class="line accent" d="M166 204L232.2 137.8"/>
+  <path transform="translate(237.1 132.9) rotate(-45.0)" style="fill:var(--accent)" d="M0 0l-11 -5 2 5 -2 5Z"/>
+  <path class="line warm" d="M237.1 132.9L84.1 132.9"/>
+  <path transform="translate(77.1 132.9) rotate(180.0)" style="fill:var(--warm)" d="M0 0l-11 -5 2 5 -2 5Z"/>
+  <path class="line warm" d="M77.1 132.9L62.5 103.6"/>
+  <path transform="translate(59.3 97.3) rotate(-116.6)" style="fill:var(--warm)" d="M0 0l-11 -5 2 5 -2 5Z"/>
+  <text class="label" x="213.6" y="176.4" text-anchor="start">4/9 × 1번</text>
+  <text class="label" x="209.1" y="123.9" text-anchor="middle">−1/3 × 2번</text>
+  <text class="label" x="56.2" y="87.1" text-anchor="middle">−1/9 × 4번</text>
+  <text class="label" x="100.7" y="162.7" text-anchor="middle">w</text>
+</svg></div>
+</div>
+<figcaption><b>가장 가까운 세 점이 $w$를 만든다.</b> 첫 그림의 수는 그 직선에서의 점수다. 고리를 두른 세 점의 제약에서 등호가 성립한다. 둘째 그림에서는 그 입력에 $\alpha_iy_i$를 곱한 화살표를 원점부터 차례로 이었다. 그 끝까지 그은 화살표가 $w$다.</figcaption>
+</figure>
+
+<div class="box theorem" id="thm-kkt">
+<p class="box-label">정리 · optimal solution인지 확인하는 조건</p>
+<p>$(w,b)$가 <a href="#formula-program">margin을 가장 크게 하는 문제</a>의 optimal solution일 필요충분조건은, 모든 $i$에서 $y_i(w^\top x_i+b)\ge1$이고 다음을 모두 만족하는 $\alpha_i$들이 있는 것이다.</p>
+<ul>
+<li>$\alpha_i\ge0$</li>
+<li>$w=\sum_i\alpha_iy_ix_i$</li>
+<li>$\sum_i\alpha_iy_i=0$</li>
+<li>$\alpha_i\big\{y_i(w^\top x_i+b)-1\big\}=0$</li>
+</ul>
+</div>
+
+<p>충분조건인 까닭은 <a href="#kkt">앞에서</a> 적었다. 제약이 모두 일차식이므로 <a href="786-kkt-and-lagrangian-duality.html#thm-necessary">optimal solution이면 이런 $\alpha_i$가 있다</a>.</p>
+<p>훈련 점이 많아 직선을 짐작하기 어려우면, quadratic program을 푸는 프로그램으로 $(w,b)$를 구한다.</p>
+
+<h3 id="support">경계에 가장 가까운 점</h3>
+
+<p>Optimal solution에서 $z$의 최솟값은 1이고, 거리는 $z$를 $\lVert w^*\rVert$로 나눈 값이다. 그래서 $z$가 1인 점들이 경계에 가장 가깝다.</p>
+
+<div class="box definition" id="def-support">
+<p class="box-label">정의 · support vector</p>
+<p>훈련 예가 유한 개이고 실제 답 1과 0이 모두 있으며, 두 무리를 가를 수 있다고 하자. 이때 <a href="#thm-unique">optimal solution $(w^*,b^*)$는 하나뿐</a>이다. 다음을 만족하는 훈련 점을 <b>support vector</b>라고 한다.</p>
+$$y_i\big((w^*)^\top x_i+b^*\big)=1$$
+</div>
+
+<p>네 점에서는 1, 2, 4번이 support vector다. <a href="#thm-kkt">앞 정리</a>의 마지막 조건에 따라 $\alpha_i$와 $z-1$의 곱이 0이므로 $\alpha_i>0$인 점은 모두 support vector다. 거꾸로 support vector인데 $\alpha_i=0$일 수도 있다. $\alpha_i>0$인 점만 support vector라고 하는 책도 있다.</p>
+
+<h2 id="move">나머지 점을 지우거나 옮기면</h2>
+
+<p>찾은 직선은 어느 점으로 정해질까? 3번은 $\alpha_3=0$이라 $w$를 만드는 데 쓰이지 않았다. 그러면 어디에 있든 상관없을까?</p>
+
+<p class="question">3번을 아래로 내리면 직선은 어느 높이부터 바뀔까? 예상한 뒤 손잡이를 움직여 보자.</p>
+
+<figure id="fig-move" class="interactive">
+<p class="mm-key"><span class="is-one">●</span> 실제 답 1　<span class="is-zero">▲</span> 실제 답 0</p>
+<div class="plot-host" id="move-plot"></div>
+<p class="readout" id="move-read" aria-live="polite"><span>margin <b id="move-margin">1.061</b></span><span>support vector <b id="move-sv">1, 2, 4번</b></span><span>처음 직선에서 3번의 <i>z</i> <b id="move-z">2.33</b></span></p>
+<div class="controls"><div class="control"><label for="move-h">3번의 높이 <b id="move-hv">2.0</b></label><input id="move-h" type="range" min="-2" max="3" step="0.5" value="2"></div></div>
+<figcaption><b>3번의 높이에 따른 optimal solution.</b> 실선은 지금의 경계, 점선은 처음의 경계이고, 같으면 겹친다. 파선에서는 점수가 1이거나 −1이다. 고리를 두른 점이 support vector다.</figcaption>
+</figure>
+
+<p>3번의 높이가 0일 때까지는 직선이 그대로이고, 0보다 낮아지면 바뀐다. 높이가 $h$이면 처음 직선에서 $z$는 $\frac23h+1$이다. $h=0$이면 1이고, 더 낮으면 1보다 작아져 제약을 어긴다. $h=-0.5$이면 처음 직선도 3번을 맞히지만, margin이 약 0.707로 줄어 새 직선의 0.884보다 작다.</p>
+
+<div class="box theorem" id="thm-move">
+<p class="box-label">성질 · 지우거나 옮겨도 답이 그대로인 점</p>
+<p>훈련 예가 유한 개이고 실제 답 1과 0이 모두 있으며, 두 무리를 가를 수 있다고 하자. <a href="#thm-unique">하나뿐인 optimal solution</a>을 $(w^*,b^*)$라고 하자. Support vector가 아닌 점을 지우거나 $y_i\big((w^*)^\top x_i'+b^*\big)\ge1$인 자리 $x_i'$로 옮겨도 optimal solution은 $(w^*,b^*)$다. 여러 점을 함께 지우거나 옮겨도 같다.</p>
+</div>
+
+<p>Support vector가 아닌 점은 $\alpha_i=0$이라 $\sum_i\alpha_iy_ix_i$와 $\sum_i\alpha_iy_i$의 값을 바꾸지 않는다. 바꾼 뒤에도 $(w^*,b^*)$는 제약을 모두 만족하므로, 같은 $\alpha$로 <a href="#thm-kkt">KKT conditions</a>가 성립한다. 그래서 $(w^*,b^*)$는 여전히 optimal solution이다.</p>
+
+<p>다른 optimal solution은 생기지 않는다. $w^*\ne0$이므로 $\alpha_i>0$인 점이 있고, $\sum_i\alpha_iy_i=0$이므로 그런 점은 양쪽 부호에 모두 있다. 이 점들은 support vector라 그대로 남는다. 그래서 실제 답 1과 0이 모두 있고, optimal solution은 <a href="#thm-unique">하나뿐</a>이다.</p>
+
+<p>이 네 점에서는 support vector인 1번, 2번, 4번 가운데 하나만 지우면 직선이 바뀌고, margin은 각각 1.768, 1.5, 1.118이 된다. 그러나 <a href="#q-trays">확인 질문 3</a>에는 지워도 optimal solution이 그대로인 support vector가 있다.</p>
+
+<h2 id="answer">처음 질문의 답</h2>
+
+<div class="box key" id="box-answer">
+<p class="box-label">margin이 가장 큰 직선을 찾는 법</p>
+<p>훈련 예가 유한 개이고 실제 답 1과 0이 모두 있으며, 두 무리를 가를 수 있다고 하자. <b>모든 훈련 점에서 점수에 답의 부호를 곱한 값이 1 이상이라는 제약 아래 $\frac12\lVert w\rVert^2$을 가장 작게 하는 $(w,b)$를 구한다.</b></p>
+<p>그런 $(w,b)$는 하나뿐이고 margin은 $\frac1{\lVert w\rVert}$이다. 짐작한 $(w,b)$가 맞는지는 제약을 지키는지와 <a href="#thm-kkt">조건을 만족하는 $\alpha_i$</a>가 있는지로 확인한다.</p>
+<p>네 점에서는 직선 $s-t=\frac32$이고 margin은 약 1.061이다.</p>
+</div>
+
+<p><a href="#attempt-bisector">막힌 시도</a>에서는 훈련 점끼리의 거리만 보았다. <a href="145-convexity.html#convex-hull">Convex hull</a>은 점들의 convex combination을 모두 모은 집합이다. 점이 둘이면 두 점을 이은 선분이다. 두 무리의 convex hull에서 가장 가까운 두 점을 한 쌍 찾아 수직이등분선을 그으면 margin이 가장 큰 직선이 나온다.</p>
+
+<figure id="fig-hulls">
+<p class="mm-key"><span class="is-one">●</span> 실제 답 1　<span class="is-zero">▲</span> 실제 답 0</p>
+<svg class="plot" viewBox="0 0 336 324.4" width="336" role="img" aria-label="1번과 3번을 이은 선분, 2번과 4번을 이은 선분, 가장 가까운 두 점과 그 수직이등분선.">
+  <path class="grid" d="M21.2 12V314.4"/>
+  <path class="grid" d="M77.2 12V314.4"/>
+  <path class="grid" d="M133.2 12V314.4"/>
+  <path class="grid" d="M189.2 12V314.4"/>
+  <path class="grid" d="M245.2 12V314.4"/>
+  <path class="grid" d="M301.2 12V314.4"/>
+  <path class="grid" d="M10 275.2H318"/>
+  <path class="grid" d="M10 219.2H318"/>
+  <path class="grid" d="M10 163.2H318"/>
+  <path class="grid" d="M10 107.2H318"/>
+  <path class="grid" d="M10 51.2H318"/>
+  <path class="axis" d="M10 163.2H318"/>
+  <path class="axis" d="M77.2 12V314.4"/>
+  <text class="tick" x="21.2" y="179.2" text-anchor="middle">−1</text>
+  <text class="tick" x="133.2" y="179.2" text-anchor="middle">1</text>
+  <text class="tick" x="189.2" y="179.2" text-anchor="middle">2</text>
+  <text class="tick" x="245.2" y="179.2" text-anchor="middle">3</text>
+  <text class="tick" x="301.2" y="179.2" text-anchor="middle">4</text>
+  <text class="tick" x="70.2" y="223.2" text-anchor="end">−1</text>
+  <text class="tick" x="70.2" y="111.2" text-anchor="end">1</text>
+  <text class="tick" x="70.2" y="55.2" text-anchor="end">2</text>
+  <path class="line accent" style="stroke-width:4" d="M133.2 107.2L77.2 51.2"/>
+  <path class="line warm" style="stroke-width:4" d="M245.2 163.2L133.2 275.2"/>
+  <path class="line muted dashed" d="M133.2 107.2L217.2 191.2"/>
+  <path class="line curve" d="M10 314.4L312.4 12"/>
+  <circle class="dot hollow" cx="217.2" cy="191.2" r="5.5"/>
+  <text class="label" x="229.2" y="205.2" text-anchor="start">(2.5, −0.5)</text>
+  <text class="label" x="326" y="168.2" text-anchor="start">s</text>
+  <text class="label" x="86.2" y="18" text-anchor="middle">t</text>
+  <circle class="dot accent" cx="133.2" cy="107.2" r="6"/>
+  <text class="label" x="145.2" y="97.2" text-anchor="middle">1번</text>
+  <path class="dot warm" d="M245.2 156.2l7 13h-14Z"/>
+  <text class="label" x="265.2" y="157.2" text-anchor="middle">2번</text>
+  <circle class="dot accent" cx="77.2" cy="51.2" r="6"/>
+  <text class="label" x="96.2" y="47.2" text-anchor="middle">3번</text>
+  <path class="dot warm" d="M133.2 268.2l7 13h-14Z"/>
+  <text class="label" x="154.2" y="287.2" text-anchor="middle">4번</text>
+</svg>
+<figcaption><b>1번에서 가장 가까운 곳은 2번이 아니다.</b> 두 굵은 선분이 두 무리의 convex hull이다. 가장 가까운 곳은 2번과 4번을 이은 선분 위에 속을 비워 그린 점이다. 실선은 1번과 이 점의 수직이등분선이다.</figcaption>
+</figure>
+
+<div class="box proof" id="hulls">
+<details>
+<summary>증명 · 이 수직이등분선이 margin이 가장 큰 경계다</summary>
+<p>훈련 예의 조건은 <a href="#formula-program">margin을 가장 크게 하는 문제</a>에서와 같다. $\alpha$로 두 convex hull의 점을 만들고 더 가까운 쌍이 없음을 보인다.</p>
+<ol>
+<li><b>$w^*$는 두 convex hull의 점 $p$, $r$을 잇는 벡터의 양수배다.</b>
+<ul>
+<li><a href="#thm-kkt">KKT conditions</a>를 만족하는 $\alpha$를 잡고, 부호가 $+1$인 점의 $\alpha_i$를 모두 더한 값을 $k$라고 하자. $\sum_i\alpha_iy_i=0$이므로 부호가 $-1$인 점에서 더해도 $k$다. $w^*\ne0$이라 양수인 $\alpha_i$가 있으므로 $k>0$이다.</li>
+<li>$p=\frac1k\sum_{y_i=1}\alpha_ix_i$, $r=\frac1k\sum_{y_i=-1}\alpha_ix_i$로 둔다. 곱한 수가 0 이상이고 합이 1이므로 각각 두 convex hull의 점이다.</li>
+<li>그러면 $w^*=\sum_i\alpha_iy_ix_i=k(p-r)$이다.</li>
+</ul></li>
+<li><b>$p$와 $r$의 수직이등분선이 optimal solution의 경계이고, 두 점의 거리는 $\frac2{\lVert w^*\rVert}$다.</b>
+<ul>
+<li>$\alpha_i>0$인 점의 점수는 부호와 같다. $p$와 $r$은 이런 점들의 convex combination이므로 점수가 각각 1과 $-1$이다.</li>
+<li>두 점의 가운데에서는 점수가 0이다. $w^*$가 $p-r$과 평행하므로 경계는 두 점을 이은 선분에 수직이다.</li>
+<li>두 점수의 차는 $(w^*)^\top(p-r)=2$다. 두 벡터의 방향이 같으므로 좌변은 $\lVert w^*\rVert\lVert p-r\rVert$다.</li>
+</ul></li>
+<li><b>두 convex hull에서 이보다 가까운 쌍은 없고, 거리가 같은 다른 쌍으로 그어도 같은 경계다.</b>
+<ul>
+<li>제약에 따라 두 convex hull의 아무 점 $p'$, $r'$에서도 점수는 각각 1 이상, $-1$ 이하다. 그래서 $(w^*)^\top(p'-r')\ge2$다.</li>
+<li><a href="091-inner-product-spaces.html#thm-cauchy">Cauchy–Schwarz inequality</a>에 따라 $\lVert w^*\rVert\lVert p'-r'\rVert\ge2$다. 그래서 $p$와 $r$이 가장 가깝다.</li>
+<li>$p'$, $r'$의 거리도 $\frac2{\lVert w^*\rVert}$이면 위의 부등식에서 모두 등호가 성립한다. 그러면 점수가 1과 $-1$이고 $p'-r'$은 $w^*$의 양수배이므로, 수직이등분선은 같은 경계다.</li>
+</ul></li>
+</ol>
+<p>네 점에서는 $k=\frac49$이고 $p$는 1번이다. $r$은 $\frac34(3,0)+\frac14(1,-2)=(\frac52,-\frac12)$이다.</p>
+<p><b>이 증명이 뜻하는 것.</b> Margin이 가장 큰 경계를 찾는 일과 두 convex hull에서 가장 가까운 두 점을 찾는 일은 같은 문제다. 그 두 점의 거리의 절반이 가장 큰 margin이다.</p>
+</details>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+<ul>
+<li>2번과 4번의 한가운데 $(2,-1)$에 실제 답이 1인 점이 하나 더 있으면 어떻게 될까? 이때는 제약을 모두 만족하는 $(w,b)$가 없다. 그 까닭과 문제를 바꾸는 법은 <a href="910-support-vector-machines.html">Support vector machine</a> 장에서 다룰 예정이다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+<div class="box recap">
+<p class="box-label">이 장에서 기억할 것</p>
+<p>훈련 예가 유한 개이고 실제 답 1과 0이 모두 있으며, 두 무리를 가를 수 있다고 하자.</p>
+<ul>
+<li>가장 작은 $y_i(w^\top x_i+b)$가 1이 되게 $w$와 $b$를 맞추면 <a href="#same-line">margin은 $\frac1{\lVert w\rVert}$</a>이다.</li>
+<li>모든 훈련 점에서 $y_i(w^\top x_i+b)$가 1 이상이라는 제약 아래 <a href="#formula-program">$\frac12\lVert w\rVert^2$을 가장 작게</a> 하면 margin이 가장 큰 경계를 얻는다. 그런 경계는 <a href="#thm-unique">하나뿐</a>이다.</li>
+<li><a href="#def-support">Support vector</a>는 이 경계에 가장 가까운 훈련 점이다. 나머지 점은 <a href="#thm-move">지우거나, optimal solution에서 계산한 $y_i(w^\top x_i+b)$가 1 이상인 자리로 옮겨도</a> optimal solution이 그대로다.</li>
+</ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="q-scale">
+<p class="box-label">질문 1 · 같은 직선, 다른 $(w,b)$</p>
+<p><a href="#fig-three-lines">네 점</a>에서 $w=(-2,2)$, $b=3$은 제약을 모두 만족하는가? Margin은 얼마인가? Optimal solution인가?</p>
+<details><summary>답 보기</summary>
+<p>$z$가 3, 3, 7, 3이므로 제약을 모두 만족한다. $\lVert w\rVert=2\sqrt2$이고 가장 작은 $z$가 1이 아니라 3이므로, margin은 $\frac3{2\sqrt2}$이다. 가장 큰 margin과 같다.</p>
+<p>그러나 $\frac12\lVert w\rVert^2=4$는 <a href="#check">앞에서 찾은 optimal solution</a>의 값 $\frac12\cdot\frac89=\frac49$보다 크므로 optimal solution은 아니다. 3으로 나누면 optimal solution이 된다.</p>
+</details>
+</div>
+
+<div class="box try" id="q-candidate">
+<p class="box-label">질문 2 · 양쪽에서 등호이면 답일까</p>
+<p>네 점에서 $w=(-\frac12,1)$, $b=\frac12$은 제약을 모두 만족하고, 1번과 2번에서 등호가 성립한다. <a href="#thm-kkt">KKT conditions</a>로 optimal solution인지 판단해 보자.</p>
+<details><summary>답 보기</summary>
+<p>아니다. 3번과 4번의 $z$는 $\frac52$와 2라서 $\alpha_3=\alpha_4=0$이어야 한다. $\sum_i\alpha_iy_i=0$에서 $\alpha_1=\alpha_2$이므로 $w=\alpha_1(-2,1)$이어야 하는데, $(-\frac12,1)$은 $(-2,1)$의 배수가 아니다.</p>
+<p>이 $(w,b)$는 <a href="#fig-circles">첫째 직선</a>이다.</p>
+</details>
+</div>
+
+<div class="box try" id="q-trays">
+<p class="box-label">질문 3 · support vector를 지우면</p>
+<p>온도가 10, 15, 20, 25, 30, 35&nbsp;°C인 <a href="907-perceptron.html#trays">모종판 여섯 개</a>에서 입력을 $(u,u^2)$으로 쓴다. $u$는 온도에서 22.5를 빼고 5로 나눈 수다. 20&nbsp;°C와 25&nbsp;°C의 부호가 $+1$이고 나머지는 $-1$이다.</p>
+<p>$w=(0,-1)$, $b=\frac54$가 optimal solution임을 확인하자. 15, 25, 30&nbsp;°C의 $\alpha_i$를 차례로 $\frac16,\frac12,\frac13$로, 나머지를 0으로 둔다. 20&nbsp;°C의 판은 support vector인가? 이 판을 지우면 optimal solution이 바뀌는가?</p>
+<details><summary>답 보기</summary>
+<p>낮은 온도부터 $y_i(w^\top x_i+b)$는 5, 1, 1, 1, 1, 5다. 모두 1 이상이고, $\alpha_i>0$인 판에서는 1이다. $\sum_i\alpha_iy_i$는 $-\frac16+\frac12-\frac13=0$이다. $\sum_i\alpha_iy_ix_i$의 첫 성분은 $\frac14+\frac14-\frac12=0$, 둘째 성분은 $-\frac38+\frac18-\frac34=-1$이라 $w$와 같다.</p>
+<p>20&nbsp;°C의 $z$도 1이므로 support vector다. 그런데 $\alpha_i=0$이므로, 지워도 같은 $\alpha$로 KKT conditions가 성립해 optimal solution은 그대로다.</p>
+</details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  // 높이, 15배 한 (w1, w2, b), support vector의 번호, margin, 처음 직선에서 3번의 값
+  const states = [[-2.0, [-30, 10, 35], [1, 3, 4], "0.474", "−0.33"], [-1.5, [-24, 12, 33], [3, 4], "0.559", "0.00"], [-1.0, [-15, 15, 30], [2, 3, 4], "0.707", "0.33"], [-0.5, [-12, 12, 21], [2, 3, 4], "0.884", "0.67"], [0.0, [-10, 10, 15], [1, 2, 3, 4], "1.061", "1.00"], [0.5, [-10, 10, 15], [1, 2, 4], "1.061", "1.33"], [1.0, [-10, 10, 15], [1, 2, 4], "1.061", "1.67"], [1.5, [-10, 10, 15], [1, 2, 4], "1.061", "2.00"], [2.0, [-10, 10, 15], [1, 2, 4], "1.061", "2.33"], [2.5, [-10, 10, 15], [1, 2, 4], "1.061", "2.67"], [3.0, [-10, 10, 15], [1, 2, 4], "1.061", "3.00"]];
+  const range = document.getElementById('move-h');
+  const host = document.getElementById('move-plot');
+  const current = () => states[Math.round((Number(range.value) + 2) * 2)];
+  const ratio = 6.4 / 6;
+  const fig = Plot.create(host, {
+    x: [-1.6, 4.4], y: [-3, 3.4], aspect: ratio, maxWidth: 430,
+    xTicks: [-1, 1, 2, 3, 4], yTicks: [-2, -1, 1, 2, 3],
+    xFormat: x => x === 3 ? '' : String(x).replace('-', '−'), yFormat: () => '',
+    pad: {l: 12, r: 22, t: 18, b: 16},
+    label: '네 점과 margin이 가장 큰 경계. 3번의 높이를 바꾸면 높이 0까지는 경계가 그대로이고 그 아래에서는 바뀐다.'
+  }, function (fig) {
+    const s = current();
+    const line = (w, c, cls, dash) => {
+      const at = x => [x, -(w[0] * x + c) / w[1]];
+      const node = fig.line(at(-1.6), at(4.4), {cls: cls});
+      if (dash) node.style.strokeDasharray = dash;
+    };
+    line([-2, 2], 3, 'curve', '1 6');
+    line(s[1], s[1][2] - 15, 'muted', '6 5');
+    line(s[1], s[1][2] + 15, 'muted', '6 5');
+    line(s[1], s[1][2], 'curve');
+    fig.text([4.4, 0], 's', {dx: 8, dy: 5, anchor: 'start'});
+    fig.text([0, 3.4], 't', {dx: 0, dy: -5, anchor: 'middle'});
+    [-2, -1, 1, 2].forEach(y => fig.text([0, y], String(y).replace('-', '−'), {dx: -13, dy: 4, anchor: 'end'}).setAttribute('class', 'tick halo'));
+    const points = [[1, 1], [3, 0], [0, s[0]], [1, -2]];
+    points.forEach((p, i) => {
+      if (s[2].includes(i + 1)) {
+        const ring = fig.point(p, {cls: 'curve', r: 11});
+        ring.setAttribute('class', 'line curve');
+        ring.style.strokeWidth = '1.6';
+      }
+      if (i % 2 === 0) fig.point(p, {cls: 'accent', r: 6});
+      else {
+        const mark = fig.point(p, {cls: 'warm', r: 6});
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('class', 'dot warm');
+        path.setAttribute('d', 'M' + fig.sx(p[0]) + ' ' + (fig.sy(p[1]) - 7) + 'l7 13h-14Z');
+        mark.replaceWith(path);
+      }
+    });
+    fig.text(points[0], '1번', {dx: -3, dy: -16, anchor: 'middle'});
+    fig.text(points[1], '2번', {dx: 15, dy: 20, anchor: 'start'});
+    fig.text(points[2], '3번', {dx: s[0] % 1 === 0 && s[0] !== 0 && s[0] !== 3 ? -33 : -14, dy: s[0] % 1 === 0 && s[0] !== 0 ? 5 : -6, anchor: 'end'});
+    fig.text(points[3], '4번', {dx: 16, dy: 14, anchor: 'start'});
+  });
+  function show() {
+    const s = current();
+    document.getElementById('move-hv').textContent = s[0].toFixed(1).replace('-', '−');
+    document.getElementById('move-margin').textContent = s[3];
+    document.getElementById('move-sv').textContent = s[2].join(', ') + '번';
+    document.getElementById('move-z').textContent = s[4];
+    fig.redraw();
+  }
+  range.addEventListener('input', show);
+  show();
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
