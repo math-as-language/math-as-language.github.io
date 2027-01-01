@@ -3,20 +3,42 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Attention · 수학이라는 언어</title>
+<title>Attention: 쓸 때마다 필요한 자리를 찾아보기 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="deep-learning">
 <meta name="book:order" content="5180">
-<meta name="book:summary" content="긴 문장 전체를 벡터 하나에 구겨 넣지 않고, 필요한 곳을 그때그때 찾아보게 할 수 있는가?">
+<meta name="book:summary" content="긴 글 전체를 벡터 하나에 담지 않고, 쓸 때마다 필요한 자리를 찾아볼 수 있는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="긴 문장 전체를 벡터 하나에 구겨 넣지 않고, 필요한 곳을 그때그때 찾아보게 할 수 있는가?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<style>
+.seq-key { margin: .9em 0 .4em; text-align: center; font: 14px/1.6 var(--sans); color: var(--ink-soft); }
+.seq-key + figure { margin-top: 0; }
+.seq-line { text-align: center; word-break: keep-all; }
+.seq-line .num { color: var(--accent); }
+.seq-line .han { color: var(--warm); }
+.chapter .table-wrap :is(td, th) { padding-inline: 8px; text-align: center; }
+.chapter .table-wrap td { font-variant-numeric: tabular-nums; }
+.chapter .table-wrap small { display: block; font-size: 12.5px; font-weight: 400; color: var(--muted); white-space: nowrap; }
+#fig-turn .button-row { justify-content: center; }
+@media (max-width: 411px) {
+  .chapter .table-wrap :is(td, th) { padding-inline: 4px; }
+  .chapter #table-pairs :is(td, th) { padding-inline: 3px; }
+}
+@media (max-width: 359px) {
+  .chapter .table-wrap table { font-size: 13.5px; }
+  .chapter .table-wrap :is(td, th) { padding-inline: 2px; }
+  .chapter #table-pairs small { font-size: 11.5px; }
+  .chapter #table-pairs :is(td, th) { padding-inline: 1px; }
+}
+</style>
+<meta name="description" content="긴 글 전체를 벡터 하나에 담지 않고, 쓸 때마다 필요한 자리를 찾아볼 수 있는가?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/978-attention-mechanism.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="Attention">
-<meta property="og:description" content="긴 문장 전체를 벡터 하나에 구겨 넣지 않고, 필요한 곳을 그때그때 찾아보게 할 수 있는가?">
+<meta property="og:title" content="Attention: 쓸 때마다 필요한 자리를 찾아보기">
+<meta property="og:description" content="긴 글 전체를 벡터 하나에 담지 않고, 쓸 때마다 필요한 자리를 찾아볼 수 있는가?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/978-attention-mechanism.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +54,460 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>Attention</h1>
-  <p class="lead">긴 문장 전체를 벡터 하나에 구겨 넣지 않고, 필요한 곳을 그때그때 찾아보게 할 수 있는가?</p>
+  <h1>Attention: 쓸 때마다 필요한 자리를 찾아보기</h1>
+  <p class="lead">긴 글 전체를 벡터 하나에 담지 않고, 쓸 때마다 필요한 자리를 찾아볼 수 있는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">긴 수를 한글로 적기</h2>
+
+<p>앞 장의 network에는 '만'이라는 글자가 없어서 9999까지만 쓸 수 있었다. '만'을 더하면 여덟 자리 수도 쓸 수 있다.</p>
+
+<p class="seq-line"><b class="num">12345678</b> → <b class="han">천이백삼십사만오천육백칠십팔</b></p>
+
+<p>1부터 99999999까지의 수를 이렇게 적자. 수를 10000으로 나눈 몫과 나머지는 모두 9999 이하이므로 <a href="977-sequence-to-sequence-models.html#problem">앞 장의 규칙</a>으로 적을 수 있다.</p>
+<ul>
+<li>몫이 2 이상이면 몫을 적고 '만'을 붙인다. 몫이 1이면 '만'만 적고, 0이면 둘 다 적지 않는다.</li>
+<li>이어서 나머지를 적는다. 0이면 적지 않는다.</li>
+</ul>
+<p>그래서 10000은 만, 110000은 십일만, 20325는 이만삼백이십오다.</p>
+
+<p>Network는 앞 장과 같다. Encoder가 숫자를 모두 읽고 마지막 state인 $h_T$와 $C_T$를 넘기면, decoder가 글자를 하나씩 쓴다. 두 벡터의 성분은 32개씩이므로, <b>숫자가 하나든 여덟 개든 넘기는 수는 똑같이 64개다.</b> 긴 수도 짧은 수만큼 잘 옮길까?</p>
+
+<p>훈련할 수는 1부터 8까지에서 자릿수를 먼저 뽑고, 그 자릿수의 수 가운데 하나를 뽑아 정했다. 처음 가중치와 훈련할 수를 바꾸며 network 100개를 따로 훈련했고, 가중치를 2000번씩 고쳤다. 시험에는 그 network의 훈련에 없던 수만 쓰고, '끝'까지 모두 맞아야 맞게 쓴 것으로 센다.</p>
+
+<p class="seq-key">흐린 점 하나는 시험한 수 가운데 network 하나가 맞게 쓴 수의 비율이다. 선으로 이은 점은 network 100개의 평균이다.</p>
+<figure id="fig-first">
+<div class="plot-host" id="first-plot"></div>
+<figcaption><b>여덟 자리 수는 평균하면 절반도 맞게 쓰지 못했다.</b> 2000번 고친 뒤의 결과다. 흐린 점은 옆으로 조금씩 옮겨 그렸다.</figcaption>
+</figure>
+
+<p>두 자리부터 네 자리까지의 평균은 98%가 넘지만, 그 뒤로는 수가 길수록 낮아져 여덟 자리에서는 약 42%다. 한 자리 수의 시험은 network마다 2개뿐이라 하나만 틀려도 50%가 된다.</p>
+
+<p class="question">긴 글 전체를 벡터 하나에 담지 않고, 쓸 때마다 필요한 자리를 찾아볼 수 있는가?</p>
+
+<p>여기서 긴 글은 긴 수이고, 벡터 하나는 $h_T$와 $C_T$를 이어 붙인 것이다. 필요한 자리는 지금 쓰는 글자에 필요한 숫자가 있는 곳이다.</p>
+
+<h2 id="bigger">넘기는 수를 늘리면</h2>
+
+<div class="box attempt" id="attempt-bigger">
+<p class="box-label">시도 · state를 크게 한다</p>
+<p>Hidden unit을 32개에서 64개로 늘리면 넘기는 수는 64개에서 128개가 된다. 이런 network 40개도 가중치를 2000번씩 고쳤다. 다음은 맞게 쓴 비율의 평균이다.</p>
+<div class="table-wrap" id="table-bigger">
+<table>
+<thead><tr><th scope="col">Hidden unit</th><th scope="col">여섯 자리</th><th scope="col">일곱 자리</th><th scope="col">여덟 자리</th></tr></thead>
+<tbody>
+<tr><th scope="row">32개</th><td>85%</td><td>70%</td><td>42%</td></tr>
+<tr><th scope="row">64개</th><td>97%</td><td>94%</td><td>80%</td></tr>
+</tbody>
+</table>
+</div>
+<p class="verdict"><b>남은 문제.</b> 많이 나아졌지만 여기서도 수가 길수록 비율이 낮다.</p>
+</div>
+
+<p>State를 더 크게 하거나 가중치를 더 많이 고치면 비율이 더 올라갈 수도 있다. 그래도 크기를 한번 정하면, 더 긴 수를 읽어도 넘기는 개수는 늘지 않는다. <b>입력이 길면 넘기는 것도 늘어나게 할 수는 없을까?</b></p>
+
+<div class="box proof" id="note-finite">
+<p class="box-label">덧붙임 · 크게만 하면 언제나 될까</p>
+<details>
+<summary>펼쳐 보기</summary>
+<p id="formula-finite"><b>성질.</b> Encoder가 넘기는 수가 $S$개이고, 수 하나를 32 bit로 적는다고 하자. 입력마다 정답이 서로 다르고 입력의 가짓수가 $2^{32S}$보다 많으면, 적어도 한 입력에서는 틀린다.</p>
+<p><b>증명.</b> Bit 하나는 0이나 1이므로 넘길 수 있는 것은 많아야 $2^{32S}$가지다. 입력이 더 많으므로 <a href="027-permutations-and-combinations.html#pigeonhole">개수를 비교하면</a> 똑같은 수들을 넘기는 서로 다른 두 입력이 반드시 있다. Greedy decoding으로 쓰는 답은 넘겨받은 수로 모두 정해지므로 두 답이 같다. 그런데 정답은 서로 다르므로 적어도 하나는 틀린다. $\square$</p>
+<p>우리 network에서는 $S=64$이므로 $2^{32S}=2^{2048}$이다. 받은 수를 그대로 다시 쓰는 문제라면, 617자리인 수는 $9\cdot10^{616}$개로 이보다 많으므로 그 가운데 틀리는 것이 반드시 있다. $S$가 얼마든, 자릿수가 충분히 크면 틀리는 수가 있다.</p>
+<p>여덟 자리 수는 9천만 개뿐이라 64개의 수로 모두 구별할 수 있다. 그러니 여덟 자리에서 많이 틀린 까닭은 이것이 아니다. 실수를 끝없는 자릿수로 적을 수 있다면 이 증명은 성립하지 않는다.</p>
+<p>넘기는 개수가 입력의 길이에 따라 늘어나면 이 계산을 그대로 쓸 수 없다. 그렇다고 아무리 긴 수도 맞게 쓸 수 있다는 뜻은 아니다.</p>
+</details>
+</div>
+
+<h2 id="average">모두 남기고 평균한다</h2>
+
+<p>Encoder가 넘긴 hidden state는 $h_T$뿐이다. 하지만 $h_T$를 구하는 동안 $h_1,\dots,h_T$를 이미 모두 구했다. $h_j$는 $j$번째 숫자까지 읽은 뒤의 hidden state다. <b>이번에는 이것을 모두 남기자.</b> 그러면 남는 벡터의 개수가 숫자의 개수와 함께 늘어난다.</p>
+
+<p class="seq-key">초록색은 읽는 encoder, 주황색은 쓰는 decoder다.</p>
+<figure id="fig-keep">
+<div class="small-multiples two"><div><p class="cell-title">앞 장의 network</p><svg class="plot" viewBox="0 0 270 200" width="300" role="img" aria-label="h1부터 h4까지는 점선 상자이고, h5와 C5만 decoder로 넘어간다."><rect x="20" y="12" width="230" height="40" class="line warm" rx="8" style="stroke-width:1.8"/><text class="label warm" x="135" y="37" text-anchor="middle">decoder</text><rect x="15" y="105" width="34" height="34" class="line muted" rx="8" style="stroke-width:1.8;stroke-dasharray:4 4"/><text class="label muted" x="32" y="127" text-anchor="middle">h<tspan dy="4" font-size="11">1</tspan></text><path class="line accent" d="M32.0 174.0L32.0 142.0" style="stroke-width:1.6"/><path class="line accent" d="M28.9 147.7L32.0 142.0L35.1 147.7" style="stroke-width:1.6"/><text class="label accent" x="32" y="192" text-anchor="middle">2</text><rect x="61" y="105" width="34" height="34" class="line muted" rx="8" style="stroke-width:1.8;stroke-dasharray:4 4"/><text class="label muted" x="78" y="127" text-anchor="middle">h<tspan dy="4" font-size="11">2</tspan></text><path class="line accent" d="M78.0 174.0L78.0 142.0" style="stroke-width:1.6"/><path class="line accent" d="M74.9 147.7L78.0 142.0L81.1 147.7" style="stroke-width:1.6"/><text class="label accent" x="78" y="192" text-anchor="middle">0</text><path class="line accent" d="M50.0 122.0L59.0 122.0" style="stroke-width:1.6"/><path class="line accent" d="M54.6 119.6L59.0 122.0L54.6 124.4" style="stroke-width:1.6"/><rect x="107" y="105" width="34" height="34" class="line muted" rx="8" style="stroke-width:1.8;stroke-dasharray:4 4"/><text class="label muted" x="124" y="127" text-anchor="middle">h<tspan dy="4" font-size="11">3</tspan></text><path class="line accent" d="M124.0 174.0L124.0 142.0" style="stroke-width:1.6"/><path class="line accent" d="M120.9 147.7L124.0 142.0L127.1 147.7" style="stroke-width:1.6"/><text class="label accent" x="124" y="192" text-anchor="middle">3</text><path class="line accent" d="M96.0 122.0L105.0 122.0" style="stroke-width:1.6"/><path class="line accent" d="M100.6 119.6L105.0 122.0L100.6 124.4" style="stroke-width:1.6"/><rect x="153" y="105" width="34" height="34" class="line muted" rx="8" style="stroke-width:1.8;stroke-dasharray:4 4"/><text class="label muted" x="170" y="127" text-anchor="middle">h<tspan dy="4" font-size="11">4</tspan></text><path class="line accent" d="M170.0 174.0L170.0 142.0" style="stroke-width:1.6"/><path class="line accent" d="M166.9 147.7L170.0 142.0L173.1 147.7" style="stroke-width:1.6"/><text class="label accent" x="170" y="192" text-anchor="middle">2</text><path class="line accent" d="M142.0 122.0L151.0 122.0" style="stroke-width:1.6"/><path class="line accent" d="M146.6 119.6L151.0 122.0L146.6 124.4" style="stroke-width:1.6"/><rect x="215" y="105" width="34" height="34" class="line accent" rx="8" style="stroke-width:1.8"/><text class="label" x="232" y="127" text-anchor="middle">h<tspan dy="4" font-size="11">5</tspan></text><path class="line accent" d="M232.0 174.0L232.0 142.0" style="stroke-width:1.6"/><path class="line accent" d="M228.9 147.7L232.0 142.0L235.1 147.7" style="stroke-width:1.6"/><text class="label accent" x="232" y="192" text-anchor="middle">5</text><path class="line accent" d="M188.0 122.0L213.0 122.0" style="stroke-width:1.6"/><path class="line accent" d="M208.6 119.6L213.0 122.0L208.6 124.4" style="stroke-width:1.6"/><path class="line accent" d="M232.0 103.0L232.0 56.0" style="stroke-width:3.4"/><path class="line accent" d="M228.2 63.0L232.0 56.0L235.8 63.0" style="stroke-width:3.4"/><text class="label" x="223" y="84" text-anchor="end">h<tspan dy="4" font-size="11">5</tspan><tspan dx="2" dy="-4">, C</tspan><tspan dy="4" font-size="11">5</tspan></text></svg></div><div><p class="cell-title">모두 남기는 network</p><svg class="plot" viewBox="0 0 270 200" width="300" role="img" aria-label="h1부터 h5까지에서 가는 화살표가 하나씩 decoder로 이어진다. h5와 C5를 넘기는 굵은 화살표가 하나 더 있다."><rect x="20" y="12" width="230" height="40" class="line warm" rx="8" style="stroke-width:1.8"/><text class="label warm" x="135" y="37" text-anchor="middle">decoder</text><rect x="15" y="105" width="34" height="34" class="line accent" rx="8" style="stroke-width:1.8"/><text class="label" x="32" y="127" text-anchor="middle">h<tspan dy="4" font-size="11">1</tspan></text><path class="line accent" d="M32.0 174.0L32.0 142.0" style="stroke-width:1.6"/><path class="line accent" d="M28.9 147.7L32.0 142.0L35.1 147.7" style="stroke-width:1.6"/><text class="label accent" x="32" y="192" text-anchor="middle">2</text><path class="line accent" d="M32.0 103.0L32.0 56.0" style="stroke-width:1.4"/><path class="line accent" d="M28.9 61.7L32.0 56.0L35.1 61.7" style="stroke-width:1.4"/><rect x="61" y="105" width="34" height="34" class="line accent" rx="8" style="stroke-width:1.8"/><text class="label" x="78" y="127" text-anchor="middle">h<tspan dy="4" font-size="11">2</tspan></text><path class="line accent" d="M78.0 174.0L78.0 142.0" style="stroke-width:1.6"/><path class="line accent" d="M74.9 147.7L78.0 142.0L81.1 147.7" style="stroke-width:1.6"/><text class="label accent" x="78" y="192" text-anchor="middle">0</text><path class="line accent" d="M50.0 122.0L59.0 122.0" style="stroke-width:1.6"/><path class="line accent" d="M54.6 119.6L59.0 122.0L54.6 124.4" style="stroke-width:1.6"/><path class="line accent" d="M78.0 103.0L78.0 56.0" style="stroke-width:1.4"/><path class="line accent" d="M74.9 61.7L78.0 56.0L81.1 61.7" style="stroke-width:1.4"/><rect x="107" y="105" width="34" height="34" class="line accent" rx="8" style="stroke-width:1.8"/><text class="label" x="124" y="127" text-anchor="middle">h<tspan dy="4" font-size="11">3</tspan></text><path class="line accent" d="M124.0 174.0L124.0 142.0" style="stroke-width:1.6"/><path class="line accent" d="M120.9 147.7L124.0 142.0L127.1 147.7" style="stroke-width:1.6"/><text class="label accent" x="124" y="192" text-anchor="middle">3</text><path class="line accent" d="M96.0 122.0L105.0 122.0" style="stroke-width:1.6"/><path class="line accent" d="M100.6 119.6L105.0 122.0L100.6 124.4" style="stroke-width:1.6"/><path class="line accent" d="M124.0 103.0L124.0 56.0" style="stroke-width:1.4"/><path class="line accent" d="M120.9 61.7L124.0 56.0L127.1 61.7" style="stroke-width:1.4"/><rect x="153" y="105" width="34" height="34" class="line accent" rx="8" style="stroke-width:1.8"/><text class="label" x="170" y="127" text-anchor="middle">h<tspan dy="4" font-size="11">4</tspan></text><path class="line accent" d="M170.0 174.0L170.0 142.0" style="stroke-width:1.6"/><path class="line accent" d="M166.9 147.7L170.0 142.0L173.1 147.7" style="stroke-width:1.6"/><text class="label accent" x="170" y="192" text-anchor="middle">2</text><path class="line accent" d="M142.0 122.0L151.0 122.0" style="stroke-width:1.6"/><path class="line accent" d="M146.6 119.6L151.0 122.0L146.6 124.4" style="stroke-width:1.6"/><path class="line accent" d="M170.0 103.0L170.0 56.0" style="stroke-width:1.4"/><path class="line accent" d="M166.9 61.7L170.0 56.0L173.1 61.7" style="stroke-width:1.4"/><rect x="215" y="105" width="34" height="34" class="line accent" rx="8" style="stroke-width:1.8"/><text class="label" x="232" y="127" text-anchor="middle">h<tspan dy="4" font-size="11">5</tspan></text><path class="line accent" d="M232.0 174.0L232.0 142.0" style="stroke-width:1.6"/><path class="line accent" d="M228.9 147.7L232.0 142.0L235.1 147.7" style="stroke-width:1.6"/><text class="label accent" x="232" y="192" text-anchor="middle">5</text><path class="line accent" d="M188.0 122.0L213.0 122.0" style="stroke-width:1.6"/><path class="line accent" d="M208.6 119.6L213.0 122.0L208.6 124.4" style="stroke-width:1.6"/><path class="line accent" d="M243.0 103.0L243.0 56.0" style="stroke-width:1.4"/><path class="line accent" d="M239.9 61.7L243.0 56.0L246.1 61.7" style="stroke-width:1.4"/><path class="line accent" d="M226.0 103.0L226.0 56.0" style="stroke-width:3.4"/><path class="line accent" d="M222.2 63.0L226.0 56.0L229.8 63.0" style="stroke-width:3.4"/><text class="label" x="217" y="84" text-anchor="end">h<tspan dy="4" font-size="11">5</tspan><tspan dx="2" dy="-4">, C</tspan><tspan dy="4" font-size="11">5</tspan></text></svg></div></div>
+<figcaption><b>이미 구한 $h_1,\dots,h_5$를 모두 남긴다.</b> 굵은 화살표는 처음 state로 넘기는 것, 가는 화살표는 글자를 쓸 때마다 계산에 넣는 것이다. 오른쪽의 $h_5$는 두 곳에 모두 쓴다. 점선 상자는 decoder로 넘기지 않은 것이다.</figcaption>
+</figure>
+
+<p>남긴 벡터는 decoder가 글자의 점수를 구하는 계산에 넣으려고 한다. 모두 이어 붙여 행렬을 곱하면 어떨까? $h_j$의 성분이 32개이므로 이어 붙인 벡터의 성분은 $32T$개다. 그런데 행렬의 열의 수는 한번 정하면 바뀌지 않으므로, 숫자의 개수 $T$가 달라지면 곱할 수 없다. 가장 긴 길이를 정해 두고 빈칸을 0으로 채워도, 그보다 긴 입력은 받지 못한다. 그러니 <b>$h_j$가 몇 개든 성분의 수가 늘 같은 벡터 하나로 만들자.</b></p>
+
+<h3 id="pick-or-average">하나만 꺼내기와 평균하기</h3>
+
+<p>$h_j$마다 점수를 하나씩 구하고, 점수가 가장 큰 $h_j$ 하나만 꺼내면 어떨까? 글자의 점수와는 다른 것이므로 <b>'$h_j$의 점수'</b>라고 부르자. 꺼낸 벡터의 성분은 언제나 32개다. 그런데 가장 큰 점수가 하나뿐이면, 점수를 아주 조금 바꾸어도 꺼내는 것은 그대로다. 꺼낸 것이 같으니 loss도 그대로이고, loss를 $h_j$의 점수로 미분한 값은 0이다. 그래서 $h_j$의 점수를 구하는 데만 쓰는 가중치는 gradient가 0이라, 지금까지의 방법으로는 고칠 수 없다.</p>
+
+<p>하나만 꺼내는 대신 평균하자. 0보다 크고 합이 1인 수 $\alpha_1,\dots,\alpha_T$를 곱해 모두 더한다.</p>
+$$\alpha_1h_1+\alpha_2h_2+\cdots+\alpha_Th_T$$
+<p>숫자가 몇 개든 이 벡터의 성분은 32개이고, $\alpha_j$가 1에 가까우면 $h_j$에 가깝다. 이 식은 $\alpha_j$로 미분할 수 있으므로, $\alpha_j$를 구하는 계산도 미분할 수 있게 만들면 gradient를 구해 가중치를 고칠 수 있다.</p>
+
+<p><a href="021-data-summary.html#center">대푯값 장</a>의 가중평균에서는 이렇게 곱하는 수를 가중치라고 했다. 그런데 <a href="954-neural-networks.html">neural network를 다룬 장</a>에서 가중치는 훈련으로 정하는 수다. $\alpha_j$는 글자를 쓸 때마다 새로 구하는 수이므로, <b>attention weight</b>라고 따로 부른다.</p>
+
+<h2 id="query">지금의 state로 attention weight를 구한다</h2>
+
+<p>늘 같은 수를 곱하면 글자마다 똑같은 벡터가 나온다. 20325의 첫 글자 '이'와 셋째 글자 '삼'을 쓸 때 필요한 숫자는 다르다. 그래서 시각마다 새로 구하는 decoder의 state $s_t$를 계산에 넣자. $j$번째에 어떤 숫자가 있는지도 넣어야 하므로 $h_j$도 넣자.</p>
+
+<p>두 벡터로 수 하나를 구하는 간단한 계산은 <a href="037-vectors.html#dot">내적</a>이다. $s_t$와 $h_j$는 성분이 32개씩이라 그대로 내적할 수도 있다. 하지만 $s_t$는 글자의 점수와 다음 state의 계산에도 들어간다. 내적에 쓸 벡터를 이 두 계산과 따로 조절할 수 있게, 훈련으로 정하는 행렬 $W_q$를 $s_t$에 곱하자.</p>
+$$q_t=W_qs_t$$
+<p>$q_t$를 <b>query</b>라고 한다. $W_q$의 아래첨자도 query라는 표시다. $q_t$도 $h_j$와 내적하려면 성분이 32개여야 하므로 $W_q$는 $32\times32$ 행렬이다.</p>
+
+<p>이제 $h_j$의 점수를 query와의 내적 $q_t^{\mathsf T}h_j$로 정한다. 이 수는 음수일 수도 있고, 모두 더한 값이 1이 아닐 수도 있다. 그래서 <a href="355-multinomial-logistic-regression.html#def-softmax">softmax function</a>에 넣어 0보다 크고 합이 1인 수로 바꾼다. 글자마다 새로 구하므로, 몇 번째 글자인지 나타내는 $t$도 첨자로 붙인다.</p>
+$$\alpha_{tj}=\frac{e^{q_t^{\mathsf T}h_j}}{e^{q_t^{\mathsf T}h_1}+\cdots+e^{q_t^{\mathsf T}h_T}}$$
+<p>$\alpha_{tj}$는 <b>$t$번째 글자를 쓸 때 $j$번째 숫자의 attention weight</b>다. 이 수를 곱해 평균하면 나오는 벡터를 $\bar h_t$로 쓰고 '에이치 바 티'라고 읽는다.</p>
+$$\bar h_t=\sum_{j=1}^T\alpha_{tj}h_j$$
+<p>막대는 평균이라는 표시다. $\bar h_t$의 $t$는 지금 쓰는 글자의 번호이고, $h_j$의 $j$는 숫자의 번호다. 그래서 $\bar h_5$는 다섯째 글자를 쓸 때 $h_1,\dots,h_T$에 attention weight를 곱해 평균한 것이다.</p>
+
+<p class="seq-key">$\bar h_5$로 가는 선은 굵을수록 attention weight가 크다.</p>
+<figure id="fig-attend">
+<svg class="plot" viewBox="0 0 346 308" width="480" role="img" aria-label="아래에서 2, 0, 3, 2, 5를 읽고 구한 h1부터 h5까지가 모두 남아 있다. 왼쪽의 s5에 행렬을 곱해 q5를 만들고, q5와 h1부터 h5까지로 attention weight 0.03, 0.02, 0.07, 0.85, 0.03을 구한다. 이 수를 곱해 평균하면 나오는 벡터와 s5로 글자의 점수를 구해 두 번째 이를 쓴다."><path class="line curve" d="M108.0 151.0L196.0 104.0" style="stroke-width:1.01"/><path class="line accent" d="M108.0 213.0L108.0 178.0" style="stroke-width:1.5"/><path class="line accent" d="M105.6 182.4L108.0 178.0L110.4 182.4" style="stroke-width:1.5"/><rect x="89" y="152" width="38" height="24" class="line curve" rx="4" style="stroke-width:1.4"/><text class="label" x="108" y="169" text-anchor="middle">0.03</text><rect x="91" y="215" width="34" height="34" class="line accent" rx="8" style="stroke-width:1.8"/><text class="label" x="108" y="237" text-anchor="middle">h<tspan dy="4" font-size="11">1</tspan></text><path class="line accent" d="M108.0 282.0L108.0 252.0" style="stroke-width:1.6"/><path class="line accent" d="M105.6 256.4L108.0 252.0L110.4 256.4" style="stroke-width:1.6"/><text class="label accent" x="108" y="300" text-anchor="middle">2</text><path class="line curve" d="M161.0 151.0L205.0 104.0" style="stroke-width:0.9400000000000001"/><path class="line accent" d="M161.0 213.0L161.0 178.0" style="stroke-width:1.5"/><path class="line accent" d="M158.6 182.4L161.0 178.0L163.4 182.4" style="stroke-width:1.5"/><rect x="142" y="152" width="38" height="24" class="line curve" rx="4" style="stroke-width:1.4"/><text class="label" x="161" y="169" text-anchor="middle">0.02</text><rect x="144" y="215" width="34" height="34" class="line accent" rx="8" style="stroke-width:1.8"/><text class="label" x="161" y="237" text-anchor="middle">h<tspan dy="4" font-size="11">2</tspan></text><path class="line accent" d="M161.0 282.0L161.0 252.0" style="stroke-width:1.6"/><path class="line accent" d="M158.6 256.4L161.0 252.0L163.4 256.4" style="stroke-width:1.6"/><text class="label accent" x="161" y="300" text-anchor="middle">0</text><path class="line accent" d="M126.0 232.0L142.0 232.0" style="stroke-width:1.6"/><path class="line accent" d="M137.6 229.6L142.0 232.0L137.6 234.4" style="stroke-width:1.6"/><path class="line curve" d="M214.0 151.0L214.0 104.0" style="stroke-width:1.29"/><path class="line accent" d="M214.0 213.0L214.0 178.0" style="stroke-width:1.5"/><path class="line accent" d="M211.6 182.4L214.0 178.0L216.4 182.4" style="stroke-width:1.5"/><rect x="195" y="152" width="38" height="24" class="line curve" rx="4" style="stroke-width:1.4"/><text class="label" x="214" y="169" text-anchor="middle">0.07</text><rect x="197" y="215" width="34" height="34" class="line accent" rx="8" style="stroke-width:1.8"/><text class="label" x="214" y="237" text-anchor="middle">h<tspan dy="4" font-size="11">3</tspan></text><path class="line accent" d="M214.0 282.0L214.0 252.0" style="stroke-width:1.6"/><path class="line accent" d="M211.6 256.4L214.0 252.0L216.4 256.4" style="stroke-width:1.6"/><text class="label accent" x="214" y="300" text-anchor="middle">3</text><path class="line accent" d="M179.0 232.0L195.0 232.0" style="stroke-width:1.6"/><path class="line accent" d="M190.6 229.6L195.0 232.0L190.6 234.4" style="stroke-width:1.6"/><path class="line curve" d="M267.0 151.0L223.0 104.0" style="stroke-width:6.75"/><path class="line accent" d="M267.0 213.0L267.0 178.0" style="stroke-width:1.5"/><path class="line accent" d="M264.6 182.4L267.0 178.0L269.4 182.4" style="stroke-width:1.5"/><rect x="248" y="152" width="38" height="24" class="line curve" rx="4" style="stroke-width:1.4"/><text class="label" x="267" y="169" text-anchor="middle">0.85</text><rect x="250" y="215" width="34" height="34" class="line accent" rx="8" style="stroke-width:1.8"/><text class="label" x="267" y="237" text-anchor="middle">h<tspan dy="4" font-size="11">4</tspan></text><path class="line accent" d="M267.0 282.0L267.0 252.0" style="stroke-width:1.6"/><path class="line accent" d="M264.6 256.4L267.0 252.0L269.4 256.4" style="stroke-width:1.6"/><text class="label accent" x="267" y="300" text-anchor="middle">2</text><path class="line accent" d="M232.0 232.0L248.0 232.0" style="stroke-width:1.6"/><path class="line accent" d="M243.6 229.6L248.0 232.0L243.6 234.4" style="stroke-width:1.6"/><path class="line curve" d="M320.0 151.0L232.0 104.0" style="stroke-width:1.01"/><path class="line accent" d="M320.0 213.0L320.0 178.0" style="stroke-width:1.5"/><path class="line accent" d="M317.6 182.4L320.0 178.0L322.4 182.4" style="stroke-width:1.5"/><rect x="301" y="152" width="38" height="24" class="line curve" rx="4" style="stroke-width:1.4"/><text class="label" x="320" y="169" text-anchor="middle">0.03</text><rect x="303" y="215" width="34" height="34" class="line accent" rx="8" style="stroke-width:1.8"/><text class="label" x="320" y="237" text-anchor="middle">h<tspan dy="4" font-size="11">5</tspan></text><path class="line accent" d="M320.0 282.0L320.0 252.0" style="stroke-width:1.6"/><path class="line accent" d="M317.6 256.4L320.0 252.0L322.4 256.4" style="stroke-width:1.6"/><text class="label accent" x="320" y="300" text-anchor="middle">5</text><path class="line accent" d="M285.0 232.0L301.0 232.0" style="stroke-width:1.6"/><path class="line accent" d="M296.6 229.6L301.0 232.0L296.6 234.4" style="stroke-width:1.6"/><rect x="194" y="69" width="40" height="34" class="line curve" rx="8" style="stroke-width:1.8"/><text class="label" x="214" y="91" text-anchor="middle"><tspan text-decoration="overline">h</tspan><tspan dy="4" font-size="11">5</tspan></text><rect x="12" y="69" width="40" height="34" class="line warm" rx="8" style="stroke-width:1.8"/><text class="label" x="32" y="91" text-anchor="middle">s<tspan dy="4" font-size="11">5</tspan></text><rect x="12" y="147" width="40" height="34" class="line warm" rx="8" style="stroke-width:1.8"/><text class="label" x="32" y="169" text-anchor="middle">q<tspan dy="4" font-size="11">5</tspan></text><path class="line warm" d="M32.0 104.0L32.0 145.0" style="stroke-width:1.6"/><path class="line warm" d="M35.1 139.3L32.0 145.0L28.9 139.3" style="stroke-width:1.6"/><text class="label" x="40" y="128" text-anchor="start">W<tspan dy="4" font-size="11">q</tspan></text><path class="line warm" d="M53.0 164.0L82.0 164.0" style="stroke-width:1.6"/><path class="line warm" d="M76.3 160.9L82.0 164.0L76.3 167.1" style="stroke-width:1.6"/><rect x="84" y="146" width="260" height="36" class="line muted" rx="7" style="stroke-width:1.2;stroke-dasharray:3 3"/><rect x="168" y="11" width="92" height="30" class="line curve" rx="7" style="stroke-width:1.4"/><text class="label" x="214" y="31" text-anchor="middle">글자의 점수</text><path class="line curve" d="M214.0 68.0L214.0 44.0" style="stroke-width:1.6"/><path class="line curve" d="M210.9 49.7L214.0 44.0L217.1 49.7" style="stroke-width:1.6"/><path class="line warm" d="M32.0 68.0L32.0 26.0" style="stroke-width:1.6"/><path class="line warm" d="M32.0 26.0L165.0 26.0" style="stroke-width:1.6"/><path class="line warm" d="M159.3 22.9L165.0 26.0L159.3 29.1" style="stroke-width:1.6"/><path class="line warm" d="M261.0 26.0L297.0 26.0" style="stroke-width:1.6"/><path class="line warm" d="M291.3 22.9L297.0 26.0L291.3 29.1" style="stroke-width:1.6"/><rect x="300" y="11" width="40" height="30" class="line warm" rx="7" style="stroke-width:2.4"/><text class="label warm" x="320" y="31" text-anchor="middle">이</text></svg>
+<figcaption><b>글자를 쓸 때마다 $h_1,\dots,h_5$를 새로 평균한다.</b> 20325의 다섯째 글자인 두 번째 '이'를 쓸 때다. 점선 안은 attention weight이고, 적힌 수는 실제로 구한 값이 아니라 예로 정한 것이다. 다섯째 글자를 쓰지만 넷째 숫자의 attention weight가 가장 크다. 처음 state를 넘기는 것과 방금 쓴 글자를 넣는 것은 그리지 않았다.</figcaption>
+</figure>
+
+<p>성분이 둘뿐인 작은 벡터로 직접 구해 보자. 마지막 열은 $e^{\text{점수}}$을 그 합 62.987로 나눈 것이다.</p>
+
+<div class="table-wrap" id="table-hand">
+<table>
+<caption>Query가 $q=(2,0)$일 때</caption>
+<thead><tr><th scope="col">$j$</th><th scope="col">$h_j$</th><th scope="col">$h_j$의<br>점수</th><th scope="col">$e^{\text{점수}}$</th><th scope="col">attention<br>weight</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>$(2,0)$</td><td>4</td><td>54.598</td><td>0.867</td></tr>
+<tr><td>2</td><td>$(0,2)$</td><td>0</td><td>1</td><td>0.016</td></tr>
+<tr><td>3</td><td>$(1,1)$</td><td>2</td><td>7.389</td><td>0.117</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>나온 벡터는 $0.867(2,0)+0.016(0,2)+0.117(1,1)$로, 약 $(1.851,0.149)$다. 점수가 가장 큰 $h_1$에 가깝다.</p>
+
+<h2 id="key-value">점수를 구할 벡터와 곱해 더할 벡터</h2>
+
+<p>지금까지 $h_j$는 두 계산에 들어갔다. 점수를 구할 때는 query와 내적했고, 그다음 attention weight를 곱해 더했다. 두 계산에 같은 벡터를 넣어야 할 까닭은 없다. 내적하는 벡터는 query와 성분의 수가 같아야 하지만, 곱해 더하는 벡터에는 그런 조건이 없다. 벡터 대신 수를 넣어도 된다.</p>
+
+<p>둘을 따로 정하면 점수를 구하기 좋은 벡터와, 다음 계산에 넣기 좋은 벡터를 다르게 만들 수 있다. 우리 network에서는 둘이 같지만, 다르게 정할 때도 쓸 수 있게 이름을 나눈다. 점수를 구할 때 query와 내적하는 벡터가 <b>key</b>, attention weight를 곱해 더하는 벡터가 <b>value</b>다.</p>
+
+<div class="box definition" id="def-attention">
+<p class="box-label">정의 · attention</p>
+<p>$T\ge1$이다. 벡터 $q$와 $k_1,\dots,k_T$는 성분의 수가 모두 같고, 벡터 $v_1,\dots,v_T$도 서로 성분의 수가 같다. 다음을 구하는 계산을 <b>attention</b>이라고 한다.</p>
+$$\begin{aligned}\alpha_j&amp;=\frac{e^{q^{\mathsf T}k_j}}{e^{q^{\mathsf T}k_1}+\cdots+e^{q^{\mathsf T}k_T}}\\[4pt]\bar v&amp;=\sum_{j=1}^T\alpha_jv_j\end{aligned}$$
+<ul>
+<li>$q$를 <b>query</b>, $k_j$를 <b>key</b>, $v_j$를 <b>value</b>, $\alpha_j$를 <b>attention weight</b>라고 한다.</li>
+<li>점수를 내적으로 구하므로 <b>dot-product attention</b>이라고도 한다. 점수를 다른 식으로 구해도 attention이라고 부른다.</li>
+<li>Query를 만든 sequence와 key, value를 만든 sequence가 다르면 <b>cross-attention</b>이라고 한다.</li>
+</ul>
+</div>
+
+<p>Attention에서 나온 벡터 $\bar v$는 '브이 바'라고 읽는다. 우리 network에서는 $q_t$가 query, $h_j$가 key이자 value이고, $\bar h_t$가 나온 벡터다. Query는 decoder에서, key와 value는 encoder에서 구하므로 cross-attention이다. Key와 value가 다른 network는 <a href="979-transformers.html">Transformer 장</a>에서 다룰 예정이다.</p>
+
+<p>길이가 정해진 두 벡터의 내적은 방향이 같을 때 가장 크다. Key는 앞의 표와 같은 $(2,0)$, $(0,2)$, $(1,1)$이고 value는 10, 20, 30이다. <b>Query를 셋째 key와 같은 방향으로 돌리면 셋째의 attention weight가 가장 클까?</b> 먼저 예상하고 돌려 보자. 그다음 방향을 0°로 돌리고 길이를 바꾸어 보자.</p>
+
+<figure class="interactive" id="fig-turn">
+<p class="seq-key">주황색 화살표는 query, 초록색 선은 key다.<br>숫자는 key의 번호다.</p>
+<svg class="plot" id="turn-plot" viewBox="0 0 346 318" width="440" role="img" aria-label="Query와 세 key"></svg>
+<div class="readout" aria-live="polite"><div>나온 값 <b id="turn-out"></b></div></div>
+<div class="controls"><div class="control"><label for="turn-angle">query의 방향 <b id="turn-deg"></b></label><input type="range" id="turn-angle" min="0" max="345" step="15" value="0"></div><div class="button-row" role="group" aria-label="query의 길이"><button type="button" class="tap" data-len="1" aria-pressed="false">길이 1</button><button type="button" class="tap" data-len="2" aria-pressed="true">길이 2</button><button type="button" class="tap" data-len="3" aria-pressed="false">길이 3</button></div></div>
+<figcaption><b>Query의 방향과 길이 바꾸기.</b> 방향은 $(2,0)$의 방향에서 시계 반대 방향으로 돌린 각이다. 처음에는 query가 첫째 key와 겹쳐 있다.</figcaption>
+</figure>
+
+<p>셋째가 다른 둘보다 크지는 않다. 셋째 key의 방향인 45°에서는 세 점수가 같아서 attention weight가 모두 $\frac13$이다. 셋째 key는 첫째와 둘째의 평균이라 점수도 두 점수의 평균이다. 그래서 어느 쪽으로 돌려도 셋째만 가장 커지지는 않는다.</p>
+
+<p>Query의 방향을 0°에 두고 길이를 1, 2, 3으로 늘리면 첫째의 attention weight는 약 0.665, 0.867, 0.950으로 커진다. 점수의 차이가 길이에 비례해 커지기 때문이다. <b>내적은 방향뿐 아니라 두 벡터의 길이에 따라서도 달라진다.</b> 셋째 key도 같은 방향으로 조금 늘이면, 45°에서는 셋째의 attention weight가 가장 크다.</p>
+
+<h3 id="range">나온 벡터의 범위</h3>
+
+<p>나온 값이 가장 큰 value보다 커질 수도 있을까? 그림에서는 언제나 10과 30 사이였다.</p>
+
+<div class="box theorem" id="formula-range">
+<p class="box-label">성질 · 나온 벡터의 성분</p>
+<p>Attention에서 나온 $\bar v$의 각 성분은 $v_1,\dots,v_T$의 같은 성분 가운데 가장 작은 값 이상이고 가장 큰 값 이하다.</p>
+</div>
+
+<div class="box proof" id="proof-range">
+<p class="box-label">증명</p>
+<details>
+<summary>펼쳐 보기</summary>
+<p>한 성분만 보고, $v_j$의 그 성분을 $a_j$, 그 가운데 가장 큰 값을 $M$이라고 하자. $\alpha_j\gt0$이고 $a_j\le M$이므로 $\alpha_ja_j\le\alpha_jM$이다. 모두 더하면 attention weight의 합이 1이므로</p>
+$$\sum_{j=1}^T\alpha_ja_j\le M\sum_{j=1}^T\alpha_j=M$$
+<p>이다. 가장 작은 값을 $m$이라고 하면 $a_j\ge m$이므로, 부등호의 방향만 바뀐 같은 계산으로 합은 $m$ 이상이다. $\square$</p>
+</details>
+</div>
+
+<p>Value가 하나뿐이면($T=1$) query가 무엇이든 $\bar v=v_1$이고, 점수가 모두 같으면 보통의 평균이다. 점수 하나가 나머지보다 훨씬 크면 그 attention weight가 1에 가깝고, $\bar v$는 번호가 같은 value에 가깝다. 그래도 $T\ge2$이면 나머지가 0보다 크므로 1이 되지는 않는다.</p>
+
+<h2 id="decoder">Decoder에 넣는다</h2>
+
+<p>Attention을 어디에 넣을까? Query를 만들려면 $s_t$가 있어야 하고, 나온 벡터는 글자의 점수를 구하는 식에 넣으려고 한다. 그래서 <b>$s_t$를 구한 뒤, 글자의 점수를 구하기 전</b>에 넣는다.</p>
+
+<div class="box definition" id="def-attention-decoder">
+<p class="box-label">정의 · attention을 더한 decoder</p>
+<p>앞 장의 <a href="977-sequence-to-sequence-models.html#def-encoder-decoder">encoder–decoder</a>에서 두 가지를 바꾼다.</p>
+<ul>
+<li>Encoder가 구한 $h_1,\dots,h_T$를 모두 남긴다.</li>
+<li>Decoder는 앞 장과 똑같이 $s_t$를 구한다. 그다음 <a href="#def-attention">attention</a>을 계산한다. Query는 $q_t=W_qs_t$, key와 value는 모두 $h_j$, 나온 벡터는 $\bar h_t$다. 글자와 '끝'의 점수는 앞 장의 $Vs_t+b$ 대신 다음 식으로 구한다.
+$$V\begin{pmatrix}s_t\\\bar h_t\end{pmatrix}+b$$</li>
+</ul>
+<p>$\bar h_t$는 LSTM에 넣지 않으므로 $s_{t+1}$의 식은 앞 장과 같다.</p>
+</div>
+
+<p>앞 장처럼 $s_t$를 넣고, $\bar h_t$도 함께 넣었다. 괄호는 $s_t$ 아래에 $\bar h_t$를 이어 붙인, 성분이 64개인 벡터다. 그래서 $V$의 열은 32개에서 64개로 늘어난다. 글자와 '끝'이 14가지이므로 $V$의 가중치는 448개 늘고, $W_q$의 가중치 1024개가 새로 생긴다. 둘 다 $T$와 관계없으므로 <b>한 자리 수도 여덟 자리 수도 같은 가중치로 계산한다.</b></p>
+
+<p>새로 넣은 계산은 모두 미분할 수 있으므로, 앞 장의 loss로 encoder와 decoder의 가중치와 $W_q$를 함께 고친다.</p>
+
+<div class="box proof" id="note-additive">
+<p class="box-label">덧붙임 · 점수를 다르게 구하면</p>
+<details>
+<summary>펼쳐 보기</summary>
+<p>Query를 만들 때처럼 $h_j$에도 행렬 $A$를 곱하면 어떨까? 그래도 나타낼 수 있는 점수는 늘지 않는다. $(W_qs_t)^{\mathsf T}(Ah_j)=(A^{\mathsf T}W_qs_t)^{\mathsf T}h_j$이므로, $W_q$를 $A^{\mathsf T}W_q$로 바꾼 것과 같기 때문이다. 훈련한 결과도 같다는 뜻은 아니다.</p>
+<p>Bahdanau 등은 2015년 논문에서 $h_j$의 점수를 내적 대신 hidden layer가 하나인 작은 network로 구했다.</p>
+$$w^{\mathsf T}\tanh(W_as_{t-1}+U_ah_j)$$
+<p>$W_a$, $U_a$는 행렬, $w$는 벡터이고 모두 훈련으로 정한다. 이런 attention을 <b>additive attention</b>이라고 한다. 우리 network와 달리 점수는 글자를 쓰기 전의 $s_{t-1}$로 구하고, 나온 벡터를 $s_t$의 계산에도 넣는다. Encoder도 달라서, 입력을 앞에서부터 한 번, 뒤에서부터 한 번 읽는다.</p>
+</details>
+</div>
+
+<h2 id="train">똑같이 훈련해 비교하기</h2>
+
+<p>Attention을 더하면 긴 수를 더 잘 옮길까? Hidden unit은 32개 그대로 두고, attention을 더한 network 100개도 가중치를 2000번씩 고쳤다. 앞에서 훈련한 100개와 하나씩 짝지어, encoder와 decoder에 있는 LSTM의 처음 가중치와 훈련한 수와 시험한 수를 똑같이 했다.</p>
+
+<figure id="fig-compare">
+<div class="plot-host" id="compare-plot"></div>
+<figcaption><b>네 자리부터는 수가 길수록 두 평균의 차이가 크다.</b> 2000번 고친 뒤다. 점은 network 100개의 평균이고, 세로 선은 최솟값부터 최댓값까지다. 겹치지 않게 옆으로 조금 옮겨 그렸다.</figcaption>
+</figure>
+
+<p>여덟 자리 수를 맞게 쓴 비율의 평균은 attention이 없으면 약 42%, 있으면 약 98%였다. 짝지은 것끼리 비교하면 여섯, 일곱, 여덟 자리에서는 100쌍 모두 attention을 더한 network가 더 많이 맞게 썼다.</p>
+
+<p>한 자리 수의 평균은 attention이 없으면 94%, 있으면 93%로 나아지지 않았다. Attention을 더한 network 가운데 하나는 여덟 자리 수를 79%만, 다른 하나는 다섯 자리 수를 74%만 맞게 썼다.</p>
+
+<p>가중치를 더 많이 고치거나 hidden unit을 늘린 network와도 비교해 보자. Hidden unit이 35개인 network는 가중치와 상수의 수가 attention을 더한 network보다 조금 많도록 정한 것이다.</p>
+
+<div class="table-wrap" id="table-more">
+<table>
+<caption>여덟 자리 수를 맞게 쓴 비율의 평균. Hidden unit이 64개인 것은 network 40개, 나머지는 100개씩이다. 비율 아래의 작은 글자는 최솟값과 최댓값이다.</caption>
+<thead><tr><th scope="col">Hidden<br>unit</th><th scope="col">가중치와<br>상수</th><th scope="col">2000번<br>고친 뒤</th><th scope="col">4000번<br>고친 뒤</th><th scope="col">8000번<br>고친 뒤</th></tr></thead>
+<tbody>
+<tr><th scope="rowgroup" colspan="5">Attention이 없는 network</th></tr>
+<tr><th scope="row">32개</th><td>11,982</td><td>42%<small>21~57</small></td><td>70%<small>51~84</small></td><td>88%<small>74~97</small></td></tr>
+<tr><th scope="row">35개</th><td>13,944</td><td>49%<small>25~64</small></td><td>76%<small>63~85</small></td><td>92%<small>84~97</small></td></tr>
+<tr><th scope="row">64개</th><td>40,334</td><td>80%<small>70~88</small></td><td>94%<small>83~98</small></td><td>97%<small>86~100</small></td></tr>
+</tbody>
+<tbody>
+<tr><th scope="rowgroup" colspan="5">Attention을 더한 network</th></tr>
+<tr><th scope="row">32개</th><td>13,454</td><td>98%<small>79~100</small></td><td>99%<small>93~100</small></td><td>99.5%<small>93~100</small></td></tr>
+</tbody>
+</table>
+</div>
+
+<p>크기가 비슷한, hidden unit이 35개인 network와 비교해도 2000번 고친 뒤에는 49%와 98%로 차이가 크다. 더 고치면 차이는 줄어든다. Attention 없이 hidden unit이 64개인 network도 8000번 고치면 97%다. 그러니 <b>여덟 자리 수를 옮기는 데 attention이 꼭 있어야 하는 것은 아니다.</b> 우리 실험에서 attention을 더하면 가중치는 1,472개만 늘었고, 더 적게 고치고도 긴 수를 잘 옮겼다. 다만 attention을 더한 network 하나는 8000번 고친 뒤에도 여섯 자리 수를 78%만 맞게 썼다.</p>
+
+<p>Attention이 없을 때 여덟 자리 수를 많이 틀린 까닭과, attention을 더하면 적은 횟수로 잘 된 까닭은 확인하지 않았다. 다른 문제에서도 이만큼 차이가 날지는 알 수 없다.</p>
+
+<div class="box proof" id="note-settings">
+<p class="box-label">덧붙임 · 훈련의 설정</p>
+<details>
+<summary>펼쳐 보기</summary>
+<ul>
+<li><b>시험할 수.</b> Network마다 훈련하기 전에 한 자리 수 2개, 두 자리 수 20개, 세 자리 수 200개, 네 자리부터는 500개씩을 무작위로 뽑아 남긴다.</li>
+<li><b>훈련할 수.</b> 자릿수를 같은 확률로 뽑고, 그 자릿수의 수 가운데 하나를 같은 확률로 뽑는다. 시험할 수가 나오면 같은 자릿수에서 다시 뽑는다. 한 번 고칠 때마다 64개를 뽑는다.</li>
+<li><b>크기.</b> 글자의 one-hot vector는 '만'이 늘어 성분이 14개다.</li>
+<li><b>처음 값.</b> LSTM의 처음 값은 <a href="977-sequence-to-sequence-models.html#note-settings">앞 장</a>과 같은 방법으로 정한다. 앞 장의 분산 $\frac1{32}$은 hidden unit의 수의 역수다. $V$와 $W_q$의 성분은 평균이 0인 정규분포에서 뽑고, 분산은 그 행렬의 열의 수의 역수다. $b$는 0에서 시작한다.</li>
+<li><b>고치기.</b> 앞 장처럼 64개의 loss를 평균해 gradient를 구하고, 그 길이가 1보다 크면 1로 줄여 <a href="962-adaptive-learning-rates.html#def-adam">Adam</a>으로 고친다. 네 가지 network 모두 $\eta=0.01$, $\beta_1=0.9$, $\beta_2=0.999$, $\varepsilon=10^{-8}$이다. Network에 맞추어 더 좋은 $\eta$를 찾지는 않았다. 8000번보다 더 고치거나, attention을 더하고 hidden unit의 수를 바꾼 훈련은 하지 않았다.</li>
+</ul>
+</details>
+</div>
+
+<h2 id="look">어느 숫자의 attention weight가 컸나</h2>
+
+<p>20325를 한글로 쓸 때의 attention weight를 모두 적어 보자. 서로 다른 모습을 보이는 network 둘을 일부러 뽑았다. 20325는 둘의 훈련에 없던 수이고, 둘 다 맞게 썼다.</p>
+
+<p class="seq-key">가로줄 하나가 글자 하나를 쓸 때다. 칸이 진할수록 attention weight가 크다.</p>
+<figure id="fig-weights">
+<div class="small-multiples two"><div><p class="cell-title">Network A</p><svg class="plot" viewBox="0 0 270 260" width="300" role="img" aria-label="Network A. 이와 만은 첫째, 삼과 백은 셋째, 두 번째 이는 넷째, 십과 오와 끝은 다섯째 숫자의 attention weight가 약 1이다."><text class="tick" x="154" y="12" text-anchor="middle">읽은 숫자</text><text class="label accent" x="66" y="32" text-anchor="middle">2</text><text class="label accent" x="110" y="32" text-anchor="middle">0</text><text class="label accent" x="154" y="32" text-anchor="middle">3</text><text class="label accent" x="198" y="32" text-anchor="middle">2</text><text class="label accent" x="242" y="32" text-anchor="middle">5</text><text class="label warm" x="32" y="58" text-anchor="end">이</text><rect x="44" y="40" width="44" height="27" style="fill:var(--ink);fill-opacity:0.900;stroke:var(--rule);stroke-width:1"/><text class="label" x="66" y="58" text-anchor="middle" style="fill:var(--paper)">1.00</text><rect x="88" y="40" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="132" y="40" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="176" y="40" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="220" y="40" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><text class="label warm" x="32" y="85" text-anchor="end">만</text><rect x="44" y="67" width="44" height="27" style="fill:var(--ink);fill-opacity:0.899;stroke:var(--rule);stroke-width:1"/><text class="label" x="66" y="85" text-anchor="middle" style="fill:var(--paper)">1.00</text><rect x="88" y="67" width="44" height="27" style="fill:var(--ink);fill-opacity:0.001;stroke:var(--rule);stroke-width:1"/><rect x="132" y="67" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="176" y="67" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="220" y="67" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><text class="label warm" x="32" y="112" text-anchor="end">삼</text><rect x="44" y="94" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="88" y="94" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="132" y="94" width="44" height="27" style="fill:var(--ink);fill-opacity:0.900;stroke:var(--rule);stroke-width:1"/><text class="label" x="154" y="112" text-anchor="middle" style="fill:var(--paper)">1.00</text><rect x="176" y="94" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="220" y="94" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><text class="label warm" x="32" y="139" text-anchor="end">백</text><rect x="44" y="121" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="88" y="121" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="132" y="121" width="44" height="27" style="fill:var(--ink);fill-opacity:0.900;stroke:var(--rule);stroke-width:1"/><text class="label" x="154" y="139" text-anchor="middle" style="fill:var(--paper)">1.00</text><rect x="176" y="121" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="220" y="121" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><text class="label warm" x="32" y="166" text-anchor="end">이</text><rect x="44" y="148" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="88" y="148" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="132" y="148" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="176" y="148" width="44" height="27" style="fill:var(--ink);fill-opacity:0.900;stroke:var(--rule);stroke-width:1"/><text class="label" x="198" y="166" text-anchor="middle" style="fill:var(--paper)">1.00</text><rect x="220" y="148" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><text class="label warm" x="32" y="193" text-anchor="end">십</text><rect x="44" y="175" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="88" y="175" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="132" y="175" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="176" y="175" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="220" y="175" width="44" height="27" style="fill:var(--ink);fill-opacity:0.900;stroke:var(--rule);stroke-width:1"/><text class="label" x="242" y="193" text-anchor="middle" style="fill:var(--paper)">1.00</text><text class="label warm" x="32" y="220" text-anchor="end">오</text><rect x="44" y="202" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="88" y="202" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="132" y="202" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="176" y="202" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="220" y="202" width="44" height="27" style="fill:var(--ink);fill-opacity:0.900;stroke:var(--rule);stroke-width:1"/><text class="label" x="242" y="220" text-anchor="middle" style="fill:var(--paper)">1.00</text><text class="label warm" x="32" y="247" text-anchor="end">끝</text><rect x="44" y="229" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="88" y="229" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="132" y="229" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="176" y="229" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="220" y="229" width="44" height="27" style="fill:var(--ink);fill-opacity:0.900;stroke:var(--rule);stroke-width:1"/><text class="label" x="242" y="247" text-anchor="middle" style="fill:var(--paper)">1.00</text></svg></div><div><p class="cell-title">Network B</p><svg class="plot" viewBox="0 0 270 260" width="300" role="img" aria-label="Network B. 첫 번째 이는 첫째 숫자에서 1.00, 만은 둘째에서 1.00, 삼은 셋째에서 1.00, 백은 셋째 0.14와 넷째 0.86, 두 번째 이는 넷째 1.00, 십은 넷째 0.02와 다섯째 0.98, 오는 다섯째 1.00, 끝은 첫째 0.01과 둘째 0.98이다."><text class="tick" x="154" y="12" text-anchor="middle">읽은 숫자</text><text class="label accent" x="66" y="32" text-anchor="middle">2</text><text class="label accent" x="110" y="32" text-anchor="middle">0</text><text class="label accent" x="154" y="32" text-anchor="middle">3</text><text class="label accent" x="198" y="32" text-anchor="middle">2</text><text class="label accent" x="242" y="32" text-anchor="middle">5</text><text class="label warm" x="32" y="58" text-anchor="end">이</text><rect x="44" y="40" width="44" height="27" style="fill:var(--ink);fill-opacity:0.900;stroke:var(--rule);stroke-width:1"/><text class="label" x="66" y="58" text-anchor="middle" style="fill:var(--paper)">1.00</text><rect x="88" y="40" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="132" y="40" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="176" y="40" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="220" y="40" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><text class="label warm" x="32" y="85" text-anchor="end">만</text><rect x="44" y="67" width="44" height="27" style="fill:var(--ink);fill-opacity:0.001;stroke:var(--rule);stroke-width:1"/><rect x="88" y="67" width="44" height="27" style="fill:var(--ink);fill-opacity:0.899;stroke:var(--rule);stroke-width:1"/><text class="label" x="110" y="85" text-anchor="middle" style="fill:var(--paper)">1.00</text><rect x="132" y="67" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="176" y="67" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="220" y="67" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><text class="label warm" x="32" y="112" text-anchor="end">삼</text><rect x="44" y="94" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="88" y="94" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="132" y="94" width="44" height="27" style="fill:var(--ink);fill-opacity:0.900;stroke:var(--rule);stroke-width:1"/><text class="label" x="154" y="112" text-anchor="middle" style="fill:var(--paper)">1.00</text><rect x="176" y="94" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="220" y="94" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><text class="label warm" x="32" y="139" text-anchor="end">백</text><rect x="44" y="121" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="88" y="121" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="132" y="121" width="44" height="27" style="fill:var(--ink);fill-opacity:0.126;stroke:var(--rule);stroke-width:1"/><text class="label" x="154" y="139" text-anchor="middle">0.14</text><rect x="176" y="121" width="44" height="27" style="fill:var(--ink);fill-opacity:0.774;stroke:var(--rule);stroke-width:1"/><text class="label" x="198" y="139" text-anchor="middle" style="fill:var(--paper)">0.86</text><rect x="220" y="121" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><text class="label warm" x="32" y="166" text-anchor="end">이</text><rect x="44" y="148" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="88" y="148" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="132" y="148" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="176" y="148" width="44" height="27" style="fill:var(--ink);fill-opacity:0.900;stroke:var(--rule);stroke-width:1"/><text class="label" x="198" y="166" text-anchor="middle" style="fill:var(--paper)">1.00</text><rect x="220" y="148" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><text class="label warm" x="32" y="193" text-anchor="end">십</text><rect x="44" y="175" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="88" y="175" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="132" y="175" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="176" y="175" width="44" height="27" style="fill:var(--ink);fill-opacity:0.018;stroke:var(--rule);stroke-width:1"/><text class="label" x="198" y="193" text-anchor="middle">0.02</text><rect x="220" y="175" width="44" height="27" style="fill:var(--ink);fill-opacity:0.882;stroke:var(--rule);stroke-width:1"/><text class="label" x="242" y="193" text-anchor="middle" style="fill:var(--paper)">0.98</text><text class="label warm" x="32" y="220" text-anchor="end">오</text><rect x="44" y="202" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="88" y="202" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="132" y="202" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="176" y="202" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="220" y="202" width="44" height="27" style="fill:var(--ink);fill-opacity:0.900;stroke:var(--rule);stroke-width:1"/><text class="label" x="242" y="220" text-anchor="middle" style="fill:var(--paper)">1.00</text><text class="label warm" x="32" y="247" text-anchor="end">끝</text><rect x="44" y="229" width="44" height="27" style="fill:var(--ink);fill-opacity:0.013;stroke:var(--rule);stroke-width:1"/><text class="label" x="66" y="247" text-anchor="middle">0.01</text><rect x="88" y="229" width="44" height="27" style="fill:var(--ink);fill-opacity:0.885;stroke:var(--rule);stroke-width:1"/><text class="label" x="110" y="247" text-anchor="middle" style="fill:var(--paper)">0.98</text><rect x="132" y="229" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="176" y="229" width="44" height="27" style="fill:var(--ink);fill-opacity:0.000;stroke:var(--rule);stroke-width:1"/><rect x="220" y="229" width="44" height="27" style="fill:var(--ink);fill-opacity:0.001;stroke:var(--rule);stroke-width:1"/></svg></div></div>
+<figcaption><b>Attention weight가 가장 큰 숫자는 '이', '삼', '오', '십'을 쓸 때는 두 network에서 같고, '만', '백', '끝'을 쓸 때는 다르다.</b> 2000번 고친 network 둘이다. 수는 소수 셋째 자리에서 반올림했고, 0.005보다 작은 수는 적지 않았다.</figcaption>
+</figure>
+
+<p>두 network 모두 첫 번째 '이'에서는 첫째 숫자, 두 번째 '이'에서는 넷째 숫자의 attention weight가 가장 크다. 같은 글자라도 attention weight를 새로 구하기 때문이다. 반면 '끝'을 쓸 때는 network A에서 마지막 숫자 5, network B에서 둘째 숫자 0의 attention weight가 가장 크다.</p>
+
+<p>Network 100개에서는 어떨까? 글자마다 짝이 되는 숫자를 먼저 정하자. '삼' 같은 숫자 글자의 짝은 그 글자로 옮긴 숫자다. 단위인 '십', '백', '천'의 짝은 그 글자가 나타내는 자리의 숫자이고, '만'의 짝은 만의 자리 숫자, '끝'의 짝은 마지막 숫자다. 시험에서 맞게 쓴 두 자리 이상의 수만 모으고 글자를 하나씩 세어, attention weight가 가장 큰 숫자가 그 글자의 짝인 비율을 구했다. 숫자가 1이면 단위 앞에 '일'을 적지 않으므로, 단위는 숫자가 1일 때와 2~9일 때로 나누어 셌다.</p>
+
+<div class="table-wrap" id="table-pairs">
+<table>
+<caption>Attention weight가 가장 큰 숫자가 짝인 글자의 비율</caption>
+<thead><tr><th scope="col" rowspan="2">쓴 것</th><th scope="col" rowspan="2">100개를<br>합친 비율</th><th scope="colgroup" colspan="3">network마다의 비율</th></tr><tr><th scope="col">최솟값</th><th scope="col">중앙값</th><th scope="col">최댓값</th></tr></thead>
+<tbody>
+<tr><th scope="row">숫자 글자</th><td>99.99%</td><td>99.9%</td><td>99.99%</td><td>100%</td></tr>
+<tr><th scope="row">십·백·천<small>숫자가 1일 때</small></th><td>99.9%</td><td>99%</td><td>100%</td><td>100%</td></tr>
+<tr><th scope="row">십·백·천<small>숫자가 2~9일 때</small></th><td>66%</td><td>3%</td><td>69%</td><td>94%</td></tr>
+<tr><th scope="row">만</th><td>81%</td><td>27%</td><td>87%</td><td>99%</td></tr>
+<tr><th scope="row">끝</th><td>93%</td><td>13%</td><td>97%</td><td>100%</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>숫자 글자에서는 거의 언제나 짝의 attention weight가 가장 크다. 숫자가 1인 단위도 그렇다. 숫자가 2~9인 단위에서는 network마다 크게 다르다. 이 단위에서 짝이 아닐 때는 대개 바로 다음 숫자의 attention weight가 가장 컸다.</p>
+
+<h3 id="not-reason">그 숫자가 까닭일까</h3>
+
+<p>Attention weight가 가장 큰 숫자가 그 글자를 쓴 까닭이라고 해도 될까? Network B는 훈련에 나온 수 203을 '이백삼'으로 맞게 썼다. '끝'을 쓸 때 둘째 숫자 0의 attention weight가 약 0.999였으므로, 나온 벡터는 거의 $h_2$다. 그런데 $h_2$는 2와 0만 읽고 구한 값이라 2030을 읽을 때의 $h_2$와 똑같다. 2030이면 '삼' 다음에 '끝'이 아니라 '십'을 써야 한다. 그러니 $h_2$만으로는 '끝'을 쓸지 '십'을 쓸지 정할 수 없다. 글자의 점수에는 $s_t$도 들어가고, $s_t$는 숫자를 끝까지 읽은 $h_T$와 $C_T$에서 시작해 구한 값이다.</p>
+
+<p><b>Attention weight는 평균할 때 곱한 수일 뿐이다.</b> 그 수가 크다는 것만으로는 그 숫자가 그 글자를 쓴 까닭이라고 할 수 없다.</p>
+
+<div class="box key" id="answer">
+<p class="box-label">질문의 답</p>
+<p><b>찾아볼 수 있다.</b> Encoder가 숫자마다 구한 $h_j$를 모두 남기고, 글자를 쓸 때마다 거기에 곱할 <a href="#def-attention">attention weight</a>를 지금의 $s_t$로 새로 구해 평균한다. 그러면 어느 숫자의 벡터를 많이 넣을지 글자마다 달라질 수 있다. 마지막 state도 넘기지만, 입력 전체를 거기에만 담지 않아도 된다.</p>
+<p><b>훈련에서 센 것.</b> 2000번 고친 network 100개씩의 평균으로, 훈련에 없던 여덟 자리 수를 맞게 쓴 비율은 attention이 없으면 약 42%, 있으면 약 98%였다. 8000번 고치면 약 88%와 99.5%로 차이가 줄었다.</p>
+</div>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="box-uses">
+<p class="box-label">번역과 그림 설명</p>
+<p><b>번역.</b> Bahdanau 등은 2015년 논문에서 영어 문장을 프랑스어로 옮겼다. 번역이 얼마나 정확한지 매긴 값이 attention이 없으면 문장이 길수록 크게 떨어졌지만, attention을 더하고 낱말이 50개 이하인 문장으로 훈련하면 낱말이 50개 이상인 문장에서도 떨어지지 않았다고 적었다. 다만 두 network는 encoder도 달라서, attention만의 결과라고 할 수는 없다.</p>
+<p><b>Image captioning(그림을 보고 글 쓰기).</b> Xu 등은 2015년 논문에서 그림을 <a href="966-convolutional-neural-networks.html">convolutional neural network</a>에 넣어 $14\times14$칸의 feature map에서 칸마다 벡터를 하나씩 얻었다. 낱말을 쓸 때마다 이 196개를 attention weight로 평균하는 방법과 확률로 하나만 뽑는 방법을 시험했다. 하나만 뽑는 network는 이 장과 다른 방법으로 훈련했다.</p>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+<ul>
+<li>$h_j$를 구하려면 여전히 $h_{j-1}$을 먼저 구해야 한다. 쓸 때마다 모든 $h_j$를 평균에 넣을 수 있는데, 숫자를 앞에서부터 하나씩 읽는 recurrent neural network가 꼭 있어야 할까? <a href="979-transformers.html">Transformer 장</a>에서 다룰 예정이다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+<div class="box recap" id="recap-box">
+<p class="box-label">이 장에서 기억할 것</p>
+<ul>
+<li>Encoder가 구한 $h_j$를 <a href="#fig-keep">모두 남기면</a> 남는 벡터의 개수가 입력의 길이와 함께 늘어난다.</li>
+<li><a href="#def-attention">Attention</a>은 query와 key의 내적을 softmax function에 넣어 attention weight를 구하고, 그 수를 곱해 value를 평균한다. 가중치와 달리 attention weight는 글자를 쓸 때마다 새로 구한다.</li>
+<li>나온 벡터의 각 성분은 <a href="#formula-range">value의 같은 성분 가운데 가장 작은 값 이상이고 가장 큰 값 이하</a>다.</li>
+<li>Attention weight가 가장 크다는 것만으로는 그 숫자가 <a href="#not-reason">그 글자를 쓴 까닭</a>이라고 할 수 없다.</li>
+</ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-hand">
+<p class="box-label">질문 1 · 손으로 구하기</p>
+<p>Query는 $(1,2)$, key는 차례로 $(2,0)$, $(-1,1)$이고 value는 차례로 $(4,0)$, $(0,4)$다. Attention weight와 나온 벡터를 구해 보자.</p>
+<details><summary>답 보기</summary>
+<p>점수는 $1\cdot2+2\cdot0=2$와 $1\cdot(-1)+2\cdot1=1$이다. Attention weight는 $\frac{e^2}{e^2+e}\approx0.731$과 약 0.269이고, 나온 벡터는 약 $(2.92,1.08)$이다.</p>
+<p>$(8,4)$가 나왔다면 점수를 그대로 곱한 것이다. $(2.67,1.33)$은 softmax function 대신 점수를 그 합 3으로 나눈 것이고, $(0.07,3.93)$은 query를 key가 아니라 value와 내적한 것이다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-count">
+<p class="box-label">질문 2 · 무엇을 세는가</p>
+<p>20325를 읽고 '이만삼백이십오'로 쓰는 동안 attention weight는 모두 몇 개 구하는가? 수가 여덟 자리로 길어지면 $W_q$의 가중치는 몇 개가 되는가?</p>
+<details><summary>답 보기</summary>
+<p>글자 7개와 '끝'을 쓸 때마다 숫자 5개의 attention weight를 구하므로 $8\cdot5=40$개다. 35개라고 했다면 '끝'을 빠뜨린 것이다. $W_q$의 가중치는 그대로 1024개다. 늘어난다고 했다면 attention weight와 가중치를 혼동한 것이다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-range">
+<p class="box-label">질문 3 · 나올 수 있는 값</p>
+<p>Value가 10, 20, 30이다. Query와 key를 잘 정하면 35가 나올 수 있을까? 정확히 30은 나올 수 있을까?</p>
+<details><summary>답 보기</summary>
+<p>둘 다 나올 수 없다. 나온 값은 가장 큰 value인 30 이하이므로 35는 될 수 없다. 정확히 30이 되려면 10과 20의 attention weight가 0이어야 하는데, softmax function의 값은 모두 0보다 크다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-mistake">
+<p class="box-label">질문 4 · 틀린 문장 고치기</p>
+<p>"20325의 '삼'을 쓸 때 셋째 숫자의 attention weight가 거의 1이었다. 그러니 이 network는 셋째 숫자만으로 '삼'을 썼다." 이 문장은 왜 틀렸을까?</p>
+<details><summary>답 보기</summary>
+<p>나온 벡터가 거의 $h_3$인 것은 맞다. 하지만 $h_3$은 2, 0, 3을 차례로 읽어 구한 값이라 셋째 숫자만으로 정해지지 않는다. 글자의 점수에는 $s_3$도 들어가고, $s_3$은 다섯 숫자를 모두 읽은 state에서 시작해 구한 값이다.</p>
+</details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const byId = id => document.getElementById(id);
+  const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8];
+  function join(fig, pts, cls) {
+    fig.curve(() => 0, { cls: cls }).setAttribute('d', 'M' + pts.map(p => fig.sx(p[0]).toFixed(1) + ' ' + fig.sy(p[1]).toFixed(1)).join('L'));
+  }
+  const axes = { x: [0.5, 8.5], y: [0, 116], xTicks: DIGITS, yTicks: [0, 20, 40, 60, 80, 100], aspect: 0.72, maxWidth: 540,
+    pad: { l: 46, r: 12, t: 10, b: 42 }, xLabel: '자릿수', yLabel: '맞게 쓴 비율', yFormat: v => v + '%' };
+
+  // 자릿수마다 시험한 개수와, attention이 없는 network 100개가 2000번 고친 뒤 맞게 쓴 개수
+  const TESTED = [2, 20, 200, 500, 500, 500, 500, 500];
+  const RIGHT = [[2,20,199,495,485,424,348,171],[2,20,199,494,472,425,314,201],[2,20,200,493,456,417,319,223],[2,19,198,495,480,421,336,184],[2,20,200,493,473,452,392,234],[2,20,199,493,476,411,330,188],[2,20,199,497,434,365,304,165],[2,20,199,494,472,423,349,223],[2,20,199,489,479,435,343,161],[2,20,200,492,477,440,371,268],[2,20,198,496,473,406,362,212],[2,20,198,486,481,431,377,256],[2,20,200,493,479,420,394,250],[2,20,200,489,466,437,366,177],[2,20,197,493,459,411,322,154],[2,20,200,495,476,436,363,193],[1,20,199,491,473,415,332,197],[2,20,200,492,474,425,350,229],[2,20,199,494,461,433,367,220],[2,19,199,491,461,397,334,205],[2,20,200,492,482,445,380,202],[2,20,200,494,478,459,355,223],[2,20,200,497,483,420,366,257],[1,20,200,497,470,427,369,213],[2,20,199,496,481,421,380,219],[2,20,200,496,478,439,376,222],[2,20,200,493,474,433,339,197],[1,20,199,488,458,385,308,164],[2,20,200,496,483,422,367,264],[2,19,200,484,449,384,297,140],[2,20,200,498,488,443,351,206],[2,20,197,493,465,410,279,152],[2,20,199,491,469,404,288,140],[2,20,200,495,470,428,373,239],[2,20,199,493,461,396,358,221],[2,20,200,483,475,408,314,180],[2,20,200,500,491,451,402,236],[2,20,200,494,478,449,393,244],[2,20,200,497,478,427,367,238],[1,20,198,482,457,394,333,207],[2,20,200,492,463,417,339,226],[2,20,198,493,473,417,331,198],[2,19,200,497,475,415,355,232],[2,20,200,488,476,398,324,186],[2,20,200,496,483,424,372,226],[2,20,200,490,468,445,390,278],[2,20,200,498,477,418,338,207],[2,20,200,497,483,432,354,248],[2,20,200,498,481,433,385,224],[2,20,200,499,485,445,364,241],[2,20,200,494,476,422,360,229],[2,20,200,493,482,436,368,260],[2,20,199,495,476,443,360,202],[2,20,199,494,481,415,353,230],[2,20,200,494,473,458,394,228],[2,20,200,496,463,393,353,188],[2,20,200,497,484,406,300,141],[2,20,199,494,476,417,303,209],[2,20,198,496,483,430,355,213],[2,20,200,496,478,423,385,237],[2,20,199,491,457,390,332,204],[2,20,198,494,455,425,347,195],[1,20,200,497,486,413,362,214],[2,20,199,490,463,445,388,264],[2,19,200,478,420,395,341,217],[2,20,196,494,484,443,409,279],[2,20,199,495,472,407,316,215],[2,20,200,493,459,440,348,226],[2,20,200,488,463,385,285,167],[2,20,200,487,449,394,286,132],[2,19,200,498,488,450,368,213],[1,19,197,494,449,385,267,113],[2,20,200,492,476,420,356,232],[1,20,200,493,472,422,353,209],[2,20,199,489,481,407,305,106],[2,20,200,490,470,432,398,247],[2,20,200,486,444,387,330,189],[2,20,197,497,474,436,368,263],[2,20,200,499,479,412,330,205],[2,20,200,486,450,396,332,196],[1,20,200,498,472,450,383,283],[2,20,200,493,475,412,344,200],[2,19,199,485,451,415,321,143],[2,20,200,495,477,434,335,200],[2,20,199,493,474,430,376,264],[2,20,200,496,483,445,408,279],[2,20,200,492,470,427,337,216],[1,20,199,496,483,431,358,217],[2,20,200,497,485,469,398,263],[1,20,198,489,471,435,374,254],[2,20,200,494,485,443,388,230],[2,20,200,498,482,449,377,190],[2,20,199,489,470,417,331,188],[2,18,200,500,478,434,368,207],[2,20,200,500,478,442,369,217],[2,20,199,500,479,451,385,215],[2,20,199,497,474,424,336,213],[1,20,200,492,475,413,345,226],[1,20,200,499,477,437,362,215],[2,20,199,478,442,431,337,221]];
+  // 2000번 고친 뒤 network 100개의 비율(%)의 평균, 최솟값, 최댓값
+  const PLAIN = { mean: [94.0,99.5,99.7,98.65,94.37,84.66,70.21,42.41], lo: [50.0,90.0,98.0,95.6,84.0,73.0,53.4,21.2], hi: [100.0,100.0,100.0,100.0,98.2,93.8,81.8,56.6] };
+  const ATTN = { mean: [93.0,99.75,99.94,99.83,99.19,99.3,98.66,98.06], lo: [50.0,90.0,98.0,96.0,73.6,92.8,89.0,78.6], hi: [100.0,100.0,100.0,100.0,100.0,100.0,100.0,100.0] };
+
+  Plot.create(byId('first-plot'), Object.assign({ label: '자릿수마다 맞게 쓴 비율. 평균은 한 자리 94%, 두 자리부터 네 자리까지 98% 넘게, 다섯 자리 94%, 여섯 자리 85%, 일곱 자리 70%, 여덟 자리 42%다.' }, axes), function (fig) {
+    RIGHT.forEach((row, n) => row.forEach((v, i) => fig.point([i + 1 + ((n * 7) % 25 - 12) * 0.027, 100 * v / TESTED[i]], { cls: 'curve', r: 2 }).setAttribute('style', 'stroke:none;fill-opacity:.24')));
+    const mean = PLAIN.mean.map((v, i) => [i + 1, v]);
+    join(fig, mean, 'curve');
+    mean.forEach(p => fig.point(p, { cls: 'curve', r: 4.5 }));
+  });
+
+  Plot.create(byId('compare-plot'), Object.assign({ label: '2000번 고친 뒤 자릿수마다 맞게 쓴 비율. Attention이 없으면 여섯, 일곱, 여덟 자리의 평균이 85%, 70%, 42%이고, 있으면 99%, 99%, 98%다.' }, axes), function (fig) {
+    [[PLAIN, -0.09, 'curve dashed'], [ATTN, 0.09, 'curve']].forEach(s => {
+      s[0].mean.forEach((v, i) => fig.line([i + 1 + s[1], s[0].lo[i]], [i + 1 + s[1], s[0].hi[i]], { cls: 'muted' }));
+      const pts = s[0].mean.map((v, i) => [i + 1 + s[1], v]);
+      join(fig, pts, s[2]);
+      pts.forEach(p => fig.point(p, { cls: 'curve', r: 3.6 }));
+    });
+    fig.text([8.4, 100], 'attention 있음', { dy: -10, anchor: 'end' });
+    fig.text([6.75, 50], 'attention 없음', { anchor: 'end' });
+  });
+
+  // 조작 그림: query의 방향과 길이
+  const NS = 'http://www.w3.org/2000/svg';
+  const KEYS = [[2, 0], [0, 2], [1, 1]];
+  const VALUES = [10, 20, 30];
+  const MARKS = [[2.35, -7.5], [2.35, 97.5], [2.05, 37.5]]; // 숫자를 적는 곳. query가 지나지 않는 방향이다
+  const fixed = (v, n) => (v + 1e-9).toFixed(n);
+  let angle = 0;
+  let size = 2;
+  function node(tag, attrs, text) {
+    const el = document.createElementNS(NS, tag);
+    Object.keys(attrs).forEach(k => el.setAttribute(k, attrs[k]));
+    if (text !== undefined) el.textContent = text;
+    byId('turn-plot').appendChild(el);
+  }
+  function turn() {
+    const svg = byId('turn-plot');
+    svg.textContent = '';
+    const rad = angle * Math.PI / 180;
+    const q = [size * Math.cos(rad), size * Math.sin(rad)];
+    const exps = KEYS.map(k => Math.exp(q[0] * k[0] + q[1] * k[1]));
+    const total = exps.reduce((a, b) => a + b, 0);
+    const weight = exps.map(e => e / total);
+    const out = weight.reduce((a, w, j) => a + w * VALUES[j], 0);
+    const px = x => 173 + 33 * x;
+    const py = y => 108 - 33 * y;
+    const line = (a, b, cls, style) => node('path', { class: 'line ' + cls, d: 'M' + a[0].toFixed(1) + ' ' + a[1].toFixed(1) + 'L' + b[0].toFixed(1) + ' ' + b[1].toFixed(1), style: style });
+    line([px(-3.2), py(0)], [px(3.2), py(0)], 'muted', 'stroke-width:1;stroke-opacity:.6');
+    line([px(0), py(-3.2)], [px(0), py(3.2)], 'muted', 'stroke-width:1;stroke-opacity:.6');
+    KEYS.forEach((k, j) => {
+      line([px(0), py(0)], [px(k[0]), py(k[1])], 'accent', 'stroke-width:6;stroke-opacity:.55');
+      const a = MARKS[j][1] * Math.PI / 180;
+      node('text', { class: 'label accent', x: px(MARKS[j][0] * Math.cos(a)), y: py(MARKS[j][0] * Math.sin(a)) + 4.5, 'text-anchor': 'middle' }, String(j + 1));
+    });
+    const tip = [px(q[0]), py(q[1])];
+    line([px(0), py(0)], tip, 'warm', 'stroke-width:2.6');
+    [0.5, -0.5].forEach(d => line(tip, [tip[0] - 9 * Math.cos(rad + d), tip[1] + 9 * Math.sin(rad + d)], 'warm', 'stroke-width:2.6'));
+    node('text', { class: 'tick', x: 8, y: 236 }, 'key');
+    node('text', { class: 'tick', x: 66, y: 236, 'text-anchor': 'middle' }, 'value');
+    node('text', { class: 'tick', x: 100, y: 236 }, 'attention weight');
+    weight.forEach((w, j) => {
+      const y = 246 + 24 * j;
+      node('text', { class: 'label accent', x: 14, y: y + 13 }, String(j + 1));
+      node('text', { class: 'label', x: 66, y: y + 13, 'text-anchor': 'middle' }, String(VALUES[j]));
+      node('rect', { class: 'line muted', x: 100, y: y, width: 190, height: 16, style: 'stroke-width:1' });
+      node('rect', { x: 100, y: y, width: (190 * w).toFixed(2), height: 16, style: 'fill:var(--ink);fill-opacity:.6' });
+      node('text', { class: 'label', x: 338, y: y + 13, 'text-anchor': 'end', 'data-weight': j }, fixed(w, 3));
+    });
+    byId('turn-out').textContent = fixed(out, 3);
+    byId('turn-deg').textContent = angle + '°';
+    byId('turn-angle').setAttribute('aria-valuetext', angle + '도');
+    svg.setAttribute('aria-label', 'Query의 방향은 ' + angle + '도, 길이는 ' + size + '. Attention weight는 차례로 ' + weight.map(w => fixed(w, 3)).join(', ') + '.');
+    document.querySelectorAll('#fig-turn [data-len]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.len) === size)));
+  }
+  byId('turn-angle').addEventListener('input', () => { angle = Number(byId('turn-angle').value); turn(); });
+  document.querySelectorAll('#fig-turn [data-len]').forEach(b => b.addEventListener('click', () => { size = Number(b.dataset.len); turn(); }));
+  turn();
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
