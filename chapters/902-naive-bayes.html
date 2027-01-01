@@ -5,18 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Naive Bayes classifier · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="machine-learning">
 <meta name="book:order" content="4800">
-<meta name="book:summary" content="낱말처럼 특징이 수만 개일 때, 무리마다의 분포를 어떻게 적고 배우는가?">
+<meta name="book:summary" content="낱말이 수만 개일 때, 무엇을 가정하면 무리마다 입력의 분포를 배울 수 있는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="낱말처럼 특징이 수만 개일 때, 무리마다의 분포를 어떻게 적고 배우는가?">
-<meta name="robots" content="noindex">
+<style>
+:is(#table-numbers, #table-words, #table-smoothed, #table-half) table { width:100%; max-width:560px; font-variant-numeric:tabular-nums; }
+:is(#table-numbers, #table-words, #table-smoothed, #table-half) :is(td, th) { padding-inline:4px; text-align:center; }
+#fig-within svg { display:block; margin:0 auto; max-width:100%; }
+#fig-sum .button-row { justify-content:center; }
+@media (max-width: 400px) { #fig-sum .button-row { flex-wrap:nowrap; gap:6px; } #fig-sum .tap { flex:1; padding:0 6px; font-size:14px; } }
+</style>
+<meta name="description" content="낱말이 수만 개일 때, 무엇을 가정하면 무리마다 입력의 분포를 배울 수 있는가?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/902-naive-bayes.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
 <meta property="og:title" content="Naive Bayes classifier">
-<meta property="og:description" content="낱말처럼 특징이 수만 개일 때, 무리마다의 분포를 어떻게 적고 배우는가?">
+<meta property="og:description" content="낱말이 수만 개일 때, 무엇을 가정하면 무리마다 입력의 분포를 배울 수 있는가?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/902-naive-bayes.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -33,10 +40,559 @@
 
 <header class="chapter-head">
   <h1>Naive Bayes classifier</h1>
-  <p class="lead">낱말처럼 특징이 수만 개일 때, 무리마다의 분포를 어떻게 적고 배우는가?</p>
+  <p class="lead">낱말이 수만 개일 때, 무엇을 가정하면 무리마다 입력의 분포를 배울 수 있는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">세 낱말이 모두 있는 메일</h2>
+
+<p>지난 메일 26통을 스팸과 일반 메일로 나누고, 세 낱말이 있는지 적었다. 설명에 쓰려고 지어낸 자료다. 새로 온 메일에는 무료, 당첨, 회의가 모두 있다. 이 메일은 스팸일까?</p>
+
+<figure id="fig-mails">
+  <svg class="plot" viewBox="0 0 348 172" width="348" height="172" role="img" aria-label="메일 26통에 무료, 당첨, 회의가 있는지 나타낸 그림. 스팸 8통 가운데 무료 7통, 당첨 6통, 회의 0통이고 일반 18통 가운데 3통, 2통, 9통이다. 새 메일에는 셋이 모두 있다.">
+    <rect x="40.0" y="5.0" width="9.0" height="14.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <text x="56.0" y="17.0" class="label" text-anchor="start">낱말이 있다</text>
+    <rect x="150.0" y="5.0" width="9.0" height="14.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <text x="166.0" y="17.0" class="label" text-anchor="start">낱말이 없다</text>
+    <text x="76.0" y="48.0" class="label" text-anchor="middle">스팸 8통</text>
+    <text x="208.0" y="48.0" class="label" text-anchor="middle">일반 18통</text>
+    <text x="346.0" y="48.0" class="label warm" text-anchor="end">새 메일</text>
+    <text x="30.0" y="76.0" class="label" text-anchor="end">무료</text>
+    <rect x="38.0" y="60.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="47.6" y="60.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="57.2" y="60.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="66.8" y="60.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="76.4" y="60.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="86.0" y="60.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="95.6" y="60.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="105.2" y="60.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="122.0" y="60.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="131.6" y="60.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="141.2" y="60.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="150.8" y="60.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="160.4" y="60.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="170.0" y="60.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="179.6" y="60.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="189.2" y="60.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="198.8" y="60.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="208.4" y="60.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="218.0" y="60.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="227.6" y="60.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="237.2" y="60.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="246.8" y="60.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="256.4" y="60.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="266.0" y="60.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="275.6" y="60.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="285.2" y="60.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="318.0" y="60.0" width="14.0" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <text x="30.0" y="104.0" class="label" text-anchor="end">당첨</text>
+    <rect x="38.0" y="88.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="47.6" y="88.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="57.2" y="88.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="66.8" y="88.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="76.4" y="88.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="86.0" y="88.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="95.6" y="88.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="105.2" y="88.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="122.0" y="88.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="131.6" y="88.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="141.2" y="88.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="150.8" y="88.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="160.4" y="88.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="170.0" y="88.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="179.6" y="88.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="189.2" y="88.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="198.8" y="88.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="208.4" y="88.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="218.0" y="88.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="227.6" y="88.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="237.2" y="88.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="246.8" y="88.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="256.4" y="88.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="266.0" y="88.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="275.6" y="88.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="285.2" y="88.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="318.0" y="88.0" width="14.0" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <text x="30.0" y="132.0" class="label" text-anchor="end">회의</text>
+    <rect x="38.0" y="116.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="47.6" y="116.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="57.2" y="116.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="66.8" y="116.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="76.4" y="116.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="86.0" y="116.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="95.6" y="116.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="105.2" y="116.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="122.0" y="116.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="131.6" y="116.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="141.2" y="116.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="150.8" y="116.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="160.4" y="116.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="170.0" y="116.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="179.6" y="116.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="189.2" y="116.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="198.8" y="116.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="208.4" y="116.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="218.0" y="116.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="227.6" y="116.0" width="7.6" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="237.2" y="116.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="246.8" y="116.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="256.4" y="116.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="266.0" y="116.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="275.6" y="116.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="285.2" y="116.0" width="7.6" height="22.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="318.0" y="116.0" width="14.0" height="22.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="311.0" y="54.0" width="28.0" height="90.0" style="fill:none;stroke:var(--warm);stroke-width:2"/>
+    <text x="325.0" y="164.0" class="label warm" text-anchor="middle">?</text>
+  </svg>
+  <figcaption><b>지난 메일 26통과 새 메일.</b> 세로로 이어진 세 칸이 메일 한 통이다. 새 메일처럼 세 칸이 모두 칠해진 메일은 지난 메일에 없다.</figcaption>
+</figure>
+
+<p>앞 장의 <a href="901-linear-discriminant-analysis.html#def-generative">generative model</a>로 답해 보자. 그러려면 무리의 비율과, 무리마다 입력의 분포를 배워야 한다. 여기서 무리는 스팸과 일반 둘이고, 입력은 세 낱말이 각각 있는지 없는지다. <a href="898-classification.html#mail">Classification 장</a>에서도 메일을 낱말로 분류했다. 그때는 낱말의 확률을 예로 정해 두었지만, 이번에는 메일을 세어 배워야 한다.</p>
+
+<div class="box attempt" id="attempt-table">
+  <p class="box-label">시도 · 세 낱말이 똑같은 메일을 센다</p>
+  <p>낱말마다 있거나 없으므로 조합은 $2^3=8$가지다. 지난 메일에서 새 메일과 조합이 같은 것을 모아, 그 가운데 스팸의 비율을 구한다.</p>
+  <p class="verdict"><b>막힌 곳.</b> 그런 메일은 스팸에도 일반에도 0통이다. 무리마다 이 조합의 비율을 구하면 둘 다 0이고, 이 조합의 메일 가운데 스팸의 비율은 $\frac00$이라 구할 수 없다.</p>
+</div>
+
+<p>메일을 더 모으면 될까? 낱말이 20개이면 조합은 $2^{20}=1{,}048{,}576$가지다. 메일을 1만 통 모아도 그 안에 나온 조합은 많아야 1만 가지로, 전체의 1%가 안 된다. 낱말이 5만 개이면 조합의 수 $2^{50000}$은 15,052자리 수다. 조합을 세는 대신 앞 장처럼 무리마다 정규분포를 가정해도, <a href="901-linear-discriminant-analysis.html#open">covariance matrix에서 배워야 할 수</a>가 너무 많다.</p>
+
+<p class="question">낱말이 수만 개일 때, 무엇을 가정하면 무리마다 입력의 분포를 배울 수 있는가?</p>
+
+<h2 id="assume">무리를 알 때 낱말은 서로 독립이라고 가정하면</h2>
+
+<p>조합마다 세지 않고 낱말마다 따로 세고 싶다. 그러려면 낱말마다 구한 확률로 조합의 확률을 계산할 수 있어야 한다. <a href="898-classification.html#mail">Classification 장의 메일 예</a>에서는 <a href="046-conditional-probability.html#conditional-independence">무리를 알고 나면 두 낱말이 조건부 독립</a>이라고 가정하고 두 확률을 곱했다. 이 가정을 낱말 $d$개로 넓히자. 낱말 $j$가 있으면 1, 없으면 0인 확률변수를 $X_j$로, 메일의 무리를 $Y$로 쓴다. 스팸이면 $Y=1$, 일반이면 $Y=0$이다.</p>
+
+<div class="box definition" id="def-naive">
+  <p class="box-label">정의 · naive Bayes classifier</p>
+  <p>입력 $X_1,\dots,X_d$는 이산확률변수이고 무리는 $Y$다. 무리를 알 때 $X_1,\dots,X_d$가 <b>조건부 독립</b>이라고 가정한다. 확률이 0보다 큰 모든 무리 $k$와 모든 값 $x_1,\dots,x_d$에서 다음이 성립한다는 뜻이다.</p>
+  $$\begin{aligned}&P(X_1=x_1,\dots,\\&\qquad X_d=x_d\mid Y=k)\\&=P(X_1=x_1\mid Y=k)\\&\quad\cdots P(X_d=x_d\mid Y=k)\end{aligned}$$
+  <p>이 가정으로 무리마다 입력의 분포를 정하고, Bayes’ theorem으로 구한 확률이 가장 큰 무리로 예측하는 방법을 <b>naive Bayes classifier</b>라고 한다. 확률이 같으면 번호가 앞선 무리로 예측한다.</p>
+</div>
+
+<p><a href="276-conditional-distributions.html#conditional-independence">확률변수 둘의 조건부 독립</a>을 $d$개로 넓힌 식이다. 둘씩 짝지으면 모두 조건부 독립이어도 이 식은 성립하지 않을 수 있다. Naive는 ‘순진한’이라는 뜻이다. 무리를 알아도 실제 낱말들이 서로 독립일 것 같지는 않은데 그렇게 가정해서 붙은 이름이다. 가정이 맞고 무리의 비율과 낱말의 확률을 정확히 알면, 이 방법의 예측은 <a href="898-classification.html#def-bayes">Bayes classifier</a>의 예측과 같다.</p>
+
+<p>무리마다 배워야 할 확률이 몇 개인지 세어 보자. 가정이 없으면 조합마다 확률이 하나씩 필요하다. 모든 확률의 합이 1이라 마지막 하나는 나머지로 정해지므로 $2^d-1$개를 배운다. 가정이 있으면 낱말마다 있을 확률 하나만 배우면 된다. 없을 확률은 1에서 그 확률을 뺀 값이다.</p>
+
+<div class="table-wrap" id="table-numbers">
+<table>
+  <caption>무리 하나에서 배워야 할 확률의 개수</caption>
+  <thead><tr><th>낱말의 수</th><th>가정이 없을 때</th><th>가정이 있을 때</th></tr></thead>
+  <tbody>
+  <tr><th>3</th><td>7</td><td>3</td></tr>
+  <tr><th>20</th><td>1,048,575</td><td>20</td></tr>
+  <tr><th>50,000</th><td>$2^{50000}-1$</td><td>50,000</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3 id="not-independent">무리를 모를 때도 독립일까</h3>
+
+<p>이번에는 센 자료가 아니라 확률을 미리 정한 메일 200통을 생각하자. 스팸과 일반이 100통씩이다. 무료는 스팸의 80%와 일반의 20%에, 당첨은 스팸의 50%와 일반의 10%에 있다. 무리 안에서 두 낱말은 독립이다. 그러면 무리를 가리지 않은 200통에서도 두 낱말은 독립일까?</p>
+
+<figure id="fig-within">
+  <svg class="plot" viewBox="0 0 300 26" width="300" height="26" aria-hidden="true">
+    <rect x="6.0" y="5.0" width="16.0" height="14.0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+    <text x="30.0" y="17.0" class="label" text-anchor="start">당첨이 있는 메일</text>
+    <rect x="160.0" y="5.0" width="16.0" height="14.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.4"/>
+    <text x="184.0" y="17.0" class="label" text-anchor="start">당첨이 없는 메일</text>
+  </svg>
+  <div class="small-multiples">
+    <div><p class="cell-title">스팸 100통</p><svg class="plot" viewBox="0 0 204 212" width="204" height="212" role="img" aria-label="스팸 100통. 무료가 있는 80통과 없는 20통에서 당첨의 비율은 모두 50%다.">
+    <rect x="36.0" y="8.0" width="128.0" height="80.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.4"/>
+    <rect x="36.0" y="88.0" width="128.0" height="80.0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+    <text x="100.0" y="53.0" class="label" text-anchor="middle">40</text>
+    <text x="100.0" y="132.5" class="label" text-anchor="middle">40</text>
+    <text x="100.0" y="186.0" class="tick" text-anchor="middle">있음</text>
+    <text x="100.0" y="206.0" class="label" text-anchor="middle">50%</text>
+    <rect x="164.0" y="8.0" width="32.0" height="80.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.4"/>
+    <rect x="164.0" y="88.0" width="32.0" height="80.0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+    <text x="180.0" y="53.0" class="label" text-anchor="middle">10</text>
+    <text x="180.0" y="132.5" class="label" text-anchor="middle">10</text>
+    <text x="180.0" y="186.0" class="tick" text-anchor="middle">없음</text>
+    <text x="180.0" y="206.0" class="label" text-anchor="middle">50%</text>
+    <text x="31.0" y="186.0" class="tick" text-anchor="end">무료</text>
+    <text x="31.0" y="206.0" class="tick" text-anchor="end">당첨</text>
+  </svg></div>
+    <div><p class="cell-title">일반 100통</p><svg class="plot" viewBox="0 0 204 212" width="204" height="212" role="img" aria-label="일반 100통. 무료가 있는 20통과 없는 80통에서 당첨의 비율은 모두 10%다.">
+    <rect x="36.0" y="8.0" width="32.0" height="144.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.4"/>
+    <rect x="36.0" y="152.0" width="32.0" height="16.0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+    <text x="52.0" y="85.0" class="label" text-anchor="middle">18</text>
+    <text x="52.0" y="164.5" class="label" text-anchor="middle">2</text>
+    <text x="52.0" y="186.0" class="tick" text-anchor="middle">있음</text>
+    <text x="52.0" y="206.0" class="label" text-anchor="middle">10%</text>
+    <rect x="68.0" y="8.0" width="128.0" height="144.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.4"/>
+    <rect x="68.0" y="152.0" width="128.0" height="16.0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+    <text x="132.0" y="85.0" class="label" text-anchor="middle">72</text>
+    <text x="132.0" y="164.5" class="label" text-anchor="middle">8</text>
+    <text x="132.0" y="186.0" class="tick" text-anchor="middle">없음</text>
+    <text x="132.0" y="206.0" class="label" text-anchor="middle">10%</text>
+    <text x="31.0" y="186.0" class="tick" text-anchor="end">무료</text>
+    <text x="31.0" y="206.0" class="tick" text-anchor="end">당첨</text>
+  </svg></div>
+    <div><p class="cell-title">전체 200통</p><svg class="plot" viewBox="0 0 204 212" width="204" height="212" role="img" aria-label="전체 200통. 당첨의 비율은 무료가 있는 100통에서 42%, 없는 100통에서 18%다.">
+    <rect x="36.0" y="8.0" width="80.0" height="92.8" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.4"/>
+    <rect x="36.0" y="100.8" width="80.0" height="67.2" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+    <text x="76.0" y="59.4" class="label" text-anchor="middle">58</text>
+    <text x="76.0" y="138.9" class="label" text-anchor="middle">42</text>
+    <text x="76.0" y="186.0" class="tick" text-anchor="middle">있음</text>
+    <text x="76.0" y="206.0" class="label" text-anchor="middle">42%</text>
+    <rect x="116.0" y="8.0" width="80.0" height="131.2" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.4"/>
+    <rect x="116.0" y="139.2" width="80.0" height="28.8" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+    <text x="156.0" y="78.6" class="label" text-anchor="middle">82</text>
+    <text x="156.0" y="158.1" class="label" text-anchor="middle">18</text>
+    <text x="156.0" y="186.0" class="tick" text-anchor="middle">없음</text>
+    <text x="156.0" y="206.0" class="label" text-anchor="middle">18%</text>
+    <text x="31.0" y="186.0" class="tick" text-anchor="end">무료</text>
+    <text x="31.0" y="206.0" class="tick" text-anchor="end">당첨</text>
+  </svg></div>
+  </div>
+  <figcaption><b>색칠한 부분의 높이는 무리 안에서는 같고 전체에서는 다르다.</b> 각 정사각형의 왼쪽은 무료가 있는 메일, 오른쪽은 없는 메일이다. 안의 수는 통수이고, 맨 아래는 그 가운데 당첨이 있는 비율이다.</figcaption>
+</figure>
+
+<p>아니다. 스팸 안에서는 무료가 있든 없든 당첨의 비율이 50%이고, 일반 안에서는 모두 10%다. 그런데 전체에서는 무료가 있는 100통 가운데 $40+2=42$통에 당첨이 있다. 무료가 없는 100통에서는 $10+8=18$통이다.</p>
+
+<p>무료가 있는 100통에는 스팸이 80통이나 들어 있고, 스팸에는 당첨이 더 자주 있기 때문이다. 무료를 보면 스팸일 확률이 커지고, 그래서 당첨이 있을 확률도 커진다. <a href="046-conditional-probability.html#conditional-independence">조건부확률 장</a>에서 같은 검사를 두 번 할 때도 그랬다. 첫 검사가 양성이면 병이 있을 확률이 커져, 둘째 검사도 양성일 확률이 커졌다. Naive Bayes classifier에서 가정하는 것은 무리를 알 때의 독립이다. 무리를 모를 때도 낱말들이 독립이라는 뜻은 아니다.</p>
+
+<h2 id="learn">낱말마다 세어서 배우기</h2>
+
+<p>이제 지난 메일 26통으로 돌아가 확률을 배우자. 확률을 배우는 데 쓰는 이 메일들을 훈련 메일이라고 하자. 메일들을 서로 독립으로 뽑았다고 하고, <a href="901-linear-discriminant-analysis.html#mle">linear discriminant analysis에서처럼</a> 무리와 입력을 함께 본 likelihood를 가장 크게 한다. 가정에 따라 이 likelihood는 확률들의 곱이고, 로그를 취하면 무리의 비율이 든 항과 낱말마다의 확률이 든 항으로 나뉜다. 그래서 하나씩 따로 구하면 된다. 예를 들어 스팸에 무료가 있을 확률을 $\theta$라고 하자. 스팸 8통 가운데 7통에는 무료가 있고 1통에는 없으므로, likelihood에서 $\theta$가 든 부분은 $\theta^7(1-\theta)$뿐이다. 이런 likelihood를 가장 크게 하는 값은 <a href="318-maximum-likelihood.html#formula-proportion">자료에서 그 일이 일어난 비율</a>이다.</p>
+
+<div class="table-wrap" id="table-words">
+<table>
+  <caption>낱말이 있는 메일의 비율</caption>
+  <thead><tr><th>무리</th><th>무료</th><th>당첨</th><th>회의</th></tr></thead>
+  <tbody>
+  <tr><th>스팸 8통</th><td>$\frac78$</td><td>$\frac68$</td><td>$\frac08$</td></tr>
+  <tr><th>일반 18통</th><td>$\frac3{18}$</td><td>$\frac2{18}$</td><td>$\frac9{18}$</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>먼저 무료와 당첨은 있고 회의는 없는 메일 A를 분류하자. 무리의 비율 $\frac8{26}$과 $\frac{18}{26}$에 낱말마다의 확률을 곱해 비교한다. 분모 26은 양쪽에 똑같이 있으므로 8과 18에서 시작해도 된다. 회의가 없다는 것도 메일에서 안 사실이므로, 회의가 없을 확률을 곱한다. 1에서 표의 비율을 빼면 스팸은 $\frac88$, 일반은 $\frac9{18}$이다.</p>
+
+$$\begin{aligned}\text{스팸}\quad&8\cdot\tfrac78\cdot\tfrac68\cdot\tfrac88=\tfrac{21}4\\[4pt]\text{일반}\quad&18\cdot\tfrac3{18}\cdot\tfrac2{18}\cdot\tfrac9{18}=\tfrac16\end{aligned}$$
+
+<figure id="fig-multiply">
+  <svg class="plot" viewBox="0 0 348 238" width="348" height="238" role="img" aria-label="메일 A의 계산. 스팸은 8, 7, 5.25, 5.25로, 일반은 18, 3, 0.33, 0.17로 줄어든다.">
+    <text x="138.0" y="23.0" class="label" text-anchor="end">스팸 8통</text>
+    <rect x="146.0" y="8.0" width="66.7" height="20.0" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.4"/>
+    <text x="218.7" y="23.0" class="label" text-anchor="start">8</text>
+    <text x="138.0" y="50.0" class="label muted" text-anchor="end">무료 있음 ×7/8</text>
+    <rect x="146.0" y="35.0" width="58.3" height="20.0" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.4"/>
+    <text x="210.3" y="50.0" class="label" text-anchor="start">7</text>
+    <text x="138.0" y="77.0" class="label muted" text-anchor="end">당첨 있음 ×6/8</text>
+    <rect x="146.0" y="62.0" width="43.8" height="20.0" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.4"/>
+    <text x="195.8" y="77.0" class="label" text-anchor="start">5.25</text>
+    <text x="138.0" y="104.0" class="label muted" text-anchor="end">회의 없음 ×8/8</text>
+    <rect x="146.0" y="89.0" width="43.8" height="20.0" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.4"/>
+    <text x="195.8" y="104.0" class="label" text-anchor="start">5.25</text>
+    <text x="138.0" y="143.0" class="label" text-anchor="end">일반 18통</text>
+    <rect x="146.0" y="128.0" width="150.0" height="20.0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+    <text x="302.0" y="143.0" class="label" text-anchor="start">18</text>
+    <text x="138.0" y="170.0" class="label muted" text-anchor="end">무료 있음 ×3/18</text>
+    <rect x="146.0" y="155.0" width="25.0" height="20.0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+    <text x="177.0" y="170.0" class="label" text-anchor="start">3</text>
+    <text x="138.0" y="197.0" class="label muted" text-anchor="end">당첨 있음 ×2/18</text>
+    <rect x="146.0" y="182.0" width="2.8" height="20.0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+    <text x="154.8" y="197.0" class="label" text-anchor="start">0.33</text>
+    <text x="138.0" y="224.0" class="label muted" text-anchor="end">회의 없음 ×9/18</text>
+    <rect x="146.0" y="209.0" width="1.4" height="20.0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+    <text x="153.4" y="224.0" class="label" text-anchor="start">0.17</text>
+  </svg>
+  <figcaption><b>조합이 메일 A와 같은 메일이 몇 통일지 차례로 곱해 구한다.</b> 막대의 길이는 통수다. 5.25와 0.17은 센 통수가 아니라 가정에 따라 계산한 통수다. 실제로 조합이 A와 같은 메일은 스팸 5통, 일반 0통이다.</figcaption>
+</figure>
+
+<p>Bayes’ theorem의 분모는 두 무리에서 구한 곱을 더한 것이다. 두 곱에서 생략한 분모 26은 약분되므로 스팸일 확률은 $\frac{21/4}{21/4+1/6}=\frac{63}{65}\approx0.969$다. 메일 A는 스팸으로 예측한다.</p>
+
+<h3 id="zero">낱말 하나 때문에 확률이 0이 되면</h3>
+
+<p>처음에 답하지 못한 메일을 메일 B라고 하자. 메일 A와 다른 점은 회의가 있다는 것뿐이다. 표의 비율로 직접 계산해 보자.</p>
+
+$$\begin{aligned}\text{스팸}\quad&8\cdot\tfrac78\cdot\tfrac68\cdot\tfrac08=0\\[4pt]\text{일반}\quad&18\cdot\tfrac3{18}\cdot\tfrac2{18}\cdot\tfrac9{18}=\tfrac16\end{aligned}$$
+
+<p>스팸일 확률이 정확히 0이다. 무료와 당첨까지 곱했을 때는 스팸이 $\frac{21}4$, 일반이 $\frac13$이었는데, 마지막에 0을 곱해 앞의 결과가 모두 없어졌다. 낱말이 5만 개여도, 한 무리의 훈련 메일에 한 번도 없던 낱말이 새 메일에 하나만 있으면 그 무리의 곱은 0이 된다. 두 무리의 곱이 모두 0이면 $\frac00$이라 확률을 구할 수도 없다.</p>
+
+<p>스팸 8통에 회의가 없었다고 해서 앞으로 올 스팸에도 없다고 할 수는 없다. 실제로 나올 수 있는 결과의 확률을 0으로 어림하면 안 되는 까닭은 <a href="305-kl-divergence.html#def-kl">KL divergence</a>에서도 보았다. 그때 실제 분포와 얼마나 다른지를 나타내는 값이 $\infty$였다.</p>
+
+<p>필요한 것은 지난 8통에서 회의가 있던 비율이 아니라, 다음 스팸에 회의가 있을 확률이다. 무리 $k$의 메일에 낱말 $j$가 있을 확률을 $\theta_{kj}$로 쓰자. 이 값을 모르므로 <a href="329-bayesian-inference.html#def-prior-posterior">prior distribution</a>을 정하고, <a href="332-posterior-predictive-distribution.html#formula-next">다음 한 번에 일어날 확률</a>의 공식을 쓴다. <a href="332-posterior-predictive-distribution.html">Posterior predictive distribution 장</a>에서는 일어난 횟수를 $k$로 썼다. 여기서 $k$는 무리의 번호이고, 횟수에 해당하는 것은 낱말 $j$가 있는 통수 $c_{kj}$다.</p>
+
+<div class="box theorem" id="formula-smoothing">
+  <p class="box-label">공식 · 낱말이 있을 확률</p>
+  <p>무리 $k$의 훈련 메일 $n_k$통 가운데 $c_{kj}$통에 낱말 $j$가 있다. $\theta_{kj}$의 prior는 parameter가 $\alpha\gt0$, $\beta\gt0$인 <a href="275-order-statistics.html">beta distribution</a>이다. $\theta_{kj}$를 알 때 이 메일들과 무리 $k$의 다음 메일은 서로 독립이고, 낱말 $j$가 있을 확률은 모두 $\theta_{kj}$다. 그러면 다음 메일에 낱말 $j$가 있을 확률은 다음과 같다.</p>
+  $$\hat\theta_{kj}=\frac{c_{kj}+\alpha}{n_k+\alpha+\beta}$$
+  <p>Prior가 uniform distribution이면 $\alpha=\beta=1$이고 $\hat\theta_{kj}=\frac{c_{kj}+1}{n_k+2}$이다. 이렇게 확률을 정하는 방법을 <b>Laplace smoothing</b>이라고 한다.</p>
+</div>
+
+<p>더하는 수 1과 2는 prior에서 나왔다. 메일을 세기 전에는 0부터 1까지의 어느 값이 더 그럴듯한지 모른다고 보고, uniform distribution을 prior로 정한 것이다. 이것도 하나의 가정이라, 다른 beta distribution을 prior로 정하면 더하는 수도 달라진다.</p>
+
+<p>낱말이 없을 확률은 $1-\hat\theta_{kj}$다. 두 확률 모두 0보다 크므로 낱말 하나 때문에 곱이 0이 되지 않는다. 회의가 있을 확률은 스팸에서 $\frac{0+1}{8+2}=0.1$, 일반에서 $\frac{9+1}{18+2}=0.5$다.</p>
+
+<div class="table-wrap" id="table-smoothed">
+<table>
+  <caption>Laplace smoothing으로 구한 확률</caption>
+  <thead><tr><th>무리</th><th>무료</th><th>당첨</th><th>회의</th></tr></thead>
+  <tbody>
+  <tr><th>스팸</th><td>0.8</td><td>0.7</td><td>0.1</td></tr>
+  <tr><th>일반</th><td>0.2</td><td>0.15</td><td>0.5</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>낱말마다 구한 이 확률을 가정의 식에 대입한다. 무리의 비율은 0이 아니므로 앞에서처럼 8과 18을 그대로 쓴다. 메일 B는 다음과 같다.</p>
+
+$$\begin{aligned}\text{스팸}\quad&8\cdot0.8\cdot0.7\cdot0.1=0.448\\\text{일반}\quad&18\cdot0.2\cdot0.15\cdot0.5=0.27\end{aligned}$$
+
+<p>스팸일 확률은 $\frac{0.448}{0.448+0.27}\approx0.624$다. 스팸에는 드문 회의가 있어도, 무료와 당첨이 스팸에 훨씬 자주 있어 스팸으로 예측한다. 메일 A의 확률도 이 표로 다시 구하면 0.969가 아니라 약 0.937이다.</p>
+
+<p>훈련 메일 어디에도 나오지 않은 낱말은 낱말 목록에 넣지 않는다. 넣으면 그 낱말이 있을 확률은 스팸에서 $\frac1{10}$, 일반에서 $\frac1{20}$이 된다. 두 무리 모두 0통이었는데도, 그 낱말이 있는 메일에서는 스팸의 odds가 2배가 된다. 스팸의 메일 수가 더 적기 때문이다.</p>
+
+<h2 id="sum">낱말마다 더하는 수</h2>
+
+<p>낱말이 5만 개이면 1보다 작은 수를 5만 번 곱한다. 곱이 너무 작아지면 컴퓨터는 0으로 처리할 수 있다. 로그를 취하면 곱셈이 덧셈으로 바뀌어 이런 일을 피할 수 있다. Laplace smoothing을 한 뒤에는 모든 확률이 0보다 크고 1보다 작아 로그를 쓸 수 있다.</p>
+
+<p>메일 B의 log odds를 구하자. $\frac{0.448}{0.27}$은 무리의 비율의 비 $\frac8{18}$에 낱말마다의 확률의 비 셋을 곱한 값이다. 그래서 그 자연로그는 네 비의 로그를 더한 값이다.</p>
+
+$$\begin{aligned}&\ln\tfrac8{18}+\ln\tfrac{0.8}{0.2}+\ln\tfrac{0.7}{0.15}+\ln\tfrac{0.1}{0.5}\\&\approx-0.811+1.386+1.540-1.609\\&\approx0.506\end{aligned}$$
+
+<p>양수를 더하면 스팸일 확률이 커지고, 음수를 더하면 작아진다. 낱말이 없으면 없을 확률의 비에 로그를 취해 더한다. 회의가 없으면 $\ln\frac{0.9}{0.5}\approx0.588$이다.</p>
+
+<p>무료만 있고 당첨과 회의는 없는 메일은 어느 쪽으로 예측할까? 먼저 예상하고 버튼을 눌러 보자.</p>
+
+<figure class="interactive" id="fig-sum">
+  <svg class="plot" id="sum-plot" viewBox="0 0 348 226" width="348" height="226" role="img" aria-label="무리의 비율에서 시작해 낱말마다의 수를 차례로 더하는 막대"></svg>
+  <div class="controls"><div class="button-row" role="group" aria-label="메일에 있는 낱말"><button type="button" class="tap" data-word="0" aria-pressed="false">무료 <span>없음</span></button><button type="button" class="tap" data-word="1" aria-pressed="false">당첨 <span>없음</span></button><button type="button" class="tap" data-word="2" aria-pressed="false">회의 <span>없음</span></button></div></div>
+  <div aria-live="polite">
+  <p class="readout"><span>log odds <b id="sum-odds">−2.651</b></span><span>스팸일 확률 <b id="sum-prob">0.066</b></span><span>예측 <b id="sum-guess">일반</b></span></p>
+  <p class="readout" id="sum-raw-line"><span>smoothing 없이 비율을 곱해 구한 확률 <span id="sum-raw">0.036</span></span></p>
+  </div>
+  <figcaption><b>낱말마다의 수를 차례로 더한 log odds.</b> 행마다 막대는 앞 행이 끝난 곳에서 시작한다. 오른쪽으로 가는 막대는 양수, 왼쪽으로 가는 막대는 음수이고, 맨 아래 점이 모두 더한 값이다. 점이 0의 오른쪽에 있으면 스팸으로 예측한다.</figcaption>
+</figure>
+
+<p>무료만 있는 메일은 스팸일 확률이 0.530이라 스팸으로 예측한다. 당첨이 없어 log odds가 1.041 줄지만, 회의가 없어 0.588 늘어난다. 모두 더하면 약 0.122로 양수다. 이 자료에서는 메일에 없는 낱말도 확률을 바꾼다. 회의가 있는 네 경우에는 smoothing 없이 구한 확률이 모두 0이다.</p>
+
+<p>낱말이 $d$개일 때도 같은 방법으로 쓸 수 있다.</p>
+
+<div class="box theorem" id="thm-linear">
+  <p class="box-label">정리 · naive Bayes의 log odds</p>
+  <p>무리는 0과 1이고 비율 $p_0,p_1$은 양수다. $X_j$는 0 또는 1이고 무리를 알 때 조건부 독립이다. 무리 $k$에서 $X_j=1$일 확률은 $\theta_{kj}$이고, 모두 0보다 크고 1보다 작다. 그러면 입력이 $x=(x_1,\dots,x_d)$일 때 log odds는 다음과 같고, $x_1,\dots,x_d$의 일차식이다.</p>
+  $$\begin{aligned}&\ln\frac{P(Y=1\mid X=x)}{P(Y=0\mid X=x)}=\ln\frac{p_1}{p_0}\\&\quad+\sum_{j=1}^d\Bigl\{x_j\ln\frac{\theta_{1j}}{\theta_{0j}}\\&\qquad+(1-x_j)\ln\frac{1-\theta_{1j}}{1-\theta_{0j}}\Bigr\}\end{aligned}$$
+</div>
+
+<div class="box proof" id="proof-linear">
+  <p class="box-label">증명 · log odds는 입력의 일차식이다</p>
+  <ol>
+    <li><b>Odds를 무리의 비율의 비와 낱말마다의 비를 곱한 식으로 쓴다.</b>
+      <ul>
+      <li>Bayes’ theorem에서 두 확률의 분모는 같다. 그래서 odds는 $\frac{p_1}{p_0}$에, 두 무리에서 입력이 $x$일 확률의 비를 곱한 값이다.</li>
+      <li>가정에 따라 이 비는 낱말마다의 비를 모두 곱한 값이다.</li>
+      </ul>
+    </li>
+    <li><b>낱말 하나의 비에 로그를 취한다.</b>
+      <ul>
+      <li>낱말 $j$의 비는 $x_j=1$이면 $\frac{\theta_{1j}}{\theta_{0j}}$, $x_j=0$이면 $\frac{1-\theta_{1j}}{1-\theta_{0j}}$이다.</li>
+      <li>그 로그는 두 경우 모두 중괄호 안의 식과 같다. $x_j=1$이면 둘째 항이, $x_j=0$이면 첫째 항이 0이기 때문이다.</li>
+      </ul>
+    </li>
+    <li><b>더해서 $x_j$에 대하여 정리한다.</b> 곱의 로그는 로그의 합이므로 정리의 식을 얻는다. $x_j$의 계수는 다음과 같이 입력과 관계없는 수다.
+      $$\ln\frac{\theta_{1j}}{\theta_{0j}}-\ln\frac{1-\theta_{1j}}{1-\theta_{0j}}$$
+    </li>
+  </ol>
+  <p><b>이 증명이 뜻하는 것.</b> 낱말끼리 곱한 항이 없는 것은 조건부 독립을 가정했기 때문이다. $\blacksquare$</p>
+</div>
+
+<h3 id="logistic">Logistic regression과 다른 점</h3>
+
+<p><a href="354-logistic-regression.html#def-logistic-regression">Logistic regression</a>의 log odds도 입력의 일차식이다. 그러나 식의 꼴이 같다고 계수까지 같은 것은 아니다. Naive Bayes classifier에서는 입력의 분포를 가정하고, 낱말마다 따로 세어 구한 확률로 계수를 정한다. Logistic regression에서는 입력의 분포를 가정하지 않고, <a href="901-linear-discriminant-analysis.html#likelihood">입력을 알 때 무리의 likelihood</a>가 가장 커지도록 모든 계수를 함께 정한다. 낱말이 조건부 독립이 아니면 두 방법의 확률이 크게 달라질 수 있다.</p>
+
+<h2 id="copies">가정이 틀리면</h2>
+
+<p>확률을 정해 둔 메일 200통에 낱말 ‘0원’을 더하자. 0원은 무료와 늘 함께 있거나 함께 없다. 무료가 있는 메일은 스팸에 80통, 일반에 20통이므로, 무료와 0원이 있는 메일이 스팸일 확률은 0.8이다. 무료가 있다는 것을 이미 알면 0원을 보아도 새로 알게 되는 것은 없다.</p>
+
+<p>두 낱말만으로 판단하는 naive Bayes classifier에서는 둘을 조건부 독립으로 보고 따로 곱한다. 스팸과 일반이 100통씩이라 무리의 비율의 비는 1이다. 낱말 하나에서 확률의 비가 $\frac{0.8}{0.2}=4$이므로 odds는 4가 아니라 $4^2=16$이다. 확률은 $\frac{16}{17}\approx0.941$이 된다. 이런 낱말이 더 많으면 어떻게 될까?</p>
+
+<figure id="fig-copies">
+  <svg class="plot" viewBox="0 0 348 212" width="348" height="212" role="img" aria-label="센 횟수가 1, 2, 3, 5일 때 스팸일 확률은 0.8, 0.941, 0.985, 0.999다.">
+    <path d="M44 166.0H336" class="grid"/>
+    <path d="M44 138.0H336" class="grid"/>
+    <path d="M44 110.0H336" class="grid"/>
+    <path d="M44 54.0H336" class="grid"/>
+    <path d="M44 26.0H336" class="grid"/>
+    <text x="38.0" y="170.0" class="tick" text-anchor="end">0.5</text>
+    <text x="38.0" y="142.0" class="tick" text-anchor="end">0.6</text>
+    <text x="38.0" y="114.0" class="tick" text-anchor="end">0.7</text>
+    <text x="38.0" y="86.0" class="tick" text-anchor="end">0.8</text>
+    <text x="38.0" y="58.0" class="tick" text-anchor="end">0.9</text>
+    <text x="38.0" y="30.0" class="tick" text-anchor="end">1.0</text>
+    <path d="M44 82.0H336" class="line warm dashed"/>
+    <text x="334.0" y="100.0" class="label warm" text-anchor="end">실제 확률 0.8</text>
+    <circle cx="70" cy="82.0" r="5.5" style="fill:var(--accent);stroke:var(--paper);stroke-width:1.5"/>
+    <text style="stroke:var(--bg);stroke-width:4;paint-order:stroke" x="70.0" y="71.0" class="label" text-anchor="middle">0.8</text>
+    <circle cx="130" cy="42.5" r="5.5" style="fill:var(--accent);stroke:var(--paper);stroke-width:1.5"/>
+    <text style="stroke:var(--bg);stroke-width:4;paint-order:stroke" x="130.0" y="62.5" class="label" text-anchor="middle">0.941</text>
+    <circle cx="190" cy="30.3" r="5.5" style="fill:var(--accent);stroke:var(--paper);stroke-width:1.5"/>
+    <text style="stroke:var(--bg);stroke-width:4;paint-order:stroke" x="190.0" y="19.3" class="label" text-anchor="middle">0.985</text>
+    <circle cx="310" cy="26.3" r="5.5" style="fill:var(--accent);stroke:var(--paper);stroke-width:1.5"/>
+    <text style="stroke:var(--bg);stroke-width:4;paint-order:stroke" x="310.0" y="15.3" class="label" text-anchor="middle">0.999</text>
+    <text x="70.0" y="184.0" class="tick" text-anchor="middle">1</text>
+    <text x="130.0" y="184.0" class="tick" text-anchor="middle">2</text>
+    <text x="190.0" y="184.0" class="tick" text-anchor="middle">3</text>
+    <text x="250.0" y="184.0" class="tick" text-anchor="middle">4</text>
+    <text x="310.0" y="184.0" class="tick" text-anchor="middle">5</text>
+    <text x="190.0" y="204.0" class="axis-label" text-anchor="middle">낱말을 센 횟수</text>
+  </svg>
+  <figcaption><b>같은 낱말을 여러 번 세면 확률이 실제보다 커지는 예.</b> 점은 늘 함께 나오는 낱말 1, 2, 3, 5개가 모두 있을 때 naive Bayes classifier로 구한 스팸일 확률이다. 세로축은 0.5에서 시작한다.</figcaption>
+</figure>
+
+<p>낱말이 다섯이면 odds는 $4^5=1024$이고 확률은 약 0.999다. 같은 사실을 다섯 번 세고 거의 확실하다고 계산한 셈이다. 낱말의 수를 $m$으로 쓰자. <a href="901-linear-discriminant-analysis.html#learn">Linear discriminant analysis 장</a>의 평균 벡터 $m_k$와는 다르다.</p>
+
+<p>낱말 하나를 보면 나머지도 알 수 있으므로, 실제 odds를 구할 때는 낱말 하나의 비를 한 번만 곱한다. Naive Bayes classifier에서는 같은 비를 $m$번 곱한다.</p>
+
+<div class="box theorem" id="formula-copies">
+  <p class="box-label">공식 · 같은 낱말을 $m$번 세면</p>
+  <p>무리는 0과 1이고 비율 $p_0,p_1$은 양수다. 판단에 쓰는 낱말은 $m$개뿐이고, 모두 함께 있거나 모두 함께 없다. 낱말 하나의 값은 있거나 없거나다. 메일에서 본 그 값이 나올 확률은 두 무리에서 모두 양수이고, 무리 1에서 나올 확률을 무리 0에서 나올 확률로 나눈 비를 $r$로 쓴다.</p>
+  <ul>
+  <li>실제 odds는 $\dfrac{p_1}{p_0}\,r$이다.</li>
+  <li>이 비율과 확률을 그대로 쓰는 naive Bayes classifier에서 odds는 $\dfrac{p_1}{p_0}\,r^m$이다.</li>
+  </ul>
+  <p>$p_0=p_1$이면 두 odds로 정한 예측은 같다.</p>
+</div>
+
+<p>비율이 같으면 $r$과 $r^m$을 1과 비교하게 된다. 둘은 함께 1보다 크거나 작거나 같으므로 예측이 그대로다. 그러나 비율이 다르거나 다른 낱말이 있으면 예측도 바뀔 수 있다. 무료와 0원이 있는 메일에 다른 낱말이 하나 더 있다고 하자. 무리를 알 때 이 낱말은 앞의 두 낱말과 독립이고, 확률의 비는 $\frac18$이다. 비율이 같으면 실제 odds는 $4\cdot\frac18=\frac12$이라 일반인데, 무료와 0원을 따로 세면 $16\cdot\frac18=2$라 스팸이다.</p>
+
+<p>같은 200통에서 likelihood를 가장 크게 하는 logistic regression을 쓰자. 이때는 0원을 더해도 확률이 0.8 그대로다. 두 낱말의 값이 늘 같아서 log odds에는 두 계수의 합만 영향을 주고, 그 합은 무료만 쓸 때의 계수와 같아진다. 다만 합이 같은 두 계수는 여럿이라 계수는 하나로 정해지지 않는다.</p>
+
+<h3 id="half">확률이 언제나 지나치게 커지거나 작아질까</h3>
+
+<p>그렇지는 않다. 스팸과 일반이 반반이고, 스팸에는 두 낱말 가운데 정확히 하나만, 일반에는 둘 다 있거나 둘 다 없다고 하자. 무리마다 가능한 두 경우의 확률은 반반이다.</p>
+
+<div class="table-wrap" id="table-half">
+<table>
+  <caption>무리마다 두 낱말의 네 경우가 나올 확률</caption>
+  <thead><tr><th>무리</th><th>둘 다 있음</th><th>첫째만</th><th>둘째만</th><th>둘 다 없음</th></tr></thead>
+  <tbody>
+  <tr><th>스팸</th><td>0</td><td>$\frac12$</td><td>$\frac12$</td><td>0</td></tr>
+  <tr><th>일반</th><td>$\frac12$</td><td>0</td><td>0</td><td>$\frac12$</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>두 낱말을 함께 보면 스팸인지 확실히 안다. 그런데 낱말 하나가 있을 확률은 두 무리에서 모두 $\frac12$이라, naive Bayes classifier로 구한 확률은 언제나 $\frac12$이다. 늘 확률이 같으므로 번호가 앞선 일반으로만 예측한다.</p>
+
+<p>이처럼 가정이 틀리면 구한 확률이 실제 확률과 많이 다를 수 있다. 그래도 교재 Probabilistic Machine Learning: An Introduction에서는 가정이 맞지 않아도 잘 분류할 때가 많다고 한다. 예측한 확률이 실제와 얼마나 맞는지 확인하는 방법은 <a href="904-uncertainty-quantification.html">probability calibration과 scoring rule</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="answer">메일 B에 대한 답</h2>
+
+<div class="box key" id="box-answer">
+  <p class="box-label">처음 질문에 대한 답</p>
+  <p><b>무리를 알 때 낱말들이 조건부 독립이라고 가정한다.</b> 그러면 무리마다 낱말이 있을 확률을 하나씩만 배우면 된다. 낱말이 $d$개이면 $2^d-1$개 대신 $d$개다.</p>
+  <ul>
+  <li><b>메일 B.</b> 훈련 메일의 비율을 그대로 곱하면 스팸일 확률이 0이다. Uniform prior를 정해 낱말마다 확률을 다시 구하면 약 0.624라 스팸으로 예측한다.</li>
+  <li><b>가정이 틀리면.</b> 구한 확률이 실제 확률과 다를 수 있다. 예측은 그대로일 수도, 바뀔 수도 있다.</li>
+  </ul>
+</div>
+
+<h3 id="open">아직 남은 질문</h3>
+
+<p>실제 메일에는 같은 무리 안에서도 함께 나오는 낱말이 있다. 모든 조합의 확률을 배우지 않고 몇몇 낱말 사이의 관계만 더 넣을 수 있을까? <a href="942-graphical-models.html">Bayesian network</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+  <li><a href="#def-naive">Naive Bayes classifier</a>에서는 무리를 알 때 입력의 성분들이 조건부 독립이라고 가정한다. 무리를 모를 때도 독립이라는 뜻은 아니다.</li>
+  <li>어느 무리의 훈련 메일에 없던 낱말이 새 메일에 있으면, 비율을 그대로 쓸 때 그 무리의 곱은 0이 된다. Beta prior를 정해 <a href="#formula-smoothing">다음 메일에 낱말이 있을 확률</a>을 구하면 0이 되지 않는다.</li>
+  <li>늘 함께 나오는 낱말을 따로 세면 <a href="#formula-copies">같은 사실을 여러 번 세게 된다</a>. 확률이 실제와 달라질 수 있고, 예측이 바뀔 때도 있다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-absent">
+  <p class="box-label">질문 1 · 당첨만 있는 메일</p>
+  <p>당첨은 있고 무료와 회의는 없는 메일은 어느 무리로 예측할까? <a href="#table-smoothed">Laplace smoothing으로 구한 확률</a>을 쓰자.</p>
+  <details><summary>답 보기</summary>
+  <p>스팸은 $8\cdot0.2\cdot0.7\cdot0.9=1.008$, 일반은 $18\cdot0.8\cdot0.15\cdot0.5=1.08$이다. 스팸일 확률은 $\frac{1.008}{2.088}\approx0.483$이므로 일반으로 예측한다.</p>
+  <p>0.675가 나왔다면 메일에 없는 두 낱말을 빼고 계산한 것이다. 0.677이 나왔다면 8과 18을 곱하지 않은 것이다. 두 경우 모두 예측이 스팸으로 바뀐다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-copies">
+  <p class="box-label">질문 2 · 스팸이 드물 때</p>
+  <p>스팸이 전체의 10%이고, 무료는 스팸의 80%와 일반의 20%에 있다. 0원은 무료와 늘 함께 있거나 함께 없다. 두 낱말이 있는 메일이 스팸일 실제 확률과, 두 낱말만 쓰는 naive Bayes classifier로 구한 확률은 얼마일까? 예측은 같을까?</p>
+  <details><summary>답 보기</summary>
+  <p>비율에서 구한 odds는 $\frac19$이고 낱말 하나의 비는 4다. 실제 odds는 $\frac49$, 확률은 $\frac4{13}\approx0.308$이라 일반이다. 둘을 따로 세면 odds는 $\frac{16}9$, 확률은 $\frac{16}{25}=0.64$라 스팸이다. 예측이 바뀐다.</p>
+  <p>예측이 같다고 답했다면, 두 무리의 비율이 같고 다른 낱말이 없을 때의 결론을 여기에도 쓴 것이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-sentences">
+  <p class="box-label">질문 3 · 틀린 문장 고치기</p>
+  <p>다음 문장은 왜 틀렸을까? ‘전체 메일에서 무료가 있을 때 당첨도 더 자주 있으므로, naive Bayes classifier의 가정은 틀렸다.’</p>
+  <details><summary>답 보기</summary>
+  <p>‘스팸 안이나 일반 안에서 무료가 있을 때 당첨이 더 자주 있으면 가정은 틀렸다’라고 고친다. 가정은 무리를 알 때의 독립이므로 무리마다 따로 확인해야 한다. <a href="#fig-within">메일 200통</a>에서는 전체로 보면 당첨의 비율이 42%와 18%로 다르지만, 스팸 안에서는 모두 50%, 일반 안에서는 모두 10%라 가정이 맞다.</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const byId = id => document.getElementById(id);
+  const names = ['무료', '당첨', '회의'];
+  const spam = {n: 8, c: [7, 6, 0]}, ham = {n: 18, c: [3, 2, 9]};
+  const has = [0, 0, 0];
+  const buttons = [...document.querySelectorAll('#fig-sum [data-word]')];
+  const svg = byId('sum-plot');
+  const sx = v => 250 + 32 * v;
+  const signed = v => (v < 0 ? '−' : '') + (Math.abs(v) + 1e-9).toFixed(3);
+  // 낱말 j의 확률. add가 1이면 Laplace smoothing, 0이면 훈련 메일의 비율이다.
+  const chance = (g, j, add) => {
+    const p = (g.c[j] + add) / (g.n + 2 * add);
+    return has[j] ? p : 1 - p;
+  };
+  function posterior(add) {
+    let a = spam.n, b = ham.n;
+    for (let j = 0; j < 3; j++) { a *= chance(spam, j, add); b *= chance(ham, j, add); }
+    return a / (a + b);
+  }
+  function draw() {
+    const terms = [Math.log(spam.n / ham.n)];
+    for (let j = 0; j < 3; j++) terms.push(Math.log(chance(spam, j, 1) / chance(ham, j, 1)));
+    const labels = ['무리의 비율'].concat(names.map((w, j) => `${w} ${has[j] ? '있음' : '없음'}`));
+    let out = '', sum = 0;
+    for (let v = -4; v <= 2; v += 2) {
+      out += `<path d="M${sx(v)} 8V186" class="${v ? 'grid' : 'axis'}"/><text x="${sx(v)}" y="203" class="tick" text-anchor="middle">${v < 0 ? '−' + -v : v}</text>`;
+    }
+    terms.forEach(function (t, i) {
+      const y = 12 + 34 * i, from = sx(sum), to = sx(sum + t);
+      const color = t > 0 ? 'warm' : 'accent';
+      out += `<text x="2" y="${y + 16}" class="label" text-anchor="start">${labels[i]}</text>`;
+      out += `<rect class="step" x="${Math.min(from, to).toFixed(2)}" y="${y}" width="${Math.abs(to - from).toFixed(2)}" height="22" style="fill:var(--${color}-soft);stroke:var(--${color});stroke-width:1.4"/>`;
+      const right = Math.max(from, to), left = right > 290;
+      out += `<text x="${(left ? Math.min(from, to) - 6 : right + 6).toFixed(1)}" y="${y + 16}" class="tick" text-anchor="${left ? 'end' : 'start'}" style="fill:var(--ink);stroke:var(--paper);stroke-width:4;paint-order:stroke">${signed(t)}</text>`;
+      out += `<path d="M${to.toFixed(2)} ${y + 22}v12" class="line muted"/>`;
+      sum += t;
+    });
+    out += `<text x="2" y="164" class="label" text-anchor="start">모두 더한 값</text><circle class="total" cx="${sx(sum).toFixed(2)}" cy="160" r="6" style="fill:var(--ink)"/>`;
+    out += '<text x="214" y="221" class="axis-label" text-anchor="middle">log odds</text>';
+    svg.innerHTML = out;
+    byId('sum-odds').textContent = signed(sum);
+    byId('sum-prob').textContent = (posterior(1) + 1e-9).toFixed(3);
+    byId('sum-guess').textContent = sum > 0 ? '스팸' : '일반';
+    const raw = posterior(0);
+    byId('sum-raw').textContent = raw === 0 ? '0' : (raw + 1e-9).toFixed(3);
+    buttons.forEach(function (b, j) {
+      b.setAttribute('aria-pressed', String(has[j] === 1));
+      b.querySelector('span').textContent = has[j] ? '있음' : '없음';
+    });
+  }
+  buttons.forEach((b, j) => b.addEventListener('click', function () { has[j] = 1 - has[j]; draw(); }));
+  draw();
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
