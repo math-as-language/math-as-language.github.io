@@ -3,20 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>subgradient method · 수학이라는 언어</title>
+<title>Subgradient method: 꺾인 함수를 영역 안에서 줄이기 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="optimization">
 <meta name="book:order" content="4185">
-<meta name="book:summary" content="꺾인 함수에서도 한 걸음씩 걸어 가장 낮은 곳에 닿을 수 있나?">
+<meta name="book:summary" content="꺾인 convex function을 영역 안에서 줄일 때, 함숫값이 커지는 때가 있어도 최솟값에 가까워질 수 있나?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="꺾인 함수에서도 한 걸음씩 걸어 가장 낮은 곳에 닿을 수 있나?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="꺾인 convex function을 영역 안에서 줄일 때, 함숫값이 커지는 때가 있어도 최솟값에 가까워질 수 있나?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/779-subgradient-method.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="subgradient method">
-<meta property="og:description" content="꺾인 함수에서도 한 걸음씩 걸어 가장 낮은 곳에 닿을 수 있나?">
+<meta property="og:title" content="Subgradient method: 꺾인 함수를 영역 안에서 줄이기">
+<meta property="og:description" content="꺾인 convex function을 영역 안에서 줄일 때, 함숫값이 커지는 때가 있어도 최솟값에 가까워질 수 있나?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/779-subgradient-method.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,13 +33,447 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>subgradient method</h1>
-  <p class="lead">꺾인 함수에서도 한 걸음씩 걸어 가장 낮은 곳에 닿을 수 있나?</p>
+  <h1>Subgradient method: 꺾인 함수를 영역 안에서 줄이기</h1>
+  <p class="lead">꺾인 convex function을 영역 안에서 줄일 때, 함숫값이 커지는 때가 있어도 최솟값에 가까워질 수 있나?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">가장 먼 도시 쪽으로 옮겼는데 가장 먼 거리가 늘었다</h2>
+
+<p>앞 장에서는 미분가능한 함수를 영역 안에서 줄였다. 줄이려는 함수에 gradient가 없는 점이 있으면 어떻게 할까? <a href="777-subgradients.html#maximum">Subgradient 장의 창고 문제</a>에 땅의 조건을 더해 살펴보자.</p>
+
+<p>도시가 $a_1=(0,0)$, $a_2=(10,0)$, $a_3=(3,8)$에 있다. 단위는 km다. 창고를 하나 지어 <b>가장 먼 도시까지의 거리</b>를 가장 작게 하려고 한다. 창고는 둘째 좌표가 2 이하인 땅에만 지을 수 있다. 지금 생각한 위치 (2.5,&nbsp;0.5)에서는 $a_2$와 $a_3$이 똑같이 가장 멀다. 그래서 $a_2$ 쪽으로 2 km 옮겨 보았다.</p>
+
+<figure id="fig-move">
+<svg class="plot" viewBox="0 0 348 386" width="440" role="img" aria-label="도시 세 곳과 v가 2 이하인 땅. 창고를 (2.5, 0.5)에서 a₂ 쪽으로 2 km 옮기면 a₂까지는 7.52에서 5.52로 줄고 a₃까지는 7.52에서 7.78로 는다. 아래의 두 막대는 가장 먼 거리 7.52와 7.78이다."><path class="area band" d="M6 202L342 202L342 300L6 300Z"/><path class="line accent" d="M6 202L342 202" style="stroke-width:1.8"/><path class="line muted dashed" d="M40 229.5L43.4 230.8L46.9 232.1L50.3 233.3L53.8 234.4L57.3 235.5L60.9 236.6L64.4 237.5L68 238.4L71.6 239.3L75.1 240.1L78.7 240.8L82.4 241.4L86 242L89.6 242.5L93.3 243L96.9 243.4L100.6 243.7L104.2 244L107.9 244.2L111.6 244.4L115.2 244.4L118.9 244.5L122.6 244.4L126.3 244.3L129.9 244.1L133.6 243.9L137.3 243.6L140.9 243.2L144.6 242.8L148.2 242.3L151.8 241.7L155.5 241.1L159.1 240.4L162.7 239.7L166.2 238.9L169.8 238L173.4 237.1L176.9 236.1L180.4 235L183.9 233.9L187.4 232.7L190.8 231.5L194.3 230.2L197.7 228.8L201.1 227.4L204.4 225.9L207.8 224.4L211.1 222.8L214.4 221.1L217.6 219.4L220.8 217.6L224 215.8L227.2 213.9L230.3 212L233.4 210L234.9 209"/><path class="line muted" d="M104 244L118 34"/><path class="line muted" d="M159.9 247.7L314 258"/><path class="line warm" d="M159.9 247.7L118 34"/><path class="line warm" d="M104 244L145.9 246.8"/><path d="M153.9 247.3L145.6 251.2L146.2 242.4Z" style="fill:var(--warm)"/><circle class="dot hollow" cx="34" cy="258" r="5.5"/><text class="label" x="34" y="278" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">a₁</text><circle class="dot hollow" cx="314" cy="258" r="5.5"/><text class="label" x="314" y="278" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">a₂</text><circle class="dot hollow" cx="118" cy="34" r="5.5"/><text class="label" x="106" y="39" text-anchor="end" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">a₃</text><circle class="dot curve" cx="104" cy="244" r="5.5"/><circle class="dot warm" cx="159.9" cy="247.7" r="5.5"/><text class="label" x="95" y="249" text-anchor="end" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">처음</text><text class="label warm" x="159.9" y="269.7" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">옮긴 뒤</text><text class="label" x="103.2" y="129.2" text-anchor="end" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">7.52</text><text class="label warm" x="143.6" y="129.2" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">7.78</text><text class="label" x="241.2" y="244.2" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">7.52 → 5.52</text><text class="label accent" x="339.2" y="223" text-anchor="end" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">지을 수 있는 땅</text><text class="label" x="6" y="320" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">가장 먼 거리</text><text class="label" x="76" y="343" text-anchor="end">처음</text><path class="line curve" d="M84 338L294.5 338" style="stroke-width:9;stroke-linecap:butt"/><text class="label" x="309.8" y="343">7.52</text><text class="label warm" x="76" y="368" text-anchor="end">옮긴 뒤</text><path class="line warm" d="M84 363L294.5 363" style="stroke-width:9;stroke-linecap:butt"/><path class="line warm" d="M294.5 363L301.8 363" style="stroke-width:17;stroke-linecap:butt"/><text class="label warm" x="309.8" y="368">7.78</text><path class="line muted" d="M294.5 326L294.5 378" style="stroke-dasharray:3 3"/></svg>
+<figcaption><b>$a_2$에는 가까워졌지만 가장 먼 거리는 늘었다.</b> 수는 거리(km)다. 점선은 $a_3$까지의 거리가 처음과 같은 점을 이은 원의 일부이고, 옮긴 위치는 그 바깥에 있다.</figcaption>
+</figure>
+
+<p>$a_2$까지의 거리는 7.517 km에서 5.517 km로 줄었다. 그런데 $a_3$까지의 거리가 7.517 km에서 7.778 km로 늘어 가장 먼 거리가 커졌다. 이렇게 옮기기를 되풀이해도 될까?</p>
+
+<p>문제를 식으로 쓰자. 창고의 위치는 $x=(u,v)$, 가장 먼 도시까지의 거리는 $f(x)$, 창고를 지을 수 있는 땅은 $C$다.</p>
+
+$$\begin{aligned}
+f(x)&amp;=\max_{i=1,2,3}\lVert x-a_i\rVert\\
+C&amp;=\{(u,v)\mid v\le2\}
+\end{aligned}$$
+
+<p>$f$는 <a href="777-subgradients.html#maximum">convex function</a>이고, 처음 위치처럼 가장 먼 도시가 둘인 점에서 꺾인다. 이 문제의 답은 $\left(\frac{59}{14},2\right)$, 약 (4.214,&nbsp;2)이고, 이때 가장 먼 거리는 약 6.122 km다.</p>
+
+<div class="box proof" id="proof-minimizer">
+<p class="box-label">확인 · 땅 안의 최솟점</p>
+<details>
+<summary>답을 구하고 확인하기</summary>
+<p>땅의 조건이 없을 때의 답 $\left(5,\frac{43}{16}\right)$은 땅 밖에 있다. 그래서 경계 $v=2$에서 후보를 찾자. $u$를 3에서 10까지 늘리면 $a_2$까지의 거리는 줄고 $a_3$까지의 거리는 늘어난다. 그래서 둘 가운데 큰 거리는 두 거리가 같을 때 가장 작다. 이 위치를 후보로 삼는다.</p>
+$$(u-10)^2+4=(u-3)^2+36$$
+<p>전개해 정리하면 $14u=59$이므로 $u=\frac{59}{14}$다. 두 거리는 모두 $r=\sqrt{\frac{7345}{196}}\approx6.122$이고, $a_1$까지는 약 4.665로 더 가깝다. 후보를 $x^*$로 쓰자.</p>
+<p>$x^*$에서 $a_2$, $a_3$까지의 거리의 gradient는 다음과 같다.</p>
+$$\tfrac1r\left(-\tfrac{81}{14},2\right),\quad\tfrac1r\left(\tfrac{17}{14},-6\right)$$
+<p>가중치 $\frac{17}{98}$, $\frac{81}{98}$을 차례로 곱해 더하면 첫째 성분이 0이 되어 $g=\frac1r\left(0,-\frac{226}{49}\right)$이다. 가중치는 0 이상이고 합이 1이므로 <a href="777-subgradients.html#thm-maximum">최댓값의 subgradient 정리</a>에 따라 $g$는 $x^*$에서 $f$의 subgradient다. $q=(q_1,q_2)$가 땅의 점이면 $q_2\le2$이므로 다음이 성립한다.</p>
+$$\begin{aligned}
+f(q)&amp;\ge f(x^*)+g^T(q-x^*)\\
+&amp;=f(x^*)+\tfrac{226}{49r}(2-q_2)\\
+&amp;\ge f(x^*)
+\end{aligned}$$
+<p>그러므로 $x^*$는 $C$에서 $f$의 최솟점이다.</p>
+</details>
+</div>
+
+<p>도시가 백 곳이면 답의 위치에서 어느 도시들이 가장 먼지 미리 알 수 없어, 답을 손으로 구하기 어렵다. 그래서 창고를 조금씩 옮기며 답을 찾는 방법이 필요하다. 답을 아는 이 문제로 그 방법을 확인하자.</p>
+
+<p class="question">꺾인 convex function을 영역 안에서 줄일 때, 함숫값이 커지는 때가 있어도 최솟값에 가까워질 수 있나?</p>
+
+<h2 id="method">가장 먼 도시 하나 쪽으로 움직이고 되돌린다</h2>
+
+<p>최솟값에 가까워지는지 따지려면 먼저 옮기는 규칙을 정해야 한다. 한 번에 다음 두 가지를 한다.</p>
+
+<ol>
+<li>가장 먼 도시 하나를 찾아 그쪽으로 $\eta_k$ km 옮긴다. $k$는 지금까지 움직인 횟수다.</li>
+<li>땅 밖으로 나갔으면 가장 가까운 땅의 점으로 되돌린다.</li>
+</ol>
+
+<p>첫째 동작은 subgradient로 쓸 수 있다. $x$에서 $f$의 <a href="777-subgradients.html#def-subgradient">subgradient</a>는 $\mathbb R^n$의 모든 점 $q$에서 $f(q)\ge f(x)+g^T(q-x)$인 벡터 $g$다. $k$번 움직인 점 $x_k$에서 가장 먼 도시가 $a_i$이면, $a_i$까지의 거리의 gradient는 다음과 같다.</p>
+
+$$\frac{x_k-a_i}{\lVert x_k-a_i\rVert}$$
+
+<p>서로 다른 도시가 있어 가장 먼 거리는 언제나 양수이므로 분모는 0이 아니다. $f$는 세 도시까지의 거리의 최댓값이다. 그래서 <a href="777-subgradients.html#thm-maximum">최댓값의 subgradient 정리</a>에서 $a_i$까지의 거리에만 가중치 1을 주면 된다. 이 벡터는 $x_k$에서 $f$의 subgradient다.</p>
+
+<p>길이가 1이므로 $\eta_k$를 곱해 $x_k$에서 빼면 $a_i$ 쪽으로 정확히 $\eta_k$ km 움직인다. 그래서 앞 장의 방법에서 gradient를 subgradient로 바꾸면 된다.</p>
+
+<div class="box definition" id="def-subgradient-method">
+<p class="box-label">정의 · subgradient method</p>
+<p>$f$가 $\mathbb R^n$에서 정의된 실숫값 convex function이고, $C$가 $\mathbb R^n$의 비어 있지 않은 closed convex set이며, step size $\eta_0,\eta_1,\ldots$은 양수라고 하자. $x_0\in C$에서 시작해, $x_k$에서 $f$의 subgradient $g_k$를 하나 구하고 다음 계산을 되풀이하는 방법을 <b>subgradient method</b>라고 한다.</p>
+$$x_{k+1}=\operatorname{Proj}_C(x_k-\eta_kg_k)$$
+<p>$k=0,1,2,\ldots$이다.</p>
+</div>
+
+<p>되돌리기까지 하는 것을 projected subgradient method라고도 한다. $C=\mathbb R^n$이면 되돌릴 일이 없다. Subgradient는 <a href="777-subgradients.html#thm-existence">어느 점에나 있으므로</a> 어느 $x_k$에서도 계산을 이어 갈 수 있다.</p>
+
+<p>창고 문제의 $C$는 halfspace이므로 <a href="778-projected-gradient-methods.html#formula-projection">projection의 공식</a>에 따라 $(u,v)$를 $(u,\min(v,2))$로 되돌린다. 가장 먼 도시가 여럿이면 어느 하나를 써도 된다. 이 장의 계산에서는 번호가 가장 작은 도시를 쓴다.</p>
+
+<figure id="fig-return">
+<svg class="plot" viewBox="0 0 335 306" width="400" role="img" aria-label="(4.409, 1.218)에서 a₃ 쪽으로 1 km 가면 땅 밖의 (4.206, 2.197)이고, 아래로 되돌리면 경계의 (4.206, 2)다."><path class="area band" d="M6 101L329 101L329 300.5L6 300.5Z"/><path class="line accent" d="M6 101L329 101" style="stroke-width:1.8"/><path class="line warm" d="M188.2 249.5L152.4 77.2"/><path d="M150.8 69.4L156.7 76.3L148.1 78.1Z" style="fill:var(--warm)"/><path class="line accent" d="M149.6 63.5L149.6 86"/><path d="M149.6 94L145.2 86L154 86Z" style="fill:var(--accent)"/><circle class="dot curve" cx="188.2" cy="249.5" r="5.5"/><circle class="dot hollow" cx="149.6" cy="63.5" r="5.5"/><circle class="dot accent" cx="149.6" cy="101" r="6"/><text class="label" x="198.2" y="254.5" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(4.409, 1.218)</text><text class="label warm" x="149.6" y="50.5" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(4.206, 2.197)</text><text class="label accent" x="139.6" y="121" text-anchor="end" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(4.206, 2)</text><text class="label warm" x="181.2" y="182" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">a₃ 쪽으로 1 km</text><text class="label accent" x="19.5" y="281.5" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">땅</text><text class="label muted" x="19.5" y="25" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">땅 밖</text></svg>
+<figcaption><b>땅 밖으로 나가면 경계로 되돌린다.</b> (4.409,&nbsp;1.218)은 (2.5,&nbsp;0.5)에서 다시 출발해 $\eta_k=1$로 세 번 움직인 점 $x_3$이다. 이 점에서는 $a_3$이 가장 멀고 거리는 6.926 km다. 주황색은 네 번째로 움직인 것, 청록색은 되돌린 것이다. 되돌린 점 $x_4$에서 가장 먼 거리는 6.130 km다.</figcaption>
+</figure>
+
+<h2 id="increase">$\eta$를 아무리 줄여도 커지는 점이 있다</h2>
+
+<p>앞 절의 이동에서는 가장 먼 거리가 줄었지만 처음의 2 km 이동에서는 늘었다. 너무 멀리 옮겨서였을까?</p>
+
+<div class="box attempt" id="attempt-shrink">
+<p class="box-label">시도 · 함숫값이 줄어들 때까지 $\eta$를 줄인다</p>
+<p>(2.5,&nbsp;0.5)에서 $a_2$ 쪽으로 가는 거리 $\eta$를 2보다 작게 바꾸어 본다.</p>
+<p>$\eta$를 몇으로 하면 가장 먼 거리가 처음의 7.5166 km보다 작아질까?</p>
+<figure class="interactive" id="fig-eta">
+<div class="plot-host" id="eta-plot"></div>
+<p class="readout" id="eta-readout" aria-live="polite"></p>
+<div class="controls">
+<div class="control"><label for="eta-range">$\eta$ = <b id="eta-value">2.0</b></label><input type="range" id="eta-range" min="0.1" max="3.5" step="0.1" value="2"></div>
+</div>
+<figcaption><b>(2.5,&nbsp;0.5)에서 $a_2$ 쪽으로 $\eta$ km 옮긴 위치.</b> 점선은 $a_3$까지의 거리가 처음과 같은 점을 이은 원의 일부다. 칠한 곳은 땅이다.</figcaption>
+</figure>
+<p class="verdict"><b>막힌 곳.</b> 이 점에서는 양수 $\eta$를 아무리 작게 해도 함숫값이 커진다.</p>
+</div>
+
+<p>$a_2$로 가는 방향은 점선 원에 접하므로 옮긴 위치는 언제나 원 밖이다. 식으로도 확인하자. 처음 위치에서 $a_2$로 가는 벡터는 (7.5,&nbsp;−0.5), $a_3$으로 가는 벡터는 (0.5,&nbsp;7.5)다. Inner product가 $3.75-3.75=0$이므로 두 방향은 수직이다. <a href="017-pythagorean-theorem.html#thm-pythagoras">피타고라스 정리</a>에 따라 $\eta$ km 옮긴 뒤 $a_3$까지의 거리는 다음과 같다.</p>
+
+$$\sqrt{56.5+\eta^2}$$
+
+<p>$\eta\gt0$이면 처음 거리 $\sqrt{56.5}$보다 크다. $a_3$ 쪽으로 옮겨도 $a_2$까지의 거리가 똑같이 늘어난다. 하지만 이 점의 다른 subgradient를 쓰면 가장 먼 거리가 줄어들 수도 있다.</p>
+
+<p>가장 먼 도시가 하나뿐인 점에서는 $\eta$가 충분히 작으면 그 도시 쪽으로 옮길 때 가장 먼 거리가 줄어든다. 그 도시에는 $\eta$만큼 가까워지고, 다른 도시는 아직 그보다 가깝기 때문이다. 하지만 얼마나 작아야 하는지는 점마다 다르다. (3.432,&nbsp;1.431)은 (2.5,&nbsp;0.5)에서 $\eta_k=1$로 두 번 움직인 점 $x_2$다. $a_2$까지 6.722 km, $a_3$까지 6.583 km라 $a_2$만 가장 멀다. $a_2$ 쪽으로 1 km 더 옮긴 점이 <a href="#fig-return">앞 절의 그림</a>에서 본 $x_3$이다. $a_3$까지의 거리가 늘어 가장 먼 거리는 6.926 km로 커진다.</p>
+
+<p>그래서 함숫값이 줄었는지를 보고 $\eta$를 정하지 않는다. 함숫값이 커질 때에도 나아지는 것이 있는지 찾아보자.</p>
+
+<h2 id="distance">함숫값 대신 답까지의 거리를 본다</h2>
+
+<p>처음의 2 km 이동을 이번에는 답의 위치와 함께 보자. 가장 먼 거리는 늘었지만 답까지의 거리는 줄었다.</p>
+
+<figure id="fig-distance">
+<div class="small-multiples two">
+<div><p class="cell-title">(2.5, 0.5)에서 2 km</p><svg class="plot" viewBox="0 0 319 256" width="330" role="img" aria-label="답을 중심으로 하고 (2.5, 0.5)를 지나는 원. 2 km 옮긴 점은 원 안에 있다. 옮긴 방향과 답으로 가는 방향이 이루는 각은 45도다."><path class="area band" d="M6 56.4L312.6 56.4L312.6 249.6L6 249.6Z"/><path class="line accent" d="M6 56.4L312.6 56.4" style="stroke-width:1.8"/><path class="line muted dashed" d="M17.5 56.4L17.5 59.7L17.6 63.1L17.7 66.4L17.9 69.7L18.2 73.1L18.5 76.4L18.9 79.7L19.3 83L19.8 86.3L20.4 89.6L21 92.9L21.6 96.2L22.4 99.4L23.1 102.7L24 105.9L24.9 109.1L25.8 112.3L26.8 115.5L27.9 118.7L29 121.8L30.2 125L31.4 128.1L32.7 131.2L34 134.2L35.4 137.3L36.8 140.3L38.3 143.3L39.9 146.2L41.4 149.2L43.1 152.1L44.8 154.9L46.5 157.8L48.3 160.6L50.2 163.4L52.1 166.1L54 168.9L56 171.6L58 174.2L60.1 176.8L62.2 179.4L64.4 181.9L66.6 184.4L68.9 186.9L71.2 189.3L73.5 191.7L75.9 194L78.3 196.3L80.8 198.6L83.3 200.8L85.8 203L88.4 205.1L91 207.2L93.6 209.2L96.3 211.2L99.1 213.1L101.8 215L104.6 216.9L107.4 218.7L110.3 220.4L113.1 222.1L116 223.8L119 225.3L121.9 226.9L124.9 228.4L127.9 229.8L131 231.2L134 232.5L137.1 233.8L140.2 235L143.4 236.2L146.5 237.3L149.7 238.4L152.9 239.4L156.1 240.3L159.3 241.2L162.5 242.1L165.8 242.8L169 243.6L172.3 244.2L175.6 244.8L178.9 245.4L182.2 245.9L185.5 246.3L188.8 246.7L192.1 247L195.5 247.3L198.8 247.5L202.1 247.6L205.5 247.7L208.8 247.7L212.1 247.7L215.5 247.6L218.8 247.5L222.1 247.3L225.5 247L228.8 246.7L232.1 246.3L235.4 245.9L238.7 245.4L242 244.8L245.3 244.2L248.6 243.6L251.8 242.8L255.1 242.1L258.3 241.2L261.5 240.3L264.7 239.4L267.9 238.4L271.1 237.3L274.2 236.2L277.4 235L280.5 233.8L283.6 232.5L286.6 231.2L289.7 229.8L292.7 228.4L295.7 226.9L298.6 225.3L301.6 223.8L304.5 222.1L307.3 220.4L310.2 218.7L312.3 217.3"/><path class="line muted dashed" d="M24.2 6.1L23.3 9.3L22.6 12.5L21.8 15.8L21.1 19.1L20.5 22.4L19.9 25.6L19.4 28.9L19 32.3L18.6 35.6L18.3 38.9L18 42.2L17.8 45.6L17.6 48.9L17.5 52.2L17.5 55.6L17.5 56.4"/><path class="line curve" d="M64.8 182.4L196.8 66.9"/><path d="M202.8 61.7L199.7 70.2L193.9 63.6Z" style="fill:var(--ink)"/><path class="line warm" d="M64.8 182.4L218.5 192.6"/><path d="M226.4 193.2L218.2 197L218.8 188.3Z" style="fill:var(--warm)"/><path class="line curve" d="M106.7 185.2L106.8 183.5L106.8 181.9L106.7 180.2L106.6 178.6L106.4 177L106.2 175.3L105.9 173.7L105.5 172.1L105.1 170.5L104.6 168.9L104 167.4L103.4 165.9L102.7 164.4L102 162.9L101.2 161.4L100.3 160L99.4 158.6L98.5 157.3L97.5 156L96.4 154.7" style="stroke-width:1.5"/><path class="line warm dashed" d="M232.4 193.6L208.8 56.4"/><circle class="dot curve" cx="64.8" cy="182.4" r="5.5"/><circle class="dot warm" cx="232.4" cy="193.6" r="5.5"/><circle class="dot accent" cx="208.8" cy="56.4" r="6"/><text class="label" x="115.8" y="172.3" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">45°</text><text class="label accent" x="208.8" y="45.4" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">답</text><text class="label" x="60.8" y="204.4" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">처음</text><text class="label warm" x="232.4" y="215.6" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">옮긴 뒤</text><text class="label" x="124" y="112.9" text-anchor="end" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">2.278</text><text class="label warm" x="229" y="132.8" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">1.657</text></svg></div>
+<div><p class="cell-title">답에 가까운 $x_4$에서 1 km</p><svg class="plot" viewBox="0 0 319 256" width="330" role="img" aria-label="x₄는 답과 거의 겹친다. a₂ 쪽으로 1 km 옮긴 x₅는 답에서 0.992 떨어져 있다."><path class="area band" d="M6 56.4L312.6 56.4L312.6 249.6L6 249.6Z"/><path class="line accent" d="M6 56.4L312.6 56.4" style="stroke-width:1.8"/><circle class="dot accent" cx="208.8" cy="56.4" r="9"/><path class="line warm" d="M208.1 56.4L274.3 79.2"/><path d="M281.8 81.8L272.8 83.4L275.7 75.1Z" style="fill:var(--warm)"/><circle class="dot curve" cx="208.1" cy="56.4" r="5"/><circle class="dot warm" cx="287.5" cy="83.8" r="5.5"/><text class="label accent" x="208.8" y="41.4" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">답</text><text class="label" x="200.1" y="80.4" text-anchor="end" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">x₄: 답에서 0.0085</text><text class="label warm" x="303.5" y="107.8" text-anchor="end" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">x₅: 답에서 0.992</text></svg></div>
+</div>
+<figcaption><b>답에 가까워질 때와 멀어질 때.</b> 수는 거리(km)다. 첫째 그림의 점선은 답을 중심으로 하고 처음 위치를 지나는 원이다. 둘째 그림의 $x_4$는 (2.5,&nbsp;0.5)에서 $\eta_k=1$로 네 번 움직인 점이고 답과 거의 겹친다. 다음 점 $x_5$는 답에서 더 멀다.</figcaption>
+</figure>
+
+<p>첫째 그림에서 거리가 줄어든 까닭은 subgradient의 정의로 설명할 수 있다. $C$에서 $f$의 최솟점을 $x^*$라고 하자. 창고 문제에서는 답의 위치다. $x^*$는 방법의 계산에는 쓰지 않고, 거리를 확인하고 정리를 증명할 때만 쓴다. <a href="777-subgradients.html#def-subgradient">정의의 부등식</a>에서 $x_k$와 비교하는 점을 $x^*$로 두면 $f(x^*)\ge f(x_k)+g_k^T(x^*-x_k)$이다. 정리하면 다음과 같다.</p>
+
+$$g_k^T(x_k-x^*)\ge f(x_k)-f(x^*)$$
+
+<p>$x_k\in C$가 최솟점이 아니면 우변이 양수다. 그러면 $-g_k$와 $x^*-x_k$의 inner product도 양수이므로 두 벡터가 이루는 각은 예각이다. 첫째 그림에서는 $45^\circ$다. 앞 장에서 <a href="778-projected-gradient-methods.html#nearest">가장 가까운 점을 각으로 확인할 때</a>처럼, 각이 예각이면 그 방향으로 조금 움직일 때 $x^*$에 가까워진다. <b>Subgradient의 반대 방향으로 가면 함숫값이 커질 수 있다. 그래도 $x_k$가 최솟점이 아니고 움직이는 거리가 충분히 작으면 최솟점에 가까워진다.</b> 얼마나 가까워지는지 식으로 쓰자.</p>
+
+<div class="box theorem" id="thm-distance">
+<p class="box-label">정리 · 한 번 움직이고 되돌린 뒤 최솟점까지의 거리</p>
+<p>$f$와 $C$가 <a href="#def-subgradient-method">정의</a>의 조건을 만족하고, $C$에서 $f$의 최솟점 $x^*$가 있으며, $\lVert g_k\rVert\le G$라고 하자. $x_k\in C$에서 subgradient method로 한 번 움직이고 되돌린 점이 $x_{k+1}$이면 다음이 성립한다.</p>
+$$\begin{aligned}
+&amp;\lVert x_{k+1}-x^*\rVert^2\\
+&amp;\le\lVert x_k-x^*\rVert^2\\
+&amp;\quad-2\eta_k\bigl(f(x_k)-f(x^*)\bigr)+\eta_k^2G^2
+\end{aligned}$$
+</div>
+
+<p id="proof-distance">되돌리기 전의 점을 $z_k=x_k-\eta_kg_k$로 두고, 움직일 때와 되돌릴 때의 거리를 차례로 보자.</p>
+
+<ol>
+<li><b>움직인 점까지의 거리를 전개한다.</b> $z_k-x^*=(x_k-x^*)-\eta_kg_k$이므로 다음 등식을 얻는다.
+$$\begin{aligned}
+&amp;\lVert z_k-x^*\rVert^2\\
+&amp;=\lVert x_k-x^*\rVert^2\\
+&amp;\quad-2\eta_kg_k^T(x_k-x^*)+\eta_k^2\lVert g_k\rVert^2
+\end{aligned}$$</li>
+<li><b>Inner product를 함숫값의 차로 바꾼다.</b> $\eta_k\gt0$이므로, 정리 앞에서 얻은 부등식에 따라 $-2\eta_kg_k^T(x_k-x^*)$는 $-2\eta_k\bigl(f(x_k)-f(x^*)\bigr)$ 이하다. $\lVert g_k\rVert\le G$이므로 마지막 항은 $\eta_k^2G^2$ 이하다. 그래서 $\lVert z_k-x^*\rVert^2$은 정리의 우변 이하다.</li>
+<li><b>되돌려도 거리는 늘지 않는다.</b> $x^*\in C$이므로 $\operatorname{Proj}_C(x^*)=x^*$다. <a href="778-projected-gradient-methods.html#thm-nonexpansive">되돌린 두 점 사이의 거리에 관한 정리</a>에서 $z=z_k$, $w=x^*$로 두면 $\lVert x_{k+1}-x^*\rVert\le\lVert z_k-x^*\rVert$다.</li>
+</ol>
+
+<p>마지막 단계에서는 $x^*$가 영역 안에 있다는 것을 썼다. 영역 밖의 점까지의 거리는 되돌릴 때 늘어날 수도 있다. 땅 밖의 점 (5,&nbsp;2.6875)까지의 거리는 (5,&nbsp;3)에서 0.3125이지만, 되돌린 (5,&nbsp;2)에서는 0.6875다.</p>
+
+<h3 id="when-closer">답까지의 거리는 언제 줄어드나</h3>
+
+<p>정리에 따르면 $\eta_kG^2\lt2\bigl(f(x_k)-f(x^*)\bigr)$일 때 답까지의 거리는 반드시 줄어든다. (2.5,&nbsp;0.5)에서 $G=1$로 계산하면, $\eta$가 약 2.790보다 작을 때 이 조건을 만족한다. 이 조건은 충분조건이다. 만족하지 않아도 줄어들 수 있다. $\eta=3$으로 $a_2$ 쪽으로 옮기면 답까지의 거리는 약 2.278 km에서 2.127 km로 줄어든다.</p>
+
+<p>$\eta_k$를 줄이지 않으면, 함숫값이 최솟값에 가까운 점에서는 $2\bigl(f(x_k)-f(x^*)\bigr)$가 작아서 이 조건을 만족하지 못하고 거리가 늘어나기도 한다. <a href="#fig-distance">답에서 멀어지는 둘째 그림</a>에서 $x_4$는 답에서 0.0085 km 떨어져 있지만, 1 km를 움직인 $x_5$는 0.992 km 떨어져 있다.</p>
+
+<h2 id="bound">가장 좋은 점을 기록한다</h2>
+
+<p>함숫값도 답까지의 거리도 늘 수 있으므로 마지막 점이 가장 좋다고 할 수 없다. 그래서 움직일 때마다 지금까지 가장 좋은 점, 곧 함숫값이 가장 작은 점을 기록한다. 앞으로 <b>기록한 값</b>은 이 점의 함숫값이다. $x_k$는 모두 $C$의 점이므로 기록한 위치에는 창고를 지을 수 있다.</p>
+
+<figure id="fig-best">
+<svg class="plot" viewBox="0 0 340 258" width="480" role="img" aria-label="η=1로 24번 움직이는 동안의 함숫값은 오르내린다. 기록한 값을 이은 계단은 내려가기만 해 최솟값 6.122에 가까워진다."><path class="axis" d="M34 218L330 218"/><path class="axis" d="M34 218L34 14"/><text class="tick" x="39.9" y="236" text-anchor="middle">0</text><text class="tick" x="87.3" y="236" text-anchor="middle">4</text><text class="tick" x="134.6" y="236" text-anchor="middle">8</text><text class="tick" x="182" y="236" text-anchor="middle">12</text><text class="tick" x="229.4" y="236" text-anchor="middle">16</text><text class="tick" x="276.7" y="236" text-anchor="middle">20</text><text class="tick" x="324.1" y="236" text-anchor="middle">24</text><text class="tick" x="28" y="205.9" text-anchor="end">6</text><text class="tick" x="28" y="152.2" text-anchor="end">6.5</text><text class="tick" x="28" y="98.5" text-anchor="end">7</text><text class="tick" x="28" y="44.8" text-anchor="end">7.5</text><text class="tick" x="330" y="253" text-anchor="end">움직인 횟수 k</text><path class="line muted dashed" d="M34 188.8L330 188.8"/><path class="line muted" d="M39.9 39.1L51.8 31.9L63.6 124.4L75.4 102.4L87.3 188L99.1 128.7L111 172.6L122.8 181.1L134.6 187.2L146.5 175.1L158.3 133.5L170.2 175.9L182 183.5L193.8 188.5L205.7 128.5L217.5 172.5L229.4 181L241.2 187.1L253 175.4L264.9 133.4L276.7 175.8L288.6 183.4L300.4 188.7L312.2 128.4L324.1 172.4"/><path class="line accent" d="M39.9 39.1L51.8 39.1L51.8 39.1L63.6 39.1L63.6 124.4L75.4 124.4L75.4 124.4L87.3 124.4L87.3 188L99.1 188L99.1 188L111 188L111 188L122.8 188L122.8 188L134.6 188L134.6 188L146.5 188L146.5 188L158.3 188L158.3 188L170.2 188L170.2 188L182 188L182 188L193.8 188L193.8 188.5L205.7 188.5L205.7 188.5L217.5 188.5L217.5 188.5L229.4 188.5L229.4 188.5L241.2 188.5L241.2 188.5L253 188.5L253 188.5L264.9 188.5L264.9 188.5L276.7 188.5L276.7 188.5L288.6 188.5L288.6 188.5L300.4 188.5L300.4 188.7L312.2 188.7L312.2 188.7L324.1 188.7L324.1 188.7" style="stroke-width:3"/><circle class="dot curve" cx="39.9" cy="39.1" r="3.6"/><circle class="dot curve" cx="51.8" cy="31.9" r="3.6"/><circle class="dot curve" cx="63.6" cy="124.4" r="3.6"/><circle class="dot curve" cx="75.4" cy="102.4" r="3.6"/><circle class="dot curve" cx="87.3" cy="188" r="3.6"/><circle class="dot curve" cx="99.1" cy="128.7" r="3.6"/><circle class="dot curve" cx="111" cy="172.6" r="3.6"/><circle class="dot curve" cx="122.8" cy="181.1" r="3.6"/><circle class="dot curve" cx="134.6" cy="187.2" r="3.6"/><circle class="dot curve" cx="146.5" cy="175.1" r="3.6"/><circle class="dot curve" cx="158.3" cy="133.5" r="3.6"/><circle class="dot curve" cx="170.2" cy="175.9" r="3.6"/><circle class="dot curve" cx="182" cy="183.5" r="3.6"/><circle class="dot curve" cx="193.8" cy="188.5" r="3.6"/><circle class="dot curve" cx="205.7" cy="128.5" r="3.6"/><circle class="dot curve" cx="217.5" cy="172.5" r="3.6"/><circle class="dot curve" cx="229.4" cy="181" r="3.6"/><circle class="dot curve" cx="241.2" cy="187.1" r="3.6"/><circle class="dot curve" cx="253" cy="175.4" r="3.6"/><circle class="dot curve" cx="264.9" cy="133.4" r="3.6"/><circle class="dot curve" cx="276.7" cy="175.8" r="3.6"/><circle class="dot curve" cx="288.6" cy="183.4" r="3.6"/><circle class="dot curve" cx="300.4" cy="188.7" r="3.6"/><circle class="dot curve" cx="312.2" cy="128.4" r="3.6"/><circle class="dot curve" cx="324.1" cy="172.4" r="3.6"/><text class="label" x="69.8" y="33.9" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">f(xₖ)</text><text class="label accent" x="90.8" y="105.3" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">기록한 값</text><path class="line accent" d="M101.5 109.6L81.4 122.4" style="stroke-width:1.2"/><text class="label muted" x="328.8" y="208.8" text-anchor="end" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">최솟값 6.122</text></svg>
+<figcaption><b>마지막 점보다 좋은 점이 앞에 있다.</b> (2.5,&nbsp;0.5)에서 $\eta_k=1$로 24번 움직였다. 검은 점은 $x_k$의 함숫값이고, 청록색 계단은 $x_0$부터 $x_k$까지 기록한 값이다. 24번 움직인 뒤 기록한 값은 $x_{22}$의 함숫값 6.1228이고, 마지막 $x_{24}$의 함숫값은 6.2744다.</figcaption>
+</figure>
+
+<p>기록한 값은 최솟값에 얼마나 가까울까? 함숫값과 최솟값의 차가 클 때마다 최솟점까지의 거리의 제곱이 많이 줄어든다면, 큰 차가 계속될 수 없다. 거리의 제곱은 0보다 작아질 수 없기 때문이다. 이 생각을 식으로 쓰려고 <a href="#thm-distance">거리의 부등식</a>을 모두 더한다.</p>
+
+<div class="box theorem" id="thm-bound">
+<p class="box-label">정리 · 기록한 값과 최솟값의 차의 상계</p>
+<p>$f$와 $C$가 <a href="#def-subgradient-method">정의</a>의 조건을 만족하고 $C$에서 $f$의 최솟점 $x^*$가 있다고 하자. $N\ge1$이고, $x_0\in C$에서 출발해 $k=0,\ldots,N-1$에서 쓴 subgradient의 길이가 모두 $G$ 이하이면 다음이 성립한다. $D=\lVert x_0-x^*\rVert$다.</p>
+$$\begin{aligned}
+&amp;\min_{0\le k\le N-1}f(x_k)-f(x^*)\\[4pt]
+&amp;\le\frac{D^2+G^2\sum_{k=0}^{N-1}\eta_k^2}{2\sum_{k=0}^{N-1}\eta_k}
+\end{aligned}$$
+<p>좌변은 $x_0$부터 $x_{N-1}$까지 $N$개 점에서 기록한 값과 최솟값의 차다.</p>
+</div>
+
+<ol id="proof-bound">
+<li><b>거리의 부등식을 $k=0$부터 $N-1$까지 더한다.</b> <a href="774-gradient-descent-convergence.html#sum-of-distances">Convergence rate 장에서 거리의 제곱을 더할 때</a>처럼 중간의 거리가 없어지고 처음과 마지막만 남는다. 마지막 거리의 제곱은 0 이상이므로 다음을 얻는다.
+$$\begin{aligned}
+&amp;2\sum_{k=0}^{N-1}\eta_k\bigl(f(x_k)-f(x^*)\bigr)\\
+&amp;\le D^2+G^2\sum_{k=0}^{N-1}\eta_k^2
+\end{aligned}$$</li>
+<li><b>함숫값과 최솟값의 차를 모두 가장 작은 것으로 바꾼다.</b> $\eta_k\gt0$이므로 좌변은 커지지 않는다. 그러면 가장 작은 차가 $2\sum_{k=0}^{N-1}\eta_k$에 곱해진다. 이 양수로 양변을 나누면 정리의 식이다.</li>
+</ol>
+
+<p>분자의 첫째 항은 처음 거리의 제곱이고, 둘째 항은 움직일 때마다 더해지는 $\eta_k^2G^2$의 합이다.</p>
+
+<p>앞 장에서는 $L$-smooth인 convex function을 $\eta=\frac1L$로 줄였고, 함숫값이 커지지 않아서 마지막 함숫값과 최솟값의 차의 상계를 얻었다. 꺾인 점이 있는 $f$는 $L$-smooth가 아니어서 그 정리를 쓸 수 없고, 함숫값이 커질 수도 있다. 그래서 마지막 함숫값 대신 기록한 값을 쓴다. 창고 문제에서는 쓰는 $g_k$의 길이가 모두 1이므로 $G=1$이다.</p>
+
+<h2 id="constant-step">$\eta$를 고정하면 최솟값과의 차가 남을 수 있다</h2>
+
+<p>많이 움직이면 상계가 0에 가까워질까? 먼저 모든 $\eta_k$를 같은 수 $\eta$로 두자. 두 합은 $N\eta$와 $N\eta^2$이므로 상계는 다음과 같다.</p>
+
+$$\frac{D^2}{2N\eta}+\frac{G^2\eta}2$$
+
+<p>$N$이 한없이 커지면 첫째 항은 0에 가까워지지만 둘째 항은 그대로다. 상계뿐 아니라 기록한 값과 최솟값의 실제 차도 0에 가까워지지 않을 수 있다. <a href="777-subgradients.html#problem">Subgradient 장의 도로 문제</a>에서 가장 먼 도시까지의 거리는 $f(x)=5+\lvert x-5\rvert$였다. 영역을 수직선 전체로 두고 5.5에서 출발해 $\eta=1$로 움직여 보자. $f$의 미분계수는 5의 오른쪽에서 1, 왼쪽에서 −1이므로 5.5와 4.5에서는 5 쪽으로 1만큼 움직인다.</p>
+
+<figure id="fig-road">
+<svg class="plot" viewBox="0 0 325 274" width="400" role="img" aria-label="위의 도로에서 창고가 5.5와 4.5를 오간다. 아래 그래프에서 두 점의 함숫값은 모두 5.5이고 최솟값 5와의 차는 0.5다."><path class="axis" d="M34 34L314.8 34"/><path class="line warm" d="M222.4 27Q174.4 8 132.4 24"/><path d="M126.4 29L129.4 19.5L135.4 27Z" style="fill:var(--warm)"/><path class="line warm" d="M126.4 41Q174.4 60 216.4 44"/><path d="M222.4 39L219.4 48.5L213.4 41Z" style="fill:var(--warm)"/><circle class="dot curve" cx="122.4" cy="34" r="5.5"/><circle class="dot curve" cx="226.4" cy="34" r="5.5"/><circle class="dot accent" cx="174.4" cy="34" r="5"/><text class="label" x="111.4" y="39" text-anchor="end" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">4.5</text><text class="label" x="237.4" y="39" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">5.5</text><path class="axis" d="M34 245.6L314.8 245.6"/><path class="axis" d="M34 245.6L34 74"/><text class="tick" x="70.4" y="263.6" text-anchor="middle">4</text><text class="tick" x="122.4" y="263.6" text-anchor="middle">4.5</text><text class="tick" x="174.4" y="263.6" text-anchor="middle">5</text><text class="tick" x="226.4" y="263.6" text-anchor="middle">5.5</text><text class="tick" x="278.4" y="263.6" text-anchor="middle">6</text><text class="tick" x="28" y="223.6" text-anchor="end">5</text><text class="tick" x="28" y="171.6" text-anchor="end">5.5</text><text class="tick" x="28" y="119.6" text-anchor="end">6</text><text class="tick" x="42" y="82" text-anchor="start">f(x)</text><text class="tick" x="312.8" y="238.6" text-anchor="end">x</text><path class="line muted dashed" d="M34 219.6L314.8 219.6"/><path class="line curve" d="M34 79.2L174.4 219.6L314.8 79.2" style="stroke-width:2.8"/><path class="line warm dashed" d="M122.4 167.6L226.4 167.6"/><path class="line warm" d="M226.4 219.6L226.4 167.6"/><circle class="dot curve" cx="122.4" cy="167.6" r="5.5"/><circle class="dot curve" cx="226.4" cy="167.6" r="5.5"/><circle class="dot accent" cx="174.4" cy="219.6" r="6"/><text class="label warm" x="234.4" y="198.6" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">0.5</text></svg>
+<figcaption><b>5.5와 4.5를 되풀이한다.</b> 위는 도로이고 아래는 $f$의 그래프다. 두 점의 함숫값은 모두 5.5여서, 최솟값 5와의 차 0.5가 줄지 않는다.</figcaption>
+</figure>
+
+<p>$G=1$이므로 차 0.5는 둘째 항 $\frac{G^2\eta}2$와 같다. $\eta$를 더 작은 양수로 고정해도 $5+\frac\eta2$에서 출발하면 $5+\frac\eta2$와 $5-\frac\eta2$가 번갈아 나와, 함숫값과 최솟값의 차는 언제나 $\frac\eta2$다.</p>
+
+<h2 id="shrinking-step">$\eta_k$를 0으로 줄이되 합은 한없이 커지게 한다</h2>
+
+<p>남는 차를 없애려고 $\eta_k$를 점점 줄이자. 그런데 너무 빨리 줄이면 움직인 거리를 모두 더해도 처음 위치에서 답까지의 거리보다 짧아 답에 이르지 못할 수 있다. 그래서 $\eta_k$의 <a href="049-limits.html#series">합은 한없이 커지게</a> 한다.</p>
+
+<div class="box theorem" id="thm-convergence">
+<p class="box-label">정리 · step size를 줄일 때의 수렴</p>
+<p>$f$와 $C$가 <a href="#def-subgradient-method">정의</a>의 조건을 만족하고, $C$에서 $f$의 최솟점 $x^*$가 있으며, 어떤 수 $G$가 있어 모든 $k$에서 $\lVert g_k\rVert\le G$라고 하자. $x_0\in C$에서 출발해 subgradient method로 움직인다. $\eta_k\to0$이고 $\sum_{k=0}^\infty\eta_k=\infty$이면 다음이 성립한다.</p>
+$$\lim_{N\to\infty}\min_{0\le k\le N-1}f(x_k)=f(x^*)$$
+</div>
+
+<p>증명에서는 상계 대신 <a href="#thm-distance">한 번 움직일 때의 거리의 부등식</a>을 쓴다. $\eta_k$가 충분히 작아진 뒤에는 움직일 때마다 거리가 얼마나 줄어드는지 바로 알 수 있기 때문이다. 양수 $\varepsilon$을 아무리 작게 정해도 함숫값과 최솟값의 차가 $\varepsilon$보다 작은 점이 나온다는 것을 보이자.</p>
+
+<ol id="proof-convergence">
+<li><b>그런 점이 없다고 하자.</b> 모든 $k$에서 $f(x_k)-f(x^*)\ge\varepsilon$이다. $\eta_k\to0$이므로 어떤 번호 $K$부터는 $\eta_kG^2\le\varepsilon$이다.</li>
+<li><b>$x_K$부터는 거리의 제곱이 한 번에 $\eta_k\varepsilon$ 이상 줄어든다.</b> 거리의 부등식에 따라 줄어드는 양은 다음 값 이상이다.
+$$\begin{aligned}
+2\eta_k\varepsilon-\eta_k\cdot\eta_kG^2&amp;\ge2\eta_k\varepsilon-\eta_k\varepsilon\\
+&amp;=\eta_k\varepsilon
+\end{aligned}$$</li>
+<li><b>그러면 모순이 생긴다.</b> $\eta_k$의 합은 앞의 $K$개를 빼도 한없이 커진다. 그래서 줄어든 양의 합도 한없이 커지는데, 거리의 제곱은 0보다 작아질 수 없다.</li>
+<li><b>기록한 값은 $f(x^*)$에 수렴한다.</b> 모순이므로 차가 $\varepsilon$보다 작은 점이 나온다. 기록한 값은 그 뒤로 커지지 않고, $x_k\in C$이므로 $f(x^*)$보다 작아지지도 않는다. $\varepsilon$은 어떤 양수여도 되므로 기록한 값과 $f(x^*)$의 차는 0에 수렴한다.</li>
+</ol>
+
+<p><b>이 증명이 뜻하는 것.</b> 함숫값이 커지는 때가 있어도, 함숫값 대신 답까지의 거리를 보면 수렴을 증명할 수 있다. 함숫값과 최솟값의 차가 어떤 양수 이상인 점에서는, $\eta_k\to0$이므로 $\eta_k$가 충분히 작아진 뒤로 움직일 때마다 이 거리가 줄어든다. $\eta_k$의 합이 ∞이므로 그런 점만 끝없이 나오면 거리의 제곱이 줄어든 양의 합도 한없이 커져야 한다. 처음 거리는 유한하므로 그럴 수 없다.</p>
+
+<p>$\eta_k=\frac1{\sqrt{k+1}}$은 두 조건을 만족한다. $k$가 커지면 0에 가까워지고, 처음 $N$개는 모두 $\frac1{\sqrt N}$ 이상이라 합이 $N\cdot\frac1{\sqrt N}=\sqrt N$ 이상이다. 이 규칙과 $\eta_k=1$을 창고 문제에서 비교하자. 20번쯤 움직인 뒤 창고가 움직이는 폭은 두 규칙에서 어떻게 다를까?</p>
+
+<figure class="interactive" id="fig-walk">
+<div class="button-row" style="justify-content:center;margin-bottom:.6em"><button type="button" class="tap" id="walk-one" aria-pressed="true">$\eta_k=1$</button><button type="button" class="tap" id="walk-root" aria-pressed="false">$\eta_k=\frac1{\sqrt{k+1}}$</button></div>
+<div class="plot-host" id="walk-plot"></div>
+<p class="readout" id="walk-readout" aria-live="polite"></p>
+<div class="controls">
+<div class="control"><label for="walk-k">움직인 횟수 <b id="walk-value">0</b></label><input type="range" id="walk-k" min="0" max="24" step="1" value="0"></div>
+</div>
+<figcaption><b>(2.5,&nbsp;0.5)에서 두 규칙으로 움직인다.</b> 주황색은 움직인 것, 청록색은 되돌린 것이다. 최근 다섯 번의 이동만 진하게 그렸다. 빈 점은 답이고, 칠한 곳은 땅이다.</figcaption>
+</figure>
+
+<p>$\eta_k=1$이면 답 가까이에서도 1 km를 움직여 답에서 다시 멀어진다. $\eta_k=\frac1{\sqrt{k+1}}$이면 24번째에는 약 0.204 km만 움직이고, $x_{24}$는 답에서 약 0.031 km 떨어져 있다. 그래도 24번 움직인 뒤 기록한 값과 최솟값의 차는 $\eta_k=1$일 때 0.0012로, $\eta_k$를 줄일 때의 0.0020보다 조금 작다.</p>
+
+<p><a href="#thm-convergence">수렴 정리</a>로 알 수 있는 것은 횟수를 한없이 늘릴 때 기록한 값의 극한이다. 24번 움직인 결과나 점 $x_k$의 극한은 이 정리로 알 수 없다. 횟수를 더 늘려 보자.</p>
+
+<div class="table-wrap" id="table-rules">
+<table class="explain" style="font-size:.9em">
+<caption><b>(2.5, 0.5)에서 출발한 $x_0$부터 $x_{9999}$까지의 결과.</b> 차는 함숫값에서 최솟값을 뺀 것이다.</caption>
+<thead><tr><th>$\eta_k$</th><th>기록한 값과 최솟값의 차</th><th>그 차의 상계</th><th>마지막 100개 점에서 가장 큰 차</th></tr></thead>
+<tbody>
+<tr><td>$1$</td><td>0.0004</td><td>0.500</td><td>0.563</td></tr>
+<tr><td>$\frac1{\sqrt{k+1}}$</td><td>$10^{-6}$보다 작다</td><td>0.038</td><td>0.005</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>표의 상계는 <a href="#thm-bound">앞에서 증명한 식</a>에 $N=10000$을 대입해 구했다. 이 예에서 기록한 값의 실제 차는 상계보다 훨씬 작다. 이 상계는 기록한 값에만 성립하므로 마지막 100개 점의 차에는 쓸 수 없다. 한 문제의 결과이므로 어느 규칙이 언제나 더 낫다는 뜻도 아니다.</p>
+
+<h3 id="fixed-count">움직일 횟수를 미리 정할 때</h3>
+
+<p>움직일 횟수 $N$을 미리 정하면 $\eta$를 고정하고도 $x_0$부터 $x_{N-1}$까지 기록한 값과 최솟값의 차의 상계를 작게 할 수 있다. $D\gt0$, $G\gt0$일 때 $\eta=\frac D{G\sqrt N}$으로 두면 <a href="#constant-step">고정했을 때의 상계</a>에서 두 항이 모두 $\frac{DG}{2\sqrt N}$이 되어 상계는 다음과 같다.</p>
+
+$$\frac{DG}{\sqrt N}$$
+
+<p>$D$는 답을 알아야 구할 수 있다. 모르면 $D$ 이상인 수 $R$을 대신 쓴다. $D^2\le R^2$이므로 이때 상계는 $\frac{RG}{\sqrt N}$이다.</p>
+
+<p>이 상계를 10분의 1로 줄이려면 $N$이 100배여야 한다. Convergence rate 장의 <a href="774-gradient-descent-convergence.html#thm-convex">$L$-smooth인 convex function의 상계</a> $\frac{L\lVert x_0-x^*\rVert^2}{2k}$는 횟수 $k$가 10배면 10분의 1이 된다. 다만 함수의 조건이 다른 두 상계의 비교이고, 실제 빠르기의 비교는 아니다.</p>
+
+<h2 id="answer">처음 질문에 답한다</h2>
+
+<div class="box key" id="key-answer">
+<p class="box-label">질문의 답</p>
+<p>가까워질 수 있다. 최솟값에 가까워지는 것은 <b>지금까지 나온 함숫값 가운데 가장 작은 값</b>이다. Subgradient에 $\eta_k$를 곱해 빼고 영역으로 되돌리기를 되풀이하면서 이 값을 기록한다. $\eta_k$가 0에 수렴하고 합이 한없이 커지면, 다음 조건에서 기록한 값은 영역에서의 최솟값에 수렴한다.</p>
+<p>$f$는 $\mathbb R^n$에서 정의된 실숫값 convex function이고, 영역 $C$는 비어 있지 않은 closed convex set이며, $C$의 점에서 출발한다. $C$에서 $f$의 최솟점이 있고, 쓴 subgradient의 길이는 모두 어떤 수 $G$ 이하다.</p>
+<p>함숫값과 최솟값의 차가 어떤 양수 이상인 점에서는, $\eta_k$가 충분히 작아진 뒤로 움직일 때마다 최솟점까지의 거리가 줄어든다. $\eta_k$의 합이 한없이 커지므로 그런 점만 끝없이 나올 수는 없다. 그래서 기록한 값이 최솟값에 수렴한다.</p>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<ul>
+<li>줄이려는 함수가 미분가능한 함수와 꺾인 함수의 합이면 둘을 나누어 다룰 수 있을까? <a href="784-proximal-gradient-method.html">Proximal gradient method</a> 장에서 다룰 예정이다.</li>
+<li>Subgradient만 써서 모든 함수에서 $\frac{DG}{\sqrt N}$보다 훨씬 작은 상계를 얻을 수 있을까? <a href="783-oracle-complexity.html">Oracle complexity</a> 장에서 다룰 예정이다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap">
+<p class="box-label">이 장에서 기억할 것</p>
+<p>$f$는 $\mathbb R^n$에서 정의된 실숫값 convex function이고, $C$는 비어 있지 않은 closed convex set이며, $C$에서 $f$의 최솟점이 있다. $C$의 점에서 출발한다.</p>
+<ul>
+<li><a href="#def-subgradient-method">Subgradient method</a>는 $x_k$에서 구한 subgradient에 $\eta_k$를 곱해 빼고, $C$에서 가장 가까운 점으로 되돌리기를 되풀이한다.</li>
+<li><a href="#increase">함숫값은 커질 수 있다.</a> 그래도 $x_k$가 $C$에서 최솟점이 아니고 $\eta_k$가 충분히 작으면 <a href="#distance">최솟점까지의 거리</a>는 줄어든다.</li>
+<li>마지막 점이 가장 좋은 점이 아닐 수 있으므로 <a href="#bound">함숫값이 가장 작은 점과 그 값을 기록한다</a>.</li>
+<li>쓴 subgradient의 길이가 모두 $G$ 이하이고, $\eta_k\to0$이며 $\sum_{k=0}^\infty\eta_k=\infty$이면 <a href="#thm-convergence">기록한 값은 $C$에서의 최솟값에 수렴한다</a>.</li>
+</ul>
+</div>
+
+<h3 id="check-questions">확인 질문</h3>
+
+<div class="box try" id="check-city">
+<p class="box-label">1. 한 도시 쪽으로</p>
+<p>땅과 도시는 그대로이고 창고가 $\left(3,\frac{15}{16}\right)$에 있다. $a_2$와 $a_3$까지의 거리는 모두 7.0625 km다. $a_3$ 쪽으로 0.5 km 옮기면 가장 먼 거리와 답 $\left(\frac{59}{14},2\right)$까지의 거리는 각각 줄어들까?</p>
+<details>
+<summary>답 보기</summary>
+<p>$a_3$은 바로 위에 있으므로 옮긴 위치는 (3,&nbsp;1.4375)이고 땅 안이다. $a_3$까지는 6.5625 km로 줄지만, $a_2$까지는 $\sqrt{7^2+1.4375^2}\approx7.146$ km로 늘어 가장 먼 거리는 커진다.</p>
+<p>답까지의 거리는 줄어든다. 거리의 제곱이 약 2.603에서 약 1.791이 된다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-record">
+<p class="box-label">2. 어느 점에 지을까</p>
+<p>$\eta_k=\frac1{\sqrt{k+1}}$로 (2.5,&nbsp;0.5)에서 출발했더니 $x_0$부터 $x_5$까지 함숫값이 차례로 7.517, 7.583, 6.876, 6.806, 6.473, 6.481이었다.</p>
+<p>(가) 여기서 멈추면 여섯 점 가운데 어디에 창고를 지어야 할까?</p>
+<p>(나) $D^2\approx5.189$이고 $G=1$이다. $\eta_0$부터 $\eta_4$까지의 합은 약 3.232, 제곱의 합은 약 2.283이다. <a href="#thm-bound">상계의 정리</a>에 따르면 $x_0$부터 $x_4$까지 기록한 값과 최솟값의 차는 얼마 이하일까?</p>
+<details>
+<summary>답 보기</summary>
+<p>(가) 마지막 $x_5$가 아니라 함숫값이 가장 작은 $x_4$다.</p>
+<p>(나) $N=5$이므로 $\frac{5.189+2.283}{2\cdot3.232}\approx1.16$ 이하다. 실제 차는 약 0.352다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-rules">
+<p class="box-label">3. 도로에서 정한 두 규칙</p>
+<p>$f(x)=5+\lvert x-5\rvert$이고 영역은 수직선 전체다. 다음 두 규칙에서 기록한 값은 최솟값 5에 한없이 가까워질까?</p>
+<p>(가) $x_0=5.005$, $\eta_k=0.01$<br>(나) $x_0=9$, $\eta_k=\frac1{2^k}$</p>
+<details>
+<summary>답 보기</summary>
+<p>둘 다 아니다. (가) 5.005와 4.995를 되풀이해 함숫값이 언제나 5.005다. $\eta_k$가 0에 수렴하지 않는다.</p>
+<p>(나) 움직인 거리의 합은 $1+\frac12+\frac14+\cdots=2$이고, 유한 번 움직인 거리의 합은 2보다 작다. 9에서 출발했으므로 언제나 $x_k\gt9-2=7$이고 함숫값도 7보다 크다. $\eta_k\to0$이지만 합이 유한하다.</p>
+</details>
+</div>
+
+<!-- BODY:END -->
 
 </article>
 </main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  function byId(id) { return document.getElementById(id); }
+  var CITY = [[0, 0], [10, 0], [3, 8]], START = [2.5, 0.5], ANSWER = [59 / 14, 2];
+  function dist(p, q) { return Math.hypot(p[0] - q[0], p[1] - q[1]); }
+  function farthest(p) { return Math.max.apply(null, CITY.map(function (a) { return dist(p, a); })); }
+  /* 가장 먼 도시가 여럿이면 번호가 가장 작은 도시를 쓴다. */
+  function toward(p, eta) {
+    var m = farthest(p), a = CITY.filter(function (c) { return dist(p, c) > m - 1e-12; })[0], d = dist(p, a);
+    return [p[0] + eta * (a[0] - p[0]) / d, p[1] + eta * (a[1] - p[1]) / d];
+  }
+  function num(v, d) { return (v + 1e-9).toFixed(d); }
+  function arrow(fig, a, b, name, end) {
+    var x = fig.sx(a[0]), y = fig.sy(a[1]), u = fig.sx(b[0]), v = fig.sy(b[1]), len = Math.hypot(u - x, v - y);
+    if (len < end + 5) return;
+    var ex = (u - x) / len, ey = (v - y) / len, tip = [u - end * ex, v - end * ey], base = [tip[0] - 8 * ex, tip[1] - 8 * ey];
+    var probe = fig.text([0, 0], ''), layer = probe.parentNode, node = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    layer.removeChild(probe);
+    node.setAttribute('d', 'M' + tip + 'L' + [base[0] - 4.4 * ey, base[1] + 4.4 * ex] + 'L' + [base[0] + 4.4 * ey, base[1] - 4.4 * ex] + 'Z');
+    node.setAttribute('style', 'fill:var(--' + name + ')');
+    layer.appendChild(node);
+  }
+  /* 가로와 세로의 축척을 같게 한다. */
+  function map(id, opts, draw) {
+    var host = byId(id), pad = { l: 30, r: 12, t: 12, b: 26 };
+    Object.defineProperty(opts, 'aspect', { get: function () {
+      var w = Math.max(160, Math.min(opts.maxWidth, host.clientWidth || 640));
+      return (pad.t + pad.b + (w - pad.l - pad.r) * (opts.y[1] - opts.y[0]) / (opts.x[1] - opts.x[0])) / w;
+    } });
+    opts.pad = pad; opts.xLabel = 'u'; opts.yLabel = 'v';
+    return Plot.create(host, opts, function (fig) {
+      fig.rect([opts.x[0], opts.y[0]], [opts.x[1], 2], { cls: 'band' });
+      fig.line([opts.x[0], 2], [opts.x[1], 2], { cls: 'accent' });
+      draw(fig);
+    });
+  }
+
+  var range = byId('eta-range'), R = Math.sqrt(56.5);
+  function eta() { return Math.round(Number(range.value) * 10) / 10; }
+  var etaPlot = map('eta-plot', { x: [1.5, 7], y: [-0.5, 2.8], xTicks: [2, 3, 4, 5, 6], yTicks: [0, 1, 2], maxWidth: 560, label: '창고를 a₂ 쪽으로 옮긴 위치와 a₃을 중심으로 하는 원의 일부' }, function (fig) {
+    var p = toward(START, eta());
+    fig.curve(function (u) { return 8 - Math.sqrt(56.5 - (u - 3) * (u - 3)); }, { cls: 'muted dashed' });
+    fig.line(START, p, { cls: 'warm' });
+    arrow(fig, START, p, 'warm', 6);
+    fig.point(START, { cls: 'curve', r: 5.5 });
+    fig.point(p, { cls: 'warm', r: 5.5 });
+    fig.text(START, '처음', { dx: -4, dy: -12, anchor: 'middle' });
+    fig.text([7, 0.62], 'a₂ 쪽', { dx: -4, dy: 0, anchor: 'end', cls: 'warm' });
+  });
+  function showEta() {
+    var e = eta();
+    byId('eta-value').textContent = num(e, 1);
+    range.setAttribute('aria-valuetext', num(e, 1) + ' km');
+    byId('eta-readout').innerHTML = '<span>처음 <b>' + num(R, 4) + '</b> km</span><span class="is-bad">옮긴 뒤 가장 먼 거리 <b>' + num(farthest(toward(START, e)), 4) + '</b> km</span>';
+    etaPlot.redraw();
+  }
+  range.addEventListener('input', showEta);
+  showEta();
+
+  var LAST = 24, count = byId('walk-k'), rule = 'one', walks = {};
+  var RULES = { one: function () { return 1; }, root: function (k) { return 1 / Math.sqrt(k + 1); } };
+  Object.keys(RULES).forEach(function (name) {
+    var x = START, at = [x], moved = [];
+    for (var k = 0; k < LAST; k++) {
+      var z = toward(x, RULES[name](k));
+      x = [z[0], Math.min(z[1], 2)];
+      moved.push(z); at.push(x);
+    }
+    walks[name] = { at: at, moved: moved };
+  });
+  var walkPlot = map('walk-plot', { x: [2.2, 5.4], y: [0.2, 3.1], xTicks: [3, 4, 5], yTicks: [1, 2, 3], maxWidth: 480, label: '땅 안에서 움직이고 되돌린 창고의 위치' }, function (fig) {
+    var w = walks[rule], k = Number(count.value);
+    for (var i = 0; i < k; i++) {
+      var recent = i >= k - 5;
+      var a = fig.line(w.at[i], w.moved[i], { cls: 'warm' }), b = fig.line(w.moved[i], w.at[i + 1], { cls: 'accent' }), c = fig.point(w.at[i], { cls: 'curve', r: 3.2 });
+      if (!recent) [a, b, c].forEach(function (node) { node.setAttribute('opacity', '0.18'); });
+    }
+    fig.point(ANSWER, { cls: 'hollow', r: 7 });
+    fig.point(w.at[k], { cls: 'curve', r: 4.5 });
+    if (k === 0) fig.text(START, '출발', { dx: 10, dy: 5 });
+    fig.text(ANSWER, '답', { dx: 0, dy: 26, anchor: 'middle' });
+  });
+  function showWalk() {
+    var k = Number(count.value), p = walks[rule].at[k];
+    byId('walk-value').textContent = k;
+    count.setAttribute('aria-valuetext', k + '번');
+    byId('walk-one').setAttribute('aria-pressed', String(rule === 'one'));
+    byId('walk-root').setAttribute('aria-pressed', String(rule === 'root'));
+    byId('walk-readout').innerHTML = '<span>' + (k ? '방금 움직인 거리 <b>' + num(RULES[rule](k - 1), 3) + '</b> km' : '아직 움직이지 않았습니다') + '</span><span>지금 가장 먼 거리 <b>' + num(farthest(p), 4) + '</b> km</span>';
+    walkPlot.redraw();
+  }
+  ['one', 'root'].forEach(function (name) {
+    byId('walk-' + name).addEventListener('click', function () { rule = name; showWalk(); });
+  });
+  count.addEventListener('input', showWalk);
+  showWalk();
+});
+</script>
 </body>
 </html>
