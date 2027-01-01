@@ -3,20 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Newton&#x27;s method · 수학이라는 언어</title>
+<title>여러 변수의 Newton's method: 이차 근사의 최솟점으로 움직이기 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="optimization">
 <meta name="book:order" content="4260">
-<meta name="book:summary" content="땅이 굽은 정도까지 알면 걸음을 어떻게 고치고, 왜 그렇게 빨라지나?">
+<meta name="book:summary" content="Hessian까지 알면 지금 점에서 어디로 움직여야 하나?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+/* 이 장의 지도에서만 쓴다: 가는 등고선, 비교하는 점, 선과 겹쳐도 읽히는 글자 */
+.plot .line.thin { stroke: var(--muted); stroke-width: 1; opacity: .6; }
+.plot .dot.spot { fill: var(--muted); }
+.plot .label { paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+.interactive .plot .label { stroke: var(--paper); }
+</style>
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="땅이 굽은 정도까지 알면 걸음을 어떻게 고치고, 왜 그렇게 빨라지나?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="Hessian까지 알면 지금 점에서 어디로 움직여야 하나?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/794-multivariable-newton-method.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="Newton&#x27;s method">
-<meta property="og:description" content="땅이 굽은 정도까지 알면 걸음을 어떻게 고치고, 왜 그렇게 빨라지나?">
+<meta property="og:title" content="여러 변수의 Newton&#x27;s method: 이차 근사의 최솟점으로 움직이기">
+<meta property="og:description" content="Hessian까지 알면 지금 점에서 어디로 움직여야 하나?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/794-multivariable-newton-method.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,13 +40,511 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>Newton&#x27;s method</h1>
-  <p class="lead">땅이 굽은 정도까지 알면 걸음을 어떻게 고치고, 왜 그렇게 빨라지나?</p>
+  <h1>여러 변수의 Newton's method: 이차 근사의 최솟점으로 움직이기</h1>
+  <p class="lead">Hessian까지 알면 지금 점에서 어디로 움직여야 하나?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<h2 id="problem">Step size만 바꾸어서는 한 번에 갈 수 없다</h2>
+
+<p><a href="773-gradient-descent.html">Gradient descent</a>는 지금 점에서 gradient의 반대쪽으로 움직여 함숫값을 줄인다. Gradient에 곱해 움직일 길이를 정하는 수가 step size $\eta$다. 다음 함수의 그래프는 한쪽으로 좁은 그릇 모양이고, 원점에서 가장 낮다.</p>
+
+$$f(u,v)=\tfrac12(u^2+9v^2)$$
+
+<p><a href="775-line-search.html#exact">Line search 장</a>에서는 움직일 때마다 함숫값이 가장 작아지는 $\eta$를 구했다. 그래도 $(9,1)$에서 출발하면 31번 움직여야 원점까지의 거리가 0.01 이하가 되었다.</p>
+
+<div class="box attempt" id="attempt-step-size">
+  <p class="box-label">시도 · step size를 잘 정해 한 번에 원점에 간다</p>
+  <p>$(9,1)$에서 gradient $(u,9v)$는 $(9,9)$다. Step size $\eta$로 한 번 움직인 점은 ${(9-9\eta,\,1-9\eta)}$다.</p>
+  <p>첫 성분은 $\eta=1$일 때, 둘째 성분은 $\eta=\frac19$일 때 0이다. 둘을 함께 0으로 만드는 $\eta$는 없다.</p>
+  <p class="verdict"><b>막힌 곳.</b> $\eta$를 어떻게 정해도 점은 $(9,1)$에서 gradient의 반대쪽으로 그은 직선을 벗어나지 못한다. 이 직선은 원점을 지나지 않는다.</p>
+</div>
+
+<figure id="fig-two-arrows">
+  <svg class="plot" viewBox="0 0 352 214" width="520" role="img" aria-label="좁은 그릇의 등고선. (9, 1)에서 gradient의 반대쪽으로 그은 점선은 왼쪽 아래로 45도 기울어 원점 아래를 지난다. 그 점선에서 가장 낮은 점은 (7.2, −0.8)이다. 원점으로 가는 화살표는 거의 가로로 놓인다."><clipPath id="bowl-clip"><rect x="4" y="2" width="344" height="210"/></clipPath><g clip-path="url(#bowl-clip)"><ellipse class="line thin" cx="42.0" cy="110.0" rx="265.6" ry="88.5"/><ellipse class="line thin" cx="42.0" cy="110.0" rx="212.5" ry="70.8"/><ellipse class="line thin" cx="42.0" cy="110.0" rx="125.2" ry="41.7"/><ellipse class="line thin" cx="42.0" cy="110.0" rx="56.0" ry="18.7"/></g><path class="line muted dashed" d="M294.0 82.0L173.0 203.0"/><path class="line accent" d="M294.0 82.0L48.2 109.3M48.2 109.3L58.0 113.3M48.2 109.3L56.9 103.3"/><circle class="dot hollow" cx="243.6" cy="132.4" r="5"/><circle class="dot curve" cx="294.0" cy="82.0" r="5.5"/><circle class="dot curve" cx="42.0" cy="110.0" r="4"/><text class="label " x="298.0" y="69.0" text-anchor="middle">지금 (9, 1)</text><text class="label " x="42.0" y="130.0" text-anchor="middle">원점</text><text class="label accent" x="162.4" y="85.4" text-anchor="middle">가야 할 방향</text><text class="label " x="254.6" y="139.4" text-anchor="start">점선에서</text><text class="label " x="254.6" y="156.4" text-anchor="start">가장 낮은 점</text><text class="label muted" x="199.6" y="196.4" text-anchor="start">gradient의 반대쪽</text></svg>
+  <figcaption><b>Gradient의 반대쪽과 원점으로 가는 방향은 다르다.</b> 회색 타원 위에서는 함숫값이 같다. 점선 위에서 함숫값이 가장 작은 점은 $\eta=\frac15$일 때의 $(7.2,-0.8)$이다.</figcaption>
+</figure>
+
+<p>그러면 방향을 바꿔야 한다. 원점으로 가는 벡터 $(-9,-1)$은 gradient와 두 번 미분한 값으로 구할 수 있다. $f$를 $u$로 두 번 미분한 값은 1이고, $v$로 두 번 미분한 값은 9다. <a href="774-gradient-descent-convergence.html#directions">Convergence rate 장</a>에서는 이 두 값을 각각 $u$축 방향과 $v$축 방향으로 휜 정도라고 했다. 이 그릇에서 gradient의 성분 $u$와 $9v$는 각 좌표에 그 축 방향으로 휜 정도를 곱한 값이다. 그래서 성분마다 휜 정도로 나누고 부호를 바꾸면 $-\frac91=-9$, $-\frac99=-1$이고, 이 두 수가 원점으로 가는 벡터의 성분이다.</p>
+
+<p class="question">최솟점을 모르는 함수에서도 두 번 미분한 값으로 움직일 방향을 구할 수 있을까?</p>
+
+<h2 id="newton-step">이차 근사의 최솟점으로 움직인다</h2>
+
+<p>그릇의 좁은 방향이 좌표축과 평행하지 않을 수도 있다. 이렇게 기울어진 그릇에서도 성분마다 나누는 방법을 쓸 수 있는지 확인하자.</p>
+
+$$f(x)=\tfrac12x^T\begin{pmatrix}5&amp;4\\4&amp;5\end{pmatrix}x$$
+
+<p>이 행렬의 eigenvalue는 1과 9이므로 최솟점은 원점이다. $x=(5,-4)$에서 gradient는 행렬과 $x$의 곱 $(9,0)$이다. 어느 성분으로 두 번 미분해도 값은 5다. 성분마다 5로 나누고 부호를 바꾸면 $(-1.8,0)$이어서 둘째 성분은 그대로다. 그런데 원점으로 가는 벡터는 $(-5,4)$다.</p>
+
+<figure id="fig-tilted">
+  <svg class="plot" viewBox="0 0 328 301" width="400" role="img" aria-label="기울어진 그릇의 등고선. 가늘고 긴 타원이 왼쪽 위에서 오른쪽 아래로 기울어 있다. 오른쪽 아래의 (5, −4)에서 짧은 화살표는 왼쪽으로 수평으로 (3.2, −4)까지 가고, 긴 화살표는 왼쪽 위의 원점까지 간다."><path class="axis" d="M18.0 150.4L309.6 150.4M163.8 290.8L163.8 10.0" style="opacity:.5"/><ellipse class="line thin" cx="163.8" cy="150.4" rx="181.1" ry="60.4" transform="rotate(45 163.8 150.4)"/><ellipse class="line thin" cx="163.8" cy="150.4" rx="120.7" ry="40.2" transform="rotate(45 163.8 150.4)"/><ellipse class="line thin" cx="163.8" cy="150.4" rx="60.4" ry="20.1" transform="rotate(45 163.8 150.4)"/><path class="line muted" d="M298.8 258.4L250.2 258.4M250.2 258.4L259.2 263.2M250.2 258.4L259.2 253.6"/><path class="line accent" d="M298.8 258.4L168.4 154.1M168.4 154.1L172.5 163.5M168.4 154.1L178.5 156.0"/><circle class="dot curve" cx="298.8" cy="258.4" r="5.5"/><circle class="dot curve" cx="163.8" cy="150.4" r="4"/><text class="label " x="308.8" y="289" text-anchor="end">지금 (5, −4)</text><text class="label " x="154.8" y="166.4" text-anchor="end">원점</text><text class="label accent" x="245.3" y="196.4" text-anchor="start">(−5, 4)만큼</text><text class="label muted" x="244" y="256" text-anchor="end">(−1.8, 0)만큼</text></svg>
+  <figcaption><b>기울어진 그릇에서는 두 벡터의 방향이 다르다.</b> 회색 화살표는 성분마다 나누어 구한 벡터이고, 긴 화살표는 원점으로 가는 벡터다.</figcaption>
+</figure>
+
+<p>왜 쓸 수 없을까? $x$의 첫 성분만 바꾸어도 행렬의 4 때문에 gradient의 둘째 성분까지 바뀐다. 그래서 두 성분을 따로 정할 수 없다. 이 그릇에서 gradient가 0인 점은 최솟점뿐이므로, 움직인 뒤의 gradient 전체가 0이 되게 식을 세운다. $d=(d_1,d_2)$만큼 움직이면 gradient $(9,0)$에 행렬과 $d$의 곱이 더해지므로, 그 합이 0이 되려면 다음이 성립해야 한다.</p>
+
+$$\begin{aligned}
+5d_1+4d_2&amp;=-9\\
+4d_1+5d_2&amp;=0
+\end{aligned}$$
+
+<p>둘째 식의 $d_2=-\frac45d_1$을 첫 식에 넣으면 $\frac95d_1=-9$다. 해는 $d=(-5,4)$이고, 움직인 점은 원점이다.</p>
+
+<p>이 계산에 쓴 것은 지금 점의 gradient와 <a href="130-multivariable-extrema.html#def-hessian">Hessian matrix</a>뿐이다. 최솟점의 위치는 쓰지 않았으므로 이차함수가 아닌 $f$에서도 할 수 있다. 지금 점 $x$에서 <a href="130-multivariable-extrema.html#thm-taylor">Taylor's theorem</a>의 나머지를 빼면 $d$의 이차식이 남는다. 이 식을 $x$에서 만든 $f$의 <b>이차 근사</b>라고 하자.</p>
+
+$$f(x)+\nabla f(x)^Td+\tfrac12d^TH_f(x)d$$
+
+<p>$d$로 미분한 이차 근사의 gradient는 $\nabla f(x)+H_f(x)d$다. $H_f(x)$가 positive definite이면 이 gradient가 0이 되는 $d$는 하나뿐이고, <a href="098-positive-definite-matrices.html#thm-lowest-point">이차식은 그 $d$에서만 최솟값이 된다</a>.</p>
+
+<div class="box definition" id="def-newton-step">
+  <p class="box-label">정의 · Newton step과 여러 변수의 Newton's method</p>
+  <p>실숫값 함수 $f$가 $x$를 포함하는 open set에서 $C^2$이고 $H_f(x)$가 positive definite라고 하자. 다음 연립방정식의 하나뿐인 해 $d$를 $x$에서 $f$의 <b>Newton step</b>이라고 한다.</p>
+  $$H_f(x)\,d=-\nabla f(x)$$
+  <p>$x+d$는 $x$에서 만든 이차 근사의 하나뿐인 최솟점이다. 점 $x_k$마다 Newton step $d_k$를 새로 구해 $x_{k+1}=x_k+d_k$로 움직이는 방법을 여러 변수의 <b>Newton's method</b>라고 한다.</p>
+</div>
+
+<p>이 방법은 방정식을 푸는 <a href="070-root-finding.html#def-newton">Newton's method</a>를 $\nabla f(x)=0$에 쓴 것이어서 이름도 같다. 변수가 하나이면 $d=-\frac{f'(x)}{f''(x)}$이고, 방정식을 푸는 식에서 $f$를 $f'$으로 바꾼 식이다. 변수가 여럿이면 $H_f$가 $\nabla f$의 Jacobian matrix이므로, 정의의 연립방정식은 <a href="128-multivariable-chain-rule.html#newton-two">여러 방정식을 함께 푸는 식</a>과 같다.</p>
+
+<p>$f$가 이차함수이고 Hessian이 positive definite이면 이차 근사는 $f$와 같다. 그래서 어디서 출발해도 한 번에 $f$의 최솟점으로 간다.</p>
+
+<p>이차함수가 아닌 예로 <a href="773-gradient-descent.html#problem">gradient descent 장의 장대</a>를 보자. 평평한 땅의 $(0,0)$, $(10,0)$, $(3,8)$에 고리가 있고, 높이가 6&nbsp;m인 장대의 꼭대기에서 고리마다 줄을 곧게 맨다. 줄의 길이의 합 $f(x)$가 작아지도록 장대의 밑 $x$를 옮긴다. $x=(10,8)$에서 미분한 값으로 식을 세우면 다음과 같다.</p>
+
+$$\begin{pmatrix}0.1813&amp;-0.0283\\-0.0283&amp;0.1925\end{pmatrix}d=\begin{pmatrix}-1.466\\-1.366\end{pmatrix}$$
+
+<p>해는 약 $(-9.41,-8.48)$이므로 새 점은 약 $(0.59,-0.48)$이다.</p>
+
+<figure id="fig-model">
+  <div class="small-multiples two">
+    <div><p class="cell-title">$(10,8)$에서 만든 이차 근사</p><div class="plot-host" id="model-first"></div></div>
+    <div><p class="cell-title">새 점에서 다시 만든 이차 근사</p><div class="plot-host" id="model-second"></div></div>
+  </div>
+  <figcaption><b>움직일 때마다 이차 근사를 새로 만든다.</b> 회색 곡선은 $f$의 등고선이다. 점선은 이차 근사의 등고선 가운데 지금 점을 지나는 것이고, 화살표는 Newton step이다. 작은 회색 점이 $f$의 최솟점이다. 두 그림은 축척이 다르다.</figcaption>
+</figure>
+
+<p>$H_f(x)$가 positive definite가 아니면 Newton step을 정의하지 않는다. 연립방정식에 해가 있어도 이차 근사의 최솟점이 아닐 수 있고, 그 해만큼 움직이면 함숫값이 커질 수도 있다. 이런 경우는 <a href="1141-trust-region-methods.html">trust-region method</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="near">가까운 곳에서는 오차가 제곱으로 줄어든다</h2>
+
+<p>이차함수가 아니면 이차 근사의 최솟점은 대개 $f$의 최솟점과 다르므로 여러 번 움직여야 한다. 얼마나 빨리 가까워지는지 장대에서 확인하자. 이 절에서는 $f$의 최솟점을 $x^*$로 쓰고, $x^*$까지의 거리를 오차로 본다.</p>
+
+<div class="table-wrap" id="table-pole">
+<table>
+  <caption><b>$(10,8)$에서 Newton's method로 움직일 때 $x^*$까지의 거리.</b> 마지막 열은 이번 거리를 앞 거리의 제곱으로 나눈 값이다.</caption>
+  <thead><tr><th>움직인<br>횟수</th><th>$x^*$까지의<br>거리 (m)</th><th>앞 거리의<br>제곱과의 비</th></tr></thead>
+  <tbody>
+    <tr><td>0</td><td>7.92</td><td></td></tr>
+    <tr><td>1</td><td>4.74</td><td>0.076</td></tr>
+    <tr><td>2</td><td>0.308</td><td>0.014</td></tr>
+    <tr><td>3</td><td>0.00101</td><td>0.011</td></tr>
+    <tr><td>4</td><td>$2.96\times10^{-8}$</td><td>0.029</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>네 번 모두 새 거리는 앞 거리의 제곱의 0.08배보다 작다. 같은 점에서 출발한 gradient descent와 비교하자.</p>
+
+<figure id="fig-errors">
+  <div class="plot-host" id="errors-plot"></div>
+  <figcaption><b>같은 점에서 출발한 두 방법의 거리.</b> 세로축은 한 눈금마다 100배가 되는 로그 눈금이다. Gradient descent의 step size는 $\eta=4$다.</figcaption>
+</figure>
+
+<p>세 번째 이동부터 Newton's method가 $x^*$에 더 가깝다. 어느 방법이 먼저 가까워지는지는 함수, 출발점, step size에 따라 다르다.</p>
+
+<p>왜 거리의 제곱이 나올까? $x_{k+1}=x_k+d_k$의 양변에서 $x^*$를 빼고 $H_f(x_k)$를 곱한다. 여기에 $H_f(x_k)d_k=-\nabla f(x_k)$를 쓰면 다음 식을 얻는다.</p>
+
+$$\begin{aligned}
+&amp;H_f(x_k)(x_{k+1}-x^*)\\
+&amp;\quad=H_f(x_k)(x_k-x^*)-\nabla f(x_k)
+\end{aligned}$$
+
+<p>$x^*$에서는 $\nabla f(x^*)=0$이다. $x^*$에서 $x_k$까지 가는 동안 Hessian이 $H_f(x_k)$ 그대로라면 gradient는 0에서 $H_f(x_k)(x_k-x^*)$로 바뀐다. 이때는 우변이 0이므로 새 점이 바로 $x^*$다.</p>
+
+<p>실제로는 가는 동안 Hessian이 달라지므로, gradient는 $H_f(x_k)(x_k-x^*)$와 다른 값으로 바뀐다. 그 차가 우변이다. 두 Hessian이 다른 정도는 그 차를 길이가 1인 벡터에 곱한 결과의 가장 큰 길이로 나타내자. 가는 동안의 Hessian과 $H_f(x_k)$가 다른 정도의 최댓값에 거리 $\lVert x_k-x^*\rVert$를 곱하면, 우변의 길이는 그 값 이하다. 이 최댓값도 거리 $\lVert x_k-x^*\rVert$의 일정한 배 이하라고 하자. 그러면 우변의 길이는 거리의 제곱의 일정한 배 이하다.</p>
+
+<p>$x^*$ 가까이에서 휜 정도가 모두 어떤 양수 이상이면, 좌변의 길이는 새 거리에 그 양수를 곱한 값 이상이다. 그래서 새 거리도 앞 거리의 제곱의 일정한 배 이하다.</p>
+
+<div class="box definition" id="def-quadratic-convergence">
+  <p class="box-label">정의 · quadratic convergence</p>
+  <p>되풀이하는 계산에서 $k$번째 오차 $e_k$가 0 이상이고 0에 수렴한다고 하자. 양수 $C$가 있어서 어떤 번호 이후의 모든 $k$에서 다음이 성립하면, 오차가 0으로 <b>quadratic convergence</b>를 한다고 말한다.</p>
+  $$e_{k+1}\le C\,e_k^2$$
+</div>
+
+<p>방정식을 푸는 <a href="070-root-finding.html#quadratic">Newton's method 장</a>에서는 비 $\frac{e_{k+1}}{e_k^2}$이 양의 상수에 수렴하는 경우만 quadratic convergence라고 했다. 뒤에 나올 <a href="#far">줄이 하나인 예</a>에서는 이 비가 0에 수렴하므로, 그런 경우도 들어가게 정의를 넓혔다. <a href="774-gradient-descent-convergence.html#def-linear-convergence">Linear convergence</a>에서는 앞 오차에 곱하는 수 $r$이 그대로지만, 여기서는 곱하는 수 $Ce_k$가 0에 수렴한다.</p>
+
+<div class="box theorem" id="thm-local">
+  <p class="box-label">정리 1 · 가까운 곳에서의 quadratic convergence</p>
+  <p>$\nabla f(x^*)=0$이고 $H_f(x^*)$가 positive definite라고 하자. 이 행렬의 가장 작은 eigenvalue를 $m$이라고 한다. 중심이 $x^*$인 어떤 open ball에서 $f$가 $C^2$이고, 양수 $M$이 있어서 이 공의 모든 $x,y$와 $\mathbb R^n$의 모든 벡터 $v$에서 다음이 성립한다고 하자.</p>
+  $$\begin{aligned}
+&amp;\lVert(H_f(x)-H_f(y))v\rVert\\
+&amp;\quad\le M\lVert x-y\rVert\,\lVert v\rVert
+\end{aligned}$$
+  <p>$x_0$이 이 공에 있고 $\lVert x_0-x^*\rVert\le\frac m{2M}$이면, 모든 $k$에서 Newton step이 있고 $x_k$는 $x^*$에 수렴하며 다음이 성립한다.</p>
+  $$\begin{aligned}
+\lVert x_{k+1}-x^*\rVert&amp;\le\frac Mm\lVert x_k-x^*\rVert^2\\
+&amp;\le\frac12\lVert x_k-x^*\rVert
+\end{aligned}$$
+</div>
+
+<p>Open ball은 중심까지의 거리가 반지름보다 작은 점의 집합이다. $M$의 조건은 두 점에서 구한 Hessian의 차를 길이가 1인 벡터에 곱했을 때, 그 결과의 길이가 두 점 사이의 거리의 $M$배를 넘지 않는다는 뜻이다. $M$이 작을수록 Hessian이 천천히 달라진다. 정리의 $x^*$는 <a href="130-multivariable-extrema.html#thm-second-test">local minimum</a>이고, 전체에서 가장 낮은 점이 아닐 수도 있다.</p>
+
+<p>$f$를 세 번 미분한 partial derivative까지 모두 연속이면, $x^*$를 중심으로 하는 충분히 작은 공에서 이런 $M$이 있다. 까닭은 <a href="../supplements/794-damped-newton-convergence.html#hessian-bound">보충</a>에 적었다. 장대의 $f$에도 이런 $M$이 있다. 다만 정리 1은 $x^*$까지의 거리가 $\frac m{2M}$ 이하가 된 뒤에만 쓸 수 있다.</p>
+
+<div class="box proof" id="proof-local">
+  <p class="box-label">증명 · 정리 1</p>
+  <details>
+    <summary>증명 보기</summary>
+    <p>먼저 $x_k$에서 휜 정도의 하계를 구하고, 그다음 '왜 거리의 제곱이 나올까?'에서 얻은 식의 우변의 길이를 구한다. $x_k$가 정리의 조건을 만족한다고 하고 $e=x_k-x^*$, $H=H_f(x_k)$로 쓴다. $e$는 벡터이고, 정의에 나온 수 $e_k$와 다르다.</p>
+    <ol>
+      <li><b>모든 벡터 $v$에서 $v^THv\ge\frac m2\lVert v\rVert^2$이다.</b>
+        <ul>
+          <li><a href="097-symmetric-matrices.html#thm-spectral">Spectral theorem</a>에 따라 $v$를 $H_f(x^*)$의 서로 수직인 단위 eigenvector로 나타내면 $v^TH_f(x^*)v\ge m\lVert v\rVert^2$이다.</li>
+          <li><a href="091-inner-product-spaces.html#thm-cauchy">Cauchy–Schwarz inequality</a>와 $M$의 조건에서 $v^T(H-H_f(x^*))v$의 절댓값은 $M\lVert e\rVert\,\lVert v\rVert^2$ 이하다. $\lVert e\rVert\le\frac m{2M}$이므로 이 값은 $\frac m2\lVert v\rVert^2$ 이하다.</li>
+          <li>두 결과를 더하면 이 단계의 부등식을 얻는다. 그래서 $H$는 positive definite이고 Newton step이 있다.</li>
+        </ul>
+      </li>
+      <li><b>$H(x_{k+1}-x^*)$의 길이는 $\frac M2\lVert e\rVert^2$ 이하다.</b>
+        <ul>
+          <li>이 벡터를 $w$라고 하자. 앞에서 얻은 식에서 $w=He-\nabla f(x_k)$다. $w=0$이면 바로 성립하므로 $w\ne0$이라고 한다.</li>
+          <li>벡터 대신 수를 적분하려고 $w$와 내적해, $0\le t\le1$에서 $q(t)=w^T\nabla f(x^*+te)$로 놓는다. $x_k$가 공 안에 있으므로 $x^*+te$도 모두 공 안에 있다. $q(0)=0$, $q(1)=w^T\nabla f(x_k)$이고 $q'(t)=w^TH_f(x^*+te)e$다. $q'$이 연속이므로 <a href="056-integral.html#formula-ftc">미적분의 기본정리</a>에 따라 $\lVert w\rVert^2=w^THe-q(1)$은 $w^THe-q'(t)$를 0부터 1까지 적분한 값이다.</li>
+          <li>적분하는 함수는 $w^T\bigl(H-H_f(x^*+te)\bigr)e$다. $x_k$와 $x^*+te$의 거리가 $(1-t)\lVert e\rVert$이므로 이 값은 $M(1-t)\lVert e\rVert^2\lVert w\rVert$ 이하다.</li>
+          <li>$\int_0^1(1-t)\,dt=\frac12$이므로 $\lVert w\rVert^2\le\frac M2\lVert e\rVert^2\lVert w\rVert$다. 양변을 $\lVert w\rVert$로 나눈다.</li>
+        </ul>
+      </li>
+      <li><b>$\lVert x_{k+1}-x^*\rVert\le\frac Mm\lVert e\rVert^2\le\frac12\lVert e\rVert$이다.</b>
+        <ul>
+          <li>$x_{k+1}=x^*$이면 바로 성립한다. 아니면 1단계에서 $v=x_{k+1}-x^*$로 놓고 2단계를 쓴다. $$\begin{aligned}
+&amp;\frac m2\lVert x_{k+1}-x^*\rVert^2\\
+&amp;\ \le(x_{k+1}-x^*)^Tw\\
+&amp;\ \le\frac M2\lVert e\rVert^2\lVert x_{k+1}-x^*\rVert
+\end{aligned}$$ 양변을 $\frac m2\lVert x_{k+1}-x^*\rVert$로 나누면 첫 부등식이고, $\lVert e\rVert\le\frac m{2M}$에서 둘째 부등식이 나온다.</li>
+          <li>$x_{k+1}$은 $x_k$보다 $x^*$에 가까우므로 역시 정리의 조건을 만족한다. 같은 계산을 되풀이하면 거리는 매번 절반 이하가 되어 0에 수렴한다.</li>
+        </ul>
+      </li>
+    </ol>
+    <p><b>이 증명이 뜻하는 것.</b> 새 거리의 상계는 Hessian이 달라진 정도와 앞 거리의 곱에서 나온다. 앞 거리가 줄면 두 수가 함께 줄어든다.</p>
+  </details>
+</div>
+
+<h2 id="far">멀리서는 이차 근사의 최솟점이 더 멀리 있을 수 있다</h2>
+
+<p>정리 1을 쓸 수 없는 먼 출발점에서는 어떻게 되는지, 직접 계산할 수 있도록 <a href="775-line-search.html#attempt-any-decrease">줄이 하나뿐인 경우</a>로 확인하자. 고리는 수직선의 0에, 장대의 밑은 $x$에 있다. 줄의 길이 $f(x)=\sqrt{x^2+36}$은 $x=0$에서 가장 짧다.</p>
+
+<p>$f'(x)=\frac x{f(x)}$이고 $f''(x)=\frac{36}{f(x)^3}$이므로 새 점은 다음과 같다.</p>
+
+$$\begin{aligned}
+x-\frac{f'(x)}{f''(x)}&amp;=x-\frac{x(x^2+36)}{36}\\
+&amp;=-\frac{x^3}{36}
+\end{aligned}$$
+
+<p class="question">출발점 $x$가 0에서 얼마나 멀면 새 점이 0에서 더 멀어질까?</p>
+
+<figure class="interactive" id="fig-far">
+  <div class="plot-host" id="far-plot"></div>
+  <p class="readout" id="far-readout" aria-live="polite"></p>
+  <div class="controls"><div class="control"><label for="far-x">출발점 $x$</label><input type="range" id="far-x" min="1" max="8" step="0.5" value="3"></div></div>
+  <figcaption><b>$x$에서 만든 이차 근사와 그 최솟점.</b> 오른쪽 세로 점선은 출발점의 위치이고, 왼쪽은 이차 근사의 최솟점이자 새 점의 위치다.</figcaption>
+</figure>
+
+<p>멀리서는 줄의 길이의 그래프가 거의 직선이어서 $f''(x)$가 작다. 그래서 $x$가 커질수록 이차 근사의 그래프가 넓게 벌어지고 그 최솟점도 멀어진다.</p>
+
+<p>0에서 새 점까지의 거리는 0에서 $x$까지의 거리의 $\frac{x^2}{36}$배다. $|x|&lt;6$이면 이 수는 1보다 작고 움직일 때마다 더 작아지므로 점은 0에 수렴한다. 새 거리를 앞 거리의 제곱으로 나눈 값 $\frac{|x|}{36}$도 0에 수렴한다. $x=6$에서 출발하면 6과 $-6$을 번갈아 오간다. $|x|&gt;6$이면 점은 0에서 끝없이 멀어진다.</p>
+
+<p>정리 1로 알 수 있는 범위는 더 좁다. $m=f''(0)=\frac16$이다. $f'''(x)=-\frac{108x}{f(x)^5}$의 절댓값은 $x=\pm3$에서 가장 크고 약 0.0239다. 평균값 정리에 따라 이 수를 $M$으로 쓸 수 있다. 그래서 정리 1로는 $|x|\le\frac m{2M}\approx3.49$인 출발점에서만 수렴을 알 수 있다.</p>
+
+<p>장대에서도 $(10,8)$ 대신 $(12,9)$에서 출발하면, 처음 네 번 모두 $f$의 최솟점에서 더 멀어진다.</p>
+
+<h2 id="damped">방향은 그대로 두고 길이를 확인한다</h2>
+
+<p>이차 근사의 최솟점이 너무 멀어도 Newton step의 방향은 쓸 수 있다. $H_f(x)$가 positive definite이고 $\nabla f(x)\ne0$이면 Newton step $d$도 0이 아니다. 이때 $\nabla f(x)=-H_f(x)d$이므로 다음이 성립한다.</p>
+
+$$\nabla f(x)^Td=-d^TH_f(x)d&lt;0$$
+
+<p>그래서 $d$는 <a href="775-line-search.html#def-descent-direction">descent direction</a>이고, 그 방향으로 조금 움직이면 함숫값이 줄어든다. 길이는 <a href="775-line-search.html#def-backtracking">backtracking line search</a>로 정할 수 있다. 먼저 $0&lt;c&lt;1$인 수 $c$를 정해 둔다. $f(x+\eta d)\le f(x)+c\,\eta\,\nabla f(x)^Td$가 성립하지 않으면 $\eta$를 절반으로 줄여 다시 확인한다. 처음으로 성립하는 $\eta$를 받아 step size로 쓴다.</p>
+
+<div class="box definition" id="def-damped">
+  <p class="box-label">정의 · damped Newton method</p>
+  <p>$f$가 $\mathbb R^n$에서 $C^2$이고 모든 점에서 Hessian이 positive definite이며 $0&lt;c&lt;1$이라고 하자. $x_k$의 Newton step $d_k$를 방향으로 정하고, 처음 step size가 $\bar\eta=1$인 backtracking line search로 $\eta_k$를 정한다. $x_{k+1}=x_k+\eta_kd_k$로 움직이고 $\nabla f(x_k)=0$이면 멈춘다. 이 방법을 <b>damped Newton method</b>라고 한다.</p>
+</div>
+
+<p>$\eta_k=1$을 받으면 Newton's method와 똑같이 움직인다. $(12,9)$에서 $c=\frac14$로 다시 출발하자. $\eta=1$이면 줄의 길이의 합이 38.0&nbsp;m에서 40.9&nbsp;m로 늘어나므로 부등식이 성립하지 않는다. $\eta=\frac12$에서는 성립하므로 첫 step size로 $\frac12$을 받는다. 두 번째 이동부터는 1을 받는다.</p>
+
+<figure id="fig-damped">
+  <div class="plot-host" id="damped-plot"></div>
+  <figcaption><b>$(12,9)$에서 출발한 두 방법.</b> 점선은 $\eta=1$로만 움직인 Newton's method의 처음 두 번이고, 실선은 damped Newton method다. 실선 위의 두 점은 첫 번째와 두 번째 이동 뒤의 위치다.</figcaption>
+</figure>
+
+<p>Damped Newton method로 세 번 움직이면 $x^*$까지의 거리가 <span class="math-glue">$10^{-6}$&nbsp;m</span>보다 작아진다. 다음 조건에서는 어디서 출발해도 수렴한다.</p>
+
+<div class="box theorem" id="thm-damped">
+  <p class="box-label">정리 2 · damped Newton method의 수렴</p>
+  <p>$f$가 $\mathbb R^n$에서 $C^2$이고 모든 점에서 $H_f(x)$가 positive definite라고 하자. 출발점 $x_0$에서 집합 $\{x:f(x)\le f(x_0)\}$이 어떤 공 안에 모두 들어가고 $0&lt;c&lt;\frac12$이라고 하자. 그러면 damped Newton method는 $f$의 하나뿐인 최솟점 $x^*$에서 멈추거나, $x_k$가 $x^*$에 수렴한다.</p>
+  <p>계산이 멈추지 않는다고 하자. 또 $x^*$를 중심으로 하는 어떤 공에서 정리 1의 부등식을 만족하는 $M$이 있다고 하자. 그러면 어떤 번호 이후로는 언제나 $\eta_k=1$을 받고 거리 $\lVert x_k-x^*\rVert$는 0으로 quadratic convergence를 한다.</p>
+</div>
+
+<p>까닭은 세 가지다.</p>
+
+<ul>
+  <li>함숫값이 줄어들기만 하므로 점들은 정리의 집합을 벗어나지 않고, 이 집합은 한 공 안에 있다. 그 공 안에서 휜 정도는 두 양수 사이에 있다. 그래서 <a href="775-line-search.html#thm-step-bound">line search 장</a>에서처럼, 받은 step size는 정해진 양수보다 작아지지 않는다.</li>
+  <li>함숫값은 $f(x^*)$보다 작아질 수 없으므로 줄어드는 양을 모두 더한 값은 $f(x_0)-f(x^*)$를 넘지 않는다. 그래서 한 번에 줄어드는 양은 0에 수렴한다. Step size는 0에 가까워지지 않으므로 $\lVert d_k\rVert$가 0에 수렴하고, $x_k$는 $x^*$에 수렴한다.</li>
+  <li>Gradient로 예상하면 $\eta=1$로 움직일 때 함숫값은 $-\nabla f(x)^Td=d^TH_f(x)d$만큼 줄어든다. Line search의 부등식은 실제로 줄어드는 양이 예상한 양의 $c$배 이상이라는 뜻이다. 이차함수에서 실제로 줄어드는 양은 $\frac12d^TH_f(x)d$로, 예상한 양의 절반이다. $x^*$에 가까워지면 $f$에서도 이 비가 $\frac12$에 가까워진다. 그래서 $c&lt;\frac12$이면 $x^*$ 가까이에서는 1을 바로 받는다.</li>
+</ul>
+
+<a class="to-supplement" href="../supplements/794-damped-newton-convergence.html">
+  <span class="kind">더 읽기 · 보충</span>
+  <span class="what">Damped Newton method의 수렴 증명</span>
+  <span class="why">위의 세 까닭을 차례로 증명하고, 정리 1의 $M$이 언제 있는지 설명한다.</span>
+</a>
+
+<h3 id="flight">비행 자료에서는 언제 수렴하나</h3>
+
+<p><a href="354-logistic-regression.html#newton-two">Logistic regression 장</a>에서는 비행 23회의 자료에 Newton's method를 썼지만, 어느 출발점에서 수렴하는지는 답하지 않았다. 온도에서 70을 뺀 값을 $x$로, 로켓 이음매의 고무 고리가 상할 log odds를 $\beta_0+\beta_1x$로 쓴다. 작게 할 함수는 $f(\beta)=-\ln(\text{likelihood})$다. $\nabla f$는 score(log likelihood의 gradient)에 음의 부호를 붙인 것이고 Hessian은 그 장의 $J$이므로, 그때 푼 식이 Newton step의 식이다.</p>
+
+<p>$J$는 <a href="354-logistic-regression.html#concave">$\beta$가 무엇이든 positive definite</a>다. 또 70도와 75도에는 고리가 상한 비행과 상하지 않은 비행이 모두 있다. 두 결과가 모두 있는 온도의 log odds가 $t$이면, 그 온도의 비행이 $f$에 더하는 값은 $|t|$보다 크다. Likelihood의 <a href="354-logistic-regression.html#proof-exists">최댓점이 있다는 증명</a>에서 보였다. 그래서 $f(\beta)\le a$이면 두 온도의 log odds $\beta_0$과 $\beta_0+5\beta_1$의 절댓값이 모두 $a$보다 작다. 따라서 $|\beta_0|&lt;a$이고 $|\beta_1|&lt;\frac{2a}5$다.</p>
+
+<p>$a$를 출발점의 함숫값으로 정하면, 함숫값이 출발점보다 크지 않은 점은 모두 한 공 안에 있다. 그래서 $c&lt;\frac12$이면 어느 출발점에서도 정리 2의 조건을 만족하고, damped Newton method는 수렴한다.</p>
+
+<p>$(\beta_0,\beta_1)=(3,1)$에서 $\eta=1$로만 움직이면 두 번 만에 $\beta_0$과 $\beta_1$이 모두 $10^{12}$보다 커진다. Damped Newton method는 $c=\frac14$일 때 여섯 번 만에 gradient의 길이가 $10^{-6}$ 이하가 된다.</p>
+
+<h2 id="answer">처음 질문에 답하기</h2>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">답</p>
+  <p>지금 점에서 Hessian이 positive definite이면, 그 점에서 만든 이차 근사의 최솟점으로 움직인다. 움직일 벡터 $d$는 $H_f(x)d=-\nabla f(x)$의 해다.</p>
+  <p>$f$의 local minimum을 $x^*$라고 하자. 정리 1의 조건을 만족할 만큼 $x^*$에 가까우면, $x^*$까지의 새 거리는 앞 거리의 제곱에 일정한 수를 곱한 값 이하다.</p>
+  <p>멀리서는 이차 근사의 최솟점이 지금 점보다 $x^*$에서 더 멀 수도 있다. 그래서 같은 방향으로 가되 line search로 길이를 정한다.</p>
+</div>
+
+<p>횟수가 적다고 전체 계산도 적은 것은 아니다. 움직일 때마다 Hessian을 구하고 연립방정식을 풀어야 한다. 역행렬 대신 <a href="098-positive-definite-matrices.html#cholesky-solve">Cholesky factorization</a>을 써도 변수가 $n$개이면 곱셈과 뺄셈이 약 $\frac13n^3$번 필요하다.</p>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>변수가 1000개이면 Hessian은 symmetric이어도 서로 다른 성분이 $\frac{1000\cdot1001}2=500{,}500$개다. 움직일 때마다 이 값을 모두 구하지 않는 방법은 없을까? <a href="795-quasi-newton-methods.html">Quasi-Newton method</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="box-recap">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li><a href="#def-newton-step">Newton step</a>은 지금 점에서 이차 근사의 최솟점까지 가는 벡터다. Hessian이 positive definite일 때만 정의한다.</li>
+    <li>Newton's method에서 $f$의 local minimum $x^*$까지의 거리는, <a href="#thm-local">정리 1의 조건</a>을 만족할 만큼 가까우면 0으로 <a href="#def-quadratic-convergence">quadratic convergence</a>를 하고, 더 멀리서는 <a href="#far">커질 수도 있다</a>.</li>
+    <li><a href="#def-damped">Damped Newton method</a>는 Newton step의 방향으로 가면서 길이를 line search로 정한다. <a href="#thm-damped">정리 2의 조건</a>에서는 출발점이 멀어도 $f$의 최솟점에 수렴한다.</li>
+  </ul>
+</div>
+
+<div class="box try" id="question-solution">
+  <p class="box-label">질문 1</p>
+  <p>$f(x)=\frac{x^2}{20}+\cos x$의 $x=1$에서 $f''(x)d=-f'(x)$를 풀어 $d$만큼 움직인다.</p>
+  <ol>
+    <li>$d$는 descent direction인가?</li>
+    <li>움직일 때마다 이 식을 새로 풀면 점은 0에 수렴한다. 0은 $f$의 local minimum인가?</li>
+  </ol>
+  <details>
+    <summary>답 보기</summary>
+    <ol>
+      <li>아니다. $f'(1)=\frac1{10}-\sin1\approx-0.741$, $f''(1)=\frac1{10}-\cos1\approx-0.440$이므로 $d\approx-1.68$이다. $f'(1)d\approx1.25$는 양수다. $f''(1)&lt;0$이므로 $d$는 Newton step도 아니다.</li>
+      <li>아니다. 점은 1에서 $-0.684$, 0.151, $-0.001$로 옮겨 가지만 함숫값은 0.590에서 1에 가까워지며 커진다. $f'(0)=0$이고 $f''(0)=-0.9&lt;0$이므로 0은 local maximum이다.</li>
+    </ol>
+    <p>막혔다면 <a href="#def-newton-step">Newton step의 정의</a>와 그 조건을 다시 읽어 보자.</p>
+  </details>
+</div>
+
+<div class="box try" id="question-outside">
+  <p class="box-label">질문 2</p>
+  <p>줄이 하나일 때 정리 1의 $\frac m{2M}$은 약 3.49다. 누군가 "4와 7은 모두 3.49보다 크니 어느 쪽에서 출발해도 Newton's method는 수렴하지 않는다"라고 말했다. 4와 7에서 두 번씩 움직여 이 말이 맞는지 보자.</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>틀렸다. 새 점은 $-\frac{x^3}{36}$이다. 4에서는 $-1.78$, 0.156으로 가고, $|x|&lt;6$이므로 0에 수렴한다. 7에서는 $-9.53$, 24.0으로 멀어진다. 정리 1의 조건은 충분조건이라서, 만족하지 않아도 수렴할 수 있다.</p>
+    <p>막혔다면 <a href="#fig-far">줄 하나의 그림</a>과 그 아래의 설명을 다시 읽어 보자.</p>
+  </details>
+</div>
+
+<div class="box try" id="question-half">
+  <p class="box-label">질문 3</p>
+  <p>좁은 그릇 $f(u,v)=\frac12(u^2+9v^2)$의 $(9,1)$에서 damped Newton method를 쓴다. 원점까지의 거리가 0.01 이하가 되면 멈춘다.</p>
+  <ol>
+    <li>$c=\frac14$이면 몇 번 움직이나?</li>
+    <li>$c=\frac34$이면 몇 번 움직이나? 원점까지의 거리는 0으로 linear convergence를 하는가, quadratic convergence를 하는가?</li>
+  </ol>
+  <details>
+    <summary>답 보기</summary>
+    <p>Newton step은 원점까지 가는 벡터다. $\eta$로 움직이면 두 성분이 모두 $1-\eta$배가 되어 함숫값은 $45(1-\eta)^2$이다. Gradient로 예상하면 함숫값은 $\eta(9\cdot9+9\cdot1)=90\eta$만큼 줄어들므로 조건은 $45(1-\eta)^2\le45-90c\,\eta$다. 정리하면 $\eta\le2(1-c)$다. 원점으로 가는 직선 위의 다른 점에서도 조건은 같다.</p>
+    <ol>
+      <li>한 번이다. $2(1-c)=1.5$이므로 1을 받아 바로 원점에 간다.</li>
+      <li>10번이다. $2(1-c)=0.5$이므로 1은 받지 않고 $\frac12$을 받는다. 거리는 매번 절반이 되고, $\frac{\sqrt{82}}{2^k}\le0.01$인 가장 작은 $k$가 10이다. 그래서 linear convergence이고 quadratic convergence는 아니다. 정리 2의 조건 $c&lt;\frac12$을 만족하지 않는 경우다.</li>
+    </ol>
+    <p>막혔다면 <a href="#thm-damped">정리 2</a>와 그 아래의 까닭을 다시 읽어 보자.</p>
+  </details>
+</div>
 
 </article>
 </main>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  function host(id) { return document.getElementById(id); }
+  function minus(v) { return String(v).replace('-', '−'); }
+
+  /* 장대: 고리 셋까지의 줄의 길이의 합과 그 gradient, Hessian */
+  var rings = [[0, 0], [10, 0], [3, 8]], low = [4.109211, 2.706909];
+  function pole(p) {
+    var r = { f: 0, g: [0, 0], h: [0, 0, 0] };
+    rings.forEach(function (a) {
+      var x = p[0] - a[0], y = p[1] - a[1], s = Math.sqrt(x * x + y * y + 36), c = s * s * s;
+      r.f += s; r.g[0] += x / s; r.g[1] += y / s;
+      r.h[0] += 1 / s - x * x / c; r.h[1] -= x * y / c; r.h[2] += 1 / s - y * y / c;
+    });
+    return r;
+  }
+  function newtonStep(p) {
+    var r = pole(p), h = r.h, g = r.g, det = h[0] * h[2] - h[1] * h[1];
+    return [(h[1] * g[1] - h[2] * g[0]) / det, (h[1] * g[0] - h[0] * g[1]) / det];
+  }
+  function add(p, d, e) { return [p[0] + e * d[0], p[1] + e * d[1]]; }
+  function distance(p) { return Math.hypot(p[0] - low[0], p[1] - low[1]); }
+
+  /* center에서 각 방향으로 값이 level이 되는 점을 찾아 잇는다. gap이 참이면 한 칸씩 건너뛴 점선이다. */
+  function contour(fig, value, center, level, cls, gap) {
+    var n = gap ? 110 : 120, pts = [];
+    for (var i = 0; i <= n; i++) {
+      var t = 2 * Math.PI * i / n, a = 0, b = 60;
+      for (var j = 0; j < 45; j++) {
+        var m = (a + b) / 2;
+        if (value([center[0] + m * Math.cos(t), center[1] + m * Math.sin(t)]) < level) a = m; else b = m;
+      }
+      pts.push([center[0] + a * Math.cos(t), center[1] + a * Math.sin(t)]);
+    }
+    for (i = 0; i < n; i += gap ? 2 : 1) fig.line(pts[i], pts[i + 1], { cls: cls });
+  }
+  /* 두 축의 축척이 같은 지도에서 화살표를 그린다. whole이 참이면 화살촉만 stop만큼 앞에 둔다 */
+  function arrow(fig, a, b, cls, stop, whole) {
+    var u = fig.sx(1) - fig.sx(0), t = Math.atan2(b[1] - a[1], b[0] - a[0]), end = b;
+    b = [b[0] - stop / u * Math.cos(t), b[1] - stop / u * Math.sin(t)];
+    fig.line(a, whole ? end : b, { cls: cls });
+    var head = cls.split(' ')[0];
+    [2.65, -2.65].forEach(function (s) { fig.line(b, [b[0] + 10 / u * Math.cos(t + s), b[1] + 10 / u * Math.sin(t + s)], { cls: head }); });
+  }
+  /* 가로세로의 축척이 같아지도록 여백의 비도 범위의 비와 같게 둔다 */
+  function mapOptions(x, y, left, right, more) {
+    var a = (y[1] - y[0]) / (x[1] - x[0]), v = a * (left + right);
+    return Object.assign({ x: x, y: y, aspect: a, pad: { l: left, r: right, t: v - 20, b: 20 } }, more);
+  }
+
+  var start = [10, 8], second = add(start, newtonStep(start), 1);
+  function model(p) {
+    var r = pole(p), d = newtonStep(p);
+    return { low: add(p, d, 1), value: function (q) {
+      var s = [q[0] - p[0], q[1] - p[1]];
+      return r.f + r.g[0] * s[0] + r.g[1] * s[1] + (r.h[0] * s[0] * s[0] + 2 * r.h[1] * s[0] * s[1] + r.h[2] * s[1] * s[1]) / 2;
+    } };
+  }
+  function drawModel(fig, p, levels, stop, notes) {
+    levels.forEach(function (l) { contour(fig, function (q) { return pole(q).f; }, low, l, 'thin'); });
+    var m = model(p);
+    contour(fig, m.value, m.low, pole(p).f, 'accent', true);
+    arrow(fig, p, m.low, 'accent', stop, true);
+    fig.point(low, { cls: 'spot', r: 3.4 });
+    fig.point(m.low, { cls: 'accent', r: 3.8 });
+    fig.point(p, { cls: 'curve', r: 5 });
+    notes.forEach(function (n) { fig.text(n[0], n[1], n[2]); });
+  }
+  Plot.create(host('model-first'), mapOptions([-13, 14.5], [-12.5, 12.5], 26, 14, {
+    maxWidth: 380, xTicks: [-10, 10], yTicks: [-10, 10], xFormat: minus, yFormat: minus,
+    label: '장대의 등고선과 (10, 8)에서 만든 이차 근사의 등고선. 두 곡선은 (10, 8)에서 접한다. 이차 근사의 최솟점 (0.59, −0.48)은 f의 최솟점 (4.11, 2.71)을 지나친 곳에 있다'
+  }), function (fig) {
+    drawModel(fig, start, [pole(start).f, 29, 26], 7, [
+      [start, '지금 점', { dx: 2, dy: -10, anchor: 'middle' }],
+      [second, '이차 근사의 최솟점', { cls: 'accent', dx: 4, dy: 20, anchor: 'middle' }],
+      [low, 'f의 최솟점', { cls: 'muted', dx: 8, dy: 12 }]
+    ]);
+  });
+  Plot.create(host('model-second'), mapOptions([-2, 11], [-3.4, 8.4], 26, 14, {
+    maxWidth: 380, xTicks: [0, 5, 10], yTicks: [0, 5], xFormat: minus, yFormat: minus,
+    label: '더 좁은 범위의 지도. 새 점 (0.59, −0.48)에서 만든 이차 근사의 최솟점 (4.30, 2.95)는 f의 최솟점 (4.11, 2.71)의 오른쪽 위에 가까이 있다'
+  }), function (fig) {
+    drawModel(fig, second, [pole(second).f, 26, 25], 16, [
+      [second, '지금 점', { dx: 8, dy: 14 }],
+      [[4.30353, 2.94592], '이차 근사의 최솟점', { cls: 'accent', dx: 4, dy: -16, anchor: 'middle' }],
+      [low, 'f의 최솟점', { cls: 'muted', dx: 8, dy: 20 }]
+    ]);
+  });
+
+  /* x*까지의 거리: 로그 눈금에서 한 눈금이 100배다 */
+  var newton = [], descent = [], p = start, q = start;
+  for (var k = 0; k < 5; k++) {
+    newton.push(distance(p)); descent.push(distance(q));
+    p = add(p, newtonStep(p), 1); q = add(q, pole(q).g, -4);
+  }
+  /* 최솟점의 좌표를 반올림했으므로 마지막 거리는 따로 계산한 값을 쓴다 */
+  newton[3] = 1.00534e-3; newton[4] = 2.96424e-8;
+  function log9(v) { return Math.log(v) / Math.LN10 + 9; }
+  Plot.create(host('errors-plot'), {
+    x: [0, 4.6], y: [1, 10.4], aspect: 0.72, maxWidth: 520, pad: { l: 46, r: 14, t: 26, b: 42 },
+    xTicks: [0, 1, 2, 3, 4], yTicks: [1, 3, 5, 7, 9], yFormat: function (y) { return { 1: '10⁻⁸', 3: '10⁻⁶', 5: '10⁻⁴', 7: '10⁻²', 9: '1' }[y]; }, xLabel: '움직인 횟수',
+    label: '로그 눈금에서 gradient descent의 거리는 첫 이동 뒤에 거의 같은 기울기로 줄어든다. Newton의 방법의 거리는 처음에는 조금 줄다가 세 번째와 네 번째에 급하게 줄어든다'
+  }, function (fig) {
+    fig.text([0, 10.4], 'x*까지의 거리 (m)', { cls: 'muted', dy: -9 });
+    [[descent, 'muted'], [newton, 'accent']].forEach(function (s) {
+      for (var i = 1; i < 5; i++) fig.line([i - 1, log9(s[0][i - 1])], [i, log9(s[0][i])], { cls: s[1] });
+      s[0].forEach(function (v, i) { fig.point([i, log9(v)], { cls: s[1] === 'muted' ? 'spot' : 'accent', r: 4 }); });
+    });
+    fig.text([4.6, log9(descent[3])], 'gradient descent', { cls: 'muted', dy: -14, anchor: 'end' });
+    fig.text([3, log9(newton[3])], "Newton's method", { cls: 'accent', dx: -12, dy: 16, anchor: 'end' });
+  });
+
+  /* 줄 하나: 곡선과 x에서 만든 이차 근사 */
+  function rope(x) { return Math.sqrt(x * x + 36); }
+  var slider = host('far-x'), readout = host('far-readout');
+  /* 세로축의 눈금을 왼쪽 끝에 두려고 가로 좌표는 x + 16을 쓴다 */
+  var far = Plot.create(host('far-plot'), {
+    x: [0, 26], y: [0, 14], aspect: 0.66, maxWidth: 560, pad: { l: 32, r: 14, t: 26, b: 42 },
+    xTicks: [1, 6, 11, 16, 21, 26], yTicks: [0, 5, 10], xFormat: function (v) { return minus(v - 16); }, xLabel: 'x (m)',
+    label: '줄의 길이의 곡선과, 출발점에서 그 곡선에 접하는 이차 근사의 포물선. 출발점이 멀수록 포물선이 넓게 벌어지고 그 최솟점이 반대쪽으로 멀어진다'
+  }, function (fig) {
+    var x = Number(slider.value), f = rope(x), g = x / f, h = 36 / (f * f * f), to = -x * x * x / 36;
+    function quad(v) { var d = v - 16 - x; return f + g * d + h * d * d / 2; }
+    fig.text([0, 14], '길이 (m)', { cls: 'muted', dy: -9 });
+    fig.curve(function (v) { return rope(v - 16); }, { cls: 'curve' });
+    fig.curve(quad, { cls: 'accent dashed' });
+    fig.line([to + 16, 0], [to + 16, quad(to + 16)], { cls: 'muted dashed' });
+    fig.line([x + 16, 0], [x + 16, f], { cls: 'muted dashed' });
+    fig.point([x + 16, f], { cls: 'curve', r: 5 });
+    fig.point([to + 16, quad(to + 16)], { cls: 'accent', r: 5 });
+    fig.point([x + 16, 0], { cls: 'curve', r: 4 });
+    fig.point([to + 16, 0], { cls: 'accent', r: 4 });
+    [[13.2, 'curve', '줄의 길이', ''], [11.4, 'accent dashed', '이차 근사', 'accent']].forEach(function (s) {
+      fig.line([9.5, s[0]], [12, s[0]], { cls: s[1] });
+      fig.text([12, s[0]], s[2], { cls: s[3], dx: 6, dy: 4 });
+    });
+  });
+  function update() {
+    var x = Number(slider.value), to = minus((-x * x * x / 36).toFixed(2));
+    readout.innerHTML = '<span>출발점 x = <b>' + x.toFixed(1) + '</b></span><span>새 점 <b>' + to + '</b></span>';
+    slider.setAttribute('aria-valuetext', x.toFixed(1));
+    far.redraw();
+  }
+  slider.addEventListener('input', update);
+  update();
+
+  /* (12, 9)에서 출발한 두 방법 */
+  Plot.create(host('damped-plot'), mapOptions([-9, 20.5], [-8, 17], 26, 14, {
+    maxWidth: 520, xTicks: [-5, 5, 10, 15, 20], yTicks: [5, 10, 15], xFormat: minus, yFormat: minus,
+    label: '장대의 등고선 지도. (12, 9)에서 step size 1로 움직이면 (−4.47, −4.58)을 거쳐 (17.3, 14.5)로 간다. damped Newton method는 같은 방향으로 절반만 가서 (3.77, 2.21)에 이르고 다음에 f의 최솟점 가까이 간다'
+  }), function (fig) {
+    var a = [12, 9], b = add(a, newtonStep(a), 1), c = add(b, newtonStep(b), 1);
+    var half = add(a, newtonStep(a), 0.5), next = add(half, newtonStep(half), 1);
+    [pole(a).f, 32, 28, 25.5].forEach(function (l) { contour(fig, function (s) { return pole(s).f; }, low, l, 'thin'); });
+    arrow(fig, a, b, 'warm dashed', 7);
+    arrow(fig, b, c, 'warm dashed', 7);
+    fig.line(a, half, { cls: 'accent' });
+    fig.line(half, next, { cls: 'accent' });
+    [b, c].forEach(function (s) { fig.point(s, { cls: 'warm', r: 4.5 }); });
+    [half, next].forEach(function (s) { fig.point(s, { cls: 'accent', r: 4.5 }); });
+    fig.point(a, { cls: 'curve', r: 5.5 });
+    fig.text(a, '출발 (12, 9)', { dx: 9, dy: 14 });
+    fig.text(b, 'η = 1로 한 번', { cls: 'warm', dx: -2, dy: 20, anchor: 'middle' });
+    fig.text(c, 'η = 1로 두 번', { cls: 'warm', dx: -10, dy: 2, anchor: 'end' });
+    fig.text(half, 'η = 1/2', { cls: 'accent', dx: 10, dy: 16 });
+  });
+});
+</script>
 </body>
 </html>
