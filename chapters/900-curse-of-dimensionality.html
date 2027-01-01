@@ -5,18 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Curse of dimensionality · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="machine-learning">
 <meta name="book:order" content="4790">
-<meta name="book:summary" content="잰 값의 가짓수가 많아지면 왜 &quot;가까운 예&quot;가 사라지는가?">
+<meta name="book:summary" content="변수가 많아지면 왜 가까운 예가 드물어지는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="잰 값의 가짓수가 많아지면 왜 &quot;가까운 예&quot;가 사라지는가?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<style>
+#table-distance table { width:100%; max-width:560px; font-variant-numeric:tabular-nums; }
+#table-distance :is(td, th) { padding-inline:3px; text-align:center; }
+#fig-ratio .readout span { display:inline-block; margin-right:10px; }
+#r-number { display:inline-block; min-width:2.4em; }
+</style>
+<meta name="description" content="변수가 많아지면 왜 가까운 예가 드물어지는가?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/900-curse-of-dimensionality.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
 <meta property="og:title" content="Curse of dimensionality">
-<meta property="og:description" content="잰 값의 가짓수가 많아지면 왜 &quot;가까운 예&quot;가 사라지는가?">
+<meta property="og:description" content="변수가 많아지면 왜 가까운 예가 드물어지는가?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/900-curse-of-dimensionality.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -33,10 +40,996 @@
 
 <header class="chapter-head">
   <h1>Curse of dimensionality</h1>
-  <p class="lead">잰 값의 가짓수가 많아지면 왜 &quot;가까운 예&quot;가 사라지는가?</p>
+  <p class="lead">변수가 많아지면 왜 가까운 예가 드물어지는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">변수를 백 가지 더 적으면</h2>
+
+<p>앞 장은 이런 물음으로 끝났다. <a href="899-nearest-neighbors.html#open">온도와 물의 양 말고도 백 가지를 더 적어 둔다면</a> 가장 가까운 예는 정말 가까울까?</p>
+
+<p>모종판 100개와 새 판 하나가 있다. 판마다 온도와 물의 양, 그 밖의 백 가지를 적어 변수가 모두 102개다. 값은 모두 0과 1 사이의 수로 적는다. 온도라면 0은 가장 낮은 온도, 1은 가장 높은 온도다.</p>
+
+<p>이 장에서는 변수의 값이 모두 0부터 1까지의 <a href="208-continuous-distributions.html#def-uniform">uniform distribution</a>을 따르고, 변수끼리도 판끼리도 <a href="275-order-statistics.html#ends">서로 독립</a>이라고 하자. 범위가 모두 같으므로 크기를 따로 맞추지 않는다. 계산하려고 정한 모종판이고, 앞 장의 여섯 온도와는 다르다.</p>
+
+<p>새 판의 값이 모두 한가운데인 0.5라고 하자. 온도만 볼 때, 차가 0.1 이하인 판은 온도가 0.4 이상 0.6 이하인 판이다. 100개 가운데 평균 $100\times0.2=20$개다. 물의 양의 차도 0.1 이하여야 한다면, 물의 양은 온도와 독립이므로 그 가운데 평균 5분의 1이 남는다. 그래서 평균 $100\times0.2\times0.2=4$개다. 변수가 셋이면 평균 0.8개다.</p>
+
+<figure id="fig-near">
+  <svg class="plot" viewBox="0 0 330 34" width="330" height="34" role="img" aria-label="점의 모양 설명">
+    <path d="M4.0 6.0l12 12m0 -12l-12 12" class="line curve" style="stroke-width:2.6"/>
+    <text x="22.0" y="17.0" class="label" text-anchor="start">새 판</text>
+    <rect x="84.4" y="8.4" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <text x="98.0" y="17.0" class="label" text-anchor="start">차가 모두 0.1 이하인 판</text>
+    <circle cx="270.0" cy="12.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <text x="279.0" y="17.0" class="label" text-anchor="start">다른 판</text>
+  </svg>
+  <div class="small-multiples">
+    <div><p class="cell-title">변수 하나</p><svg class="plot" viewBox="0 0 220 232" width="220" height="232" role="img" aria-label="변수 하나. 온도가 0.4 이상 0.6 이하인 구간 안에 판 100개 가운데 19개가 있다.">
+    <rect x="92.4" y="56.0" width="35.2" height="92.0" style="fill:none;stroke:var(--accent);stroke-width:2.2"/>
+    <path d="M22 156L198 156" class="axis"/>
+    <circle cx="22.9" cy="64.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="164.6" cy="128.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="78.1" cy="99.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="154.6" cy="70.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="150.6" cy="117.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="172.8" cy="88.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="58.8" cy="135.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="151.7" cy="106.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="58.0" cy="124.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="50.7" cy="66.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="134.8" cy="113.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="85.8" cy="84.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="80.9" cy="131.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="33.1" cy="102.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="164.5" cy="73.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="72.1" cy="120.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="139.8" cy="91.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="90.1" cy="138.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="74.2" cy="80.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="62.0" cy="127.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="50.1" cy="98.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="61.7" cy="69.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="87.4" cy="116.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="73.7" cy="87.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="128.1" cy="105.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="52.1" cy="76.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="55.5" cy="123.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="57.1" cy="94.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="147.5" cy="65.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="86.3" cy="112.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="185.4" cy="82.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="66.5" cy="129.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="39.2" cy="100.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="196.2" cy="71.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="174.1" cy="118.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="154.7" cy="89.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="137.1" cy="136.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="22.4" cy="78.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="130.1" cy="125.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="53.1" cy="96.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="85.9" cy="67.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="171.2" cy="114.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="73.4" cy="85.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="28.7" cy="132.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="63.8" cy="103.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="42.9" cy="74.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="130.8" cy="121.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="196.9" cy="139.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="46.8" cy="81.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="169.9" cy="128.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="151.7" cy="99.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="128.5" cy="70.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="139.4" cy="88.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="191.5" cy="135.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="148.7" cy="106.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="147.1" cy="77.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="50.4" cy="124.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="72.4" cy="95.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="174.2" cy="66.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="167.7" cy="130.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="169.2" cy="101.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="190.3" cy="72.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="173.2" cy="119.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="55.1" cy="90.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="25.0" cy="108.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="49.1" cy="126.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="139.0" cy="97.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="71.4" cy="68.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="155.0" cy="115.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="166.1" cy="86.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="185.7" cy="133.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="63.6" cy="104.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="189.5" cy="75.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="195.0" cy="64.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="181.3" cy="111.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="33.2" cy="129.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="82.1" cy="100.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="33.0" cy="89.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="25.9" cy="136.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="151.5" cy="107.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="134.2" cy="78.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <rect x="120.5" y="107.4" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="96.4" y="78.3" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="102.0" y="74.1" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="112.9" y="92.0" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="103.6" y="105.8" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="108.1" y="130.5" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="100.1" y="104.1" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="120.5" y="88.8" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="98.8" y="106.8" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="108.7" y="113.6" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="122.1" y="109.4" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="114.7" y="80.3" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="115.9" y="134.2" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="118.9" y="76.1" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="100.8" y="118.8" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="112.2" y="89.8" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="98.5" y="78.7" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="89.3" y="67.6" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="106.3" y="114.6" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <path d="M104.0 150.0l12 12m0 -12l-12 12" class="line curve" style="stroke-width:2.6"/>
+    <text x="22.0" y="174.0" class="tick" text-anchor="middle">0</text>
+    <text x="198.0" y="174.0" class="tick" text-anchor="middle">1</text>
+    <text x="110.0" y="180.0" class="axis-label" text-anchor="middle">온도</text>
+    <text x="110.0" y="226.0" class="label" text-anchor="middle">안에 19개</text>
+  </svg></div>
+    <div><p class="cell-title">변수 둘</p><svg class="plot" viewBox="0 0 220 232" width="220" height="232" role="img" aria-label="변수 둘. 한가운데의 한 변 0.2인 정사각형 안에 판이 5개 있다.">
+    <rect x="22.0" y="14.0" width="176.0" height="176.0" style="fill:none;stroke:var(--ink);stroke-width:1.3"/>
+    <circle cx="22.9" cy="182.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="124.1" cy="38.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="100.0" cy="138.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="164.6" cy="121.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="78.1" cy="18.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="154.6" cy="37.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="150.6" cy="160.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="172.8" cy="124.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="58.8" cy="115.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="151.7" cy="83.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="105.6" cy="58.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="58.0" cy="127.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="116.5" cy="77.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="50.7" cy="52.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="134.8" cy="100.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="85.8" cy="54.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="80.9" cy="144.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="33.1" cy="65.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="164.5" cy="168.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="72.1" cy="168.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="139.8" cy="141.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="90.1" cy="50.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="107.2" cy="142.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="74.2" cy="25.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="62.0" cy="111.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="50.1" cy="160.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="61.7" cy="85.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="87.4" cy="136.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="73.7" cy="119.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="128.1" cy="118.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="52.1" cy="179.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="55.5" cy="61.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="57.1" cy="158.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="147.5" cy="88.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="86.3" cy="64.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="185.4" cy="48.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="66.5" cy="166.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="39.2" cy="159.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="196.2" cy="187.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="174.1" cy="162.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="154.7" cy="134.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="137.1" cy="14.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="103.7" cy="18.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="22.4" cy="146.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="130.1" cy="189.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="53.1" cy="94.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="85.9" cy="142.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="171.2" cy="119.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="73.4" cy="61.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="28.7" cy="51.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="63.8" cy="25.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="42.9" cy="86.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="130.8" cy="151.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="124.1" cy="137.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="196.9" cy="35.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="102.4" cy="179.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="46.8" cy="127.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="169.9" cy="52.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="151.7" cy="106.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="128.5" cy="183.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="112.3" cy="159.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="139.4" cy="56.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="191.5" cy="30.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="148.7" cy="183.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="147.1" cy="173.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="50.4" cy="28.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="72.4" cy="28.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="174.2" cy="80.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="125.7" cy="133.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="118.3" cy="52.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="167.7" cy="50.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="169.2" cy="185.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="190.3" cy="162.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="173.2" cy="104.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="55.1" cy="24.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="119.5" cy="184.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="25.0" cy="66.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="122.5" cy="31.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="49.1" cy="173.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="139.0" cy="18.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="71.4" cy="145.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="155.0" cy="48.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="166.1" cy="86.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="185.7" cy="110.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="63.6" cy="173.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="189.5" cy="35.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="195.0" cy="59.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="181.3" cy="17.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="102.1" cy="139.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="33.2" cy="162.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="82.1" cy="112.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="33.0" cy="126.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="25.9" cy="54.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="151.5" cy="165.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="134.2" cy="73.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <rect x="108.1" y="91.5" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="100.8" y="97.6" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="112.2" y="86.0" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="89.3" y="103.1" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="106.3" y="86.9" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="92.4" y="84.4" width="35.2" height="35.2" style="fill:none;stroke:var(--accent);stroke-width:2.2"/>
+    <path d="M104.0 96.0l12 12m0 -12l-12 12" class="line curve" style="stroke-width:2.6"/>
+    <text x="13.0" y="194.0" class="tick" text-anchor="middle">0</text>
+    <text x="13.0" y="22.0" class="tick" text-anchor="middle">1</text>
+    <text x="198.0" y="206.0" class="tick" text-anchor="middle">1</text>
+    <text x="110.0" y="207.0" class="axis-label" text-anchor="middle">온도</text>
+    <text x="10.0" y="102.0" class="axis-label" text-anchor="middle" style="writing-mode:horizontal-tb">물</text>
+    <text x="110.0" y="226.0" class="label" text-anchor="middle">안에 5개</text>
+  </svg></div>
+    <div><p class="cell-title">변수 셋</p><svg class="plot" viewBox="0 0 220 232" width="220" height="232" role="img" aria-label="변수 셋. 한가운데의 한 변 0.2인 정육면체 안에 판이 1개 있다.">
+    <path d="M22.0 190.0L151.4 190.0" class="line" style="stroke:var(--ink);stroke-width:1.3"/>
+    <path d="M22.0 190.0L22.0 60.6" class="line" style="stroke:var(--ink);stroke-width:1.3"/>
+    <path d="M22.0 190.0L68.6 143.4" class="line" style="stroke:var(--ink);stroke-width:1.3;stroke-dasharray:4 4"/>
+    <path d="M68.6 143.4L198.0 143.4" class="line" style="stroke:var(--ink);stroke-width:1.3;stroke-dasharray:4 4"/>
+    <path d="M68.6 143.4L68.6 14.0" class="line" style="stroke:var(--ink);stroke-width:1.3;stroke-dasharray:4 4"/>
+    <path d="M22.0 60.6L151.4 60.6" class="line" style="stroke:var(--ink);stroke-width:1.3"/>
+    <path d="M22.0 60.6L68.6 14.0" class="line" style="stroke:var(--ink);stroke-width:1.3"/>
+    <path d="M68.6 14.0L198.0 14.0" class="line" style="stroke:var(--ink);stroke-width:1.3"/>
+    <path d="M151.4 190.0L151.4 60.6" class="line" style="stroke:var(--ink);stroke-width:1.3"/>
+    <path d="M151.4 190.0L198.0 143.4" class="line" style="stroke:var(--ink);stroke-width:1.3"/>
+    <path d="M198.0 143.4L198.0 14.0" class="line" style="stroke:var(--ink);stroke-width:1.3"/>
+    <path d="M151.4 60.6L198.0 14.0" class="line" style="stroke:var(--ink);stroke-width:1.3"/>
+    <circle cx="65.0" cy="142.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="119.0" cy="56.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="104.0" cy="127.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="138.3" cy="128.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="67.9" cy="58.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="143.1" cy="54.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="156.5" cy="128.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="153.8" cy="121.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="88.0" cy="96.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="154.5" cy="74.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="124.5" cy="52.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="93.3" cy="99.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="117.9" cy="80.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="68.0" cy="64.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="137.4" cy="91.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="115.0" cy="43.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="71.0" cy="151.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="73.9" cy="54.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="129.0" cy="172.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="65.0" cy="167.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="152.1" cy="110.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="112.6" cy="46.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="111.1" cy="128.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="68.1" cy="61.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="72.0" cy="111.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="57.9" cy="153.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="83.9" cy="80.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="76.3" cy="144.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="73.5" cy="124.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="105.3" cy="102.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="117.6" cy="119.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="46.6" cy="179.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="69.4" cy="72.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="51.5" cy="163.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="136.7" cy="92.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="112.0" cy="55.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="186.2" cy="41.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="69.6" cy="157.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="63.8" cy="138.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="162.9" cy="175.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="136.9" cy="166.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="122.1" cy="146.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="133.3" cy="34.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="114.6" cy="31.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="22.5" cy="157.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="109.4" cy="181.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="73.7" cy="91.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="112.4" cy="111.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="166.1" cy="104.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="81.5" cy="74.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="35.6" cy="79.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="53.3" cy="68.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="48.4" cy="103.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="148.5" cy="115.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="98.0" cy="150.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="151.2" cy="75.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="105.2" cy="157.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="81.5" cy="102.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="131.1" cy="88.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="135.6" cy="110.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="120.8" cy="164.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="123.7" cy="132.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="124.9" cy="75.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="150.9" cy="68.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="146.5" cy="153.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="129.0" cy="162.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="79.1" cy="35.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="69.2" cy="61.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="157.6" cy="85.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="113.4" cy="133.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="134.8" cy="47.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="145.3" cy="71.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="159.9" cy="157.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="162.5" cy="152.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="144.1" cy="116.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="50.5" cy="64.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="99.1" cy="180.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="64.1" cy="59.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="114.7" cy="54.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="81.5" cy="138.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="113.9" cy="57.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="63.6" cy="152.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="155.5" cy="50.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="147.5" cy="94.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="186.0" cy="88.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="56.3" cy="174.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="169.4" cy="51.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="115.7" cy="91.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="105.0" cy="102.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="183.6" cy="59.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="183.7" cy="18.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="100.0" cy="133.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="57.7" cy="142.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="85.8" cy="113.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="118.4" cy="85.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="55.8" cy="117.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="25.2" cy="90.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="127.9" cy="161.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="128.9" cy="79.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <rect x="97.6" y="98.1" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <path d="M92.4 119.6L118.3 119.6" class="line" style="stroke:var(--accent);stroke-width:2"/>
+    <path d="M92.4 119.6L92.4 93.7" class="line" style="stroke:var(--accent);stroke-width:2"/>
+    <path d="M92.4 119.6L101.7 110.3" class="line" style="stroke:var(--accent);stroke-width:2;stroke-dasharray:4 4"/>
+    <path d="M101.7 110.3L127.6 110.3" class="line" style="stroke:var(--accent);stroke-width:2;stroke-dasharray:4 4"/>
+    <path d="M101.7 110.3L101.7 84.4" class="line" style="stroke:var(--accent);stroke-width:2;stroke-dasharray:4 4"/>
+    <path d="M92.4 93.7L118.3 93.7" class="line" style="stroke:var(--accent);stroke-width:2"/>
+    <path d="M92.4 93.7L101.7 84.4" class="line" style="stroke:var(--accent);stroke-width:2"/>
+    <path d="M101.7 84.4L127.6 84.4" class="line" style="stroke:var(--accent);stroke-width:2"/>
+    <path d="M118.3 119.6L118.3 93.7" class="line" style="stroke:var(--accent);stroke-width:2"/>
+    <path d="M118.3 119.6L127.6 110.3" class="line" style="stroke:var(--accent);stroke-width:2"/>
+    <path d="M127.6 110.3L127.6 84.4" class="line" style="stroke:var(--accent);stroke-width:2"/>
+    <path d="M118.3 93.7L127.6 84.4" class="line" style="stroke:var(--accent);stroke-width:2"/>
+    <path d="M104.0 96.0l12 12m0 -12l-12 12" class="line curve" style="stroke-width:2.6"/>
+    <text x="86.7" y="207.0" class="axis-label" text-anchor="middle">온도</text>
+    <text x="110.0" y="226.0" class="label" text-anchor="middle">안에 1개</text>
+  </svg></div>
+  </div>
+  <figcaption><b>변수를 더할수록 가까운 판이 줄어든다.</b> 세 그림의 판 100개는 같은 판이다. 한 번 뽑은 결과라서 안에 든 수는 평균 20, 4, 0.8과 조금 다르다. 첫 그림에서는 점이 겹치지 않게 높이를 다르게 그렸고, 높이에는 뜻이 없다. 둘째 그림의 세로는 물의 양이고, 네모 일부는 ×표와 겹친다. 셋째 그림은 정육면체를 비스듬히 본 것이라 점의 깊이를 알 수 없다. 작은 정육면체와 겹쳐 보여도 네모가 아니면 그 앞이나 뒤에 있는 판이다.</figcaption>
+</figure>
+
+<p>변수를 하나 더할 때마다 평균에 0.2를 곱한다. 변수가 102개이면 평균은 $100\times0.2^{102}$, 약 $5\times10^{-70}$개다. 모든 변수에서 차가 0.1 이하인 판은 거의 확실히 하나도 없다.</p>
+
+<p class="question">판을 더 모으면 가까운 판이 다시 생길까?</p>
+
+<h2 id="how-many">판을 더 모으면</h2>
+
+<p>여기서는 두 판 사이의 거리를 <a href="899-nearest-neighbors.html#distance">Euclidean distance</a>로 정한다. 변수마다 차를 제곱해 더한 뒤 제곱근을 구한 값이다. 먼저 거리를 하나 정해 두고, 그 안에 판이 있을 확률을 구하자. 정해 둔 거리를 $\varepsilon$(엡실론)으로 쓴다.</p>
+
+<p>거리가 $\varepsilon$ 이하이면 변수마다 차도 $\varepsilon$ 이하다. 차가 하나라도 $\varepsilon$보다 크면 그 제곱만으로 이미 $\varepsilon^2$을 넘기 때문이다.</p>
+
+<p>한 변수에서 새 판과의 차가 $\varepsilon$ 이하인 값은 길이 $2\varepsilon$인 구간에 있다. 새 판이 가장자리에 가까우면 이 구간의 일부가 0과 1 밖으로 나간다. 그래서 차가 $\varepsilon$ 이하일 확률은 $2\varepsilon$ 이하다. 변수 $d$개가 서로 독립이므로, 판 하나에서 모든 차가 $\varepsilon$ 이하일 확률은 $(2\varepsilon)^d$ 이하다.</p>
+
+<p>판이 $n$개이면 <a href="297-union-bound.html#thm-union-bound">union bound</a>에 따라, 모든 차가 $\varepsilon$ 이하인 판이 적어도 하나 있을 확률은 $n(2\varepsilon)^d$ 이하다. 가장 가까운 거리가 $\varepsilon$ 이하이면, 가장 가까운 판에서는 모든 차가 $\varepsilon$ 이하다. 그래서 가장 가까운 거리가 $\varepsilon$ 이하일 확률도 $n(2\varepsilon)^d$ 이하다. 이것으로 다음 정리를 증명했다.</p>
+
+<div class="box theorem" id="thm-near">
+  <p class="box-label">정리 · 정해 둔 거리 안에 예가 있을 확률</p>
+  <p>변수는 $d$개다. 새 예의 입력은 모든 좌표가 0 이상 1 이하인 점 하나로 정해 둔다. 훈련 자료의 예는 $n$개다. 각 예의 변수는 0부터 1까지의 uniform distribution을 따르고 서로 독립이다. 거리는 Euclidean distance다. 모든 양수 $\varepsilon$에서 다음이 성립한다.</p>
+  $$\begin{aligned}&amp;P(\text{가장 가까운 거리}\le\varepsilon)\\&amp;\quad\le n(2\varepsilon)^d\end{aligned}$$
+  <p>‘가장 가까운 거리’는 새 예에서 가장 가까운 예까지의 거리다.</p>
+  <p>따라서 $n\lt\frac12\left(\frac1{2\varepsilon}\right)^d$이면 이 확률은 $\frac12$보다 작다.</p>
+</div>
+
+<p>$\varepsilon=0.1$이면 $\frac1{2\varepsilon}=5$이므로 정리의 수는 $\frac12\cdot5^d$이다.</p>
+
+<figure id="fig-needed">
+  <svg class="plot" viewBox="0 0 340 214" width="340" height="214" role="img" aria-label="변수가 1, 2, 3, 4, 5개일 때 3, 13, 63, 313, 1563.">
+    <path d="M46 176L330 176" class="axis"/>
+    <path d="M46 129.1L330 129.1" class="grid"/>
+    <text x="40.0" y="133.1" class="tick" text-anchor="end">500</text>
+    <path d="M46 82.2L330 82.2" class="grid"/>
+    <text x="40.0" y="86.2" class="tick" text-anchor="end">1,000</text>
+    <path d="M46 35.4L330 35.4" class="grid"/>
+    <text x="40.0" y="39.4" class="tick" text-anchor="end">1,500</text>
+    <text x="40.0" y="180.0" class="tick" text-anchor="end">0</text>
+    <rect x="59" y="175.7" width="34" height="0.3" class="fill-accent"/>
+    <text x="76.0" y="169.7" class="label" text-anchor="middle">3</text>
+    <text x="76.0" y="194.0" class="tick" text-anchor="middle">1</text>
+    <rect x="115" y="174.8" width="34" height="1.2" class="fill-accent"/>
+    <text x="132.0" y="168.8" class="label" text-anchor="middle">13</text>
+    <text x="132.0" y="194.0" class="tick" text-anchor="middle">2</text>
+    <rect x="171" y="170.1" width="34" height="5.9" class="fill-accent"/>
+    <text x="188.0" y="164.1" class="label" text-anchor="middle">63</text>
+    <text x="188.0" y="194.0" class="tick" text-anchor="middle">3</text>
+    <rect x="227" y="146.7" width="34" height="29.3" class="fill-accent"/>
+    <text x="244.0" y="140.7" class="label" text-anchor="middle">313</text>
+    <text x="244.0" y="194.0" class="tick" text-anchor="middle">4</text>
+    <rect x="283" y="29.5" width="34" height="146.5" class="fill-accent"/>
+    <text x="300.0" y="23.5" class="label" text-anchor="middle">1,563</text>
+    <text x="300.0" y="194.0" class="tick" text-anchor="middle">5</text>
+    <text x="188.0" y="211.0" class="axis-label" text-anchor="middle">변수의 수</text>
+  </svg>
+  <figcaption><b>판이 막대 위에 적힌 수보다 적으면 거리 0.1 안에 판이 있을 확률은 $\frac12$보다 작다.</b> 막대의 높이는 판의 수이고, $\frac12\cdot5^d$을 정수로 올린 값이다. 이만큼 모으면 충분하다는 뜻은 아니다. 이만큼 모아도 확률이 $\frac12$보다 작을 수 있다.</figcaption>
+</figure>
+
+<p>변수를 하나 더할 때마다 이 수는 약 다섯 배가 된다. 변수가 10개이면 4,882,813이고, 102개이면 71자리 수다. 판을 그만큼 심을 수는 없다.</p>
+
+<div class="box definition" id="def-curse">
+  <p class="box-label">정의 · curse of dimensionality</p>
+  <p>입력의 변수가 많아지면, 같은 일을 하는 데 필요한 예의 수가 매우 빠르게 늘어날 수 있다. 이처럼 변수가 많아서 생기는 어려움을 <b>curse of dimensionality</b>라고 한다. 여기서 차원은 변수의 수다.</p>
+</div>
+
+<p>앞의 $\frac12\cdot5^d$이 이렇게 빠르게 늘어나는 수다. ‘같은 일’은 거리 0.1 안에 예를 두는 일이다. 이 수는 가까운 예를 쓰는 방법에 관한 것이고, 모든 방법에 예가 이만큼 필요하다는 뜻은 아니다.</p>
+
+<h3 id="hundred-times">예를 백 배로 늘리면</h3>
+
+<p>이번에는 거리를 정해 두지 않는다. 판을 늘리면 가장 가까운 판까지의 거리가 얼마나 줄어드는지 보자. 새 판의 값도 uniform distribution에서 뽑는다.</p>
+
+<div class="table-wrap" id="table-distance">
+<table>
+  <caption>가장 가까운 판까지의 거리의 평균</caption>
+  <thead><tr><th>판의 수</th><th>변수<br>1개</th><th>변수<br>2개</th><th>변수<br>10개</th><th>변수<br>102개</th></tr></thead>
+  <tbody>
+    <tr><th>100</th><td>0.005</td><td>0.052</td><td>0.67</td><td>3.5</td></tr>
+    <tr><th>1,000</th><td>0.0005</td><td>0.016</td><td>0.51</td><td>3.4</td></tr>
+    <tr><th>10,000</th><td>0.00005</td><td>0.005</td><td>0.39</td><td>3.2</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>판을 100배로 늘리면 변수가 하나일 때는 거리가 약 100분의 1로 줄어든다. 변수가 102개이면 3.5에서 3.2로 줄 뿐이다.</p>
+
+<p>왜 이렇게 다를까? 정리의 상계 $n(2\varepsilon)^d$으로 짐작할 수 있다. 여기서 $\varepsilon$을 절반으로 줄이면 상계는 $\frac1{2^d}$배가 된다. 상계를 그대로 유지하려면 판을 $2^d$배로 늘려야 한다. 변수가 하나이면 두 배이지만 102개이면 $2^{102}$배다. 100배는 여기에 비하면 아주 작다. 다만 $\varepsilon$이 $\frac12$ 이상이면 상계가 1 이상이라 확률을 알려 주지 못하므로, 표의 3.5와 3.2를 이 식으로 구할 수는 없다.</p>
+
+<h2 id="compare">다른 판보다는 뚜렷이 가까울까</h2>
+
+<p>변수를 더하면 제곱해 더하는 수가 늘어나므로 어느 판까지의 거리든 줄어들지 않는다. 변수가 102개이면 아무 판이나 하나 정해도 그 판까지의 거리는 평균 약 4.1이다. 그러니 3.5라는 수만 보고는 가까운지 알기 어렵다. 이제 ‘가깝다’를 다른 판보다 뚜렷이 가깝다는 뜻으로 보자.</p>
+
+<p>가장 가까운 거리를 가장 먼 거리로 나눈 비를 쓰자. 이 비가 0에 가까우면 가장 가까운 판은 가장 먼 판보다 훨씬 가깝다. 1에 가까우면 가장 가까운 판까지의 거리도 가장 먼 거리와 비교해 별로 작지 않다.</p>
+
+<p class="question">판 100개를 그대로 두고 변수를 하나에서 1000개까지 늘리면 점들은 어디에 있을까? 먼저 예상하고 손잡이를 움직여 보자.</p>
+
+<figure class="interactive" id="fig-ratio">
+  <div class="plot-host" id="ratio-plot"></div>
+  <div class="readout" aria-live="polite"><span>가장 가까운 거리 <b id="r-near">0.002</b></span> <span>가장 먼 거리 <b id="r-far">0.959</b></span> <span>비 <b id="r-ratio">0.002</b></span></div>
+  <div class="controls">
+    <div class="control">
+      <label for="r-range">변수의 수 = <b id="r-number">1</b></label>
+      <input type="range" id="r-range" min="0" max="9" step="1" value="0" aria-valuetext="변수 1개">
+    </div>
+  </div>
+  <figcaption><b>새 판에서 판 100개까지의 거리.</b> 점 하나가 판 하나다. 가로는 그 판까지의 거리를 가장 먼 거리로 나눈 값이다. 네모는 가장 가까운 판이고, 세로 점선은 그 위치다. 점이 겹치지 않게 높이를 다르게 그렸고, 높이에는 뜻이 없다. 판 100개와 새 판 하나에서 변수 1000개의 값을 한 번씩 뽑아 두고, 앞에서부터 손잡이로 정한 수만큼 썼다. 손잡이의 눈금은 간격이 같지 않다.</figcaption>
+</figure>
+
+<p>변수가 하나일 때는 점이 0부터 1까지 퍼져 있다. 변수가 많아지면 점은 오른쪽 끝에 모인다. 이 기록에서 비는 변수가 20개일 때 0.555, 102개일 때 0.746, 1000개일 때 0.931이다.</p>
+
+<p>판과 새 판을 여러 번 다시 뽑아 비를 매번 구하고 평균해도, 이 기록의 비와 크게 다르지 않다. 변수가 2, 20, 102, 1000개일 때 평균은 차례로 약 0.05, 0.52, 0.76, 0.92다.</p>
+
+<p>가장 먼 거리와 가장 가까운 거리의 차가 0에 가까워지는 것은 아니다. 판이 100개일 때 이 차의 평균은 변수가 10개이든 102개이든 1000개이든 약 1.1이다. 1에서 비를 뺀 값은 두 거리의 차를 가장 먼 거리로 나눈 값이다. 차는 거의 그대로인데 가장 먼 거리가 커지므로 비가 1에 가까워진다.</p>
+
+<p>변수를 더 늘리면 비는 정말 1에 가까워질까? 다음 정리의 $\varepsilon$은 거리가 아니라 비가 1에서 벗어난 폭이다.</p>
+
+<div class="box theorem" id="thm-ratio">
+  <p class="box-label">정리 · 가장 가까운 거리와 가장 먼 거리의 비</p>
+  <p>새 예와 훈련 자료의 예 $n$개를 서로 독립으로 뽑는다. 변수 $d$개는 모두 0부터 1까지의 uniform distribution을 따르고 서로 독립이다. 거리는 Euclidean distance다. $0\lt\varepsilon\lt1$이면 다음이 성립한다.</p>
+  $$\begin{aligned}&amp;P\left(\frac{\text{가장 가까운 거리}}{\text{가장 먼 거리}}\le1-\varepsilon\right)\\&amp;\quad\le\frac{7n}{5d\varepsilon^2}\end{aligned}$$
+  <p>그래서 $n$을 정해 두고 $d$를 한없이 키우면 이 비는 1로 <a href="282-law-of-large-numbers.html#def-in-probability">converge in probability</a>한다.</p>
+</div>
+
+<div class="box proof" id="proof-ratio">
+  <details>
+    <summary><span>증명 · 왜 모든 예까지의 거리가 비슷해질까</span></summary>
+    <p>제곱한 거리를 $d$로 나누면 변수마다 구한 차의 제곱의 평균이 된다. 변수가 많으면 이 평균은 어느 예에서나 같은 수에 가까울 것이다. 얼마나 가까운지 큰수의 법칙으로 구한다.</p>
+    <ol>
+      <li><b>한 변수에서 차의 제곱은 평균이 $\frac16$, 분산이 $\frac7{180}$이다.</b>
+        <ul>
+          <li>새 예의 값을 $U$, 훈련 자료의 한 예의 값을 $V$로 쓰자. 둘은 서로 독립이고 0부터 1까지의 uniform distribution을 따른다.</li>
+          <li>$E(U^k)=\int_0^1x^k\,dx=\frac1{k+1}$이다. $V$도 같다. <a href="273-joint-density.html#thm-expectation">두 연속확률변수의 함수의 기댓값</a>을 적분으로 구하면, 독립이므로 $E(U^jV^k)=E(U^j)E(V^k)$이다.</li>
+          <li>제곱을 전개해 평균하면 다음과 같다.
+            $$\begin{aligned}&amp;E((U-V)^2)\\&amp;=\tfrac13-2\cdot\tfrac12\cdot\tfrac12+\tfrac13=\tfrac16\end{aligned}$$</li>
+          <li>네제곱은 $U^4-4U^3V+6U^2V^2-4UV^3+V^4$으로 전개해 평균한다.
+            $$\begin{aligned}&amp;E((U-V)^4)\\&amp;=\tfrac15-4\cdot\tfrac14\cdot\tfrac12+6\cdot\tfrac13\cdot\tfrac13\\&amp;\quad-4\cdot\tfrac12\cdot\tfrac14+\tfrac15=\tfrac1{15}\end{aligned}$$</li>
+          <li>분산은 제곱의 평균에서 평균의 제곱을 뺀 값이므로 $\frac1{15}-\frac1{36}=\frac7{180}$이다.</li>
+        </ul>
+      </li>
+      <li><b>예 하나에서 차의 제곱 $d$개의 평균이 $\frac16$에서 $\frac\varepsilon6$ 이상 벗어날 확률은 $\frac7{5d\varepsilon^2}$ 이하다.</b>
+        <ul>
+          <li>변수가 다르면 차를 구하는 데 쓴 값도 다르다. 변수끼리 독립이므로 차의 제곱 $d$개도 서로 독립이다.</li>
+          <li><a href="282-law-of-large-numbers.html#thm-weak-law">Weak law of large numbers</a>의 부등식에서 상계는 분산을 (더하는 개수)×(벗어난 폭)²으로 나눈 값이다. 여기서 분산은 $\frac7{180}$, 더하는 개수는 $d$, 벗어난 폭은 $\frac\varepsilon6$이다.
+            $$\frac{7/180}{d(\varepsilon/6)^2}=\frac{7\cdot36}{180\,d\varepsilon^2}=\frac7{5d\varepsilon^2}$$</li>
+        </ul>
+      </li>
+      <li><b>예 $n$개 가운데 하나라도 그만큼 벗어날 확률은 $\frac{7n}{5d\varepsilon^2}$ 이하다.</b>
+        <ul>
+          <li>예마다 2단계의 부등식이 성립하므로 union bound로 $n$개의 확률을 더한다.</li>
+          <li>모든 거리를 같은 새 예에서 구하므로 거리끼리는 독립이 아니다. Union bound에는 독립이 필요 없다.</li>
+        </ul>
+      </li>
+      <li><b>하나도 그만큼 벗어나지 않으면 비는 $1-\varepsilon$보다 크다.</b>
+        <ul>
+          <li>이때 제곱한 거리를 $d$로 나눈 값은 어느 예에서나 $\frac{1-\varepsilon}6$보다 크고 $\frac{1+\varepsilon}6$보다 작다.</li>
+          <li>그래서 비의 제곱은 $\frac{1-\varepsilon}{1+\varepsilon}$보다 크다.</li>
+          <li>$(1-\varepsilon)(1+\varepsilon)=1-\varepsilon^2\lt1$의 양변에 양수 $\frac{1-\varepsilon}{1+\varepsilon}$을 곱하면 $(1-\varepsilon)^2\lt\frac{1-\varepsilon}{1+\varepsilon}$이다.</li>
+          <li>비의 제곱이 $(1-\varepsilon)^2$보다 크므로 비는 $1-\varepsilon$보다 크다.</li>
+          <li>따라서 비가 $1-\varepsilon$ 이하이면 3단계의 일이 일어난 것이고, 그 확률은 $\frac{7n}{5d\varepsilon^2}$ 이하다. $n$과 $\varepsilon$을 정해 두고 $d$를 키우면 이 상계는 0에 수렴한다.</li>
+          <li>비는 1 이하이므로 1에서 $\varepsilon$ 이상 벗어나는 것은 $1-\varepsilon$ 이하인 것과 같다. 그래서 $\varepsilon$ 이상 벗어날 확률은 0에 수렴한다.</li>
+          <li>$\varepsilon\ge1$이면 $\varepsilon$ 이상 벗어날 확률은 $\frac12$ 이상 벗어날 확률보다 크지 않으므로 역시 0에 수렴한다. 따라서 비는 1로 converge in probability한다.</li>
+        </ul>
+      </li>
+    </ol>
+    <p><b>이 증명이 뜻하는 것.</b> 서로 독립인 차를 많이 모으면 큰 차와 작은 차가 고루 섞여, 차의 제곱의 평균이 어느 예에서나 $\frac16$에 가까워진다. 그래서 거리의 비가 1에 가까워진다. 동전을 많이 던지면 누가 던져도 앞면의 비율이 $\frac12$에 가까운 것과 같은 큰수의 법칙이다. 변수끼리 독립이 아니면 많이 모아도 고루 섞이지 않을 수 있다.</p>
+  </details>
+</div>
+
+<p>가장 먼 거리가 0일 확률은 0이라 비는 거의 늘 정할 수 있다. 이 상계는 실제 확률보다 훨씬 클 수 있다. 판이 100개이고 변수가 1000개일 때 $\varepsilon=0.1$을 넣으면 14다. 확률은 원래 1 이하이므로 이 수로는 아무것도 알 수 없다.</p>
+
+<p>Uniform distribution이 아니어도 된다. 새 예와 훈련 자료의 모든 변수가 서로 독립이고 같은 분포를 따르는 연속확률변수이며 네제곱의 평균이 유한하면, 1단계의 두 수만 바꾸어 같은 증명을 할 수 있다. 이때도 $n$을 정해 두고 $d$를 키우면 비는 1로 converge in probability한다.</p>
+
+<h2 id="neighbor">이웃의 온도는 비슷할까</h2>
+
+<p>비가 1에 가깝다는 것만으로 예측이 틀린다고 할 수는 없다. 거리의 차이가 작아도, 더 가까운 판일수록 새 판과 답이 같기 쉽다면 가장 가까운 판을 따르면 된다. 정말 그런지 답의 규칙을 하나 정해 확인하자.</p>
+
+<p>싹은 온도의 값이 0.5보다 클 때만 튼다고 하자. 온도를 알면 답이 하나로 정해지는 단순한 규칙이다. 나머지 101개 변수는 싹과 관계없다. 그런데 거리를 구할 때는 이 사실을 모르고 102개를 모두 쓴다.</p>
+
+<p>제곱한 거리를 온도에서 나온 부분과 나머지로 나누어 보자. 온도의 차는 1 이하이므로 온도 부분은 아무리 커도 1이다. 나머지는 차의 제곱 101개를 더한 값이라 평균이 $\frac{101}6\approx16.8$이고 표준편차가 약 2다.</p>
+
+<figure id="fig-terms">
+  <svg class="plot" viewBox="0 0 320 224" width="320" height="224" role="img" aria-label="세 판의 제곱한 거리. 12.27 가운데 온도 부분은 0.013, 16.79 가운데 온도 부분은 0.268, 22.05 가운데 온도 부분은 0.348이다.">
+    <text x="10.0" y="28.0" class="label" text-anchor="start">가장 가까운 판</text>
+    <rect x="10.0" y="34.0" width="0.6" height="20.0" style="fill:var(--warm);stroke:var(--warm);stroke-width:1"/>
+    <rect x="10.1" y="34" width="127.7" height="20" class="fill-accent"/>
+    <text x="143.8" y="49.0" class="label" text-anchor="start">12.3</text>
+    <text x="10.0" y="80.0" class="label" text-anchor="start">50번째로 가까운 판</text>
+    <rect x="10.0" y="86.0" width="2.8" height="20.0" style="fill:var(--warm);stroke:var(--warm);stroke-width:1"/>
+    <rect x="12.8" y="86" width="172.1" height="20" class="fill-accent"/>
+    <text x="190.9" y="101.0" class="label" text-anchor="start">16.8</text>
+    <text x="10.0" y="132.0" class="label" text-anchor="start">가장 먼 판</text>
+    <rect x="10.0" y="138.0" width="3.6" height="20.0" style="fill:var(--warm);stroke:var(--warm);stroke-width:1"/>
+    <rect x="13.6" y="138" width="226.0" height="20" class="fill-accent"/>
+    <text x="245.6" y="153.0" class="label" text-anchor="start">22.0</text>
+    <path d="M10 182L260 182" class="axis"/>
+    <path d="M10.0 182l0 5" class="axis"/>
+    <text x="10.0" y="201.0" class="tick" text-anchor="middle">0</text>
+    <path d="M62.1 182l0 5" class="axis"/>
+    <text x="62.1" y="201.0" class="tick" text-anchor="middle">5</text>
+    <path d="M114.2 182l0 5" class="axis"/>
+    <text x="114.2" y="201.0" class="tick" text-anchor="middle">10</text>
+    <path d="M166.2 182l0 5" class="axis"/>
+    <text x="166.2" y="201.0" class="tick" text-anchor="middle">15</text>
+    <path d="M218.3 182l0 5" class="axis"/>
+    <text x="218.3" y="201.0" class="tick" text-anchor="middle">20</text>
+    <text x="135.0" y="219.0" class="axis-label" text-anchor="middle">제곱한 거리</text>
+  </svg>
+  <figcaption><b>세 판의 제곱한 거리.</b> <a href="#fig-ratio">앞의 기록</a>에서 변수를 102개 썼을 때다. 막대의 왼쪽 끝에 있는 아주 좁은 부분이 온도에서 나왔고, 나머지 긴 부분이 다른 101개 변수에서 나왔다. 막대 끝의 수는 두 부분의 합이다. 온도 부분을 빼도 세 막대의 순서는 그대로다.</figcaption>
+</figure>
+
+<p>세 막대의 길이가 다른 것은 거의 모두 나머지 부분 때문이다. 그래서 가장 가까운 판은 온도가 비슷한 판이라기보다 나머지의 합이 작은 판이기 쉽다.</p>
+
+<p>판과 새 판을 여러 번 다시 뽑아, 가장 가까운 판과 새 판의 온도 차를 평균해 보자. 판이 100개일 때 온도만 쓰면 0.005이고 변수 102개를 모두 쓰면 약 0.28이다. 가까운지 보지 않고 아무 판이나 하나 정하면 $\frac13$이다.</p>
+
+<p>이웃 하나를 따르면, 이웃과 새 판의 온도가 0.5를 사이에 두고 서로 다른 쪽에 있을 때만 틀린다. 온도 차가 크면 그럴 때가 많다.</p>
+
+<figure id="fig-gap">
+  <svg class="plot" viewBox="0 0 350 212" width="350" height="212" role="img" aria-label="판 100개에서 이웃 하나를 따를 때 틀릴 확률. 변수 1개이면 0.005, 변수 2개이면 0.0326, 변수 3개이면 0.0642, 변수 5개이면 0.117, 변수 10개이면 0.215, 변수 20개이면 0.3, 변수 50개이면 0.376, 변수 102개이면 0.413.">
+    <path d="M36 170L344 170" class="axis"/>
+    <text x="31.0" y="174.0" class="tick" text-anchor="end">0</text>
+    <path d="M36 142.7L344 142.7" class="grid"/>
+    <text x="31.0" y="146.7" class="tick" text-anchor="end">0.1</text>
+    <path d="M36 115.5L344 115.5" class="grid"/>
+    <text x="31.0" y="119.5" class="tick" text-anchor="end">0.2</text>
+    <path d="M36 88.2L344 88.2" class="grid"/>
+    <text x="31.0" y="92.2" class="tick" text-anchor="end">0.3</text>
+    <path d="M36 60.9L344 60.9" class="grid"/>
+    <text x="31.0" y="64.9" class="tick" text-anchor="end">0.4</text>
+    <text x="31.0" y="37.6" class="tick" text-anchor="end">0.5</text>
+    <rect x="44" y="168.6" width="26" height="1.4" class="fill-accent"/>
+    <text x="57.0" y="163.6" class="tick" text-anchor="middle">0.005</text>
+    <text x="57.0" y="187.0" class="tick" text-anchor="middle">1</text>
+    <rect x="82" y="161.1" width="26" height="8.9" class="fill-accent"/>
+    <text x="95.0" y="156.1" class="tick" text-anchor="middle">0.03</text>
+    <text x="95.0" y="187.0" class="tick" text-anchor="middle">2</text>
+    <rect x="120" y="152.5" width="26" height="17.5" class="fill-accent"/>
+    <text x="133.0" y="147.5" class="tick" text-anchor="middle">0.06</text>
+    <text x="133.0" y="187.0" class="tick" text-anchor="middle">3</text>
+    <rect x="158" y="138.0" width="26" height="32.0" class="fill-accent"/>
+    <text x="171.0" y="133.0" class="tick" text-anchor="middle">0.12</text>
+    <text x="171.0" y="187.0" class="tick" text-anchor="middle">5</text>
+    <rect x="196" y="111.4" width="26" height="58.6" class="fill-accent"/>
+    <text x="209.0" y="106.4" class="tick" text-anchor="middle">0.215</text>
+    <text x="209.0" y="187.0" class="tick" text-anchor="middle">10</text>
+    <rect x="234" y="88.1" width="26" height="81.9" class="fill-accent"/>
+    <text x="247.0" y="83.1" class="tick" text-anchor="middle">0.30</text>
+    <text x="247.0" y="187.0" class="tick" text-anchor="middle">20</text>
+    <rect x="272" y="67.5" width="26" height="102.5" class="fill-accent"/>
+    <text x="285.0" y="62.5" class="tick" text-anchor="middle">0.38</text>
+    <text x="285.0" y="187.0" class="tick" text-anchor="middle">50</text>
+    <rect x="310" y="57.3" width="26" height="112.7" class="fill-accent"/>
+    <text x="323.0" y="52.3" class="tick" text-anchor="middle">0.41</text>
+    <text x="323.0" y="187.0" class="tick" text-anchor="middle">102</text>
+    <path d="M36 33.6L344 33.6" class="line warm dashed" style="stroke-width:2"/>
+    <text x="40.0" y="27.6" class="label" text-anchor="start">아무 판이나 따를 때 0.5</text>
+    <text x="190.0" y="205.0" class="axis-label" text-anchor="middle">변수의 수</text>
+  </svg>
+  <figcaption><b>판 100개에서 이웃 하나를 따를 때 틀릴 확률.</b> 싹과 관계있는 변수는 온도 하나이고, 나머지는 모두 관계없는 변수다. 판과 새 판을 모두 다시 뽑아 구했다. 가로의 눈금은 간격이 같지 않다.</figcaption>
+</figure>
+
+<p>틀릴 확률은 변수가 하나일 때 약 0.005, 102개일 때 약 0.41이다. 가까운지 보지 않고 아무 판이나 하나 따르면 절반은 틀린다. 그 판과 새 판의 온도가 0.5를 사이에 두고 서로 다른 쪽에 있을 확률이 $\frac12$이기 때문이다. 변수 102개를 모두 쓰면 가장 가까운 판을 따라도 절반에 가깝게 틀린다.</p>
+
+<p>이 수들은 답과 관계있는 변수가 하나뿐일 때 구한 것이다. 변수를 더하면 늘 더 많이 틀린다는 뜻은 아니다. 답과 관계있는 변수를 더하면 예측이 나아질 수도 있다.</p>
+
+<h2 id="structure">변수가 102개이면 늘 이럴까</h2>
+
+<p>지금까지는 변수끼리 서로 독립이라고 했다. 이번에는 모종판에 온도계를 102개 꽂고 그 값을 모두 적었다고 하자. 온도계가 모두 정확해 한 판의 102개 값이 똑같다면 어떻게 될까?</p>
+
+<figure id="fig-structure">
+  <svg class="plot" viewBox="0 0 330 34" width="330" height="34" role="img" aria-label="점의 모양 설명">
+    <path d="M4.0 6.0l12 12m0 -12l-12 12" class="line curve" style="stroke-width:2.6"/>
+    <text x="22.0" y="17.0" class="label" text-anchor="start">새 판</text>
+    <rect x="84.4" y="8.4" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <text x="98.0" y="17.0" class="label" text-anchor="start">거리 0.1 안의 판</text>
+    <circle cx="230.0" cy="12.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <text x="239.0" y="17.0" class="label" text-anchor="start">다른 판</text>
+  </svg>
+  <div class="small-multiples two">
+    <div><p class="cell-title">두 변수가 서로 독립일 때</p><svg class="plot" viewBox="0 0 220 232" width="220" height="232" role="img" aria-label="두 변수가 서로 독립일 때. 새 판에서 거리 0.1 안에 판이 4개 있다.">
+    <rect x="22.0" y="14.0" width="176.0" height="176.0" style="fill:none;stroke:var(--ink);stroke-width:1.3"/>
+    <circle cx="22.9" cy="182.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="124.1" cy="38.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="100.0" cy="138.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="164.6" cy="121.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="78.1" cy="18.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="154.6" cy="37.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="150.6" cy="160.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="172.8" cy="124.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="58.8" cy="115.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="151.7" cy="83.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="105.6" cy="58.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="58.0" cy="127.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="116.5" cy="77.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="50.7" cy="52.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="134.8" cy="100.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="85.8" cy="54.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="80.9" cy="144.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="33.1" cy="65.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="164.5" cy="168.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="72.1" cy="168.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="139.8" cy="141.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="90.1" cy="50.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="107.2" cy="142.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="74.2" cy="25.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="62.0" cy="111.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="50.1" cy="160.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="61.7" cy="85.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="87.4" cy="136.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="73.7" cy="119.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="128.1" cy="118.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="52.1" cy="179.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="55.5" cy="61.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="57.1" cy="158.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="147.5" cy="88.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="86.3" cy="64.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="185.4" cy="48.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="66.5" cy="166.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="39.2" cy="159.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="196.2" cy="187.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="174.1" cy="162.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="154.7" cy="134.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="137.1" cy="14.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="103.7" cy="18.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="22.4" cy="146.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="130.1" cy="189.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="53.1" cy="94.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="85.9" cy="142.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="171.2" cy="119.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="73.4" cy="61.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="28.7" cy="51.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="63.8" cy="25.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="42.9" cy="86.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="130.8" cy="151.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="124.1" cy="137.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="196.9" cy="35.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="102.4" cy="179.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="46.8" cy="127.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="169.9" cy="52.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="151.7" cy="106.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="128.5" cy="183.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="112.3" cy="159.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="139.4" cy="56.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="191.5" cy="30.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="148.7" cy="183.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="147.1" cy="173.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="50.4" cy="28.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="72.4" cy="28.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="174.2" cy="80.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="125.7" cy="133.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="118.3" cy="52.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="167.7" cy="50.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="169.2" cy="185.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="190.3" cy="162.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="173.2" cy="104.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="55.1" cy="24.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="119.5" cy="184.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="25.0" cy="66.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="122.5" cy="31.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="49.1" cy="173.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="139.0" cy="18.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="71.4" cy="145.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="155.0" cy="48.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="166.1" cy="86.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="185.7" cy="110.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="63.6" cy="173.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="189.5" cy="35.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="195.0" cy="59.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="181.3" cy="17.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="102.1" cy="139.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="33.2" cy="162.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="82.1" cy="112.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="92.9" cy="106.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="33.0" cy="126.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="25.9" cy="54.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="151.5" cy="165.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="134.2" cy="73.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <rect x="108.1" y="91.5" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="100.8" y="97.6" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="112.2" y="86.0" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="106.3" y="86.9" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="110.0" cy="102.0" r="17.6" style="fill:none;stroke:var(--accent);stroke-width:2.2"/>
+    <path d="M105.0 97.0l10 10m0 -10l-10 10" class="line curve" style="stroke-width:2.6"/>
+    <text x="13.0" y="194.0" class="tick" text-anchor="middle">0</text>
+    <text x="13.0" y="22.0" class="tick" text-anchor="middle">1</text>
+    <text x="198.0" y="206.0" class="tick" text-anchor="middle">1</text>
+    <text x="110.0" y="207.0" class="axis-label" text-anchor="middle">첫째 변수</text>
+    <text x="110.0" y="226.0" class="label" text-anchor="middle">원 안에 4개</text>
+  </svg></div>
+    <div><p class="cell-title">두 변수의 값이 같을 때</p><svg class="plot" viewBox="0 0 220 232" width="220" height="232" role="img" aria-label="두 변수의 값이 같을 때 점은 모두 대각선 위에 있다. 새 판에서 거리 0.1 안에 판이 14개 있다.">
+    <rect x="22.0" y="14.0" width="176.0" height="176.0" style="fill:none;stroke:var(--ink);stroke-width:1.3"/>
+    <circle cx="22.9" cy="189.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="124.1" cy="87.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="164.6" cy="47.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="78.1" cy="133.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="154.6" cy="57.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="150.6" cy="61.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="172.8" cy="39.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="58.8" cy="153.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="151.7" cy="60.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="58.0" cy="154.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="50.7" cy="161.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="134.8" cy="77.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="85.8" cy="126.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="80.9" cy="131.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="33.1" cy="178.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="164.5" cy="47.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="72.1" cy="139.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="139.8" cy="72.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="90.1" cy="121.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="74.2" cy="137.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="62.0" cy="150.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="50.1" cy="161.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="61.7" cy="150.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="87.4" cy="124.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="73.7" cy="138.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="128.1" cy="83.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="52.1" cy="159.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="55.5" cy="156.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="57.1" cy="154.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="147.5" cy="64.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="86.3" cy="125.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="185.4" cy="26.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="66.5" cy="145.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="39.2" cy="172.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="196.2" cy="15.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="174.1" cy="37.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="154.7" cy="57.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="137.1" cy="74.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="22.4" cy="189.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="130.1" cy="81.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="53.1" cy="158.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="85.9" cy="126.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="171.2" cy="40.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="73.4" cy="138.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="28.7" cy="183.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="63.8" cy="148.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="42.9" cy="169.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="130.8" cy="81.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="124.1" cy="87.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="196.9" cy="15.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="46.8" cy="165.2" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="169.9" cy="42.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="151.7" cy="60.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="128.5" cy="83.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="139.4" cy="72.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="191.5" cy="20.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="148.7" cy="63.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="147.1" cy="64.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="50.4" cy="161.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="72.4" cy="139.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="174.2" cy="37.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="125.7" cy="86.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="167.7" cy="44.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="169.2" cy="42.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="190.3" cy="21.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="173.2" cy="38.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="55.1" cy="156.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="25.0" cy="187.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="122.5" cy="89.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="49.1" cy="162.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="139.0" cy="73.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="71.4" cy="140.6" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="155.0" cy="57.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="166.1" cy="45.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="185.7" cy="26.3" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="63.6" cy="148.4" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="189.5" cy="22.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="195.0" cy="17.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="181.3" cy="30.7" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="33.2" cy="178.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="82.1" cy="129.9" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="92.9" cy="119.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="33.0" cy="179.0" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="25.9" cy="186.1" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="151.5" cy="60.5" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <circle cx="134.2" cy="77.8" r="2.6" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/>
+    <rect x="96.4" y="108.4" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="102.0" y="102.8" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="112.9" y="91.9" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="103.6" y="101.2" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="108.1" y="96.7" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="100.1" y="104.7" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="98.8" y="106.0" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="108.7" y="96.1" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="114.7" y="90.1" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="115.9" y="88.9" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="100.8" y="104.0" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="112.2" y="92.6" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="98.5" y="106.3" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <rect x="106.3" y="98.5" width="7.2" height="7.2" style="fill:var(--accent);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="110.0" cy="102.0" r="17.6" style="fill:none;stroke:var(--accent);stroke-width:2.2"/>
+    <path d="M105.0 97.0l10 10m0 -10l-10 10" class="line curve" style="stroke-width:2.6"/>
+    <text x="13.0" y="194.0" class="tick" text-anchor="middle">0</text>
+    <text x="13.0" y="22.0" class="tick" text-anchor="middle">1</text>
+    <text x="198.0" y="206.0" class="tick" text-anchor="middle">1</text>
+    <text x="110.0" y="207.0" class="axis-label" text-anchor="middle">첫째 변수</text>
+    <text x="110.0" y="226.0" class="label" text-anchor="middle">원 안에 14개</text>
+  </svg></div>
+  </div>
+  <figcaption><b>변수의 수는 같아도 점이 있는 곳은 다르다.</b> 102개를 다 그릴 수 없어 두 변수만 그렸다. 세로는 둘째 변수다. 판은 100개씩이고 첫째 변수의 값은 두 그림에서 같다. 원은 새 판에서 거리가 0.1인 곳이다. 원 안의 네모는 서로 겹치거나 ×표와 겹친 것이 있다.</figcaption>
+</figure>
+
+<p>변수는 102개이지만 점은 모두 한 직선 위에 있다. 두 판의 온도 차가 $t$이면 제곱한 거리는 $t^2$을 102번 더한 $102t^2$이고, 거리는 $\sqrt{102}\,t$다. 모든 거리가 온도 차에 같은 수를 곱한 값이므로 가까운 순서는 온도 하나만 쓸 때와 같다.</p>
+
+<p>그래서 이웃도 그대로다. 싹의 규칙이 앞과 같으면 틀릴 확률은 변수가 하나일 때와 같은 약 0.005다. 독립인 변수 102개를 쓸 때는 약 0.41이었다. 가장 가까운 거리와 가장 먼 거리의 비도 온도 하나일 때와 같아서 1에 가까워지지 않는다.</p>
+
+<p>정해 둔 거리 안의 판도 독립일 때처럼 빠르게 줄지는 않는다. 새 판의 값이 모두 0.5이면, 거리 0.1 안의 판은 온도 차가 $\frac{0.1}{\sqrt{102}}\approx0.0099$ 이하인 판이고 평균 약 2개다.</p>
+
+<p>달라진 것은 변수의 수가 아니라 독립이라는 조건이다. 값이 모두 같으면 102개를 더해도 같은 차를 되풀이해 더할 뿐이라, 큰 차와 작은 차가 섞이지 않는다.</p>
+
+<p>변수가 많을 때 쓸 수 있는 가정은 이 밖에도 있다. 온도만 싹과 관계있다고 가정하면 온도만으로 거리를 구할 수 있다. 답이 변수에 따라 어떻게 달라지는지 함수의 꼴을 정해 두고 그 계수만 구할 수도 있다. 이런 가정은 모두 <a href="890-inductive-bias.html#each-f">inductive bias</a>다. 가정이 실제 답과 잘 맞을 때 도움이 되고, 맞지 않으면 오히려 더 틀릴 수도 있다.</p>
+
+<h2 id="answer">가까운 예가 드물어지는 까닭</h2>
+
+<div class="box key" id="box-answer">
+  <p class="box-label">처음 질문에 대한 답</p>
+  <p><b>정해 둔 거리 안에 들려면 모든 변수에서 차가 작아야 한다. 변수들이 서로 독립이고 0부터 1까지의 uniform distribution을 따르면, 변수를 더할 때마다 예 하나에서 모든 차가 작을 확률에 1보다 작은 수가 한 번씩 더 곱해진다. 그래서 예의 수가 그대로이면 가까운 예가 드물어진다.</b></p>
+  <ul>
+    <li><b>정해 둔 거리 안의 예.</b> 거리 $\varepsilon$ 안에 예가 있을 확률은 <a href="#thm-near">$n(2\varepsilon)^d$ 이하</a>다. 예의 수를 정해 두면, $\varepsilon\lt\frac12$일 때 이 값은 변수를 더할수록 빠르게 작아진다.</li>
+    <li><b>다른 예보다 뚜렷이 가까운 예.</b> 같은 조건에서 예의 수를 정해 두고 변수를 늘리면 가장 가까운 거리와 가장 먼 거리의 <a href="#thm-ratio">비가 1로 converge in probability</a>한다. 서로 독립인 차의 제곱을 많이 모으면 그 평균이 어느 예에서나 같은 수에 가까워지기 때문이다. 두 거리의 차가 0에 가까워진다는 뜻은 아니다.</li>
+    <li><b>늘 그렇지는 않다.</b> 많은 변수의 값이 적은 수의 값으로 정해지면 다를 수 있다. 온도계 102개의 값이 모두 같으면 가까운 순서는 온도 하나일 때와 같다.</li>
+  </ul>
+</div>
+
+<h3 id="open">아직 남은 질문</h3>
+
+<p>102개의 값이 사실은 몇 개의 값으로 정해지는데 그것이 무엇인지 모른다고 하자. 판 사이의 거리만 보고 그 적은 수의 좌표를 찾을 수 있을까? <a href="931-manifold-learning.html">Multidimensional scaling과 Isomap</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li>서로 독립이고 0부터 1까지의 uniform distribution을 따르는 변수가 늘어날 때마다, 모든 변수에서 차가 작을 확률에는 <a href="#problem">1보다 작은 수가 한 번씩 더 곱해진다</a>. 그래서 정해 둔 거리 안에 예를 두려면 예가 매우 많이 필요할 수 있다.</li>
+    <li>서로 독립이고 uniform distribution을 따르는 변수를 늘릴 때 1에 가까워지는 것은 <a href="#thm-ratio">거리의 비</a>다. 예의 수는 정해 둔다.</li>
+    <li>변수의 수만으로는 가까운 예가 드문지 알 수 없다. <a href="#structure">변수끼리 어떤 관계가 있는지</a>도 보아야 한다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-needed">
+  <p class="box-label">질문 1 · 예가 몇 개보다 적으면</p>
+  <p>변수 10개는 서로 독립이고 0부터 1까지의 uniform distribution을 따른다. 새 예는 점 하나로 정해 둔다. <a href="#thm-near">정해 둔 거리 안에 예가 있을 확률의 정리</a>에 따르면, 예가 몇 개보다 적을 때 거리 $\frac14$ 안에 예가 있을 확률이 $\frac12$보다 작다고 말할 수 있을까?</p>
+  <details><summary>답 보기</summary>
+    <p>$\varepsilon=\frac14$이면 $\frac1{2\varepsilon}=2$다. 정리의 수는 $\frac12\cdot2^{10}=512$이므로, 예가 512개보다 적으면 그렇게 말할 수 있다. 512개이면 충분하다는 뜻은 아니다.</p>
+    <p>1,024를 얻었다면 $\frac12$을 곱하지 않은 것이다. 524,288을 얻었다면 새 예보다 작은 값과 큰 값 가운데 한쪽만 생각해 $2\varepsilon$ 대신 $\varepsilon$을 쓴 것이다. 10은 2를 10번 곱하지 않고 10번 더해 $\frac12$을 곱한 수다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-copies">
+  <p class="box-label">질문 2 · 같은 값을 되풀이해 적으면</p>
+  <p>판 100개에 변수를 102개씩 적었다. 51개는 모두 온도와 같은 값이고, 나머지 51개는 모두 물의 양과 같은 값이다. 온도와 물의 양은 서로 독립이고 0부터 1까지의 uniform distribution을 따른다. 새 판의 값은 모두 0.5다. 102개 변수의 차가 모두 0.1 이하인 판은 평균 몇 개일까?</p>
+  <details><summary>답 보기</summary>
+    <p>온도의 차가 0.1 이하이면 온도와 같은 값인 51개 변수의 차도 모두 0.1 이하다. 물의 양도 마찬가지다. 그래서 확인할 조건은 둘뿐이고 평균은 $100\times0.2^2=4$개다.</p>
+    <p>$100\times0.2^{102}$을 얻었다면 102개 변수가 서로 독립이라고 본 것이다. 20을 얻었다면 물의 양의 조건을 빠뜨린 것이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-sentence">
+  <p class="box-label">질문 3 · 틀린 문장 고치기</p>
+  <p>다음 문장은 왜 틀렸을까? ‘서로 독립이고 uniform distribution을 따르는 변수를 한없이 늘리면, 판 100개 가운데 가장 먼 판까지의 거리와 가장 가까운 판까지의 거리의 차는 0에 가까워진다.’</p>
+  <details><summary>답 보기</summary>
+    <p>1에 가까워지는 것은 두 거리의 비다. 비가 1에 가까워도 두 거리가 함께 커지면 차는 작아지지 않을 수 있다. 판이 100개일 때 차의 평균은 변수가 10개, 102개, 1000개일 때 모두 약 1.1이었다.</p>
+    <p>고친 문장은 이렇다. ‘서로 독립이고 uniform distribution을 따르는 변수를 한없이 늘리면, 판 100개 가운데 가장 가까운 판까지의 거리를 가장 먼 판까지의 거리로 나눈 비는 1로 converge in probability한다.’</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const byId = id => document.getElementById(id);
+  // 판 100개와 새 판을 한 번 뽑은 기록. d는 변수의 수, at은 거리 ÷ 가장 먼 거리다.
+  const record = [
+    {d: 1, near: 0.002, far: 0.959, ratio: '0.002', at: [0.997, 0.398, 0.54, 0.157, 0.67, 0.217, 0.24, 0.109, 0.784, 0.234, 0.507, 0.789, 0.443, 0.833, 0.334, 0.625, 0.653, 0.937, 0.158, 0.706, 0.305, 0.599, 0.498, 0.693, 0.766, 0.836, 0.768, 0.615, 0.696, 0.471, 0.374, 0.824, 0.804, 0.795, 0.259, 0.622, 0.035, 0.739, 0.901, 0.03, 0.101, 0.216, 0.321, 0.519, 1, 0.362, 0.818, 0.624, 0.118, 0.698, 0.963, 0.755, 0.879, 0.358, 0.397, 0.034, 0.526, 0.856, 0.126, 0.234, 0.372, 0.468, 0.307, 0.002, 0.252, 0.261, 0.834, 0.704, 0.101, 0.388, 0.432, 0.139, 0.13, 0.005, 0.107, 0.807, 0.425, 0.985, 0.407, 0.842, 0.31, 0.71, 0.214, 0.149, 0.033, 0.756, 0.01, 0.514, 0.447, 0.023, 0.059, 0.528, 0.936, 0.646, 0.582, 0.482, 0.937, 0.98, 0.235, 0.338]},
+    {d: 2, near: 0.056, far: 1.338, ratio: '0.042', at: [1, 0.298, 0.644, 0.456, 0.48, 0.177, 0.631, 0.463, 0.701, 0.326, 0.403, 0.733, 0.407, 0.615, 0.425, 0.474, 0.716, 0.701, 0.652, 0.816, 0.57, 0.451, 0.638, 0.498, 0.68, 0.854, 0.62, 0.671, 0.662, 0.472, 0.506, 0.907, 0.605, 0.826, 0.354, 0.488, 0.133, 0.826, 0.883, 0.723, 0.622, 0.522, 0.23, 0.372, 0.902, 0.774, 0.672, 0.694, 0.443, 0.535, 0.705, 0.542, 0.695, 0.626, 0.586, 0.081, 0.783, 0.77, 0.174, 0.413, 0.752, 0.69, 0.277, 0.055, 0.728, 0.688, 0.6, 0.507, 0.277, 0.568, 0.344, 0.171, 0.72, 0.614, 0.379, 0.579, 0.774, 0.736, 0.297, 0.895, 0.222, 0.745, 0.204, 0.312, 0.398, 0.857, 0.076, 0.512, 0.443, 0.18, 0.042, 0.643, 0.911, 0.615, 0.564, 0.464, 0.816, 0.72, 0.651, 0.338]},
+    {d: 3, near: 0.059, far: 1.527, ratio: '0.039', at: [0.877, 0.403, 0.625, 0.605, 0.692, 0.323, 0.556, 0.518, 0.618, 0.3, 0.356, 0.643, 0.432, 0.601, 0.405, 0.417, 0.825, 0.614, 0.816, 0.889, 0.499, 0.398, 0.61, 0.668, 0.678, 0.849, 0.565, 0.79, 0.719, 0.555, 0.576, 0.984, 0.607, 0.917, 0.431, 0.428, 0.117, 0.829, 0.8, 0.768, 0.789, 0.738, 0.313, 0.362, 1, 0.845, 0.625, 0.608, 0.41, 0.561, 0.79, 0.77, 0.763, 0.55, 0.791, 0.611, 0.74, 0.676, 0.629, 0.509, 0.735, 0.616, 0.451, 0.557, 0.661, 0.726, 0.536, 0.648, 0.372, 0.639, 0.302, 0.415, 0.661, 0.659, 0.568, 0.752, 0.866, 0.647, 0.436, 0.786, 0.565, 0.847, 0.211, 0.436, 0.349, 0.939, 0.281, 0.473, 0.57, 0.206, 0.039, 0.661, 0.83, 0.637, 0.547, 0.44, 0.759, 0.877, 0.736, 0.403]},
+    {d: 5, near: 0.425, far: 1.661, ratio: '0.256', at: [0.959, 0.491, 0.778, 0.596, 0.644, 0.454, 0.653, 0.606, 0.583, 0.329, 0.495, 0.737, 0.692, 0.844, 0.438, 0.665, 0.773, 0.588, 0.874, 0.854, 0.572, 0.551, 0.797, 0.748, 0.896, 0.803, 0.598, 0.803, 0.769, 0.596, 0.532, 0.92, 0.696, 0.952, 0.463, 0.408, 0.29, 0.803, 0.79, 0.839, 0.775, 0.758, 0.408, 0.456, 0.943, 0.846, 0.626, 0.798, 0.494, 0.595, 0.773, 0.862, 0.753, 0.744, 0.926, 0.752, 0.887, 0.738, 0.614, 0.766, 0.812, 0.685, 0.628, 0.633, 0.776, 0.707, 0.569, 0.78, 0.55, 0.782, 0.412, 0.46, 0.669, 0.63, 0.758, 0.717, 0.835, 0.621, 0.44, 0.848, 0.765, 0.913, 0.256, 0.597, 0.579, 1, 0.446, 0.744, 0.549, 0.501, 0.505, 0.784, 0.837, 0.81, 0.701, 0.474, 0.73, 0.852, 0.853, 0.462]},
+    {d: 10, near: 0.863, far: 1.879, ratio: '0.459', at: [0.934, 0.704, 0.83, 0.835, 0.693, 0.655, 0.715, 0.703, 0.784, 0.712, 0.604, 0.725, 0.679, 0.943, 0.609, 0.803, 0.92, 0.883, 0.921, 0.887, 0.875, 0.629, 0.979, 0.883, 0.934, 0.886, 0.798, 0.877, 0.854, 0.714, 0.719, 0.994, 0.89, 0.941, 0.523, 0.625, 0.571, 0.821, 0.776, 0.834, 0.817, 0.907, 0.619, 0.597, 0.935, 0.898, 0.85, 0.916, 0.459, 0.613, 1, 0.931, 0.941, 0.868, 0.958, 0.83, 0.95, 0.843, 0.685, 0.864, 0.871, 0.714, 0.789, 0.937, 0.787, 0.776, 0.678, 0.913, 0.684, 0.89, 0.677, 0.526, 0.802, 0.7, 0.8, 0.888, 0.886, 0.737, 0.576, 0.904, 0.742, 0.913, 0.472, 0.667, 0.651, 0.992, 0.548, 0.848, 0.681, 0.59, 0.824, 0.87, 0.981, 0.947, 0.886, 0.688, 0.936, 0.925, 0.878, 0.704]},
+    {d: 20, near: 1.287, far: 2.319, ratio: '0.555', at: [0.919, 0.788, 0.903, 0.746, 0.813, 0.727, 0.717, 0.78, 0.749, 0.912, 0.677, 0.751, 0.833, 0.879, 0.68, 0.795, 0.896, 0.87, 0.811, 0.828, 0.756, 0.763, 0.936, 0.925, 0.841, 0.85, 0.803, 0.964, 0.794, 0.779, 0.73, 0.909, 0.852, 0.972, 0.555, 0.82, 0.569, 0.892, 0.868, 0.921, 0.845, 0.953, 0.742, 0.73, 0.897, 0.936, 0.839, 0.899, 0.603, 0.736, 0.954, 0.927, 0.879, 0.887, 0.905, 0.755, 0.901, 0.856, 0.699, 0.801, 0.848, 0.734, 0.803, 0.961, 0.783, 0.733, 0.746, 0.866, 0.844, 0.867, 0.753, 0.734, 0.779, 0.799, 0.799, 1, 0.823, 0.835, 0.734, 0.885, 0.873, 0.919, 0.713, 0.872, 0.778, 0.947, 0.768, 0.792, 0.631, 0.842, 0.95, 0.845, 0.945, 0.936, 0.942, 0.705, 0.942, 0.908, 0.911, 0.708]},
+    {d: 50, near: 2.326, far: 3.282, ratio: '0.709', at: [0.942, 0.804, 0.914, 0.931, 0.929, 0.871, 0.832, 0.904, 0.781, 0.856, 0.86, 0.81, 0.952, 0.865, 0.782, 0.884, 0.846, 0.963, 0.826, 0.867, 0.867, 0.886, 0.995, 0.979, 0.914, 0.918, 0.896, 0.985, 0.913, 0.84, 0.837, 0.994, 0.88, 0.896, 0.817, 0.871, 0.709, 0.932, 0.979, 0.897, 0.843, 0.885, 0.856, 0.858, 0.905, 0.96, 0.881, 0.854, 0.722, 0.858, 0.969, 0.97, 0.832, 0.852, 0.914, 0.759, 0.889, 0.823, 0.853, 0.886, 0.979, 0.888, 0.822, 0.925, 0.871, 0.742, 0.762, 0.807, 0.919, 0.855, 0.891, 0.849, 0.861, 0.817, 0.831, 0.97, 0.87, 0.884, 0.852, 0.951, 0.972, 0.841, 0.843, 0.872, 0.895, 0.96, 0.951, 0.815, 0.874, 0.918, 0.934, 0.942, 0.953, 0.841, 1, 0.847, 0.863, 0.807, 0.958, 0.846]},
+    {d: 102, near: 3.503, far: 4.695, ratio: '0.746', at: [0.923, 0.828, 0.873, 0.879, 0.908, 0.892, 0.852, 0.883, 0.8, 0.9, 0.874, 0.853, 0.952, 0.879, 0.767, 0.809, 0.87, 0.945, 0.843, 0.871, 0.868, 0.901, 0.873, 0.887, 0.925, 0.886, 0.915, 1, 0.937, 0.903, 0.859, 0.972, 0.828, 0.874, 0.802, 0.862, 0.797, 0.877, 0.925, 0.879, 0.792, 0.857, 0.829, 0.863, 0.92, 0.97, 0.86, 0.857, 0.746, 0.854, 0.916, 0.929, 0.845, 0.868, 0.909, 0.818, 0.896, 0.811, 0.809, 0.843, 0.942, 0.914, 0.797, 0.863, 0.854, 0.795, 0.856, 0.853, 0.928, 0.888, 0.859, 0.854, 0.866, 0.801, 0.813, 0.931, 0.858, 0.831, 0.852, 0.915, 0.877, 0.84, 0.886, 0.89, 0.934, 0.919, 0.937, 0.784, 0.872, 0.908, 0.878, 0.879, 0.906, 0.819, 0.954, 0.912, 0.881, 0.821, 0.926, 0.845]},
+    {d: 300, near: 6.489, far: 7.661, ratio: '0.847', at: [0.922, 0.95, 0.913, 0.932, 0.953, 0.916, 0.893, 0.928, 0.89, 0.964, 0.945, 0.919, 0.921, 0.883, 0.866, 0.894, 0.9, 0.947, 0.888, 0.864, 0.914, 0.956, 0.92, 0.932, 0.909, 0.903, 0.918, 0.963, 0.905, 0.915, 0.932, 0.946, 0.916, 0.916, 0.886, 0.919, 0.902, 0.907, 0.927, 0.923, 0.872, 0.909, 0.95, 0.91, 0.924, 0.95, 0.864, 0.939, 0.849, 0.922, 0.969, 0.938, 0.873, 0.906, 0.931, 0.874, 0.944, 0.883, 0.895, 0.944, 0.961, 0.937, 0.896, 0.893, 0.915, 0.862, 0.941, 0.907, 0.96, 0.877, 0.907, 0.922, 0.879, 0.906, 0.909, 0.962, 0.91, 0.912, 0.925, 0.927, 0.89, 0.883, 0.931, 0.933, 0.939, 0.935, 1, 0.916, 0.928, 0.956, 0.898, 0.877, 0.936, 0.847, 0.962, 0.952, 0.911, 0.874, 0.93, 0.914]},
+    {d: 1000, near: 12.429, far: 13.345, ratio: '0.931', at: [0.96, 0.947, 0.961, 0.963, 0.974, 0.972, 0.96, 0.969, 0.988, 0.984, 0.977, 0.973, 0.962, 0.95, 0.952, 0.947, 0.931, 0.973, 0.964, 0.947, 0.955, 0.957, 0.973, 0.961, 0.97, 0.972, 0.946, 0.973, 0.967, 0.986, 0.989, 0.997, 0.96, 0.963, 0.934, 0.97, 0.964, 0.95, 0.982, 0.986, 0.942, 0.971, 0.999, 0.958, 0.957, 0.965, 0.938, 0.978, 0.941, 0.962, 0.959, 0.979, 0.941, 0.969, 0.961, 0.964, 0.969, 0.974, 0.958, 1, 0.981, 0.976, 0.975, 0.967, 0.974, 0.943, 0.966, 0.981, 0.985, 0.958, 0.953, 0.961, 0.952, 0.977, 0.989, 0.983, 0.952, 0.951, 0.992, 0.949, 0.968, 0.941, 0.961, 0.975, 0.948, 0.953, 0.996, 0.957, 0.97, 0.984, 0.945, 0.945, 0.986, 0.932, 0.992, 0.989, 0.957, 0.95, 0.959, 0.97]}
+  ];
+  const slider = byId('r-range');
+  const plot = Plot.create(byId('ratio-plot'), {
+    x: [0, 1.03], y: [0, 1], aspect: 0.42, maxWidth: 520, pad: {l: 14, r: 14, t: 12, b: 42},
+    xTicks: [0, 0.2, 0.4, 0.6, 0.8, 1], yTicks: [],
+    xLabel: '거리 ÷ 가장 먼 거리',
+    label: '판 100개까지의 거리를 가장 먼 거리로 나눈 값. 손잡이로 변수의 수를 바꾼다.'
+  }, function (fig) {
+    const at = record[Number(slider.value)].at;
+    const height = i => 0.06 + 0.88 * ((i * 0.618034) % 1);
+    const first = at.indexOf(Math.min(...at));
+    fig.line([at[first], 0], [at[first], 1], {cls: 'accent dashed'});
+    at.forEach(function (x, i) {
+      if (i !== first) fig.point([x, height(i)], {cls: 'hollow', r: 3}).setAttribute('style', 'stroke:var(--muted);stroke-width:1.4');
+    });
+    const mark = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    Object.entries({x: fig.sx(at[first]) - 5, y: fig.sy(height(first)) - 5, width: 10, height: 10, class: 'near-mark', style: 'fill:var(--accent);stroke:var(--paper);stroke-width:1'}).forEach(([k, v]) => mark.setAttribute(k, v));
+    fig.text([0, 0], '').parentNode.appendChild(mark);
+  });
+  function draw() {
+    const now = record[Number(slider.value)];
+    byId('r-number').textContent = now.d;
+    byId('r-near').textContent = now.near.toFixed(3);
+    byId('r-far').textContent = now.far.toFixed(3);
+    byId('r-ratio').textContent = now.ratio;
+    slider.setAttribute('aria-valuetext', `변수 ${now.d}개`);
+    plot.redraw();
+  }
+  slider.addEventListener('input', draw);
+  draw();
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
