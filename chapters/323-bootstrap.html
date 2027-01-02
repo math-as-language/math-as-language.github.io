@@ -3,20 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>bootstrap · 수학이라는 언어</title>
+<title>bootstrap: 표본에서 다시 뽑아 어림하는 standard error · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="probability">
 <meta name="book:order" content="1905">
-<meta name="book:summary" content="추정값의 흔들림을 재는 식이 없을 때, 가진 표본 하나로 그 흔들림을 어떻게 재나?">
+<meta name="book:summary" content="추정값의 standard error를 구하는 식이 없을 때, 가진 표본 하나로 어떻게 어림하나?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="추정값의 흔들림을 재는 식이 없을 때, 가진 표본 하나로 그 흔들림을 어떻게 재나?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="추정값의 standard error를 구하는 식이 없을 때, 가진 표본 하나로 어떻게 어림하나?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/323-bootstrap.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="bootstrap">
-<meta property="og:description" content="추정값의 흔들림을 재는 식이 없을 때, 가진 표본 하나로 그 흔들림을 어떻게 재나?">
+<meta property="og:title" content="bootstrap: 표본에서 다시 뽑아 어림하는 standard error">
+<meta property="og:description" content="추정값의 standard error를 구하는 식이 없을 때, 가진 표본 하나로 어떻게 어림하나?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/323-bootstrap.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,11 +33,619 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>bootstrap</h1>
-  <p class="lead">추정값의 흔들림을 재는 식이 없을 때, 가진 표본 하나로 그 흔들림을 어떻게 재나?</p>
+  <h1>bootstrap: 표본에서 다시 뽑아 어림하는 standard error</h1>
+  <p class="lead">추정값의 standard error를 구하는 식이 없을 때, 가진 표본 하나로 어떻게 어림하나?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">다른 열 사람이었다면 중앙값은 얼마나 달라졌을까</h2>
+
+<p>전구 100개의 수명을 하나씩 안다면, 수명의 분포를 가정하지 않고도 중앙값의 standard error를 어림할 수 있을까? <a href="322-delta-method.html#open">앞 장의 끝</a>에서 남긴 질문이다. 수가 열 개뿐인 실제 기록으로 방법을 찾은 뒤 전구로 돌아오자.</p>
+
+<p><a href="315-chi-square-t-and-f-distributions.html#problem">열 사람의 잠</a>을 잰 1905년의 기록이 있다. 열 사람은 저마다 두 약을 서로 다른 밤에 먹었다. 둘째 약을 먹은 밤의 평균 수면 시간에서 첫째 약을 먹은 밤의 평균 수면 시간을 뺀 값은 작은 것부터 다음과 같다(단위는 시간).</p>
+
+$$\begin{aligned}&0,\ 0.8,\ 1.0,\ 1.2,\ 1.3,\\&1.3,\ 1.4,\ 1.8,\ 2.4,\ 4.6\end{aligned}$$
+
+<p>표본평균은 1.58시간이다. 4.6시간을 뺀 아홉 값의 평균은 1.24시간이므로, 한 사람이 평균을 꽤 올렸다. 가운데 두 값 1.3과 1.3의 평균인 <a href="021-data-summary.html#def-center">중앙값</a> 1.3시간은 4.6이 더 큰 수였어도 그대로다.</p>
+
+<p class="question">이 열 사람 대신 다른 열 사람이었다면 1.3시간은 얼마나 달라졌을까?</p>
+
+<p>표본을 새로 뽑을 때마다 구한 중앙값의 표준편차, 즉 중앙값의 <a href="308-statistical-inference.html#def-standard-error">standard error</a>를 묻는 것이다.</p>
+
+<figure id="fig-scene">
+  <svg class="plot" viewBox="0 0 348 214" width="348" height="214" role="img" aria-label="열 사람의 수면 시간 차를 점으로 찍었다. 아홉은 0에서 2.4시간 사이, 하나는 4.6시간이다. 평균 1.58에는 양쪽 0.39의 막대가 있고, 중앙값 1.3에는 길이를 모르는 점선 막대가 있다.">
+    <text x="16.0" y="20.0" class="label accent" text-anchor="start">평균 1.58 ± 0.39</text>
+    <path d="M103.9 36.0 L153.1 36.0" class="line accent" fill="none" style="stroke-width:4"/>
+    <circle cx="128.5" cy="36.0" r="4.5" class="dot accent"/>
+    <text x="16.0" y="66.0" class="label warm" text-anchor="start">중앙값 1.3 ± ?</text>
+    <path d="M72.9 82.0 L148.7 82.0" class="line warm dashed" fill="none"/>
+    <circle cx="110.8" cy="82.0" r="4.5" class="dot warm"/>
+    <path d="M110.8 92.0 L110.8 124.0" class="line muted dashed" fill="none"/>
+    <circle cx="28.6" cy="150.0" r="4.5" class="dot curve"/>
+    <circle cx="79.2" cy="150.0" r="4.5" class="dot curve"/>
+    <circle cx="91.8" cy="150.0" r="4.5" class="dot curve"/>
+    <circle cx="104.5" cy="150.0" r="4.5" class="dot curve"/>
+    <circle cx="110.8" cy="150.0" r="4.5" class="dot curve"/>
+    <circle cx="110.8" cy="140.0" r="4.5" class="dot curve"/>
+    <circle cx="117.1" cy="150.0" r="4.5" class="dot curve"/>
+    <circle cx="142.4" cy="150.0" r="4.5" class="dot curve"/>
+    <circle cx="180.3" cy="150.0" r="4.5" class="dot curve"/>
+    <circle cx="319.4" cy="150.0" r="4.5" class="dot curve"/>
+    <text x="319.4" y="138.0" class="label muted" text-anchor="middle">4.6</text>
+    <path d="M16.0 162.0 L332.0 162.0" class="axis" fill="none"/>
+    <path d="M28.6 162.0 L28.6 166.0" class="axis" fill="none"/>
+    <text x="28.6" y="180.0" class="tick" text-anchor="middle">0</text>
+    <path d="M91.8 162.0 L91.8 166.0" class="axis" fill="none"/>
+    <text x="91.8" y="180.0" class="tick" text-anchor="middle">1</text>
+    <path d="M155.0 162.0 L155.0 166.0" class="axis" fill="none"/>
+    <text x="155.0" y="180.0" class="tick" text-anchor="middle">2</text>
+    <path d="M218.2 162.0 L218.2 166.0" class="axis" fill="none"/>
+    <text x="218.2" y="180.0" class="tick" text-anchor="middle">3</text>
+    <path d="M281.4 162.0 L281.4 166.0" class="axis" fill="none"/>
+    <text x="281.4" y="180.0" class="tick" text-anchor="middle">4</text>
+    <text x="332.0" y="198.0" class="axis-label" text-anchor="end">두 약을 먹고 잔 시간의 차(시간)</text>
+  </svg>
+<figcaption><b>평균의 standard error는 어림했지만 중앙값의 것은 모른다.</b> 점 하나가 한 사람이다. 평균의 막대는 양쪽으로 어림한 standard error만큼이다. 점선의 길이에는 뜻이 없다.</figcaption>
+</figure>
+
+<p>평균에는 식이 있다. 표본표준편차 $s\approx1.23$을 $\sqrt{10}$으로 나누면 0.389시간이다. 중앙값에도 $n$이 클 때 쓰는 어림식이 있지만, 거기에는 모집단의 중앙값에서 확률밀도함수의 값이 들어간다. 분포를 모르니 그 값도 모른다.</p>
+
+<div class="box attempt" id="attempt-again">
+<p class="box-label">시도 · 모집단에서 열 사람을 다시 뽑는다</p>
+<p>식이 없어도 된다. 같은 모집단에서 열 사람을 새로 뽑아 중앙값을 구하고, 이 일을 여러 번 되풀이해 중앙값들의 표준편차를 구한다.</p>
+<p class="verdict"><b>막힌 곳.</b> 기록은 열 사람의 것 하나뿐이다. <a href="308-statistical-inference.html#repeat">백신 시험을 컴퓨터로 되풀이할 때</a>는 환자의 수가 이항분포를 따른다고 가정하고 비율만 자료에서 가져왔다. 수면 시간의 차가 어떤 분포를 따르는지는 모른다.</p>
+</div>
+
+<h2 id="resample">모집단 대신 가진 표본에서 뽑는다</h2>
+
+<p>모집단의 분포를 알려 주는 것은 표본뿐이다. 그래서 표본을 모집단으로 놓는다. 사람마다 구한 수면 시간의 차가 서로 독립이고 같은 분포를 따른다고 가정하자.</p>
+
+<ol>
+<li>한 사람의 차를 종이 한 장에 적는다. 모두 열 장이고, 1.3을 적은 종이는 두 장이다.</li>
+<li>한 장을 뽑아 수를 적고 <b>되돌려 놓는다</b>. 이렇게 열 번 뽑는다.</li>
+<li>뽑은 열 수의 중앙값을 구한다.</li>
+</ol>
+
+<p>컴퓨터로 세 번 해 보았다.</p>
+
+<figure id="fig-worlds">
+  <svg class="plot" viewBox="0 0 348 404" width="348" height="404" role="img" aria-label="맨 위에는 가진 표본의 값 열 개와 그 중앙값 1.3이 있다. 그 아래는 거기서 되돌려 놓으며 열 개씩 뽑은 표본 셋이다. 중앙값은 차례로 1.6, 1.4, 1.1이다. 첫째 표본에는 4.6이 세 번 나왔다.">
+    <text x="332.0" y="18.0" class="label muted" text-anchor="end">중앙값</text>
+    <text x="16.0" y="18.0" class="label" text-anchor="start">가진 표본</text>
+    <circle cx="26.8" cy="58.0" r="4.5" class="dot curve"/>
+    <circle cx="70.0" cy="58.0" r="4.5" class="dot curve"/>
+    <circle cx="80.8" cy="58.0" r="4.5" class="dot curve"/>
+    <circle cx="91.6" cy="58.0" r="4.5" class="dot curve"/>
+    <circle cx="97.0" cy="58.0" r="4.5" class="dot curve"/>
+    <circle cx="97.0" cy="48.0" r="4.5" class="dot curve"/>
+    <circle cx="102.4" cy="58.0" r="4.5" class="dot curve"/>
+    <circle cx="124.0" cy="58.0" r="4.5" class="dot curve"/>
+    <circle cx="156.4" cy="58.0" r="4.5" class="dot curve"/>
+    <circle cx="275.2" cy="58.0" r="4.5" class="dot curve"/>
+    <path d="M16.0 68.0 L286.0 68.0" class="axis" fill="none"/>
+    <text x="332.0" y="62.0" class="label" text-anchor="end">1.3</text>
+    <path d="M151.0 80.0 L151.0 104.0" class="line muted" fill="none"/>
+    <path d="M146.0 98.0 L151.0 105.0" class="line muted" fill="none"/>
+    <path d="M156.0 98.0 L151.0 105.0" class="line muted" fill="none"/>
+    <text x="164.0" y="97.0" class="label muted" text-anchor="start">되돌려 놓으며 열 번 뽑는다</text>
+    <text x="16.0" y="130.0" class="label accent" text-anchor="start">다시 뽑은 표본 1</text>
+    <circle cx="70.0" cy="172.0" r="4.2" class="dot accent"/>
+    <circle cx="91.6" cy="172.0" r="4.2" class="dot accent"/>
+    <circle cx="91.6" cy="163.0" r="4.2" class="dot accent"/>
+    <circle cx="97.0" cy="172.0" r="4.2" class="dot accent"/>
+    <circle cx="102.4" cy="172.0" r="4.2" class="dot accent"/>
+    <circle cx="124.0" cy="172.0" r="4.2" class="dot accent"/>
+    <circle cx="124.0" cy="163.0" r="4.2" class="dot accent"/>
+    <circle cx="275.2" cy="172.0" r="4.2" class="dot accent"/>
+    <circle cx="275.2" cy="163.0" r="4.2" class="dot accent"/>
+    <circle cx="275.2" cy="154.0" r="4.2" class="dot accent"/>
+    <path d="M16.0 182.0 L286.0 182.0" class="axis" fill="none"/>
+    <text x="332.0" y="176.0" class="label accent" text-anchor="end">1.6</text>
+    <text x="16.0" y="210.0" class="label accent" text-anchor="start">다시 뽑은 표본 2</text>
+    <circle cx="26.8" cy="252.0" r="4.2" class="dot accent"/>
+    <circle cx="91.6" cy="252.0" r="4.2" class="dot accent"/>
+    <circle cx="97.0" cy="252.0" r="4.2" class="dot accent"/>
+    <circle cx="102.4" cy="252.0" r="4.2" class="dot accent"/>
+    <circle cx="102.4" cy="243.0" r="4.2" class="dot accent"/>
+    <circle cx="102.4" cy="234.0" r="4.2" class="dot accent"/>
+    <circle cx="102.4" cy="225.0" r="4.2" class="dot accent"/>
+    <circle cx="124.0" cy="252.0" r="4.2" class="dot accent"/>
+    <circle cx="275.2" cy="252.0" r="4.2" class="dot accent"/>
+    <circle cx="275.2" cy="243.0" r="4.2" class="dot accent"/>
+    <path d="M16.0 262.0 L286.0 262.0" class="axis" fill="none"/>
+    <text x="332.0" y="256.0" class="label accent" text-anchor="end">1.4</text>
+    <text x="16.0" y="290.0" class="label accent" text-anchor="start">다시 뽑은 표본 3</text>
+    <circle cx="26.8" cy="332.0" r="4.2" class="dot accent"/>
+    <circle cx="70.0" cy="332.0" r="4.2" class="dot accent"/>
+    <circle cx="70.0" cy="323.0" r="4.2" class="dot accent"/>
+    <circle cx="80.8" cy="332.0" r="4.2" class="dot accent"/>
+    <circle cx="80.8" cy="323.0" r="4.2" class="dot accent"/>
+    <circle cx="91.6" cy="332.0" r="4.2" class="dot accent"/>
+    <circle cx="124.0" cy="332.0" r="4.2" class="dot accent"/>
+    <circle cx="124.0" cy="323.0" r="4.2" class="dot accent"/>
+    <circle cx="156.4" cy="332.0" r="4.2" class="dot accent"/>
+    <circle cx="156.4" cy="323.0" r="4.2" class="dot accent"/>
+    <path d="M16.0 342.0 L286.0 342.0" class="axis" fill="none"/>
+    <text x="332.0" y="336.0" class="label accent" text-anchor="end">1.1</text>
+    <path d="M16.0 342.0 L286.0 342.0" class="axis" fill="none"/>
+    <path d="M26.8 342.0 L26.8 346.0" class="axis" fill="none"/>
+    <text x="26.8" y="360.0" class="tick" text-anchor="middle">0</text>
+    <path d="M80.8 342.0 L80.8 346.0" class="axis" fill="none"/>
+    <text x="80.8" y="360.0" class="tick" text-anchor="middle">1</text>
+    <path d="M134.8 342.0 L134.8 346.0" class="axis" fill="none"/>
+    <text x="134.8" y="360.0" class="tick" text-anchor="middle">2</text>
+    <path d="M188.8 342.0 L188.8 346.0" class="axis" fill="none"/>
+    <text x="188.8" y="360.0" class="tick" text-anchor="middle">3</text>
+    <path d="M242.8 342.0 L242.8 346.0" class="axis" fill="none"/>
+    <text x="242.8" y="360.0" class="tick" text-anchor="middle">4</text>
+    <text x="286.0" y="378.0" class="axis-label" text-anchor="end">두 약을 먹고 잔 시간의 차(시간)</text>
+  </svg>
+<figcaption><b>모집단에서 할 일을 표본에서 한다.</b> 점을 쌓은 곳은 같은 수가 여러 번 나온 것이다. 첫째 표본에는 4.6이 세 번 나왔고, 0은 한 번도 나오지 않았다.</figcaption>
+</figure>
+
+<p>중앙값은 1.6, 1.4, 1.1시간이다. 이 일을 여러 번 되풀이해 나온 중앙값들의 표준편차로 처음에 물은 standard error를 어림한다. 이 방법을 <b>bootstrap</b>이라고 한다.</p>
+
+<p>왜 되돌려 놓을까? 되돌려 놓지 않고 열 장을 뽑으면 늘 같은 열 수가 나오고 중앙값은 언제나 1.3이다. 되돌려 놓으면 매번 같은 분포에서 서로 독립으로 뽑게 된다. 모집단에서 뽑은 열 사람의 차도 서로 독립이고 같은 분포를 따른다고 가정했다.</p>
+
+<p>왜 열 장일까? 알고 싶은 것은 열 사람의 중앙값이 달라지는 정도다. 스무 장씩 뽑으면 스무 사람을 조사할 때의 standard error를 어림하게 된다.</p>
+
+<p>종이를 한 장 뽑을 때 나오는 수의 분포를 <a href="267-cumulative-distribution-function.html#def-cdf">cumulative distribution function</a>으로 나타내자.</p>
+
+<div class="box definition" id="def-empirical">
+<p class="box-label">정의 · empirical distribution function(경험분포함수)</p>
+<p>관측한 값 $x_1,\ldots,x_n$이 있을 때, 실수 $x$마다 $x$ 이하인 값의 비율을 대응시키는 함수</p>
+$$\hat F_n(x)=\frac{x\text{ 이하인 }x_i\text{의 개수}}n$$
+<p>를 <b>empirical distribution function</b>이라고 한다. '에프 햇 엔'이라고 읽는다. $x_1,\ldots,x_n$에서 하나를 각각 확률 $\frac1n$로 뽑을 때 나오는 수의 cumulative distribution function이다.</p>
+</div>
+
+<figure id="fig-ecdf">
+  <svg class="plot" viewBox="0 0 348 256" width="348" height="256" role="img" aria-label="잠 자료의 empirical distribution function. 값마다 0.1씩 올라가는 계단 그래프이고, 값이 두 개인 1.3에서는 0.4에서 0.6으로 0.2만큼 올라간다.">
+    <path d="M40.0 212.0 L61.8 212.0" class="line curve" fill="none"/>
+    <path d="M61.8 193.1 L105.3 193.1" class="line curve" fill="none"/>
+    <path d="M105.3 174.3 L116.2 174.3" class="line curve" fill="none"/>
+    <path d="M116.2 155.4 L127.1 155.4" class="line curve" fill="none"/>
+    <path d="M127.1 136.6 L132.6 136.6" class="line curve" fill="none"/>
+    <path d="M132.6 98.9 L138.0 98.9" class="line curve" fill="none"/>
+    <path d="M138.0 80.0 L159.8 80.0" class="line curve" fill="none"/>
+    <path d="M159.8 61.1 L192.4 61.1" class="line curve" fill="none"/>
+    <path d="M192.4 42.3 L312.2 42.3" class="line curve" fill="none"/>
+    <path d="M312.2 23.4 L334.0 23.4" class="line curve" fill="none"/>
+    <path d="M61.8 212.0 L61.8 193.1" class="line muted dashed" fill="none"/>
+    <path d="M105.3 193.1 L105.3 174.3" class="line muted dashed" fill="none"/>
+    <path d="M116.2 174.3 L116.2 155.4" class="line muted dashed" fill="none"/>
+    <path d="M127.1 155.4 L127.1 136.6" class="line muted dashed" fill="none"/>
+    <path d="M132.6 136.6 L132.6 98.9" class="line warm" fill="none" style="stroke-width:3"/>
+    <path d="M138.0 98.9 L138.0 80.0" class="line muted dashed" fill="none"/>
+    <path d="M159.8 80.0 L159.8 61.1" class="line muted dashed" fill="none"/>
+    <path d="M192.4 61.1 L192.4 42.3" class="line muted dashed" fill="none"/>
+    <path d="M312.2 42.3 L312.2 23.4" class="line muted dashed" fill="none"/>
+    <circle cx="132.6" cy="98.9" r="4.5" class="dot warm"/>
+    <text x="144.6" y="122.7" class="label warm" text-anchor="start">1.3에서 0.2</text>
+    <path d="M40.0 212.0 L334.0 212.0" class="axis" fill="none"/>
+    <path d="M61.8 212.0 L61.8 216.0" class="axis" fill="none"/>
+    <text x="61.8" y="230.0" class="tick" text-anchor="middle">0</text>
+    <path d="M116.2 212.0 L116.2 216.0" class="axis" fill="none"/>
+    <text x="116.2" y="230.0" class="tick" text-anchor="middle">1</text>
+    <path d="M170.7 212.0 L170.7 216.0" class="axis" fill="none"/>
+    <text x="170.7" y="230.0" class="tick" text-anchor="middle">2</text>
+    <path d="M225.1 212.0 L225.1 216.0" class="axis" fill="none"/>
+    <text x="225.1" y="230.0" class="tick" text-anchor="middle">3</text>
+    <path d="M279.6 212.0 L279.6 216.0" class="axis" fill="none"/>
+    <text x="279.6" y="230.0" class="tick" text-anchor="middle">4</text>
+    <path d="M334.0 212.0 L334.0 216.0" class="axis" fill="none"/>
+    <text x="334.0" y="230.0" class="tick" text-anchor="middle">5</text>
+    <text x="334.0" y="248.0" class="axis-label" text-anchor="end">x(시간)</text>
+    <path d="M40.0 14.0 L40.0 212.0" class="axis" fill="none"/>
+    <path d="M36.0 212.0 L40.0 212.0" class="axis" fill="none"/>
+    <text x="33.0" y="216.0" class="tick" text-anchor="end">0.0</text>
+    <path d="M36.0 174.3 L40.0 174.3" class="axis" fill="none"/>
+    <text x="33.0" y="178.3" class="tick" text-anchor="end">0.2</text>
+    <path d="M36.0 136.6 L40.0 136.6" class="axis" fill="none"/>
+    <text x="33.0" y="140.6" class="tick" text-anchor="end">0.4</text>
+    <path d="M36.0 98.9 L40.0 98.9" class="axis" fill="none"/>
+    <text x="33.0" y="102.9" class="tick" text-anchor="end">0.6</text>
+    <path d="M36.0 61.1 L40.0 61.1" class="axis" fill="none"/>
+    <text x="33.0" y="65.1" class="tick" text-anchor="end">0.8</text>
+    <path d="M36.0 23.4 L40.0 23.4" class="axis" fill="none"/>
+    <text x="33.0" y="27.4" class="tick" text-anchor="end">1.0</text>
+  </svg>
+<figcaption><b>한 사람의 값마다 $\frac1{10}$씩 오른다.</b> 1.3은 두 사람의 값이므로 한 번에 $\frac2{10}$만큼 오르고, $\hat F_{10}(1.3)=0.6$이다.</figcaption>
+</figure>
+
+<p>모집단의 cumulative distribution function을 $F$라고 하자. $\hat F_n$은 모르는 $F$를 어림한다. $x$를 하나 정하면 $\hat F_n(x)$는 사건 '$x$ 이하'가 일어난 비율이고, 그 사건의 확률은 $F(x)$다. 그래서 <a href="282-law-of-large-numbers.html#thm-weak-law">큰수의 법칙</a>에 따라 $n$이 커지면 $\hat F_n(x)$는 $F(x)$로 converge in probability한다.</p>
+
+<p>두 분포가 비슷하면, 거기서 열 개씩 뽑아 구한 중앙값이 달라지는 정도도 비슷하리라고 기대할 수 있다. 그래서 $F$ 대신 $\hat F_n$에서 뽑는다. 이 기대가 언제 맞고 언제 틀리는지는 뒤에서 본다.</p>
+
+<h2 id="known">평균에서는 앞서 쓴 어림값과 얼마나 다를까</h2>
+
+<p>평균의 standard error는 이미 식으로 어림했다. 같은 표본에 bootstrap을 쓰면 0.389와 가까운 값이 나올까? 평균에서는 직접 뽑지 않고도 계산할 수 있다. $\hat F_n$에서 정해지는 평균과 분산부터 구하자.</p>
+
+<div class="box definition" id="def-plug-in">
+<p class="box-label">정의 · plug-in estimator</p>
+<p>모집단의 분포 $F$에서 정해지는 수를 추정할 때, $F$ 자리에 $\hat F_n$을 넣어 구한 수를 <b>plug-in estimator</b>라고 한다.</p>
+<ul>
+<li>평균의 plug-in estimator는 표본평균 $\bar x$다.</li>
+<li>분산의 plug-in estimator는 $\hat\sigma^2=\dfrac1n\displaystyle\sum_{i=1}^n(x_i-\bar x)^2$이다.</li>
+</ul>
+</div>
+
+<p>분산에서 $n-1$이 아니라 $n$으로 나누는 까닭은 $\hat F_n$의 분산이 $x_1,\ldots,x_n$을 각각 확률 $\frac1n$로 뽑을 때의 분산이기 때문이다.</p>
+
+<div class="box theorem" id="formula-mean">
+<p class="box-label">공식 · 다시 뽑은 평균의 표준편차</p>
+<p>$n\ge2$이고 $x_1,\ldots,x_n$은 정해져 있다. $\hat F_n$에서 서로 독립으로 뽑은 $X_1^*,\ldots,X_n^*$의 평균을 $\bar X^*$라고 하자. $X_1^*$은 '엑스 일 스타'라고 읽는다. $s$는 편차의 제곱의 합을 $n-1$로 나눈 뒤 제곱근을 구한 표본표준편차다.</p>
+$$\begin{aligned}E(\bar X^*)&=\bar x\\\sigma(\bar X^*)&=\frac{\hat\sigma}{\sqrt n}=\sqrt{\frac{n-1}n}\cdot\frac s{\sqrt n}\end{aligned}$$
+</div>
+
+<p>$\hat F_n$에서 한 번 뽑을 때 나오는 수의 기댓값은 $\bar x$, 분산은 $\hat\sigma^2$이다. 되돌려 놓으며 뽑은 $n$개는 서로 독립이므로, <a href="048-sampling.html#sample-mean">평균을 내면</a> 분산이 $\frac{\hat\sigma^2}n$이 된다. 편차의 제곱의 합을 $n$으로 나누면 $\hat\sigma^2$, $n-1$로 나누면 $s^2$이므로 $\hat\sigma^2=\frac{n-1}ns^2$이다.</p>
+
+<p>열 사람에서 편차의 제곱의 합은 13.616이다. 따라서 $\hat\sigma^2=1.3616$이고 다음을 얻는다.</p>
+
+$$\sigma(\bar X^*)=\sqrt{\frac{1.3616}{10}}\approx0.369$$
+
+<p>0.389의 $\sqrt{0.9}\approx0.95$배다. 참 standard error $\frac\sigma{\sqrt{10}}$의 $\sigma$는 모르므로 0.389와 0.369는 둘 다 어림값이다. 표본표준편차가 0이 아니면 두 어림값의 비는 $\sqrt{\frac{n-1}n}$이고, $n$이 커지면 1에 가까워진다.</p>
+
+<aside class="margin-note">값이 0과 1뿐인 자료에서 $n$개를 다시 뽑으면 1의 개수는 이항분포 $B(n,\hat p)$를 따른다. <a href="308-statistical-inference.html#repeat">백신 시험</a>에서 이번 시험의 비율로 환자의 수를 되풀이해 뽑은 것과 같은 일이다.</aside>
+
+<h2 id="median">중앙값의 standard error를 구하자</h2>
+
+<p>중앙값에는 이런 식이 없으니 실제로 뽑는다. 매번 열 개씩 뽑아 작은 것부터 늘어놓고 다섯째 값과 여섯째 값의 평균을 구한다. 두 값이 1.4와 1.8이면 중앙값은 1.6이다.</p>
+
+<aside class="margin-note">다섯째 값만 쓰면 <a href="267-cumulative-distribution-function.html#def-quantile">$\frac12$ quantile</a>인 1.4가 된다. 처음 표본에서 두 값을 평균 냈으므로 다시 뽑은 표본에서도 같은 계산을 한다.</aside>
+
+<div class="box definition" id="def-bootstrap">
+<p class="box-label">정의 · bootstrap standard error</p>
+<p>관측한 값 $x_1,\ldots,x_n$으로 추정값 $\hat\theta$을 구했다고 하자.</p>
+<ol>
+<li>$x_1,\ldots,x_n$에서 되돌려 놓으며 $n$개를 뽑는다. 이것을 <b>bootstrap sample</b>이라고 한다.</li>
+<li>$\hat\theta$을 구한 것과 같은 계산을 bootstrap sample에 하여 $\hat\theta^*$('세타 햇 스타')를 얻는다.</li>
+<li>두 단계를 서로 독립으로 $B$번 되풀이해 $\hat\theta_1^*,\ldots,\hat\theta_B^*$를 얻는다.</li>
+</ol>
+<p>이 $B$개의 표본표준편차를 $\hat\theta$의 standard error의 어림값으로 삼고 <b>bootstrap standard error</b>라고 한다.</p>
+</div>
+
+<p>천 번 되풀이하니 중앙값 천 개의 표본표준편차는 0.230시간이었다. 값이 열 개뿐이므로 직접 뽑지 않고 중앙값의 분포를 계산할 수도 있다. 예를 들어 1.2 이하를 적은 종이는 네 장이다. <a href="275-order-statistics.html#formula-order-cdf">다섯째 값이 1.2 이하일 확률</a>은 열 번 가운데 이런 종이가 다섯 번 이상 나올 확률이고, 이항분포 $B(10,0.4)$에서 약 0.37이다. 같은 방법으로 다섯째 값과 여섯째 값이 함께 어떤 수가 될지의 확률을 모두 구하면 중앙값의 분포를 얻는다. 그 표준편차는 0.229시간이다.</p>
+
+<figure id="fig-median">
+  <svg class="plot" viewBox="0 0 348 256" width="348" height="256" role="img" aria-label="열 사람의 자료에서 다시 뽑은 표본의 중앙값이 나올 확률. 1.3에서 0.31로 가장 높다. 평균에서 양쪽으로 0.23의 막대가 있고, 1.0과 1.9에 경계선이 있다.">
+    <rect x="123.1" y="14.0" width="118.6" height="198.0" class="band"/>
+    <path d="M44.0 212.0 L44.0 211.6" class="line curve" fill="none" style="stroke-width:5;stroke-linecap:butt"/>
+    <path d="M57.2 212.0 L57.2 211.8" class="line curve" fill="none" style="stroke-width:5;stroke-linecap:butt"/>
+    <path d="M96.7 212.0 L96.7 208.9" class="line curve" fill="none" style="stroke-width:5;stroke-linecap:butt"/>
+    <path d="M109.9 212.0 L109.9 205.1" class="line curve" fill="none" style="stroke-width:5;stroke-linecap:butt"/>
+    <path d="M123.1 212.0 L123.1 192.7" class="line curve" fill="none" style="stroke-width:5;stroke-linecap:butt"/>
+    <path d="M129.7 212.0 L129.7 209.1" class="line curve" fill="none" style="stroke-width:5;stroke-linecap:butt"/>
+    <path d="M136.3 212.0 L136.3 185.3" class="line curve" fill="none" style="stroke-width:5;stroke-linecap:butt"/>
+    <path d="M142.9 212.0 L142.9 192.3" class="line curve" fill="none" style="stroke-width:5;stroke-linecap:butt"/>
+    <path d="M149.5 212.0 L149.5 174.7" class="line curve" fill="none" style="stroke-width:5;stroke-linecap:butt"/>
+    <path d="M156.0 212.0 L156.0 138.9" class="line curve" fill="none" style="stroke-width:5;stroke-linecap:butt"/>
+    <path d="M162.6 212.0 L162.6 42.5" class="line curve" fill="none" style="stroke-width:5;stroke-linecap:butt"/>
+    <path d="M169.2 212.0 L169.2 138.9" class="line curve" fill="none" style="stroke-width:5;stroke-linecap:butt"/>
+    <path d="M175.8 212.0 L175.8 176.4" class="line curve" fill="none" style="stroke-width:5;stroke-linecap:butt"/>
+    <path d="M189.0 212.0 L189.0 209.7" class="line curve" fill="none" style="stroke-width:5;stroke-linecap:butt"/>
+    <path d="M195.6 212.0 L195.6 192.3" class="line curve" fill="none" style="stroke-width:5;stroke-linecap:butt"/>
+    <path d="M202.2 212.0 L202.2 185.6" class="line curve" fill="none" style="stroke-width:5;stroke-linecap:butt"/>
+    <path d="M228.5 212.0 L228.5 196.2" class="line curve" fill="none" style="stroke-width:5;stroke-linecap:butt"/>
+    <path d="M235.1 212.0 L235.1 209.1" class="line curve" fill="none" style="stroke-width:5;stroke-linecap:butt"/>
+    <path d="M241.7 212.0 L241.7 208.1" class="line curve" fill="none" style="stroke-width:5;stroke-linecap:butt"/>
+    <path d="M268.1 212.0 L268.1 205.1" class="line curve" fill="none" style="stroke-width:5;stroke-linecap:butt"/>
+    <path d="M307.6 212.0 L307.6 208.9" class="line curve" fill="none" style="stroke-width:5;stroke-linecap:butt"/>
+    <path d="M136.3 30.5 L196.6 30.5" class="line accent" fill="none" style="stroke-width:4"/>
+    <circle cx="166.4" cy="30.5" r="4.5" class="dot accent"/>
+    <text x="204.6" y="35.5" class="label accent" text-anchor="start">± 0.23</text>
+    <path d="M123.1 212.0 L123.1 63.5" class="line warm dashed" fill="none"/>
+    <path d="M241.7 212.0 L241.7 63.5" class="line warm dashed" fill="none"/>
+    <text x="115.1" y="74.5" class="label warm" text-anchor="end">1.0</text>
+    <text x="249.7" y="74.5" class="label warm" text-anchor="start">1.9</text>
+    <path d="M44.0 212.0 L334.0 212.0" class="axis" fill="none"/>
+    <path d="M57.2 212.0 L57.2 216.0" class="axis" fill="none"/>
+    <text x="57.2" y="230.0" class="tick" text-anchor="middle">0.5</text>
+    <path d="M123.1 212.0 L123.1 216.0" class="axis" fill="none"/>
+    <text x="123.1" y="230.0" class="tick" text-anchor="middle">1</text>
+    <path d="M189.0 212.0 L189.0 216.0" class="axis" fill="none"/>
+    <text x="189.0" y="230.0" class="tick" text-anchor="middle">1.5</text>
+    <path d="M254.9 212.0 L254.9 216.0" class="axis" fill="none"/>
+    <text x="254.9" y="230.0" class="tick" text-anchor="middle">2</text>
+    <path d="M320.8 212.0 L320.8 216.0" class="axis" fill="none"/>
+    <text x="320.8" y="230.0" class="tick" text-anchor="middle">2.5</text>
+    <text x="334.0" y="248.0" class="axis-label" text-anchor="end">다시 뽑은 표본의 중앙값(시간)</text>
+    <path d="M44.0 14.0 L44.0 212.0" class="axis" fill="none"/>
+    <path d="M40.0 212.0 L44.0 212.0" class="axis" fill="none"/>
+    <text x="37.0" y="216.0" class="tick" text-anchor="end">0</text>
+    <path d="M40.0 157.0 L44.0 157.0" class="axis" fill="none"/>
+    <text x="37.0" y="161.0" class="tick" text-anchor="end">0.1</text>
+    <path d="M40.0 102.0 L44.0 102.0" class="axis" fill="none"/>
+    <text x="37.0" y="106.0" class="tick" text-anchor="end">0.2</text>
+    <path d="M40.0 47.0 L44.0 47.0" class="axis" fill="none"/>
+    <text x="37.0" y="51.0" class="tick" text-anchor="end">0.3</text>
+  </svg>
+<figcaption><b>다시 뽑은 중앙값의 분포.</b> 가진 열 수에서 나올 수 있는 모든 경우의 확률로 그렸다. 위의 막대는 이 분포의 평균 1.33에서 양쪽으로 표준편차 0.23만큼이다. 0.4보다 작거나 2.6보다 큰 값은 드물어서 그리지 않았다. 칠한 범위는 뒤에서 쓴다.</figcaption>
+</figure>
+
+<div class="box key" id="key-answer">
+<p class="box-label">처음 질문의 답</p>
+<p>가진 표본에서 되돌려 놓으며 같은 크기로 다시 뽑고, 처음과 같은 계산으로 추정값을 구한다. 이 일을 서로 독립으로 여러 번 되풀이해, 구한 추정값들의 표준편차로 standard error를 어림한다.</p>
+<p>열 사람의 수면 시간 차의 중앙값 1.3시간은 standard error가 약 0.23시간이라고 어림한다. 모집단이 아니라 열 사람의 표본에서 계산한 값이다.</p>
+</div>
+
+<h2 id="two-errors">더 많이 뽑으면 참값에 가까워질까</h2>
+
+<p>전구 100개로 돌아가자. 수명 기록 100개가 있으면 거기서 되돌려 놓으며 100개씩 뽑고, 매번 50번째 값과 51번째 값의 평균을 구한다. 이 중앙값들의 표준편차가 앞 장에서 물은 standard error의 어림값이다. Gamma distribution이라는 가정은 쓰지 않는다.</p>
+
+<p>이 방법이 얼마나 잘 맞는지 확인하려면 참값을 알아야 한다. 그래서 수명 100개를 컴퓨터로 만들었다. 앞 장의 추정값대로 $\alpha=2$, $\lambda=1$(단위는 100시간)인 gamma distribution에서 뽑아 1시간 단위로 반올림했다. 분포를 정해 두었으므로 새 전구 100개의 중앙값이 얼마나 달라지는지도 계산할 수 있다. 그 standard error는 15.9시간이다.</p>
+
+<aside class="margin-note">Python의 <code>Random(335)</code>에서 <code>gammavariate(2, 1)</code>을 100번 불러 만들었다. 335는 난수를 시작하는 수이고 무작위로 정하지 않았다. 중앙값이 158시간이고, 여기서 다시 뽑은 중앙값의 표준편차가 참값보다 작은 13.8시간인 표본이 되도록 정했다.</aside>
+
+<p>만든 100개의 중앙값은 158시간이다. 이제 분포를 모르는 사람처럼 이 100개만 쓴다. 되풀이를 6,400번까지 늘리면 bootstrap standard error는 15.9에 가까워질까? 짐작한 뒤 손잡이를 움직여 보자. 25번에 두고 단추를 여러 번 누른 다음, 6,400번으로 옮겨서도 눌러 보자.</p>
+
+<figure class="interactive" id="fig-repeat">
+<div class="plot-host" id="repeat-plot"></div>
+<p class="readout" aria-live="polite"><span style="flex-basis:100%;text-align:center">bootstrap standard error <b id="repeat-se" style="display:inline-block;min-width:4.8em">–</b></span><span style="flex-basis:100%;text-align:center">13.8시간과의 차 <b id="repeat-gap" style="display:inline-block;min-width:4.8em">–</b></span></p>
+<div class="controls"><div class="control"><label for="repeat-b">되풀이한 횟수 <b id="repeat-value" style="display:inline-block;min-width:3.6em">25</b></label><input type="range" id="repeat-b" min="0" max="8" step="1" value="0"></div><div class="button-row"><button type="button" class="tap" id="repeat-again">같은 100개로 처음부터 다시</button></div></div>
+<figcaption><b>두 직선은 되풀이한 횟수가 바뀌어도 그대로다.</b> 컴퓨터로 만든 전구 100개의 수명에서 다시 뽑는다. 위의 점선 15.9는 새 전구를 100개씩 뽑을 때의 참 standard error다. 아래의 실선 13.8은 이 100개에서만 다시 뽑을 때, 나올 수 있는 모든 경우로 구한 표준편차다. 꺾은선의 각 점은 처음부터 그 횟수까지 구한 중앙값들의 표본표준편차다. 단추를 누르기 전에 구한 값은 최근 20번까지 속이 빈 점으로 남는다. 가로축은 한 칸마다 횟수가 네 배다.</figcaption>
+</figure>
+
+<p>단추를 여러 번 눌러 보면 25번에서 구한 값들은 넓게 흩어지고, 6,400번에서 구한 값들은 대개 13.8시간 가까이에 모인다. 15.9시간 가까이가 아니다. 참값과의 차이는 둘로 나눌 수 있다.</p>
+
+<div class="table-wrap" id="table-errors">
+<table class="explain">
+<caption><b>두 가지 오차.</b> 줄이는 방법이 서로 다르다.</caption>
+<thead><tr><th scope="col">오차</th><th scope="col">생기는 까닭</th><th scope="col">줄이려면</th></tr></thead>
+<tbody>
+<tr><td>꺾은선과 13.8의 차</td><td>모든 경우 대신 $B$번만 뽑았다</td><td>되풀이를 늘린다</td></tr>
+<tr><td>13.8과 15.9의 차</td><td>모집단 대신 표본 하나에서 뽑았다</td><td>전구를 더 모은다</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>첫째 오차는 <a href="298-monte-carlo-methods.html#formula-width">Monte Carlo method</a>의 오차다. 되풀이를 네 배로 늘리면 이 오차의 전형적인 크기가 절반쯤으로 줄어든다. 컴퓨터를 더 돌려 얼마든지 줄일 수 있다. 둘째 오차는 그대로 남는다. 같은 100개에서 아무리 다시 뽑아도 새 전구를 본 것은 아니다.</p>
+
+<p>둘째 오차의 크기는 표본마다 다르다. 전구의 수명을 100개씩 네 번 새로 만들었더니, 모든 경우로 구한 표준편차가 차례로 14.2, 14.1, 21.7, 9.0시간이었다. 2만 번 만들어 보면 이 값은 가운데 80%가 참값의 0.74배와 1.33배 사이에 있다. 전구가 400개이면 참 standard error도 약 8.0시간으로 줄어든다. 4천 번 만들어 보면 가운데 80%는 이 참값의 0.81배와 1.22배 사이에 있다.</p>
+
+<p>$n$이 커지면 이 비가 1에 가까워진다는 정리가 있다. 관측값이 서로 독립이고 모두 같은 $F$를 따르며, 추정하는 수에 따라 다음 조건이 성립할 때다. 이때 $x_1,\ldots,x_n$에서 모든 경우로 구한 표준편차를 참 standard error로 나눈 비는 1로 converge in probability한다.</p>
+
+<ul>
+<li><b>평균:</b> 분산 $\sigma^2$이 유한하고 0보다 크다. 비는 $\frac{\hat\sigma}\sigma$이므로, $\hat\sigma^2$이 $\sigma^2$으로 converge in probability한다는 것에서 나온다.</li>
+<li><b>중앙값:</b> 모집단의 중앙값 $m$이 하나뿐이다. $m$의 근처에서 $F$가 미분가능하고 $F'$이 연속이며, $F'(m)\gt0$이다. 또 어떤 $a\gt0$에서 $E(|X|^a)$이 유한하다. 절댓값이 아주 큰 값이 너무 자주 나오는 분포에서는 이 마지막 조건이 성립하지 않는다. 여기서는 증명하지 않고 받아들인다.</li>
+</ul>
+
+<p>전구의 수명은 반올림하기 전이면 중앙값의 조건을 모두 만족한다. Gamma distribution의 확률밀도함수는 양수에서 연속이고 0보다 크며, 평균도 유한하기 때문이다($a=1$).</p>
+
+<p>이 정리는 $n$이 커질 때의 결과다. 열 사람으로 구한 0.23시간이 참값에 얼마나 가까운지는 이 정리로 알 수 없다.</p>
+
+<h2 id="fails">다시 뽑은 값으로 구간도 만들 수 있을까</h2>
+
+<h3 id="interval">percentile interval</h3>
+
+<p>새 표본의 중앙값에서 참 중앙값을 뺀 오차를 standard error로 나눈 값의 분포가 표준정규분포에 가까우면, 1.3에서 양쪽으로 standard error의 1.96배를 잡아 신뢰구간을 만들 수 있다. 그런데 앞의 <a href="#fig-median">중앙값의 분포</a>는 종 모양과 거리가 있다. 이 분포에서 바로 범위를 정하면 어떨까? 새 표본의 중앙값이 참 중앙값에서 벗어나는 정도를, 다시 뽑은 중앙값이 1.3에서 벗어나는 정도로 대신하는 것이다.</p>
+
+<div class="box definition" id="def-percentile">
+<p class="box-label">정의 · percentile interval</p>
+<p>$\hat\theta^*$의 분포에서 <a href="267-cumulative-distribution-function.html#def-quantile">0.025 quantile부터 0.975 quantile까지</a>를 95% <b>percentile interval</b>이라고 한다. 이 분포는 $B$개의 $\hat\theta_1^*,\ldots,\hat\theta_B^*$로 어림한다.</p>
+</div>
+
+<p>열 사람의 자료에서는 1.0시간부터 1.9시간까지다. 앞의 <a href="#fig-median">중앙값의 분포</a>에서 칠한 범위다. 다시 뽑은 중앙값이 1.0보다 작을 확률과 1.9보다 클 확률은 각각 약 2.0%다. 값이 띄엄띄엄 있어서 정확히 2.5%씩 자를 수는 없다.</p>
+
+<p>이 구간이 참값을 포함할 만한 까닭을 이상적인 경우에서 보자. 참값을 $\theta$라고 하자. 어떤 표본을 얻든, 그 표본에서 다시 뽑을 때의 오차 $\hat\theta^*-\hat\theta$이 새 표본을 뽑을 때의 오차 $\hat\theta-\theta$와 같은 분포를 따른다고 하자. 이 분포는 연속이고 0을 중심으로 대칭이며, 두 quantile 근처에서 cumulative distribution function이 계속 커진다고 하자. 0.975 quantile을 $q$라고 하면 $q$는 표본이 바뀌어도 같고, 0.025 quantile은 $-q$다. 그래서 구간은 $\hat\theta-q$부터 $\hat\theta+q$까지다. 이 구간이 $\theta$를 포함한다는 것은 $|\hat\theta-\theta|\le q$라는 것과 같으므로 그 확률은 95%다. 실제로는 두 분포가 꼭 같지 않고 대칭이 아닐 수도 있어서, 95%라고 단정할 수 없다.</p>
+
+<p>이 범위에 다시 뽑은 중앙값의 95% 이상이 들어가지만, 그것이 <a href="311-confidence-intervals.html#def-confidence-interval">coverage</a>는 아니다. Coverage는 모집단에서 열 사람을 새로 뽑아 구간을 만드는 일을 되풀이할 때, 구간이 모집단의 중앙값을 포함할 확률이다. '95%'는 목표로 삼은 coverage다.</p>
+
+<p>정규분포에서 열 개씩 2만 번 뽑는 모의실험을 다섯 차례 했다. 평균의 percentile interval은 약 90%가 참 평균을 포함했고, 중앙값의 percentile interval은 약 95%가 참 중앙값을 포함했다. 모집단의 분포가 다르면 이 비율도 달라질 수 있다. 수면 시간의 차가 어떤 분포를 따르는지 모르므로, 열 사람씩 뽑아 이 방법으로 만든 구간의 실제 coverage는 알 수 없다.</p>
+
+<h3 id="maximum">최댓값에서는 통하지 않는다</h3>
+
+<p>0과 $\theta$ 사이의 <a href="208-continuous-distributions.html#def-uniform">uniform distribution</a>에서 $n$개를 뽑았고 $\theta\gt0$은 모른다고 하자. 표본의 최댓값 $M$으로 $\theta$를 추정한다. 이때 percentile interval의 coverage는 얼마일까?</p>
+
+<figure id="fig-max">
+  <svg class="plot" viewBox="0 0 348 300" width="348" height="300" role="img" aria-label="위는 0과 100 사이에서 열 개씩 새로 뽑은 표본의 최댓값의 분포로, 100에 이르기까지 퍼져 있다. 아래는 최댓값이 96.5인 표본 하나에서 다시 뽑은 최댓값의 분포로, 96.5 한 곳에 확률 0.651이 모여 있고 그보다 큰 값은 없다.">
+    <rect x="44.0" y="129.0" width="33.7" height="1.0" class="area fill-accent"/>
+    <rect x="77.7" y="127.9" width="33.7" height="2.1" class="area fill-accent"/>
+    <rect x="111.4" y="126.0" width="33.7" height="4.0" class="area fill-accent"/>
+    <rect x="145.2" y="122.8" width="33.7" height="7.2" class="area fill-accent"/>
+    <rect x="178.9" y="117.4" width="33.7" height="12.6" class="area fill-accent"/>
+    <rect x="212.6" y="108.5" width="33.7" height="21.5" class="area fill-accent"/>
+    <rect x="246.3" y="94.7" width="33.7" height="35.3" class="area fill-accent"/>
+    <rect x="280.0" y="73.3" width="33.7" height="56.7" class="area fill-accent"/>
+    <text x="50.0" y="16.0" class="label accent" text-anchor="start">새로 뽑은 표본의 최댓값</text>
+    <path d="M44.0 24.0 L44.0 130.0" class="axis" fill="none"/>
+    <path d="M40.0 130.0 L44.0 130.0" class="axis" fill="none"/>
+    <text x="37.0" y="134.0" class="tick" text-anchor="end">0</text>
+    <path d="M40.0 87.6 L44.0 87.6" class="axis" fill="none"/>
+    <text x="37.0" y="91.6" class="tick" text-anchor="end">0.3</text>
+    <path d="M40.0 45.2 L44.0 45.2" class="axis" fill="none"/>
+    <text x="37.0" y="49.2" class="tick" text-anchor="end">0.6</text>
+    <path d="M44.0 130.0 L334.0 130.0" class="axis" fill="none"/>
+    <path d="M313.8 130.0 L313.8 24.0" class="line warm dashed" fill="none"/>
+    <text x="309.8" y="42.4" class="label warm" text-anchor="end">θ</text>
+    <path d="M129.0 256.0 L129.0 255.4" class="line curve" fill="none" style="stroke-width:6;stroke-linecap:butt"/>
+    <path d="M133.7 256.0 L133.7 253.5" class="line curve" fill="none" style="stroke-width:6;stroke-linecap:butt"/>
+    <path d="M179.6 256.0 L179.6 246.9" class="line curve" fill="none" style="stroke-width:6;stroke-linecap:butt"/>
+    <path d="M244.3 256.0 L244.3 228.3" class="line curve" fill="none" style="stroke-width:6;stroke-linecap:butt"/>
+    <path d="M290.2 256.0 L290.2 181.3" class="line curve" fill="none" style="stroke-width:6;stroke-linecap:butt"/>
+    <text x="50.0" y="160.0" class="label" text-anchor="start">한 표본에서 다시 뽑은 최댓값</text>
+    <path d="M44.0 170.0 L44.0 256.0" class="axis" fill="none"/>
+    <path d="M40.0 256.0 L44.0 256.0" class="axis" fill="none"/>
+    <text x="37.0" y="260.0" class="tick" text-anchor="end">0</text>
+    <path d="M40.0 221.6 L44.0 221.6" class="axis" fill="none"/>
+    <text x="37.0" y="225.6" class="tick" text-anchor="end">0.3</text>
+    <path d="M40.0 187.2 L44.0 187.2" class="axis" fill="none"/>
+    <text x="37.0" y="191.2" class="tick" text-anchor="end">0.6</text>
+    <path d="M44.0 256.0 L334.0 256.0" class="axis" fill="none"/>
+    <path d="M44.0 256.0 L44.0 260.0" class="axis" fill="none"/>
+    <text x="44.0" y="274.0" class="tick" text-anchor="middle">60</text>
+    <path d="M111.4 256.0 L111.4 260.0" class="axis" fill="none"/>
+    <text x="111.4" y="274.0" class="tick" text-anchor="middle">70</text>
+    <path d="M178.9 256.0 L178.9 260.0" class="axis" fill="none"/>
+    <text x="178.9" y="274.0" class="tick" text-anchor="middle">80</text>
+    <path d="M246.3 256.0 L246.3 260.0" class="axis" fill="none"/>
+    <text x="246.3" y="274.0" class="tick" text-anchor="middle">90</text>
+    <path d="M313.8 256.0 L313.8 260.0" class="axis" fill="none"/>
+    <text x="313.8" y="274.0" class="tick" text-anchor="middle">100</text>
+    <text x="334.0" y="292.0" class="axis-label" text-anchor="end">최댓값</text>
+    <path d="M313.8 256.0 L313.8 170.0" class="line warm dashed" fill="none"/>
+    <text x="282.2" y="189.5" class="label" text-anchor="end">0.651</text>
+  </svg>
+<figcaption><b>다시 뽑은 최댓값은 한 점에 몰린다.</b> $\theta=100$, $n=10$이다. 위는 새로 뽑은 표본의 최댓값을 길이가 5인 계급으로 나눈 확률이다. 아래는 최댓값이 96.5인 표본 하나에서 다시 뽑은 최댓값이 나올 확률이다. 60보다 작은 값은 그리지 않았다.</figcaption>
+</figure>
+
+<div class="box theorem" id="thm-maximum">
+<p class="box-label">정리 · 최댓값의 bootstrap</p>
+<p>$X_1,\ldots,X_n$이 서로 독립이고 모두 0과 $\theta$ 사이의 uniform distribution을 따른다고 하자. $M$은 최댓값, $M^*$은 bootstrap sample의 최댓값이다. 확률 1로 다음이 성립한다.</p>
+<ul>
+<li>95% percentile interval은 $\theta$를 포함하지 않는다. 즉 $n$이 얼마이든 coverage는 0이다.</li>
+<li>표본이 정해졌을 때 $M^*=M$일 확률은 $1-\left(1-\frac1n\right)^n$이고, $n$이 커지면 $1-e^{-1}\approx0.632$에 가까워진다.</li>
+</ul>
+</div>
+
+<div class="box proof" id="proof-maximum">
+<p class="box-label">증명 · 가진 값보다 큰 값은 뽑을 수 없다</p>
+<ol>
+<li><b>구간은 $\theta$에 닿지 못한다.</b> 연속확률변수가 정확히 $\theta$일 확률은 0이므로 확률 1로 $M\lt\theta$다. 다시 뽑은 값은 모두 표본에 있던 값이라 $M^*\le M$이다. 그래서 $M^*$의 quantile도 $M$ 이하이고, 구간의 오른쪽 끝은 $\theta$보다 작다.</li>
+<li><b>$M$이 다시 뽑히지 않을 확률은 $\left(1-\frac1n\right)^n$이다.</b> 확률 1로 $n$개의 값이 서로 다르므로 $M$은 하나뿐이다. 한 번 뽑을 때 $M$이 아닐 확률이 $1-\frac1n$이고 $n$번은 서로 독립이다. 한 번이라도 뽑히면 $M^*=M$이다.</li>
+<li><b>$n$이 커지면 $M$이 다시 뽑히지 않을 확률은 $e^{-1}$에 가까워진다.</b> 로그를 씌우면 $n\ln\left(1-\frac1n\right)$이다. $h=-\frac1n$이라 하면 $-\frac{\ln(1+h)}h$이고, $h\to0$일 때 분수는 $\ln$의 1에서의 미분계수 1에 가까워진다. 로그가 $-1$에 가까워지므로 확률은 $e^{-1}$에 가까워진다. $\blacksquare$</li>
+</ol>
+<p><b>이 증명이 뜻하는 것.</b> 다시 뽑은 최댓값은 언제나 표본의 최댓값 이하다. 그래서 구간의 오른쪽 끝도 표본의 최댓값을 넘지 못하고, 표본이 아무리 커도 그보다 큰 $\theta$에 닿지 못한다.</p>
+</div>
+
+<p>$n=10$이면 $M^*=M$일 확률은 $1-0.9^{10}\approx0.651$이다. 실제 오차 $M-\theta$는 0일 확률이 0인데, 다시 뽑아서 얻은 오차 $M^*-M$은 절반이 넘는 확률로 0이다. 표본이 커져도 이 차이는 없어지지 않는다. 최댓값에서는 bootstrap이 오차의 분포를 제대로 흉내 내지 못한다.</p>
+
+<p>처음 표본에 없는 값은 다시 뽑아도 나오지 않는다. 30명 가운데 병에 걸린 사람이 0명이었다면 다시 뽑아도 늘 0명이다. 그래서 <a href="308-statistical-inference.html#plug-in">비율</a>의 bootstrap standard error는 0이고 95% percentile interval은 0부터 0까지다. 그래도 참 비율이나 참 standard error가 0이라고 할 수는 없다.</p>
+
+<h2 id="uses">이 언어가 쓰이는 곳</h2>
+
+<div class="box uses" id="uses-box">
+<p class="box-label">이 표현을 쓰는 분야</p>
+<ul>
+<li><b>의학.</b> 두 집단의 중앙값의 차처럼 바로 쓸 식이 없는 수의 standard error를 구한다. 두 집단이 서로 독립이면 집단마다 따로 다시 뽑는다.</li>
+<li><b>금융.</b> 두 주식에 돈을 나누어 넣을 때 수익률의 분산이 가장 작아지는 비율을 지난 수익률로 추정한다. 두 수익률의 차가 일정하지 않으면 이 비율은 하나로 정해진다. 이것은 분산과 covariance로 계산하므로 standard error의 식이 간단하지 않다. 기간마다 두 수익률을 한 쌍으로 묶고, 쌍들이 서로 독립이고 같은 분포를 따른다고 가정하면 쌍을 다시 뽑아 어림할 수 있다.</li>
+</ul>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>지금까지는 표본을 다시 뽑을 때마다 답이 얼마나 달라지는지 보았다. 자료가 조금만 바뀌어도 예측이 크게 달라지는 방법이 있다면, 다시 뽑은 표본마다 얻은 예측을 모아서 쓸 수 있을까? 이 질문은 <a href="916-bagging-and-random-forests.html">bagging과 random forest</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+<p class="box-label">이 장에서 기억할 것</p>
+<ul>
+<li>Empirical distribution function은 관측값 $n$개에서 하나를 같은 확률로 뽑을 때의 분포를 나타낸다. 같은 값이 $k$번 나왔으면 그 값의 확률은 $\frac kn$이다. Plug-in estimator는 모집단의 분포 대신 이 분포를 넣어 구한 수다.</li>
+<li>Bootstrap에서는 가진 표본에서 되돌려 놓으며 같은 크기로 다시 뽑아 추정값을 구한다. 이 일을 되풀이해 구한 추정값들의 표준편차로 standard error를 어림한다.</li>
+<li>가진 표본 하나에서 되풀이를 늘리면 Monte Carlo method의 오차는 전형적인 크기가 줄어든다. 모집단 대신 표본에서 뽑아서 생긴 오차는 그대로 남는다.</li>
+<li>95% percentile interval의 실제 coverage는 95%와 다를 수 있다. 0과 $\theta$ 사이의 uniform distribution에서 뽑은 표본의 최댓값으로 $\theta$를 추정하면 coverage는 0이다.</li>
+</ul>
+</div>
+
+<h2 id="check-questions">확인 질문</h2>
+
+<div class="box try" id="check-three">
+<p class="box-label">1 · 세 수에서 다시 뽑기</p>
+<p>표본이 1, 2, 6이다. 되돌려 놓으며 세 개씩 다시 뽑는다. 가능한 모든 경우를 생각할 때, 다시 뽑은 평균의 표준편차와 다시 뽑은 중앙값이 1일 확률을 구하자.</p>
+<details>
+<summary>답 보기</summary>
+<p>평균은 3이고 편차의 제곱의 합은 $4+1+9=14$다. $\hat\sigma^2=\frac{14}3$이므로 표준편차는 $\sqrt{\frac{14}3\cdot\frac13}\approx1.25$다. 14를 2로 나눈 표본분산을 쓰면 $\sqrt{\frac{14}2\cdot\frac13}\approx1.53$이 되지만, 정해진 세 수에서 하나를 뽑을 때의 분산은 $\frac{14}3$이다.</p>
+<p>중앙값이 1이려면 1이 두 번 이상 나와야 한다. 정확히 두 번일 확률은 $3\cdot\left(\frac13\right)^2\cdot\frac23=\frac6{27}$, 세 번일 확률은 $\frac1{27}$이므로 답은 $\frac7{27}$이다. 복습할 곳은 <a href="#formula-mean">다시 뽑은 평균의 표준편차</a>다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-count">
+<p class="box-label">2 · 십만 번 되풀이하면</p>
+<p>컴퓨터로 만든 전구 100개에서 1,000번 되풀이하던 것을 10만 번으로 늘린다. Bootstrap standard error와 참값 15.9시간의 차이도 10분의 1로 줄어들까?</p>
+<details>
+<summary>답 보기</summary>
+<p>아니다. 10분의 1쯤으로 줄어드는 것은 13.8시간과의 차이의 전형적인 크기뿐이다. 그래서 10만 번 되풀이한 bootstrap standard error는 대개 13.8시간에 아주 가깝고, 참값과는 2.1시간쯤 차이가 남는다. 이 차이는 전구 100개로 구한 empirical distribution function이 모집단의 분포와 달라서 생겼다. 복습할 곳은 <a href="#table-errors">두 가지 오차</a>다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-words">
+<p class="box-label">3 · 틀린 문장 고치기</p>
+<p>다음은 모두 틀린 문장이다. 고쳐 쓰자.</p>
+<ul>
+<li>가: 열 수를 되돌려 놓지 않고 열 개씩 다시 뽑았더니 중앙값이 늘 1.3이었다. 그러므로 중앙값의 standard error는 0이다.</li>
+<li>나: 0과 $\theta$ 사이의 uniform distribution에서 $n$이 커지면 최댓값 $M$은 $\theta$에 가까워진다. 그러므로 $M$으로 만든 95% percentile interval의 coverage도 95%에 가까워진다.</li>
+</ul>
+<details>
+<summary>답 보기</summary>
+<ul>
+<li>가: 되돌려 놓지 않으면 순서만 다른 같은 열 수를 뽑는다. 중앙값이 그대로인 것은 뽑는 방법 때문이다. 되돌려 놓으며 뽑으면 bootstrap standard error는 약 0.23시간이다.</li>
+<li>나: $M^*\le M$이고 확률 1로 $M\lt\theta$이므로, 확률 1로 구간은 $\theta$보다 왼쪽에서 끝난다. $M$이 $\theta$에 가까워져도 구간이 $\theta$를 포함하지는 않으므로 coverage는 모든 $n$에서 0이다.</li>
+</ul>
+<p>복습할 곳은 <a href="#resample">표본에서 다시 뽑기</a>와 <a href="#thm-maximum">최댓값의 bootstrap</a>이다.</p>
+</details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  function byId(id) { return document.getElementById(id); }
+  /* 컴퓨터로 만든 전구 100개의 수명(시간). Python의 Random(335).gammavariate(2, 1)을 100번 부르고 100을 곱해 반올림했다. */
+  var LIVES = [4, 14, 21, 28, 34, 38, 40, 46, 51, 53, 54, 59, 69, 71, 72, 72, 73, 74, 81, 81, 94, 95, 96, 98, 102, 102, 104, 104, 110, 114, 114, 114, 116, 117, 118, 121, 125, 127, 129, 131, 133, 134, 135, 137, 137, 149, 150, 151, 154, 156, 160, 160, 161, 167, 168, 169, 181, 181, 182, 187, 187, 187, 194, 197, 197, 201, 206, 207, 215, 217, 219, 219, 222, 225, 233, 234, 242, 256, 258, 261, 280, 286, 292, 302, 302, 303, 306, 319, 326, 337, 344, 346, 386, 389, 395, 497, 544, 566, 622, 874];
+  /* ALL: 이 100개에서 다시 뽑을 수 있는 모든 경우로 구한 표준편차. TRUE_SE: 1시간 단위로 반올림한 수명 100개의 중앙값의 standard error. */
+  var ALL = 13.75262962734093, TRUE_SE = 15.8768288445, LAST = 6400, seed = 323;
+  var input = byId('repeat-b'), path = [], before = [];
+  function random() {
+    seed = (seed + 0x6D2B79F5) | 0;
+    var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  /* LIVES가 오름차순이므로 번호마다 뽑힌 횟수를 세면 정렬하지 않고 50번째와 51번째 값을 안다. */
+  function median() {
+    var hits = new Array(100).fill(0), i, seen = 0, low = null;
+    for (i = 0; i < 100; i++) hits[Math.floor(random() * 100)]++;
+    for (i = 0; i < 100; i++) {
+      seen += hits[i];
+      if (low === null && seen >= 50) low = LIVES[i];
+      if (seen >= 51) return (low + LIVES[i]) / 2;
+    }
+  }
+  function run() {
+    var mean = 0, sum = 0, next = 25, k, value, gap;
+    if (path.length) before = before.concat([path]).slice(-20);
+    path = [];
+    for (k = 1; k <= LAST; k++) {
+      value = median(); gap = value - mean; mean += gap / k; sum += gap * (value - mean);
+      if (k >= next || k === LAST || (k % 25 === 0 && Number.isInteger(Math.log2(k / 25)))) {
+        path.push([Math.log2(k / 25), Math.sqrt(sum / (k - 1))]);
+        next = k * 1.04;
+      }
+    }
+  }
+  function at(step, run) { return (run || path).filter(function (p) { return p[0] === step; })[0][1]; }
+  var fig;
+  function draw(fig) {
+    var step = Number(input.value), shown = path.filter(function (p) { return p[0] <= step; }), i;
+    fig.line([0, TRUE_SE], [8, TRUE_SE], { cls: 'warm dashed' });
+    fig.line([0, ALL], [8, ALL], { cls: 'accent' });
+    fig.text([8, TRUE_SE], '참 standard error 15.9', { cls: 'warm', anchor: 'end', dy: -9 });
+    fig.text([8, 11], '이 100개의 모든 경우 13.8', { cls: 'accent', anchor: 'end', dy: 4 });
+    fig.line([7.5, 11.5], [7.5, ALL], { cls: 'muted' });
+    for (i = 1; i < shown.length; i++) fig.line(shown[i - 1], shown[i], { cls: 'curve' });
+    before.forEach(function (run) { fig.point([step, at(step, run)], { cls: 'hollow' }); });
+    fig.point([step, at(step)], { cls: 'curve' });
+  }
+  function write() {
+    var step = Number(input.value), count = 25 * Math.pow(2, step), value = at(step), name = count.toLocaleString('en-US');
+    byId('repeat-value').textContent = name;
+    byId('repeat-se').textContent = value.toFixed(1) + '시간';
+    byId('repeat-gap').textContent = Math.abs(value.toFixed(1) - ALL.toFixed(1)).toFixed(1) + '시간';
+    input.setAttribute('aria-valuetext', name + '번');
+  }
+  run();
+  fig = Plot.create(byId('repeat-plot'), {
+    x: [0, 8], y: [7, 21], xTicks: [0, 2, 4, 6, 8], yTicks: [8, 12, 16, 20], aspect: 0.8, maxWidth: 440, pad: { l: 34, r: 16, t: 14, b: 42 },
+    xFormat: function (x) { return (25 * Math.pow(2, x)).toLocaleString('en-US'); },
+    xLabel: '되풀이한 횟수', yLabel: '시간',
+    label: '되풀이한 횟수에 따라 달라지는 bootstrap standard error. 참값 15.9의 점선과, 이 100개에서 나올 수 있는 모든 경우로 구한 13.8의 실선이 함께 있다'
+  }, draw);
+  input.addEventListener('input', function () { write(); fig.redraw(); });
+  byId('repeat-again').addEventListener('click', function () { run(); write(); fig.redraw(); });
+  write();
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
