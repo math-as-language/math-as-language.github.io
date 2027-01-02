@@ -5,14 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lagrangian relaxation · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="optimization">
 <meta name="book:order" content="4255">
 <meta name="book:summary" content="문제를 어렵게 하는 제약에 가격을 붙여 떼어 내면 얼마나 좋은 한계를 얻나?">
 <link rel="stylesheet" href="../assets/css/book.css">
+<style>
+#table-paths td { font-variant-numeric: tabular-nums; }
+@media (max-width: 420px) { #table-paths th, #table-paths td, #table-which th, #table-which td { padding-inline: 7px; } }
+</style>
 <script src="../assets/js/book.js"></script>
+<script src="../assets/js/plot.js" defer></script>
 <meta name="description" content="문제를 어렵게 하는 제약에 가격을 붙여 떼어 내면 얼마나 좋은 한계를 얻나?">
-<meta name="robots" content="noindex">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/793-lagrangian-relaxation.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
 <meta property="og:title" content="Lagrangian relaxation">
@@ -36,9 +41,458 @@
   <p class="lead">문제를 어렵게 하는 제약에 가격을 붙여 떼어 내면 얼마나 좋은 한계를 얻나?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">7시간 안에 가장 싸게</h2>
+
+<p>짐 하나를 출발점 O에서 도착점 D로 보내려고 한다. 길마다 비용과 걸리는 시간이 다르고, 화살표 방향으로만 갈 수 있다. 7시간 안에 도착하는 가장 싼 경로는 무엇일까?</p>
+
+<figure id="fig-map">
+<svg class="plot" viewBox="0 0 360 270" width="470" role="img" aria-label="지점 O, A, B, C, D를 잇는 길 일곱. 길의 비용과 시간은 OA 1만 원 2시간, OB 5만 원 2시간, AB 2만 원 6시간, AC 4만 원 4시간, BC 3만 원 1시간, BD 1만 원 6시간, CD 6만 원 1시간이다."><path class="line accent" d="M40.4 121.9L101.4 57.6" style="stroke-width:3"/><path d="M107.6 51.1L105 61L97.8 54.1Z" style="fill:var(--accent)"/><path class="line warm dashed" d="M40.4 148.1L101.4 212.4" style="stroke-width:3"/><path d="M107.6 218.9L97.8 215.9L105 209Z" style="fill:var(--warm)"/><path class="line accent" d="M120 56L120 205" style="stroke-width:3"/><path d="M120 214L115 205L125 205Z" style="fill:var(--accent)"/><path class="line muted" d="M138 38L213 38" style="stroke-width:1.6"/><path d="M222 38L213 43L213 33Z" style="fill:var(--muted)"/><path class="line warm dashed" d="M129.5 216.7L225.8 61" style="stroke-width:3"/><path d="M230.5 53.3L230 63.6L221.5 58.3Z" style="fill:var(--warm)"/><path class="line accent" d="M136.4 224.5L307.4 146.2" style="stroke-width:3"/><path d="M315.6 142.5L309.5 150.8L305.4 141.7Z" style="fill:var(--accent)"/><path class="line warm dashed" d="M252.4 51.1L313.4 115.4" style="stroke-width:3"/><path d="M319.6 121.9L309.8 118.9L317 112Z" style="fill:var(--warm)"/><text class="label" x="48" y="78.5" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">1, 2</text><text class="label" x="48" y="201.5" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">5, 2</text><text class="label" x="95" y="140" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">2, 6</text><text class="label" x="180" y="28" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">4, 4</text><text class="label" x="204" y="149" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">3, 1</text><text class="label" x="248" y="201.5" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">1, 6</text><text class="label" x="312" y="78.5" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">6, 1</text><circle cx="28" cy="135" r="16" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/><text class="label" x="28" y="140" text-anchor="middle">O</text><circle cx="120" cy="38" r="16" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/><text class="label" x="120" y="43" text-anchor="middle">A</text><circle cx="120" cy="232" r="16" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/><text class="label" x="120" y="237" text-anchor="middle">B</text><circle cx="240" cy="38" r="16" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/><text class="label" x="240" y="43" text-anchor="middle">C</text><circle cx="332" cy="135" r="16" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/><text class="label" x="332" y="140" text-anchor="middle">D</text></svg>
+<figcaption><b>길의 비용과 시간.</b> 길 옆의 두 수는 차례로 비용(만 원)과 시간이다. 청록색 실선은 비용이 가장 작은 경로이고, 주황색 점선은 시간이 가장 짧은 경로다. 회색 길은 두 경로 모두 지나지 않는다.</figcaption>
+</figure>
+
+<p>지나는 지점을 차례로 적어 경로의 이름으로 쓰자. 시간 한도가 없으면 비용이 가장 작은 경로를 찾는 최단 경로 문제다. 이 지도에는 회로가 없으므로 <a href="045-network-optimization.html#dag">network optimization</a> 장에서처럼 O에서부터 지점마다 최솟값을 차례로 구하면 된다. 시간이 가장 짧은 경로도 같은 방법으로 찾는다.</p>
+
+<div class="box attempt" id="attempt-drop">
+<p class="box-label">시도 · 비용만 또는 시간만 줄인다</p>
+<ul>
+<li>비용만 줄이면 OABD가 나온다. 4만 원이 들지만 14시간이 걸린다.</li>
+<li>시간만 줄이면 OBCD가 나온다. 4시간이 걸리지만 14만 원이 든다.</li>
+</ul>
+<p class="verdict"><b>막힌 곳.</b> OABD는 한도를 어기므로 쓸 수 없다. OBCD는 쓸 수 있지만, 한도를 지키는 더 싼 경로가 있는지 알 수 없다.</p>
+</div>
+
+<p>한도를 지키는 경로도 한도를 뺀 문제의 후보다. 그 문제의 최솟값이 4이므로 한도를 지키는 경로의 비용은 모두 4 이상이다. 지금은 최적값의 하계가 4이고, 최적값이 14 이하라는 것만 안다.</p>
+
+<p>한도가 있으면 왜 어려울까? 최단 경로 문제에서는 지점마다 비용이 가장 작은 경로 하나만 기록하면 된다. 그런데 B까지 가장 싼 경로 OAB는 벌써 8시간이 걸린다. 비용이 더 드는 OB도 기록해 두어야 한다.</p>
+
+<p>이 지도에서는 경로를 모두 적어 볼 수도 있다. 그러나 가로세로 20칸인 바둑판 모양의 길에서는 오른쪽과 위로만 가도 경로가 1,378억 개가 넘는다. 경로를 모두 적지 않는 방법이 필요하다.</p>
+
+<p>한도를 지키는 경로는 하나 찾았다. 14만 원보다 얼마나 싸게 갈 수 있을까? 한도를 그냥 빼지 않고 <a href="788-lagrangian-duality.html#problem">Lagrangian duality</a> 장처럼 가격으로 바꾸어 보자.</p>
+
+<p class="question">문제를 어렵게 하는 제약에 가격을 붙여 떼어 내면 얼마나 좋은 한계를 얻나?</p>
+
+<h2 id="price">한 시간에 가격을 매긴다</h2>
+
+<p>한 시간에 가격 $\lambda\ge0$(만 원)을 매긴다. 걸린 시간에서 7을 뺀 값에 이 가격을 곱해 비용에 더한 것을 '가격을 매긴 비용'이라고 하자.</p>
+
+$$(\text{비용})+\lambda\,(\text{시간}-7)$$
+
+<p>가격이 1이라고 하자. 8시간이 걸리는 OBD에는 1만 원을 더하고, 4시간이 걸리는 OBCD에서는 3만 원을 뺀다.</p>
+
+$$\begin{aligned}\text{OBD}:&\quad 6+1\cdot(8-7)=7\\\text{OBCD}:&\quad 14+1\cdot(4-7)=11\end{aligned}$$
+
+<p>이제 모든 경로가 후보다. 가격을 매긴 비용이 가장 작은 경로를 찾자. 경로의 비용과 시간은 지나는 길의 비용과 시간을 더한 값이다. 그래서 길마다 (비용) + $\lambda$(시간)을 구해 더한 다음 $7\lambda$를 빼도 결과가 같다. $7\lambda$는 어느 경로에서나 같으므로, 길마다 구한 값의 합이 가장 작은 경로를 찾으면 된다. 다시 최단 경로 문제다.</p>
+
+<p>가격 1에서 길마다 구한 값은 OA 3, OB 7, AB 8, AC 8, BC 4, BD 7, CD 7이다. 지점마다 O에서부터의 최솟값을 차례로 구한다.</p>
+
+$$\begin{aligned}
+\text{A}:&\quad 3\\
+\text{B}:&\quad \min(7,\ 3+8)=7\\
+\text{C}:&\quad \min(3+8,\ 7+4)=11\\
+\text{D}:&\quad \min(7+7,\ 11+7)=14
+\end{aligned}$$
+
+<p>D의 14는 OBD에서 나온다. 여기서 7을 빼면 가격을 매긴 비용의 최솟값은 7이다. OBD는 8시간이 걸려 쓸 수 없지만, 7은 최적값의 하계다. 한도를 지키는 경로에서는 (시간 − 7)이 0 이하이므로 다음이 성립한다.</p>
+
+$$7\le(\text{비용})+1\cdot(\text{시간}-7)\le(\text{비용})$$
+
+<p>7은 모든 경로에서 구한 최솟값이라 첫째 부등식도 성립한다. 이것이 <a href="788-lagrangian-duality.html#thm-weak">weak duality</a>다. 시도에서 구한 4는 가격이 0일 때의 하계이고, 가격을 1로 정하니 하계가 7로 커졌다.</p>
+
+<p>경로를 모두 적어 확인하자.</p>
+
+<div class="table-wrap" id="table-paths">
+<table>
+<caption>다섯 경로의 비용(만 원)과 시간</caption>
+<thead><tr><th>경로</th><th>비용</th><th>시간</th><th>가격 1을<br>매긴 비용</th></tr></thead>
+<tbody><tr><td>OABD</td><td>4</td><td>14</td><td>11</td></tr><tr><td>OBD</td><td>6</td><td>8</td><td>7</td></tr><tr><td>OACD</td><td>11</td><td>7</td><td>11</td></tr><tr><td>OABCD</td><td>12</td><td>10</td><td>15</td></tr><tr><td>OBCD</td><td>14</td><td>4</td><td>11</td></tr></tbody>
+</table>
+</div>
+
+<p>한도를 지키는 경로는 OACD와 OBCD이고 최적값은 11이다. 이제부터 11은 하계가 최적값에 얼마나 가까운지 확인할 때만 쓴다.</p>
+
+<div class="box definition" id="def-relaxation">
+<p class="box-label">정의 · Lagrangian relaxation</p>
+<p>$X\subseteq\mathbb R^n$은 비어 있지 않은 집합이고 $f$와 $g_1,\ldots,g_m$은 실숫값 함수라고 하자. $x\in X$이고 모든 $i$에서 $g_i(x)\le0$인 $x$ 가운데 $f(x)$를 가장 작게 하는 문제를 생각하자. 이 제약들을 빼고, 대신 $g_i(x)$에 가격 $\lambda_i\ge0$을 곱해 목적함수에 더한 다음 문제를 <b>Lagrangian relaxation</b>(라그랑주 완화)이라고 한다.</p>
+$$\begin{aligned}\text{minimize}\quad&f(x)+\sum_{i=1}^m\lambda_ig_i(x)\\\text{subject to}\quad&x\in X\end{aligned}$$
+</div>
+
+<p>목적함수는 <a href="788-lagrangian-duality.html#def-dual-function">Lagrangian</a> $L(x,\lambda)$이고, $X$에서 구한 $L(x,\lambda)$의 infimum은 dual function $q(\lambda)$다. 최솟값이 있으면 $q(\lambda)$는 그 최솟값이고, 어느 $\lambda\ge0$에서나 최적값의 하계다. 지도에서 $X$는 O에서 D로 가는 경로 전체이고, $f$는 비용, $g$는 (시간 − 7)이다. 경로를 벡터로 쓰는 방법은 <a href="#hull">뒤</a>에서 설명한다.</p>
+
+<p>어느 제약을 빼고 어느 제약을 $X$에 남길지는 문제를 푸는 사람이 정한다. $q(\lambda)$를 구하려면 남긴 문제를 풀 수 있어야 한다.</p>
+
+<h3 id="line">가격을 그림에서 보기</h3>
+
+<p>경로마다 가로축에 시간, 세로축에 비용을 나타내자. 가격 $\lambda$를 매긴 비용이 $v$인 점은 모두 다음 직선 위에 있다.</p>
+
+$$(\text{비용})=v-\lambda\,(\text{시간}-7)$$
+
+<p>기울기는 $-\lambda$이고, 시간이 7인 곳에서 높이가 $v$다. 이 직선을 아래에서 위로 평행이동하면 가격을 매긴 비용이 가장 작은 경로와 처음 만난다. 그때 시간 7에서의 높이가 하계 $q(\lambda)$다. 가격을 바꾸면 이 높이를 11까지 올릴 수 있을까?</p>
+
+<figure class="interactive" id="fig-line">
+<div class="plot-host" id="line-plot"></div>
+<p class="readout" id="line-readout" aria-live="polite"></p>
+<div class="controls"><div class="control"><label for="line-v">가격 $\lambda$ = <span id="line-value">0</span></label><input type="range" id="line-v" min="0" max="10" step="1" value="0"></div></div>
+<figcaption><b>가격을 바꿀 때 시간 7에서의 높이.</b> 점 다섯 개는 경로마다 시간과 비용을 나타낸 것이다. 청록색 직선은 가격을 매긴 비용이 가장 작은 경로의 점을 모두 지나고, 기울기는 $-\lambda$다. 세로 점선은 한도 7시간이고, 그 위의 청록색 점의 높이가 하계다.</figcaption>
+</figure>
+
+<p>11까지는 올라가지 않는다. 가격을 0부터 올리면 직선이 만나는 경로는 OABD, OBD, OBCD로 차례로 바뀐다. 그래서 하계는 다음과 같고, 가격 2에서 8로 가장 크다.</p>
+
+$$q(\lambda)=\begin{cases}4+7\lambda&(0\le\lambda\le\frac13)\\6+\lambda&(\frac13\le\lambda\le2)\\14-3\lambda&(\lambda\ge2)\end{cases}$$
+
+
+<h2 id="price-step">가격을 고치고 가장 큰 하계를 기록한다</h2>
+
+<p>경로가 많으면 모든 경로의 식을 비교해 $q$를 구하기 어렵다. 한 가격에서 구한 경로만 보고 다음 가격을 정해 보자. 구한 경로가 7시간을 넘으면 가격을 올리고, 짧으면 내려 보자. 왜 이렇게 고칠까?</p>
+
+<p>가격 1에서는 OBD가 나오고 하계는 7이었다. OBD는 가격 $\mu$에서도 후보이고, 가격을 매긴 비용은 $6+\mu$다. $q(\mu)$는 모든 경로에서 구한 최솟값이므로 $q(\mu)\le6+\mu$다. 따라서 $q(\mu)&gt;7$이면 $6+\mu&gt;7$, 즉 $\mu&gt;1$이다. 하계를 7보다 크게 하려면 가격을 올려야 한다.</p>
+
+<div class="box theorem" id="thm-subgradient">
+<p class="box-label">정리 · 구한 점 하나로 얻는 부등식</p>
+<p>$X$가 비어 있지 않은 유한집합이고, $g(x)$는 $g_1(x),\ldots,g_m(x)$를 차례로 적은 벡터라고 하자. $\lambda\in\mathbb R^m$에서 $f(x)+\lambda^Tg(x)$를 가장 작게 하는 $X$의 점 하나를 $\hat x$라고 하면, 모든 $\mu\in\mathbb R^m$에서 다음이 성립한다.</p>
+$$q(\mu)\le q(\lambda)+g(\hat x)^T(\mu-\lambda)$$
+<p>그러므로 $-g(\hat x)$는 $\lambda$에서 $-q$의 <a href="777-subgradients.html#def-subgradient">subgradient</a>다.</p>
+</div>
+
+<p>까닭은 OBD에서와 같다. $q(\mu)$는 $X$에서 구한 최솟값이므로 $L(\hat x,\mu)$ 이하다. $L(\hat x,\mu)$를 $L(\hat x,\lambda)$와 나머지 항의 합으로 쓴다.</p>
+
+$$\begin{aligned}
+q(\mu)&\le f(\hat x)+\mu^Tg(\hat x)\\
+&=f(\hat x)+\lambda^Tg(\hat x)+g(\hat x)^T(\mu-\lambda)\\
+&=q(\lambda)+g(\hat x)^T(\mu-\lambda)
+\end{aligned}$$
+
+<p>양변에 $-1$을 곱하면 subgradient의 정의 $-q(\mu)\ge-q(\lambda)+(-g(\hat x))^T(\mu-\lambda)$를 얻는다.</p>
+
+<p>$q$는 <a href="788-lagrangian-duality.html#concave">concave function</a>이므로 $-q$는 convex function이다. 가장 큰 $q$를 찾으려면 $\lambda\ge0$에서 $-q$를 가장 작게 하면 된다. <a href="779-subgradient-method.html#def-subgradient-method">Subgradient method</a>에서는 subgradient에 양수인 step size $\eta_k$를 곱해 뺀다. 여기서는 subgradient가 $-g(\hat x)$이므로 가격에 $\eta_kg(\hat x)$를 더하게 된다. 그다음 음수가 된 성분은 <a href="778-projected-gradient-methods.html#formula-projection">projection</a>에 따라 0으로 바꾼다.</p>
+
+<div class="box theorem" id="formula-step">
+<p class="box-label">공식 · 가격을 고치는 식</p>
+<p>가격 $\lambda_k\ge0$에서 구한 점이 $\hat x_k$이고 $\eta_k&gt;0$이면 다음 가격은</p>
+$$\lambda_{k+1}=\max\{0,\ \lambda_k+\eta_kg(\hat x_k)\}$$
+<p>이다. $\max$는 성분마다 구한다. '한도를 넘긴 양에 $\eta_k$를 곱한 만큼 가격을 올리고, 남긴 양에 $\eta_k$를 곱한 만큼 내리되 0보다 작게 하지는 않는다'고 읽는다.</p>
+</div>
+
+<p>지도에서 $\lambda_0=0$, $\eta_k=\frac1{2(k+1)}$로 정해 계산하자. 가격 0에서 구한 OABD는 한도를 7시간 넘으므로 다음 가격은 $0+\frac12\cdot7=3.5$다. 이 가격에서는 OBCD가 나오고 하계는 $14-3\cdot3.5=3.5$로 작아진다.</p>
+
+<p>이처럼 가격을 고친 뒤 하계가 작아질 수도 있다. 그래도 전에 구한 4는 여전히 하계이므로, <b>지금까지 구한 가장 큰 하계를 기록한다</b>. OBCD에서는 3시간이 남으므로 다음 가격은 $3.5+\frac14\cdot(-3)=2.75$로 내려가고, 하계는 5.75로 커진다.</p>
+
+<p>이제 가로축에 가격을, 세로축에 <a href="#fig-line">앞의 그림</a>에서 읽은 높이를 나타내고 계산을 계속하자.</p>
+
+<figure id="fig-steps">
+<div class="plot-host" id="steps-plot"></div>
+<figcaption><b>가격을 여섯 번 고친다.</b> 꺾은선은 가격에 따른 하계 $q(\lambda)$다. 점 옆의 수는 가격을 고친 횟수 $k$다. 하계가 그때까지 기록한 값보다 작으면 점의 속을 비웠다.</figcaption>
+</figure>
+
+<p>다섯 번째로 고친 가격은 1.975이고, 그 하계 7.975가 지금까지의 기록이다. 여섯 번째 가격에서는 하계가 7.825로 다시 작아진다. 이 지도에서는 비용이 모두 정수이므로 최적값은 8 이상이다. 계산하는 동안 한도를 지키는 OBCD도 나왔으므로 최적값은 14 이하다.</p>
+
+<p>하계가 가장 큰 가격 2에서는 OBD와 OBCD의 가격을 매긴 비용이 같다. OBD를 쓰면 가격이 오르고 OBCD를 쓰면 내린다. 어느 경우에나 다음 하계는 8보다 작다.</p>
+
+<p>기록한 하계는 가장 큰 하계에 수렴할까? $X$가 유한집합이면 $q$의 값은 어느 $\lambda$에서나 유한하다. $g(\hat x_k)$의 길이도 $X$의 점에서 구한 $\lVert g(x)\rVert$의 최댓값 이하다. 이제 $\lambda\ge0$에서 $q$를 가장 크게 하는 가격이 있다고 하자. $\lambda_0\ge0$, $\eta_k\to0$, $\sum_{k=0}^\infty\eta_k=\infty$이면 <a href="779-subgradient-method.html#thm-convergence">subgradient method의 정리</a>에 따라 기록한 하계는 가장 큰 하계에 수렴한다. 지도에서 쓴 $\eta_k$도 이 조건을 만족하므로 기록은 8에 수렴한다.</p>
+
+<p>뺀 제약이 등식 $h(x)=0$이면 가격은 음수여도 된다. 이때는 0으로 바꾸지 않는다.</p>
+
+<h2 id="hull">가장 큰 하계는 무엇의 최솟값인가</h2>
+
+<p>가격을 가장 좋게 정해도 하계는 8이고 최적값은 11이다. 왜 3만큼 차이가 남을까? 가격 2에서 가격을 매긴 비용이 가장 작은 경로는 둘이다. OBD는 한도를 1시간 넘고, OBCD는 3시간 남긴다.</p>
+
+<p>짐을 나누어 $\frac34$은 OBD로, $\frac14$은 OBCD로 보낸다고 하자. 시간과 비용에 이 비율을 곱해 더하면 다음과 같다.</p>
+
+$$\begin{aligned}
+\text{시간}:&\quad\tfrac34\cdot8+\tfrac14\cdot4=7\\
+\text{비용}:&\quad\tfrac34\cdot6+\tfrac14\cdot14=8
+\end{aligned}$$
+
+<p>짐은 하나라 나눌 수 없으므로 실제로 쓸 수 있는 계획은 아니다. 그런데 가격을 매겨서는 이런 계획을 막을 수 없다. 섞은 계획에 가격을 매긴 비용은 두 경로의 가격을 매긴 비용에 $\frac34$과 $\frac14$을 곱해 더한 값이다. 두 값이 모두 $q(\lambda)$ 이상이므로 이 값도 $q(\lambda)$ 이상이다. 섞은 계획의 시간은 꼭 7이라 어느 가격을 매겨도 이 값은 8이다. 그러므로 어느 가격에서나 $q(\lambda)\le8$이다.</p>
+
+<figure id="fig-hull">
+<svg class="plot" viewBox="0 0 360 338" width="470" role="img" aria-label="다섯 경로의 시간과 비용의 convex hull. 시간 7에서 convex hull의 가장 낮은 높이는 8이고 OACD의 높이는 11이다."><path class="area fill-accent" d="M306 226L192 191L116 51L230 86Z"/><text class="tick" x="33" y="300" text-anchor="end">0</text><text class="tick" x="33" y="230" text-anchor="end">4</text><text class="tick" x="33" y="160" text-anchor="end">8</text><text class="tick" x="33" y="90" text-anchor="end">12</text><text class="tick" x="33" y="20" text-anchor="end">16</text><text class="tick" x="40" y="314" text-anchor="middle">0</text><text class="tick" x="116" y="314" text-anchor="middle">4</text><text class="tick" x="173" y="314" text-anchor="middle">7</text><text class="tick" x="192" y="314" text-anchor="middle">8</text><text class="tick" x="230" y="314" text-anchor="middle">10</text><text class="tick" x="306" y="314" text-anchor="middle">14</text><path class="axis" fill="none" d="M40 16L40 296L344 296"/><path class="line muted dashed" d="M173 296L173 26.5"/><path class="line warm" d="M173 156L173 103.5" style="stroke-width:3.4"/><circle class="dot curve" cx="306" cy="226" r="5"/><circle class="dot curve" cx="192" cy="191" r="5"/><circle class="dot warm" cx="173" cy="103.5" r="5"/><circle class="dot curve" cx="230" cy="86" r="5"/><circle class="dot curve" cx="116" cy="51" r="5"/><circle class="dot accent" cx="173" cy="156" r="5.5"/><text class="label" x="306" y="246" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">OABD</text><text class="label" x="199" y="207" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">OBD</text><text class="label" x="116" y="41" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">OBCD</text><text class="label" x="238" y="80" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">OABCD</text><text class="label warm" x="164" y="108.5" text-anchor="end" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">OACD 11</text><text class="label warm" x="181" y="134.8" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">차 3</text><text class="label accent" x="165" y="169" text-anchor="end" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">8</text><text class="label muted" x="178" y="32.5" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">한도 7시간</text><text class="tick" x="344" y="332" text-anchor="end">시간</text><text class="tick" x="45" y="19" text-anchor="start">만 원</text></svg>
+<figcaption><b>경로를 섞으면 한도를 지키면서 비용을 8까지 낮출 수 있다.</b> 칠한 부분은 경로를 섞어 얻는 시간과 비용이다. 시간이 7인 곳에서 가장 낮은 점의 높이는 가장 큰 하계와 같은 8이다. 실제 경로의 최적값은 OACD의 11이다.</figcaption>
+</figure>
+
+<p>여러 경로를 섞은 계획을 식으로 쓰자. 일곱 길을 OA, OB, AB, AC, BC, BD, CD의 차례로 적고, 지나는 길은 1, 지나지 않는 길은 0으로 써서 경로를 벡터 $x$로 나타낸다. 같은 차례로 길의 비용을 적은 벡터를 $c$, 시간을 적은 벡터를 $t$라고 하면 경로의 비용은 $c^Tx$, 시간은 $t^Tx$다. 앞의 섞은 계획은 다음 벡터다.</p>
+
+$$\begin{aligned}
+&\tfrac34(0,1,0,0,0,1,0)\\
+&\quad+\tfrac14(0,1,0,0,1,0,1)\\
+&=(0,1,0,0,\tfrac14,\tfrac34,\tfrac14)
+\end{aligned}$$
+
+<p>OB로는 짐 전체가 가고, BC와 CD로는 $\frac14$, BD로는 $\frac34$이 간다는 뜻이다. 이처럼 0 이상이고 합이 1인 수를 각 점에 곱해 더한 convex combination을 이 장에서는 점을 섞어 얻은 점이라고 한다. $X$의 점을 섞어 얻는 점 전체는 $X$의 <a href="145-convexity.html#convex-hull">convex hull</a> $\operatorname{conv}X$다.</p>
+
+<p>섞은 점까지 후보로 넣어도 가격마다 구한 최솟값 $q(\lambda)$는 그대로다. 또 $X$가 유한집합이면 $\operatorname{conv}X$는 유한 개의 일차부등식으로 나타낼 수 있다. 그래서 한도를 지키는 섞은 점 가운데 비용이 가장 작은 것을 찾는 문제는 linear program이다. <a href="788-lagrangian-duality.html#thm-strong">Strong duality</a>에 따라 하계가 이 linear program의 최적값과 같은 가격이 있다. 두 사실을 합치면 다음 정리를 얻는다.</p>
+
+<div class="box theorem" id="thm-best">
+<p class="box-label">정리 · 가장 큰 하계</p>
+<p>$X\subset\mathbb R^n$이 비어 있지 않은 유한집합이고, $x\in X$, $Ax\le b$에서 $c^Tx$를 가장 작게 하는 문제에서 $Ax\le b$에 가격 $\lambda\ge0$을 매긴다고 하자. $\operatorname{conv}X$에 $Ax\le b$를 만족하는 점이 있으면 $q$를 가장 크게 하는 가격이 있고 다음이 성립한다.</p>
+$$\max_{\lambda\ge0}q(\lambda)=\min_{x\in\operatorname{conv}X,\ Ax\le b}c^Tx$$
+</div>
+
+<p>원래 문제에 feasible solution이 있으면 그 점은 $\operatorname{conv}X$에도 있으므로 정리의 조건이 성립한다.</p>
+
+<div class="box proof" id="proof-best">
+<details>
+<summary>증명 · 섞은 점까지 넣고 strong duality를 쓴다</summary>
+<p>앞의 두 사실을 차례로 증명한 뒤 합친다.</p>
+<ol>
+<li><b>$X$를 $\operatorname{conv}X$로 바꾸어도 $q(\lambda)$는 그대로다.</b>
+<ul>
+<li>$\lambda$를 정해 두면 $c^Tx+\lambda^T(Ax-b)$는 $x$의 일차식에 상수를 더한 것이다. 그래서 $X$의 점을 섞은 점에서 구한 값은 섞기 전의 점에서 구한 값에 같은 비율을 곱해 더한 것이다.</li>
+<li>비율은 0 이상이고 합이 1이므로, 이 값은 $X$에서 구한 최솟값 이상이다.</li>
+<li>$X$의 점은 모두 $\operatorname{conv}X$에 있으므로 두 집합에서 구한 최솟값은 같다.</li>
+</ul>
+</li>
+<li><b>섞은 점에서 푸는 문제는 linear program이고 optimal solution이 있다.</b>
+<ul>
+<li><a href="156-farkas-lemma-and-separation.html#thm-minkowski-weyl">Minkowski–Weyl theorem</a>에 따라 유한집합 $X$의 convex hull은 polyhedral set이다. 그러므로 $x\in\operatorname{conv}X$라는 조건은 유한 개의 일차부등식으로 쓸 수 있다.</li>
+<li>가정에 따라 이 부등식들과 $Ax\le b$를 모두 만족하는 점이 있다.</li>
+<li>$\operatorname{conv}X$는 closed이고 bounded이므로, $Ax\le b$까지 만족하는 점의 집합도 그렇다. 따라서 $c^Tx$의 최솟점이 있다.</li>
+</ul>
+</li>
+<li><b>가장 큰 하계는 이 문제의 최솟값이다.</b>
+<ul>
+<li>제약이 모두 일차식이므로, 제약을 만족하는 점이 하나 있으면 <a href="787-constraint-qualification.html#def-slater">Slater's condition</a>이 성립한다.</li>
+<li><a href="788-lagrangian-duality.html#thm-strong">Strong duality 정리</a>는 일부 제약에만 가격을 매겨도 성립한다. $\operatorname{conv}X$를 나타내는 부등식은 그대로 두고 $Ax\le b$에만 가격을 매기면, 하계가 2단계의 최솟값과 같은 가격 $\lambda\ge0$이 있다.</li>
+<li>이때의 dual function은 1단계에 따라 $q$다. Weak duality에 따라 다른 가격의 하계도 이 최솟값 이하이므로, $q$의 최댓값은 이 최솟값과 같다.</li>
+</ul>
+</li>
+</ol>
+<p><b>이 증명이 뜻하는 것.</b> 가격을 어떻게 정해도 하계는 섞은 점에서 구한 최솟값보다 커질 수 없고, 알맞은 가격에서는 이 최솟값과 같다.</p>
+</details>
+</div>
+
+<p>원래 문제에 최적값이 있을 때, 그 값과 가장 큰 하계의 차이를 <b>duality gap</b>이라고 한다. 지도에서는 $11-8=3$이다. <a href="152-constrained-optimization.html">Linear programming duality</a> 장에서는 primal과 dual에서 하나씩 정한 해의 목적값 차이를 그렇게 불렀고, 여기서는 두 문제의 최적값의 차이를 말한다.</p>
+
+<h3 id="split">문제를 나누어 11을 증명한다</h3>
+
+<p>하계 8만으로는 OACD가 가장 싸다는 것을 알 수 없다. <a href="157-integer-programming.html#def-branch-and-bound">Branch and bound</a>처럼 BD를 쓰는지에 따라 경로를 두 경우로 나누고, 각각 한도에 가격을 매겨 보자.</p>
+
+<ul>
+<li><b>BD를 쓰지 않는다.</b> 가격 1에서 BD를 빼고 최단 경로 문제를 풀면 OACD의 $3+8+7$과 OBCD의 $7+4+7$이 모두 최솟값 18이다. 7을 빼면 하계는 11이다. OACD는 7시간이 걸려 한도를 지키고 비용도 11이므로 이 가운데 가장 싸다.</li>
+<li><b>BD를 쓴다.</b> B까지의 최단 경로에 BD를 이으면 된다. OBD의 가격을 매긴 비용 $6+\lambda$가 11이 되게 가격을 5로 정하자. OABD는 $4+7\cdot5=39$다. 하계가 11이므로 한도를 지키면서 11보다 싼 경로는 여기에 없다.</li>
+</ul>
+
+<p>그러므로 최적값은 11이다.</p>
+
+<h2 id="lp">LP bound와 비교한다</h2>
+
+<p><a href="157-integer-programming.html#def-relaxation">Integer programming</a> 장에서는 정수 조건을 빼서 LP bound를 구했다. 가장 큰 하계는 LP bound보다 좋을까?</p>
+
+<p>정수 문제의 제약 가운데 $Ax\le b$에는 가격을 매기고, 나머지 일차부등식과 일차방정식은 정수 조건과 함께 남긴다. 남긴 일차식의 제약만 만족하는 점의 집합을 $P_0$이라고 하면 $X=P_0\cap\mathbb Z^n$이다.</p>
+
+<div class="box theorem" id="thm-compare">
+<p class="box-label">정리 · LP bound와의 비교</p>
+<p>$P_0\subset\mathbb R^n$이 bounded polyhedral set이고 $X=P_0\cap\mathbb Z^n$이라고 하자. $x\in X$, $Ax\le b$에서 $c^Tx$를 가장 작게 하는 문제에 feasible solution이 있고 최적값이 $z^*$라고 하자. LP relaxation의 영역 $P=P_0\cap\{x\mid Ax\le b\}$에서 구한 $c^Tx$의 최솟값을 $z_{\mathrm{LP}}$라고 하면 다음이 성립한다.</p>
+$$z_{\mathrm{LP}}\le\max_{\lambda\ge0}q(\lambda)\le z^*$$
+<p>$\operatorname{conv}X=P_0$이면 $z_{\mathrm{LP}}=\max_{\lambda\ge0}q(\lambda)$다.</p>
+</div>
+
+<p>$P_0$이 bounded이므로 $X$는 유한집합이다. $P_0$은 $X$를 포함하는 convex set이라 $X$의 점을 섞은 점도 모두 포함한다.</p>
+
+$$X\subseteq\operatorname{conv}X\subseteq P_0$$
+
+<p>세 집합에서 각각 $Ax\le b$를 만족하는 점만 남기고 $c^Tx$의 최솟값을 구하자. 집합이 클수록 최솟값은 작거나 같다. $X$에서는 $z^*$, $P_0$에서는 $z_{\mathrm{LP}}$이고, $\operatorname{conv}X$에서는 <a href="#thm-best">앞의 정리</a>에 따라 가장 큰 하계다. $\operatorname{conv}X=P_0$이면 이 두 집합에서 구한 최솟값이 같다.</p>
+
+<h3 id="flow">지도에서는 두 하계가 같다</h3>
+
+<p>길마다 지나가는 짐의 양을 변수로 두자. 남긴 제약은 세 가지다. O에서 나가는 양은 1이고, A, B, C에서는 들어온 양과 나간 양이 같으며, 각 길의 양은 0 이상 1 이하다. 이 제약을 모두 만족하는 점의 집합이 $P_0$이다. 회로가 없으므로 $P_0$의 정수 점은 O에서 D로 가는 경로 하나를 나타낸다. 경로를 섞은 점은 모두 $P_0$에 있다. 거꾸로 $P_0$의 점도 모두 경로를 섞은 점이다. 양이 0보다 큰 길을 따라가면 경로가 하나 나오고, 그 경로로 가는 양을 빼는 계산을 되풀이하면 남는 양이 없기 때문이다. 그러므로 $\operatorname{conv}X=P_0$이고, LP bound도 8이다. LP relaxation의 답은 앞에서 본 $(0,1,0,0,\frac14,\frac34,\frac14)$이다.</p>
+
+<details id="decompose">
+<summary>$P_0$의 점을 경로로 나누는 차례</summary>
+<ol>
+<li>양이 0보다 큰 길을 따라 O에서 출발한다. A, B, C에 들어온 양은 그대로 나가므로 이어 갈 길이 있다. 회로가 없어 같은 지점에 다시 오지 않으므로 D에 도착한다.</li>
+<li>이렇게 얻은 경로의 길 가운데 양이 가장 적은 길을 찾는다. 그 양만큼을 이 경로의 비율로 정하고, 경로의 모든 길에서 뺀다.</li>
+<li>양이 0보다 큰 길이 적어도 하나 줄어든다. A, B, C에서는 들어온 양과 나간 양이 여전히 같다.</li>
+<li>O에서 나가는 양이 0이 될 때까지 되풀이한다. 길이 일곱이므로 유한 번에 끝난다. 이때 남는 양도 없다. 있다면 그 길을 거꾸로 따라가 O에 이르러야 하기 때문이다.</li>
+</ol>
+
+<p>뺀 비율을 모두 더하면 처음에 O에서 나간 양인 1이다. 그러므로 처음의 점은 이 비율로 경로를 섞은 점이다.</p>
+</details>
+
+<p>하계는 같지만, 가격을 매기면 한도까지 넣은 LP 대신 최단 경로 문제만 되풀이해서 이 하계에 가까워질 수 있다.</p>
+
+<h2 id="which">어느 제약에 가격을 매길까</h2>
+
+<p>가장 큰 하계가 LP bound보다 클 때도 있을까? <a href="157-integer-programming.html#problem">공방 문제</a>에서 확인하자. 선반 $x$개와 의자 $y$개를 만들어 이익 $4x+5y$를 가장 크게 한다. $x$, $y$는 0 이상인 정수다.</p>
+
+$$\begin{aligned}5x+3y&\le17&&\text{(재료)}\\x+2y&\le5&&\text{(시간)}\end{aligned}$$
+
+<p>최대 이익은 14이고 LP bound는 $\frac{116}7\approx16.57$이다. 이번에는 최대화하므로 쓴 양에서 한도를 뺀 값에 가격을 곱해 이익에서 뺀다. 남긴 제약을 만족하는 정수 점에서 구한 이 값의 최댓값은 최대 이익의 상계이고, 작을수록 좋다. 목적함수의 부호를 바꾸어 최소화하면 앞의 정리를 그대로 쓸 수 있다. 아래의 두 가격이 가장 좋다는 것은 그림 다음에 확인한다.</p>
+
+<p><b>시간에 가격 2를 매긴다.</b> 가격을 매긴 이익은 $4x+5y-2(x+2y-5)=2x+y+10$이 된다. 재료 제약을 만족하는 정수 점에서는 $2x+y\le6$이다. 그래서 상계는 16이다.</p>
+
+<details id="six">
+<summary>$2x+y\le6$인 까닭</summary>
+<p>$2x+y\ge7$이라고 하면 $y\ge7-2x$이므로 재료를 $5x+3(7-2x)=21-x$ 이상 쓴다. 이것이 17 이하이려면 $x\ge4$여야 하는데, 그러면 선반에만 20이 들어 한도를 넘는다.</p>
+</details>
+
+<p><b>재료에 가격 $\frac37$을 매긴다.</b> 가격을 매긴 이익은 $4x+5y-\frac37(5x+3y-17)=\frac{13}7(x+2y)+\frac{51}7$이 된다. 시간 제약에서 $x+2y\le5$이므로 상계는 $\frac{116}7$이다.</p>
+
+<figure id="fig-workshop">
+<div class="small-multiples two">
+<div><p class="cell-title">시간에 가격을 매긴다</p><svg class="plot" viewBox="0 0 270 264" width="300" role="img" aria-label="시간 제약의 경계 가운데 재료 제약을 만족하는 정수 점의 convex hull에 있는 부분에서 이익이 가장 큰 점은 (7/3, 4/3)이고 이익은 16이다. LP relaxation의 답 (19/7, 8/7)은 convex hull 밖에 있다."><path d="M30 226L149 226L30 27.7Z" style="fill:none;stroke:var(--muted);stroke-width:1.4"/><path class="area fill-accent" d="M30 226L135 226L65 86L30 51Z"/><text class="tick" x="30" y="244" text-anchor="middle">0</text><text class="tick" x="65" y="244" text-anchor="middle">1</text><text class="tick" x="22" y="195" text-anchor="end">1</text><text class="tick" x="100" y="244" text-anchor="middle">2</text><text class="tick" x="22" y="160" text-anchor="end">2</text><text class="tick" x="135" y="244" text-anchor="middle">3</text><text class="tick" x="22" y="125" text-anchor="end">3</text><text class="tick" x="170" y="244" text-anchor="middle">4</text><text class="tick" x="22" y="90" text-anchor="end">4</text><text class="tick" x="205" y="244" text-anchor="middle">5</text><text class="tick" x="22" y="55" text-anchor="end">5</text><text class="tick" x="240" y="244" text-anchor="middle">6</text><text class="tick" x="22" y="20" text-anchor="end">6</text><path class="axis" fill="none" d="M30 10L30 226L262 226"/><path class="line warm dashed" d="M30 138.5L205 226"/><circle class="dot curve" cx="30" cy="226" r="4"/><circle class="dot curve" cx="30" cy="191" r="4"/><circle class="dot curve" cx="30" cy="156" r="4"/><circle class="dot curve" cx="30" cy="121" r="4"/><circle class="dot curve" cx="30" cy="86" r="4"/><circle class="dot curve" cx="30" cy="51" r="4"/><circle class="dot curve" cx="65" cy="226" r="4"/><circle class="dot curve" cx="65" cy="191" r="4"/><circle class="dot curve" cx="65" cy="156" r="4"/><circle class="dot curve" cx="65" cy="121" r="4"/><circle class="dot curve" cx="65" cy="86" r="4"/><circle class="dot curve" cx="100" cy="226" r="4"/><circle class="dot curve" cx="100" cy="191" r="4"/><circle class="dot curve" cx="100" cy="156" r="4"/><circle class="dot curve" cx="135" cy="226" r="4"/><circle class="dot hollow" cx="125" cy="186" r="4"/><circle class="dot accent" cx="111.7" cy="179.3" r="6"/><text class="label accent" x="120.7" y="170.3" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(7/3, 4/3)</text><text class="label" x="262" y="24" text-anchor="end" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">남긴 5x + 3y ≤ 17</text><text class="label warm" x="262" y="44" text-anchor="end" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">가격 x + 2y ≤ 5</text><text class="tick" x="262" y="260" text-anchor="end">선반 x</text><text class="tick" x="36" y="16" text-anchor="start">의자 y</text></svg></div>
+<div><p class="cell-title">재료에 가격을 매긴다</p><svg class="plot" viewBox="0 0 270 264" width="300" role="img" aria-label="재료 제약의 경계 가운데 시간 제약을 만족하는 정수 점의 convex hull에 있는 부분에서 이익이 가장 큰 점은 (19/7, 8/7)이고 이익은 116/7이다."><path d="M30 226L205 226L30 138.5Z" style="fill:none;stroke:var(--muted);stroke-width:1.4"/><path class="area fill-accent" d="M30 226L205 226L65 156L30 156Z"/><text class="tick" x="30" y="244" text-anchor="middle">0</text><text class="tick" x="65" y="244" text-anchor="middle">1</text><text class="tick" x="22" y="195" text-anchor="end">1</text><text class="tick" x="100" y="244" text-anchor="middle">2</text><text class="tick" x="22" y="160" text-anchor="end">2</text><text class="tick" x="135" y="244" text-anchor="middle">3</text><text class="tick" x="22" y="125" text-anchor="end">3</text><text class="tick" x="170" y="244" text-anchor="middle">4</text><text class="tick" x="22" y="90" text-anchor="end">4</text><text class="tick" x="205" y="244" text-anchor="middle">5</text><text class="tick" x="22" y="55" text-anchor="end">5</text><text class="tick" x="240" y="244" text-anchor="middle">6</text><text class="tick" x="22" y="20" text-anchor="end">6</text><path class="axis" fill="none" d="M30 10L30 226L262 226"/><path class="line warm dashed" d="M30 27.7L149 226"/><circle class="dot curve" cx="30" cy="226" r="4"/><circle class="dot curve" cx="30" cy="191" r="4"/><circle class="dot curve" cx="30" cy="156" r="4"/><circle class="dot curve" cx="65" cy="226" r="4"/><circle class="dot curve" cx="65" cy="191" r="4"/><circle class="dot curve" cx="65" cy="156" r="4"/><circle class="dot curve" cx="100" cy="226" r="4"/><circle class="dot curve" cx="100" cy="191" r="4"/><circle class="dot curve" cx="135" cy="226" r="4"/><circle class="dot curve" cx="135" cy="191" r="4"/><circle class="dot curve" cx="170" cy="226" r="4"/><circle class="dot curve" cx="205" cy="226" r="4"/><circle class="dot accent" cx="125" cy="186" r="6"/><text class="label accent" x="134" y="177" text-anchor="start" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">(19/7, 8/7)</text><text class="label" x="262" y="24" text-anchor="end" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">남긴 x + 2y ≤ 5</text><text class="label warm" x="262" y="44" text-anchor="end" style="paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round">가격 5x + 3y ≤ 17</text><text class="tick" x="262" y="260" text-anchor="end">선반 x</text><text class="tick" x="36" y="16" text-anchor="start">의자 y</text></svg></div>
+</div>
+<figcaption><b>남긴 정수 점을 섞은 영역과 가격을 매긴 제약.</b> 회색 삼각형의 내부와 경계가 남긴 제약의 영역이고, 칠한 부분은 그 영역에 있는 정수 점의 convex hull이다. 주황색 점선은 가격을 매긴 제약의 경계다. 청록색 점에서는 이익이 상계와 같다. 첫째 그림의 속이 빈 점은 LP relaxation의 답이고, 칠한 부분 밖에 있다.</figcaption>
+</figure>
+
+<p>가격을 바꾸면 상계를 더 줄일 수 있을까? 청록색 점은 남긴 정수 점을 섞은 점이고 가격을 매긴 제약을 등호로 만족한다. 그래서 가격을 바꾸어도 이 점의 가격을 매긴 이익은 각각 16과 $\frac{116}7$ 그대로다. 상계는 이 값 이상이므로 더 줄일 수 없다.</p>
+
+<p>시간에 가격을 매긴 상계 16은 LP bound $\frac{116}7$보다 좋다. 다만 이 공방에서는 이익이 정수이므로 LP bound도 내림하면 16이 된다.</p>
+
+<p>시간에 가격을 매길 때 남긴 정수 점의 convex hull은 재료 제약의 영역보다 작아서 LP relaxation의 답 $(\frac{19}7,\frac87)$을 포함하지 않는다. 그래서 상계가 LP bound보다 작아졌다. 대신 가격마다 정수 문제를 풀어야 한다.</p>
+
+<p>재료에 가격을 매길 때도 남긴 정수 점의 convex hull은 시간 제약의 영역보다 작다. $(0,\frac52)$를 포함하지 않는다. 그래도 LP relaxation의 답 $(\frac{19}7,\frac87)$은 포함하므로 상계는 LP bound와 같다. $\operatorname{conv}X=P_0$은 두 값이 같기 위한 충분조건이지만 필요조건은 아니다.</p>
+
+<h2 id="answer">처음 질문에 답한다</h2>
+
+<div class="box key" id="key-answer">
+<p class="box-label">질문의 답</p>
+<p>가격을 가장 좋게 정하면 <a href="#thm-compare">LP bound 이상이고 원래 최적값 이하</a>인 하계를 얻는다. 이 하계는 남긴 제약과 정수 조건을 만족하는 점을 섞어도 된다고 할 때의 최솟값이다. 가격을 매긴 제약 $Ax\le b$는 섞은 점도 만족해야 한다.</p>
+<p>조건은 다음과 같다. 남긴 일차식의 제약만 만족하는 점의 집합 $P_0$이 bounded polyhedral set이고 $X=P_0\cap\mathbb Z^n$이며, 목적함수와 가격을 매긴 제약이 일차식이고, 원래 문제에 feasible solution이 있다.</p>
+<ul>
+<li>$\operatorname{conv}X=P_0$이면 가장 큰 하계는 LP bound와 같다. $\operatorname{conv}X\ne P_0$이면 LP bound보다 클 수도 있다.</li>
+<li>섞은 점에서 구한 최솟값이 원래 최적값보다 작으면 duality gap이 남는다.</li>
+</ul>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<ul>
+<li>결정 몇 개를 정해 두면 쉬워지는 문제도 있다. 예를 들어 어느 창고를 열지 정하면 수송 문제만 남는다. 이 결정은 어떻게 고쳐 가야 할까? <a href="747-benders-decomposition.html">Benders decomposition</a> 장에서 다룰 예정이다.</li>
+<li>제약에 가격을 매기면 문제가 여러 개로 나뉘기도 한다. 이런 문제는 <a href="792-dual-decomposition.html">dual decomposition</a> 장에서 다룰 예정이다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap">
+<p class="box-label">이 장에서 기억할 것</p>
+<ul>
+<li><a href="#def-relaxation">Lagrangian relaxation</a>에서는 최소화 문제의 제약 $g_i(x)\le0$을 일부 빼고, $g_i(x)$에 가격을 곱해 목적함수에 더한다. 가격이 0 이상이면 이 문제의 infimum은 원래 최적값의 하계다.</li>
+<li>한도를 넘으면 가격을 올리고, 한도가 남으면 내리되 0보다 작게 하지는 않는다. 하계가 작아질 수도 있으므로 <a href="#price-step">가장 큰 하계를 기록</a>한다.</li>
+<li>$X$가 유한집합이고 목적함수와 가격을 매긴 제약이 일차식이며 원래 문제에 feasible solution이 있다고 하자. 가장 큰 하계는 <a href="#thm-best">$X$의 점을 섞은 점 가운데 가격을 매긴 제약도 만족하는 점에서 구한 최솟값</a>이다.</li>
+</ul>
+</div>
+
+<h3 id="check-questions">확인 질문</h3>
+
+<div class="box try" id="check-feasible">
+<p class="box-label">1. 한도를 지키는 경로가 나왔을 때</p>
+<ul>
+<li>(가) 한도 7시간, 가격 3에서는 한도를 지키는 OBCD가 나온다. 가격 3의 계산만으로 이 경로가 최적임을 보일 수 있는가? 7시간 안에 도착하면서 OBCD보다 싼 경로가 있으면 찾아보자.</li>
+<li>(나) 한도를 8시간으로 바꾸고 가격 1을 매긴다. 어떤 경로가 나오고, 그 경로는 최적인가?</li>
+</ul>
+<details>
+<summary>답 보기</summary>
+<ul>
+<li>(가) 보일 수 없다. 비용은 14이고 하계는 $14-3\cdot3=5$다. 최적값이 5 이상 14 이하라는 것만 안다. 7시간이 걸리고 비용이 11인 OACD가 더 싸다.</li>
+<li>(나) 가격이 1로 같으므로 길마다 구한 값은 그대로다. 합이 가장 작은 경로는 OBD이고 그 합은 14다. 이번에는 8을 빼므로 하계는 6이다. OBD는 꼭 8시간이 걸려 한도를 지키고 비용도 6이다. 비용이 하계와 같으므로 최적이다.</li>
+</ul>
+</details>
+</div>
+
+<div class="box try" id="check-step">
+<p class="box-label">2. 가격 고치기</p>
+<p>한도가 7시간인 문제에서 가격 2.5로 계산을 시작한다.</p>
+<ul>
+<li>(가) $\eta=0.2$일 때 다음 가격과 그 하계를 구해 보자.</li>
+<li>(나) $\eta=1$일 때 다음 가격과 그 하계를 구해 보자.</li>
+<li>(다) (가)와 (나)에서 처음 가격의 하계와 다음 가격의 하계를 비교하자. 기록할 값은 각각 얼마인가?</li>
+</ul>
+<details>
+<summary>답 보기</summary>
+<p>가격 2.5에서는 OBCD가 나오고 하계는 $14-3\cdot2.5=6.5$다. (시간 − 7)은 −3이다.</p>
+<ul>
+<li>(가) 다음 가격은 $2.5+0.2\cdot(-3)=1.9$이고 하계는 $6+1.9=7.9$다.</li>
+<li>(나) $2.5+1\cdot(-3)=-0.5$는 음수이므로 다음 가격은 0이고 하계는 4다.</li>
+<li>(다) (가)에서는 7.9, (나)에서는 6.5다.</li>
+</ul>
+<p>(가)에서 $0.2g(\hat x)$를 더하지 않고 빼면 가격이 3.1로 올라가고 하계는 4.7로 작아진다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-lp">
+<p class="box-label">3. LP bound보다 큰가</p>
+<p>정수 $z$가 $0\le2z\le3$, $4z\le5$를 만족할 때 $-z$를 가장 작게 하려고 한다. $0\le2z\le3$은 남기고 $4z\le5$에 가격을 매긴다. 가장 큰 하계와 LP bound를 비교해 보자. Duality gap은 얼마인가?</p>
+<details>
+<summary>답 보기</summary>
+<p>$P_0=[0,\frac32]$이고 $P=[0,\frac54]$이므로 LP bound는 $-\frac54$다.</p>
+<p>$X=\{0,1\}$이므로 가격 0에서 하계는 −1이다. $z=1$에서 가격을 매긴 목적함수의 값은 $-1+\lambda(4-5)=-1-\lambda$이므로 어느 $\lambda\ge0$에서나 $q(\lambda)\le-1-\lambda\le-1$이다. 그래서 가장 큰 하계는 −1이고 LP bound보다 크다. 최적값도 −1이므로 duality gap은 0이다.</p>
+</details>
+</div>
+
+<!-- BODY:END -->
 
 </article>
 </main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  function byId(id) { return document.getElementById(id); }
+  function halo(node) { node.setAttribute('style', 'paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round'); }
+  function num(x) { return String(Math.round(x * 1000) / 1000).replace('-', '−'); }
+  /* 경로마다 이름, 시간, 비용과 이름을 쓸 위치 */
+  var paths = [
+    ['OABD', 14, 4, { dx: 0, dy: 20, anchor: 'middle' }], ['OBD', 8, 6, { dx: 8, dy: 17 }], ['OACD', 7, 11, { dx: 9, dy: 5 }],
+    ['OABCD', 10, 12, { dx: 9, dy: -5 }], ['OBCD', 4, 14, { dx: 8, dy: -7 }]
+  ];
+  function value(p, l) { return p[2] + l * (p[1] - 7); }
+  function q(l) { return Math.min.apply(null, paths.map(function (p) { return value(p, l); })); }
+
+  /* 가격이 1/3과 2일 때 경로가 바뀌므로 슬라이더가 두 값에 꼭 멈추게 한다 */
+  var prices = [0, 0.2, 1 / 3, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4];
+  var slider = byId('line-v');
+  function price() { return prices[Number(slider.value)]; }
+  function name(l) { return l === 1 / 3 ? '1/3' : num(l); }
+  function lowest(l) { return paths.filter(function (p) { return Math.abs(value(p, l) - q(l)) < 1e-9; }); }
+  var plane = Plot.create(byId('line-plot'), {
+    x: [0, 16], y: [0, 16], xTicks: [0, 4, 7, 10, 14], yTicks: [0, 4, 8, 11, 14], xLabel: '시간', 
+    aspect: 0.86, maxWidth: 480, pad: { l: 34, r: 12, t: 30, b: 40 },
+    label: '다섯 경로의 시간과 비용, 가격을 매긴 비용이 가장 작은 경로를 지나는 직선'
+  }, function (fig) {
+    var l = price(), v = q(l), on = lowest(l);
+    fig.text([0, 16], '비용 (만 원)', { cls: 'muted', dx: -28, dy: -10 });
+    fig.line([7, 0], [7, 16], { cls: 'muted dashed' });
+    fig.line([0, v + 7 * l], [16, v - 9 * l], { cls: 'accent' });
+    paths.forEach(function (p) {
+      var hit = on.indexOf(p) >= 0;
+      fig.point([p[1], p[2]], { cls: 'curve', r: hit ? 6.5 : 4.5 });
+      halo(fig.text([p[1], p[2]], p[0], p[3]));
+    });
+    fig.point([7, v], { cls: 'accent', r: 5.5 });
+    halo(fig.text([7, v], num(v), { cls: 'accent', dx: -9, dy: 15, anchor: 'end' }));
+  });
+  function show() {
+    var l = price(), names = lowest(l).map(function (p) { return p[0]; }).join(', ');
+    byId('line-value').textContent = name(l);
+    slider.setAttribute('aria-valuetext', '가격 ' + name(l));
+    byId('line-readout').innerHTML = '<span>직선이 지나는 경로: ' + names + '</span><span>하계 q(λ) = <b>' + (l === 1 / 3 ? '약 ' : '') + num(q(l)) + '</b></span>';
+    plane.redraw();
+  }
+  slider.addEventListener('input', show);
+  show();
+
+  /* 가격을 고친 차례 */
+  var walk = [], l = 0, best = -Infinity;
+  for (var k = 0; k <= 6; k++) {
+    walk.push([l, q(l), q(l) < best]);
+    best = Math.max(best, q(l));
+    l = Math.max(0, l + (lowest(l)[0][1] - 7) / (2 * (k + 1)));
+  }
+  var place = [{ dx: 9, dy: 5 }, { dx: 9, dy: 2 }, { dx: 9, dy: 2 }, { dx: 9, dy: 4 }, { dx: -7, dy: 12, anchor: 'end' }, { dx: -2, dy: -10, anchor: 'middle' }, { dx: 9, dy: -1 }];
+  Plot.create(byId('steps-plot'), {
+    x: [0, 4], y: [2, 9], xTicks: [0, 1, 2, 3, 4], yTicks: [2, 4, 6, 8], xLabel: '가격 λ', yLabel: '하계 (만 원)',
+    aspect: 0.72, maxWidth: 520, pad: { l: 30, r: 14, t: 14, b: 40 },
+    label: '가격에 따른 하계의 꺾은선과 가격을 여섯 번 고치며 구한 점. 가격은 0, 3.5, 2.75, 2.25, 1.875, 1.975, 2.058의 차례로 바뀐다'
+  }, function (fig) {
+    [[0, 1 / 3], [1 / 3, 2], [2, 4]].forEach(function (r) { fig.line([r[0], q(r[0])], [r[1], q(r[1])], { cls: 'accent' }); });
+    walk.forEach(function (p, i) {
+      fig.point(p, { cls: p[2] ? 'hollow' : 'curve', r: 4.5 });
+      halo(fig.text(p, String(i), place[i]));
+    });
+  });
+});
+</script>
 </body>
 </html>
