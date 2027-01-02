@@ -48,7 +48,7 @@ A&amp;=\begin{pmatrix}2&amp;-2&amp;0&amp;0\\0&amp;0&amp;1&amp;-1\end{pmatrix}\\
 B&amp;=\begin{pmatrix}0&amp;0&amp;-2&amp;2\\2&amp;-2&amp;0&amp;0\end{pmatrix}
 \end{aligned}
 $$
-<p>We can rotate or reflect all the points of $A$ at once to bring them close to the points of $B$. Choose a length- and angle-preserving <a href="../chapters/090-orthonormal-bases.html">orthogonal matrix</a> $Q$ to minimize the sum of the squared distances between corresponding points. This sum is $\|QA-B\|_F^2$, the square of the <a href="../chapters/101-low-rank-approximation.html">Frobenius norm</a> of $QA-B$.</p>
+<p>An <a href="../chapters/090-orthonormal-bases.html">orthogonal matrix</a> $Q$ rotates or reflects all the columns of $A$ together, preserving lengths and angles. We want to minimize the sum of the squared distances between corresponding points. Each column of $QA-B$ is the difference between a pair of points, so we get this sum by squaring every entry of $QA-B$ and adding the squares. We write the result as $\|QA-B\|_F^2$, where $\|QA-B\|_F$ is the <a href="../chapters/101-low-rank-approximation.html">Frobenius norm</a> of $QA-B$.</p>
 <div class="box definition" id="def-procrustes">
   <p class="box-label">Definition and solution · Orthogonal Procrustes problem</p>
   <p>Let the columns of two real $p\times n$ matrices $A,B$ be corresponding vectors. The <b>orthogonal Procrustes problem</b> asks for a $p\times p$ matrix $Q$ with $Q^TQ=I_p$ that minimizes $\|QA-B\|_F^2$. Compute the following <a href="../chapters/099-singular-values.html#thm-svd">SVD</a> to obtain a solution.</p>
@@ -98,30 +98,48 @@ $$
 </figure>
 <div class="box proof" id="proof-procrustes">
   <p class="box-label">Proof · Why $UV^T$ gives the best alignment</p>
+  <p>Since $Q$ preserves lengths, we only need to compare the dot products of corresponding vectors. The SVD of $BA^T$ lets us write the sum of these dot products as a weighted sum of the singular values, each with a coefficient at most 1. Write $\sigma_j$ for the $j$th diagonal entry of $\Sigma$.</p>
   <ol>
-    <li>
-      <p><b>Separate the terms that stay fixed.</b> Write $a_i,b_i$ for the columns of $A,B$. Since $Q$ is orthogonal, $\|Qa_i\|=\|a_i\|$. Expanding and summing the squared distances gives</p>
-      $$
-      \begin{aligned}
-      \|QA-B\|_F^2&amp;=\|A\|_F^2+\|B\|_F^2\\
-      &amp;\quad-2\sum_ib_i^TQa_i
-      \end{aligned}
-      $$
-      <p>The first two terms are fixed, so we maximize the sum of the dot products in the last term.</p>
+    <li><details><summary><b>The sum of squared distances is smallest when the sum of dot products is largest.</b></summary>
+      <ul>
+        <li>Let $a_i$ and $b_i$ be the $i$th columns of $A$ and $B$, respectively. Since $Q^TQ=I$, we have $\|Qa_i\|=\|a_i\|$.</li>
+        <li>Expanding $\|Qa_i-b_i\|^2$ and summing over $i$ gives
+          $$\begin{aligned}
+          &amp;\|QA-B\|_F^2\\
+          &amp;=\|A\|_F^2+\|B\|_F^2\\
+          &amp;\quad-2\sum_i b_i^TQa_i.
+          \end{aligned}$$</li>
+        <li>The first two terms are fixed. Since the sum of dot products has coefficient $-2$, increasing that sum decreases the sum of squared distances.</li>
+      </ul></details>
     </li>
-    <li>
-      <p><b>Express the sum of dot products as a trace.</b> Adding the diagonal entries gives $\sum_i b_i^TQa_i=\operatorname{tr}(Q^TBA^T)$. Substitute $BA^T=U\Sigma V^T$.</p>
-      $$\operatorname{tr}(Q^TBA^T)=\operatorname{tr}(V^TQ^TU\Sigma)$$
-      <p>We used the <a href="../chapters/096-diagonalizability.html">trace</a> identity $\operatorname{tr}(LR)=\operatorname{tr}(RL)$. Both sides equal $\sum_{i,j}L_{ij}R_{ji}$.</p>
+    <li><details><summary><b>The sum of dot products is the trace of $V^TQ^TU\Sigma$.</b></summary>
+      <ul>
+        <li>Each dot product $b_i^TQa_i$ equals its transpose $a_i^TQ^Tb_i$, the $i$th diagonal entry of $A^TQ^TB$. Their sum is therefore the <a href="../chapters/096-diagonalizability.html">trace</a> of $A^TQ^TB$.</li>
+        <li>Whenever both $LR$ and $RL$ are defined, their traces agree even if the products have different sizes. In each case, adding the diagonal entries gives $\sum_{i,j}L_{ij}R_{ji}$.</li>
+        <li>Use this identity to move $A^T$ to the end of the product. Substitute $BA^T=U\Sigma V^T$ and use the identity again to move $V^T$ to the front.
+          $$\begin{aligned}
+          &amp;\sum_i b_i^TQa_i\\
+          &amp;=\operatorname{tr}(Q^TBA^T)\\
+          &amp;=\operatorname{tr}(V^TQ^TU\Sigma).
+          \end{aligned}$$</li>
+      </ul></details>
     </li>
-    <li>
-      <p><b>Choose $Q$ so each singular value has coefficient 1.</b> The matrix $K=V^TQ^TU$ is orthogonal. Its diagonal entry $K_{jj}$ belongs to a column of unit length, so $K_{jj}\le1$. Write $\sigma_j$ for the $j$th diagonal entry of $\Sigma$. Since $\sigma_j\ge0$, we get</p>
-      $$\operatorname{tr}(K\Sigma)=\sum_j\sigma_jK_{jj}\le\sum_j\sigma_j$$
-      <p>When $Q=UV^T$, we have $K=I$ and attain the maximum. Thus this choice of $Q$ minimizes the original sum of squared distances.</p>
+    <li><details><summary><b>At $Q=UV^T$, the sum of dot products reaches its maximum of $\sum_j\sigma_j$.</b></summary>
+      <ul>
+        <li>The matrix $K=V^TQ^TU$ is orthogonal because it is a product of orthogonal matrices.</li>
+        <li>Each diagonal entry $K_{jj}$ belongs to a column of unit length, so $K_{jj}\le1$.</li>
+        <li>Since $\Sigma$ is diagonal and each $\sigma_j\ge0$, we have
+          $$\begin{aligned}
+          \operatorname{tr}(K\Sigma)&amp;=\sum_j\sigma_jK_{jj}\\
+          &amp;\le\sum_j\sigma_j.
+          \end{aligned}$$</li>
+        <li>The choice $Q=UV^T$ is orthogonal and gives $K=V^TVU^TU=I$. Equality holds, so this $Q$ minimizes the sum of squared distances.</li>
+      </ul></details>
     </li>
   </ol>
+  <p><b>What this proof tells us.</b> The singular values of $BA^T$ tell us whether the best alignment is unique. If all are positive, attaining the maximum forces every diagonal entry of $K$ to equal 1. Each column has unit length, so all other entries vanish, leaving only $K=I$ and hence $Q=UV^T$. If $\sigma_j=0$, changing just the $j$th diagonal entry of $I$ to $-1$ gives another orthogonal matrix $K$ that attains the same maximum. Solving for $Q$ gives a second solution, $Q=UK^TV^T$.</p>
 </div>
-<p>When the two sets of points have different centroids, subtract their respective means, find $Q$, and add the target mean after applying $Q$ to the centered source points. In this way we obtain a least-squares alignment with translation as well. The orthogonal constraint allows reflections. A physical rotation requires the additional constraint $\det Q=1$, which can change the solution. In 1966 Peter Schönemann studied a solution of the orthogonal Procrustes problem that also accommodates rank-deficient data. <a href="https://doi.org/10.1007/BF02289451">Schönemann's paper</a></p>
+<p>If either centroid is away from the origin, subtract the mean of each set from its points and find $Q$ for the centered sets. Apply $Q$ to the centered points of $A$ and add the mean of $B$. This minimizes the sum of squared distances when we allow translations as well. The orthogonal constraint allows reflections. A physical rotation requires the additional constraint $\det Q=1$, which can change the solution. In 1966 Peter Schönemann studied a solution of the orthogonal Procrustes problem that also covers the case where the rank of $BA^T$ is less than $p$. <a href="https://doi.org/10.1007/BF02289451">Schönemann's paper</a></p>
 <p><b>Spatial measurement.</b> Given corresponding points on an object measured in two coordinate systems, we can align their centers and rotate them to reduce errors. In 1987, Arun, Huang, and Blostein studied a method for computing the rotation and translation of corresponding sets of three-dimensional points using a $3\times3$ SVD. <a href="https://research.cs.queensu.ca/home/cisc472/Lectures/Arun/Arun1987.pdf">Research paper</a></p>
 <!-- BODY:END -->
 

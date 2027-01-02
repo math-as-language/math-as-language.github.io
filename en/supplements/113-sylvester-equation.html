@@ -42,7 +42,7 @@
 
 <p>The <a href="../chapters/106-hermitian-and-unitary-matrices.html">Schur decomposition</a> expresses a square complex matrix in an orthonormal basis as an upper triangular matrix $T$. Split its rows and columns at the same point. This gives a zero lower-left block and square diagonal blocks $P$ and $Q$, of sizes $p\times p$ and $q\times q$.</p>
 $$T=\begin{pmatrix}P&amp;F\\0&amp;Q\end{pmatrix}$$
-<p>Clearing $F$ would make $T$ block diagonal, so the first $p$ and last $q$ components of a vector would no longer affect each other. To <a href="../chapters/113-block-matrices.html#block-inverse">find the inverse in blocks</a>, we chose the left factor $E_L$ and the right factor $E_R$ separately. To represent the same map in a different basis we need a <a href="../chapters/088-change-of-basis.html">similar matrix</a> $W^{-1}TW$. Multiplication by $W$ on the right forces us to multiply by $W^{-1}$ on the left. The following two matrices are inverses. Here $I_p$ is the $p\times p$ identity matrix.</p>
+<p>Clearing $F$ would make $T$ block diagonal, so the first $p$ and last $q$ components of a vector would no longer affect each other. To <a href="../chapters/113-block-matrices.html#block-inverse">find the inverse in blocks</a>, we multiplied $M$ on the left by $E_L$ and on the right by $E_R$. We could choose these factors independently. To represent the same map in a different basis we need a <a href="../chapters/088-change-of-basis.html">similar matrix</a> $W^{-1}TW$. Multiplication by $W$ on the right forces us to multiply by $W^{-1}$ on the left. The following two matrices are inverses. Here $I_p$, read “$I$ sub $p$,” is the $p\times p$ identity matrix.</p>
 $$
 W=\begin{pmatrix}I_p&amp;X\\0&amp;I_q\end{pmatrix},
 \quad W^{-1}=\begin{pmatrix}I_p&amp;-X\\0&amp;I_q\end{pmatrix}
@@ -56,19 +56,65 @@ $$W^{-1}TW=\begin{pmatrix}P&amp;F+PX-XQ\\0&amp;Q\end{pmatrix}$$
 </div>
 <div class="box theorem" id="thm-sylvester">
   <p class="box-label">Theorem · Uniqueness for the Sylvester equation</p>
-<p>Suppose $P,Q,H,X$ are all real matrices, or all complex matrices. For given $P,Q$, the equation has exactly one solution $X$ in that field for every $H$ in the same field if and only if $P,Q$ have no complex eigenvalue in common.</p>
+  <p>Suppose $P,Q,H,X$ are all real matrices, or all complex matrices. For given $P,Q$, the equation has exactly one solution $X$ in that field for every $H$ in the same field if and only if $P,Q$ have no complex eigenvalue in common.</p>
 </div>
 <div class="box proof" id="proof-sylvester">
   <p class="box-label">Proof · Reduce to triangular form and solve column by column</p>
   <details>
     <summary>Show proof</summary>
-    <p><b>1. Triangularize the two matrices.</b> Use the <a href="../chapters/106-hermitian-and-unitary-matrices.html">Schur decomposition</a> to write $P=U_PT_PU_P^*$ and $Q=U_QT_QU_Q^*$. The unitary matrices $U_P,U_Q$ have inverses $U_P^*,U_Q^*$. The upper triangular matrices $T_P,T_Q$ have the eigenvalues of $P,Q$ on their respective diagonals. Write $\tilde X=U_P^*XU_Q$ and $\tilde H=U_P^*HU_Q$. Read $\tilde X$ as “$X$ tilde.” Multiply the equation on the left by $U_P^*$ and on the right by $U_Q$ to get</p>
-    $$T_P\tilde X-\tilde XT_Q=\tilde H$$
-    <p>We can recover $X=U_P\tilde XU_Q^*$ uniquely from $\tilde X$.</p>
-    <p><b>2. Solve from left to right when there is no shared eigenvalue.</b> Write $t_{ij}$ for entry $(i,j)$ of $T_Q$ and $\tilde x_j,\tilde h_j$ for column $j$ of $\tilde X,\tilde H$. Since $T_Q$ is upper triangular, its entries below row $j$ in column $j$ vanish. Column $j$ of $\tilde XT_Q$ is therefore $\sum_{i\le j}t_{ij}\tilde x_i$. Move its last term to the left to get</p>
-    $$(T_P-t_{jj}I_p)\tilde x_j=\tilde h_j+\sum_{i&lt;j}t_{ij}\tilde x_i$$
-    <p>Each $t_{jj}$ is an eigenvalue of $Q$. Subtracting it from each eigenvalue of $P$ gives the diagonal entries of $T_P-t_{jj}I_p$. They are all nonzero, so this triangular matrix is invertible. The right side uses only columns already found, determining each $\tilde x_j$ uniquely. Thus $X=U_P\tilde XU_Q^*$ is unique. For real $P,Q,H$, conjugating every entry gives another solution. Uniqueness forces the solution to equal its conjugate, so it is real.</p>
-    <p><b>3. A shared eigenvalue prevents uniqueness.</b> Suppose $P,Q$ share an eigenvalue $\lambda$. Since $Q^T$ has the same characteristic polynomial as $Q$, there are nonzero columns $a,c$ with $Pa=\lambda a$ and $Q^Tc=\lambda c$. Transposing the second equation gives $c^TQ=\lambda c^T$. Hence $ac^T\ne0$ and $Pac^T-ac^TQ=\lambda ac^T-\lambda ac^T=0$. For real $P,Q$, the real and imaginary parts of $ac^T$ separately solve this homogeneous equation, and at least one is nonzero. Adding a nonzero homogeneous solution to any solution gives another. In particular, $H=0$ admits both zero and a nonzero solution.</p>
+    <p>For scalars we divided by $P-Q$. For matrices, $P$ acts on the left of $X$ and $Q$ on the right, so we cannot factor out $X$ that way. Putting $P$ and $Q$ in upper triangular form lets us solve one column at a time, dividing by differences between their eigenvalues. If a difference is zero, we can use eigenvectors to build a second solution for $H=0$.</p>
+    <ol>
+      <li><details><summary><b>Putting $P$ and $Q$ in upper triangular form preserves the number of solutions.</b></summary>
+        <ul>
+          <li>Even real matrices can have nonreal eigenvalues, so we look for complex solutions through step 3.</li>
+          <li>By the <a href="../chapters/106-hermitian-and-unitary-matrices.html">Schur decomposition</a>, we can write $P=U_PT_PU_P^*$ and $Q=U_QT_QU_Q^*$. The upper triangular matrices $T_P$ and $T_Q$ have the eigenvalues of $P$ and $Q$ on their respective diagonals.</li>
+          <li>Since $U_P$ and $U_Q$ are unitary, their inverses are $U_P^*$ and $U_Q^*$. Thus $U_P^*P=T_PU_P^*$ and $QU_Q=U_QT_Q$.</li>
+          <li>Write $\tilde X=U_P^*XU_Q$ and $\tilde H=U_P^*HU_Q$. Read $\tilde X$ as “$X$ tilde.” Multiplying $PX-XQ=H$ on the left by $U_P^*$ and on the right by $U_Q$ gives
+            $$T_P\tilde X-\tilde XT_Q=\tilde H$$</li>
+          <li>Multiplying on the left by $U_P$ and on the right by $U_Q^*$ recovers the original equation. The solutions correspond one to one, with $X=U_P\tilde XU_Q^*$.</li>
+        </ul></details>
+      </li>
+      <li><details><summary><b>The equation for column $j$ of $\tilde X$ involves only the first $j$ columns.</b></summary>
+        <ul>
+          <li>Write $t_{ij}$ for entry $(i,j)$ of $T_Q$ and $\tilde x_j,\tilde h_j$ for column $j$ of $\tilde X,\tilde H$, respectively.</li>
+          <li>Since $T_Q$ is upper triangular, $t_{ij}=0$ for $i&gt;j$. Column $j$ of $\tilde XT_Q$ is therefore $\sum_{i\le j}t_{ij}\tilde x_i$.</li>
+          <li>Take column $j$ of the equation in step 1 and collect the terms in $\tilde x_j$ on the left.
+            $$(T_P-t_{jj}I_p)\tilde x_j=\tilde h_j+\sum_{i&lt;j}t_{ij}\tilde x_i$$</li>
+        </ul></details>
+      </li>
+      <li><details><summary><b>If $P$ and $Q$ have no eigenvalue in common, there is exactly one solution for every $H$.</b></summary>
+        <ul>
+          <li>The diagonal entries of the upper triangular matrix $T_P-t_{jj}I_p$ are the eigenvalues of $P$ minus the eigenvalue $t_{jj}$ of $Q$. By hypothesis, every difference is nonzero.</li>
+          <li>The determinant is the product of these diagonal entries, so it is nonzero. Thus $T_P-t_{jj}I_p$ is invertible.</li>
+          <li>For $j=1$ the sum on the right is empty, so the equation determines $\tilde x_1$ uniquely.</li>
+          <li>Each subsequent right-hand side uses only columns we already know. Solving from left to right gives exactly one $\tilde X$ and hence, by step 1, exactly one $X$.</li>
+        </ul></details>
+      </li>
+      <li><details><summary><b>If $P$, $Q$ and $H$ are real, so is the unique solution.</b></summary>
+        <ul>
+          <li>Taking the complex conjugate of every entry in $PX-XQ=H$ leaves $P$, $Q$ and $H$ unchanged. The conjugate of the solution from step 3 is therefore also a solution.</li>
+          <li>By uniqueness, $X$ equals its conjugate, so every entry of $X$ is real.</li>
+        </ul></details>
+      </li>
+      <li><details><summary><b>If $P$ and $Q$ share an eigenvalue, there are at least two solutions for $H=0$.</b></summary>
+        <ul>
+          <li>The zero matrix already solves $PX-XQ=0$, so we need only find a nonzero solution.</li>
+          <li>Let $\lambda$ be a shared eigenvalue. Since $tI_q-Q^T=(tI_q-Q)^T$ and transposing a matrix preserves its <a href="../chapters/093-computing-determinants.html">determinant</a>, $Q^T$ and $Q$ have the same characteristic polynomial. Thus $\lambda$ is also an eigenvalue of $Q^T$.</li>
+          <li>Choose nonzero column vectors $a$ and $c$ with $Pa=\lambda a$ and $Q^Tc=\lambda c$.</li>
+          <li>Transposing the second equation gives $c^TQ=\lambda c^T$.</li>
+          <li>With $X=ac^T$, the factor $P$ acts on $a$ and $Q$ acts on $c^T$. The two terms cancel.
+            $$\begin{aligned}
+            &amp;P(ac^T)-(ac^T)Q\\
+            &amp;\quad=\lambda ac^T-\lambda ac^T\\
+            &amp;\quad=0
+            \end{aligned}$$</li>
+          <li>Each of $a$ and $c$ has a nonzero entry. Their product gives a nonzero entry of $ac^T$, so we have a second solution over the complex numbers.</li>
+          <li>For real $P$ and $Q$, the real and imaginary parts of $ac^T$ each satisfy the same homogeneous equation. At least one is nonzero, giving a second solution over the real numbers as well.</li>
+        </ul></details>
+      </li>
+    </ol>
+    <p><b>What this proof tells us.</b> To decide whether every $H$ gives exactly one solution, we need only compare the complex eigenvalues of $P$ and $Q$. For scalars the divisor was $P-Q$. In triangular form, the divisors are the differences between eigenvalues of $P$ and eigenvalues of $Q$. If none is zero, we can take $H=-F$ and make $T$ block diagonal by a change of basis for any $F$.</p>
+    <p>With a shared eigenvalue, the equation can have several solutions, as in step 5, or none at all. Take $P=Q=(2)$ and $F=(1)$. For every $X=(x)$, the upper-right entry of $W^{-1}TW$ is $1+2x-2x=1$, so we cannot clear $F$. Here $T=\begin{pmatrix}2&amp;1\\0&amp;2\end{pmatrix}$ is the matrix $C$ from the opening example in <a href="../chapters/107-jordan-form.html#problem">Jordan normal form</a>. It is a <a href="../chapters/107-jordan-form.html#def-jordan-block">Jordan block</a> with a 1 just above the diagonal.</p>
   </details>
 </div>
 <div class="box try" id="try-sylvester">
@@ -80,7 +126,7 @@ $$W^{-1}TW=\begin{pmatrix}P&amp;F+PX-XQ\\0&amp;Q\end{pmatrix}$$
   </details>
 </div>
 <div class="box theorem" id="formula-sylvester">
-  <p class="box-label">Formula · Sylvester equation</p>
+  <p class="box-label">Formulas · Sylvester equation</p>
   <p>Let $T=\begin{pmatrix}P&amp;F\\0&amp;Q\end{pmatrix}$ with $P$ of size $p\times p$, $Q$ of size $q\times q$ and $F,X$ of size $p\times q$. Set $W=\begin{pmatrix}I_p&amp;X\\0&amp;I_q\end{pmatrix}$.</p>
   <ul>
     <li>$W^{-1}=\begin{pmatrix}I_p&amp;-X\\0&amp;I_q\end{pmatrix}$, $W^{-1}TW=\begin{pmatrix}P&amp;F+PX-XQ\\0&amp;Q\end{pmatrix}$<br>The transformed matrix is block diagonal when $X$ solves $PX-XQ=-F$.</li>
@@ -97,11 +143,17 @@ $$W^{-1}TW=\begin{pmatrix}P&amp;F+PX-XQ\\0&amp;Q\end{pmatrix}$$
   X_\ell&amp;=-\sum_{j=0}^{\ell-1}P^jHQ^{-(j+1)}\\
   X-X_\ell&amp;=P^\ell XQ^{-\ell}
   \end{aligned}$$
-  <p>Each summand has rank at most $r$, so $X_\ell$ has rank at most $\ell r$. The <a href="../chapters/101-low-rank-approximation.html">2-norm</a> $\|P\|_2$ is the maximum factor by which $P$ stretches a vector. By the <a href="../chapters/097-symmetric-matrices.html#thm-spectral">spectral theorem</a>, a real symmetric matrix has an orthonormal basis of eigenvectors. It scales each coordinate in this basis by the corresponding eigenvalue, so the greatest length ratio is the largest absolute eigenvalue, attained along a corresponding eigenvector. Thus $\|P\|_2\le1$. The eigenvalues of $Q^{-1}$ are reciprocals of those of $Q$, so $\|Q^{-1}\|_2\le\frac12$. Using the <a href="../chapters/101-low-rank-approximation.html">product bound for the 2-norm</a> gives $\|P^\ell XQ^{-\ell}\|_2\le\|P\|_2^\ell\,\|X\|_2\,\|Q^{-1}\|_2^\ell$. Thus</p>
-  $$\|X-X_\ell\|_2\le 2^{-\ell}\|X\|_2$$
-  <p>List the singular values in decreasing order $\sigma_1(X),\sigma_2(X),\ldots$ and assume $\ell r&lt;\min(p,q)$. By the <a href="../chapters/101-low-rank-approximation.html">Eckart–Young–Mirsky theorem</a> the distance in the 2-norm from $X$ to any matrix of rank at most $\ell r$ is at least $\sigma_{\ell r+1}(X)$. Thus $\sigma_{\ell r+1}(X)\le\|X-X_\ell\|_2$. If $X$ already has rank at most $\ell r$, that singular value is zero and the same bound holds.</p>
+  <p>Each summand has rank at most $r$, so $X_\ell$ has rank at most $\ell r$. How close is it to $X$?</p>
+  <p>The <a href="../chapters/101-low-rank-approximation.html">2-norm</a> $\|P\|_2$ is the maximum factor by which $P$ stretches a vector. By the <a href="../chapters/097-symmetric-matrices.html#thm-spectral">spectral theorem</a>, a real symmetric matrix has an orthonormal basis of eigenvectors. In this basis, $P$ multiplies each coordinate by the corresponding eigenvalue. The stretch factor is therefore at most the largest absolute value of an eigenvalue, and a corresponding eigenvector attains that bound. Thus $\|P\|_2\le1$. The eigenvalues of $Q^{-1}$ are the reciprocals of those of $Q$, so $\|Q^{-1}\|_2\le\frac12$.</p>
+  <p>Applying the <a href="../chapters/101-low-rank-approximation.html">product bound for the 2-norm</a> to the error gives</p>
+  $$\begin{aligned}
+  \|X-X_\ell\|_2&amp;=\|P^\ell XQ^{-\ell}\|_2\\
+  &amp;\le\|P\|_2^\ell\,\|X\|_2\,\|Q^{-1}\|_2^\ell\\
+  &amp;\le 2^{-\ell}\|X\|_2.
+  \end{aligned}$$
+  <p>List the singular values of $X$ in nonincreasing order $\sigma_1(X),\sigma_2(X),\ldots$ and suppose $\ell r&lt;\min(p,q)$. By the <a href="../chapters/101-low-rank-approximation.html">Eckart–Young–Mirsky theorem</a>, the distance in the 2-norm from $X$ to any matrix of rank at most $\ell r$ is at least $\sigma_{\ell r+1}(X)$. Since $X_\ell$ has rank at most $\ell r$, we have $\sigma_{\ell r+1}(X)\le\|X-X_\ell\|_2$. If $X$ itself has rank at most $\ell r$, then $\sigma_{\ell r+1}(X)=0$, so the following bound still holds.</p>
   $$\sigma_{\ell r+1}(X)\le2^{-\ell}\|X\|_2$$
-  <p>When $H$ has low rank and the eigenvalues of $P$ and $Q$ differ this much in magnitude, the singular values of $X$ decrease rapidly. We can approximate $X$ accurately with a low-rank matrix that takes less space to store. See <a href="https://ocw.mit.edu/courses/18-065-matrix-methods-in-data-analysis-signal-processing-and-machine-learning-spring-2018/resources/lecture-17-rapidly-decreasing-singular-values/">MIT 18.065, Lecture 17</a>.</p>
+  <p>When $H$ has low rank and the eigenvalues of $P$ and $Q$ are this far apart in absolute value, the singular values of $X$ decrease rapidly. We can then approximate $X$ accurately by a low-rank matrix and store it using fewer numbers. See <a href="https://ocw.mit.edu/courses/18-065-matrix-methods-in-data-analysis-signal-processing-and-machine-learning-spring-2018/resources/lecture-17-rapidly-decreasing-singular-values/">MIT 18.065, Lecture 17</a>.</p>
 </details>
 <!-- BODY:END -->
 

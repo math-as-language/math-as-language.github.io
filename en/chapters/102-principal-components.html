@@ -137,12 +137,12 @@
 
 $$\|z_i\|^2=(z_i^Tw)^2+\|z_i-(z_i^Tw)w\|^2$$
 
-<p>Average both sides over the $n$ observations. Since the centered vectors have mean zero, so do their coordinates along $w$. The average of the first term on the right is therefore the variance of these coordinates. Write $s^2(w)$, read “the variance along $w$.” The parentheses after the <a href="021-data-summary.html#variance">variance</a> symbol $s^2$ tell us which direction we used.</p>
+<p>Add the equations for $i=1,\ldots,n$ and divide by $n$. Since the centered vectors have mean zero, so do their coordinates along $w$. The average of the first term on the right is therefore the variance of these coordinates. Write $s^2(w)$, read “the variance along $w$.” The parentheses after the <a href="021-data-summary.html#variance">variance</a> symbol $s^2$ tell us which direction we used.</p>
 
 $$
 \begin{aligned}
-\frac1n\sum_{i=1}^n\|z_i\|^2&amp;=s^2(w)\\
-&amp;\quad+\frac1n\sum_{i=1}^n\|z_i-(z_i^Tw)w\|^2
+&amp;\frac1n\sum_{i=1}^n\|z_i\|^2\\
+&amp;=s^2(w)+\frac1n\sum_{i=1}^n\|z_i-(z_i^Tw)w\|^2
 \end{aligned}
 $$
 
@@ -175,7 +175,10 @@ $$
   <ul>
     <li>$\|z_i\|^2=(z_i^Tw)^2+\|z_i-(z_i^Tw)w\|^2$<br>The squared length of each observation is the square of its coordinate along $w$ plus the squared distance to its projection. The two legs are perpendicular.</li>
     <li>$s^2(w)=\dfrac1n\sum_{i=1}^n(z_i^Tw)^2$<br>The coordinates along $w$ have mean zero, so their variance is the average of their squares.</li>
-    <li>$\dfrac1n\sum_{i=1}^n\|z_i\|^2=s^2(w)+\dfrac1n\sum_{i=1}^n\|z_i-(z_i^Tw)w\|^2$<br>The retained variance plus the mean squared distance is constant. The more variance we retain, the less we lose.</li>
+    <li>$$\begin{aligned}
+    &amp;\frac1n\sum_{i=1}^n\|z_i\|^2=s^2(w)\\
+    &amp;\quad+\frac1n\sum_{i=1}^n\|z_i-(z_i^Tw)w\|^2
+    \end{aligned}$$The retained variance plus the mean squared distance is constant. The more variance we retain, the less we lose.</li>
   </ul>
 </div>
 
@@ -219,11 +222,16 @@ $$
 <div class="box definition" id="def-covariance">
   <p class="box-label">Definition · Covariance matrix</p>
   <p>For a real $n\times p$ matrix $X$ with each column centered, the following $p\times p$ matrix is the <b>covariance matrix</b>.</p>
-  $$C=\frac1nX^TX,\qquad C_{jk}=\frac1n\sum_{i=1}^nX_{ij}X_{ik}$$
+  $$C=\frac1nX^TX,\quad C_{jk}=\frac1n\sum_{i=1}^nX_{ij}X_{ik}$$
   <p>Read $X_{ij}$ as “X sub i j.” Row $i$ identifies the observation and column $j$ the variable, so this entry is the deviation of variable $j$ in observation $i$. In $C_{jk}$, row $j$ and column $k$ both refer to variables. The diagonal entry $C_{jj}$ gives the variance of variable $j$. An off-diagonal entry $C_{jk}$ gives the covariance of variables $j$ and $k$. Interchanging them leaves the product unchanged, so $C$ is symmetric.</p>
 </div>
 
-$$C=\frac14\begin{pmatrix}20&amp;12\\12&amp;20\end{pmatrix}=\begin{pmatrix}5&amp;3\\3&amp;5\end{pmatrix}$$
+$$
+\begin{aligned}
+C&amp;=\frac14\begin{pmatrix}20&amp;12\\12&amp;20\end{pmatrix}\\
+&amp;=\begin{pmatrix}5&amp;3\\3&amp;5\end{pmatrix}
+\end{aligned}
+$$
 
 <p>For our sensors three numbers suffice to find the variance in any direction. With $p$ variables, we need only $C$. The vector $Xw$ lists the $n$ coordinates $z_i^Tw$.</p>
 
@@ -280,7 +288,7 @@ $$s^2(w)=8c_1^2+2c_2^2\le8(c_1^2+c_2^2)=8$$
 
 <div class="box theorem" id="thm-axes">
   <p class="box-label">Theorem · PCA axes and their variances</p>
-  <p>List the eigenvalues of $C$ in decreasing order, including repetitions. Read $\lambda$ as “lambda.”</p>
+  <p>List the eigenvalues of $C$ from largest to smallest, counting each according to its multiplicity. Read $\lambda$ as “lambda.”</p>
   $$\lambda_1\ge\lambda_2\ge\cdots\ge\lambda_p\ge0$$
   <p>An orthonormal basis $v_1,\ldots,v_p$ with $Cv_j=\lambda_jv_j$ gives PCA axes. The variance along $v_j$ is $\lambda_j$. Conversely, every set of axes chosen by the definition satisfies these conditions.</p>
 </div>
@@ -289,18 +297,43 @@ $$s^2(w)=8c_1^2+2c_2^2\le8(c_1^2+c_2^2)=8$$
   <p class="box-label">Proof · Why the largest eigenvalues come first</p>
   <details>
     <summary>Express the variance as a weighted average of eigenvalues</summary>
+    <p>In an orthonormal basis of eigenvectors of $C$, the variance is a weighted average of the eigenvalues. A direction perpendicular to the axes already chosen gives those axes zero weight, so we need only compare the remaining eigenvalues.</p>
     <ol>
-      <li>
-        <p><b>Expand the direction in eigenvectors.</b> Write a unit vector as $w=\sum_{j=1}^pc_jv_j$, so $\sum c_j^2=1$. We have $Cv_j=\lambda_jv_j$, and distinct basis vectors have dot product zero.</p>
-        $$w^TCw=\sum_{j=1}^p\lambda_jc_j^2$$
+      <li><details><summary><b>The weight of $\lambda_j$ in the variance along $w$ is the square of the coordinate of $w$ along $v_j$.</b></summary>
+        <ul>
+          <li>Write the unit vector $w$ as $w=\sum_{j=1}^p c_jv_j$. Since the basis is orthonormal, $\sum_j c_j^2=\|w\|^2=1$.</li>
+          <li>Since $Cv_j=\lambda_jv_j$ for every $j$, we have $Cw=\sum_j\lambda_jc_jv_j$.</li>
+          <li>In the dot product of $w$ and $Cw$, only terms along the same axis survive. Each $v_j^Tv_j$ is 1 and the other dot products are zero.
+            $$\begin{aligned}
+            s^2(w)&amp;=w^TCw\\
+            &amp;=\sum_{j=1}^p\lambda_jc_j^2.
+            \end{aligned}$$</li>
+        </ul></details>
       </li>
-      <li>
-        <p><b>Find the first axis.</b> Since $\lambda_j\le\lambda_1$, the sum is at most $\lambda_1\sum c_j^2=\lambda_1$. Taking $w=v_1$ attains this bound. Equality requires $c_j=0$ for every eigenvalue below $\lambda_1$, so every possible first axis is an eigenvector for $\lambda_1$.</p>
+      <li><details><summary><b>A unit vector can serve as the first axis if and only if it is an eigenvector for $\lambda_1$.</b></summary>
+        <ul>
+          <li>Every $\lambda_j$ is at most $\lambda_1$, so the variance is at most $\lambda_1\sum_j c_j^2=\lambda_1$. Taking $w=v_1$ attains this bound.</li>
+          <li>Any positive weight on an eigenvalue below $\lambda_1$ brings the weighted average below $\lambda_1$.</li>
+          <li>To attain the maximum, $w$ must therefore lie in the eigenspace for $\lambda_1$.</li>
+          <li>Conversely, every unit vector in that eigenspace satisfies $Cw=\lambda_1w$, so its variance is $\lambda_1$.</li>
+        </ul></details>
       </li>
-      <li>
-        <p><b>Repeat in the perpendicular directions.</b> Suppose the first $j-1$ axes are orthonormal eigenvectors for $\lambda_1,\ldots,\lambda_{j-1}$. Extend them to an ordered orthonormal eigenbasis $v_1,\ldots,v_p$. For a unit vector $w$ perpendicular to all the chosen axes, $c_1,\ldots,c_{j-1}$ vanish. Thus $w^TCw=\sum_{l\ge j}\lambda_lc_l^2$. The largest remaining eigenvalue is $\lambda_j$, so this sum is at most $\lambda_j$, with equality at $w=v_j$. Equality forces all coefficients for smaller eigenvalues to vanish. Only eigenvectors for $\lambda_j$ can attain the maximum.</p>
+      <li><details><summary><b>Among unit vectors perpendicular to the first $j-1$ axes, the maximum variance is $\lambda_j$ and every maximizer is an eigenvector for $\lambda_j$.</b></summary>
+        <ul>
+          <li>Suppose the first $j-1$ axes are orthonormal eigenvectors $v_1,\ldots,v_{j-1}$ for $\lambda_1,\ldots,\lambda_{j-1}$, respectively.</li>
+          <li>Distinct eigenspaces are perpendicular. Complete an orthonormal basis in each eigenspace, keeping the axes already chosen. This gives an ordered eigenbasis even when eigenvalues repeat.</li>
+          <li>For $w$ perpendicular to the earlier axes, $c_l=v_l^Tw=0$ whenever $l&lt;j$. The remaining weights still sum to 1, so
+            $$\begin{aligned}
+            w^TCw&amp;=\sum_{l\ge j}\lambda_lc_l^2\\
+            &amp;\le\lambda_j\sum_{l\ge j}c_l^2=\lambda_j.
+            \end{aligned}$$</li>
+          <li>Equality requires $c_l=0$ whenever $\lambda_l&lt;\lambda_j$.</li>
+          <li>Thus $\lambda_l=\lambda_j$ whenever $c_l\ne0$, which gives $Cw=\lambda_jw$.</li>
+          <li>Conversely, any unit vector perpendicular to the earlier axes with $Cw=\lambda_jw$ gives $w^TCw=\lambda_j$. In particular, $w=v_j$ attains the maximum.</li>
+        </ul></details>
       </li>
     </ol>
+    <p><b>What this proof tells us.</b> We can find all the axes at once by computing the eigenvectors of $C$. The variance along any unit direction is a weighted average of eigenvalues. Each earlier axis perpendicular to that direction drops out of the average, so the largest remaining eigenvalue sets the upper bound. The symmetry of $C$ gives us enough mutually perpendicular eigenvectors to express every direction this way.</p>
   </details>
 </div>
 
@@ -313,12 +346,15 @@ $$t_{ij}=z_i^Tv_j$$
 <p>Collect the axes into the columns of $V=(v_1\ \cdots\ v_p)$. Then entry $(i,j)$ of $T=XV$ is $t_{ij}$. The columns of $X$ each sum to zero, so the columns of $T$ do too. Entry $(i,j)$ of the covariance matrix of the scores is $v_i^TCv_j=\lambda_jv_i^Tv_j$, which vanishes when $i\ne j$.</p>
 
 $$
-\frac1nT^TT=V^TCV=\begin{pmatrix}
+\begin{aligned}
+&amp;\frac1nT^TT=V^TCV\\
+&amp;=\begin{pmatrix}
 \lambda_1&amp;0&amp;\cdots&amp;0\\
 0&amp;\lambda_2&amp;\cdots&amp;0\\
 \vdots&amp;\vdots&amp;\ddots&amp;\vdots\\
 0&amp;0&amp;\cdots&amp;\lambda_p
 \end{pmatrix}
+\end{aligned}
 $$
 
 <p>Distinct components have zero covariance. Their variances appear in decreasing order on the diagonal. Using the <a href="088-change-of-basis.html">notation from Chapter 088</a>, write $\frac1nT^TT=\operatorname{diag}(\lambda_1,\ldots,\lambda_p)$. Read the left side as “one over n times T transpose T.” The operator $\operatorname{diag}$ puts the listed values on the diagonal and zeros everywhere else.</p>
@@ -356,7 +392,10 @@ $$
     <li>$v_j^TCv_j=\lambda_j$<br>The variance along axis $j$ is the $j$th largest eigenvalue.</li>
     <li>$w^TCw\le\lambda_j$ for unit $w$ perpendicular to $v_1,\ldots,v_{j-1}$<br>Among these directions, $v_j$ attains the maximum variance $\lambda_j$.</li>
     <li>$t_{ij}=z_i^Tv_j$, $T=XV$<br>The $j$th score of observation $i$ is the coordinate of $z_i$ along $v_j$. It appears in row $i$, column $j$ of $T$.</li>
-    <li>$\dfrac1nT^TT=V^TCV=\operatorname{diag}(\lambda_1,\ldots,\lambda_p)$<br>Distinct principal components have zero covariance. Component $j$ has variance $\lambda_j$.</li>
+    <li>$$\begin{aligned}
+    &amp;\frac1nT^TT=V^TCV\\
+    &amp;=\operatorname{diag}(\lambda_1,\ldots,\lambda_p)
+    \end{aligned}$$Distinct principal components have zero covariance. Component $j$ has variance $\lambda_j$.</li>
   </ul>
 </div>
 
@@ -387,7 +426,7 @@ $$
 \end{aligned}
 $$
 
-<p>For our four observations the variances 8 and 2 give $\sigma_1=\sqrt{32}=4\sqrt2$ and $\sigma_2=\sqrt8=2\sqrt2$. The SVD gives the scores too, since $XV=U\Sigma V^TV=U\Sigma$. We now have three ways to describe the first axis.</p>
+<p>For the sensors, $n=4$, so the variances 8 and 2 give $\sigma_1=\sqrt{32}=4\sqrt2$ and $\sigma_2=\sqrt8=2\sqrt2$. The SVD also gives us the scores. Since $V^TV=I$, we have $XV=U\Sigma V^TV=U\Sigma$. We now have three ways to describe the first axis.</p>
 
 <div class="box theorem" id="thm-same-direction">
   <p class="box-label">Theorem · Three conditions for the first axis</p>
@@ -402,11 +441,34 @@ $$
 
 <div class="box proof" id="proof-same-direction">
   <p class="box-label">Proof · Why the three conditions are equivalent</p>
+  <p>We can compare all three conditions by looking at variance. The variance we retain and the loss add up to a fixed total, and the matrix $X^TX$ used in the SVD is $n$ times the covariance matrix $C$.</p>
   <ol>
-    <li><p><b>1 and 2.</b> The variance retained and the loss add up to $\frac1n\sum_i\|z_i\|^2$ for every $w$. Maximizing either term minimizes the other.</p></li>
-    <li><p><b>1 and 3.</b> By the <a href="#thm-axes">theorem on PCA axes</a>, condition 1 means that $w$ is an eigenvector for the largest eigenvalue of $C$. Since $X^TX=nC$, the two matrices have the same eigenvectors and order their eigenvalues the same way. In every SVD, $v_1$ is a leading eigenvector of $X^TX$. Conversely, start with any such $w$ as $v_1$ and complete it to an ordered orthonormal eigenbasis. We can <a href="099-singular-values.html#proof-svd">construct an SVD from this basis</a>.</p></li>
-    <li><p><b>How many choices?</b> If $\lambda_1&gt;\lambda_2$, the top eigenspace is a line containing two unit vectors. If $\lambda_1=\lambda_2$, its dimension is at least 2, so it contains infinitely many unit vectors.</p></li>
+    <li><details><summary><b>The variance along $w$ is greatest exactly when the line through the mean in that direction minimizes the mean squared distance.</b></summary>
+      <ul>
+        <li>Since $w$ has length 1, projecting $x_i$ onto the line through the mean in direction $w$ gives a deviation of $(z_i^Tw)w$ from the mean.</li>
+        <li>This vector is perpendicular to the residual $z_i-(z_i^Tw)w$, so their squared lengths add up to $\|z_i\|^2$ by the Pythagorean theorem.</li>
+        <li>Centering each column makes the mean coordinate along $w$ zero, so the mean squared length of the projected deviations is the variance along $w$.</li>
+        <li>The variance retained and the loss therefore add up to $\frac1n\sum_i\|z_i\|^2$ for every $w$. Maximizing one minimizes the other, so conditions 1 and 2 are equivalent.</li>
+      </ul></details>
+    </li>
+    <li><details><summary><b>The variance is greatest along $w$ if and only if $w$ is the first right singular vector in some SVD of $X$.</b></summary>
+      <ul>
+        <li>By the <a href="#thm-axes">theorem on PCA axes</a>, condition 1 holds exactly when $w$ is an eigenvector for the largest eigenvalue of $C$.</li>
+        <li>Since $X^TX=nC$ and $n&gt;0$, the two matrices have the same eigenvectors and the same ordering of eigenvalues.</li>
+        <li>In every SVD of $X$, $v_1$ is an eigenvector for the largest eigenvalue of $X^TX$. Thus condition 3 implies condition 1.</li>
+        <li>Conversely, suppose condition 1 holds. Start with $w$ and complete an orthonormal basis in each eigenspace.</li>
+        <li>Order the basis vectors by decreasing eigenvalue with $w$ first. We can <a href="099-singular-values.html#proof-svd">construct an SVD from this basis</a>, so condition 3 holds.</li>
+      </ul></details>
+    </li>
+    <li><details><summary><b>For $p\ge2$, exactly two unit vectors satisfy the three conditions if $\lambda_1&gt;\lambda_2$, and infinitely many do if $\lambda_1=\lambda_2$.</b></summary>
+      <ul>
+        <li>By the spectral theorem, the dimension of the eigenspace for $\lambda_1$ equals the number of times $\lambda_1$ appears in the list.</li>
+        <li>If it appears once, the eigenspace is a line with two unit vectors that differ only in sign.</li>
+        <li>If it appears at least twice, the eigenspace contains a plane through the origin. Every point on the unit circle centered at the origin in that plane satisfies all three conditions.</li>
+      </ul></details>
+    </li>
   </ol>
+  <p><b>What this proof tells us.</b> Turning the line to gain variance reduces the mean squared distance to the line by exactly the same amount. For each observation, the Pythagorean theorem fixes the sum of the squared lengths of the projected deviation and the residual. Centering each column first makes the average squared length of the projections equal to the variance along the line.</p>
 </div>
 
 <p>The first right singular vector maximizes variance and minimizes loss. If we already know an SVD of $X$, its right singular vectors give us all the PCA axes.</p>
@@ -493,7 +555,8 @@ $$t=V_k^T(x-\bar x)$$
   <p>Let $1\le k\le p$. Among projections onto $k$-dimensional affine subspaces, projection onto the span of $v_1,\ldots,v_k$ translated to pass through the mean minimizes the mean squared distance to the observations. We call this mean squared distance the <b>reconstruction error</b>. Its minimum is the sum of the discarded eigenvalues.</p>
   $$
   \begin{aligned}
-  \frac1n\sum_{i=1}^n\|x_i-\widehat x_i\|^2&amp;=\frac1n\|X-\widehat X\|_F^2\\
+  &amp;\frac1n\sum_{i=1}^n\|x_i-\widehat x_i\|^2\\
+  &amp;=\frac1n\|X-\widehat X\|_F^2\\
   &amp;=\sum_{j=k+1}^p\lambda_j
   \end{aligned}
   $$
@@ -506,37 +569,70 @@ $$t=V_k^T(x-\bar x)$$
   <p class="box-label">Proof · The closest $k$-dimensional space</p>
   <details>
     <summary>Pass through the mean, keep the largest terms and compute the loss</summary>
+    <p>We can choose the position and orientation of the space separately. Once it passes through the mean, the reconstructed deviations form the rows of a matrix of rank at most $k$, so we can use the approximation theorem from the previous chapter.</p>
     <ol>
-      <li>
-        <p><b>Place the space through the mean.</b> Fix a $k$-dimensional linear subspace with <a href="090-orthonormal-bases.html">projection matrix</a> $P$. Translate it by $a$. The difference between $x_i$ and its projection onto this affine subspace is $(I-P)(x_i-a)$. Substitute $x_i-a=z_i+(\bar x-a)$, square and sum. The cross terms vanish because $\sum_i z_i=0$.</p>
-        $$
-        \begin{aligned}
-        &amp;\frac1n\sum_i\|(I-P)(x_i-a)\|^2\\
-        &amp;\quad=\frac1n\sum_i\|(I-P)z_i\|^2\\
-        &amp;\qquad+\|(I-P)(\bar x-a)\|^2
-        \end{aligned}
-        $$
-        <p>Taking $a=\bar x$ makes the last term zero. For any fixed linear subspace, passing through the mean minimizes the error over all translations.</p>
+      <li><details><summary><b>For a fixed orientation, the error is smallest when the space passes through the mean.</b></summary>
+        <ul>
+          <li>Let $P$ be the <a href="090-orthonormal-bases.html">projection matrix</a> for a $k$-dimensional linear subspace. Translate the subspace by $a$. The projection of $x_i$ onto the resulting affine subspace is $a+P(x_i-a)$.</li>
+          <li>Subtracting the projection from $x_i$ gives $(I-P)(x_i-a)$.</li>
+          <li>Write $x_i-a=z_i+(\bar x-a)$. Expanding the squared length gives a cross term equal to twice the dot product of $(I-P)z_i$ and $(I-P)(\bar x-a)$.</li>
+          <li>The first vector sums to zero over all observations because $\sum_i z_i=0$. The second vector is constant, so the cross terms sum to zero.</li>
+          <li>Averaging the remaining terms gives
+            $$\begin{aligned}
+            &amp;\tfrac1n\sum_i\|(I-P)(x_i-a)\|^2\\
+            &amp;=\tfrac1n\sum_i\|(I-P)z_i\|^2\\
+            &amp;\quad+\|(I-P)(\bar x-a)\|^2.
+            \end{aligned}$$</li>
+          <li>The last term is nonnegative and vanishes at $a=\bar x$.</li>
+        </ul></details>
       </li>
-      <li>
-        <p><b>Keep the largest terms.</b> With the space through the mean, the reconstructed deviation is $Pz_i$. Since $P$ is symmetric, $(Pz_i)^T=z_i^TP^T=z_i^TP$. These rows form the matrix $XP$, whose rank is at most $k$. For PCA, $P=V_kV_k^T$. Multiplying $X=\sum_{j=1}^r\sigma_ju_jv_j^T$ on the right by $P$ keeps just the first $k$ directions.</p>
-        $$\widehat X=\sum_{j=1}^{\min(k,r)}\sigma_ju_jv_j^T$$
-        <p>For $k&lt;r$, the <a href="101-low-rank-approximation.html">Eckart–Young–Mirsky theorem</a> says that no $n\times p$ matrix of rank at most $k$ comes closer to $X$. Every candidate $XP$ satisfies this rank bound. For $k\ge r$, $\widehat X=X$.</p>
+      <li><details><summary><b>Among spaces through the mean, the first $k$ PCA axes give the smallest error.</b></summary>
+        <ul>
+          <li>With $a=\bar x$, the reconstructed deviation is $Pz_i$.</li>
+          <li>Since $P$ is symmetric, $(Pz_i)^T=z_i^TP^T=z_i^TP$. This is row $i$ of $XP$, so $XP$ collects all the reconstructed deviations.</li>
+          <li>Since $P$ has rank $k$, the rank of $XP$ is at most $k$.</li>
+          <li>Summing the squared residuals row by row gives a reconstruction error of $\|X-XP\|_F^2/n$.</li>
+          <li>For PCA, $P=V_kV_k^T$ projects onto the first $k$ axes. Thus $Pv_j=v_j$ for $j\le k$ and $Pv_j=0$ for $j&gt;k$.</li>
+          <li>Multiplying the SVD of $X$ on the right by $P$ therefore keeps just the terms along those axes.
+            $$\begin{aligned}
+            X&amp;=\sum_{j=1}^r\sigma_ju_jv_j^T,\\
+            \widehat X&amp;=\sum_{j=1}^{\min(k,r)}\sigma_ju_jv_j^T.
+            \end{aligned}$$</li>
+          <li>For $k&lt;r$, the <a href="101-low-rank-approximation.html">Eckart–Young–Mirsky theorem</a> says that $\widehat X$ minimizes $\|X-\widehat X\|_F$ among all $n\times p$ matrices of rank at most $k$.</li>
+          <li>Every candidate $XP$ meets this rank bound, so none can give a smaller error.</li>
+          <li>For $k\ge r$, we have $\widehat X=X$ and the error is zero.</li>
+        </ul></details>
       </li>
-      <li>
-        <p><b>Compute the loss.</b> The squared Frobenius norm $\|X-\widehat X\|_F^2$ is the sum of the squares of the discarded singular values. Dividing by $n$ gives $\sum_{j=k+1}^p\lambda_j$ since $\lambda_j=0$ for $j&gt;r$. At $k=p$ the empty sum is zero.</p>
+      <li><details><summary><b>The minimum error is the sum of the variances along the discarded axes.</b></summary>
+        <ul>
+          <li>Only the discarded terms remain in $X-\widehat X$, so its squared Frobenius norm is the sum of the squares of the discarded singular values.</li>
+          <li>We have $\lambda_j=\sigma_j^2/n$ for $j\le r$ and $\lambda_j=0$ for $j&gt;r$. Dividing by $n$ gives
+            $$\frac1n\|X-\widehat X\|_F^2=\sum_{j=k+1}^p\lambda_j.$$</li>
+          <li>When $k=p$, we discard no axes and the empty sum is zero.</li>
+        </ul></details>
       </li>
-      <li>
-        <p><b>Check for ties.</b> For an orthonormal basis $w_1,\ldots,w_k$ of the chosen subspace the retained variance is $\sum_lw_l^TCw_l$. Put $s_j=\sum_l(v_j^Tw_l)^2$. As in the <a href="097-symmetric-matrices.html#several-directions">argument for several directions</a>, this gives $\sum_j\lambda_js_j$, with $0\le s_j\le1$ and $\sum_js_j=k$. Subtract this sum from the maximum $\lambda_1+\cdots+\lambda_k$.</p>
-        $$
-        \begin{aligned}
-        &amp;\sum_{j\le k}(\lambda_j-\lambda_k)(1-s_j)\\
-        &amp;\quad+\sum_{j&gt;k}(\lambda_k-\lambda_j)s_j
-        \end{aligned}
-        $$
-        <p>Every term is nonnegative. If $\lambda_k&gt;\lambda_{k+1}$, the factors $\lambda_k-\lambda_j$ are positive for $j&gt;k$. Equality forces all those $s_j$ to vanish. Since $\sum_js_j=k$, the first $k$ must all be 1. Each $s_j$ is the squared length of the projection of $v_j$, so $s_j=1$ puts $v_j$ in the subspace. This determines the span of $v_1,\ldots,v_k$ uniquely. If $\lambda_k=\lambda_{k+1}$ we can replace $v_k$ by $v_{k+1}$ without changing the retained variance.</p>
+      <li><details><summary><b>For $k&lt;p$, the minimizing linear subspace is unique if and only if $\lambda_k&gt;\lambda_{k+1}$.</b></summary>
+        <ul>
+          <li>The retained deviation $Pz_i$ is perpendicular to the residual, so retained variance and error add up to a constant. Maximizing retained variance therefore minimizes error.</li>
+          <li>For an orthonormal basis $w_1,\ldots,w_k$ of the subspace, the retained variance is the sum of the variances along the axes, $\sum_l w_l^TCw_l$.</li>
+          <li>Expand each $w_l$ in the basis of eigenvectors and put $s_j=\sum_l(v_j^Tw_l)^2$. As in the <a href="097-symmetric-matrices.html#several-directions">argument for several directions</a>, the retained variance is $\sum_j\lambda_js_j$.</li>
+          <li>Since $s_j=\|Pv_j\|^2$ and projection cannot increase length, $0\le s_j\le1$.</li>
+          <li>The squared coordinates of each $w_l$ sum to 1, so $\sum_j s_j=k$.</li>
+          <li>We have already shown that the first $k$ PCA axes minimize error, so the maximum retained variance is $\lambda_1+\cdots+\lambda_k$.</li>
+          <li>Rearranging $\sum_j s_j=k$ gives $\sum_{j\le k}(1-s_j)=\sum_{j&gt;k}s_j$.</li>
+          <li>Multiply both sides by $\lambda_k$. Subtract the left side from the gap between the maximum and the retained variance and add the right side. The gap is now
+            $$\begin{aligned}
+            &amp;\sum_{j\le k}(\lambda_j-\lambda_k)(1-s_j)\\
+            &amp;+\sum_{j&gt;k}(\lambda_k-\lambda_j)s_j.
+            \end{aligned}$$</li>
+          <li>Every term is nonnegative. If $\lambda_k&gt;\lambda_{k+1}$, then $\lambda_k-\lambda_j&gt;0$ for $j&gt;k$, so a zero gap requires $s_j=0$ for every $j&gt;k$.</li>
+          <li>The first $k$ weights must then all be 1 because each is at most 1 and they sum to $k$.</li>
+          <li>Projection preserves the lengths of $v_1,\ldots,v_k$, so all $k$ vectors lie in the subspace. Their span fills it because its dimension is $k$.</li>
+          <li>If $\lambda_k=\lambda_{k+1}$, replacing $v_k$ by $v_{k+1}$ preserves the retained variance. The new subspace is different because $v_{k+1}$ is perpendicular to the original one.</li>
+        </ul></details>
       </li>
     </ol>
+    <p><b>What this proof tells us.</b> We can find the best fit in two stages. First place the space through the mean, then choose its directions using the previous chapter’s <a href="101-low-rank-approximation.html">low-rank approximation</a> theorem. The reconstructed deviations form a matrix of rank at most $k$, and the first $k$ PCA axes give exactly the optimal matrix $X_k$ from that theorem.</p>
   </details>
 </div>
 
@@ -550,7 +646,10 @@ $$t=V_k^T(x-\bar x)$$
   <p class="box-label">Formula · Variance explained and reconstruction</p>
   <p>Let $1\le k\le p$. The $p\times k$ matrix $V_k$ has columns $v_1,\ldots,v_k$.</p>
   <ul>
-    <li>$\dfrac1n\sum_{i=1}^n\|z_i\|^2=\operatorname{tr}C=\lambda_1+\cdots+\lambda_p$<br>Total variance is the sum of the variances of the original variables and also the sum of the variances along all the principal axes.</li>
+    <li>$$\begin{aligned}
+    &amp;\frac1n\sum_{i=1}^n\|z_i\|^2=\operatorname{tr}C\\
+    &amp;=\lambda_1+\cdots+\lambda_p
+    \end{aligned}$$Total variance is the sum of the variances of the original variables and also the sum of the variances along all the principal axes.</li>
     <li>$\dfrac{\lambda_1+\cdots+\lambda_k}{\lambda_1+\cdots+\lambda_p}$ (for positive total variance)<br>The proportion of variance explained is the sum of the first $k$ eigenvalues divided by the total.</li>
     <li>$T_k=XV_k$, $\widehat X=T_kV_k^T$<br>Multiply the retained score matrix by the transpose of the matrix of retained axes to reconstruct the centered data.</li>
     <li>$\widehat x_i=\bar x+V_kV_k^Tz_i$<br>Add the mean to the reconstructed deviation to return to the original variables.</li>
@@ -621,11 +720,16 @@ $$v=\frac{X^Tu}{\sqrt\gamma}$$
 
 <p>This is a unit eigenvector of $C$ for the eigenvalue $\gamma/n$. In the temperature example, $v_1=\frac{X^Tu_1}{\sqrt{32}}=\frac1{\sqrt2}(1,1)$. Orthogonal unit eigenvectors $u_i,u_j$ of $G$ for positive eigenvalues give orthogonal axes.</p>
 
-$$v_i^Tv_j=\frac{u_i^TGu_j}{\sqrt{\gamma_i\gamma_j}}=\frac{\gamma_ju_i^Tu_j}{\sqrt{\gamma_i\gamma_j}}$$
+$$
+\begin{aligned}
+v_i^Tv_j&amp;=\frac{u_i^TGu_j}{\sqrt{\gamma_i\gamma_j}}\\
+&amp;=\frac{\gamma_ju_i^Tu_j}{\sqrt{\gamma_i\gamma_j}}
+\end{aligned}
+$$
 
 <p>For an orthonormal set of these eigenvectors, the result is 0 when $i\ne j$ and 1 when $i=j$. When $\gamma=0$, we get $\|X^Tu\|^2=u^TGu=0$, so $X^Tu$ is the zero vector and we cannot normalize it. Keeping all the axes from positive eigenvalues still lets us reconstruct the observations exactly, since the discarded eigenvalues sum to zero. If we need all $p$ axes, append an orthonormal basis of the null space $N(X)$. The variance along each extra axis is zero.</p>
 
-<p>With 10,000 sensors and 30 observations, we can solve a 30-dimensional eigenvalue problem. Centering makes the rows of $X$ sum to zero, so they are linearly dependent. Hence</p>
+<p>Even with 10,000 sensors, 30 observations give us just a $30\times30$ eigenvalue problem. Centering makes the rows of $X$ sum to zero, so they are linearly dependent. Hence</p>
 
 $$\operatorname{rank}(X)\le\min(n-1,\,p)$$
 
@@ -681,7 +785,7 @@ $$\operatorname{rank}(X)\le\min(n-1,\,p)$$
 <a class="to-supplement" id="procrustes" href="../supplements/102-orthogonal-procrustes-problem.html">
   <span class="kind">Further reading · Supplement</span>
   <span class="what">The orthogonal Procrustes problem: aligning two sets of paired points</span>
-  <span class="why">Use the SVD to find the rotation or reflection that brings one set of measured points closest to the other, or skip this supplement and read on.</span>
+  <span class="why">Use the SVD to find the orthogonal matrix that brings one set of measured points closest to the other, or skip this supplement and read on.</span>
 </a>
 
 <h2 id="uses">Where this language is used</h2>
@@ -786,7 +890,10 @@ $$R_{jk}=\frac{C_{jk}}{\sqrt{C_{jj}}\sqrt{C_{kk}}}$$
     <details>
       <summary>Show answer</summary>
       <p>The mean is $(4,5)$.</p>
-      $$X=\begin{pmatrix}-2&amp;0\\0&amp;0\\2&amp;0\end{pmatrix},\qquad C=\begin{pmatrix}\frac83&amp;0\\0&amp;0\end{pmatrix}$$
+      $$\begin{aligned}
+      X&amp;=\begin{pmatrix}-2&amp;0\\0&amp;0\\2&amp;0\end{pmatrix},\\
+      C&amp;=\begin{pmatrix}\frac83&amp;0\\0&amp;0\end{pmatrix}
+      \end{aligned}$$
       <p>The first axis $(1,0)^T$ contains all the variance, $8/3$, and the second has variance 0. The first score and the mean recover every observation. The second variable has zero standard deviation, so it must be removed before standardizing. Review <a href="#covariance">the covariance calculation</a> and <a href="#scaling">standardization</a>.</p>
     </details>
   </li>
@@ -794,14 +901,14 @@ $$R_{jk}=\frac{C_{jk}}{\sqrt{C_{jj}}\sqrt{C_{kk}}}$$
     <p>The eigenvalues of the covariance matrix of three variables are $9,4,1$. What is the minimum number of axes to keep at least 90% of the total variance? What is the resulting mean squared reconstruction error?</p>
     <details>
       <summary>Show answer</summary>
-      <p>Total variance is 14 and the first axis alone gives $9/14$. The first two axes explain $13/14\approx92.9\%$, so two suffice. The discarded eigenvalue, 1, is the mean squared reconstruction error. <a href="#reconstruction">Review explained variance and reconstruction</a>.</p>
+      <p>Total variance is 14 and the first axis alone gives $9/14\approx64.3\%$. The first two axes explain $13/14\approx92.9\%$, so two suffice. The discarded eigenvalue, 1, is the mean squared reconstruction error. <a href="#reconstruction">Review explained variance and reconstruction</a>.</p>
     </details>
   </li>
   <li id="question-gram">
     <p>We observe 100 variables on three occasions, giving a centered $3\times100$ matrix $X$. The eigenvalues of $XX^T$ are $12,3,0$. What are the size and the positive eigenvalues of the covariance matrix? How can we recover the first principal direction? Someone claims that we need at least three axes to retain all the variance. Is that true?</p>
     <details>
       <summary>Show answer</summary>
-      <p>The matrix $C=X^TX/3$ has size $100\times100$. Its two positive eigenvalues are $12/3=4$ and $3/3=1$, with the rest zero, so its rank is 2. Find a unit eigenvector $u_1$ of $XX^T$ for eigenvalue 12 and obtain $v_1=X^Tu_1/\sqrt{12}$. The first direction explains a fraction $4/5$ of the variance.</p>
+      <p>The matrix $C=X^TX/3$ has size $100\times100$. Its two positive eigenvalues are $12/3=4$ and $3/3=1$, and the other 98 are zero, so its rank is 2. Find a unit eigenvector $u_1$ of $XX^T$ for eigenvalue 12 and obtain $v_1=X^Tu_1/\sqrt{12}$. The first direction explains a fraction $4/5$ of the variance.</p>
       <p>No. Only two axes have positive variance, so two suffice. We could tell even before calculating the eigenvalues. The three centered rows sum to zero, so the rank is at most 2. <a href="#small-gram">Review the smaller Gram matrix method</a>.</p>
     </details>
   </li>
