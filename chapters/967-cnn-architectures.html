@@ -5,18 +5,32 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CNN architectures · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="deep-learning">
 <meta name="book:order" content="5125">
-<meta name="book:summary" content="weight와 계산을 늘리지 않으면서 convolution 층을 더 넓게 보고 더 깊게 쌓을 수 있는가?">
+<meta name="book:summary" content="가중치와 계산을 늘리지 않고 convolution layer를 더 많이 쌓아 receptive field를 넓힐 수 있는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="weight와 계산을 늘리지 않으면서 convolution 층을 더 넓게 보고 더 깊게 쌓을 수 있는가?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<style>
+.cnn-key { margin: .9em 0 .4em; text-align: center; font: 14px/1.6 var(--sans); color: var(--ink-soft); }
+.cnn-key + figure { margin-top: 0; }
+.chapter .table-wrap :is(td, th) { padding-inline: 6px; text-align: center; }
+#fig-block .small-multiples { align-items: center; }
+/* 조작 그림: 손잡이를 움직여도 자리가 바뀌지 않게 수의 폭을 고정한다 */
+#dial-weights { display: inline-block; min-width: 3.6em; text-align: right; }
+#dial-compare, #dial-count, #dial-k { display: inline-block; min-width: 1.9em; text-align: center; }
+@media (max-width: 400px) {
+  .chapter .table-wrap table { font-size: 14px; }
+  .chapter .table-wrap :is(td, th) { padding-inline: 3px; }
+}
+</style>
+<meta name="description" content="가중치와 계산을 늘리지 않고 convolution layer를 더 많이 쌓아 receptive field를 넓힐 수 있는가?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/967-cnn-architectures.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
 <meta property="og:title" content="CNN architectures">
-<meta property="og:description" content="weight와 계산을 늘리지 않으면서 convolution 층을 더 넓게 보고 더 깊게 쌓을 수 있는가?">
+<meta property="og:description" content="가중치와 계산을 늘리지 않고 convolution layer를 더 많이 쌓아 receptive field를 넓힐 수 있는가?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/967-cnn-architectures.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -33,10 +47,371 @@
 
 <header class="chapter-head">
   <h1>CNN architectures</h1>
-  <p class="lead">weight와 계산을 늘리지 않으면서 convolution 층을 더 넓게 보고 더 깊게 쌓을 수 있는가?</p>
+  <p class="lead">가중치와 계산을 늘리지 않고 convolution layer를 더 많이 쌓아 receptive field를 넓힐 수 있는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">5×5 layer 하나에 드는 가중치</h2>
+
+<p>3×3 filter를 쓰는 convolution layer를 쌓으면 <a href="966-convolutional-neural-networks.html#def-receptive-field">receptive field</a>가 넓어진다. 그런데 channel이 많으면 layer 하나에도 가중치가 많다. 얼마나 많은지 세어 보자.</p>
+
+<p>Network의 중간에 입력과 출력이 모두 56×56칸인 feature map 256개인 부분이 있다. 이 부분에 5×5 filter를 쓰는 layer 하나를 넣자. 출력값 하나를 구할 때 입력 feature map 256개에서 각각 5×5칸을 쓴다. Filter에는 channel마다 가중치가 25개씩 있고 filter는 256개다. 그래서 가중치는 $25\cdot256\cdot256=1638400$개다.</p>
+
+<p>더 먼 칸까지 계산에 쓰고 싶다. 5×5 layer를 빼고 그 자리에 다른 layer를 여러 개 넣되, 가중치와 계산은 5×5 layer 하나보다 많이 쓰지 않기로 하자. 가중치 1638400개는 비교하려고 정한 상한이다.</p>
+
+<p class="cnn-key">막대의 길이는 가중치의 수다. 꽉 찬 막대가 상한이다.</p>
+<figure id="fig-first">
+<svg class="plot" viewBox="0 0 340 232" width="520" role="img" aria-label="입력과 출력이 모두 56×56칸인 feature map 256개인 부분. 5×5 layer 하나를 넣으면 가중치 막대가 꽉 찬다. 아래에는 그 자리에 다른 layer를 여러 개 넣는 그림과 빈 막대가 있다."><text class="label" x="6" y="14" text-anchor="start">5×5 layer 하나</text><rect x="6.00" y="24.00" width="62.00" height="42.00" style="fill:none;fill-opacity:1;stroke:var(--muted);stroke-width:1.2"/><text class="tick" x="37" y="42" text-anchor="middle">56×56칸</text><text class="tick" x="37" y="58" text-anchor="middle">256개</text><rect x="272.00" y="24.00" width="62.00" height="42.00" style="fill:none;fill-opacity:1;stroke:var(--muted);stroke-width:1.2"/><text class="tick" x="303" y="42" text-anchor="middle">56×56칸</text><text class="tick" x="303" y="58" text-anchor="middle">256개</text><path class="line muted" d="M71 45L140 45M134 41L140 45L134 49" style="stroke-width:1.6"/><rect x="143.00" y="24.00" width="54.00" height="42.00" style="fill:var(--accent);fill-opacity:0.16;stroke:var(--accent);stroke-width:1.2"/><text class="label" x="170" y="50" text-anchor="middle">5×5</text><path class="line muted" d="M200 45L269 45M263 41L269 45L263 49" style="stroke-width:1.6"/><rect x="6.00" y="78.00" width="328.00" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--accent);stroke-width:1.2"/><text class="label" x="170" y="95" text-anchor="middle">가중치 1638400개</text><text class="label" x="6" y="136" text-anchor="start">그 자리에 다른 layer를 여러 개</text><rect x="6.00" y="146.00" width="62.00" height="42.00" style="fill:none;fill-opacity:1;stroke:var(--muted);stroke-width:1.2"/><text class="tick" x="37" y="164" text-anchor="middle">56×56칸</text><text class="tick" x="37" y="180" text-anchor="middle">256개</text><rect x="272.00" y="146.00" width="62.00" height="42.00" style="fill:none;fill-opacity:1;stroke:var(--muted);stroke-width:1.2"/><text class="tick" x="303" y="164" text-anchor="middle">56×56칸</text><text class="tick" x="303" y="180" text-anchor="middle">256개</text><path class="line muted" d="M71 167L97 167M91 163L97 167L91 171" style="stroke-width:1.6"/><rect x="100.00" y="146.00" width="54.00" height="42.00" style="fill:var(--accent);fill-opacity:0.16;stroke:var(--accent);stroke-width:1.2"/><text class="label" x="127" y="172" text-anchor="middle">?</text><path class="line muted" d="M157 167L183 167M177 163L183 167L177 171" style="stroke-width:1.6"/><rect x="186.00" y="146.00" width="54.00" height="42.00" style="fill:var(--accent);fill-opacity:0.16;stroke:var(--accent);stroke-width:1.2"/><text class="label" x="213" y="172" text-anchor="middle">?</text><path class="line muted" d="M243 167L269 167M263 163L269 167L263 171" style="stroke-width:1.6"/><rect x="6.00" y="200.00" width="328.00" height="24.00" style="fill:none;fill-opacity:1;stroke:var(--ink-soft);stroke-width:1.2;stroke-dasharray:5 4"/><text class="label" x="170" y="217" text-anchor="middle">이 막대를 넘지 않게</text></svg>
+<figcaption><b>입력과 출력의 크기와 channel의 수는 그대로 두고 가운데 layer를 바꾼다.</b> 네모 안의 수는 feature map의 칸수와 channel의 수다.</figcaption>
+</figure>
+
+<p class="question">가중치와 계산을 늘리지 않고 convolution layer를 더 많이 쌓아 receptive field를 넓힐 수 있는가?</p>
+
+<h2 id="count">가중치와 곱셈을 센다</h2>
+
+<p>무엇을 셀지 먼저 정하자.</p>
+
+<ul>
+<li><b>가중치.</b> Convolution layer의 filter에 있는 가중치만 센다. 앞 장의 <a href="966-convolutional-neural-networks.html#formula-count">공식</a> $(M^2C+1)C'$에는 filter마다 하나씩 있는 상수 $C'$개가 들어 있다. 상수를 빼면 $M^2CC'$개다. Batch normalization의 $\gamma$와 $\beta$도 빼고 센다.</li>
+<li><b>계산.</b> 그림 한 장을 넣었을 때 filter의 가중치를 곱하는 횟수를 센다. 입력 둘레의 0에 곱하는 것도 센다. 더하기, ReLU, batch normalization의 계산은 세지 않는다.</li>
+</ul>
+
+<p>이 자리에 넣는 convolution layer에서는 모두 창을 한 칸씩 옮기고, 둘레에 0을 $P=\frac{M-1}2$줄 두른다. $M$은 홀수다. 앞 장에서 한 칸씩 옮길 때 <a href="966-convolutional-neural-networks.html#formula-size">feature map의 한 변</a>은 $n+2P-M+1$칸이었다. 여기에 $2P=M-1$을 넣으면 $n$칸으로, 입력의 한 변과 같다.</p>
+
+<p>Filter 하나를 한 자리에 대면 가중치 $M^2C$개를 한 번씩 곱한다. 나온 feature map의 한 변이 $n'$칸이면 대는 자리는 $n'^2$개이고, filter는 $C'$개다.</p>
+
+<div class="box theorem" id="formula-multiply">
+<p class="box-label">공식 · convolution layer의 가중치와 곱셈의 수</p>
+<p>입력의 channel은 $C$개, $M\times M$ filter는 $C'$개이고, 나온 feature map은 $n'\times n'$칸이다. 상수는 세지 않는다.</p>
+$$\begin{aligned}(\text{가중치})&=M^2CC'\\(\text{곱셈})&=n'^2\cdot M^2CC'\end{aligned}$$
+<p>가중치 하나를 그림 한 장에서 $n'^2$번 곱한다.</p>
+</div>
+
+<p>5×5 layer의 곱셈은 $56^2\cdot1638400=5138022400$번, 약 51억 번이다. 이 자리에 넣는 convolution layer에서는 나온 feature map이 모두 56×56칸이다. 그래서 곱셈의 수는 언제나 가중치의 수의 $56^2=3136$배다. <b>가중치가 5×5 layer 하나보다 많지 않으면 곱셈도 5×5 layer 하나보다 많지 않다.</b> 그래서 당분간 가중치만 센다. 곱셈의 수가 적다고 걸리는 시간이 꼭 그만큼 짧은 것은 아니다. 이 장에서는 시간을 비교하지 않는다.</p>
+
+<h2 id="stack">3×3 layer는 둘까지만 들어간다</h2>
+
+<p>Channel의 수가 같으면 filter가 작을수록 가중치가 적다. 작은 filter를 쓰는 layer를 여러 개 쌓아 보자.</p>
+
+<div class="box attempt" id="attempt-stack">
+<p class="box-label">시도 · 3×3 layer를 쌓는다</p>
+<p>3×3 layer 하나의 가중치는 $9\cdot256\cdot256=589824$개다. 둘을 쌓으면 receptive field의 한 변은 $2\cdot2+1=5$칸으로 5×5 layer와 같다. 가중치는 $2\cdot589824=1179648$개로 상한의 72%다.</p>
+<p>상한까지 458752개가 남았다. 셋째 layer도 넣으면 receptive field는 7×7이 된다.</p>
+<p class="verdict"><b>막힌 곳.</b> 셋째 layer에도 589824개가 필요하다. 셋의 가중치는 1769472개로 상한을 넘는다. 상한을 지키며 256 channel인 3×3 layer만 쌓으면 receptive field는 5×5까지다.</p>
+</div>
+
+<p class="cnn-key">세로 점선이 상한이다. 주황색은 상한을 넘은 부분이다.</p>
+<figure id="fig-stack">
+<svg class="plot" viewBox="0 0 340 210" width="500" role="img" aria-label="가중치의 막대. 5×5 하나는 상한과 같고, 3×3 둘은 상한의 72%, 3×3 셋은 상한의 108%다."><text class="label" x="8" y="29" text-anchor="start">5×5 하나: receptive field 5×5</text><rect x="8.00" y="36.00" width="277.78" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--accent);stroke-width:1.2"/><text class="label" x="8" y="87" text-anchor="start">3×3 둘: receptive field 5×5</text><rect x="8.00" y="94.00" width="100.00" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--accent);stroke-width:1.2"/><rect x="108.00" y="94.00" width="100.00" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--accent);stroke-width:1.2"/><text class="label" x="8" y="145" text-anchor="start">3×3 셋: receptive field 7×7</text><rect x="8.00" y="152.00" width="100.00" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--accent);stroke-width:1.2"/><rect x="108.00" y="152.00" width="100.00" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--accent);stroke-width:1.2"/><rect x="208.00" y="152.00" width="77.78" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--accent);stroke-width:1.2"/><rect x="285.78" y="152.00" width="22.22" height="24.00" style="fill:var(--warm);fill-opacity:0.75;stroke:var(--warm);stroke-width:1.2"/><path class="line curve dashed" d="M285.78 22V186" style="stroke-width:1.6"/><text class="tick" x="285.778" y="202" text-anchor="middle">상한 1638400</text></svg>
+<figcaption><b>3×3 layer를 셋 쌓으면 상한을 넘는다.</b> 막대의 한 도막은 layer 하나의 가중치다.</figcaption>
+</figure>
+
+<p>3×3 둘과 5×5 하나는 receptive field가 같을 뿐, 같은 계산이 아니다. Channel이 하나이고, 두 3×3 filter가 모두 가운데만 1이고 나머지가 0이라고 하자. 상수는 0이고 첫 convolution 뒤에 ReLU가 있다. 어떤 칸의 입력값이 $x$이면 둘째 convolution의 같은 칸에서 $\operatorname{ReLU}(x)$가 나온다. 5×5 convolution 하나에서는 입력의 일차식만 나온다. 입력에 음수도 있으면 일차식 하나로는 $\operatorname{ReLU}(x)$를 구할 수 없다.</p>
+
+<p>셋째 layer를 넣으려면 layer마다 가중치를 더 줄여야 한다. 어디에서 줄일 수 있을까?</p>
+
+<h2 id="squeeze">한 칸 안에서 channel의 수를 줄인다</h2>
+
+<p>$589824=9\cdot256\cdot256$에서 창의 칸수는 9뿐이고, 입력 channel의 수와 출력 channel의 수를 곱하면 65536이다. 그러니 channel을 줄여 보자. 먼저 256의 4분의 1인 64개로 줄인다. He 등이 만든 ResNet-152에서도 입력과 출력의 channel 수가 같은 블록에서는 첫 1×1 convolution으로 channel을 4분의 1로 줄인다. 3×3 layer 둘 사이의 channel만 64개로 줄이면 가중치는 $9\cdot256\cdot64+9\cdot64\cdot256=294912$개다. 많이 줄었지만 첫째 layer의 입력과 둘째 layer의 출력은 여전히 256 channel이다.</p>
+
+<p>3×3 layer의 입력 channel과 출력 channel이 각각 64개라면 가중치는 $9\cdot64\cdot64=36864$개면 된다. 그러려면 앞에서 256개를 64개로 줄이고, 뒤에서 다시 256개로 늘려야 한다. 이웃한 칸은 3×3 filter로 함께 계산하므로, channel의 수를 바꾸는 계산은 한 칸 안에서만 해도 된다.</p>
+
+<p>Channel이 둘인 작은 예를 보자. 어떤 칸에 수 3과 1이 있다. 가중치를 1과 1, 상수를 0으로 정하면 $1\cdot3+1\cdot1=4$다. 두 수가 하나로 줄었다. 모든 칸에서 같은 가중치로 이렇게 계산하면 channel의 수가 둘에서 하나로 줄어든다. 칸 하나만 덮는 1×1 filter를 쓰는 convolution이다.</p>
+
+<div class="box definition" id="def-one-by-one">
+<p class="box-label">정의 · 1×1 convolution</p>
+<p>Filter가 $1\times1$인 convolution layer의 계산을 <b>1×1 convolution</b>이라고 한다. 칸 하나에 있는 수 $C$개를 벡터 $u$로 쓰면, 그 칸에서 나오는 수 $C'$개는 다음과 같다.</p>
+$$Wu+c$$
+<ul>
+<li>$W$는 $C'\times C$ 행렬이고 $c$는 상수 $C'$개를 모은 벡터다. 모든 칸에서 같은 $W$와 $c$를 쓴다.</li>
+<li>칸마다 똑같은 <a href="966-convolutional-neural-networks.html#attempt-connected">fully connected layer</a>를 쓰는 것과 같다. 가중치는 $CC'$개다.</li>
+<li>이웃한 칸을 쓰지 않으므로 receptive field가 넓어지지 않는다.</li>
+</ul>
+</div>
+
+<p>이제 3×3 layer 하나를 세 layer로 바꾼다. 1×1로 256개를 64개로 줄이고, 64개에서 3×3을 하고, 1×1로 64개를 256개로 늘린다.</p>
+
+<p class="cnn-key">세로 막대의 높이는 한 칸에 있는 수의 개수, 즉 channel의 수다. 막대 사이의 수는 가중치의 수다.</p>
+<figure id="fig-squeeze">
+<svg class="plot" viewBox="0 0 340 322" width="500" role="img" aria-label="위는 channel 256개에서 256개로 바로 가는 3×3 layer로 가중치가 589824개다. 아래는 256개를 64개로 줄이고 3×3을 한 뒤 256개로 늘리는 세 layer로 가중치가 16384개, 36864개, 16384개다."><text class="label" x="8" y="14" text-anchor="start">3×3 layer 하나</text><path d="M69 26.240000000000002L271 26.240000000000002V133.76L69 133.76Z" style="fill:var(--accent);fill-opacity:.16;stroke:none"/><rect x="51.00" y="26.24" width="18.00" height="107.52" style="fill:var(--ink-soft);fill-opacity:0.25;stroke:var(--ink-soft);stroke-width:1.2"/><rect x="271.00" y="26.24" width="18.00" height="107.52" style="fill:var(--ink-soft);fill-opacity:0.25;stroke:var(--ink-soft);stroke-width:1.2"/><text class="label" x="170" y="76" text-anchor="middle">3×3</text><text class="label" x="170" y="95" text-anchor="middle">589824개</text><text class="tick" x="36" y="84" text-anchor="middle">256</text><text class="tick" x="306" y="84" text-anchor="middle">256</text><text class="label" x="8" y="156" text-anchor="start">세 layer</text><path d="M49 166.2L119 206.6V233.4L49 273.8Z" style="fill:var(--accent);fill-opacity:0.16;stroke:none"/><path d="M137 206.6L203 206.6V233.4L137 233.4Z" style="fill:var(--accent);fill-opacity:0.16;stroke:none"/><path d="M221 206.6L291 166.2V273.8L221 233.4Z" style="fill:var(--accent);fill-opacity:0.16;stroke:none"/><rect x="31.00" y="166.24" width="18.00" height="107.52" style="fill:var(--ink-soft);fill-opacity:0.25;stroke:var(--ink-soft);stroke-width:1.2"/><rect x="119.00" y="206.56" width="18.00" height="26.88" style="fill:var(--ink-soft);fill-opacity:0.25;stroke:var(--ink-soft);stroke-width:1.2"/><rect x="203.00" y="206.56" width="18.00" height="26.88" style="fill:var(--ink-soft);fill-opacity:0.25;stroke:var(--ink-soft);stroke-width:1.2"/><rect x="291.00" y="166.24" width="18.00" height="107.52" style="fill:var(--ink-soft);fill-opacity:0.25;stroke:var(--ink-soft);stroke-width:1.2"/><text class="tick" x="40" y="288.76" text-anchor="middle">256</text><text class="tick" x="128" y="248.44" text-anchor="middle">64</text><text class="tick" x="212" y="248.44" text-anchor="middle">64</text><text class="tick" x="300" y="288.76" text-anchor="middle">256</text><text class="label" x="84" y="225" text-anchor="middle">1×1</text><text class="label" x="170" y="225" text-anchor="middle">3×3</text><text class="label" x="256" y="225" text-anchor="middle">1×1</text><text class="label" x="84" y="312" text-anchor="middle">16384개</text><text class="label" x="170" y="312" text-anchor="middle">36864개</text><text class="label" x="256" y="312" text-anchor="middle">16384개</text></svg>
+<figcaption><b>3×3 convolution의 입력과 출력을 모두 64 channel로 줄인다.</b> 앞의 1×1 convolution으로 줄이고 뒤의 1×1 convolution으로 늘린다. 세 layer의 가중치는 모두 69632개다.</figcaption>
+</figure>
+
+$$\begin{aligned}&256\cdot64+9\cdot64\cdot64+64\cdot256\\&\quad=16384+36864+16384\\&\quad=69632\end{aligned}$$
+
+<p>3×3 layer 하나의 589824개와 비교하면 약 8.5분의 1이다. Receptive field는 둘 다 3×3이다.</p>
+
+<h2 id="narrow">얼마나 줄여야 가중치가 적을까</h2>
+
+<p>가운데 3×3 convolution의 입력 channel과 출력 channel이 각각 $K$개라고 하자. $K=64$이면 세 layer의 가중치는 69632개다. 줄이지 않고 $K=256$으로 두면 $65536+589824+65536=720896$개로 3×3 layer 하나보다 오히려 많다. 두 경우 사이에서 $K$를 바꿔 보자. $K$를 얼마까지 늘려도 세 layer의 가중치가 3×3 layer 하나보다 적을까?</p>
+
+<figure class="interactive" id="fig-dial">
+  <div class="plot-host" id="dial-plot"></div>
+  <div class="readout" aria-live="polite"><div>세 layer의 가중치 <b id="dial-weights">69632</b>개</div><div>3×3 layer 하나보다 <b id="dial-compare">적다</b></div><div>5×5 layer 하나의 가중치로 <b id="dial-count">23</b>묶음까지</div></div>
+  <div class="controls">
+    <div class="control"><label for="dial-range">가운데 channel의 수 $K$ = <b id="dial-k">64</b></label><input type="range" id="dial-range" min="64" max="256" step="8" value="64" aria-valuetext="64"></div>
+  </div>
+  <figcaption><b>$K$에 따른 세 layer의 가중치.</b> 초록색 곡선이 세 layer의 가중치다. 주황색 점선은 3×3 layer 하나의 가중치 589824개다. 1×1, 3×3, 1×1 세 layer를 한 묶음으로 센다.</figcaption>
+</figure>
+
+<p>손잡이로 $K$를 8씩 바꾸면, 세 layer의 가중치는 $K=224$까지 3×3 layer 하나보다 적고 $K=232$부터 많다. 그 사이의 정수에서도 계산하면 $K=229$에서 589217개, $K=230$에서 593860개다. 그러니 $K=229$까지 적고 $K=230$부터 많다.</p>
+
+<div class="box theorem" id="formula-narrow">
+<p class="box-label">공식 · channel을 줄였다가 늘릴 때의 가중치</p>
+<p>1×1 convolution으로 channel의 수를 $C$에서 $K$로 줄이고, $K$ channel에서 3×3 convolution을 하고, 1×1 convolution으로 다시 $C$까지 늘린다. 세 layer의 가중치는 다음과 같다. 상수는 세지 않는다.</p>
+$$CK+9K^2+KC=2CK+9K^2$$
+<p>입력과 출력이 각각 $C$ channel인 3×3 layer 하나의 가중치는 $9C^2$개다. 세 layer의 가중치가 더 적을 조건은 다음과 같다.</p>
+$$K\lt\frac{\sqrt{82}-1}9\,C\approx0.895\,C$$
+<details>
+<summary>조건을 구하는 계산</summary>
+<p>$2CK+9K^2\lt9C^2$의 양변을 $C^2$으로 나누고 $r=\frac KC$로 쓰면 $9r^2+2r-9\lt0$이다. $9r^2+2r-9=0$의 근은 $r=\frac{-2\pm\sqrt{4+324}}{18}=\frac{-1\pm\sqrt{82}}9$이다. $r\gt0$이므로 $r\lt\frac{\sqrt{82}-1}9$이다.</p>
+</details>
+</div>
+
+<p>$K$가 작을수록 가중치가 적다. 그러면 $K$를 아주 작게 해도 괜찮을까? Channel을 줄이면 잃는 것이 있는지 살펴보자.</p>
+
+<h2 id="lose">줄이면 구별하지 못하는 두 입력이 있다</h2>
+
+<p>앞의 작은 예에서 $(3,1)$은 4가 되었다. $(1,3)$도 $1\cdot1+1\cdot3=4$가 된다.</p>
+
+<figure id="fig-lose">
+<svg class="plot" viewBox="0 0 340 146" width="480" role="img" aria-label="(3, 1)과 (1, 3)이 1×1 convolution을 지나 모두 4가 된다."><text class="label" x="56" y="16" text-anchor="middle">한 칸의 두 수</text><text class="label" x="170" y="16" text-anchor="middle">줄인 값</text><text class="label" x="284" y="16" text-anchor="middle">뒤의 계산</text><rect x="28.00" y="40.00" width="28.00" height="28.00" style="fill:none;fill-opacity:1;stroke:var(--ink-soft);stroke-width:1.2"/><text class="label" x="42" y="59" text-anchor="middle">3</text><rect x="56.00" y="40.00" width="28.00" height="28.00" style="fill:none;fill-opacity:1;stroke:var(--ink-soft);stroke-width:1.2"/><text class="label" x="70" y="59" text-anchor="middle">1</text><path class="line muted" d="M90 54L150 54M144 50L150 54L144 58" style="stroke-width:1.6"/><text class="tick" x="120" y="46" text-anchor="middle">1×1</text><rect x="156.00" y="40.00" width="28.00" height="28.00" style="fill:var(--accent);fill-opacity:0.25;stroke:var(--accent);stroke-width:1.2"/><text class="label" x="170" y="59" text-anchor="middle">4</text><path class="line muted" d="M190 54L240 54M234 50L240 54L234 58" style="stroke-width:1.6"/><text class="label" x="284" y="59" text-anchor="middle">4만 쓴다</text><rect x="28.00" y="108.00" width="28.00" height="28.00" style="fill:none;fill-opacity:1;stroke:var(--ink-soft);stroke-width:1.2"/><text class="label" x="42" y="127" text-anchor="middle">1</text><rect x="56.00" y="108.00" width="28.00" height="28.00" style="fill:none;fill-opacity:1;stroke:var(--ink-soft);stroke-width:1.2"/><text class="label" x="70" y="127" text-anchor="middle">3</text><path class="line muted" d="M90 122L150 122M144 118L150 122L144 126" style="stroke-width:1.6"/><text class="tick" x="120" y="114" text-anchor="middle">1×1</text><rect x="156.00" y="108.00" width="28.00" height="28.00" style="fill:var(--accent);fill-opacity:0.25;stroke:var(--accent);stroke-width:1.2"/><text class="label" x="170" y="127" text-anchor="middle">4</text><path class="line muted" d="M190 122L240 122M234 118L240 122L234 126" style="stroke-width:1.6"/><text class="label" x="284" y="127" text-anchor="middle">4만 쓴다</text><text class="label" x="170" y="92" text-anchor="middle">같다</text></svg>
+<figcaption><b>서로 다른 두 입력에서 같은 값이 나온다.</b> 1×1의 가중치는 1과 1, 상수는 0이다.</figcaption>
+</figure>
+
+<p>두 입력에서 모두 4가 나왔다. 뒤의 계산에 이 4만 쓰면 두 입력의 결과는 같을 수밖에 없다. 가중치를 바꾸면 두 입력을 구별할 수 있을까? 가중치가 1과 2이면 $(3,1)$에서는 5, $(1,3)$에서는 7이 나오므로 구별할 수 있다. 그 대신 $(3,1)$과 $(1,2)$에서 모두 5가 나온다.</p>
+
+<div class="box theorem" id="thm-lose">
+<p class="box-label">정리 · 1×1 convolution으로 줄이면</p>
+<p>$K\lt C$라고 하자. 1×1 convolution으로 channel의 수를 $C$에서 $K$로 줄인다. 가중치와 상수가 무엇이든, 서로 다르지만 출력이 똑같은 두 입력이 있다. 두 입력의 모든 수가 0 이상이 되도록 잡을 수도 있다.</p>
+</div>
+
+<div class="box proof" id="proof-lose">
+<p class="box-label">증명 · 두 입력의 차 $v$가 $Wv=0$을 만족하게 한다</p>
+<ol>
+<li><b>$Wv=0$이고 영벡터가 아닌 $v$가 있다.</b> $W$는 $K\times C$ 행렬이다. $Wv=0$은 식이 $K$개, 미지수가 $C$개다. 미지수가 식보다 많으므로 <a href="083-column-space-and-null-space.html#formula-rank">영벡터가 아닌 해</a>가 있다.</li>
+<li><b>한 칸에서 값이 0 이상인 두 입력을 만든다.</b> $v$를 성분의 절댓값 가운데 가장 큰 수로 나누면 모든 성분이 $-1$ 이상 1 이하가 된다. 나눈 벡터도 $v$라고 쓰면 여전히 $Wv=0$이다. 성분이 모두 1인 벡터를 $p$라고 하자. $p$와 $p+v$는 서로 다르고 성분이 모두 0 이상이다.</li>
+<li><b>두 입력에서 나오는 값이 모든 칸에서 같다.</b> 첫째 입력의 한 칸에는 $p$를, 둘째 입력의 같은 칸에는 $p+v$를 둔다. 나머지 칸은 두 입력에서 똑같이 0으로 둔다. 그 한 칸에서도 $W(p+v)+c=Wp+Wv+c=Wp+c$로 같다. ∎</li>
+</ol>
+<p><b>이 증명이 뜻하는 것.</b> 두 입력에서 1×1 convolution의 출력이 같으면, 그 출력만 쓰는 계산으로는 두 입력을 구별할 수 없다. 줄인 값만 받는 3×3 convolution과 그 뒤의 1×1 convolution에서도 똑같은 값이 나온다.</p>
+</div>
+
+<p>ReLU를 지난 값은 0 이상이다. 그런 값만 받아도 이런 두 입력이 있으므로 정리에 '0 이상'을 넣었다. 입력이 모두 0 이상이면 3×3 layer 하나로는 출력이 입력과 똑같게 할 수 있다. $i$번째 filter에서 $i$번째 channel의 가운데 가중치만 1로 정하고, 나머지 가중치와 상수는 0으로 정하면 된다. 줄였다가 늘리는 세 layer로는 그렇게 할 수 없다. 출력이 똑같은 두 입력이 있기 때문이다. 그러니 가중치를 줄인 대신, 3×3 layer 하나로 할 수 있는 계산 가운데 할 수 없는 것이 생긴다. 다만 실제 그림에서 그런 두 입력이 나오는지, 둘을 구별해야 답을 맞힐 수 있는지는 이 정리로 알 수 없다.</p>
+
+<h2 id="block">받은 값을 더한다</h2>
+
+<p>Channel을 줄여 두 입력을 구별할 수 없게 되어도, 출력에는 두 입력의 차이를 남길 수 있을까? <a href="960-residual-networks.html#def-residual">Residual block</a>에서는 받은 $z$에 $F(z)$를 더한 $z+F(z)$가 출력이었다. 줄였다가 늘리는 세 layer를 $F$로 쓰자.</p>
+
+<p>Channel이 둘인 칸에서 계산해 보자. 1×1의 가중치 1과 1로 줄이고, 3×3 filter는 가운데만 1이고 나머지는 0이다. 늘리는 1×1의 가중치는 $\frac14$과 $\frac12$이다. 상수는 모두 0이고 batch normalization은 잠시 뺀다. 값이 모두 0 이상이라 ReLU를 지나도 그대로다. $(3,1)$과 $(1,3)$에서 첫 1×1 convolution의 결과는 모두 4다. 3×3 convolution을 해도 4이고, 마지막 1×1 convolution에서 $(1,2)$가 나온다. 두 입력에서 $F(z)$가 같다.</p>
+
+<figure id="fig-block">
+<div class="small-multiples two"><div><p class="cell-title">블록의 계산</p><svg class="plot" viewBox="0 0 244 320" width="260" role="img" aria-label="받은 값은 두 길로 간다. 한 길은 1×1, 3×3, 1×1 convolution을 차례로 지나고 다른 길은 그대로 간다. 끝에서 두 값을 더한다."><text class="label" x="110" y="16" text-anchor="middle">받은 값 z</text><path class="line muted" d="M110 22L110 48M106 42L110 48L114 42" style="stroke-width:1.6"/><rect x="52.00" y="50.00" width="116.00" height="44.00" style="fill:var(--accent);fill-opacity:0.16;stroke:var(--accent);stroke-width:1.2"/><text class="label" x="110" y="68" text-anchor="middle">1×1</text><text class="tick" x="110" y="85" text-anchor="middle">256 → 64</text><path class="line muted" d="M110 94L110 112M106 106L110 112L114 106" style="stroke-width:1.6"/><rect x="52.00" y="114.00" width="116.00" height="44.00" style="fill:var(--accent);fill-opacity:0.16;stroke:var(--accent);stroke-width:1.2"/><text class="label" x="110" y="132" text-anchor="middle">3×3</text><text class="tick" x="110" y="149" text-anchor="middle">64 → 64</text><path class="line muted" d="M110 158L110 176M106 170L110 176L114 170" style="stroke-width:1.6"/><rect x="52.00" y="178.00" width="116.00" height="44.00" style="fill:var(--accent);fill-opacity:0.16;stroke:var(--accent);stroke-width:1.2"/><text class="label" x="110" y="196" text-anchor="middle">1×1</text><text class="tick" x="110" y="213" text-anchor="middle">64 → 256</text><path class="line muted" d="M110 222L110 246M106 240L110 246L114 240" style="stroke-width:1.6"/><path class="line muted" d="M110 32H222V260H124" style="stroke-width:1.6"/><path class="line muted" d="M130 256L124 260L130 264" style="stroke-width:1.6"/><circle cx="110" cy="260" r="12" style="fill:var(--paper);stroke:var(--ink-soft);stroke-width:1.4"/><text class="label" x="110" y="265" text-anchor="middle">+</text><path class="line muted" d="M110 272L110 296M106 290L110 296L114 290" style="stroke-width:1.6"/><text class="label" x="110" y="312" text-anchor="middle">z + F(z)</text><rect x="36.00" y="42.00" width="148.00" height="190.00" style="fill:none;fill-opacity:1;stroke:var(--ink-soft);stroke-width:1.2;stroke-dasharray:5 4"/><text class="label" x="20" y="142" text-anchor="middle">F</text></svg></div><div><p class="cell-title">작은 예: 한 칸의 두 수</p><svg class="plot" viewBox="0 0 244 142" width="270" role="img" aria-label="(3, 1)에 (1, 2)를 더하면 (4, 3), (1, 3)에 (1, 2)를 더하면 (2, 5)다."><text class="label" x="36" y="20" text-anchor="middle">z</text><text class="label" x="118" y="20" text-anchor="middle">F(z)</text><text class="label" x="206" y="20" text-anchor="middle">z + F(z)</text><rect x="8.00" y="46.00" width="28.00" height="28.00" style="fill:none;fill-opacity:0.25;stroke:var(--ink-soft);stroke-width:1.2"/><text class="label" x="22" y="65" text-anchor="middle">3</text><rect x="36.00" y="46.00" width="28.00" height="28.00" style="fill:none;fill-opacity:0.25;stroke:var(--ink-soft);stroke-width:1.2"/><text class="label" x="50" y="65" text-anchor="middle">1</text><rect x="90.00" y="46.00" width="28.00" height="28.00" style="fill:var(--accent);fill-opacity:0.25;stroke:var(--accent);stroke-width:1.2"/><text class="label" x="104" y="65" text-anchor="middle">1</text><rect x="118.00" y="46.00" width="28.00" height="28.00" style="fill:var(--accent);fill-opacity:0.25;stroke:var(--accent);stroke-width:1.2"/><text class="label" x="132" y="65" text-anchor="middle">2</text><rect x="178.00" y="46.00" width="28.00" height="28.00" style="fill:none;fill-opacity:0.25;stroke:var(--ink-soft);stroke-width:1.2"/><text class="label" x="192" y="65" text-anchor="middle">4</text><rect x="206.00" y="46.00" width="28.00" height="28.00" style="fill:none;fill-opacity:0.25;stroke:var(--ink-soft);stroke-width:1.2"/><text class="label" x="220" y="65" text-anchor="middle">3</text><text class="label" x="77" y="65" text-anchor="middle">+</text><text class="label" x="162" y="65" text-anchor="middle">=</text><rect x="8.00" y="104.00" width="28.00" height="28.00" style="fill:none;fill-opacity:0.25;stroke:var(--ink-soft);stroke-width:1.2"/><text class="label" x="22" y="123" text-anchor="middle">1</text><rect x="36.00" y="104.00" width="28.00" height="28.00" style="fill:none;fill-opacity:0.25;stroke:var(--ink-soft);stroke-width:1.2"/><text class="label" x="50" y="123" text-anchor="middle">3</text><rect x="90.00" y="104.00" width="28.00" height="28.00" style="fill:var(--accent);fill-opacity:0.25;stroke:var(--accent);stroke-width:1.2"/><text class="label" x="104" y="123" text-anchor="middle">1</text><rect x="118.00" y="104.00" width="28.00" height="28.00" style="fill:var(--accent);fill-opacity:0.25;stroke:var(--accent);stroke-width:1.2"/><text class="label" x="132" y="123" text-anchor="middle">2</text><rect x="178.00" y="104.00" width="28.00" height="28.00" style="fill:none;fill-opacity:0.25;stroke:var(--ink-soft);stroke-width:1.2"/><text class="label" x="192" y="123" text-anchor="middle">2</text><rect x="206.00" y="104.00" width="28.00" height="28.00" style="fill:none;fill-opacity:0.25;stroke:var(--ink-soft);stroke-width:1.2"/><text class="label" x="220" y="123" text-anchor="middle">5</text><text class="label" x="77" y="123" text-anchor="middle">+</text><text class="label" x="162" y="123" text-anchor="middle">=</text><text class="tick" x="36" y="93" text-anchor="middle">다르다</text><text class="tick" x="118" y="93" text-anchor="middle">같다</text><text class="tick" x="206" y="93" text-anchor="middle">다르다</text></svg></div></div>
+<figcaption><b>$F(z)$가 같아도 받은 값을 더하면 두 결과가 다르다.</b> 왼쪽의 수는 channel의 수다. Convolution마다 바로 앞에 있는 batch normalization과 ReLU는 그리지 않았다. 오른쪽은 batch normalization을 빼고 channel을 둘에서 하나로 줄였다가 다시 둘로 늘린 예다.</figcaption>
+</figure>
+
+<p>받은 값을 더하면 결과는 $(4,3)$과 $(2,5)$로 서로 다르다. 두 결과의 차는 $(2,-2)$이고, 받은 두 값의 차 $(3,1)-(1,3)$과 같다. 일반적으로 두 입력 $z$와 $z'$에서 $F(z)=F(z')$이면</p>
+
+$$\begin{aligned}&\bigl(z+F(z)\bigr)-\bigl(z'+F(z')\bigr)\\&\quad=z-z'\end{aligned}$$
+
+<p>이다. 두 출력의 차가 두 입력의 차와 같다. 그래도 줄인 값이 같으면 그 뒤의 $F$의 계산에서는 두 입력을 구별하지 못한다.</p>
+
+<p>$F(z)\ne F(z')$이면 출력이 같아질 수도 있다. $F$의 값이 $(1,0)$에서는 $(1,0)$이고 $(2,0)$에서는 $(0,0)$이면, 더한 결과는 둘 다 $(2,0)$이다. 첫 1×1 convolution에서 $2-(\text{첫째 수})$를 구하고 3×3 filter는 그대로 둔다. 마지막 1×1의 가중치를 1과 0으로 정하면 $F$의 값이 이렇게 나온다.</p>
+
+<div class="box definition" id="def-bottleneck">
+<p class="box-label">정의 · bottleneck block</p>
+<p>$F$가 다음 세 convolution을 차례로 이은 계산인 residual block을 <b>bottleneck block</b>이라고 한다.</p>
+<ol>
+<li>1×1 convolution으로 channel의 수를 줄인다.</li>
+<li>줄인 channel에서 3×3 convolution을 한다.</li>
+<li>1×1 convolution으로 channel을 처음의 수까지 늘린다.</li>
+</ol>
+<p>이 장에서는 convolution마다 바로 앞에 <a href="959-normalization-layers.html#def-batch-normalization">batch normalization</a>과 ReLU를 둔다.</p>
+</div>
+
+<p>Bottleneck은 병의 좁은 목이다. He 등이 처음 쓴 블록은 더한 뒤에 ReLU를 지나지만, 가중치와 곱셈의 수는 이 장의 블록과 같다.</p>
+
+<h3 id="fill">상한 안에 23개가 들어간다</h3>
+
+<p>처음 자리로 돌아가자. $256\to64\to64\to256$인 bottleneck block 하나의 가중치는 69632개다. 받은 값을 더하는 데에는 가중치가 필요 없다. $1638400\div69632$는 약 23.5이므로 23개까지 들어간다. 가중치는 $23\cdot69632=1601536$개이고, 24개이면 1671168개로 상한을 넘는다.</p>
+
+<p>Receptive field는 나온 값 하나에서 입력까지 거꾸로 따라가며 구한다. 블록마다 3×3 convolution이 하나 있으므로 $F$를 지나는 길에서는 한 변이 2칸 늘어난다. 1×1 convolution이나 받은 값을 그대로 더하는 길에서는 넓어지지 않는다. 블록 23개에서 모두 $F$를 지나면 receptive field의 한 변은 $2\cdot23+1=47$칸이다.</p>
+
+<p class="cnn-key">위 막대의 한 도막은 bottleneck block 하나다. 아래의 큰 네모는 받은 feature map 56×56칸이고, 가운데 진한 네모는 5×5칸이다.</p>
+<figure id="fig-fill">
+<svg class="plot" viewBox="0 0 340 276" width="480" role="img" aria-label="상한 막대 안에 블록 23개가 거의 꽉 차게 들어간다. 56×56칸에서 5×5 네모와 47×47 네모를 비교한다."><text class="label" x="8" y="14" text-anchor="start">가중치: 블록 23개</text><rect x="8.00" y="22.00" width="13.77" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--paper);stroke-width:1"/><rect x="21.77" y="22.00" width="13.77" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--paper);stroke-width:1"/><rect x="35.54" y="22.00" width="13.77" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--paper);stroke-width:1"/><rect x="49.31" y="22.00" width="13.77" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--paper);stroke-width:1"/><rect x="63.08" y="22.00" width="13.77" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--paper);stroke-width:1"/><rect x="76.85" y="22.00" width="13.77" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--paper);stroke-width:1"/><rect x="90.62" y="22.00" width="13.77" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--paper);stroke-width:1"/><rect x="104.39" y="22.00" width="13.77" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--paper);stroke-width:1"/><rect x="118.16" y="22.00" width="13.77" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--paper);stroke-width:1"/><rect x="131.93" y="22.00" width="13.77" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--paper);stroke-width:1"/><rect x="145.70" y="22.00" width="13.77" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--paper);stroke-width:1"/><rect x="159.47" y="22.00" width="13.77" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--paper);stroke-width:1"/><rect x="173.24" y="22.00" width="13.77" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--paper);stroke-width:1"/><rect x="187.01" y="22.00" width="13.77" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--paper);stroke-width:1"/><rect x="200.78" y="22.00" width="13.77" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--paper);stroke-width:1"/><rect x="214.55" y="22.00" width="13.77" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--paper);stroke-width:1"/><rect x="228.32" y="22.00" width="13.77" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--paper);stroke-width:1"/><rect x="242.09" y="22.00" width="13.77" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--paper);stroke-width:1"/><rect x="255.86" y="22.00" width="13.77" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--paper);stroke-width:1"/><rect x="269.63" y="22.00" width="13.77" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--paper);stroke-width:1"/><rect x="283.40" y="22.00" width="13.77" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--paper);stroke-width:1"/><rect x="297.17" y="22.00" width="13.77" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--paper);stroke-width:1"/><rect x="310.94" y="22.00" width="13.77" height="24.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--paper);stroke-width:1"/><rect x="8.00" y="22.00" width="324.00" height="24.00" style="fill:none;fill-opacity:1;stroke:var(--ink-soft);stroke-width:1.2"/><text class="label" x="8" y="80" text-anchor="start">Receptive field</text><rect x="80.00" y="90.00" width="179.20" height="179.20" style="fill:none;fill-opacity:1;stroke:var(--ink-soft);stroke-width:1.2"/><rect x="96.00" y="106.00" width="150.40" height="150.40" style="fill:var(--accent);fill-opacity:0.2;stroke:var(--accent);stroke-width:1.2"/><rect x="163.20" y="173.20" width="16.00" height="16.00" style="fill:var(--ink-soft);fill-opacity:0.9;stroke:var(--ink-soft);stroke-width:1.2"/><text class="tick" x="169.6" y="154.8" text-anchor="middle" style="fill:var(--ink)">5×5 layer 하나: 5×5</text><text class="tick" x="169.6" y="236.4" text-anchor="middle" style="fill:var(--ink)">블록 23개: 47×47</text></svg>
+<figcaption><b>같은 상한 안에서 receptive field가 47×47이 된다.</b> 시험 때 나온 feature map의 가운데쯤에 있는 값 하나에서 구했다. 막대의 오른쪽 끝에 남은 길이는 한 도막보다 짧다.</figcaption>
+</figure>
+
+<p>이 범위는 batch normalization에 <a href="959-normalization-layers.html#test">저장한 평균과 분산</a>을 쓰는 시험 때의 것이다. Convolution layer에서 쓰는 batch normalization은 channel마다 평균과 표준편차를 하나씩 구한다. 훈련할 때는 minibatch의 모든 예와 모든 칸에서 구하므로, 먼 칸의 값도 계산에 들어간다. 또 가장자리에서는 범위의 일부가 받은 feature map 밖이라 둘레에 두른 0이 들어간다.</p>
+
+<div class="table-wrap" id="table-compare">
+<table>
+<caption>입력과 출력은 모두 56×56칸, 256 channel이다. 상수와 $\gamma$, $\beta$는 세지 않았다. Receptive field는 시험 때 출력 가운데쯤의 값에서 구했다.</caption>
+<thead><tr><th scope="col">넣은 것</th><th scope="col">layer</th><th scope="col">receptive<br>field</th><th scope="col">가중치</th><th scope="col">곱셈</th></tr></thead>
+<tbody>
+<tr><td>5×5<br>하나</td><td>1</td><td>5×5</td><td>1638400</td><td>51.4억</td></tr>
+<tr><td>3×3<br>둘</td><td>2</td><td>5×5</td><td>1179648</td><td>37.0억</td></tr>
+<tr><td>블록<br>23개</td><td>69</td><td>47×47</td><td>1601536</td><td>50.2억</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>상수와 $\gamma$, $\beta$까지 세어도 23개가 들어간다. 블록 하나에 상수가 $64+64+256=384$개, $\gamma$와 $\beta$가 $2(256+64+64)=768$개 있어 모두 70784개다. 23개이면 1628032개로, 상수까지 센 5×5 layer의 1638656개보다 적다.</p>
+
+<div class="box key" id="answer">
+<p class="box-label">질문의 답</p>
+<p><b>넓힐 수 있다. 56×56칸, 256 channel인 자리에 5×5 layer 하나보다 가중치와 곱셈을 적게 쓰고 layer 69개를 쌓았다. 시험 때 출력 가운데쯤의 값에서 구한 receptive field는 5×5에서 47×47로 넓어진다.</b></p>
+<ul>
+<li><b>방법.</b> Bottleneck block 23개를 쌓는다. 블록마다 1×1 convolution으로 channel을 256개에서 64개로 줄이고, 3×3 convolution을 한 뒤, 1×1 convolution으로 다시 256개로 늘린다. 여기에 블록이 받은 값을 더한다.</li>
+<li><b>대가.</b> 블록마다 첫 1×1 convolution 뒤의 $F$의 계산에는 64 channel로 줄인 값만 쓴다. 5×5 layer 하나로 할 수 있는 계산을 이 블록들로 모두 할 수 있는지는 이 장에서 확인하지 않았다.</li>
+<li><b>센 수로 알 수 없는 것.</b> 이렇게 바꾼 network가 더 잘 맞히는지는 훈련해 보아야 안다.</li>
+</ul>
+</div>
+
+<h2 id="real">실제 network에서는</h2>
+
+<p>지금까지는 network의 한 부분만 보았다. 실제 network에서는 1×1 convolution을 다른 곳에도 쓰고, 마지막 layer의 가중치도 줄인다.</p>
+
+<h3 id="inception">크기가 다른 filter를 나란히 쓴다</h3>
+
+<p>무늬의 크기가 여러 가지이면 filter의 크기를 하나로 정하기 어렵다. 같은 입력에 여러 크기의 filter를 따로 쓰고, 나온 feature map을 모두 모아 다음 layer의 channel로 쓸 수 있다.</p>
+
+<div class="box definition" id="def-inception">
+<p class="box-label">정의 · Inception module</p>
+<p>같은 입력에 1×1, 3×3, 5×5 convolution과 3×3 max pooling을 따로 하고, 나온 feature map을 channel로 이어 붙이는 부분을 <b>Inception module</b>이라고 한다. 3×3과 5×5 앞에서, 그리고 pooling 뒤에서 1×1 convolution으로 channel을 줄인다.</p>
+<p>모두 한 칸씩 옮기고 둘레에 0을 둘러, 나온 feature map의 크기가 같다.</p>
+</div>
+
+<figure id="fig-inception">
+<svg class="plot" viewBox="0 0 340 240" width="520" role="img" aria-label="입력 192 channel이 네 갈래로 간다. 1×1로 64개, 1×1로 96개로 줄인 뒤 3×3으로 128개, 1×1로 16개로 줄인 뒤 5×5로 32개, 3×3 max pooling 뒤 1×1로 32개. 이어 붙이면 256개다."><rect x="90.00" y="4.00" width="160.00" height="30.00" style="fill:none;fill-opacity:1;stroke:var(--muted);stroke-width:1.2"/><text class="label" x="170" y="24" text-anchor="middle">28×28칸, channel 192</text><path class="line muted" d="M170 34V46" style="stroke-width:1.6"/><path class="line muted" d="M43 46H298" style="stroke-width:1.6"/><path class="line muted" d="M43 46L43 62M39 56L43 62L47 56" style="stroke-width:1.6"/><rect x="5.00" y="64.00" width="76.00" height="42.00" style="fill:var(--accent);fill-opacity:0.16;stroke:var(--accent);stroke-width:1.2"/><text class="label" x="43" y="82" text-anchor="middle">1×1</text><text class="tick" x="43" y="99" text-anchor="middle">64개</text><path class="line muted" d="M43 106V186" style="stroke-width:1.6"/><path class="line muted" d="M128 46L128 62M124 56L128 62L132 56" style="stroke-width:1.6"/><rect x="90.00" y="64.00" width="76.00" height="42.00" style="fill:var(--accent);fill-opacity:0.16;stroke:var(--accent);stroke-width:1.2"/><text class="label" x="128" y="82" text-anchor="middle">1×1</text><text class="tick" x="128" y="99" text-anchor="middle">96개</text><rect x="90.00" y="126.00" width="76.00" height="42.00" style="fill:var(--accent);fill-opacity:0.16;stroke:var(--accent);stroke-width:1.2"/><text class="label" x="128" y="144" text-anchor="middle">3×3</text><text class="tick" x="128" y="161" text-anchor="middle">128개</text><path class="line muted" d="M128 106L128 124M124 118L128 124L132 118" style="stroke-width:1.6"/><path class="line muted" d="M128 168V186" style="stroke-width:1.6"/><path class="line muted" d="M213 46L213 62M209 56L213 62L217 56" style="stroke-width:1.6"/><rect x="175.00" y="64.00" width="76.00" height="42.00" style="fill:var(--accent);fill-opacity:0.16;stroke:var(--accent);stroke-width:1.2"/><text class="label" x="213" y="82" text-anchor="middle">1×1</text><text class="tick" x="213" y="99" text-anchor="middle">16개</text><rect x="175.00" y="126.00" width="76.00" height="42.00" style="fill:var(--accent);fill-opacity:0.16;stroke:var(--accent);stroke-width:1.2"/><text class="label" x="213" y="144" text-anchor="middle">5×5</text><text class="tick" x="213" y="161" text-anchor="middle">32개</text><path class="line muted" d="M213 106L213 124M209 118L213 124L217 118" style="stroke-width:1.6"/><path class="line muted" d="M213 168V186" style="stroke-width:1.6"/><path class="line muted" d="M298 46L298 62M294 56L298 62L302 56" style="stroke-width:1.6"/><rect x="260.00" y="64.00" width="76.00" height="42.00" style="fill:none;fill-opacity:0.16;stroke:var(--ink-soft);stroke-width:1.2"/><text class="label" x="298" y="82" text-anchor="middle">3×3 max</text><text class="tick" x="298" y="99" text-anchor="middle">pooling</text><rect x="260.00" y="126.00" width="76.00" height="42.00" style="fill:var(--accent);fill-opacity:0.16;stroke:var(--accent);stroke-width:1.2"/><text class="label" x="298" y="144" text-anchor="middle">1×1</text><text class="tick" x="298" y="161" text-anchor="middle">32개</text><path class="line muted" d="M298 106L298 124M294 118L298 124L302 118" style="stroke-width:1.6"/><path class="line muted" d="M298 168V186" style="stroke-width:1.6"/><path class="line muted" d="M43 186H298" style="stroke-width:1.6"/><path class="line muted" d="M170 186L170 202M166 196L170 202L174 196" style="stroke-width:1.6"/><rect x="40.00" y="204.00" width="260.00" height="30.00" style="fill:none;fill-opacity:1;stroke:var(--muted);stroke-width:1.2"/><text class="label" x="170" y="224" text-anchor="middle">64 + 128 + 32 + 32 = 256개</text></svg>
+<figcaption><b>네 갈래에서 나온 feature map을 모두 모아 256 channel로 만든다.</b> 네모 안의 개수는 그 convolution의 출력 channel의 수다.</figcaption>
+</figure>
+
+<p>그림은 GoogLeNet의 첫 Inception module이다. 28×28칸, 192 channel을 받는다. 3×3이 있는 갈래의 가중치는 $192\cdot96+9\cdot96\cdot128=129024$개다. 네 갈래의 가중치의 수를 더하면 $12288+129024+15872+6144=163328$개다. 3×3과 5×5 앞의 1×1만 빼면 나오는 channel은 똑같이 256개인데 가중치는 393216개다.</p>
+
+<h3 id="head">마지막 layer의 가중치를 줄인다</h3>
+
+<p>가중치가 convolution layer에만 많은 것은 아니다. VGG-16은 convolution layer 13개 뒤에 fully connected layer 3개가 있는 network다. 마지막 feature map은 7×7칸이고 512개다. 이 수 $7\cdot7\cdot512=25088$개를 모두 unit 4096개에 잇는 layer 하나에 가중치가 $25088\cdot4096=102760448$개 있다.</p>
+
+<p class="cnn-key">초록색은 convolution layer 13개, 빗금은 fully connected layer 3개다.</p>
+<figure id="fig-head">
+<svg class="plot" viewBox="0 0 340 164" width="480" role="img" aria-label="VGG-16의 가중치는 89%가 fully connected layer에 있고, 곱셈은 99.2%가 convolution layer에 있다."><defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V6" style="stroke:var(--ink-soft);stroke-width:2"/></pattern></defs><text class="label" x="8" y="20" text-anchor="start">가중치 약 1억 3834만 개</text><rect x="8.00" y="28.00" width="34.45" height="26.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--accent);stroke-width:1.2"/><rect x="42.45" y="28.00" width="289.55" height="26.00" style="fill:url(#hatch);fill-opacity:1;stroke:var(--ink-soft);stroke-width:1.2"/><text class="tick" x="332" y="72" text-anchor="end">fully connected 89%</text><text class="label" x="8" y="104" text-anchor="start">곱셈 약 155억 번</text><rect x="8.00" y="112.00" width="321.41" height="26.00" style="fill:var(--accent);fill-opacity:0.55;stroke:var(--accent);stroke-width:1.2"/><rect x="329.41" y="112.00" width="2.59" height="26.00" style="fill:url(#hatch);fill-opacity:1;stroke:var(--ink-soft);stroke-width:1.2"/><text class="tick" x="332" y="156" text-anchor="end">fully connected 0.8%</text></svg>
+<figcaption><b>VGG-16에서 가중치가 많은 곳과 곱셈이 많은 곳은 다르다.</b> 상수는 세지 않았다.</figcaption>
+</figure>
+
+<p>곱셈은 거꾸로 convolution layer에 몰려 있다. Fully connected layer에서는 가중치를 한 번씩만 곱하지만, convolution layer에서는 자리마다 다시 곱하기 때문이다. 그래서 가중치와 곱셈은 따로 세어야 한다.</p>
+
+<div class="box definition" id="def-gap">
+<p class="box-label">정의 · global average pooling</p>
+<p>Feature map마다 모든 칸의 평균 하나를 구하는 <a href="966-convolutional-neural-networks.html#def-pooling">pooling</a>을 <b>global average pooling</b>이라고 한다. Feature map이 512개이면 수 512개가 나온다. 고칠 가중치는 없다.</p>
+</div>
+
+<p>VGG-16의 마지막 feature map에서 이렇게 구한 512개로 점수 1000개를 바로 구한다면, 마지막 layer의 가중치는 $512\cdot1000=512000$개면 된다. 여기서는 가중치의 수만 세었다. 이렇게 바꾼 network가 VGG-16만큼 맞히는지는 훈련해 보아야 안다. 평균을 구하면 값이 어느 칸에 있었는지는 알 수 없다. 칸의 순서를 뒤섞어도 평균은 같다.</p>
+
+<h3 id="networks">네 network</h3>
+
+<p>ImageNet의 사진을 1000가지로 나누는 데 쓴 네 network를 비교하자. Layer는 가중치가 있는 것만 세고, 갈래가 있으면 가장 긴 길을 따라 센다.</p>
+
+<div class="table-wrap" id="table-networks">
+<table>
+<caption>연도는 논문을 처음 공개한 해다.</caption>
+<thead><tr><th scope="col">Network</th><th scope="col">연도</th><th scope="col">layer</th><th scope="col">쓴 것</th></tr></thead>
+<tbody>
+<tr><td>AlexNet</td><td>2012</td><td>8</td><td>11×11, 5×5,<br>3×3 filter</td></tr>
+<tr><td>VGG-16</td><td>2014</td><td>16</td><td>convolution은<br>모두 3×3</td></tr>
+<tr><td>GoogLeNet</td><td>2014</td><td>22</td><td>Inception<br>module,<br>global average<br>pooling</td></tr>
+<tr><td>ResNet-<br>152</td><td>2015</td><td>152</td><td>bottleneck<br>block,<br>global average<br>pooling</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>논문의 표대로 세면 그림 한 장에 드는 곱셈은 ResNet-152가 약 113억 번, VGG-16이 약 155억 번이다. ResNet-152가 layer는 아홉 배 넘게 많은데도 곱셈은 더 적다. Bottleneck block만의 효과는 아니다. ResNet-152는 블록을 쌓기 전에 feature map을 56×56칸으로 줄이고, VGG-16은 224×224칸에서도 3×3 layer를 둘 쓴다.</p>
+
+<h2 id="open">아직 남은 질문</h2>
+<ul>
+<li>Layer를 많이 쌓은 network에서 깊은 layer의 값 하나는 입력의 어떤 무늬에서 커질까? <a href="969-feature-visualization.html">Visualizing CNNs</a> 장에서 다룰 예정이다.</li>
+<li>사진을 1000가지로 나누도록 훈련한 network를, 사진을 다른 종류로 나누는 데에도 쓸 수 있을까? Convolution layer는 그대로 두고 마지막 layer만 바꾸는 방법은 <a href="981-transfer-learning.html">Transfer learning</a> 장에서 다룰 예정이다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+<div class="box recap" id="recap-box">
+<p class="box-label">이 장에서 기억할 것</p>
+<ul>
+<li>Convolution layer의 <a href="#formula-multiply">곱셈의 수</a>는 그림 한 장마다 가중치의 수에 나온 feature map 하나의 칸수를 곱한 것이다.</li>
+<li>Channel이 모두 256개이고 창을 한 칸씩 옮기면, 3×3 layer 둘은 5×5 layer 하나보다 가중치가 적고 <a href="#attempt-stack">receptive field가 같다</a>. 할 수 있는 계산까지 같지는 않다.</li>
+<li><a href="#def-one-by-one">1×1 convolution</a>은 칸마다 같은 행렬로 channel을 섞는다. Channel의 수를 바꿀 수 있다. Receptive field는 넓어지지 않는다.</li>
+<li>1×1 convolution으로 channel의 수를 줄이면 <a href="#thm-lose">구별하지 못하는 두 입력</a>이 언제나 있다.</li>
+<li><a href="#def-bottleneck">Bottleneck block</a>은 channel을 줄여 3×3을 하고 다시 늘린 값에 받은 값을 더한다. 두 입력에서 $F$의 값이 같으면 두 출력의 차는 두 입력의 차와 같다.</li>
+</ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-block">
+<p class="box-label">질문 1 · 블록 하나의 가중치와 곱셈</p>
+<p>28×28칸, 128 channel을 받는 bottleneck block이 있다. Channel을 32개로 줄였다가 다시 128개로 늘린다. 모든 feature map은 28×28칸이다. 상수를 빼고 가중치와 곱셈의 수를 구해 보자.</p>
+<details><summary>답 보기</summary>
+<p>가중치는 $128\cdot32+9\cdot32\cdot32+32\cdot128=4096+9216+4096=17408$개다. 곱셈은 $28^2\cdot17408=13647872$번이다. 두 1×1 convolution 가운데 하나를 빠뜨리면 13312개가 나온다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-color">
+<p class="box-label">질문 2 · 작은 filter를 쌓으면 언제나 적을까</p>
+<p>입력은 channel이 3개인 색 그림이고 출력은 feature map 64개다. 7×7 layer 하나를 쓸 때와, 사이의 channel도 64개인 3×3 layer 셋을 쓸 때의 가중치를 비교해 보자. 두 방법의 receptive field는 같을까?</p>
+<details><summary>답 보기</summary>
+<p>Receptive field는 둘 다 7×7이다. 가중치는 7×7 하나가 $49\cdot3\cdot64=9408$개, 3×3 셋이 $9\cdot3\cdot64+2\cdot9\cdot64\cdot64=1728+73728=75456$개다. 이때는 3×3 셋이 더 많다. 7×7 창의 칸수 49와 3×3 창 셋의 칸수를 더한 27만 비교하면 3×3 셋의 가중치가 적다고 잘못 답하게 된다. 받는 channel도 64개라면 $49\cdot64^2=200704$개와 $27\cdot64^2=110592$개로 3×3 셋이 적다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-lose">
+<p class="box-label">질문 3 · 같아지는 두 입력</p>
+<p>Channel 둘을 하나로 줄이는 1×1 convolution의 가중치가 2와 $-1$이고 상수는 0이다. $(1,1)$과 같은 값이 나오는 다른 입력을 하나 찾아보자. 두 입력에 같은 벡터를 더한 뒤 $(1,1)$ 쪽의 결과에서 다른 쪽의 결과를 빼면 얼마일까?</p>
+<details><summary>답 보기</summary>
+<p>$(1,1)$에서 $2\cdot1-1=1$이 나온다. 가중치를 곱해 더한 값이 0인 벡터는 $(1,2)$의 실수배이므로 $t\ne0$인 $(1,1)+t(1,2)$가 모두 답이다. $t=1$이면 $(2,3)$이고 $2\cdot2-3=1$이다. 같은 벡터를 더해도 차는 바뀌지 않는다. $t=1$이면 $(1,1)-(2,3)=(-1,-2)$다. $(2,0)$은 가중치가 1과 1일 때의 답이다. 여기서는 4가 나온다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-field">
+<p class="box-label">질문 4 · layer의 수와 receptive field</p>
+<p>Bottleneck block 셋에는 convolution layer가 9개 있다. 3×3 layer 9개를 쌓은 것과 receptive field가 같을까? 창은 모두 한 칸씩 옮기고, batch normalization에는 저장한 값을 쓴다.</p>
+<details><summary>답 보기</summary>
+<p>다르다. 블록 셋에는 3×3 convolution이 3개뿐이므로 $2\cdot3+1=7$, 즉 7×7이다. 3×3 layer 9개는 $2\cdot9+1=19$, 즉 19×19다. 1×1 convolution은 receptive field를 넓히지 않는다.</p>
+</details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var byId = function (id) { return document.getElementById(id); };
+  var C = 256, LIMIT = 25 * C * C, ONE = 9 * C * C, K = 64;
+  var weights = function (k) { return 2 * C * k + 9 * k * k; };
+  var plot = Plot.create(byId('dial-plot'), {
+    x: [64, 256], y: [0, 800000], xTicks: [64, 128, 192, 256], yTicks: [0, 200000, 400000, 600000, 800000],
+    yFormat: function (v) { return v ? v / 10000 + '만' : '0'; }, xLabel: 'K',
+    aspect: 0.66, maxWidth: 480, pad: { l: 48, r: 16, t: 16, b: 44 }, label: '가운데 channel의 수에 따른 세 layer의 가중치'
+  }, function (fig) {
+    fig.line([64, ONE], [256, ONE], { cls: 'warm dashed' });
+    fig.curve(weights, { cls: 'accent' });
+    fig.point([K, weights(K)], { cls: 'accent' });
+    fig.text([64, ONE], '3×3 layer 하나', { dx: 8, dy: -8, cls: 'warm' });
+  });
+  var show = function () {
+    K = Number(byId('dial-range').value);
+    var w = weights(K), less = w < ONE;
+    byId('dial-k').textContent = K;
+    byId('dial-weights').textContent = w;
+    byId('dial-compare').textContent = less ? '적다' : '많다';
+    byId('dial-count').textContent = Math.floor(LIMIT / w);
+    byId('dial-range').setAttribute('aria-valuetext', String(K));
+    byId('dial-plot').querySelector('svg').setAttribute('aria-label', 'K가 ' + K + '일 때 세 layer의 가중치는 ' + w + '개로 3×3 layer 하나보다 ' + (less ? '적다.' : '많다.'));
+    plot.redraw();
+  };
+  byId('dial-range').addEventListener('input', show);
+  show();
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
