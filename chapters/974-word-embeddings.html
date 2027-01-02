@@ -5,14 +5,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Word embedding · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="deep-learning">
 <meta name="book:order" content="5160">
 <meta name="book:summary" content="낱말의 뜻을 벡터로 적을 수 있는가? 그 벡터는 무엇을 맞히게 해서 배우는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
+<script src="../assets/js/plot.js"></script>
+<style>
+.seq-key { margin: .9em 0 .4em; text-align: center; font: 14px/1.6 var(--sans); color: var(--ink-soft); }
+.seq-key + figure { margin-top: 0; }
+.nb { white-space: nowrap; }
+.chapter .table-wrap table :is(td, th) { padding-inline: 8px; text-align: center; }
+.chapter .table-wrap table.left td { text-align: left; }
+.chapter .table-wrap td { font-variant-numeric: tabular-nums; }
+@media (max-width: 411px) { .chapter .table-wrap table :is(td, th) { padding-inline: 4px; } }
+@media (max-width: 359px) {
+  .chapter .table-wrap table { font-size: 13.5px; }
+  .chapter .table-wrap table :is(td, th) { padding-inline: 2px; }
+}
+</style>
 <meta name="description" content="낱말의 뜻을 벡터로 적을 수 있는가? 그 벡터는 무엇을 맞히게 해서 배우는가?">
-<meta name="robots" content="noindex">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/974-word-embeddings.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
 <meta property="og:title" content="Word embedding">
@@ -36,7 +50,451 @@
   <p class="lead">낱말의 뜻을 벡터로 적을 수 있는가? 그 벡터는 무엇을 맞히게 해서 배우는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">처음 보는 낱말의 뜻 짐작하기</h2>
+
+<p>앞 장에서는 <a href="973-neural-language-models.html#def-neural-language-model">neural language model</a>로 다음 낱말을 맞히는 훈련을 하면서 낱말마다 벡터도 하나씩 구했다. 이번에는 그 벡터만 필요하다고 하자. 무엇을 맞히게 해야 뜻이 비슷한 낱말의 벡터가 가까워질까?</p>
+
+<p>'꺼병이'라는 낱말을 처음 들었다고 하자. 모은 글에는 세 번 나온다. "그 꺼병이가 어미를 따라간다"가 두 번, "그 꺼병이가 모이를 먹는다"가 한 번이다. 병아리, 사과, 버스 가운데 꺼병이와 가장 비슷한 것은 무엇일까?</p>
+
+<p class="seq-key">초록색과 주황색은 꺼병이와 함께 나온 낱말이다.<br>×2는 그런 문장이 둘이라는 뜻이다.</p>
+<figure id="fig-first">
+<svg class="plot" viewBox="0 0 338 200" width="480" role="img" aria-label="꺼병이가: 모이를 먹는다 1번, 어미를 따라간다 2번. 병아리가: 모이를 먹는다 4번, 어미를 따라간다 4번, 마당에서 잔다 4번. 사과가: 달콤하게 익는다 8번, 나무에서 떨어진다 4번. 버스가: 승객을 태운다 3번, 천천히 출발한다 6번"><text class="label" x="58" y="23.7" text-anchor="end">꺼병이가</text><rect x="68" y="6" width="130" height="26" rx="5" class="line warm" style="fill:var(--warm);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="133" y="23.7" text-anchor="middle" style="font-size:12.5px">모이를 먹는다 ×1</text><rect x="202" y="6" width="130" height="26" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="267" y="23.7" text-anchor="middle" style="font-size:12.5px">어미를 따라간다 ×2</text><path class="line muted dashed" style="stroke-width:1" d="M6 46H334"/><text class="label" x="58" y="72.7" text-anchor="end">병아리가</text><rect x="68" y="55" width="130" height="26" rx="5" class="line warm" style="fill:var(--warm);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="133" y="72.7" text-anchor="middle" style="font-size:12.5px">모이를 먹는다 ×4</text><rect x="202" y="55" width="130" height="26" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="267" y="72.7" text-anchor="middle" style="font-size:12.5px">어미를 따라간다 ×4</text><rect x="68" y="86" width="130" height="26" rx="5" class="line curve" style="stroke-width:1.1"/><text class="label" x="133" y="103.7" text-anchor="middle" style="font-size:12.5px">마당에서 잔다 ×4</text><text class="label" x="58" y="143.7" text-anchor="end">사과가</text><rect x="68" y="126" width="130" height="26" rx="5" class="line curve" style="stroke-width:1.1"/><text class="label" x="133" y="143.7" text-anchor="middle" style="font-size:12.5px">달콤하게 익는다 ×8</text><rect x="202" y="126" width="130" height="26" rx="5" class="line curve" style="stroke-width:1.1"/><text class="label" x="267" y="143.7" text-anchor="middle" style="font-size:12.5px">나무에서 떨어진다 ×4</text><text class="label" x="58" y="183.7" text-anchor="end">버스가</text><rect x="68" y="166" width="130" height="26" rx="5" class="line curve" style="stroke-width:1.1"/><text class="label" x="133" y="183.7" text-anchor="middle" style="font-size:12.5px">승객을 태운다 ×3</text><rect x="202" y="166" width="130" height="26" rx="5" class="line curve" style="stroke-width:1.1"/><text class="label" x="267" y="183.7" text-anchor="middle" style="font-size:12.5px">천천히 출발한다 ×6</text></svg>
+<figcaption><b>꺼병이와 함께 나온 낱말은 병아리와도 함께 나왔다.</b> 문장마다 맨 앞에 있는 '그'는 그리지 않았다.</figcaption>
+</figure>
+
+<p>아무도 뜻을 알려 주지 않았는데 병아리라고 답할 수 있다. 이 짐작에는 가정이 하나 있다. 비슷한 낱말들과 함께 나오는 낱말은 뜻도 비슷하다는 것이다. 이것을 <b>distributional hypothesis</b>라고 한다. 늘 맞지는 않는다. '크다'와 '작다'는 뜻이 반대여도 비슷한 낱말들과 나온다.</p>
+
+<p>이 글은 우리가 만들었다. 주어 가운데 병아리만 꺼병이처럼 '모이를 먹는다', '어미를 따라간다'와 모두 함께 나오게 정했다. 그러니 진짜 글에서 얼마나 잘 맞는지는 이 예로 알 수 없다.</p>
+
+<p class="question">낱말의 뜻을 벡터로 적을 수 있는가? 그 벡터는 무엇을 맞히게 해서 배우는가?</p>
+
+<h2 id="count">함께 나온 횟수로 비교하기</h2>
+
+<p>짐작을 수로 옮기자. 앞 장처럼 띄어 쓴 단위를 조사까지 붙인 채 낱말 하나로 센다. '꺼병이가'와 '꺼병이는'은 다른 낱말이고 벡터도 따로 둔다. 우리 글은 문장 120개이고 낱말은 29가지다. 문장은 모두 '그', 주어, 두 낱말로 되어 있다.</p>
+
+<p>낱말을 <a href="973-neural-language-models.html#lookup">one-hot vector</a>로 적으면 서로 다른 두 낱말의 내적은 언제나 0이다. 꺼병이와 병아리도, 꺼병이와 버스도 0이라 비슷한 정도를 알 수 없다. 그래서 함께 나온 낱말을 센다. 낱말의 앞뒤로 정한 개수 안에 있는 낱말을 <b>이웃</b>이라고 하자. 여기서는 같은 문장 안에서 앞뒤로 세 낱말씩 본다. 그러면 같은 문장의 나머지 세 낱말이 모두 이웃이다.</p>
+
+<p>'꺼병이가'의 이웃은 '그'가 3번, '어미를'과 '따라간다'가 2번씩, '모이를'과 '먹는다'가 1번씩이다. '병아리가'의 이웃은 '그'가 12번, '모이를', '먹는다', '어미를', '따라간다', '마당에서', '잔다'가 4번씩이다. 이 횟수를 낱말 29개의 차례대로 적으면 벡터가 된다. 두 벡터의 <a href="899-nearest-neighbors.html#cosine">cosine similarity</a>를 구하자. 아래에서는 cosine으로 줄여 쓴다.</p>
+
+<ul>
+<li>내적은 $3\cdot12+2\cdot4+2\cdot4+4+4=60$이다.</li>
+<li>길이의 제곱은 $3^2+2^2+2^2+1^2+1^2=19$와 $12^2+6\cdot4^2=240$이다.</li>
+<li>Cosine은 $\frac{60}{\sqrt{19\cdot240}}\approx0.89$다.</li>
+</ul>
+
+<p class="seq-key">회색은 '그'의 몫, 초록색은 나머지 낱말의 몫이다.</p>
+<figure id="fig-counts">
+<svg class="plot" viewBox="0 0 330 243" width="440" role="img" aria-label="'꺼병이가'와의 cosine. '개가' 0.53, 이 중 '그'의 몫 0.53. '강아지가' 0.77, 이 중 '그'의 몫 0.53. '닭이' 0.65, 이 중 '그'의 몫 0.53. '병아리가' 0.89, 이 중 '그'의 몫 0.53. '사과가' 0.47, 이 중 '그'의 몫 0.47. '감이' 0.47, 이 중 '그'의 몫 0.47. '기차가' 0.49, 이 중 '그'의 몫 0.49. '버스가' 0.47, 이 중 '그'의 몫 0.47. '배가' 0.56, 이 중 '그'의 몫 0.56"><text class="label" x="62" y="18.5" text-anchor="end">개가</text><rect x="70" y="4" width="117.3" height="19" class="area" style="fill:var(--muted);fill-opacity:.38"/><text class="label" x="194.285" y="18.5" text-anchor="start">0.53</text><text class="label" x="62" y="45.5" text-anchor="end">강아지가</text><rect x="70" y="31" width="117.3" height="19" class="area" style="fill:var(--muted);fill-opacity:.38"/><rect x="187.3" y="31" width="52.1" height="19" class="area" style="fill:var(--accent);fill-opacity:.75"/><text class="label" x="246.412" y="45.5" text-anchor="start">0.77</text><text class="label" x="62" y="72.5" text-anchor="end">닭이</text><rect x="70" y="58" width="117.3" height="19" class="area" style="fill:var(--muted);fill-opacity:.38"/><rect x="187.3" y="58" width="26.1" height="19" class="area" style="fill:var(--accent);fill-opacity:.75"/><text class="label" x="220.348" y="72.5" text-anchor="start">0.65</text><text class="label" x="62" y="99.5" text-anchor="end">병아리가</text><rect x="70" y="85" width="117.3" height="19" class="area" style="fill:var(--muted);fill-opacity:.38"/><rect x="187.3" y="85" width="78.2" height="19" class="area" style="fill:var(--accent);fill-opacity:.75"/><text class="label" x="272.475" y="99.5" text-anchor="start">0.89</text><text class="label" x="62" y="126.5" text-anchor="end">사과가</text><rect x="70" y="112" width="104.2" height="19" class="area" style="fill:var(--muted);fill-opacity:.38"/><text class="label" x="181.211" y="126.5" text-anchor="start">0.47</text><text class="label" x="62" y="153.5" text-anchor="end">감이</text><rect x="70" y="139" width="104.2" height="19" class="area" style="fill:var(--muted);fill-opacity:.38"/><text class="label" x="181.211" y="153.5" text-anchor="start">0.47</text><text class="label" x="62" y="180.5" text-anchor="end">기차가</text><rect x="70" y="166" width="107.1" height="19" class="area" style="fill:var(--muted);fill-opacity:.38"/><text class="label" x="184.066" y="180.5" text-anchor="start">0.49</text><text class="label" x="62" y="207.5" text-anchor="end">버스가</text><rect x="70" y="193" width="104.2" height="19" class="area" style="fill:var(--muted);fill-opacity:.38"/><text class="label" x="181.211" y="207.5" text-anchor="start">0.47</text><text class="label" x="62" y="234.5" text-anchor="end">배가</text><rect x="70" y="220" width="123.6" height="19" class="area" style="fill:var(--muted);fill-opacity:.38"/><text class="label" x="200.629" y="234.5" text-anchor="start">0.56</text></svg>
+<figcaption><b>횟수로 구한 '꺼병이가'와의 cosine은 주어 가운데 '병아리가'가 가장 크다.</b> 내적의 각 항을 두 벡터의 길이의 곱으로 나눈 값이 그 낱말의 몫이다. 몫을 모두 더하면 cosine이다. 주어의 횟수 벡터에서 '그'의 비중이 클수록 회색이 길다.</figcaption>
+</figure>
+
+<div class="box proof" id="table-corpus">
+<p class="box-label">자료 · 문장 120개</p>
+<details><summary>주어마다 나온 문장의 수</summary>
+<div class="table-wrap"><table class="explain"><thead><tr><th scope="col">주어</th><th scope="col">뒤의 두 낱말과 문장의 수</th></tr></thead><tbody><tr><th scope="row">개가</th><td><span class="nb">꼬리를 흔든다</span> 8, <span class="nb">새끼를 돌본다</span> 8, <span class="nb">마당에서 잔다</span> 8</td></tr><tr><th scope="row">강아지가</th><td><span class="nb">꼬리를 흔든다</span> 4, <span class="nb">어미를 따라간다</span> 4, <span class="nb">마당에서 잔다</span> 4</td></tr><tr><th scope="row">닭이</th><td><span class="nb">모이를 먹는다</span> 6, <span class="nb">새끼를 돌본다</span> 6, <span class="nb">마당에서 잔다</span> 6</td></tr><tr><th scope="row">병아리가</th><td><span class="nb">모이를 먹는다</span> 4, <span class="nb">어미를 따라간다</span> 4, <span class="nb">마당에서 잔다</span> 4</td></tr><tr><th scope="row">꺼병이가</th><td><span class="nb">모이를 먹는다</span> 1, <span class="nb">어미를 따라간다</span> 2</td></tr><tr><th scope="row">사과가</th><td><span class="nb">달콤하게 익는다</span> 8, <span class="nb">나무에서 떨어진다</span> 4</td></tr><tr><th scope="row">감이</th><td><span class="nb">달콤하게 익는다</span> 4, <span class="nb">나무에서 떨어진다</span> 2</td></tr><tr><th scope="row">기차가</th><td><span class="nb">승객을 태운다</span> 6, <span class="nb">천천히 출발한다</span> 6</td></tr><tr><th scope="row">버스가</th><td><span class="nb">승객을 태운다</span> 3, <span class="nb">천천히 출발한다</span> 6</td></tr><tr><th scope="row">배가</th><td><span class="nb">달콤하게 익는다</span> 3, <span class="nb">나무에서 떨어진다</span> 3, <span class="nb">승객을 태운다</span> 3, <span class="nb">천천히 출발한다</span> 3</td></tr></tbody></table></div>
+</details>
+</div>
+
+<p>비슷한 정도를 수로 적었지만 물음이 둘 남는다.</p>
+<ul>
+<li>꺼병이와 사과가 함께 가진 이웃은 '그' 하나뿐인데도 cosine이 0.47이다. '그'는 모든 문장에 나온다. 꺼병이가 '그'와 함께 나온 세 번을 어떻게 평가해야 할까?</li>
+<li>벡터의 성분이 낱말의 수만큼 많다. 낱말이 10만 개이면 표는 100억 칸이다. 우리 글의 표는 $29^2=841$칸이고, 그 가운데 663칸이 0이다. 성분의 수를 줄여도 꺼병이에 가장 가까운 낱말이 병아리일까?</li>
+</ul>
+
+<h2 id="skip-gram">짧은 벡터로 이웃 맞히기</h2>
+
+<p>둘째 물음부터 풀자. 낱말의 수를 $k$라고 한다. 낱말마다 $k$보다 훨씬 적은 $d$개의 성분만 두자.</p>
+
+<div class="box definition" id="def-word-embedding">
+<p class="box-label">정의 · word embedding</p>
+<p>낱말마다 정한 벡터, 또는 낱말을 그런 벡터로 바꾸는 것을 <b>word embedding</b>이라고 한다. $i$번 낱말의 벡터를 $u_i$로 쓴다.</p>
+</div>
+
+<p>성분은 앞 장처럼 훈련으로 정한다. 이번에는 다음 낱말 대신 이웃을 맞히게 한다. 비슷한 이웃과 나오는 낱말은 맞힐 답도 비슷하기 때문이다. 문장 하나에서 낱말을 차례로 가운데에 놓고, 그 낱말과 이웃을 하나씩 짝지어 쌍을 만든다.</p>
+
+<figure id="fig-window">
+<svg class="plot" viewBox="0 0 324 230" width="420" role="img" aria-label="문장 그 꺼병이가 어미를 따라간다. 꺼병이가를 가운데에 놓으면 그, 어미를, 따라간다와 쌍이 하나씩, 모두 세 쌍이 생긴다."><rect x="24" y="62" width="34" height="26" rx="5" class="line curve" style="stroke-width:1.1"/><text class="label" x="41" y="79.7" text-anchor="middle" style="font-size:13.5px">그</text><rect x="72" y="62" width="70" height="26" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="107" y="79.7" text-anchor="middle" style="font-size:13.5px">꺼병이가</text><rect x="156" y="62" width="58" height="26" rx="5" class="line curve" style="stroke-width:1.1"/><text class="label" x="185" y="79.7" text-anchor="middle" style="font-size:13.5px">어미를</text><rect x="228" y="62" width="70" height="26" rx="5" class="line curve" style="stroke-width:1.1"/><text class="label" x="263" y="79.7" text-anchor="middle" style="font-size:13.5px">따라간다</text><path class="line accent" style="stroke-width:1.6" d="M98.0 59C98.0 33 41.0 33 41.0 57M37.0 51.5L41.0 57.5L45.0 51.5"/><path class="line accent" style="stroke-width:1.6" d="M112.0 59C112.0 33 185.0 33 185.0 57M181.0 51.5L185.0 57.5L189.0 51.5"/><path class="line accent" style="stroke-width:1.6" d="M107.0 59C107.0 11 263.0 11 263.0 57M259.0 51.5L263.0 57.5L267.0 51.5"/><text class="label muted" x="24" y="122" text-anchor="start">가운데 낱말</text><text class="label muted" x="190" y="122" text-anchor="start">이웃</text><rect x="24" y="132" width="70" height="26" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="59" y="149.7" text-anchor="middle" style="font-size:13.5px">꺼병이가</text><path class="line accent" style="stroke-width:1.6" d="M104.0 145.0L180.0 145.0M174.0 148.4L180.0 145.0L174.0 141.6"/><rect x="190" y="132" width="34" height="26" rx="5" class="line curve" style="stroke-width:1.1"/><text class="label" x="207" y="149.7" text-anchor="middle" style="font-size:13.5px">그</text><rect x="24" y="165" width="70" height="26" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="59" y="182.7" text-anchor="middle" style="font-size:13.5px">꺼병이가</text><path class="line accent" style="stroke-width:1.6" d="M104.0 178.0L180.0 178.0M174.0 181.4L180.0 178.0L174.0 174.6"/><rect x="190" y="165" width="58" height="26" rx="5" class="line curve" style="stroke-width:1.1"/><text class="label" x="219" y="182.7" text-anchor="middle" style="font-size:13.5px">어미를</text><rect x="24" y="198" width="70" height="26" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="59" y="215.7" text-anchor="middle" style="font-size:13.5px">꺼병이가</text><path class="line accent" style="stroke-width:1.6" d="M104.0 211.0L180.0 211.0M174.0 214.4L180.0 211.0L174.0 207.6"/><rect x="190" y="198" width="70" height="26" rx="5" class="line curve" style="stroke-width:1.1"/><text class="label" x="225" y="215.7" text-anchor="middle" style="font-size:13.5px">따라간다</text></svg>
+<figcaption><b>'꺼병이가'를 가운데에 놓으면 쌍이 셋 생긴다.</b> 네 낱말이 차례로 가운데에 오므로 문장마다 쌍이 12개, 모두 1440개다.</figcaption>
+</figure>
+
+<p>같은 낱말도 가운데에 올 때와 이웃 후보일 때를 구별해 벡터를 하나 더 둔다. $j$번 낱말이 이웃 후보일 때의 벡터를 $v_j$라 하고, 두 벡터의 내적 $u_i\cdot v_j$를 $j$번이 이웃일 점수로 쓴다.</p>
+
+<div class="box definition" id="def-skip-gram">
+<p class="box-label">정의 · skip-gram</p>
+<p>가운데 낱말의 벡터로 이웃을 하나씩 맞히는 모형을 <b>skip-gram</b>이라고 한다. 가운데가 $i$번일 때 이웃이 $j$번일 확률은 점수 $k$개를 <a href="355-multinomial-logistic-regression.html#def-softmax">softmax function</a>에 넣어 구한다.</p>
+$$\frac{e^{u_i\cdot v_j}}{e^{u_i\cdot v_1}+\cdots+e^{u_i\cdot v_k}}$$
+</div>
+
+<p>앞 장의 network를 줄인 것과 같다. 낱말을 하나만 넣고, hidden layer를 없애고, 점수에 더하던 상수 $b$를 0으로 두었다. 그리고 뒤에 오는 낱말뿐 아니라 앞에 있는 낱말도 맞힌다.</p>
+
+<p>훈련이 끝나면 $u_i$를 낱말의 벡터로 쓴다. 그런데 분모에 점수 $k$개가 모두 있다. $k=100000$, $d=100$이면 쌍 하나의 loss를 구하는 데 점수 10만 개, 곱셈 1000만 번이 필요하다. Gradient를 구할 때도 $v_j$ 10만 개가 모두 들어간다.</p>
+
+<h2 id="negative">글에서 얻은 쌍인지 가려내기</h2>
+
+<p>필요한 것은 벡터이지 이웃의 확률이 아니다. 그러니 더 쉬운 물음으로 바꾸어도 된다. "이웃이 무엇인가?" 대신 <b>"이 쌍은 글에서 얻었는가, 낱말을 무작위로 뽑아 만들었는가?"</b>를 묻자. 답이 둘뿐이라 쌍 하나에 점수 하나면 된다.</p>
+
+<p>뽑아 만든 쌍이 왜 필요할까? 글에서 얻은 쌍만 보여 주면 언제나 "글에서 얻었다"고 답하면 된다. 모든 점수를 한없이 키우기만 하면 되므로 어떤 이웃과 자주 나오는지 배울 까닭이 없다.</p>
+
+<figure id="fig-negative">
+<svg class="plot" viewBox="0 0 324 256" width="420" role="img" aria-label="가운데 낱말 꺼병이가. 글에서 얻은 이웃 어미를에는 답 1. 무작위로 뽑은 그, 승객을, 어미를, 익는다, 잔다에는 답 0."><text class="label accent" x="150" y="18" text-anchor="start">글에서 얻은 이웃</text><text class="label warm" x="150" y="80" text-anchor="start">무작위로 뽑은 낱말</text><text class="label muted" x="300" y="18" text-anchor="middle">답</text><rect x="6" y="126" width="72" height="30" rx="5" class="line curve" style="stroke-width:1.1"/><text class="label" x="42" y="145.7" text-anchor="middle" style="font-size:13.5px">꺼병이가</text><path class="line accent" style="stroke-width:1.5" d="M79 141L148 43"/><rect x="150" y="30" width="66" height="26" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="183" y="47.7" text-anchor="middle" style="font-size:13.5px">어미를</text><path class="line muted" style="stroke-width:1.2" d="M224.0 43.0L278.0 43.0M272.0 46.4L278.0 43.0L272.0 39.6"/><text class="label accent" x="300" y="49" text-anchor="middle" style="font-size:18px">1</text><path class="line warm" style="stroke-width:1.5" d="M79 141L148 105"/><rect x="150" y="92" width="66" height="26" rx="5" class="line warm" style="fill:var(--warm);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="183" y="109.7" text-anchor="middle" style="font-size:13.5px">그</text><path class="line muted" style="stroke-width:1.2" d="M224.0 105.0L278.0 105.0M272.0 108.4L278.0 105.0L272.0 101.6"/><text class="label warm" x="300" y="111" text-anchor="middle" style="font-size:18px">0</text><path class="line warm" style="stroke-width:1.5" d="M79 141L148 138"/><rect x="150" y="125" width="66" height="26" rx="5" class="line warm" style="fill:var(--warm);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="183" y="142.7" text-anchor="middle" style="font-size:13.5px">승객을</text><path class="line muted" style="stroke-width:1.2" d="M224.0 138.0L278.0 138.0M272.0 141.4L278.0 138.0L272.0 134.6"/><text class="label warm" x="300" y="144" text-anchor="middle" style="font-size:18px">0</text><path class="line warm" style="stroke-width:1.5" d="M79 141L148 171"/><rect x="150" y="158" width="66" height="26" rx="5" class="line warm" style="fill:var(--warm);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="183" y="175.7" text-anchor="middle" style="font-size:13.5px">어미를</text><path class="line muted" style="stroke-width:1.2" d="M224.0 171.0L278.0 171.0M272.0 174.4L278.0 171.0L272.0 167.6"/><text class="label warm" x="300" y="177" text-anchor="middle" style="font-size:18px">0</text><path class="line warm" style="stroke-width:1.5" d="M79 141L148 204"/><rect x="150" y="191" width="66" height="26" rx="5" class="line warm" style="fill:var(--warm);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="183" y="208.7" text-anchor="middle" style="font-size:13.5px">익는다</text><path class="line muted" style="stroke-width:1.2" d="M224.0 204.0L278.0 204.0M272.0 207.4L278.0 204.0L272.0 200.6"/><text class="label warm" x="300" y="210" text-anchor="middle" style="font-size:18px">0</text><path class="line warm" style="stroke-width:1.5" d="M79 141L148 237"/><rect x="150" y="224" width="66" height="26" rx="5" class="line warm" style="fill:var(--warm);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="183" y="241.7" text-anchor="middle" style="font-size:13.5px">잔다</text><path class="line muted" style="stroke-width:1.2" d="M224.0 237.0L278.0 237.0M272.0 240.4L278.0 237.0L272.0 233.6"/><text class="label warm" x="300" y="243" text-anchor="middle" style="font-size:18px">0</text></svg>
+<figcaption><b>글에서 얻은 쌍에는 1, 뽑아 만든 쌍에는 0을 답으로 붙인다.</b> 낱말 다섯을 뽑은 한 예다.</figcaption>
+</figure>
+
+<p>그림에는 '꺼병이가'와 '어미를'의 쌍이 두 번 나온다. 한 번은 글에서 얻었고, 한 번은 우연히 뽑혔다. 답은 두 낱말이 이웃인지가 아니라 <b>쌍을 어디서 얻었는지</b>를 적은 것이다. 그래서 같은 쌍에 1도 0도 붙을 수 있고, 뽑힌 이웃을 빼지 않는다.</p>
+
+<div class="box definition" id="def-negative-sampling">
+<p class="box-label">정의 · negative sampling</p>
+<p>글에서 얻은 쌍 $(i,j)$마다 낱말 $m$개를 서로 독립으로 뽑아 $i$번 낱말과 짝짓는다. 쌍의 점수가 $s$일 때, 모형은 글에서 얻은 쌍일 확률을 $p$로 매긴다.</p>
+$$p=\frac1{1+e^{-s}}$$
+<p>글에서 얻은 쌍에는 $-\ln p$, 뽑아 만든 쌍에는 $-\ln(1-p)$를 loss로 한다. 이 loss의 합을 줄이는 훈련을 <b>negative sampling</b>이라고 한다.</p>
+</div>
+
+<p>$p$의 식은 <a href="354-logistic-regression.html#formula-odds">logistic regression 장</a>에서 log odds를 확률로 바꾼 식이다. 그러므로 점수 $s$는 글에서 얻은 쌍일 log odds다. $m$은 앞 장에서 hidden unit의 수였지만, 여기서는 쌍마다 뽑는 낱말의 수다.</p>
+
+<p>이 장에서는 이웃으로 자주 나온 낱말일수록 자주 뽑는다. '어미를'은 문장 10개에 나오고 문장마다 이웃이 셋이다. 그래서 쌍 1440개 가운데 '어미를'이 이웃인 쌍은 30개이고, '어미를'이 뽑힐 확률은 $\frac{30}{1440}$이다. Mikolov 등은 2013년 논문에서 횟수의 $\frac34$제곱에 비례하게 뽑았고, $m$은 작은 자료에서 5~20, 큰 자료에서 2~5를 권했다.</p>
+
+<div class="table-wrap" id="table-cost">
+<table>
+<caption>쌍 하나의 계산. 낱말 10만 개, 성분 100개, $m=5$일 때다.</caption>
+<thead><tr><th scope="col"></th><th scope="col">구하는<br>점수</th><th scope="col">점수의<br>곱셈</th><th scope="col">계산에 쓰는<br>벡터</th></tr></thead>
+<tbody>
+<tr><th scope="row">softmax</th><td>100,000</td><td>10,000,000</td><td>100,001</td></tr>
+<tr><th scope="row">negative<br>sampling</th><td>6</td><td>600</td><td>많아야 7</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>대신 $p$는 쌍이 글에서 왔을 확률이지, 이웃의 확률이 아니다. 앞 장처럼 다음 낱말의 확률이 필요하면 다른 방법을 쓴다. 낱말을 두 무리로 나누고, 한 무리에 낱말이 하나씩 남을 때까지 나누기를 되풀이한다. 그 낱말이 있는 무리로 갈 확률을 차례로 곱하는 방법이 <a href="#note-hierarchical">hierarchical softmax</a>다.</p>
+
+<div class="box proof" id="note-hierarchical">
+<p class="box-label">덧붙임 · hierarchical softmax</p>
+<details><summary>구하는 점수의 수</summary>
+<p>무리를 둘로 나누는 곳마다 벡터를 하나 두고, 앞에 나온 낱말로 만든 벡터와의 내적을 점수 $s$로 쓴다. 첫째 무리로 갈 확률이 $\frac1{1+e^{-s}}$이고, 둘째 무리로 갈 확률은 1에서 이 값을 뺀 것이다. 그래서 모든 낱말의 확률을 더하면 1이다.</p>
+<p>두 무리의 낱말 수가 많아야 하나 차이 나게 나누자. 낱말이 10만 개여도 낱말 하나가 남을 때까지 많아야 17번 나눈다. $2^{17}=131072$이기 때문이다. 그러면 낱말 하나의 확률을 점수 17개 이하로 구한다.</p>
+</details>
+</div>
+
+<h2 id="ratio">가장 좋은 점수</h2>
+
+<p>점수는 무엇을 나타내게 될까? '꺼병이가'와 '어미를'의 쌍 하나를 따라가 보자. $m=5$로 한다.</p>
+
+<ol>
+<li>'꺼병이가'가 가운데인 쌍은 글에서 9개 얻었다. 이 가운데 이웃이 '어미를'인 것은 2개다.</li>
+<li>쌍마다 낱말을 5개 뽑으므로 모두 45개를 뽑는다. '어미를'은 평균 $45\cdot\frac{30}{1440}=0.9375$번 뽑힌다.</li>
+<li>뽑은 횟수를 평균으로 보면, 이 쌍을 글에서 얻었을 odds는 $\frac2{0.9375}\approx2.13$이다.</li>
+<li>점수는 log odds이므로 $\ln\frac2{0.9375}\approx0.76$이 가장 좋다.</li>
+</ol>
+
+<p>실제 비율대로 답하는 것이 왜 가장 좋을까? 글에서 $a$번, 뽑아서 평균 $b$번 얻는 쌍의 loss는 평균 $a(-\ln p)+b(-\ln(1-p))$이다. $a$, $b$가 양수이면 $p$로 미분한 $-\frac ap+\frac b{1-p}$는 $p=\frac a{a+b}$에서 음수에서 양수로 바뀐다. 이 $p$에서 loss가 가장 작고, 그때 odds는 $\frac ab$다.</p>
+
+<p>이제 기호로 쓰자. $i$번의 이웃으로 $j$번이 나온 횟수를 $n_{ij}$, $i$번의 이웃을 모두 센 수를 $n_i$, 쌍의 수를 $N$이라고 한다. 위의 쌍에서는 $n_{ij}=2$, $n_i=9$, $N=1440$이다. $j$번이 $i$번의 이웃이면 $i$번도 $j$번의 이웃이라 $n_{ij}=n_{ji}$이다. 그래서 $j$번이 이웃으로 나온 횟수도 $n_j$이고, '어미를'에서는 30이다.</p>
+
+$$a=n_{ij},\qquad b=m\,n_i\cdot\frac{n_j}N$$
+
+$$\ln\frac ab=\ln\frac{n_{ij}}{n_in_j/N}-\ln m$$
+
+<p>$\frac{n_in_j}N$은 <b>가운데 낱말과 이웃이 <a href="269-joint-distributions.html#thm-independent-table">서로 독립</a>일 때의 평균 횟수</b>다. $i$번이 가운데일 확률 $\frac{n_i}N$과 $j$번이 이웃일 확률 $\frac{n_j}N$을 곱하고, 쌍의 수 $N$을 곱한 값이다. 표에는 '우연이면'이라고 적는다. 로그 안의 비는 우연일 때의 몇 배로 함께 나왔는지를 나타낸다.</p>
+
+<div class="box definition" id="def-pmi">
+<p class="box-label">정의 · pointwise mutual information</p>
+<p>$n_{ij}&gt;0$일 때 다음 값을 <b>pointwise mutual information</b>이라 하고 PMI로 줄여 쓴다.</p>
+$$\operatorname{PMI}(i,j)=\ln\frac{n_{ij}N}{n_in_j}$$
+</div>
+
+<p>'그'는 꺼병이와 세 번, '어미를'은 두 번 함께 나왔다. 어느 쪽의 점수가 클까?</p>
+
+<div class="table-wrap" id="table-ratio">
+<table>
+<caption>'꺼병이가'의 이웃 셋. $m=5$이고, 반올림하기 전의 수로 계산했다.</caption>
+<thead><tr><th scope="col">이웃</th><th scope="col">글에서</th><th scope="col">우연이면</th><th scope="col">몇 배</th><th scope="col">가장 좋은<br>점수</th></tr></thead>
+<tbody>
+<tr><th scope="row">그</th><td>3</td><td>2.25</td><td>1.33</td><td>−1.32</td></tr>
+<tr><th scope="row">어미를</th><td>2</td><td>0.19</td><td>10.67</td><td>0.76</td></tr>
+<tr><th scope="row">모이를</th><td>1</td><td>0.21</td><td>4.85</td><td>−0.03</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>점수는 몇 배인지의 로그에서 $\ln5$를 뺀 값이다. '어미를'에서는 $\ln10.67-\ln5\approx0.76$이다. '그'는 세 번이나 함께 나왔지만 점수는 가장 작다. 흔한 낱말이라 자주 뽑히기 때문이다. 앞에서 남긴 첫째 물음의 답이다. <b>함께 나온 횟수가 아니라 우연일 때의 몇 배인지를 본다.</b></p>
+
+<p>'승객을'처럼 꺼병이와 한 번도 함께 나오지 않은 낱말은 어떨까? 뽑힐 때의 loss만 있으므로 점수를 낮출수록 loss가 작아진다. 가장 좋은 점수는 없다.</p>
+
+<p class="seq-key">점은 loss가 가장 작은 곳이다.</p>
+<figure id="fig-loss">
+<div class="plot-host" id="loss-plot"></div>
+<figcaption><b>한 번이라도 함께 나온 쌍에는 가장 좋은 점수가 하나 있다.</b> '꺼병이가'와 세 낱말의 쌍마다 평균한 loss $a(-\ln p)+b(-\ln(1-p))$를 그렸다. '승객을'은 $a=0$, $b=1.125$다.</figcaption>
+</figure>
+
+<div class="box theorem" id="thm-best-score">
+<p class="box-label">정리 · negative sampling의 가장 좋은 점수</p>
+<p>모든 낱말이 이웃으로 한 번 이상 나왔고, $n_{ij}=n_{ji}$이고, $m\ge1$이라고 하자. 낱말은 이웃으로 나온 횟수에 비례하게 뽑는다. 뽑는 낱말에 대해 평균한 loss의 합을 $L$이라고 하자.</p>
+<ol>
+<li>$n_{ij}&gt;0$이면 쌍 $(i,j)$의 loss는 점수가 $\operatorname{PMI}(i,j)-\ln m$일 때만 가장 작다.</li>
+<li>$n_{ij}=0$이면 쌍 $(i,j)$의 loss는 점수를 낮출수록 작아지고, 최솟값은 없다.</li>
+<li>모든 $n_{ij}$가 양수이고 $d\ge k$이면 $L$을 가장 작게 하는 벡터들이 있다. 그런 벡터들에서는 모든 $i$, $j$에 대해 $u_i\cdot v_j=\operatorname{PMI}(i,j)-\ln m$이다.</li>
+</ol>
+</div>
+
+<div class="box proof" id="proof-best-score">
+<p class="box-label">증명 · 쌍마다 따로 가장 작게 하기</p>
+<p>$L$을 쌍마다의 loss로 나누어 점수를 하나씩 정하고, 벡터로 그 점수를 모두 만들 수 있는지 본다.</p>
+<ol>
+<li><details><summary><b>$L$은 쌍마다의 loss의 합이다.</b></summary>
+<ul>
+<li>$i$번이 가운데인 쌍은 $n_i$개다. 한 쌍에 낱말을 $m$개씩 뽑으므로 $j$번은 평균 $b=mn_i\frac{n_j}N$번 뽑힌다. $b&gt;0$이다.</li>
+<li>$a=n_{ij}$라고 하면 이 쌍의 loss는 $a(-\ln p)+b(-\ln(1-p))$이고, $L$은 이것을 모든 쌍에서 더한 것이다.</li>
+<li>$p=\frac1{1+e^{-s}}$은 $s$가 커질수록 커지고 0과 1 사이의 모든 값을 한 번씩 갖는다. 그러니 $s$ 대신 $p$를 정해도 된다.</li>
+</ul></details>
+</li>
+<li><details><summary><b>$a&gt;0$이면 가장 좋은 점수는 $\operatorname{PMI}(i,j)-\ln m$ 하나다.</b></summary>
+<ul>
+<li>$p$로 미분하면 $-\frac ap+\frac b{1-p}=\frac{(a+b)p-a}{p(1-p)}$이다. $p=\frac a{a+b}$에서 한 번만 음수에서 양수로 바뀐다.</li>
+<li>이때 odds는 $\frac ab$이므로 $s=\ln\frac ab=\ln\frac{n_{ij}N}{mn_in_j}=\operatorname{PMI}(i,j)-\ln m$이다.</li>
+</ul></details>
+</li>
+<li><details><summary><b>$a=0$이면 최솟값이 없다.</b></summary>
+<ul>
+<li>Loss는 $-b\ln(1-p)$다. $s$를 낮추면 $p$가 0에 가까워지므로 loss도 작아지며 0에 한없이 가까워진다. 그러나 $p&gt;0$이라 늘 양수다.</li>
+</ul></details>
+</li>
+<li><details><summary><b>모든 $n_{ij}$가 양수이고 $d\ge k$이면 모든 점수를 한꺼번에 맞출 수 있다.</b></summary>
+<ul>
+<li>$u_i$를 $i$번째 성분만 1이고 나머지가 0인 벡터로, $v_j$의 $i$번째 성분을 $\operatorname{PMI}(i,j)-\ln m$으로 정한다. $v_j$의 $k$번째 뒤 성분은 0으로 둔다.</li>
+<li>그러면 모든 점수 $u_i\cdot v_j$가 그 쌍에서 가장 좋은 값이므로 합 $L$도 가장 작다.</li>
+<li>다른 벡터들에서 한 쌍이라도 점수가 다르면 그 쌍의 loss가 더 크므로 $L$도 더 크다. ∎</li>
+</ul></details>
+</li>
+</ol>
+<p><b>이 증명이 뜻하는 것.</b> 글에서 한 번이라도 얻은 쌍은 평균한 loss가 가장 작을 때 점수가 $\ln(a/b)$다. 여기서 $a$는 글에서 얻은 횟수이고 $b$는 뽑은 횟수의 평균이다. 글에서 한 번도 얻지 못한 쌍에는 가장 좋은 점수가 없다.</p>
+</div>
+
+<p>짧은 벡터로는 점수를 쌍마다 따로 정할 수 없다. $d&lt;k$이면 모든 점수가 가장 좋은 값이 되지 못할 수도 있다. 우리 글에는 횟수가 0인 칸이 있어 셋째 결론도 쓸 수 없다.</p>
+
+<h2 id="same">이웃의 비율이 같은 낱말</h2>
+
+<p>나온 횟수가 달라도 이웃의 비율이 같으면 두 낱말의 벡터에서 무엇이 같을까? 우리 글에서 '사과가'는 12번, '감이'는 6번 나온다. 횟수는 두 배이지만 이웃의 비율은 똑같다.</p>
+
+<p class="seq-key">초록색은 '사과가', 주황색은 '감이'다.</p>
+<figure id="fig-same">
+<div class="small-multiples two"><div><p class="cell-title">이웃으로 나온 횟수</p><svg class="plot" viewBox="0 0 224 170" width="270" role="img" aria-label="이웃으로 나온 횟수. 그 사과가 12 감이 6, 달콤하게 사과가 8 감이 4, 익는다 사과가 8 감이 4, 나무에서 사과가 4 감이 2, 떨어진다 사과가 4 감이 2"><text class="label" x="58" y="21.5" text-anchor="end">그</text><rect x="66" y="4" width="126.0" height="11.5" class="area" style="fill:var(--accent);fill-opacity:0.75"/><text class="label" x="197" y="14.3" text-anchor="start" style="font-size:12px">12</text><rect x="66" y="17" width="63.0" height="11.5" class="area" style="fill:var(--warm);fill-opacity:0.6"/><text class="label" x="134" y="27.3" text-anchor="start" style="font-size:12px">6</text><text class="label" x="58" y="55.5" text-anchor="end">달콤하게</text><rect x="66" y="38" width="84.0" height="11.5" class="area" style="fill:var(--accent);fill-opacity:0.75"/><text class="label" x="155" y="48.3" text-anchor="start" style="font-size:12px">8</text><rect x="66" y="51" width="42.0" height="11.5" class="area" style="fill:var(--warm);fill-opacity:0.6"/><text class="label" x="113" y="61.3" text-anchor="start" style="font-size:12px">4</text><text class="label" x="58" y="89.5" text-anchor="end">익는다</text><rect x="66" y="72" width="84.0" height="11.5" class="area" style="fill:var(--accent);fill-opacity:0.75"/><text class="label" x="155" y="82.3" text-anchor="start" style="font-size:12px">8</text><rect x="66" y="85" width="42.0" height="11.5" class="area" style="fill:var(--warm);fill-opacity:0.6"/><text class="label" x="113" y="95.3" text-anchor="start" style="font-size:12px">4</text><text class="label" x="58" y="123.5" text-anchor="end">나무에서</text><rect x="66" y="106" width="42.0" height="11.5" class="area" style="fill:var(--accent);fill-opacity:0.75"/><text class="label" x="113" y="116.3" text-anchor="start" style="font-size:12px">4</text><rect x="66" y="119" width="21.0" height="11.5" class="area" style="fill:var(--warm);fill-opacity:0.6"/><text class="label" x="92" y="129.3" text-anchor="start" style="font-size:12px">2</text><text class="label" x="58" y="157.5" text-anchor="end">떨어진다</text><rect x="66" y="140" width="42.0" height="11.5" class="area" style="fill:var(--accent);fill-opacity:0.75"/><text class="label" x="113" y="150.3" text-anchor="start" style="font-size:12px">4</text><rect x="66" y="153" width="21.0" height="11.5" class="area" style="fill:var(--warm);fill-opacity:0.6"/><text class="label" x="92" y="163.3" text-anchor="start" style="font-size:12px">2</text></svg></div><div><p class="cell-title">이웃을 모두 센 수로 나누면</p><svg class="plot" viewBox="0 0 224 170" width="270" role="img" aria-label="이웃의 횟수를 이웃을 모두 센 수로 나눈 값. 그 사과가 12/36 감이 6/18, 달콤하게 사과가 8/36 감이 4/18, 익는다 사과가 8/36 감이 4/18, 나무에서 사과가 4/36 감이 2/18, 떨어진다 사과가 4/36 감이 2/18"><text class="label" x="58" y="21.5" text-anchor="end">그</text><rect x="66" y="4" width="126.0" height="11.5" class="area" style="fill:var(--accent);fill-opacity:0.75"/><text class="label" x="197" y="14.3" text-anchor="start" style="font-size:12px">1/3</text><rect x="66" y="17" width="126.0" height="11.5" class="area" style="fill:var(--warm);fill-opacity:0.6"/><text class="label" x="197" y="27.3" text-anchor="start" style="font-size:12px">1/3</text><text class="label" x="58" y="55.5" text-anchor="end">달콤하게</text><rect x="66" y="38" width="84.0" height="11.5" class="area" style="fill:var(--accent);fill-opacity:0.75"/><text class="label" x="155" y="48.3" text-anchor="start" style="font-size:12px">2/9</text><rect x="66" y="51" width="84.0" height="11.5" class="area" style="fill:var(--warm);fill-opacity:0.6"/><text class="label" x="155" y="61.3" text-anchor="start" style="font-size:12px">2/9</text><text class="label" x="58" y="89.5" text-anchor="end">익는다</text><rect x="66" y="72" width="84.0" height="11.5" class="area" style="fill:var(--accent);fill-opacity:0.75"/><text class="label" x="155" y="82.3" text-anchor="start" style="font-size:12px">2/9</text><rect x="66" y="85" width="84.0" height="11.5" class="area" style="fill:var(--warm);fill-opacity:0.6"/><text class="label" x="155" y="95.3" text-anchor="start" style="font-size:12px">2/9</text><text class="label" x="58" y="123.5" text-anchor="end">나무에서</text><rect x="66" y="106" width="42.0" height="11.5" class="area" style="fill:var(--accent);fill-opacity:0.75"/><text class="label" x="113" y="116.3" text-anchor="start" style="font-size:12px">1/9</text><rect x="66" y="119" width="42.0" height="11.5" class="area" style="fill:var(--warm);fill-opacity:0.6"/><text class="label" x="113" y="129.3" text-anchor="start" style="font-size:12px">1/9</text><text class="label" x="58" y="157.5" text-anchor="end">떨어진다</text><rect x="66" y="140" width="42.0" height="11.5" class="area" style="fill:var(--accent);fill-opacity:0.75"/><text class="label" x="113" y="150.3" text-anchor="start" style="font-size:12px">1/9</text><rect x="66" y="153" width="42.0" height="11.5" class="area" style="fill:var(--warm);fill-opacity:0.6"/><text class="label" x="113" y="163.3" text-anchor="start" style="font-size:12px">1/9</text></svg></div></div>
+<figcaption><b>나온 횟수는 달라도 이웃의 비율은 같다.</b> 이웃을 모두 센 수는 '사과가'가 36, '감이'가 18이다.</figcaption>
+</figure>
+
+<p>이웃 후보의 벡터 $v_1,\dots,v_k$를 고정하고 $u_i$만 정한다고 하자. $L$에서 '사과가'의 벡터가 있는 부분은 글에서 얻은 횟수도, 뽑은 횟수의 평균도 '감이'의 두 배다. 함수 전체가 두 배이므로, 최솟점이 있다면 그 위치는 같다.</p>
+
+<div class="box theorem" id="thm-same-neighbors">
+<p class="box-label">정리 · 이웃의 비율이 같은 두 낱말</p>
+<p><a href="#thm-best-score">앞 정리</a>의 loss $L$에서 이웃 후보의 벡터 $v_1,\dots,v_k$를 고정한다. 두 낱말 $i$, $i'$에서 모든 $j$에 대해 $\frac{n_{ij}}{n_i}=\frac{n_{i'j}}{n_{i'}}$이라고 하자.</p>
+<ul>
+<li>$L$을 가장 작게 하는 $u_i$를 찾는 문제와 $u_{i'}$을 찾는 문제는 같다.</li>
+<li>$v_1,\dots,v_k$가 $\mathbb R^d$를 <a href="081-basis-and-dimension.html#def-span">span</a>하고 가장 작게 하는 벡터가 있으면, 그 벡터는 하나뿐이고 $u_i=u_{i'}$이다.</li>
+</ul>
+</div>
+
+<div class="box proof" id="proof-same-neighbors">
+<p class="box-label">증명 · 같은 함수의 최솟점</p>
+<p>두 낱말의 loss가 같은 함수의 양수배임을 보인다. 그다음 $v_1,\dots,v_k$가 공간을 span할 때 최솟점이 많아야 하나임을 보인다.</p>
+<ol>
+<li><details><summary><b>두 낱말 모두 같은 함수 $F$의 최솟점을 찾으면 된다.</b></summary>
+<ul>
+<li>벡터가 $u$일 때 $p_j=\frac1{1+e^{-u\cdot v_j}}$라고 하자. $L$에서 $u_i$가 있는 항을 모아 $n_i$로 묶으면 $n_iF(u_i)$다.
+$$\begin{aligned}&amp;F(u)=-\sum_{j=1}^k\frac{n_{ij}}{n_i}\ln p_j\\&amp;\ -\sum_{j=1}^k\frac{mn_j}N\ln(1-p_j)\end{aligned}$$</li>
+<li>$F$에는 $i$번의 횟수가 비율로만 들어 있어 $i'$번에서도 $F$가 같다. 양수 $n_i$, $n_{i'}$을 곱해도 최솟점은 바뀌지 않는다.</li>
+</ul></details>
+</li>
+<li><details><summary><b>$v_1,\dots,v_k$가 span하면 $F$의 최솟점은 많아야 하나다.</b></summary>
+<ul>
+<li>$w\ne0$인 방향으로 움직이며 $F(u+tw)$를 $t$로 두 번 미분한다. $p_j$를 $u+tw$에서 구하고 $c_j=\frac{n_{ij}}{n_i}+\frac{mn_j}N$이라고 하면 다음과 같다.
+$$\sum_{j=1}^kc_j\,p_j(1-p_j)(v_j\cdot w)^2$$</li>
+<li>$v_j$들이 span하므로 $v_j\cdot w\ne0$인 $j$가 있다. 없다면 $w$가 모든 벡터와 수직이라 $w\cdot w=0$이 된다.</li>
+<li>$c_j$와 $p_j(1-p_j)$가 모두 양수이므로 합은 양수다. 따라서 $F$는 <a href="145-convexity.html#thm-convex-tests">strictly convex</a>이고 <a href="145-convexity.html#thm-local-global">최솟점은 많아야 하나</a>다. ∎</li>
+</ul></details>
+</li>
+</ol>
+<p><b>이 증명이 뜻하는 것.</b> 이웃 후보의 벡터를 고정하면, 나온 횟수가 달라도 이웃의 비율이 같은 두 낱말은 풀 문제가 같다. $d$가 $k$보다 작은 짧은 벡터에도 적용된다.</p>
+</div>
+
+<p>꺼병이와 병아리는 이웃의 비율이 비슷할 뿐 같지는 않다. 병아리의 이웃에는 '마당에서'가 있지만 꺼병이의 이웃에는 없다. 그러니 이 정리로는 꺼병이의 벡터가 어디에 놓일지 알 수 없다. 직접 훈련해 보자.</p>
+
+<h2 id="train">훈련해 보기</h2>
+
+<p>$d=8$, $m=5$로 하고, <a href="962-adaptive-learning-rates.html">Adam</a>으로 벡터를 1000번 고친다. 결과가 처음 난수에 따라 달라질 수 있으므로 난수를 바꾸어 따로 1000번 훈련했다. 훈련을 마친 $u_i$끼리 cosine을 구한다.</p>
+
+<div class="table-wrap" id="table-row">
+<table>
+<caption>'꺼병이가'와 다른 주어 아홉의 cosine. 오른쪽 세 열은 훈련 1000번에서 구했다.</caption>
+<thead><tr><th scope="col">주어</th><th scope="col">횟수의<br>벡터</th><th scope="col">훈련<br>중앙값</th><th scope="col">최소</th><th scope="col">최대</th></tr></thead>
+<tbody>
+<tr><th scope="row">개가</th><td>0.53</td><td>0.44</td><td>0.16</td><td>0.62</td></tr>
+<tr><th scope="row">강아지가</th><td>0.77</td><td>0.71</td><td>0.45</td><td>0.81</td></tr>
+<tr><th scope="row">닭이</th><td>0.65</td><td>0.68</td><td>0.50</td><td>0.79</td></tr>
+<tr><th scope="row"><b>병아리가</b></th><td><b>0.89</b></td><td><b>0.93</b></td><td><b>0.81</b></td><td><b>0.96</b></td></tr>
+<tr><th scope="row">사과가</th><td>0.47</td><td>0.33</td><td>−0.12</td><td>0.75</td></tr>
+<tr><th scope="row">감이</th><td>0.47</td><td>0.34</td><td>−0.14</td><td>0.75</td></tr>
+<tr><th scope="row">기차가</th><td>0.49</td><td>0.32</td><td>−0.16</td><td>0.73</td></tr>
+<tr><th scope="row">버스가</th><td>0.47</td><td>0.33</td><td>−0.15</td><td>0.73</td></tr>
+<tr><th scope="row">배가</th><td>0.56</td><td>0.25</td><td>−0.16</td><td>0.75</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>주어만이 아니라 나머지 낱말 28개와 모두 비교해도 <b>1000번 모두 '병아리가'가 첫째</b>였다. 둘째와의 차는 적어도 0.05였다. 꺼병이는 꿩의 새끼다.</p>
+
+<p>앞에서 남긴 둘째 물음의 답이다. 성분을 29개에서 8개로 줄여도 우리 글에서는 병아리가 가장 가까웠다. 그러나 3개로 줄이면 따로 한 훈련 1000번 가운데 148번만 첫째였다.</p>
+
+<p>점수의 중앙값은 정리의 값과 비슷하다. '꺼병이가'와 짝지은 점수를 1000번의 중앙값으로 보면 '어미를'이 0.75, '그'가 −1.33, '모이를'이 −0.07이다. 그러나 '어미를'의 점수는 훈련에 따라 −0.30에서 1.75까지 달랐다. 이웃의 비율이 같은 '사과가'와 '감이'의 벡터는 거의 같았다. 1000번 모두 두 벡터의 차의 길이가 '사과가'의 벡터의 길이의 10% 이하였다. 낱말을 뽑아 훈련하고 벡터를 1000번만 고치므로 꼭 같아지지는 않는다.</p>
+
+<h3 id="limits">이 결과로 말할 수 있는 것</h3>
+
+<ul>
+<li><b>글이 바뀌면 답도 바뀔 수 있다.</b> 위의 1000번은 모두 같은 글로 훈련했다. 이번에는 우리 글에서 문장을 하나 뽑고 되돌려 놓기를 120번 해서 새 글 하나를 만들었다. 이런 글 200개 가운데 9개에는 '꺼병이가'가 없었다. 나머지 191개로 한 번씩 훈련했다. 새 글에 나온 낱말만 비교하고, 뽑을 확률도 새 글의 횟수로 구했다. '병아리가'가 첫째인 글은 낱말 전체에서 141개, 주어 가운데서는 147개였다.</li>
+<li><b>훈련마다 크게 달라지는 cosine도 있다.</b> 우리 글에서 '꺼병이가'와 '기차가'의 cosine은 −0.16에서 0.73까지 흩어졌다. '개가'가 '기차가'보다 '꺼병이가'에 가까운 것도 1000번 가운데 707번뿐이다.</li>
+<li><b>Loss가 같아도 cosine은 다를 수 있다.</b> 모든 $u_i$의 둘째 성분을 10배, 모든 $v_j$의 둘째 성분을 $\frac1{10}$배 하면 내적은 모두 그대로라 loss도 같다. 한 훈련의 벡터를 이렇게 바꾸자 '꺼병이가'에 가장 가까운 낱말이 '병아리가'에서 '따라간다'로 바뀌었다. 여기서는 정한 방법으로 훈련을 마친 직후의 벡터를 비교했다.</li>
+<li><b>뜻이 여럿이어도 $u_i$는 하나다.</b> '배가'는 과일의 이웃과도, 탈것의 이웃과도 나온다. 1000번 모두 '사과가', '감이', '기차가', '버스가'와의 cosine이 동물 다섯과의 cosine보다 컸다.</li>
+</ul>
+
+<div class="box proof" id="note-settings">
+<p class="box-label">덧붙임 · 훈련의 설정</p>
+<details><summary>펼쳐 보기</summary>
+<ul>
+<li><b>처음 값.</b> $u_i$와 $v_j$의 성분은 평균이 0, 표준편차가 0.1인 정규분포에서 서로 독립으로 뽑는다.</li>
+<li><b>훈련.</b> 한 번 고칠 때마다 글에서 얻은 쌍 1440개를 모두 쓰고, 낱말 7200개를 새로 뽑는다. Loss의 합을 1440으로 나눈 값을 Adam으로 줄인다. $\eta=0.02$, $\beta_1=0.9$, $\beta_2=0.999$, $\varepsilon=10^{-8}$이다.</li>
+</ul>
+</details>
+</div>
+
+<h2 id="answer">처음 질문에 대한 답</h2>
+
+<div class="box key" id="box-answer">
+<p class="box-label">낱말의 벡터와 맞히게 하는 것</p>
+<p><b>뜻을 바로 적지는 못하지만, 어떤 낱말과 함께 나오는지는 벡터로 적을 수 있다. 쌍을 글에서 얻었는지, 무작위로 뽑아 만들었는지 맞히게 해서 배운다.</b></p>
+<ul>
+<li><b>벡터에 담기는 것.</b> 어떤 이웃과 나오는지가 담긴다. 이웃이 비슷하면 뜻도 비슷하다고 보고 벡터로 뜻을 짐작한다.</li>
+<li><b>한 쌍의 점수.</b> 이웃으로 나온 횟수에 비례해 뽑는다고 하자. 한 번이라도 함께 나온 쌍 하나만 보면, 점수가 $\operatorname{PMI}-\ln m$일 때 평균한 loss가 가장 작다.</li>
+<li><b>이웃의 비율이 같은 두 낱말.</b> 이웃 후보의 벡터들을 고정하면 가장 좋은 벡터를 찾는 문제가 같다. 후보의 벡터들이 공간 전체를 span하고 가장 좋은 벡터가 있으면 두 벡터가 같다.</li>
+<li><b>꺼병이.</b> 우리가 만든 글에서 $d=8$로 한 훈련 1000번 모두, '꺼병이가'에 가장 가까운 낱말이 '병아리가'였다. 증명한 것이 아니라 훈련해서 센 것이다.</li>
+</ul>
+</div>
+
+<h2 id="svd">표를 바로 줄이는 방법</h2>
+
+<p>함께 나온 쌍의 가장 좋은 점수는 횟수의 표로 바로 구할 수 있다. 그러면 훈련하지 않고 PMI의 표를 <a href="101-low-rank-approximation.html#thm-low-rank">low-rank approximation</a>으로 줄여도 짧은 벡터가 나올까? 나온다. 다만 negative sampling으로 배운 벡터와 다를 수 있다.</p>
+
+<p>횟수가 0이면 PMI를 정할 수 없으므로 그 칸은 0으로 둔다. 음수인 칸도 0으로 바꾼 표를 <b>positive PMI</b>라고 한다. 이 표의 singular value가 큰 조각 8개를 남기고, $i$번 낱말의 벡터를 (left singular vector의 $i$번째 성분)×(singular value) 여덟 개로 정했다. 이렇게 정하면 벡터끼리의 cosine이 줄인 표의 줄끼리의 cosine과 같다. '꺼병이가'와의 cosine은 '병아리가' 0.98, '강아지가' 0.70, '닭이' 0.53, '개가' 0.15이고 나머지 주어는 모두 0.01이다.</p>
+
+<div class="table-wrap" id="table-svd">
+<table class="explain">
+<caption>두 방법이 표를 줄이는 기준</caption>
+<thead><tr><th scope="col">Negative sampling</th><th scope="col">Positive PMI의 SVD</th></tr></thead>
+<tbody>
+<tr><td>$\operatorname{PMI}-\ln m$에 맞춘다</td><td>PMI에 맞춘다. 음수는 0이다</td></tr>
+<tr><td>글에서 얻은 쌍의 $-\ln p$에는 $a$를, 뽑아 만든 쌍의 $-\ln(1-p)$에는 $b$를 곱해 더한다</td><td>칸마다의 차의 제곱을 똑같이 센다</td></tr>
+<tr><td>횟수가 0인 쌍만 보면 점수를 낮출수록 좋다</td><td>횟수가 0인 칸은 0에 맞춘다</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="variants">CBOW와 GloVe</h2>
+
+<p>맞히는 방향을 바꿀 수도 있다. <b>CBOW</b>(continuous bag-of-words)는 이웃들의 벡터를 평균해 가운데 낱말을 맞힌다. Skip-gram과 CBOW로 낱말의 벡터를 배우는 방법을 <b>word2vec</b>이라고 한다.</p>
+
+<p class="seq-key">초록색은 모형에 넣는 낱말, 주황색은 맞힐 낱말이다.</p>
+<figure id="fig-cbow">
+<div class="small-multiples two"><div><p class="cell-title">Skip-gram</p><svg class="plot" viewBox="0 0 222 118" width="270" role="img" aria-label="가운데 낱말 꺼병이가로 이웃 그, 어미를, 따라간다를 하나씩 맞힌다."><path class="line accent" style="stroke-width:1.6" d="M81.0 49.0L142.0 19.0M138.1 24.7L142.0 19.0L135.1 18.6"/><rect x="146" y="6" width="66" height="26" rx="5" class="line warm" style="fill:var(--warm);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="179" y="23.7" text-anchor="middle" style="font-size:13.5px">그</text><path class="line accent" style="stroke-width:1.6" d="M81.0 59.0L142.0 59.0M136.0 62.4L142.0 59.0L136.0 55.6"/><rect x="146" y="46" width="66" height="26" rx="5" class="line warm" style="fill:var(--warm);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="179" y="63.7" text-anchor="middle" style="font-size:13.5px">어미를</text><path class="line accent" style="stroke-width:1.6" d="M81.0 69.0L142.0 99.0M135.1 99.4L142.0 99.0L138.1 93.3"/><rect x="146" y="86" width="66" height="26" rx="5" class="line warm" style="fill:var(--warm);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="179" y="103.7" text-anchor="middle" style="font-size:13.5px">따라간다</text><rect x="6" y="46" width="72" height="26" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="42" y="63.7" text-anchor="middle" style="font-size:13.5px">꺼병이가</text></svg></div><div><p class="cell-title">CBOW</p><svg class="plot" viewBox="0 0 222 118" width="270" role="img" aria-label="그, 어미를, 따라간다의 벡터를 평균해 가운데 낱말 꺼병이가를 맞힌다."><rect x="6" y="6" width="66" height="26" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="39" y="23.7" text-anchor="middle" style="font-size:13.5px">그</text><path class="line accent" style="stroke-width:1.6" d="M75.0 19.0L97.0 47.8M90.7 45.1L97.0 47.8L96.1 41.0"/><rect x="6" y="46" width="66" height="26" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="39" y="63.7" text-anchor="middle" style="font-size:13.5px">어미를</text><path class="line accent" style="stroke-width:1.6" d="M75.0 59.0L97.0 59.0M91.0 62.4L97.0 59.0L91.0 55.6"/><rect x="6" y="86" width="66" height="26" rx="5" class="line accent" style="fill:var(--accent);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="39" y="103.7" text-anchor="middle" style="font-size:13.5px">따라간다</text><path class="line accent" style="stroke-width:1.6" d="M75.0 99.0L97.0 70.2M96.1 77.0L97.0 70.2L90.7 72.9"/><rect x="100" y="46" width="38" height="26" rx="5" class="line curve" style="stroke-width:1.1"/><text class="label" x="119" y="63.7" text-anchor="middle" style="font-size:13.5px">평균</text><path class="line accent" style="stroke-width:1.6" d="M140.0 59.0L148.0 59.0M142.0 62.4L148.0 59.0L142.0 55.6"/><rect x="151" y="46" width="66" height="26" rx="5" class="line warm" style="fill:var(--warm);fill-opacity:.2;stroke-width:1.8"/><text class="label" x="184" y="63.7" text-anchor="middle" style="font-size:13.5px">꺼병이가</text></svg></div></div>
+<figcaption><b>CBOW에서는 넣는 낱말과 맞힐 낱말이 skip-gram과 반대다.</b></figcaption>
+</figure>
+
+<p>횟수의 표가 이미 있으면 그 수를 바로 맞히게 할 수도 있다. <b>GloVe</b>에서는 함께 나온 적이 있는 쌍마다 $u_i\cdot v_j+b_i+c_j$가 $\ln n_{ij}$에 가까워지게 한다. 상수 $b_i$, $c_j$도 훈련으로 정한다.</p>
+
+<h2 id="analogy">벡터의 덧셈으로 비유 풀기</h2>
+
+<p>벡터는 더하고 뺄 수도 있다. 개에게 강아지가 있듯이 닭에게 있는 것은 무엇일까? 강아지에서 개를 빼고 닭을 더해 보자. 벡터로는 <a href="#svd">positive PMI</a>의 줄을 쓴다.</p>
+
+<div class="table-wrap" id="table-analogy">
+<table>
+<caption>Positive PMI의 줄에서 다섯 칸</caption>
+<thead><tr><th scope="col"></th><th scope="col">꼬리를</th><th scope="col">모이를</th><th scope="col">어미를</th><th scope="col">새끼를</th><th scope="col"><span class="nb">마당에서</span></th></tr></thead>
+<tbody>
+<tr><th scope="row">강아지가</th><td>1.49</td><td>0</td><td>1.67</td><td>0</td><td>0.89</td></tr>
+<tr><th scope="row">− 개가</th><td>1.49</td><td>0</td><td>0</td><td>1.34</td><td>0.89</td></tr>
+<tr><th scope="row">+ 닭이</th><td>0</td><td>1.58</td><td>0</td><td>1.34</td><td>0.89</td></tr>
+<tr><th scope="row">= 병아리가</th><td>0</td><td>1.58</td><td>1.67</td><td>0</td><td>0.89</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>'그'의 칸은 모두 0.29이고, '흔든다'처럼 짝이 되는 낱말의 칸은 표의 칸과 같고, 나머지는 0이다. 그래서 줄 전체가 '병아리가'와 정확히 같다. 종류에 따라 나오는 낱말과, 어미인지 새끼인지에 따라 나오는 낱말을 따로 정해 글을 만들었기 때문이다.</p>
+
+<p>훈련한 벡터로도 같은 계산을 하고, 낱말 29개에서 그 결과와의 cosine이 가장 큰 것을 찾았다. $d=8$이면 훈련 1000번 모두 '병아리가'가 답이었지만, $d=3$이면 1000번 가운데 36번뿐이었다.</p>
+
+<p>진짜 글에서는 조심해야 한다. Mikolov 등은 비유를 풀 때 물음에 쓴 세 낱말을 답에서 뺐다. Nissim 등의 2019년 논문에서 같은 문제들을 맞힌 비율은 세 낱말을 빼면 0.74, 빼지 않으면 0.21이었다.</p>
+
+<h2 id="open">아직 남은 질문</h2>
+<ul>
+<li>'배가'처럼 뜻이 여럿인 낱말의 벡터를 문장에 따라 다르게 정할 수 있을까? <a href="982-pretrained-language-models.html">Pretrained language model</a> 장에서 다룰 예정이다.</li>
+<li>글이 아닌 그래프에서도 꼭짓점마다 벡터를 정할 수 있을까? <a href="997-node-embeddings.html">Node embedding</a> 장에서 다룰 예정이다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+<div class="box recap" id="recap-box">
+<p class="box-label">이 장에서 기억할 것</p>
+<ul>
+<li><a href="#def-skip-gram">Skip-gram</a>은 가운데 낱말의 벡터로 이웃을 맞힌다.</li>
+<li><a href="#def-negative-sampling">Negative sampling</a>은 쌍을 글에서 얻었는지 뽑아 만들었는지 가려내게 한다. 낱말이 아무리 많아도 글에서 얻은 쌍 하나마다 점수를 $1+m$개만 구한다.</li>
+<li>이웃으로 나온 횟수에 비례해 뽑으면, 함께 나온 쌍의 <a href="#thm-best-score">가장 좋은 점수</a>는 우연일 때의 몇 배로 나왔는지의 로그에서 $\ln m$을 뺀 값이다. 짧은 벡터로 모든 쌍을 이렇게 맞추지 못할 수 있다.</li>
+<li>가장 가까운 낱말은 글과 훈련 방법에 따라 달라질 수 있다.</li>
+</ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-cosine">
+<p class="box-label">질문 1 · 흔한 이웃을 빼면</p>
+<p>이웃 세 낱말의 횟수가 $(4,2,0)$인 낱말과 $(4,0,2)$인 낱말이 있다. Cosine은 얼마인가? 첫째 이웃이 모든 문장에 나오는 낱말이라 빼면 얼마인가?</p>
+<details><summary>답 보기</summary>
+<p>내적은 16이고 두 길이의 제곱은 모두 20이므로 cosine은 $\frac{16}{20}=0.8$이다. 첫째 이웃을 빼면 두 벡터는 $(2,0)$과 $(0,2)$이고 cosine은 0이다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-score">
+<p class="box-label">질문 2 · 가장 좋은 점수</p>
+<p>$n_{ij}=12$, $n_i=60$, $n_j=80$, $N=2400$이고 $m=2$다. 이웃으로 나온 횟수에 비례해 뽑을 때 이 쌍의 가장 좋은 점수와, 그때 글에서 얻은 쌍일 확률 $p$를 구하자.</p>
+<details><summary>답 보기</summary>
+<p>우연이면 $\frac{60\cdot80}{2400}=2$번인데 12번 나왔으므로 6배다. 점수는 $\ln6-\ln2=\ln3\approx1.10$이다. Odds가 3이므로 $p=\frac34$이다.</p>
+</details>
+</div>
+
+<div class="box try" id="check-mistake">
+<p class="box-label">질문 3 · 틀린 문장 고치기</p>
+<p>"Negative sampling으로 배운 성분 3개의 벡터는 positive PMI의 표를 SVD로 줄여 얻은 벡터와 같다." 이 문장은 왜 틀렸을까? 어떤 조건에서 벡터의 내적이 하나로 정해지는가? 그 값은 얼마인가?</p>
+<details><summary>답 보기</summary>
+<p>두 방법은 <a href="#table-svd">줄이는 기준과 맞출 값이 다르다.</a> 횟수의 표에 0인 칸이 없고 $d\ge k$라고 하자. 이웃으로 나온 횟수에 비례해 뽑으면, 평균한 loss를 가장 작게 하는 벡터들의 <b>내적</b> $u_i\cdot v_j$가 $\operatorname{PMI}(i,j)-\ln m$이다. 이때에도 정해지는 것은 내적이지 벡터가 아니다. 내적을 그대로 두고 벡터를 바꿀 수 있기 때문이다.</p>
+</details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const loss = (a, b) => s => a * Math.log(1 + Math.exp(-s)) + b * Math.log(1 + Math.exp(s));
+  const PAIRS = [[3, 11.25, '그', 'warm', [-4.9, 17]], [2, 0.9375, '어미를', 'accent', [-5.8, 6.4]], [0, 1.125, '승객을', 'muted', [-5.8, 0.7]]];
+  Plot.create(document.getElementById('loss-plot'), {
+    x: [-6, 4], y: [0, 20], xTicks: [-6, -4, -2, 0, 2, 4], yTicks: [0, 5, 10, 15, 20],
+    aspect: 0.68, maxWidth: 500, pad: { l: 20, r: 16, t: 28, b: 46 }, xLabel: '점수',
+    label: '점수에 따른 loss. \'그\'의 loss는 점수 −1.32에서, \'어미를\'의 loss는 0.76에서 가장 작다. \'승객을\'의 loss는 점수를 낮출수록 0에 가까워진다.'
+  }, function (fig) {
+    PAIRS.forEach(function (q) {
+      const f = loss(q[0], q[1]);
+      fig.curve(f, { cls: q[3] });
+      fig.text(q[4], q[2], { cls: q[3] });
+      if (q[0]) { const s = Math.log(q[0] / q[1]); fig.point([s, f(s)], { cls: q[3], label: s.toFixed(2).replace('-', '−'), dx: q[0] === 2 ? -14 : -28, dy: q[0] === 2 ? -10 : -18 }); }
+    });
+    fig.text([0, 20], '평균한 loss', { dx: 6, dy: -10, cls: 'muted' });
+  });
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
