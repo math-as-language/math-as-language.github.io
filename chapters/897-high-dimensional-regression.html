@@ -5,18 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Subset selection과 lasso · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="machine-learning">
 <meta name="book:order" content="4775">
-<meta name="book:summary" content="변수가 예보다 많을 때, 쓸 변수 몇 개를 벌점으로 골라낼 수 있는가?">
+<meta name="book:summary" content="변수가 예보다 많을 때, 벌점을 주어 변수를 일부만 쓰게 할 수 있는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="변수가 예보다 많을 때, 쓸 변수 몇 개를 벌점으로 골라낼 수 있는가?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<style>
+#table-two-truths table { width:100%; max-width:560px; }
+#table-two-truths :is(td, th) { padding-inline:4px; text-align:center; }
+:is(#fig-genes, #fig-forward, #fig-split) > svg { display:block; margin-inline:auto; max-width:100%; }
+#fig-forward figcaption { font-size:15px; }
+#bottom-number { display:inline-block; min-width:2em; }
+</style>
+<meta name="description" content="변수가 예보다 많을 때, 벌점을 주어 변수를 일부만 쓰게 할 수 있는가?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/897-high-dimensional-regression.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
 <meta property="og:title" content="Subset selection과 lasso">
-<meta property="og:description" content="변수가 예보다 많을 때, 쓸 변수 몇 개를 벌점으로 골라낼 수 있는가?">
+<meta property="og:description" content="변수가 예보다 많을 때, 벌점을 주어 변수를 일부만 쓰게 할 수 있는가?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/897-high-dimensional-regression.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -33,10 +41,626 @@
 
 <header class="chapter-head">
   <h1>Subset selection과 lasso</h1>
-  <p class="lead">변수가 예보다 많을 때, 쓸 변수 몇 개를 벌점으로 골라낼 수 있는가?</p>
+  <p class="lead">변수가 예보다 많을 때, 벌점을 주어 변수를 일부만 쓰게 할 수 있는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">환자 넷, 유전자 다섯</h2>
+
+<p>환자 네 명에게서 유전자 다섯 개의 활동량과, 예측하려는 수치를 하나 쟀다. 계산하기 쉽게 지어낸 자료다. 유전자마다 네 명의 평균을 빼 두었고, 예측할 수치인 답에서도 평균을 뺐다.</p>
+
+<figure id="fig-genes">
+  <svg class="plot" viewBox="0 0 348 236" width="348" height="236" role="img" aria-label="환자 네 명의 유전자 다섯 개의 값과 답. 계수 (1, 1, 0, 0, 0)과 (0, 3/5, 1, 0, 1/5)은 둘 다 네 답을 모두 맞힌다.">
+    <text x="166.0" y="14.0" class="tick" text-anchor="middle">유전자</text>
+    <text x="304.0" y="32.0" class="label warm" text-anchor="middle">답</text>
+    <text x="86.0" y="32.0" class="label" text-anchor="middle">1</text>
+    <text x="126.0" y="32.0" class="label" text-anchor="middle">2</text>
+    <text x="166.0" y="32.0" class="label" text-anchor="middle">3</text>
+    <text x="206.0" y="32.0" class="label" text-anchor="middle">4</text>
+    <text x="246.0" y="32.0" class="label" text-anchor="middle">5</text>
+    <text x="58.0" y="58.0" class="label" text-anchor="end">환자 1</text>
+    <rect x="66.0" y="40.0" width="40.0" height="27.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="106.0" y="40.0" width="40.0" height="27.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="146.0" y="40.0" width="40.0" height="27.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="186.0" y="40.0" width="40.0" height="27.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="226.0" y="40.0" width="40.0" height="27.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <text x="86.0" y="58.0" class="label" text-anchor="middle">2</text>
+    <text x="126.0" y="58.0" class="label" text-anchor="middle">1</text>
+    <text x="166.0" y="58.0" class="label" text-anchor="middle">2</text>
+    <text x="206.0" y="58.0" class="label" text-anchor="middle">2</text>
+    <text x="246.0" y="58.0" class="label" text-anchor="middle">2</text>
+    <rect x="284.0" y="40.0" width="40.0" height="27.0" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.4"/>
+    <text x="304.0" y="58.0" class="label" text-anchor="middle">3</text>
+    <text x="58.0" y="85.0" class="label" text-anchor="end">환자 2</text>
+    <rect x="66.0" y="67.0" width="40.0" height="27.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="106.0" y="67.0" width="40.0" height="27.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="146.0" y="67.0" width="40.0" height="27.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="186.0" y="67.0" width="40.0" height="27.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="226.0" y="67.0" width="40.0" height="27.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <text x="86.0" y="85.0" class="label" text-anchor="middle">1</text>
+    <text x="126.0" y="85.0" class="label" text-anchor="middle">−1</text>
+    <text x="166.0" y="85.0" class="label" text-anchor="middle">1</text>
+    <text x="206.0" y="85.0" class="label" text-anchor="middle">−1</text>
+    <text x="246.0" y="85.0" class="label" text-anchor="middle">−2</text>
+    <rect x="284.0" y="67.0" width="40.0" height="27.0" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.4"/>
+    <text x="304.0" y="85.0" class="label" text-anchor="middle">0</text>
+    <text x="58.0" y="112.0" class="label" text-anchor="end">환자 3</text>
+    <rect x="66.0" y="94.0" width="40.0" height="27.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="106.0" y="94.0" width="40.0" height="27.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="146.0" y="94.0" width="40.0" height="27.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="186.0" y="94.0" width="40.0" height="27.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="226.0" y="94.0" width="40.0" height="27.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <text x="86.0" y="112.0" class="label" text-anchor="middle">−1</text>
+    <text x="126.0" y="112.0" class="label" text-anchor="middle">−2</text>
+    <text x="166.0" y="112.0" class="label" text-anchor="middle">−2</text>
+    <text x="206.0" y="112.0" class="label" text-anchor="middle">1</text>
+    <text x="246.0" y="112.0" class="label" text-anchor="middle">1</text>
+    <rect x="284.0" y="94.0" width="40.0" height="27.0" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.4"/>
+    <text x="304.0" y="112.0" class="label" text-anchor="middle">−3</text>
+    <text x="58.0" y="139.0" class="label" text-anchor="end">환자 4</text>
+    <rect x="66.0" y="121.0" width="40.0" height="27.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="106.0" y="121.0" width="40.0" height="27.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="146.0" y="121.0" width="40.0" height="27.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="186.0" y="121.0" width="40.0" height="27.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="226.0" y="121.0" width="40.0" height="27.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <text x="86.0" y="139.0" class="label" text-anchor="middle">−2</text>
+    <text x="126.0" y="139.0" class="label" text-anchor="middle">2</text>
+    <text x="166.0" y="139.0" class="label" text-anchor="middle">−1</text>
+    <text x="206.0" y="139.0" class="label" text-anchor="middle">−2</text>
+    <text x="246.0" y="139.0" class="label" text-anchor="middle">−1</text>
+    <rect x="284.0" y="121.0" width="40.0" height="27.0" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.4"/>
+    <text x="304.0" y="139.0" class="label" text-anchor="middle">0</text>
+    <text x="58.0" y="185.0" class="label" text-anchor="end">계수</text>
+    <rect x="68.0" y="166.0" width="36.0" height="28.0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+    <text x="86.0" y="185.0" class="label" text-anchor="middle">1</text>
+    <rect x="108.0" y="166.0" width="36.0" height="28.0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+    <text x="126.0" y="185.0" class="label" text-anchor="middle">1</text>
+    <rect x="148.0" y="166.0" width="36.0" height="28.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <text x="166.0" y="185.0" class="label muted" text-anchor="middle">0</text>
+    <rect x="188.0" y="166.0" width="36.0" height="28.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <text x="206.0" y="185.0" class="label muted" text-anchor="middle">0</text>
+    <rect x="228.0" y="166.0" width="36.0" height="28.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <text x="246.0" y="185.0" class="label muted" text-anchor="middle">0</text>
+    <text x="304.0" y="185.0" class="label" text-anchor="middle">모두 맞음</text>
+    <text x="58.0" y="221.0" class="label" text-anchor="end">다른 계수</text>
+    <rect x="68.0" y="202.0" width="36.0" height="28.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <text x="86.0" y="221.0" class="label muted" text-anchor="middle">0</text>
+    <rect x="108.0" y="202.0" width="36.0" height="28.0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+    <text x="126.0" y="221.0" class="label" text-anchor="middle">3/5</text>
+    <rect x="148.0" y="202.0" width="36.0" height="28.0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+    <text x="166.0" y="221.0" class="label" text-anchor="middle">1</text>
+    <rect x="188.0" y="202.0" width="36.0" height="28.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <text x="206.0" y="221.0" class="label muted" text-anchor="middle">0</text>
+    <rect x="228.0" y="202.0" width="36.0" height="28.0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+    <text x="246.0" y="221.0" class="label" text-anchor="middle">1/5</text>
+    <text x="304.0" y="221.0" class="label" text-anchor="middle">모두 맞음</text>
+  </svg>
+  <figcaption><b>네 답을 모두 맞히는 두 가지 계수.</b> 환자마다 유전자의 값에 그 아래의 계수를 곱해 더하면 예측이 된다. 색칠한 칸은 0이 아닌 계수다.</figcaption>
+</figure>
+
+<p>환자 1의 예측은 첫째 줄의 계수로는 $2+1=3$이고, 둘째 줄의 계수로는 $\frac35+2+\frac25=3$이다. 어느 줄의 계수를 써도 나머지 세 환자의 예측이 답과 같다. 그런데 한쪽은 유전자 1과 2를, 다른 쪽은 2, 3, 5를 쓴다. 어느 쪽을 남겨야 할까?</p>
+
+<p>예의 수를 $n$, 변수의 수를 $p$라 하자. 여기서는 4와 5다. 평균을 뺀 값을 변수마다 열로 모은 행렬을 $A$, 그 $j$번째 열을 $a_j$, 평균을 뺀 답의 벡터를 $y$, 계수의 벡터를 $\beta$로 쓴다. 예측은 $A\beta$다. <a href="893-regularization.html#ridge">Regularization 장</a>에서 $\tilde y$로 쓴 것을 여기서는 $y$로 쓴다.</p>
+
+<ul>
+  <li>$a_1,a_2,a_3$은 <a href="081-basis-and-dimension.html#def-independence">linearly independent</a>다. 성분이 네 개이고 합이 0인 벡터들의 공간은 3차원이므로, 이 세 열로 그런 벡터를 모두 만들 수 있다. 평균을 뺀 답은 늘 합이 0이라, <b>답이 무엇이었든 꼭 맞는 계수가 있다.</b></li>
+  <li>$A$의 <a href="083-column-space-and-null-space.html#def-rank">rank</a>가 3이고 열이 5개이므로 <a href="083-column-space-and-null-space.html#null-space">null space</a>는 2차원이다. 꼭 맞는 계수에 null space의 벡터를 더해도 예측이 같으므로 <b>꼭 맞는 계수는 끝없이 많다.</b></li>
+</ul>
+
+<p>답이 무엇이었든 맞힐 수 있었으니, 네 답을 맞혔다고 새 환자의 답도 맞으리라고 할 수 없다.</p>
+
+<p>$\lambda\gt0$인 ridge regression에서는 다섯 계수가 한 가지로 정해진다. $\lambda=2$이면 차례로 약 0.34, 0.64, 0.57, 0.02, 0.10이다. 하지만 다섯 유전자를 모두 쓴다. 유전자가 수만 개일 때도 계수가 모두 0이 아니면 새 환자에게서 모두 재야 한다. 답과 관계있는 유전자가 몇 개뿐이라고 보고, 일부만 쓰는 식을 찾아보자. 이 장에서 변수를 <b>쓴다</b>는 것은 그 계수가 0이 아니라는 뜻이다.</p>
+
+<h2 id="subsets">변수의 묶음을 비교하기</h2>
+
+<p>어떤 변수를 쓸지 정하는 가장 단순한 방법은 묶음을 모두 비교하는 것이다. 유전자를 둘만 쓰기로 하면 묶음은 ${}_5C_2=10$개다. 묶음마다 <a href="089-orthogonality.html#def-least-squares">least squares</a>로 계수를 정하고, 예마다 예측과 답의 차이를 제곱해 더한 값을 비교한다. 이 합을 제곱 오차라고 하자. 제곱 오차가 0인 것은 1과 2의 묶음뿐이고, 그다음은 2와 3의 묶음으로 약 0.40이다.</p>
+
+<p>변수가 많으면 이렇게 할 수 없다. 변수마다 넣거나 빼는 두 경우가 있어 묶음은 모두 $2^p$개다. 변수가 40개만 되어도 1조 개가 넘는다.</p>
+
+<div class="box attempt" id="attempt-forward">
+  <p class="box-label">시도 · 하나씩 넣기</p>
+  <p>제곱 오차를 가장 많이 줄이는 변수를 하나씩 넣어 보자. 한 번 넣은 변수는 빼지 않는다. 두 번 만에 유전자 1과 2의 묶음을 찾을까?</p>
+  <figure id="fig-forward">
+    <svg class="plot" viewBox="0 0 348 333" width="348" height="333" role="img" aria-label="제곱 오차의 막대. 하나만 쓰면 차례로 9.9, 9.9, 3.6, 17.1, 17.1이라 유전자 3을 넣는다. 유전자 3과 함께 1, 2, 4, 5를 하나씩 써 보면 차례로 1.89, 0.40, 3.56, 3.27이라 2를 넣는다. 유전자 1과 2의 오차는 0이다.">
+    <text x="6.0" y="16.0" class="label" text-anchor="start">첫째로 넣을 유전자</text>
+    <text x="58.0" y="41.0" class="label" text-anchor="end">1</text>
+    <rect x="66.0" y="28.0" width="93.5" height="17.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <text x="165.5" y="41.0" class="label" text-anchor="start">9.9</text>
+    <text x="58.0" y="64.0" class="label" text-anchor="end">2</text>
+    <rect x="66.0" y="51.0" width="93.5" height="17.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <text x="165.5" y="64.0" class="label" text-anchor="start">9.9</text>
+    <text x="58.0" y="87.0" class="label" text-anchor="end">3</text>
+    <rect x="66.0" y="74.0" width="34.0" height="17.0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+    <text x="106.0" y="87.0" class="label" text-anchor="start">3.6  넣는다</text>
+    <text x="58.0" y="110.0" class="label" text-anchor="end">4</text>
+    <rect x="66.0" y="97.0" width="161.5" height="17.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <text x="233.5" y="110.0" class="label" text-anchor="start">17.1</text>
+    <text x="58.0" y="133.0" class="label" text-anchor="end">5</text>
+    <rect x="66.0" y="120.0" width="161.5" height="17.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <text x="233.5" y="133.0" class="label" text-anchor="start">17.1</text>
+    <text x="6.0" y="165.0" class="label" text-anchor="start">유전자 3에 더할 유전자</text>
+    <text x="58.0" y="190.0" class="label" text-anchor="end">3과 1</text>
+    <rect x="66.0" y="177.0" width="17.9" height="17.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <text x="89.9" y="190.0" class="label" text-anchor="start">1.89</text>
+    <text x="58.0" y="213.0" class="label" text-anchor="end">3과 2</text>
+    <rect x="66.0" y="200.0" width="3.7" height="17.0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+    <text x="75.7" y="213.0" class="label" text-anchor="start">0.40  넣는다</text>
+    <text x="58.0" y="236.0" class="label" text-anchor="end">3과 4</text>
+    <rect x="66.0" y="223.0" width="33.6" height="17.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <text x="105.6" y="236.0" class="label" text-anchor="start">3.56</text>
+    <text x="58.0" y="259.0" class="label" text-anchor="end">3과 5</text>
+    <rect x="66.0" y="246.0" width="30.9" height="17.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <text x="102.9" y="259.0" class="label" text-anchor="start">3.27</text>
+    <path d="M6 276H342" class="axis"/>
+    <text x="6.0" y="297.0" class="label" text-anchor="start">비교하지 못한 묶음</text>
+    <text x="58.0" y="322.0" class="label" text-anchor="end">1과 2</text>
+    <path d="M66 309V326" class="line warm"/>
+    <text x="74.0" y="322.0" class="label" text-anchor="start">0</text>
+  </svg>
+    <figcaption><b>하나씩 넣을 때의 제곱 오차.</b></figcaption>
+  </figure>
+  <p class="verdict"><b>막힌 곳.</b> 하나만 쓸 때는 유전자 3의 제곱 오차가 가장 작다. 그다음에는 3이 있는 묶음만 비교하므로 1과 2의 묶음은 나오지 않는다.</p>
+</div>
+
+<div class="box definition" id="def-selection">
+  <p class="box-label">정의 · feature selection</p>
+  <p>입력의 변수 가운데 일부만 써서 예측하는 식을 만드는 일을 <b>feature selection</b>이라고 한다.</p>
+  <ul>
+    <li><b>Best subset selection.</b> 변수의 개수 $k$마다, 변수 $k$개로 된 묶음을 모두 비교해 least squares의 제곱 오차가 가장 작은 묶음을 정한다.</li>
+    <li><b>Forward selection.</b> 변수 없이 시작한다. 이미 넣은 변수는 그대로 두고, least squares의 제곱 오차를 가장 많이 줄이는 변수를 하나씩 더한다.</li>
+  </ul>
+</div>
+
+<p>변수를 더 넣으면 훈련 자료의 제곱 오차는 커지지 않는다. 그래서 몇 개를 쓸지는 <a href="892-cross-validation.html">cross-validation</a>으로 정한다.</p>
+
+<p>묶음을 먼저 정하는 대신, 계수를 구하다 보면 몇 개가 저절로 0이 되게 할 수는 없을까?</p>
+
+<h2 id="lasso">Lasso: 절댓값의 합을 벌점으로</h2>
+
+<p>Ridge regression에서는 계수의 제곱의 합을 벌점으로 주었고, 유전자 표의 어느 계수도 0이 되지 않았다. 제곱 대신 절댓값을 쓰면 어떨까?</p>
+
+<p>계수가 하나이고, 제곱 오차가 $(\beta-1)^2$에 정해진 수를 더한 꼴인 경우부터 보자. 여기에 $\beta^2$의 $\lambda$배를 더한 함수와 $|\beta|$의 $\lambda$배를 더한 함수를 비교한다.</p>
+
+<p class="question">$\lambda$를 0에서부터 키우면 두 함수의 가장 낮은 점은 왼쪽으로 옮겨 간다. 그 점의 가로좌표가 0에 이르러 머무는 쪽은 어느 쪽이고, $\lambda$가 얼마부터일까?</p>
+
+<figure class="interactive" id="fig-bottom">
+  <svg class="plot" viewBox="0 0 312 44" width="312" height="44" aria-hidden="true">
+    <path d="M4 11H32" class="line accent"/><circle cx="18" cy="11" r="5" class="dot accent"/><text x="40" y="16" class="label">(β−1)² + λ|β|와 가장 낮은 점</text>
+    <path d="M4 33H32" class="line warm dashed"/><rect x="13" y="28" width="10" height="10" class="dot warm"/><text x="40" y="38" class="label">(β−1)² + λβ²과 가장 낮은 점</text>
+  </svg>
+  <div class="plot-host" id="bottom-plot"></div>
+  <div class="readout" aria-live="polite"><div>가장 낮은 점의 가로좌표: 절댓값 <b id="bottom-abs">1.00</b> · 제곱 <b id="bottom-square">1.00</b></div><div>절댓값 쪽의 $\beta=0$에서의 기울기: 왼쪽 <b id="bottom-left">−2</b> · 오른쪽 <b id="bottom-right">−2</b></div></div>
+  <div class="controls">
+    <div class="control">
+      <label for="bottom-range">$\lambda$ = <b id="bottom-number">0</b></label>
+      <input type="range" id="bottom-range" min="0" max="8" step="1" value="0" aria-valuetext="람다 0">
+    </div>
+  </div>
+  <figcaption><b>벌점을 더한 두 함수.</b> 가로는 $\beta$다. 가는 점선은 절댓값을 쓴 함수의 최솟값과 높이가 같은 수평선이다. $\lambda=0$이면 두 그래프가 겹친다.</figcaption>
+</figure>
+
+<p>제곱 오차의 기울기는 $2(\beta-1)$이므로 $\beta=0$에서 $-2$다.</p>
+
+<ul>
+  <li><b>제곱.</b> $\lambda\beta^2$의 기울기는 0에서 0이다. $\lambda$가 아무리 커도 더한 함수의 기울기는 $-2$라서, $\beta$를 0보다 조금 키우면 값이 줄어든다. 이 함수는 $\beta=\frac1{1+\lambda}$에서 가장 작고, 이때의 $\beta$는 늘 양수다.</li>
+  <li><b>절댓값.</b> $\lambda|\beta|$의 기울기는 0의 왼쪽에서 $-\lambda$, 오른쪽에서 $\lambda$다. 그래서 더한 함수의 $\beta=0$에서의 왼쪽 기울기는 $-2-\lambda$, 오른쪽 기울기는 $-2+\lambda$다. $\lambda\ge2$이면 오른쪽 기울기가 음수가 아니므로, 0에서 어느 쪽으로 가도 낮아지지 않는다.</li>
+</ul>
+
+<p>0에서 $\lambda|\beta|$의 <a href="777-subgradients.html#thm-optimality">subgradient</a>는 $-\lambda$부터 $\lambda$까지의 모든 수다. 여기에 $-2$를 더한 범위에 0이 들어 있으면 0이 최솟점이다.</p>
+
+<div class="box definition" id="def-lasso">
+  <p class="box-label">정의 · lasso</p>
+  <p>$\lambda\ge0$을 정해 두고 다음 값을 가장 작게 하는 $\beta$로 계수를 정하는 회귀 방법을 <b>lasso</b>라고 한다.</p>
+  $$\|y-A\beta\|^2+\lambda\sum_{j=1}^p|\beta_j|$$
+  <p>이 장에서는 이 값을 가장 작게 하는 벡터 $\beta$를 ‘lasso의 계수’라고 부른다.</p>
+</div>
+
+<p>뒤의 합이 벌점이고, $\beta$의 <a href="091-inner-product-spaces.html#def-norm">$\ell^1$ norm</a>이다. 두 항이 모두 convex이므로 <a href="145-convexity.html#thm-build">더한 함수도 convex</a>다.</p>
+
+<h3 id="orthonormal">열이 서로 수직일 때</h3>
+
+<p>유전자 표와 다른, 계수를 따로 구할 수 있는 예부터 보자. $a_1=\frac12(1,1,-1,-1)$, $a_2=\frac12(1,-1,1,-1)$, $y=(2,1,-1,-2)$라 하자. 두 열은 길이가 1이고 서로 수직이다. $a_1^Ty=3$, $a_2^Ty=1$, $\|y\|^2=10$이므로 제곱 오차를 전개하면 다음과 같다.</p>
+
+$$\begin{aligned}&\|y-A\beta\|^2\\&=10-6\beta_1-2\beta_2+\beta_1^2+\beta_2^2\\&=(\beta_1-3)^2+(\beta_2-1)^2\end{aligned}$$
+
+<p>벌점도 계수마다 더하므로 $(\beta_1-3)^2+\lambda|\beta_1|$과 $(\beta_2-1)^2+\lambda|\beta_2|$를 따로 가장 작게 하면 된다. $\lambda=3$이면 방금 본 둘째 함수는 $\beta_2=0$에서 가장 작다. 첫째 함수는 $\beta_1\gt0$인 곳의 기울기 $2(\beta_1-3)+3$이 0이 되는 $\beta_1=1.5$에서 가장 작다.</p>
+
+<p>일반적으로 $A$의 열이 <a href="090-orthonormal-bases.html#def-orthonormal">orthonormal</a>일 때 $c_j=a_j^Ty$라 하자. 전개하면 제곱 오차는 $\sum_j(\beta_j-c_j)^2$에 $\beta$와 관계없는 수를 더한 것이다. 그래서 $c_j$는 least squares의 계수이고, 계수마다 $(\beta_j-c_j)^2+\lambda|\beta_j|$를 가장 작게 하면 된다. $\lambda\gt0$일 때 세 경우로 나누어 보자.</p>
+
+<ul>
+  <li>$\beta_j=0$일 때 제곱 오차의 기울기는 $-2c_j$다. $-2c_j$에 $-\lambda$부터 $\lambda$까지의 수를 더해 0을 만들 수 있으면, 즉 $|c_j|\le\frac\lambda2$이면 0이 최솟점이다.</li>
+  <li>$\beta_j\gt0$인 최솟점에서는 $2(\beta_j-c_j)+\lambda=0$이므로 $\beta_j=c_j-\frac\lambda2$다. 이 값이 양수인 $c_j\gt\frac\lambda2$일 때만 맞다.</li>
+  <li>$\beta_j\lt0$이면 $\lambda|\beta_j|$의 기울기는 $-\lambda$다. 그래서 $\beta_j=c_j+\frac\lambda2$이고, $c_j\lt-\frac\lambda2$일 때만 맞다.</li>
+</ul>
+
+<p>$(\beta_j-c_j)^2$이 strictly convex이므로 최솟점은 계수마다 하나뿐이다.</p>
+
+<div class="box theorem" id="formula-soft">
+  <p class="box-label">공식 · 열이 orthonormal일 때의 계수</p>
+  <p>$A$의 열이 orthonormal이고 $\lambda\gt0$이며 $c_j=a_j^Ty$다. Lasso의 계수는 하나뿐이고 다음과 같다.</p>
+  $$\beta_j=\begin{cases}c_j-\frac\lambda2&(c_j\gt\frac\lambda2)\\0&(|c_j|\le\frac\lambda2)\\c_j+\frac\lambda2&(c_j\lt-\frac\lambda2)\end{cases}$$
+  <p>Ridge regression의 계수는 $\beta_j=\dfrac{c_j}{1+\lambda}$다.</p>
+</div>
+
+<p>$c_j$의 부호는 그대로 두고 절댓값을 $\frac\lambda2$만큼 줄이되, 절댓값이 $\frac\lambda2$ 이하이면 0으로 바꾸는 계산을 <b>soft thresholding</b>이라고 한다.</p>
+
+<h2 id="corner">크기를 제한한 그림에서는</h2>
+
+<p><a href="893-regularization.html#fig-contours">Regularization 장</a>에서는 벌점 대신 크기를 제한한 그림도 보았다. 절댓값을 쓰면 어떻게 달라질까?</p>
+
+<p>$\lambda=3$일 때 lasso의 계수 $(1.5,0)$은 $|\beta_1|+|\beta_2|\le1.5$인 계수 가운데서도 제곱 오차가 가장 작다. 벌점이 더 크지 않은데 제곱 오차가 더 작다면, 벌점의 3배를 더한 값도 더 작아 모순이기 때문이다. 이 범위는 마름모다. 제곱 오차는 $(3,1)$까지의 거리의 제곱이라, 제곱 오차가 같은 점은 타원이 아니라 원을 이룬다.</p>
+
+<figure id="fig-corner">
+  <div class="small-multiples two">
+    <div><p class="cell-title">Lasso, $\lambda=3$</p><svg class="plot" viewBox="0 0 296 202" width="296" height="202" role="img" aria-label="절댓값의 합이 1.5 이하인 마름모와 중심이 (3, 1)인 원. 마름모의 꼭짓점 (1.5, 0)에서 만난다.">
+    <path d="M143.4 125.0L81.9 63.5L20.4 125.0L81.9 186.5Z" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+    <path d="M6.0 125.0H291.0M81.9 198.8V6.1" class="axis"/>
+    <text x="288.9" y="142.9" class="axis-label" text-anchor="end">β₁</text>
+    <text x="74.9" y="14.2" class="axis-label" text-anchor="end">β₂</text>
+    <circle cx="204.9" cy="84.0" r="73.9" class="line warm dashed" style="fill:none"/>
+    <circle cx="204.9" cy="84.0" r="4.5" class="dot hollow"/>
+    <text x="204.9" y="74.0" class="label" text-anchor="middle" style="stroke:var(--bg);stroke-width:4;paint-order:stroke">(3, 1)</text>
+    <circle cx="143.4" cy="125.0" r="5" class="dot accent"/>
+    <text x="149.4" y="145.9" class="label accent" text-anchor="start" style="stroke:var(--bg);stroke-width:4;paint-order:stroke">(1.5, 0)</text>
+  </svg></div>
+    <div><p class="cell-title">Ridge regression, $\lambda=1$</p><svg class="plot" viewBox="0 0 296 202" width="296" height="202" role="img" aria-label="제곱의 합이 2.5 이하인 원과 중심이 (3, 1)인 원. 축 위가 아닌 (1.5, 0.5)에서 접한다.">
+    <circle cx="81.9" cy="125.0" r="64.8" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2"/>
+    <path d="M6.0 125.0H291.0M81.9 198.8V6.1" class="axis"/>
+    <text x="288.9" y="142.9" class="axis-label" text-anchor="end">β₁</text>
+    <text x="74.9" y="14.2" class="axis-label" text-anchor="end">β₂</text>
+    <circle cx="204.9" cy="84.0" r="64.8" class="line warm dashed" style="fill:none"/>
+    <circle cx="204.9" cy="84.0" r="4.5" class="dot hollow"/>
+    <text x="204.9" y="74.0" class="label" text-anchor="middle" style="stroke:var(--bg);stroke-width:4;paint-order:stroke">(3, 1)</text>
+    <circle cx="143.4" cy="104.5" r="5" class="dot accent"/>
+    <text x="152.4" y="109.5" class="label accent" text-anchor="start" style="stroke:var(--bg);stroke-width:4;paint-order:stroke">(1.5, 0.5)</text>
+  </svg></div>
+  </div>
+  <figcaption><b>마름모에는 꼭짓점이 있다.</b> 색칠한 곳은 구한 계수보다 벌점이 크지 않은 계수를 모은 것이다. 각 그림의 점선 위에서는 제곱 오차가 같고, $(3,1)$에 가까울수록 작다. 첫째 계수가 둘 다 1.5가 되도록 $\lambda$를 정했다.</figcaption>
+</figure>
+
+<p>꼭짓점은 축 위에 있으므로 거기서 만나면 계수 하나가 0이다. 이 예에서 둘째 계수가 0이 되는 것은 ridge regression에서는 $c_2$가 꼭 0일 때뿐이다. Lasso에서는 $|c_2|\le\frac\lambda2$이면 늘 그렇다.</p>
+
+<p>늘 꼭짓점에서 만나는 것은 아니다. $\lambda=1$이면 lasso의 계수는 $(2.5,0.5)$이고, $|\beta_1|+|\beta_2|\le3$인 마름모의 변 위에서 만난다.</p>
+
+<h2 id="same">값이 똑같은 변수가 둘이면</h2>
+
+<p>지금까지는 lasso의 계수가 하나로 정해졌다. 언제나 그럴까? 앞의 예에 첫째 열을 한 번 더 넣어 열을 차례로 $a_1,a_1,a_2$로 하고, $\lambda=3$으로 두자.</p>
+
+<p>앞의 두 열이 같으므로 예측에는 $\beta_1+\beta_2$와 $\beta_3$만 쓰인다. 벌점의 $|\beta_1|+|\beta_2|$는 $|\beta_1+\beta_2|$보다 작을 수 없고, 두 계수가 모두 0 이상이면 이것과 같다. 그래서 열이 하나일 때의 계수 1.5를 둘로 나누어도 된다. $0\le s\le1.5$인 모든 $s$에서 $(1.5-s,\,s,\,0)$의 값은 다음과 같다.</p>
+
+$$(1.5-3)^2+(0-1)^2+3\cdot1.5=7.75$$
+
+<p>따라서 모두 lasso의 계수다. 양 끝에서는 변수를 하나만, 그 사이에서는 둘을 쓴다. 적게 쓰는 것이 <b>있어도</b> 모두 그렇지는 않다.</p>
+
+<figure id="fig-split">
+  <svg class="plot" viewBox="0 0 310 246" width="310" height="246" role="img" aria-label="가로는 첫째 계수, 세로는 둘째 계수. (1.5, 0)과 (0, 1.5)를 잇는 선분과, 선분보다 원점에 가까운 점 (0.5, 0.5).">
+    <path d="M40 222H268M40 222V12" class="axis"/>
+    <text x="268.0" y="240.0" class="axis-label" text-anchor="end">β₁</text>
+    <text x="30.0" y="20.4" class="axis-label" text-anchor="end">β₂</text>
+    <text x="100.0" y="240.0" class="tick" text-anchor="middle">0.5</text>
+    <text x="160.0" y="240.0" class="tick" text-anchor="middle">1</text>
+    <text x="220.0" y="240.0" class="tick" text-anchor="middle">1.5</text>
+    <text x="33.0" y="166.0" class="tick" text-anchor="end">0.5</text>
+    <text x="33.0" y="106.0" class="tick" text-anchor="end">1</text>
+    <path d="M100.0 222V162.0H40" class="line muted dashed"/>
+    <path d="M220.0 222L40 42.0" class="line accent" style="stroke-width:4"/>
+    <circle cx="220.0" cy="222.0" r="5" class="dot accent"/>
+    <text x="224.0" y="210.0" class="label" text-anchor="start">(1.5, 0)</text>
+    <circle cx="40.0" cy="42.0" r="5" class="dot accent"/>
+    <text x="50.0" y="38.0" class="label" text-anchor="start">(0, 1.5)</text>
+    <circle cx="130.0" cy="132.0" r="5" class="dot hollow"/>
+    <text x="140.0" y="127.0" class="label" text-anchor="start">(0.75, 0.75)</text>
+    <rect x="95.0" y="157.0" width="10" height="10" class="dot warm"/>
+    <text x="91.0" y="181.0" class="label warm" text-anchor="middle" style="stroke:var(--bg);stroke-width:4;paint-order:stroke">(0.5, 0.5)</text>
+  </svg>
+  <figcaption><b>계수를 나누는 방법.</b> 굵은 선분 위의 점은 모두 lasso의 계수다. 빈 점은 똑같이 나눈 것이다. 네모는 바로 아래에서 구할 elastic net의 계수다.</figcaption>
+</figure>
+
+<h3 id="elastic-net">하나로 정하려면</h3>
+
+<p>합이 1.5로 같아도 제곱의 합은 똑같이 나눌 때 가장 작다. $1.5^2+0^2=2.25$이지만 $0.75^2+0.75^2=1.125$다. 그래서 제곱 벌점을 함께 주면 똑같은 변수끼리 계수를 반씩 나누게 된다.</p>
+
+<div class="box definition" id="def-elastic-net">
+  <p class="box-label">정의 · elastic net</p>
+  <p>$\lambda_1\ge0$과 $\lambda_2\gt0$을 정해 두고 다음 값을 가장 작게 하는 $\beta$로 계수를 정하는 회귀 방법을 <b>elastic net</b>이라고 한다.</p>
+  $$\begin{aligned}&\|y-A\beta\|^2\\&+\lambda_1\sum_j|\beta_j|+\lambda_2\sum_j\beta_j^2\end{aligned}$$
+</div>
+
+<p>$\lambda_2\gt0$이면 이 함수는 원점에서 멀어질 때 한없이 커지므로 최솟점이 있고, strictly convex라 하나뿐이다. 똑같은 두 열의 계수를 서로 바꾸어도 값이 같으므로, 그 한 점에서는 두 계수가 같다. 이 예에서 $\lambda_1=3$, $\lambda_2=1$이라 하자. 앞의 두 계수를 모두 $b$로 놓으면 이 둘에 관한 부분은 $(2b-3)^2+6|b|+2b^2$이다. $b\lt0$이면 $b=0$일 때보다 크고, $b\ge0$이면 $6b^2-6b+9$라서 $b=0.5$에서 가장 작다. 셋째 계수는 0에서 제곱 오차의 기울기가 $-2$이고 $\lambda_1=3$이라 0이다. 그래서 $(0.5,\,0.5,\,0)$이다.</p>
+
+<div class="box proof" id="group">
+  <details>
+    <summary><span>더 보기 · 묶음째 남기거나 빼는 방법</span></summary>
+    <p>혈액형을 <a href="341-multiple-regression.html#def-dummy-variable">dummy variable</a> 셋으로 나타냈다면 세 계수가 모두 0이어야 혈액형을 쓰지 않는 것이다. <b>Group lasso</b>에서는 계수를 미리 묶음으로 나누고, 묶음마다의 길이를 더해 벌점으로 준다. 길이를 제곱하지 않으므로 벌점은 묶음의 계수가 모두 0인 곳에서 꺾이고, 그래서 묶음째 0이 될 수 있다.</p>
+  </details>
+</div>
+
+<h2 id="many">유전자 표에서 lasso의 계수 구하기</h2>
+
+<p>유전자 표의 열은 서로 수직이 아니라서 계수를 따로 구할 수 없다. 주어진 계수가 lasso의 계수인지 어떻게 알아볼까? 모든 계수가 0일 때부터 보자. $\beta_j$만 0에서 $z$로 바꾸면 전체는 다음만큼 달라진다.</p>
+
+$$-2(a_j^Ty)z+\|a_j\|^2z^2+\lambda|z|$$
+
+<p>$z$가 0에 가까우면 가운데 항은 아주 작다. 그래서 $|2a_j^Ty|\gt\lambda$이면 $z$를 $a_j^Ty$의 부호 쪽으로 조금 움직여 전체를 줄일 수 있고, 아니면 줄일 수 없다. 유전자 표에서 $a_j^Ty$는 차례로 9, 9, 12, 3, 3이다. 가장 큰 $2\cdot12=24$보다 $\lambda$가 작으면 모두 0인 계수는 lasso의 계수가 아니다.</p>
+
+<p>$\beta$가 0이 아닐 때는 $y$ 대신 답에서 예측을 뺀 $r=y-A\beta$를 쓴다.</p>
+
+<div class="box theorem" id="thm-check">
+  <p class="box-label">정리 · lasso의 계수인지 확인하는 법</p>
+  <p>$\lambda\gt0$이고 $r=y-A\beta$라 하자. $\beta$가 lasso의 계수일 필요충분조건은 모든 $j$에서 다음이 성립하는 것이다.</p>
+  <ul>
+    <li>$\beta_j\gt0$이면 $a_j^Tr=\frac\lambda2$이고, $\beta_j\lt0$이면 $a_j^Tr=-\frac\lambda2$다.</li>
+    <li>$\beta_j=0$이면 $|a_j^Tr|\le\frac\lambda2$다.</li>
+  </ul>
+</div>
+
+<p>조건이 성립할 때 $g=\frac2\lambda A^Tr$라 하자. $g_j$는 $\beta_j\ne0$이면 그 부호인 1이나 $-1$이고, $\beta_j=0$이면 $-1$ 이상 1 이하다. 곧 $g_j$는 $|\beta_j|$의 subgradient이고, <a href="777-subgradients.html#formula-subgradient">subgradient를 더하는 공식</a>에 따라 $g$는 벌점의 subgradient다. 제곱 오차의 gradient는 $-2A^Tr$이고 $-2A^Tr+\lambda g=0$이므로, 0이 전체의 subgradient이고 $\beta$는 최솟점이다.</p>
+
+<div class="box proof" id="proof-check">
+  <details>
+    <summary><span>증명 · 최솟점이면 조건이 성립한다</span></summary>
+    <p>다른 계수는 그대로 두고 $\beta_j$만 $z$만큼 바꾼다. $\beta$가 최솟점이면 전체가 줄지 않는다. 제곱 오차는 $-2(a_j^Tr)z+\|a_j\|^2z^2$만큼 달라진다.</p>
+    <ul>
+      <li><b>$\beta_j\ne0$일 때.</b> $|\beta_j|$는 이곳에서 미분가능하고 미분계수는 $\beta_j$의 부호인 1이나 $-1$이다. 최솟점이므로 전체의 미분계수는 0이다. 즉 $\beta_j\gt0$이면 $-2a_j^Tr+\lambda=0$이고, $\beta_j\lt0$이면 $-2a_j^Tr-\lambda=0$이다.</li>
+      <li><b>$\beta_j=0$일 때.</b> 모든 $z$에서 $-2(a_j^Tr)z+\|a_j\|^2z^2+\lambda|z|\ge0$이다. $z\gt0$일 때 $|z|$로 나누고 $z$가 0에 가까워질 때의 극한을 구하면 $-2a_j^Tr+\lambda\ge0$이다. $z\lt0$일 때도 그렇게 하면 $2a_j^Tr+\lambda\ge0$이다. 두 부등식은 $|a_j^Tr|\le\frac\lambda2$와 같다.</li>
+    </ul>
+    <p><b>이 증명이 뜻하는 것.</b> 계수를 하나씩만 움직여 보아도 최솟점인지 알 수 있다. 그 조건만으로 앞에서 최솟점임을 보였기 때문이다.</p>
+  </details>
+</div>
+
+<p>$\lambda=6$일 때 유전자 2와 3만 양의 계수로 쓴다고 해 보자. $\|a_2\|^2=\|a_3\|^2=10$, $a_2^Ta_3=3$이므로 첫 조건은 $9-10\beta_2-3\beta_3=3$과 $12-3\beta_2-10\beta_3=3$이다. 풀면 $\beta=\left(0,\frac{33}{91},\frac{72}{91},0,0\right)$이다. 나머지 유전자 1, 4, 5에서 $a_j^Tr$는 약 2.24, 1.71, 2.21로 모두 3보다 작다. 그러므로 lasso의 계수다.</p>
+
+<figure id="fig-path">
+  <div class="small-multiples two">
+    <div><p class="cell-title">Lasso</p><svg class="plot" viewBox="0 0 296 228" width="296" height="228" role="img" aria-label="λ가 0보다 클 때의 lasso의 계수. λ가 24보다 작으면 유전자 3, 약 15.4보다 작으면 유전자 2, 약 4.3보다 작으면 유전자 5의 계수가 0이 아니다. 1과 4의 계수는 줄곧 0이다.">
+    <path d="M52 12V188H292" class="axis" style="fill:none"/>
+    <text x="52.0" y="206.0" class="tick" text-anchor="middle">0</text>
+    <text x="142.0" y="206.0" class="tick" text-anchor="middle">10</text>
+    <text x="232.0" y="206.0" class="tick" text-anchor="middle">20</text>
+    <text x="30.0" y="192.0" class="tick" text-anchor="end">0</text>
+    <text x="30.0" y="110.5" class="tick" text-anchor="end">0.5</text>
+    <text x="30.0" y="29.0" class="tick" text-anchor="end">1</text>
+    <text x="292.0" y="223.0" class="axis-label" text-anchor="end">λ</text>
+    <path d="M90.6 12V188" class="grid"/>
+    <path d="M106.0 12V188" class="grid"/>
+    <path d="M190.9 12V188" class="grid"/>
+    <path d="M268.0 12V188" class="grid"/>
+    <path d="M52.0 188.0L90.6 188.0L190.9 188.0L268.0 188.0L286.0 188.0" class="line muted" style="stroke-dasharray:1.5 5;stroke-width:2.4"/>
+    <path d="M52.0 188.0L90.6 188.0L190.9 188.0L268.0 188.0L286.0 188.0" class="line muted" style="stroke-width:1.6"/>
+    <path d="M52.0 155.4L90.6 188.0L190.9 188.0L268.0 188.0L286.0 188.0" class="line curve dashed"/>
+    <path d="M52.0 90.2L90.6 118.2L190.9 188.0L268.0 188.0L286.0 188.0" class="line warm"/>
+    <path d="M52.0 25.0L90.6 48.3L190.9 118.2L268.0 188.0L286.0 188.0" class="line accent" style="stroke-width:3"/>
+    <circle cx="52.0" cy="188.0" r="3.6" class="dot hollow"/>
+    <circle cx="52.0" cy="90.2" r="3.6" class="dot hollow"/>
+    <circle cx="52.0" cy="25.0" r="3.6" class="dot hollow"/>
+    <circle cx="52.0" cy="188.0" r="3.6" class="dot hollow"/>
+    <circle cx="52.0" cy="155.4" r="3.6" class="dot hollow"/>
+    <text x="45.0" y="29.5" class="label" text-anchor="end">3</text>
+    <text x="45.0" y="94.7" class="label" text-anchor="end">2</text>
+    <text x="45.0" y="159.9" class="label" text-anchor="end">5</text>
+    <text x="218.5" y="182.0" class="label muted" text-anchor="middle" style="stroke:var(--bg);stroke-width:4;paint-order:stroke">1, 4</text>
+    <circle cx="106.0" cy="128.9" r="4" class="dot warm"/>
+    <circle cx="106.0" cy="59.1" r="4" class="dot accent"/>
+    <text x="94.6" y="11.0" class="tick" text-anchor="end">4.3</text>
+    <text x="104.0" y="11.0" class="tick" text-anchor="start">6</text>
+    <text x="190.9" y="11.0" class="tick" text-anchor="middle">15.4</text>
+    <text x="268.0" y="11.0" class="tick" text-anchor="middle">24</text>
+  </svg></div>
+    <div><p class="cell-title">Ridge regression</p><svg class="plot" viewBox="0 0 296 228" width="296" height="228" role="img" aria-label="ridge regression의 계수. 다섯 계수가 모두 0이 아니고 λ가 26일 때도 0이 되지 않는다.">
+    <path d="M52 12V188H292" class="axis" style="fill:none"/>
+    <text x="52.0" y="206.0" class="tick" text-anchor="middle">0</text>
+    <text x="142.0" y="206.0" class="tick" text-anchor="middle">10</text>
+    <text x="232.0" y="206.0" class="tick" text-anchor="middle">20</text>
+    <text x="30.0" y="192.0" class="tick" text-anchor="end">0</text>
+    <text x="30.0" y="110.5" class="tick" text-anchor="end">0.5</text>
+    <text x="30.0" y="29.0" class="tick" text-anchor="end">1</text>
+    <text x="292.0" y="223.0" class="axis-label" text-anchor="end">λ</text>
+    <path d="M106.0 12V188" class="grid"/>
+    <text x="106.0" y="11.0" class="tick" text-anchor="middle">6</text>
+    <path d="M52.0 129.4L54.2 129.9L56.5 130.3L58.8 130.8L61.0 131.2L63.2 131.7L65.5 132.2L67.8 132.6L70.0 133.1L72.2 133.5L74.5 134.0L76.8 134.4L79.0 134.8L81.2 135.3L83.5 135.7L85.8 136.1L88.0 136.5L90.2 137.0L92.5 137.4L94.8 137.8L97.0 138.2L99.2 138.6L101.5 138.9L103.8 139.3L106.0 139.7L108.2 140.1L110.5 140.4L112.8 140.8L115.0 141.2L117.2 141.5L119.5 141.9L121.8 142.2L124.0 142.6L126.2 142.9L128.5 143.2L130.8 143.6L133.0 143.9L135.2 144.2L137.5 144.5L139.8 144.8L142.0 145.1L144.2 145.4L146.5 145.7L148.8 146.0L151.0 146.3L153.2 146.6L155.5 146.9L157.8 147.2L160.0 147.4L162.2 147.7L164.5 148.0L166.8 148.3L169.0 148.5L171.2 148.8L173.5 149.0L175.8 149.3L178.0 149.5L180.2 149.8L182.5 150.0L184.8 150.3L187.0 150.5L189.2 150.7L191.5 151.0L193.8 151.2L196.0 151.4L198.2 151.7L200.5 151.9L202.8 152.1L205.0 152.3L207.2 152.5L209.5 152.7L211.8 152.9L214.0 153.1L216.2 153.4L218.5 153.6L220.8 153.8L223.0 153.9L225.2 154.1L227.5 154.3L229.8 154.5L232.0 154.7L234.2 154.9L236.5 155.1L238.8 155.3L241.0 155.4L243.2 155.6L245.5 155.8L247.8 156.0L250.0 156.2L252.2 156.3L254.5 156.5L256.8 156.7L259.0 156.8L261.2 157.0L263.5 157.1L265.8 157.3L268.0 157.5L270.2 157.6L272.5 157.8L274.8 157.9L277.0 158.1L279.2 158.2L281.5 158.4L283.8 158.5L286.0 158.7" class="line muted" style="stroke-dasharray:1.5 5;stroke-width:2.4"/>
+    <path d="M52.0 185.8L54.2 185.6L56.5 185.4L58.8 185.2L61.0 185.0L63.2 184.8L65.5 184.7L67.8 184.5L70.0 184.3L72.2 184.2L74.5 184.0L76.8 183.9L79.0 183.8L81.2 183.7L83.5 183.5L85.8 183.4L88.0 183.3L90.2 183.2L92.5 183.1L94.8 183.0L97.0 182.9L99.2 182.9L101.5 182.8L103.8 182.7L106.0 182.6L108.2 182.6L110.5 182.5L112.8 182.4L115.0 182.4L117.2 182.3L119.5 182.3L121.8 182.2L124.0 182.2L126.2 182.1L128.5 182.1L130.8 182.0L133.0 182.0L135.2 182.0L137.5 181.9L139.8 181.9L142.0 181.9L144.2 181.8L146.5 181.8L148.8 181.8L151.0 181.8L153.2 181.7L155.5 181.7L157.8 181.7L160.0 181.7L162.2 181.7L164.5 181.7L166.8 181.6L169.0 181.6L171.2 181.6L173.5 181.6L175.8 181.6L178.0 181.6L180.2 181.6L182.5 181.6L184.8 181.6L187.0 181.6L189.2 181.6L191.5 181.6L193.8 181.5L196.0 181.5L198.2 181.5L200.5 181.5L202.8 181.5L205.0 181.5L207.2 181.5L209.5 181.5L211.8 181.5L214.0 181.5L216.2 181.5L218.5 181.6L220.8 181.6L223.0 181.6L225.2 181.6L227.5 181.6L229.8 181.6L232.0 181.6L234.2 181.6L236.5 181.6L238.8 181.6L241.0 181.6L243.2 181.6L245.5 181.6L247.8 181.6L250.0 181.6L252.2 181.6L254.5 181.6L256.8 181.7L259.0 181.7L261.2 181.7L263.5 181.7L265.8 181.7L268.0 181.7L270.2 181.7L272.5 181.7L274.8 181.7L277.0 181.7L279.2 181.7L281.5 181.8L283.8 181.8L286.0 181.8" class="line muted" style="stroke-width:1.6"/>
+    <path d="M52.0 169.0L54.2 169.4L56.5 169.8L58.8 170.1L61.0 170.4L63.2 170.7L65.5 171.0L67.8 171.3L70.0 171.5L72.2 171.8L74.5 172.0L76.8 172.2L79.0 172.4L81.2 172.6L83.5 172.8L85.8 173.0L88.0 173.2L90.2 173.4L92.5 173.5L94.8 173.7L97.0 173.8L99.2 174.0L101.5 174.1L103.8 174.3L106.0 174.4L108.2 174.5L110.5 174.6L112.8 174.8L115.0 174.9L117.2 175.0L119.5 175.1L121.8 175.2L124.0 175.3L126.2 175.4L128.5 175.5L130.8 175.6L133.0 175.7L135.2 175.8L137.5 175.9L139.8 176.0L142.0 176.1L144.2 176.2L146.5 176.3L148.8 176.3L151.0 176.4L153.2 176.5L155.5 176.6L157.8 176.7L160.0 176.7L162.2 176.8L164.5 176.9L166.8 177.0L169.0 177.0L171.2 177.1L173.5 177.2L175.8 177.2L178.0 177.3L180.2 177.4L182.5 177.4L184.8 177.5L187.0 177.5L189.2 177.6L191.5 177.7L193.8 177.7L196.0 177.8L198.2 177.8L200.5 177.9L202.8 178.0L205.0 178.0L207.2 178.1L209.5 178.1L211.8 178.2L214.0 178.2L216.2 178.3L218.5 178.3L220.8 178.4L223.0 178.4L225.2 178.5L227.5 178.5L229.8 178.6L232.0 178.6L234.2 178.7L236.5 178.7L238.8 178.8L241.0 178.8L243.2 178.8L245.5 178.9L247.8 178.9L250.0 179.0L252.2 179.0L254.5 179.1L256.8 179.1L259.0 179.1L261.2 179.2L263.5 179.2L265.8 179.3L268.0 179.3L270.2 179.3L272.5 179.4L274.8 179.4L277.0 179.5L279.2 179.5L281.5 179.5L283.8 179.6L286.0 179.6" class="line curve dashed"/>
+    <path d="M52.0 65.9L54.2 68.5L56.5 70.9L58.8 73.2L61.0 75.5L63.2 77.6L65.5 79.7L67.8 81.7L70.0 83.6L72.2 85.5L74.5 87.3L76.8 89.0L79.0 90.7L81.2 92.3L83.5 93.8L85.8 95.3L88.0 96.8L90.2 98.2L92.5 99.5L94.8 100.9L97.0 102.2L99.2 103.4L101.5 104.6L103.8 105.8L106.0 106.9L108.2 108.0L110.5 109.1L112.8 110.2L115.0 111.2L117.2 112.2L119.5 113.2L121.8 114.1L124.0 115.0L126.2 115.9L128.5 116.8L130.8 117.7L133.0 118.5L135.2 119.3L137.5 120.1L139.8 120.9L142.0 121.7L144.2 122.4L146.5 123.1L148.8 123.8L151.0 124.5L153.2 125.2L155.5 125.9L157.8 126.5L160.0 127.2L162.2 127.8L164.5 128.4L166.8 129.0L169.0 129.6L171.2 130.2L173.5 130.7L175.8 131.3L178.0 131.8L180.2 132.4L182.5 132.9L184.8 133.4L187.0 133.9L189.2 134.4L191.5 134.9L193.8 135.4L196.0 135.8L198.2 136.3L200.5 136.7L202.8 137.2L205.0 137.6L207.2 138.1L209.5 138.5L211.8 138.9L214.0 139.3L216.2 139.7L218.5 140.1L220.8 140.5L223.0 140.9L225.2 141.2L227.5 141.6L229.8 142.0L232.0 142.3L234.2 142.7L236.5 143.0L238.8 143.4L241.0 143.7L243.2 144.0L245.5 144.4L247.8 144.7L250.0 145.0L252.2 145.3L254.5 145.6L256.8 145.9L259.0 146.2L261.2 146.5L263.5 146.8L265.8 147.1L268.0 147.4L270.2 147.7L272.5 147.9L274.8 148.2L277.0 148.5L279.2 148.7L281.5 149.0L283.8 149.3L286.0 149.5" class="line warm"/>
+    <path d="M52.0 84.4L54.2 85.8L56.5 87.1L58.8 88.5L61.0 89.8L63.2 91.0L65.5 92.2L67.8 93.4L70.0 94.6L72.2 95.8L74.5 96.9L76.8 98.0L79.0 99.0L81.2 100.0L83.5 101.1L85.8 102.0L88.0 103.0L90.2 104.0L92.5 104.9L94.8 105.8L97.0 106.7L99.2 107.5L101.5 108.4L103.8 109.2L106.0 110.0L108.2 110.8L110.5 111.6L112.8 112.3L115.0 113.1L117.2 113.8L119.5 114.5L121.8 115.2L124.0 115.9L126.2 116.6L128.5 117.3L130.8 117.9L133.0 118.5L135.2 119.2L137.5 119.8L139.8 120.4L142.0 121.0L144.2 121.6L146.5 122.1L148.8 122.7L151.0 123.2L153.2 123.8L155.5 124.3L157.8 124.9L160.0 125.4L162.2 125.9L164.5 126.4L166.8 126.9L169.0 127.4L171.2 127.8L173.5 128.3L175.8 128.8L178.0 129.2L180.2 129.7L182.5 130.1L184.8 130.5L187.0 131.0L189.2 131.4L191.5 131.8L193.8 132.2L196.0 132.6L198.2 133.0L200.5 133.4L202.8 133.8L205.0 134.2L207.2 134.5L209.5 134.9L211.8 135.3L214.0 135.6L216.2 136.0L218.5 136.3L220.8 136.7L223.0 137.0L225.2 137.3L227.5 137.7L229.8 138.0L232.0 138.3L234.2 138.6L236.5 139.0L238.8 139.3L241.0 139.6L243.2 139.9L245.5 140.2L247.8 140.5L250.0 140.8L252.2 141.0L254.5 141.3L256.8 141.6L259.0 141.9L261.2 142.2L263.5 142.4L265.8 142.7L268.0 143.0L270.2 143.2L272.5 143.5L274.8 143.7L277.0 144.0L279.2 144.2L281.5 144.5L283.8 144.7L286.0 145.0" class="line accent" style="stroke-width:3"/>
+    <circle cx="52.0" cy="129.4" r="3.6" class="dot hollow"/>
+    <circle cx="52.0" cy="65.9" r="3.6" class="dot hollow"/>
+    <circle cx="52.0" cy="84.4" r="3.6" class="dot hollow"/>
+    <circle cx="52.0" cy="185.8" r="3.6" class="dot hollow"/>
+    <circle cx="52.0" cy="169.0" r="3.6" class="dot hollow"/>
+    <text x="45.0" y="133.9" class="label" text-anchor="end">1</text>
+    <text x="45.0" y="68.9" class="label" text-anchor="end">2</text>
+    <text x="45.0" y="90.4" class="label" text-anchor="end">3</text>
+    <text x="45.0" y="170.0" class="label" text-anchor="end">5</text>
+    <text x="45.0" y="187.8" class="label" text-anchor="end">4</text>
+  </svg></div>
+  </div>
+  <figcaption><b>$\lambda$에 따른 유전자 다섯의 계수.</b> 선의 번호는 유전자의 번호다. $\lambda=0$에서는 계수가 하나로 정해지지 않는다. 빈 점은 $\lambda$가 양수인 채 0에 가까워질 때의 극한이다.</figcaption>
+</figure>
+
+<p>다른 $\lambda\gt0$에서도 이렇게 구하고 확인하면, lasso에서는 $\lambda$가 24보다 작아지면 유전자 3, $\frac{108}7\approx15.4$보다 작아지면 유전자 2, $\frac{30}7\approx4.3$보다 작아지면 유전자 5를 쓰기 시작한다. 유전자 1과 4는 어느 $\lambda\gt0$에서도 쓰지 않는다. Ridge regression은 그림의 모든 $\lambda\gt0$에서 다섯을 다 쓴다.</p>
+
+<p>$\lambda$도 cross-validation으로 정한다. 이때 변수를 추리는 일도 <a href="892-cross-validation.html#before-split">훈련에 쓰는 예만으로</a> 한다.</p>
+
+<div class="box proof" id="lar">
+  <details>
+    <summary><span>더 보기 · $\lambda$ 대신 계수를 조금씩 키우는 방법</span></summary>
+    <p><b>Least angle regression</b>에서는 열의 평균을 0으로, 길이를 같게 맞추고 모든 계수가 0인 곳에서 시작한다. $|a_j^Tr|$가 가장 큰 변수의 계수를 $a_j^Tr$의 부호 쪽으로 움직이면 $|a_j^Tr|$가 줄어든다. 다른 변수의 것과 같아지면, 둘이 같은 채로 줄어들도록 두 계수를 함께 움직인다. 유전자 표에서는 유전자 3의 계수가 $\frac37$일 때 유전자 2의 것과 같아진다. Lasso에서 유전자 2의 계수가 아직 0인 $\lambda=\frac{108}7$일 때와 같다.</p>
+  </details>
+</div>
+
+<h2 id="few">몇 개까지 남을까</h2>
+
+<p>환자가 넷인 유전자 표에서 $\lambda\gt0$이면 lasso는 유전자를 많아야 셋 썼다. 변수가 수만 개여도 쓰는 변수가 예보다 적을까?</p>
+
+<p>똑같은 두 열에 나누어 둔 계수는 예측을 바꾸지 않고 한쪽으로 모을 수 있었다. 쓰는 변수의 열들이 linearly dependent이면 어떤 열을 다른 열들로 만들 수 있으므로, 이때도 예측을 그대로 둔 채 계수를 옮겨 하나를 0으로 만든다. 최솟점에서는 벌점이 줄 수 없어, 하나가 0이 될 때까지 벌점도 그대로다. 남은 열들이 linearly independent가 될 때까지 되풀이한다.</p>
+
+<div class="box theorem" id="thm-few">
+  <p class="box-label">정리 · 변수를 적게 쓰는 lasso의 계수</p>
+  <p>$\lambda\gt0$이라 하자.</p>
+  <ol>
+    <li>Lasso의 계수가 여럿이어도 예측 $A\beta$는 모두 같고, 벌점도 모두 같다.</li>
+    <li>Lasso의 계수 가운데 0이 아닌 성분의 수가 $A$의 rank 이하인 것이 적어도 하나 있다.</li>
+  </ol>
+</div>
+
+<div class="box proof" id="proof-few">
+  <details>
+    <summary><span>증명 · 예측을 그대로 두고 변수를 줄인다</span></summary>
+    <p>제곱 오차에 벌점의 $\lambda$배를 더한 값을 $F(\beta)$로 쓰자.</p>
+    <ol>
+      <li><b>최솟점이 있다.</b> $\lambda\gt0$이므로 $\beta$가 원점에서 한없이 멀어지면 벌점이 한없이 커지고 $F$도 그렇다. 그래서 충분히 큰 공의 바깥에서는 $F(\beta)$가 $F(0)$보다 크다. 연속함수는 경계를 포함한 공에서 최솟값을 가지므로(증명 없이 쓴다), 공 안의 최솟점이 전체의 최솟점이다.</li>
+      <li><b>예측과 벌점이 같다.</b> Lasso의 계수 $\beta$와 $\beta'$의 예측이 다르다고 하자. 둘의 가운데에서 제곱 오차는 두 제곱 오차의 평균보다 작다. 제곱이 strictly convex이기 때문이다. 벌점은 두 벌점의 평균 이하다. 그러면 가운데에서 $F$가 최솟값보다 작아져 모순이다. 예측이 같으면 제곱 오차가 같고, $F$의 값도 같으므로 벌점이 같다.</li>
+      <li><b>옮길 방향을 찾는다.</b> $\beta$가 lasso의 계수이고 0이 아닌 성분에 해당하는 열들이 linearly dependent라고 하자. 그러면 $Az=0$이고 $\beta_j=0$인 자리에서는 $z_j=0$인 $z\ne0$이 있다. 수 $t$가 0에 가까우면 $\beta+tz$의 성분의 부호가 $\beta$와 같으므로 벌점은 $t$의 일차식이다. 예측은 그대로다. $\beta$가 최솟점이므로 $t$가 양수여도 음수여도 벌점은 줄지 않는다. 따라서 이 일차식의 기울기는 0이다.</li>
+      <li><b>하나를 0으로 만든다.</b> $z_j\ne0$인 자리마다 $\beta_j+tz_j=0$이 되는 $t$는 $-\frac{\beta_j}{z_j}$다. 이 가운데 절댓값이 가장 작은 $t$까지 움직인다. 그때까지 부호가 바뀌는 성분이 없으므로 벌점은 그대로다. 이제 적어도 한 성분이 0이 되었고 $F$는 여전히 최솟값이다.</li>
+      <li><b>되풀이한다.</b> 0이 아닌 성분의 수가 줄어드므로 이 일은 끝난다. 끝났을 때 남은 열들은 linearly independent이고, 그런 열의 수는 $A$의 rank 이하다.</li>
+    </ol>
+    <p><b>이 증명이 뜻하는 것.</b> Lasso의 계수에서 쓰는 변수의 열이 linearly dependent이면, 변수를 덜 쓰면서 예측과 벌점이 같은 것을 얻는다. 처음으로 한 성분이 0이 될 때까지 벌점이 변하지 않기 때문이다.</p>
+  </details>
+</div>
+
+<p>평균을 뺀 열은 모두 성분의 합이 0이다. 그런 벡터들의 공간은 $n-1$차원이므로 $A$의 rank는 $n-1$ 이하다. 유전자가 2만 개여도 환자가 100명이면, 유전자를 99개 이하로 쓰는 lasso의 계수가 있다.</p>
+
+<h2 id="true">남은 변수가 답을 만든 변수일까</h2>
+
+<p>유전자 표는 지어낸 자료이므로 확인할 수 있다. 답은 <b>유전자 1과 2의 값을 더해</b> 만들었다. 그런데 <a href="#fig-path">앞의 그림</a>에서 lasso는 어느 $\lambda\gt0$에서도 유전자 1을 쓰지 않는다.</p>
+
+<p>처음에 본 두 계수는 모두 제곱 오차가 0이다. $(1,1,0,0,0)$의 벌점은 2이고, $\left(0,\frac35,1,0,\frac15\right)$의 벌점은 1.8이다. 그래서 $\lambda\gt0$이면 답을 만든 계수는 lasso의 계수가 될 수 없다. 유전자 3의 값이 1과 비슷하고 2와도 조금 비슷해, 3을 쓰면서 네 답을 맞히는 식의 벌점이 더 작을 수 있었다.</p>
+
+<h3 id="recover">언제 되찾을까</h3>
+
+<p>답을 만든 변수의 번호를 모은 집합을 $S$, 답을 만든 계수를 $\beta^*$로 쓰자($S$ 밖에서는 $\beta_j^*=0$). $\lambda\gt0$이고, 답에 오차가 없고, $S$의 열이 linearly independent라고 하자. 어떤 lasso의 계수 $\beta$가 0이 아닌 자리와 부호까지 $\beta^*$와 같다면 $r=y-A\beta$는 어떤 벡터일까?</p>
+
+<p>$y$와 $A\beta$가 모두 $S$의 열들의 linear combination이므로 $r$도 그렇다. <a href="#thm-check">확인하는 법</a>에 따라 $S$의 각 열과 $r$의 내적은 $\frac\lambda2$에 $\beta_j^*$의 부호를 붙인 수다. $S$의 열이 linearly independent라 그런 벡터는 하나뿐이다. 이것을 $\frac\lambda2$로 나눈 벡터를 $w$라 하자. $S$의 각 열과 $w$의 내적은 1이나 $-1$이다. $S$ 밖에서는 $|a_j^Tr|\le\frac\lambda2$여야 하므로 $|a_j^Tw|\le1$이어야 한다.</p>
+
+<div class="box theorem" id="thm-recover">
+  <p class="box-label">정리 · 답을 만든 변수를 되찾는 조건</p>
+  <p>$y=\sum_{j\in S}\beta_j^*a_j$이고 답에 오차가 없다. $S$의 모든 $j$에서 $\beta_j^*\ne0$이고, $S$의 열은 linearly independent다. 벡터 $w$는 $S$의 열들의 linear combination이다. $S$의 모든 $j$에서 $a_j^Tw$는 $\beta_j^*\gt0$이면 1이고 $\beta_j^*\lt0$이면 $-1$이다.</p>
+  <ul>
+    <li>$S$ 밖의 모든 $j$에서 $|a_j^Tw|\lt1$이면, 충분히 작은 모든 $\lambda\gt0$에서 lasso의 계수는 하나뿐이고 0이 아닌 자리와 그 부호가 $\beta^*$와 같다.</li>
+    <li>$S$ 밖의 어떤 $j$에서 $|a_j^Tw|\gt1$이면, 어느 $\lambda\gt0$에서도 0이 아닌 자리와 부호가 모두 $\beta^*$와 같은 lasso의 계수는 없다.</li>
+  </ul>
+</div>
+
+<p>둘째는 방금 본 것이다. 첫째는 증명 없이 쓴다.</p>
+
+<p>같은 표에서 답만 바꾸어 비교해 보자. 답이 $a_1+a_2$이면 $a_1$, $a_2$와의 내적이 모두 9이므로 $w=\frac19(a_1+a_2)$다. 답이 $a_2+a_3$이면 내적이 모두 13이므로 $w=\frac1{13}(a_2+a_3)$이다.</p>
+
+<div class="table-wrap" id="table-two-truths">
+  <table>
+    <caption>답을 만든 유전자와 $\lambda=2$일 때 lasso가 쓰는 유전자</caption>
+    <thead><tr><th>답</th><th>쓰는 유전자</th><th>$S$ 밖 유전자의 $|a_j^Tw|$</th></tr></thead>
+    <tbody>
+      <tr><td>$a_1+a_2$</td><td>2, 3, 5</td><td>3: $\frac43$, 4: $\frac13$, 5: $\frac13$</td></tr>
+      <tr><td>$a_2+a_3$</td><td>2, 3</td><td>1: $\frac8{13}$, 4: $0$, 5: $\frac1{13}$</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<p>첫째 줄에서는 $|a_3^Tw|$가 1보다 커서, 어느 $\lambda\gt0$에서도 자리와 부호를 함께 되찾지 못한다. 둘째 줄에서는 모두 1보다 작아 $\lambda$가 충분히 작으면 되찾고, $\lambda=2$에서도 그렇다. 실제 자료에서는 $S$를 모르므로 이 조건을 확인할 수 없다. 답에 오차가 섞이면 이 조건만으로는 되찾는다고 말할 수도 없다.</p>
+
+<p>$a_1+a_2$와 $\frac35a_2+a_3+\frac15a_5$는 네 환자에게서 똑같은 답이다. 답을 어느 쪽으로 만들었든 표가 같으므로 lasso의 계수도 같다. 그래서 남은 유전자만 보고는 어느 쪽이 답을 만들었는지 알 수 없고, 그것을 수치의 원인이라고 말할 수도 없다.</p>
+
+<h2 id="answer">유전자 표에 대한 답</h2>
+
+<div class="box key" id="box-answer">
+  <p class="box-label">처음 질문에 대한 답</p>
+  <p><b>그렇게 할 수 있다.</b> 제곱 오차에 벌점인 계수의 절댓값의 합을 $\lambda$배 해 더하고, 이것이 가장 작은 계수를 쓰면 된다. $\lambda\gt0$마다, 쓰는 변수의 수가 $A$의 rank 이하인 lasso의 계수가 적어도 하나 있다. 열마다 평균을 뺐으므로 $A$의 rank는 $n-1$ 이하다.</p>
+  <ul>
+    <li><b>몇 개나 남나.</b> Lasso의 계수가 여럿이면 변수를 더 많이 쓰는 것도 있을 수 있다. $\lambda$가 크면 모든 계수가 0일 수도 있다.</li>
+    <li><b>무엇을 뜻하나.</b> 남은 변수가 답을 만든 변수가 아닐 수도 있다. 원인이라는 뜻도 아니다.</li>
+  </ul>
+</div>
+
+<h3 id="open">아직 남은 질문</h3>
+
+<p>유전자 표에서는 쓰는 변수를 짐작해 계수를 구한 뒤 확인했다. 열이 수직이 아니고 변수가 수만 개일 때 lasso의 계수를 어떻게 계산할까? <a href="784-proximal-gradient-method.html">Proximal gradient method</a> 장에서 다룬다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li>변수를 하나씩 넣으면 <a href="#attempt-forward">함께 써야 꼭 맞는 묶음을 놓칠 수 있다</a>.</li>
+    <li>절댓값은 0에서 꺾여 있다. 그래서 열이 orthonormal이고 $\lambda\gt0$이면, least squares의 계수의 절댓값이 $\frac\lambda2$ 이하일 때 <a href="#formula-soft">lasso의 계수는 0이 된다</a>.</li>
+    <li><a href="#true">Lasso가 쓰는 변수와 답을 만든 변수가 다를 수 있다</a>.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-soft">
+  <p class="box-label">질문 1 · 음수가 섞인 세 계수</p>
+  <p>$A$의 열이 orthonormal이고 least squares의 계수가 $(-4,\,1.5,\,0.5)$다. $\lambda=2$일 때 lasso와 ridge regression의 계수는 각각 얼마일까?</p>
+  <details><summary>답 보기</summary>
+  <p>Lasso에서는 절댓값이 $\frac\lambda2=1$보다 큰 계수는 절댓값을 1만큼 줄이고, 나머지는 0으로 바꾼다. 그래서 $(-3,\,0.5,\,0)$이다. Ridge regression에서는 모두 $1+\lambda=3$으로 나누어 $\left(-\frac43,\,\frac12,\,\frac16\right)$이다.</p>
+  <p>$(-2,0,0)$이 나왔다면 $\frac\lambda2$ 대신 $\lambda$만큼 줄인 것이다. 첫째가 $-5$라면 음수에서도 1을 뺀 것이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-all-zero">
+  <p class="box-label">질문 2 · 모든 계수가 0이 될 때</p>
+  <p>유전자 표에서 답만 $y=a_4$로 바꾸었다. $a_4$와 $a_1,\ldots,a_5$의 내적은 차례로 6, −3, 3, 10, 9다. 모든 성분이 0인 $\beta$가 lasso의 계수가 되는 가장 작은 $\lambda$는 얼마일까?</p>
+  <details><summary>답 보기</summary>
+  <p>20이다. $\beta=0$이면 $r=y$이므로, $\lambda\gt0$에서 이것이 lasso의 계수일 필요충분조건은 모든 $j$에서 $|a_j^Ty|\le\frac\lambda2$인 것이다. 가장 큰 값이 10이므로 $\lambda\ge20$이다.</p>
+  <p>10이라고 답했다면 $\frac\lambda2$와 비교해야 하는 것을 $\lambda$와 비교한 것이다. 6이라고 답했다면 가장 작은 절댓값 3을 쓴 것이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-sentence">
+  <p class="box-label">질문 3 · 틀린 문장 고치기</p>
+  <p>유전자 2와 3의 열을 하나씩 더 넣어 변수를 일곱으로 늘렸다. $\lambda=6$에서 2의 두 열에 $\frac{33}{182}$씩, 3의 두 열에 $\frac{36}{91}$씩, 나머지에 0인 계수를 얻었다. 다음 문장은 왜 틀렸을까? ‘쓰는 변수가 넷으로 rank인 3보다 많으므로, 이것은 lasso의 계수가 아니다.’</p>
+  <details><summary>답 보기</summary>
+  <p>‘쓰는 변수가 rank보다 많지만, 이것도 lasso의 계수다’라고 고친다. 정리에서는 변수를 rank 이하로 쓰는 계수가 <b>있다</b>고 할 뿐, 모두 그렇다고 하지 않는다.</p>
+  <p>똑같은 열끼리 계수를 더하면 $\frac{33}{91}$과 $\frac{72}{91}$이다. 그래서 <a href="#thm-check">앞에서 구한 것</a>과 $r$가 같고, 확인하는 조건도 모두 맞는다.</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const slider = document.getElementById('bottom-range');
+  const signed = v => (v < 0 ? '−' : '') + Math.abs(v);
+  function values() {
+    const lambda = Number(slider.value) / 2;
+    return {lambda: lambda, abs: Math.max(1 - lambda / 2, 0), square: 1 / (1 + lambda)};
+  }
+  const absolute = (b, l) => (b - 1) * (b - 1) + l * Math.abs(b);
+  const squared = (b, l) => (b - 1) * (b - 1) + l * b * b;
+  const plot = Plot.create(document.getElementById('bottom-plot'), {
+    x: [-0.6, 1.6], y: [0, 3], aspect: 0.72, maxWidth: 440,
+    pad: {l: 30, r: 10, t: 10, b: 30},
+    xTicks: [-0.5, 0, 0.5, 1, 1.5], xFormat: signed, yTicks: [0, 1, 2, 3],
+    label: '두 함수의 그래프. 손잡이로 람다를 키우면 가장 낮은 점이 왼쪽으로 옮겨 간다. 절댓값을 쓴 함수에서는 람다가 2 이상이면 0에 머문다.'
+  }, function (fig) {
+    const v = values(), low = absolute(v.abs, v.lambda);
+    fig.line([0, 0], [0, 3], {cls: 'muted'});
+    fig.line([-0.6, low], [1.6, low], {cls: 'muted dashed'});
+    fig.curve(b => squared(b, v.lambda), {cls: 'warm dashed'});
+    // 0에서 꺾이므로 양쪽을 따로 그린다.
+    fig.curve(b => absolute(b, v.lambda), {cls: 'accent', to: 0});
+    fig.curve(b => absolute(b, v.lambda), {cls: 'accent', from: 0});
+    const mark = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    const size = {x: fig.sx(v.square) - 5, y: fig.sy(squared(v.square, v.lambda)) - 5, width: 10, height: 10, class: 'dot warm'};
+    Object.keys(size).forEach(k => mark.setAttribute(k, size[k]));
+    fig.text([0, 0], '').parentNode.appendChild(mark);
+    fig.point([v.abs, low], {cls: 'accent', r: 5});
+  });
+  function draw() {
+    const v = values(), put = (id, t) => { document.getElementById(id).textContent = t; };
+    put('bottom-number', v.lambda);
+    put('bottom-abs', v.abs.toFixed(2));
+    put('bottom-square', v.square.toFixed(2));
+    put('bottom-left', signed(-2 - v.lambda));
+    put('bottom-right', signed(-2 + v.lambda));
+    slider.setAttribute('aria-valuetext', '람다 ' + v.lambda);
+    plot.redraw();
+  }
+  slider.addEventListener('input', draw);
+  draw();
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
