@@ -5,14 +5,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Early stopping과 data augmentation · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="deep-learning">
 <meta name="book:order" content="5110">
 <meta name="book:summary" content="손실에 벌점을 더하지 않고, 훈련하는 방법만으로 overfitting을 막을 수 있는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
+<script src="../assets/js/plot.js" defer></script>
+<style>
+#table-stop table, #table-letters table, #table-factors table { width:100%; max-width:560px; font-variant-numeric:tabular-nums; }
+#steps-number { display:inline-block; min-width:2.6em; }
+.small-multiples.letters { max-width:560px; margin-inline:auto; }
+.small-multiples.planes { max-width:520px; margin-inline:auto; }
+.letter-answer { margin:2px 0 0; text-align:center; font-family:var(--sans); font-size:14px; font-weight:600; }
+.letter-answer.warm { color:var(--warm); }
+.letter-answer.accent { color:var(--accent); }
+@media (max-width:560px) {
+#table-stop :is(th,td), #table-letters :is(th,td), #table-factors :is(th,td) { padding-inline:5px; }
+#table-stop table, #table-letters table, #table-factors table { min-width:0; font-size:14px; }
+.small-multiples.letters { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:4px; } }
+</style>
 <meta name="description" content="손실에 벌점을 더하지 않고, 훈련하는 방법만으로 overfitting을 막을 수 있는가?">
-<meta name="robots" content="noindex">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/964-regularization-for-deep-learning.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
 <meta property="og:title" content="Early stopping과 data augmentation">
@@ -36,7 +50,1020 @@
   <p class="lead">손실에 벌점을 더하지 않고, 훈련하는 방법만으로 overfitting을 막을 수 있는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">끝까지 훈련한 곡선</h2>
+
+<p>아침 6시 30분부터 밤 9시 30분까지 한 시간에 한 번씩, 온도계 두 개로 동시에 기온을 잰다. 두 온도계의 오차는 서로 독립이다. 첫째 온도계의 기록 16개로 시각마다 기온을 예측하는 곡선을 구하고, 둘째 온도계의 기록 16개는 남겨 둔다. 수는 모두 기준 온도와의 차(°C)이고, <a href="#note-records">정해 둔 규칙</a>으로 만든 모의 기록이다.</p>
+
+<p>곡선은 일정한 수 하나와, 느린 것부터 빠른 것까지 출렁임 15개를 더해 만든다. 아침 6시를 $x=0$, 밤 10시를 $x=1$로 적으면 예측은 다음과 같다. 계수 $\beta_0,\ldots,\beta_{15}$는 훈련으로 정한다.</p>
+$$\beta_0+\sum_{j=1}^{15}\beta_j\,\frac{\cos j\pi x}{j}$$
+
+<p>계수를 모두 0에서 시작해, 훈련 자료의 제곱 오차가 줄도록 <a href="773-gradient-descent.html#def-gradient-descent">gradient descent</a>로 고친다. 24번 고친 곡선과 5000번 고친 곡선을 비교하자.</p>
+
+<figure id="fig-first">
+  <svg class="plot legend-row" viewBox="0 0 330 26" width="330" height="26" role="img" aria-label="범례. 검은 점은 훈련 기록, 속이 빈 점은 검증 기록">
+<circle cx="12.0" cy="13.0" r="4" class="dot curve"/>
+<text x="24.0" y="18.0" class="label" text-anchor="start">훈련(첫째)</text>
+<circle cx="122.0" cy="13.0" r="3.6" class="dot hollow"/>
+<text x="134.0" y="18.0" class="label" text-anchor="start">검증(둘째)</text>
+<path d="M226.0 13.0L250.0 13.0" class="line accent"/>
+<text x="258.0" y="18.0" class="label" text-anchor="start">예측</text>
+</svg>
+<div class="small-multiples two"><div><p class="cell-title">24번 고친 곡선</p><svg class="plot" viewBox="0 0 330 262" width="330" height="262" role="img" aria-label="24번 고친 예측 곡선과 두 온도계의 기록. 훈련 오차 0.210, 검증 오차 0.309.">
+<path d="M34.0 206.0L316.0 206.0" class="grid"/>
+<text x="28.0" y="210.0" class="tick" text-anchor="end">−1</text>
+<path d="M34.0 169.0L316.0 169.0" class="grid"/>
+<text x="28.0" y="173.0" class="tick" text-anchor="end">0</text>
+<path d="M34.0 132.1L316.0 132.1" class="grid"/>
+<text x="28.0" y="136.1" class="tick" text-anchor="end">1</text>
+<path d="M34.0 95.1L316.0 95.1" class="grid"/>
+<text x="28.0" y="99.1" class="tick" text-anchor="end">2</text>
+<path d="M34.0 58.2L316.0 58.2" class="grid"/>
+<text x="28.0" y="62.2" class="tick" text-anchor="end">3</text>
+<text x="34.0" y="224.0" class="tick" text-anchor="start">6시</text>
+<text x="175.0" y="224.0" class="tick" text-anchor="middle">14시</text>
+<text x="316.0" y="224.0" class="tick" text-anchor="end">22시</text>
+<circle cx="42.8" cy="176.4" r="3.6" class="dot hollow"/>
+<circle cx="60.4" cy="135.8" r="3.6" class="dot hollow"/>
+<circle cx="78.1" cy="117.3" r="3.6" class="dot hollow"/>
+<circle cx="95.7" cy="139.5" r="3.6" class="dot hollow"/>
+<circle cx="113.3" cy="121.0" r="3.6" class="dot hollow"/>
+<circle cx="130.9" cy="113.6" r="3.6" class="dot hollow"/>
+<circle cx="148.6" cy="113.6" r="3.6" class="dot hollow"/>
+<circle cx="166.2" cy="102.5" r="3.6" class="dot hollow"/>
+<circle cx="183.8" cy="87.7" r="3.6" class="dot hollow"/>
+<circle cx="201.4" cy="117.3" r="3.6" class="dot hollow"/>
+<circle cx="219.1" cy="47.1" r="3.6" class="dot hollow"/>
+<circle cx="236.7" cy="117.3" r="3.6" class="dot hollow"/>
+<circle cx="254.3" cy="109.9" r="3.6" class="dot hollow"/>
+<circle cx="271.9" cy="84.0" r="3.6" class="dot hollow"/>
+<circle cx="289.6" cy="139.5" r="3.6" class="dot hollow"/>
+<circle cx="307.2" cy="154.3" r="3.6" class="dot hollow"/>
+<path d="M34.0 162.4L35.2 162.4L36.4 162.2L37.5 162.0L38.7 161.7L39.9 161.3L41.0 160.8L42.2 160.2L43.4 159.5L44.6 158.8L45.8 158.0L46.9 157.1L48.1 156.1L49.3 155.1L50.5 154.0L51.6 152.9L52.8 151.7L54.0 150.5L55.1 149.3L56.3 148.0L57.5 146.7L58.7 145.4L59.8 144.1L61.0 142.8L62.2 141.5L63.4 140.2L64.5 138.9L65.7 137.6L66.9 136.3L68.1 135.1L69.2 133.9L70.4 132.7L71.6 131.5L72.8 130.4L73.9 129.2L75.1 128.2L76.3 127.1L77.5 126.1L78.7 125.1L79.8 124.1L81.0 123.1L82.2 122.1L83.3 121.2L84.5 120.3L85.7 119.3L86.9 118.4L88.0 117.5L89.2 116.6L90.4 115.7L91.6 114.8L92.8 113.9L93.9 113.1L95.1 112.2L96.3 111.3L97.5 110.5L98.6 109.6L99.8 108.8L101.0 108.0L102.2 107.2L103.3 106.4L104.5 105.7L105.7 105.0L106.8 104.3L108.0 103.7L109.2 103.1L110.4 102.6L111.6 102.1L112.7 101.6L113.9 101.2L115.1 100.8L116.2 100.5L117.4 100.3L118.6 100.0L119.8 99.9L121.0 99.7L122.1 99.6L123.3 99.5L124.5 99.5L125.7 99.5L126.8 99.5L128.0 99.5L129.2 99.6L130.4 99.6L131.5 99.7L132.7 99.8L133.9 99.8L135.1 99.9L136.2 99.9L137.4 99.9L138.6 99.9L139.8 99.8L140.9 99.8L142.1 99.7L143.3 99.5L144.4 99.3L145.6 99.1L146.8 98.9L148.0 98.6L149.1 98.2L150.3 97.8L151.5 97.4L152.7 97.0L153.8 96.5L155.0 95.9L156.2 95.4L157.4 94.8L158.6 94.2L159.7 93.6L160.9 92.9L162.1 92.3L163.2 91.7L164.4 91.0L165.6 90.4L166.8 89.8L167.9 89.2L169.1 88.6L170.3 88.1L171.5 87.6L172.7 87.1L173.8 86.6L175.0 86.2L176.2 85.9L177.3 85.5L178.5 85.2L179.7 85.0L180.9 84.8L182.1 84.6L183.2 84.4L184.4 84.3L185.6 84.2L186.8 84.1L187.9 84.1L189.1 84.1L190.3 84.1L191.5 84.2L192.6 84.2L193.8 84.3L195.0 84.4L196.1 84.6L197.3 84.7L198.5 84.9L199.7 85.2L200.8 85.4L202.0 85.7L203.2 86.0L204.4 86.4L205.5 86.7L206.7 87.2L207.9 87.6L209.1 88.1L210.2 88.7L211.4 89.3L212.6 89.9L213.8 90.5L214.9 91.2L216.1 91.9L217.3 92.6L218.5 93.4L219.7 94.1L220.8 94.8L222.0 95.5L223.2 96.2L224.4 96.8L225.5 97.5L226.7 98.0L227.9 98.6L229.0 99.0L230.2 99.4L231.4 99.8L232.6 100.0L233.8 100.3L234.9 100.4L236.1 100.5L237.3 100.5L238.4 100.5L239.6 100.5L240.8 100.4L242.0 100.3L243.2 100.1L244.3 100.0L245.5 99.9L246.7 99.8L247.8 99.8L249.0 99.8L250.2 99.8L251.4 99.9L252.6 100.1L253.7 100.4L254.9 100.8L256.1 101.2L257.2 101.8L258.4 102.4L259.6 103.1L260.8 104.0L262.0 104.9L263.1 105.8L264.3 106.9L265.5 108.0L266.6 109.1L267.8 110.3L269.0 111.5L270.2 112.8L271.4 114.0L272.5 115.3L273.7 116.5L274.9 117.8L276.0 119.0L277.2 120.2L278.4 121.4L279.6 122.6L280.8 123.8L281.9 124.9L283.1 126.0L284.3 127.1L285.4 128.2L286.6 129.2L287.8 130.3L289.0 131.3L290.1 132.4L291.3 133.4L292.5 134.5L293.7 135.5L294.8 136.6L296.0 137.6L297.2 138.7L298.4 139.7L299.6 140.8L300.7 141.8L301.9 142.8L303.1 143.8L304.2 144.7L305.4 145.6L306.6 146.4L307.8 147.2L308.9 147.8L310.1 148.4L311.3 148.9L312.5 149.3L313.7 149.6L314.8 149.7L316.0 149.8" class="line accent" style="stroke-width:2.6"/>
+<circle cx="42.8" cy="183.8" r="4" class="dot curve"/>
+<circle cx="60.4" cy="135.8" r="4" class="dot curve"/>
+<circle cx="78.1" cy="113.6" r="4" class="dot curve"/>
+<circle cx="95.7" cy="109.9" r="4" class="dot curve"/>
+<circle cx="113.3" cy="84.0" r="4" class="dot curve"/>
+<circle cx="130.9" cy="102.5" r="4" class="dot curve"/>
+<circle cx="148.6" cy="121.0" r="4" class="dot curve"/>
+<circle cx="166.2" cy="87.7" r="4" class="dot curve"/>
+<circle cx="183.8" cy="76.7" r="4" class="dot curve"/>
+<circle cx="201.4" cy="76.7" r="4" class="dot curve"/>
+<circle cx="219.1" cy="98.8" r="4" class="dot curve"/>
+<circle cx="236.7" cy="128.4" r="4" class="dot curve"/>
+<circle cx="254.3" cy="61.9" r="4" class="dot curve"/>
+<circle cx="271.9" cy="113.6" r="4" class="dot curve"/>
+<circle cx="289.6" cy="124.7" r="4" class="dot curve"/>
+<circle cx="307.2" cy="169.0" r="4" class="dot curve"/>
+<text x="34.0" y="22.0" class="tick" text-anchor="start">°C</text>
+<text x="34.0" y="250.0" class="label" text-anchor="start">훈련 오차 0.210</text>
+<text x="316.0" y="250.0" class="label" text-anchor="end">검증 오차 0.309</text>
+</svg></div><div><p class="cell-title">5000번 고친 곡선</p><svg class="plot" viewBox="0 0 330 262" width="330" height="262" role="img" aria-label="5000번 고친 예측 곡선과 두 온도계의 기록. 훈련 오차 0.001보다 작음, 검증 오차 0.499.">
+<path d="M34.0 206.0L316.0 206.0" class="grid"/>
+<text x="28.0" y="210.0" class="tick" text-anchor="end">−1</text>
+<path d="M34.0 169.0L316.0 169.0" class="grid"/>
+<text x="28.0" y="173.0" class="tick" text-anchor="end">0</text>
+<path d="M34.0 132.1L316.0 132.1" class="grid"/>
+<text x="28.0" y="136.1" class="tick" text-anchor="end">1</text>
+<path d="M34.0 95.1L316.0 95.1" class="grid"/>
+<text x="28.0" y="99.1" class="tick" text-anchor="end">2</text>
+<path d="M34.0 58.2L316.0 58.2" class="grid"/>
+<text x="28.0" y="62.2" class="tick" text-anchor="end">3</text>
+<text x="34.0" y="224.0" class="tick" text-anchor="start">6시</text>
+<text x="175.0" y="224.0" class="tick" text-anchor="middle">14시</text>
+<text x="316.0" y="224.0" class="tick" text-anchor="end">22시</text>
+<circle cx="42.8" cy="176.4" r="3.6" class="dot hollow"/>
+<circle cx="60.4" cy="135.8" r="3.6" class="dot hollow"/>
+<circle cx="78.1" cy="117.3" r="3.6" class="dot hollow"/>
+<circle cx="95.7" cy="139.5" r="3.6" class="dot hollow"/>
+<circle cx="113.3" cy="121.0" r="3.6" class="dot hollow"/>
+<circle cx="130.9" cy="113.6" r="3.6" class="dot hollow"/>
+<circle cx="148.6" cy="113.6" r="3.6" class="dot hollow"/>
+<circle cx="166.2" cy="102.5" r="3.6" class="dot hollow"/>
+<circle cx="183.8" cy="87.7" r="3.6" class="dot hollow"/>
+<circle cx="201.4" cy="117.3" r="3.6" class="dot hollow"/>
+<circle cx="219.1" cy="47.1" r="3.6" class="dot hollow"/>
+<circle cx="236.7" cy="117.3" r="3.6" class="dot hollow"/>
+<circle cx="254.3" cy="109.9" r="3.6" class="dot hollow"/>
+<circle cx="271.9" cy="84.0" r="3.6" class="dot hollow"/>
+<circle cx="289.6" cy="139.5" r="3.6" class="dot hollow"/>
+<circle cx="307.2" cy="154.3" r="3.6" class="dot hollow"/>
+<path d="M34.0 191.3L35.2 191.2L36.4 190.8L37.5 190.1L38.7 189.2L39.9 188.0L41.0 186.5L42.2 184.8L43.4 182.8L44.6 180.6L45.8 178.1L46.9 175.4L48.1 172.5L49.3 169.4L50.5 166.2L51.6 162.7L52.8 159.2L54.0 155.6L55.1 151.9L56.3 148.2L57.5 144.6L58.7 141.0L59.8 137.5L61.0 134.1L62.2 130.9L63.4 128.0L64.5 125.2L65.7 122.7L66.9 120.5L68.1 118.6L69.2 117.0L70.4 115.7L71.6 114.7L72.8 114.0L73.9 113.5L75.1 113.3L76.3 113.3L77.5 113.5L78.7 113.8L79.8 114.2L81.0 114.6L82.2 115.0L83.3 115.4L84.5 115.8L85.7 116.0L86.9 116.0L88.0 115.9L89.2 115.6L90.4 115.1L91.6 114.3L92.8 113.3L93.9 112.1L95.1 110.7L96.3 109.1L97.5 107.3L98.6 105.4L99.8 103.3L101.0 101.2L102.2 99.1L103.3 96.9L104.5 94.8L105.7 92.8L106.8 90.9L108.0 89.2L109.2 87.6L110.4 86.3L111.6 85.2L112.7 84.4L113.9 83.8L115.1 83.5L116.2 83.5L117.4 83.8L118.6 84.4L119.8 85.2L121.0 86.3L122.1 87.6L123.3 89.2L124.5 90.9L125.7 92.8L126.8 94.8L128.0 96.9L129.2 99.1L130.4 101.4L131.5 103.7L132.7 105.9L133.9 108.1L135.1 110.2L136.2 112.3L137.4 114.2L138.6 115.9L139.8 117.4L140.9 118.8L142.1 119.9L143.3 120.7L144.4 121.3L145.6 121.6L146.8 121.6L148.0 121.3L149.1 120.7L150.3 119.7L151.5 118.5L152.7 117.0L153.8 115.2L155.0 113.2L156.2 111.0L157.4 108.5L158.6 105.9L159.7 103.1L160.9 100.3L162.1 97.4L163.2 94.6L164.4 91.8L165.6 89.0L166.8 86.5L167.9 84.1L169.1 81.9L170.3 79.9L171.5 78.2L172.7 76.8L173.8 75.7L175.0 74.9L176.2 74.4L177.3 74.2L178.5 74.2L179.7 74.5L180.9 74.9L182.1 75.6L183.2 76.3L184.4 77.0L185.6 77.8L186.8 78.6L187.9 79.3L189.1 79.9L190.3 80.4L191.5 80.7L192.6 80.8L193.8 80.7L195.0 80.4L196.1 79.9L197.3 79.4L198.5 78.6L199.7 77.9L200.8 77.0L202.0 76.3L203.2 75.6L204.4 75.1L205.5 74.8L206.7 74.7L207.9 75.0L209.1 75.7L210.2 76.8L211.4 78.4L212.6 80.4L213.8 82.9L214.9 85.8L216.1 89.1L217.3 92.8L218.5 96.7L219.7 101.0L220.8 105.3L222.0 109.7L223.2 114.0L224.4 118.2L225.5 122.0L226.7 125.5L227.9 128.5L229.0 130.9L230.2 132.7L231.4 133.7L232.6 133.9L233.8 133.3L234.9 132.0L236.1 129.8L237.3 126.8L238.4 123.2L239.6 118.9L240.8 114.1L242.0 108.8L243.2 103.3L244.3 97.6L245.5 91.9L246.7 86.3L247.8 80.9L249.0 76.0L250.2 71.6L251.4 67.9L252.6 64.8L253.7 62.6L254.9 61.3L256.1 60.9L257.2 61.3L258.4 62.7L259.6 64.9L260.8 67.9L262.0 71.5L263.1 75.8L264.3 80.5L265.5 85.6L266.6 90.8L267.8 96.2L269.0 101.5L270.2 106.6L271.4 111.4L272.5 115.7L273.7 119.6L274.9 123.0L276.0 125.7L277.2 127.8L278.4 129.3L279.6 130.2L280.8 130.5L281.9 130.4L283.1 129.9L284.3 129.0L285.4 128.0L286.6 126.9L287.8 125.9L289.0 125.0L290.1 124.4L291.3 124.2L292.5 124.4L293.7 125.2L294.8 126.5L296.0 128.5L297.2 131.0L298.4 134.2L299.6 137.8L300.7 142.0L301.9 146.6L303.1 151.4L304.2 156.5L305.4 161.6L306.6 166.6L307.8 171.4L308.9 175.9L310.1 180.0L311.3 183.4L312.5 186.2L313.7 188.3L314.8 189.6L316.0 190.0" class="line accent" style="stroke-width:2.6"/>
+<circle cx="42.8" cy="183.8" r="4" class="dot curve"/>
+<circle cx="60.4" cy="135.8" r="4" class="dot curve"/>
+<circle cx="78.1" cy="113.6" r="4" class="dot curve"/>
+<circle cx="95.7" cy="109.9" r="4" class="dot curve"/>
+<circle cx="113.3" cy="84.0" r="4" class="dot curve"/>
+<circle cx="130.9" cy="102.5" r="4" class="dot curve"/>
+<circle cx="148.6" cy="121.0" r="4" class="dot curve"/>
+<circle cx="166.2" cy="87.7" r="4" class="dot curve"/>
+<circle cx="183.8" cy="76.7" r="4" class="dot curve"/>
+<circle cx="201.4" cy="76.7" r="4" class="dot curve"/>
+<circle cx="219.1" cy="98.8" r="4" class="dot curve"/>
+<circle cx="236.7" cy="128.4" r="4" class="dot curve"/>
+<circle cx="254.3" cy="61.9" r="4" class="dot curve"/>
+<circle cx="271.9" cy="113.6" r="4" class="dot curve"/>
+<circle cx="289.6" cy="124.7" r="4" class="dot curve"/>
+<circle cx="307.2" cy="169.0" r="4" class="dot curve"/>
+<text x="34.0" y="22.0" class="tick" text-anchor="start">°C</text>
+<text x="34.0" y="250.0" class="label" text-anchor="start">훈련 오차 0.001보다 작음</text>
+<text x="316.0" y="250.0" class="label" text-anchor="end">검증 오차 0.499</text>
+</svg></div></div>
+  <figcaption><b>24번 고친 곡선과 5000번 고친 곡선.</b> 두 그림의 기록과 축은 같다. 아래의 수는 제곱 오차의 평균이다.</figcaption>
+</figure>
+
+<p>5000번 고친 곡선은 첫째 온도계의 기록을 거의 모두 지난다. 하지만 둘째 온도계의 기록과는 24번 고친 곡선보다 더 많이 어긋난다. 첫째 온도계의 오차까지 예측에 들어갔기 때문이다. 이것이 <a href="891-bias-variance-tradeoff.html#fit">overfitting</a>이다.</p>
+
+<p><a href="893-regularization.html#penalty">Regularization 장</a>에서는 손실에 벌점을 더해 overfitting을 줄였다.</p>
+
+<p class="question">손실은 그대로 두고, 훈련하는 방법만 바꾸어 overfitting을 막을 수 있을까?</p>
+
+<h2 id="stop">Early stopping: 검증 오차가 가장 작은 때의 가중치</h2>
+
+<p>24번쯤에서 멈추면 된다. 그런데 24번이 좋다는 것은 어떻게 알까? 이 예의 훈련 오차는 고칠 때마다 줄어들므로 훈련 오차로는 알 수 없다. 그래서 둘째 온도계의 기록을 <a href="892-cross-validation.html#validation">검증 자료</a>로 쓴다. 가중치를 고칠 때는 쓰지 않고, 언제 멈출지 정할 때만 쓴다. 계수 $\beta_j$도 앞으로 가중치라고 부른다.</p>
+
+<figure id="fig-curves">
+  <svg class="plot" viewBox="0 0 312 250" width="312" height="250" role="img" aria-label="훈련 오차는 계속 줄고 검증 오차는 24번에서 가장 작은 뒤 다시 커진다">
+<path d="M42.0 204.0L298.0 204.0" class="grid"/>
+<text x="36.0" y="208.0" class="tick" text-anchor="end">0</text>
+<path d="M42.0 150.3L298.0 150.3" class="grid"/>
+<text x="36.0" y="154.3" class="tick" text-anchor="end">0.2</text>
+<path d="M42.0 96.6L298.0 96.6" class="grid"/>
+<text x="36.0" y="100.6" class="tick" text-anchor="end">0.4</text>
+<path d="M42.0 42.9L298.0 42.9" class="grid"/>
+<text x="36.0" y="46.9" class="tick" text-anchor="end">0.6</text>
+<path d="M42.0 204.0L42.0 209.0" class="axis"/>
+<text x="42.0" y="224.0" class="tick" text-anchor="middle">1</text>
+<path d="M111.2 204.0L111.2 209.0" class="axis"/>
+<text x="111.2" y="224.0" class="tick" text-anchor="middle">10</text>
+<path d="M180.4 204.0L180.4 209.0" class="axis"/>
+<text x="180.4" y="224.0" class="tick" text-anchor="middle">100</text>
+<path d="M249.6 204.0L249.6 209.0" class="axis"/>
+<text x="249.6" y="224.0" class="tick" text-anchor="middle">1000</text>
+<text x="298.0" y="243.0" class="axis-label" text-anchor="end">고친 횟수(번)</text>
+<path d="M137.5 204.0L137.5 26.7" class="line muted dashed"/>
+<path d="M42.0 32.9L62.8 52.9L75.0 68.4L83.7 80.7L90.4 90.7L95.9 98.7L100.5 105.4L104.5 110.9L108.0 115.6L111.2 119.6L114.1 123.1L116.7 126.1L119.1 128.8L121.3 131.2L123.4 133.4L125.3 135.5L127.2 137.3L128.9 139.0L132.0 142.2L133.5 143.6L134.9 145.0L136.2 146.3L138.7 148.7L139.9 149.9L142.2 152.1L143.2 153.1L145.2 155.0L147.1 156.8L148.9 158.5L150.5 160.1L152.1 161.6L153.6 163.0L155.0 164.4L157.1 166.2L159.0 167.9L160.8 169.5L162.4 171.0L164.0 172.4L165.6 173.6L167.5 175.2L169.3 176.6L171.0 178.0L172.6 179.2L174.5 180.6L175.9 181.6L177.6 182.8L179.5 184.1L181.3 185.2L183.0 186.3L184.6 187.3L186.4 188.3L188.1 189.3L189.7 190.1L191.4 191.0L193.2 191.9L194.9 192.7L196.7 193.5L198.4 194.3L200.0 195.0L201.8 195.7L203.6 196.3L205.2 196.9L207.0 197.5L208.7 198.1L210.4 198.6L212.1 199.1L213.8 199.6L215.6 200.1L217.3 200.5L219.0 200.9L220.7 201.3L222.4 201.6L224.1 201.9L225.8 202.2L227.6 202.4L229.3 202.7L231.0 202.9L232.7 203.1L234.4 203.2L236.2 203.4L237.9 203.5L239.6 203.6L241.3 203.7L243.0 203.7L244.7 203.8L246.5 203.8L248.2 203.9L249.9 203.9L251.6 203.9L253.3 204.0L255.1 204.0L256.8 204.0L258.5 204.0L260.2 204.0L261.9 204.0L263.6 204.0L265.4 204.0L267.1 204.0L268.8 204.0L270.5 204.0L272.2 204.0L273.9 204.0L275.7 204.0L277.4 204.0L279.1 204.0L280.8 204.0L282.5 204.0L284.3 204.0L286.0 204.0L287.7 204.0L289.4 204.0L291.1 204.0L292.8 204.0L294.6 204.0L296.3 204.0L298.0 204.0" class="line curve"/>
+<path d="M42.0 59.0L62.8 75.9L75.0 87.8L83.7 96.4L90.4 102.7L95.9 107.4L100.5 110.9L104.5 113.4L108.0 115.4L111.2 116.8L114.1 117.9L116.7 118.7L119.1 119.3L121.3 119.8L123.4 120.1L125.3 120.4L127.2 120.6L128.9 120.7L132.0 120.9L133.5 121.0L134.9 121.0L136.2 121.0L138.7 121.1L139.9 121.0L142.2 121.0L143.2 120.9L145.2 120.8L147.1 120.7L148.9 120.5L150.5 120.3L152.1 120.1L153.6 119.9L155.0 119.6L157.1 119.2L159.0 118.7L160.8 118.2L162.4 117.6L164.0 117.1L165.6 116.5L167.5 115.7L169.3 114.9L171.0 114.1L172.6 113.3L174.5 112.3L175.9 111.5L177.6 110.5L179.5 109.4L181.3 108.2L183.0 107.2L184.6 106.1L186.4 104.9L188.1 103.8L189.7 102.7L191.4 101.6L193.2 100.3L194.9 99.1L196.7 97.9L198.4 96.7L200.0 95.6L201.8 94.4L203.6 93.3L205.2 92.2L207.0 91.0L208.7 90.0L210.4 88.9L212.1 87.9L213.8 86.8L215.6 85.8L217.3 84.9L219.0 83.9L220.7 83.0L222.4 82.1L224.1 81.3L225.8 80.4L227.6 79.6L229.3 78.8L231.0 78.0L232.7 77.3L234.4 76.6L236.2 75.9L237.9 75.3L239.6 74.7L241.3 74.2L243.0 73.7L244.7 73.2L246.5 72.8L248.2 72.4L249.9 72.0L251.6 71.7L253.3 71.4L255.1 71.1L256.8 70.9L258.5 70.8L260.2 70.6L261.9 70.5L263.6 70.4L265.4 70.3L267.1 70.2L268.8 70.2L270.5 70.1L272.2 70.1L273.9 70.1L275.7 70.1L277.4 70.1L279.1 70.1L280.8 70.1L282.5 70.1L284.3 70.1L286.0 70.1L287.7 70.1L289.4 70.1L291.1 70.0L292.8 70.0L294.6 70.0L296.3 70.0L298.0 70.0" class="line accent" style="stroke-width:3"/>
+<circle cx="137.5" cy="121.1" r="5" class="dot accent"/>
+<text x="144.5" y="34.8" class="label" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:5">24번: 검증 오차 0.309</text>
+<text x="298.0" y="61.7" class="label accent" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:5">검증 오차</text>
+<text x="213.4" y="187.9" class="label" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:5">훈련 오차</text>
+</svg>
+  <figcaption><b>고친 횟수에 따른 훈련 오차와 검증 오차.</b> 가로축은 한 눈금마다 10배가 되는 로그 눈금이다.</figcaption>
+</figure>
+
+<p>검증 오차는 24번에서 가장 작고, 그 뒤로 대체로 커져 5000번에서는 0.499다. 하지만 24번에서는 그것이 최소인지 아직 모르므로 몇 번 더 고쳐 보아야 한다. 여기서는 한 번 고칠 때마다 검증 오차를 구하고, 지금까지의 최솟값보다 작지 않은 일이 두 번 이어지면 멈추자.</p>
+
+<div class="table-wrap" id="table-stop">
+<table>
+  <caption>멈추기 직전의 검증 오차. 새 최솟값이면 가중치를 저장한다</caption>
+  <thead><tr><th>고친 횟수</th><th>검증 오차</th><th>새 최솟값인가</th></tr></thead>
+  <tbody>
+  <tr><td>23</td><td>0.3088937</td><td>그렇다</td></tr>
+  <tr><td>24</td><td>0.3088514</td><td>그렇다</td></tr>
+  <tr><td>25</td><td>0.3088536</td><td>아니다(1번)</td></tr>
+  <tr><td>26</td><td>0.3088960</td><td>아니다(2번). 멈춘다</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>26번에서 멈추고, 저장해 둔 24번의 가중치를 쓴다.</p>
+
+<div class="box definition" id="def-early-stopping">
+  <p class="box-label">정의 · early stopping</p>
+  <p>훈련 자료로 가중치를 고치면서, 정해 둔 간격마다 검증 오차를 구한다. 처음 구했을 때와 지금까지의 최솟값보다 작아질 때마다 그때의 가중치를 저장한다. 최솟값보다 작지 않은 일이 정해 둔 횟수만큼 이어지면 훈련을 멈추고, 마지막으로 저장한 가중치를 쓴다. 이 방법을 <b>early stopping</b>이라고 하고, 정해 둔 그 횟수를 <b>patience</b>라고 한다.</p>
+</div>
+
+<p>고친 횟수는 <a href="892-cross-validation.html#validation">hyperparameter</a>다. $\lambda$와 달리 훈련 한 번으로 여러 값을 비교할 수 있다.</p>
+
+<p>글자를 구별하는 network를 왼쪽에 놓인 글자만으로 훈련한다고 하자. 적당한 때에 멈추면 오른쪽에 놓인 글자도 맞힐까?</p>
+
+<h2 id="augment">Data augmentation: 답을 아는 예 만들기</h2>
+
+<p>칸이 10×10개인 그림에 ㄱ 또는 ㄴ이 하나 있다. 칠한 칸은 1, 빈칸은 0이다. 훈련 그림은 48장이다. 왼쪽 다섯 열 안에서 가능한 자리 24곳에 ㄱ과 ㄴ을 한 번씩 놓았다.</p>
+
+<p>칸마다 다른 가중치를 곱하는 network를 생각하자. 이 훈련 그림에는 잡음이 없어서 오른쪽 다섯 열의 50칸이 늘 0이다. 그 칸에 곱하는 가중치로 loss를 <a href="956-backpropagation.html#formula-backpropagation">미분하면</a> 늘 0이다. 따라서 벌점 없이 gradient descent로 고치면 그 가중치는 처음 값 그대로다.</p>
+
+<p>오른쪽 글자의 그림을 더 모을 수 없다면 만들자. 그림을 바꾼 뒤에도 글자가 같으면 원래 답을 그대로 적을 수 있다. 아래의 두 변형은 모두 글자를 오른쪽으로 옮긴다.</p>
+
+<p class="question">바꾼 그림에 원래의 답 ‘ㄱ’을 그대로 적어도 될까?</p>
+
+<figure id="fig-letters">
+  <div class="small-multiples letters"><div><p class="cell-title">훈련 그림</p><svg class="plot" viewBox="0 0 160 160" width="160" height="160" role="img" aria-label="훈련 그림. 바른 답: ㄱ">
+<rect x="5" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="35" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="35" width="15" height="15" style="fill:var(--ink);stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="35" width="15" height="15" style="fill:var(--ink);stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="35" width="15" height="15" style="fill:var(--ink);stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="35" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="35" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="35" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="35" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="35" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="35" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="50" width="15" height="15" style="fill:var(--ink);stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="65" width="15" height="15" style="fill:var(--ink);stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<path d="M80.0 2.0L80.0 158.0" class="line muted dashed"/>
+</svg><p class="letter-answer ">바른 답: ㄱ</p></div><div><p class="cell-title">맞바꾸기</p><svg class="plot" viewBox="0 0 160 160" width="160" height="160" role="img" aria-label="맞바꾸기. 바른 답: ㄱ">
+<rect x="5" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="35" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="35" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="35" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="35" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="35" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="35" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="35" width="15" height="15" style="fill:var(--ink);stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="35" width="15" height="15" style="fill:var(--ink);stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="35" width="15" height="15" style="fill:var(--ink);stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="35" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="50" width="15" height="15" style="fill:var(--ink);stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="65" width="15" height="15" style="fill:var(--ink);stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<path d="M80.0 2.0L80.0 158.0" class="line muted dashed"/>
+</svg><p class="letter-answer accent">바른 답: ㄱ</p></div><div><p class="cell-title">180° 돌리기</p><svg class="plot" viewBox="0 0 160 160" width="160" height="160" role="img" aria-label="180° 돌리기. 바른 답: ㄴ">
+<rect x="5" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="5" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="20" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="35" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="35" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="35" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="35" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="35" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="35" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="35" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="35" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="35" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="35" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="50" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="65" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="80" width="15" height="15" style="fill:var(--ink);stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="80" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="95" width="15" height="15" style="fill:var(--ink);stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="95" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="110" width="15" height="15" style="fill:var(--ink);stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="110" width="15" height="15" style="fill:var(--ink);stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="110" width="15" height="15" style="fill:var(--ink);stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="110" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="125" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="5" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="20" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="35" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="50" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="65" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="80" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="95" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="110" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="125" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<rect x="140" y="140" width="15" height="15" style="fill:none;stroke:var(--muted);stroke-opacity:.45;stroke-width:1"/>
+<path d="M80.0 2.0L80.0 158.0" class="line muted dashed"/>
+</svg><p class="letter-answer warm">바른 답: ㄴ</p></div></div>
+  <figcaption><b>왼쪽의 ㄱ을 바꾼 두 그림.</b> 맞바꾸기는 왼쪽 다섯 열과 오른쪽 다섯 열을 통째로 맞바꾼 것이다.</figcaption>
+</figure>
+
+<p>맞바꾼 그림은 여전히 ㄱ이다. 하지만 180° 돌린 그림은 ㄴ이므로, 답을 ‘ㄱ’이라고 적으면 틀린 답으로 훈련하게 된다.</p>
+
+<div class="box definition" id="def-data-augmentation">
+  <p class="box-label">정의 · data augmentation</p>
+  <p>입력을 바꾸어도 바른 답이 그대로인 변형 $S$를 정한다. 훈련 자료의 예 $(x,y)$로 만든 $(Sx,y)$를 훈련에 함께 쓰는 방법을 <b>data augmentation</b>이라고 한다.</p>
+</div>
+
+<p>바른 답이 그대로인지는 문제를 아는 사람이 판단해야 한다. 또 같은 그림에서 나온 예가 훈련 자료와 시험 자료에 함께 들어가지 않도록, 자료를 먼저 나눈 뒤 훈련 자료만 변형한다.</p>
+
+<p>훈련 그림의 칸마다 평균 0, 표준편차 0.1인 정규분포의 잡음을 더한다. 오른쪽 칸도 0이 아니게 되지만, 글자에 관한 정보는 없다. 표의 세 방법마다 hidden unit이 16개인 <a href="954-neural-networks.html#def-neural-network">network</a>를 600개씩 훈련하고, <a href="#note-letters">잡음을 새로 더한 그림</a>으로 시험했다.</p>
+
+<div class="table-wrap" id="table-letters">
+<table>
+  <caption>시험 그림의 정확도, network 600개의 평균</caption>
+  <thead><tr><th>훈련에 더한 그림</th><th>왼쪽<br>글자</th><th>오른쪽<br>글자</th></tr></thead>
+  <tbody>
+  <tr><td>없음</td><td>0.76</td><td>0.50</td></tr>
+  <tr><td>다섯 열씩 맞바꾼 48장</td><td>0.81</td><td>0.81</td></tr>
+  <tr><td>180° 돌리고 답은 그대로 둔 48장</td><td>0.81</td><td>0.19</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>그림을 더하지 않으면, 훈련 그림은 거의 모두 맞히지만 잡음을 새로 더한 왼쪽 글자에서도 정확도가 0.76이므로, 이것도 overfitting이다. 오른쪽 글자의 정확도는 아무렇게나 답할 때와 같은 0.50이다. 맞바꾼 그림을 더하면 오른쪽 글자의 정확도가 0.81로 높아지고, 돌린 그림을 원래 답으로 더하면 0.19로 떨어진다.</p>
+
+<p>0.19로 떨어진 까닭은 잡음이 없을 때를 생각하면 분명하다. 돌린 그림 48장은 글자가 오른쪽에 있는 그림 48장과 똑같은데, 적어 둔 답은 모두 실제 글자와 반대다. 그래서 적어 둔 답과 똑같이 예측하는 network는 오른쪽 글자를 모두 틀린다.</p>
+
+<p>왼쪽 글자의 정확도도 높아졌지만 까닭은 확인하지 않았다. 바른 변형을 써도 정확도가 높아지지 않을 수 있다.</p>
+
+<div class="box proof" id="note-letters">
+  <p class="box-label">덧붙임 · 글자 실험의 설정</p>
+  <details>
+  <summary>펼쳐 보기</summary>
+  <ul>
+  <li>글자는 3×3칸이고, ㄱ은 맨 윗줄과 맨 오른쪽 줄, ㄴ은 맨 왼쪽 줄과 맨 아랫줄을 칠한다.</li>
+  <li>Network마다 훈련 그림 48장에 칸마다 독립인 잡음을 한 번 더한다. 변형할 때는 잡음까지 함께 맞바꾸거나 돌린다.</li>
+  <li>입력을 hidden unit 16개에 모두 잇고 ReLU를 쓴다. 출력은 점수 하나이고, 양수이면 ㄱ, 아니면 ㄴ이라고 답한다. 가중치는 모두 <a href="958-deep-neural-networks.html#def-initialization">He initialization</a>으로 뽑고 상수는 0에서 시작한다.</li>
+  <li>평균 cross-entropy loss를 <a href="962-adaptive-learning-rates.html#def-adam">Adam</a>으로 줄인다. $\eta=0.02$, 지난 값에 곱하는 수는 0.9와 0.999, $\varepsilon=10^{-8}$이다. 훈련 그림을 전부 써서 300번 고친다.</li>
+  <li>글자가 왼쪽에 있는 48장과 오른쪽에 있는 48장에 잡음을 열 번씩 새로 더해, 시험 그림을 480장씩 만든다.</li>
+  </ul>
+  </details>
+</div>
+
+<p>두 방법은 왜 통할까? 훈련하며 가중치가 어떻게 바뀌는지 살펴보자.</p>
+
+<h2 id="one-equation">식 하나에서 가중치는 어떻게 바뀔까</h2>
+
+<p>예가 하나뿐인 회귀부터 보자. 입력은 $(1,2)$, 답은 5여서 맞출 식은 $\beta_1+2\beta_2=5$다. 이 식의 해는 직선 위의 점 전체다. 가중치를 $(0,0)$에서 시작해 gradient descent로 고치면 어느 해에 가까워질까?</p>
+
+<p>줄일 양은 $\frac12(\beta_1+2\beta_2-5)^2$이다. gradient는 괄호 안의 수에 $(1,2)$를 곱한 것이므로 어디에서나 $(1,2)$의 실수배다. 그래서 $(0,0)$에서 시작하면 $(1,2)$ 방향의 직선을 벗어나지 않는다. $\eta=\frac1{10}$으로 세 번 고치면 다음과 같다.</p>
+$$(0,0)\to\left(\tfrac12,1\right)\to\left(\tfrac34,\tfrac32\right)\to\left(\tfrac78,\tfrac74\right)$$
+
+<figure id="fig-line">
+  <svg class="plot" viewBox="0 0 322 253" width="322" height="253" role="img" aria-label="원점에서 (1, 2) 방향으로 가는 네 점과 직선 β₁+2β₂=5. 직선에 접하는 원의 접점이 (1, 2)다.">
+<text x="30.0" y="229.0" class="tick" text-anchor="middle">0</text>
+<text x="83.0" y="229.0" class="tick" text-anchor="middle">1</text>
+<text x="136.0" y="229.0" class="tick" text-anchor="middle">2</text>
+<text x="189.0" y="229.0" class="tick" text-anchor="middle">3</text>
+<text x="242.0" y="229.0" class="tick" text-anchor="middle">4</text>
+<text x="295.0" y="229.0" class="tick" text-anchor="middle">5</text>
+<text x="22.0" y="162.0" class="tick" text-anchor="end">1</text>
+<text x="22.0" y="109.0" class="tick" text-anchor="end">2</text>
+<text x="22.0" y="56.0" class="tick" text-anchor="end">3</text>
+<path d="M30.0 211.0L310.9 211.0" class="axis"/>
+<path d="M30.0 211.0L30.0 25.5" class="axis"/>
+<text x="310.9" y="247.0" class="axis-label" text-anchor="end">β₁</text>
+<text x="38.0" y="30.8" class="axis-label" text-anchor="start">β₂</text>
+<path d="M148.5 211.0L148.5 207.8L148.3 204.7L148.1 201.5L147.8 198.4L147.5 195.3L147.0 192.1L146.5 189.0L145.8 185.9L145.1 182.9L144.3 179.8L143.5 176.8L142.5 173.8L141.5 170.8L140.4 167.8L139.2 164.9L137.9 162.0L136.6 159.2L135.2 156.4L133.7 153.6L132.1 150.8L130.5 148.1L128.8 145.5L127.0 142.9L125.1 140.3L123.2 137.8L121.2 135.4L119.2 133.0L117.1 130.6L114.9 128.3L112.7 126.1L110.4 123.9L108.0 121.8L105.6 119.8L103.2 117.8L100.7 115.9L98.1 114.0L95.5 112.2L92.9 110.5L90.2 108.9L87.4 107.3L84.6 105.8L81.8 104.4L79.0 103.1L76.1 101.8L73.2 100.6L70.2 99.5L67.2 98.5L64.2 97.5L61.2 96.7L58.1 95.9L55.1 95.2L52.0 94.5L48.9 94.0L45.7 93.5L42.6 93.2L39.5 92.9L36.3 92.7L33.2 92.5L30.0 92.5" class="line muted dashed"/>
+<path d="M30.0 78.5L295.0 211.0" class="line curve" style="stroke-width:3"/>
+<path d="M30.0 211.0L83.0 105.0" class="line accent"/>
+<circle cx="30.0" cy="211.0" r="4" class="dot accent"/>
+<circle cx="56.5" cy="158.0" r="4" class="dot accent"/>
+<circle cx="69.8" cy="131.5" r="4" class="dot accent"/>
+<circle cx="76.4" cy="118.2" r="4" class="dot accent"/>
+<circle cx="83.0" cy="105.0" r="5" class="dot hollow"/>
+<text x="87.0" y="93.0" class="label accent" text-anchor="start">(1, 2)</text>
+<text x="66.5" y="163.0" class="label accent" text-anchor="start">한 번</text>
+<text x="79.8" y="137.5" class="label accent" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:5">두 번</text>
+<text x="193.0" y="148.0" class="label" text-anchor="start">해의 직선</text>
+</svg>
+  <figcaption><b>$(0,0)$에서 시작해 $\eta=\frac1{10}$로 고친 가중치.</b> 가장 짧은 해 $(1,2)$에 수렴한다. 점선은 원점이 중심이고 해의 직선에 접하는 원이다.</figcaption>
+</figure>
+
+<p>고칠 때마다 $(1,2)$까지 남은 거리가 절반이 된다. 가까워지는 점 $(1,2)$는 원점에서 해의 직선에 내린 수선의 발이므로, <a href="100-pseudoinverse.html#thm-pseudoinverse">가장 짧은 해</a>다. 이런 해를 <b>minimum-norm solution</b>이라고 한다. 중간에 멈춘 점은 식을 아직 만족하지 않고, 길이는 더 짧다.</p>
+
+<p>짧다고 새 기록을 더 잘 맞히는 것은 아니다. 여러 방향 가운데 무엇을 먼저 배우는지도 보아야 한다.</p>
+
+<h2 id="directions">방향마다 배우는 빠르기가 다르다</h2>
+
+<p>훈련 기록 16개의 벡터를 $y$, 예측의 식에 나온 1과 $\frac{\cos j\pi x}j$의 값을 열로 모은 $16\times16$ 행렬을 $A$라고 하자. 가중치의 벡터가 $\beta$이면 예측은 $A\beta$이고, 줄일 양은 $\frac12\|y-A\beta\|^2$이다.</p>
+
+<p>기록한 시각에서는 <a href="#note-records">$A$의 열들이 서로 수직이다</a>. 영벡터가 아닌 열 16개가 서로 수직이므로 어떤 기록 16개든 정확히 맞힐 수 있다. 또 가중치를 하나씩 따로 계산할 수 있다. 0번부터 세어 $j$번째 열을 $a_j$라 하고, 줄일 양을 $\beta_j$로 미분하면 $\|a_j\|^2\beta_j-a_j^Ty$다. 이것이 0이 되는 값을 $\beta_j^*$라 하면, 미분한 값은 $\|a_j\|^2(\beta_j-\beta_j^*)$다. 이것의 $\eta$배를 $\beta_j$에서 빼므로, 고칠 때마다 남은 차 $\beta_j-\beta_j^*$는 $1-\eta\|a_j\|^2$배가 된다.</p>
+
+<p>열의 길이의 제곱은 $j=0$이면 16, $j\ge1$이면 $\frac8{j^2}$이다. $\eta=\frac1{16}$로 정했으므로 $\eta\|a_j\|^2$은 $j=0$이면 1, $j\ge1$이면 $\frac1{2j^2}$이다. 따라서 $k$번 고친 뒤의 $\beta_j$는 끝까지 훈련한 값에 다음 비율을 곱한 것이다.</p>
+$$1-\left(1-\frac1{2j^2}\right)^k\qquad(j\ge1)$$
+
+<p>한 번 고치면 $j=0$의 비율은 1, $j=1$은 $\frac12$, $j=2$는 $\frac18$이다. 빠른 출렁임의 열을 $j$로 나누어 작게 했으므로 느린 출렁임부터 배운다.</p>
+
+<p class="question">24번에서 5000번으로 가면 어느 막대가 많이 바뀔까? 곡선의 모양은 어떻게 달라질까?</p>
+
+<figure class="interactive" id="fig-steps">
+  <svg class="plot legend-row" viewBox="0 0 330 26" width="330" height="26" role="img" aria-label="범례. 검은 점은 훈련 기록, 속이 빈 점은 검증 기록">
+<circle cx="12.0" cy="13.0" r="4" class="dot curve"/>
+<text x="24.0" y="18.0" class="label" text-anchor="start">훈련(첫째)</text>
+<circle cx="122.0" cy="13.0" r="3.6" class="dot hollow"/>
+<text x="134.0" y="18.0" class="label" text-anchor="start">검증(둘째)</text>
+<path d="M226.0 13.0L250.0 13.0" class="line accent"/>
+<text x="258.0" y="18.0" class="label" text-anchor="start">예측</text>
+</svg>
+  <div class="plot-host" id="steps-curve"></div>
+  <div class="plot-host" id="steps-bars"></div>
+  <div class="readout" aria-live="polite">훈련 오차 <b id="steps-train">0.210</b> · 검증 오차 <b id="steps-valid">0.309</b></div>
+  <div class="controls">
+  <div class="control">
+  <label for="steps-range">고친 횟수 <b id="steps-number">24</b></label>
+  <input type="range" id="steps-range" min="0" max="13" step="1" value="7" aria-valuetext="24번">
+  </div>
+  </div>
+  <figcaption><b>고친 횟수를 바꾸어 보기.</b> 위는 예측 곡선이다. 아래 막대는 $\beta_j$가 끝까지 훈련한 값의 몇 배인지 나타낸다. $j=0$은 일정한 수, 나머지는 출렁임이다.</figcaption>
+</figure>
+
+<p>24번에서는 $j=1$과 $j=2$의 막대가 1에 가깝다. 더 고치면 빠른 출렁임의 막대가 주로 높아지고 곡선에 잔물결이 생긴다. 실제 기온은 천천히 변하므로 잔물결은 대부분 온도계의 오차 때문이다. 그 전에 멈추면 검증 오차가 더 작다.</p>
+
+<p>열이 서로 수직이 아니어도 <a href="099-singular-values.html">SVD</a>로 방향을 나누면 똑같이 계산할 수 있다.</p>
+
+<div class="box theorem" id="thm-steps">
+  <p class="box-label">정리 · 0에서 시작한 gradient descent</p>
+  <p>$A$는 영행렬이 아닌 실수 행렬이고, 양수인 singular value는 $\sigma_1\ge\cdots\ge\sigma_r$이다. $u_i$와 $v_i$는 $\sigma_i$와 짝을 이루는 두 벡터다. $\beta=0$에서 시작해 $\frac12\|y-A\beta\|^2$을 step size $\eta\gt0$인 gradient descent로 $k$번 고친 가중치를 $\beta^{(k)}$로 쓴다.</p>
+  $$\beta^{(k)}=\sum_{i=1}^r\bigl(1-(1-\eta\sigma_i^2)^k\bigr)\frac{u_i^Ty}{\sigma_i}\,v_i$$
+  <ol>
+  <li>$\eta\sigma_1^2\lt2$이면 $\beta^{(k)}$는 $A^+y$에 수렴한다. $A^+y$는 제곱 오차가 가장 작은 가중치 가운데 가장 짧은 것이다.</li>
+  <li>$\eta\sigma_1^2\le1$이면 $\|\beta^{(k)}\|$는 고칠 때마다 커지거나 그대로이고, $\|A^+y\|$를 넘지 않는다.</li>
+  </ol>
+</div>
+
+<p>기온의 예에서는 $j=0$의 열이 $\sigma_1=4$인 방향이고, $j$번째 열이 $i=j+1$인 방향이다.</p>
+
+<div class="box proof" id="proof-steps">
+  <p class="box-label">증명 · 한 방향에서는 남은 차에 매번 같은 수를 곱한다</p>
+  <details>
+  <summary>증명 보기</summary>
+  <p>$\beta$의 $v_i$ 방향 성분을 방향마다 따로 계산한다.</p>
+  <ol>
+  <li><b>$k$번 고친 가중치의 $v_i$ 방향 성분은 $\frac{u_i^Ty}{\sigma_i}$의 $1-(1-\eta\sigma_i^2)^k$배다. $v_1,\ldots,v_r$에 모두 수직인 성분은 0이다.</b>
+  <ul>
+  <li>gradient는 $A^T(A\beta-y)$이고 $A^T=\sum_i\sigma_iv_iu_i^T$다. 그래서 gradient는 $v_1,\ldots,v_r$의 linear combination이고, 이들에 모두 수직인 성분은 처음 값 0 그대로다.</li>
+  <li>$v_i$ 방향의 성분을 $c$, $c^*=\frac{u_i^Ty}{\sigma_i}$라 하면 gradient의 $v_i$ 성분은 $\sigma_i(\sigma_ic-u_i^Ty)=\sigma_i^2(c-c^*)$다.</li>
+  <li>한 번 고치면 $c-c^*$에 $1-\eta\sigma_i^2$이 곱해진다. 처음에 $c=0$이므로 $k$번 고친 뒤 $c=c^*-(1-\eta\sigma_i^2)^kc^*$다.</li>
+  </ul>
+  </li>
+  <li><b>$\eta\sigma_1^2\lt2$이면 $A^+y$에 수렴한다.</b> 모든 $i$에서 $|1-\eta\sigma_i^2|\lt1$이므로 거듭제곱이 0에 수렴한다. 극한 $\sum_i\frac{u_i^Ty}{\sigma_i}v_i$가 <a href="100-pseudoinverse.html#def-pseudoinverse">$A^+y$</a>다.</li>
+  <li><b>$\eta\sigma_1^2\le1$이면 길이가 줄지 않는다.</b> 모든 $i$에서 $0\le1-\eta\sigma_i^2\lt1$이므로 비율은 $k$가 커질 때 줄지 않고 1 이하다. 길이의 제곱은 성분의 제곱의 합이므로 역시 줄지 않고 $\|A^+y\|^2$ 이하다.</li>
+  </ol>
+  <p><b>이 증명이 뜻하는 것.</b> $\eta\sigma_1^2\le1$이면 singular value가 큰 방향일수록 한 번 고칠 때 남은 차의 더 큰 비율을 줄인다. 기온의 예에서 24번 고쳤을 때 $j\ge6$인 방향에서는 끝까지 훈련한 값에 곱하는 비율이 모두 0.3보다 작다.</p>
+  </details>
+</div>
+
+<p>1번의 조건만 맞으면 가중치가 길어졌다가 짧아질 수도 있다(<a href="#check-sentence">질문 3</a>).</p>
+
+
+<h2 id="ridge">벌점을 준 것과 같을까</h2>
+
+<p>벌점을 주어도 $A^+y$의 성분이 방향마다 다른 비율로 줄어든다. $\|y-A\beta\|^2+\lambda\|\beta\|^2$을 가장 작게 하는 <a href="100-pseudoinverse.html#formula-small-scales">ridge regression의 답</a>도 같은 $\frac{u_i^Ty}{\sigma_i}v_i$의 합이고, 각 항에 곱하는 비율만 다르다. 여기서는 $\beta_0$에도 벌점을 준다.</p>
+
+<div class="table-wrap" id="table-factors">
+<table>
+  <caption>$A^+y$의 $v_i$ 방향 성분에 곱하는 비율</caption>
+  <thead><tr><th>방법</th><th>비율</th></tr></thead>
+  <tbody>
+  <tr><td>0에서 시작해 $k$번 고치기</td><td>$1-(1-\eta\sigma_i^2)^k$</td></tr>
+  <tr><td>벌점의 $\lambda$배를 더하기</td><td>$\dfrac{\sigma_i^2}{\sigma_i^2+\lambda}$</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>$\sigma_i^2$이 아주 작으면 첫째 비율은 거의 $\eta k\sigma_i^2$이고, 둘째 비율은 거의 $\frac{\sigma_i^2}\lambda$이다. 그래서 $\lambda=\frac1{\eta k}$로 짝지어 보자.</p>
+
+<figure id="fig-factors">
+  <svg class="plot" viewBox="0 0 312 244" width="312" height="244" role="img" aria-label="j가 0부터 7까지 두 비율. 20번 고치기는 1.00, 1.00, 0.93, 0.68, 0.47, 0.33, 0.24, 0.19. 벌점은 0.95, 0.91, 0.71, 0.53, 0.38, 0.29, 0.22, 0.17">
+<path d="M36.0 200.0L306.0 200.0" class="grid"/>
+<text x="30.0" y="204.0" class="tick" text-anchor="end">0</text>
+<path d="M36.0 120.0L306.0 120.0" class="grid"/>
+<text x="30.0" y="124.0" class="tick" text-anchor="end">0.5</text>
+<path d="M36.0 40.0L306.0 40.0" class="grid"/>
+<text x="30.0" y="44.0" class="tick" text-anchor="end">1</text>
+<rect x="42" y="40.0" width="12" height="160.0" style="fill:var(--accent)"/>
+<rect x="55" y="47.6" width="12" height="152.4" style="fill:var(--warm);fill-opacity:.55;stroke:var(--warm)"/>
+<text x="54.0" y="218.0" class="tick" text-anchor="middle">0</text>
+<rect x="75" y="40.0" width="12" height="160.0" style="fill:var(--accent)"/>
+<rect x="88" y="54.5" width="12" height="145.5" style="fill:var(--warm);fill-opacity:.55;stroke:var(--warm)"/>
+<text x="87.0" y="218.0" class="tick" text-anchor="middle">1</text>
+<rect x="108" y="51.1" width="12" height="148.9" style="fill:var(--accent)"/>
+<rect x="121" y="85.7" width="12" height="114.3" style="fill:var(--warm);fill-opacity:.55;stroke:var(--warm)"/>
+<text x="120.0" y="218.0" class="tick" text-anchor="middle">2</text>
+<rect x="141" y="91.0" width="12" height="109.0" style="fill:var(--accent)"/>
+<rect x="154" y="115.8" width="12" height="84.2" style="fill:var(--warm);fill-opacity:.55;stroke:var(--warm)"/>
+<text x="153.0" y="218.0" class="tick" text-anchor="middle">3</text>
+<rect x="174" y="124.8" width="12" height="75.2" style="fill:var(--accent)"/>
+<rect x="187" y="138.5" width="12" height="61.5" style="fill:var(--warm);fill-opacity:.55;stroke:var(--warm)"/>
+<text x="186.0" y="218.0" class="tick" text-anchor="middle">4</text>
+<rect x="207" y="146.8" width="12" height="53.2" style="fill:var(--accent)"/>
+<rect x="220" y="154.3" width="12" height="45.7" style="fill:var(--warm);fill-opacity:.55;stroke:var(--warm)"/>
+<text x="219.0" y="218.0" class="tick" text-anchor="middle">5</text>
+<rect x="240" y="161.0" width="12" height="39.0" style="fill:var(--accent)"/>
+<rect x="253" y="165.2" width="12" height="34.8" style="fill:var(--warm);fill-opacity:.55;stroke:var(--warm)"/>
+<text x="252.0" y="218.0" class="tick" text-anchor="middle">6</text>
+<rect x="273" y="170.3" width="12" height="29.7" style="fill:var(--accent)"/>
+<rect x="286" y="172.9" width="12" height="27.1" style="fill:var(--warm);fill-opacity:.55;stroke:var(--warm)"/>
+<text x="285.0" y="218.0" class="tick" text-anchor="middle">7</text>
+<text x="306.0" y="238.0" class="axis-label" text-anchor="end">항의 번호 j(0은 일정한 수)</text>
+<rect x="92" y="6" width="12" height="12" style="fill:var(--accent)"/>
+<text x="109.0" y="17.0" class="label" text-anchor="start">20번 고치기</text>
+<rect x="202" y="6" width="12" height="12" style="fill:var(--warm);fill-opacity:.55;stroke:var(--warm)"/>
+<text x="219.0" y="17.0" class="label" text-anchor="start">벌점 λ = 0.8</text>
+</svg>
+  <figcaption><b>20번 고치기와 $\lambda=\frac{16}{20}=0.8$인 벌점.</b> 기온의 예에서 곱하는 비율이다. $j$가 8 이상이면 두 비율의 차가 0.02보다 작아 그리지 않았다.</figcaption>
+</figure>
+
+<p>둘 다 느린 출렁임은 많이 남기고 빠른 출렁임은 많이 줄인다. 하지만 같지는 않다. 기온의 예에서 $j\ge1$인 방향 하나를 정하면 두 비율이 같아지는 $\lambda$가 있지만, 여러 방향에서 한꺼번에 같게 할 수 있는 것은 아니다. 예를 들어 한 번 고친 비율 $\eta\sigma_i^2$은 $\sigma_i^2$에 비례하지만 ridge의 비율은 비례하지 않는다.</p>
+
+<h2 id="often">멈추는 편이 언제나 나을까</h2>
+
+<p>온도계의 오차가 달랐어도 검증 오차가 다시 커졌을까? 먼저 기록의 벡터를 나눈 $u_i$ 방향 하나만 보자. 그 방향에서 실제 기온의 성분이 $c$이고 훈련 기록에는 평균 0, 분산 $s^2$인 오차 $e$가 더해졌다고 하자. 비율 $f$만큼 배웠으면 예측의 성분은 $f(c+e)$다. 실제 성분과의 차는 $-(1-f)c+fe$이므로, 훈련 기록을 다시 만들어 가며 그 제곱을 평균하면 다음과 같다.</p>
+$$q(f)=(1-f)^2c^2+f^2s^2$$
+
+<p>첫 항은 덜 배워서 생긴 오차이고, 둘째 항은 온도계의 오차까지 배워서 생긴 오차다. $q'(1)=2s^2\gt0$이므로 $f$가 1에 가까워지는 마지막 구간에서는 오차가 커진다. 여러 방향을 더해도 그렇다.</p>
+
+<p>조건은 이렇다. 훈련 기록과 같은 시각에 새 기록을 얻는다. 온도계의 오차는 모두 서로 독립이고 평균이 0, 분산이 $s^2\gt0$이다. 모든 방향에서 $0\lt\eta\sigma_i^2\le1$이고 적어도 한 방향에서는 1보다 작다. 그러면 0에서 시작할 때, <b>어느 횟수부터는 새 기록과 예측의 차를 제곱해 더한 값의 기댓값이 고칠 때마다 커진다.</b></p>
+
+<div class="box proof" id="proof-rise">
+  <p class="box-label">증명 · 어느 횟수부터는 제곱 오차의 기댓값이 계속 커진다</p>
+  <details>
+  <summary>증명 보기</summary>
+  <ol>
+  <li><b>기댓값에서 횟수에 따라 달라지는 것은 방향마다 구한 $q_i$의 합뿐이다.</b>
+  <ul>
+  <li>실제 기온의 벡터를 $\mu$, $c_i=u_i^T\mu$라 하고, $\mu$에서 $u_1,\ldots,u_r$ 방향의 성분을 뺀 나머지를 $\mu_\perp$라 하자. 예측의 $u_i$ 성분은 비율 $f_i$에 $u_i^Ty$를 곱한 것이다. 온도계의 오차는 서로 독립이므로 그 $u_i$ 성분의 평균은 0, 분산은 $s^2\|u_i\|^2=s^2$이다.</li>
+  <li>새로 기온을 잰 시각이 $n$개이고 그 오차는 예측과 독립이므로, 구하는 기댓값은 $ns^2+\|\mu_\perp\|^2+\sum_iq_i(f_i)$다.</li>
+  </ul>
+  </li>
+  <li><b>$f$가 $\frac{c_i^2}{c_i^2+s^2}$보다 크면 $q_i(f)$는 증가한다.</b> $q_i'(f)=2\bigl((c_i^2+s^2)f-c_i^2\bigr)$이기 때문이다. $s^2\gt0$이므로 $\frac{c_i^2}{c_i^2+s^2}$은 1보다 작다.</li>
+  <li><b>어느 횟수부터는 고칠 때마다 합이 커진다.</b> $f_i$는 모두 1에 수렴하므로, 어느 횟수부터는 모든 $i$에서 $f_i\gt\frac{c_i^2}{c_i^2+s^2}$이다. 그 뒤로 $f_i$는 줄지 않고, $\eta\sigma_i^2\lt1$인 방향에서는 고칠 때마다 커진다.</li>
+  </ol>
+  <p><b>이 증명이 뜻하는 것.</b> $f$가 1에 가까우면 $(1-f)^2c^2$은 이미 아주 작다. 이때 $f$가 더 커지면 이 항이 줄어드는 양보다 $f^2s^2$이 늘어나는 양이 크다.</p>
+  </details>
+</div>
+
+<p>언제부터 커지는지는 모르는 $c$에 따라 다르므로 검증 자료가 필요하다. 기록 한 쌍에서는 기댓값과 다를 수도 있다.</p>
+
+<figure id="fig-many">
+  <svg class="plot" viewBox="0 0 312 270" width="312" height="270" role="img" aria-label="기록 열두 쌍의 검증 오차. 기댓값은 19번에서 가장 작고 0.5로 커진다. 한 쌍에서는 5000번 고칠 때까지 검증 오차가 줄어든다.">
+<path d="M42.0 224.0L298.0 224.0" class="grid"/>
+<text x="36.0" y="228.0" class="tick" text-anchor="end">0</text>
+<path d="M42.0 176.7L298.0 176.7" class="grid"/>
+<text x="36.0" y="180.7" class="tick" text-anchor="end">0.25</text>
+<path d="M42.0 129.5L298.0 129.5" class="grid"/>
+<text x="36.0" y="133.5" class="tick" text-anchor="end">0.5</text>
+<path d="M42.0 82.2L298.0 82.2" class="grid"/>
+<text x="36.0" y="86.2" class="tick" text-anchor="end">0.75</text>
+<path d="M42.0 34.9L298.0 34.9" class="grid"/>
+<text x="36.0" y="38.9" class="tick" text-anchor="end">1</text>
+<path d="M42.0 224.0L42.0 229.0" class="axis"/>
+<text x="42.0" y="244.0" class="tick" text-anchor="middle">1</text>
+<path d="M111.2 224.0L111.2 229.0" class="axis"/>
+<text x="111.2" y="244.0" class="tick" text-anchor="middle">10</text>
+<path d="M180.4 224.0L180.4 229.0" class="axis"/>
+<text x="180.4" y="244.0" class="tick" text-anchor="middle">100</text>
+<path d="M249.6 224.0L249.6 229.0" class="axis"/>
+<text x="249.6" y="244.0" class="tick" text-anchor="middle">1000</text>
+<text x="298.0" y="263.0" class="axis-label" text-anchor="end">고친 횟수(번)</text>
+<path d="M42.0 126.0L62.8 128.5L75.0 131.5L83.7 135.6L90.4 140.1L95.9 144.4L100.5 148.1L104.5 151.3L108.0 154.0L111.2 156.2L114.1 158.0L116.7 159.5L119.1 160.7L121.3 161.7L123.4 162.5L125.3 163.1L127.2 163.7L128.9 164.1L132.0 164.8L133.5 165.0L134.9 165.2L136.2 165.3L138.7 165.5L139.9 165.6L142.2 165.6L143.2 165.6L145.2 165.5L147.1 165.4L148.9 165.2L150.5 165.0L152.1 164.8L153.6 164.5L155.0 164.2L157.1 163.8L159.0 163.3L160.8 162.8L162.4 162.3L164.0 161.8L165.6 161.2L167.5 160.5L169.3 159.7L171.0 159.0L172.6 158.2L174.5 157.3L175.9 156.5L177.6 155.6L179.5 154.5L181.3 153.4L183.0 152.3L184.6 151.3L186.4 150.1L188.1 148.9L189.7 147.8L191.4 146.6L193.2 145.2L194.9 143.9L196.7 142.5L198.4 141.2L200.0 140.0L201.8 138.6L203.6 137.3L205.2 136.0L207.0 134.6L208.7 133.4L210.4 132.1L212.1 130.9L213.8 129.7L215.6 128.5L217.3 127.4L219.0 126.3L220.7 125.3L222.4 124.3L224.1 123.4L225.8 122.6L227.6 121.7L229.3 121.0L231.0 120.3L232.7 119.7L234.4 119.2L236.2 118.6L237.9 118.2L239.6 117.8L241.3 117.4L243.0 117.1L244.7 116.8L246.5 116.6L248.2 116.3L249.9 116.1L251.6 116.0L253.3 115.8L255.1 115.7L256.8 115.6L258.5 115.5L260.2 115.4L261.9 115.4L263.6 115.3L265.4 115.3L267.1 115.2L268.8 115.2L270.5 115.2L272.2 115.2L273.9 115.1L275.7 115.1L277.4 115.1L279.1 115.1L280.8 115.1L282.5 115.1L284.3 115.1L286.0 115.1L287.7 115.1L289.4 115.1L291.1 115.1L292.8 115.1L294.6 115.1L296.3 115.1L298.0 115.1" class="line accent" style="stroke-width:1.2;stroke-opacity:.6"/>
+<path d="M42.0 121.8L62.8 132.8L75.0 140.8L83.7 147.0L90.4 151.8L95.9 155.7L100.5 158.8L104.5 161.2L108.0 163.2L111.2 164.7L114.1 166.0L116.7 167.1L119.1 167.9L121.3 168.6L123.4 169.2L125.3 169.7L127.2 170.1L128.9 170.5L132.0 171.1L133.5 171.3L134.9 171.5L136.2 171.7L138.7 172.0L139.9 172.2L142.2 172.4L143.2 172.5L145.2 172.7L147.1 172.8L148.9 172.9L150.5 173.0L152.1 173.1L153.6 173.2L155.0 173.3L157.1 173.4L159.0 173.4L160.8 173.5L162.4 173.5L164.0 173.6L165.6 173.6L167.5 173.7L169.3 173.7L171.0 173.7L172.6 173.7L174.5 173.8L175.9 173.8L177.6 173.8L179.5 173.9L181.3 173.9L183.0 174.0L184.6 174.1L186.4 174.1L188.1 174.2L189.7 174.3L191.4 174.4L193.2 174.5L194.9 174.6L196.7 174.8L198.4 174.9L200.0 175.0L201.8 175.2L203.6 175.4L205.2 175.5L207.0 175.7L208.7 175.9L210.4 176.0L212.1 176.2L213.8 176.4L215.6 176.5L217.3 176.7L219.0 176.8L220.7 177.0L222.4 177.1L224.1 177.3L225.8 177.4L227.6 177.5L229.3 177.6L231.0 177.7L232.7 177.9L234.4 178.0L236.2 178.1L237.9 178.1L239.6 178.2L241.3 178.3L243.0 178.4L244.7 178.5L246.5 178.5L248.2 178.6L249.9 178.6L251.6 178.7L253.3 178.7L255.1 178.8L256.8 178.8L258.5 178.9L260.2 178.9L261.9 178.9L263.6 178.9L265.4 179.0L267.1 179.0L268.8 179.0L270.5 179.0L272.2 179.0L273.9 179.0L275.7 179.0L277.4 179.0L279.1 179.0L280.8 179.0L282.5 179.0L284.3 179.0L286.0 179.0L287.7 179.0L289.4 179.0L291.1 179.0L292.8 179.0L294.6 179.0L296.3 179.0L298.0 179.0" class="line accent dashed" style="stroke-width:2.2"/>
+<path d="M42.0 134.3L62.8 147.1L75.0 156.5L83.7 163.4L90.4 168.5L95.9 172.3L100.5 175.0L104.5 176.9L108.0 178.2L111.2 179.1L114.1 179.6L116.7 179.8L119.1 179.9L121.3 179.8L123.4 179.5L125.3 179.2L127.2 178.8L128.9 178.4L132.0 177.4L133.5 176.9L134.9 176.3L136.2 175.7L138.7 174.6L139.9 174.0L142.2 172.9L143.2 172.3L145.2 171.2L147.1 170.1L148.9 169.0L150.5 167.9L152.1 166.8L153.6 165.8L155.0 164.8L157.1 163.3L159.0 161.9L160.8 160.6L162.4 159.3L164.0 158.1L165.6 156.9L167.5 155.5L169.3 154.1L171.0 152.8L172.6 151.6L174.5 150.3L175.9 149.3L177.6 148.1L179.5 146.8L181.3 145.6L183.0 144.5L184.6 143.6L186.4 142.5L188.1 141.6L189.7 140.8L191.4 139.9L193.2 139.0L194.9 138.2L196.7 137.4L198.4 136.7L200.0 136.1L201.8 135.4L203.6 134.8L205.2 134.3L207.0 133.7L208.7 133.2L210.4 132.7L212.1 132.3L213.8 131.8L215.6 131.4L217.3 131.1L219.0 130.7L220.7 130.4L222.4 130.1L224.1 129.8L225.8 129.5L227.6 129.2L229.3 129.0L231.0 128.7L232.7 128.5L234.4 128.3L236.2 128.1L237.9 127.9L239.6 127.7L241.3 127.5L243.0 127.3L244.7 127.1L246.5 127.0L248.2 126.8L249.9 126.7L251.6 126.6L253.3 126.5L255.1 126.4L256.8 126.3L258.5 126.2L260.2 126.1L261.9 126.1L263.6 126.0L265.4 125.9L267.1 125.9L268.8 125.9L270.5 125.8L272.2 125.8L273.9 125.8L275.7 125.8L277.4 125.8L279.1 125.8L280.8 125.8L282.5 125.8L284.3 125.7L286.0 125.7L287.7 125.7L289.4 125.7L291.1 125.7L292.8 125.7L294.6 125.7L296.3 125.7L298.0 125.7" class="line accent" style="stroke-width:1.2;stroke-opacity:.6"/>
+<path d="M42.0 73.1L62.8 90.3L75.0 103.1L83.7 112.7L90.4 120.1L95.9 125.8L100.5 130.2L104.5 133.6L108.0 136.3L111.2 138.4L114.1 140.1L116.7 141.4L119.1 142.5L121.3 143.4L123.4 144.1L125.3 144.7L127.2 145.2L128.9 145.7L132.0 146.4L133.5 146.7L134.9 146.9L136.2 147.2L138.7 147.6L139.9 147.8L142.2 148.1L143.2 148.3L145.2 148.6L147.1 148.8L148.9 149.0L150.5 149.2L152.1 149.4L153.6 149.6L155.0 149.7L157.1 149.9L159.0 150.1L160.8 150.3L162.4 150.4L164.0 150.5L165.6 150.6L167.5 150.6L169.3 150.7L171.0 150.7L172.6 150.7L174.5 150.6L175.9 150.6L177.6 150.5L179.5 150.3L181.3 150.2L183.0 150.0L184.6 149.8L186.4 149.5L188.1 149.2L189.7 148.9L191.4 148.5L193.2 148.1L194.9 147.7L196.7 147.2L198.4 146.8L200.0 146.3L201.8 145.7L203.6 145.2L205.2 144.6L207.0 144.0L208.7 143.3L210.4 142.7L212.1 142.1L213.8 141.4L215.6 140.7L217.3 140.0L219.0 139.4L220.7 138.7L222.4 138.0L224.1 137.4L225.8 136.7L227.6 136.1L229.3 135.5L231.0 134.9L232.7 134.3L234.4 133.8L236.2 133.2L237.9 132.8L239.6 132.3L241.3 131.9L243.0 131.4L244.7 131.1L246.5 130.7L248.2 130.4L249.9 130.1L251.6 129.8L253.3 129.6L255.1 129.4L256.8 129.2L258.5 129.0L260.2 128.9L261.9 128.7L263.6 128.6L265.4 128.5L267.1 128.5L268.8 128.4L270.5 128.3L272.2 128.3L273.9 128.3L275.7 128.2L277.4 128.2L279.1 128.2L280.8 128.2L282.5 128.2L284.3 128.2L286.0 128.2L287.7 128.2L289.4 128.2L291.1 128.2L292.8 128.2L294.6 128.2L296.3 128.2L298.0 128.2" class="line accent" style="stroke-width:1.2;stroke-opacity:.6"/>
+<path d="M42.0 43.2L62.8 64.5L75.0 79.7L83.7 91.5L90.4 100.9L95.9 108.6L100.5 115.0L104.5 120.3L108.0 124.7L111.2 128.4L114.1 131.6L116.7 134.2L119.1 136.5L121.3 138.4L123.4 140.1L125.3 141.5L127.2 142.7L128.9 143.7L132.0 145.4L133.5 146.0L134.9 146.6L136.2 147.0L138.7 147.7L139.9 148.0L142.2 148.3L143.2 148.5L145.2 148.6L147.1 148.6L148.9 148.6L150.5 148.4L152.1 148.2L153.6 148.0L155.0 147.7L157.1 147.2L159.0 146.7L160.8 146.1L162.4 145.5L164.0 144.9L165.6 144.3L167.5 143.4L169.3 142.6L171.0 141.8L172.6 141.0L174.5 140.0L175.9 139.2L177.6 138.3L179.5 137.2L181.3 136.1L183.0 135.1L184.6 134.1L186.4 133.0L188.1 131.9L189.7 130.9L191.4 129.7L193.2 128.5L194.9 127.3L196.7 126.1L198.4 124.9L200.0 123.7L201.8 122.4L203.6 121.2L205.2 120.0L207.0 118.7L208.7 117.5L210.4 116.3L212.1 115.1L213.8 113.9L215.6 112.7L217.3 111.5L219.0 110.3L220.7 109.2L222.4 108.1L224.1 107.0L225.8 106.0L227.6 105.0L229.3 104.0L231.0 103.1L232.7 102.2L234.4 101.3L236.2 100.5L237.9 99.8L239.6 99.0L241.3 98.4L243.0 97.7L244.7 97.1L246.5 96.6L248.2 96.1L249.9 95.6L251.6 95.2L253.3 94.8L255.1 94.5L256.8 94.1L258.5 93.9L260.2 93.6L261.9 93.4L263.6 93.3L265.4 93.1L267.1 93.0L268.8 92.9L270.5 92.8L272.2 92.7L273.9 92.7L275.7 92.6L277.4 92.6L279.1 92.6L280.8 92.5L282.5 92.5L284.3 92.5L286.0 92.5L287.7 92.5L289.4 92.5L291.1 92.5L292.8 92.5L294.6 92.5L296.3 92.5L298.0 92.5" class="line accent" style="stroke-width:1.2;stroke-opacity:.6"/>
+<path d="M42.0 87.6L62.8 100.5L75.0 110.5L83.7 118.3L90.4 124.4L95.9 129.2L100.5 133.0L104.5 136.1L108.0 138.5L111.2 140.4L114.1 141.9L116.7 143.1L119.1 144.1L121.3 144.8L123.4 145.4L125.3 145.9L127.2 146.3L128.9 146.6L132.0 147.0L133.5 147.1L134.9 147.2L136.2 147.3L138.7 147.3L139.9 147.3L142.2 147.3L143.2 147.2L145.2 147.1L147.1 147.0L148.9 146.9L150.5 146.7L152.1 146.6L153.6 146.5L155.0 146.3L157.1 146.1L159.0 145.9L160.8 145.7L162.4 145.5L164.0 145.3L165.6 145.1L167.5 144.8L169.3 144.6L171.0 144.4L172.6 144.2L174.5 143.9L175.9 143.7L177.6 143.4L179.5 143.1L181.3 142.9L183.0 142.6L184.6 142.4L186.4 142.1L188.1 141.8L189.7 141.6L191.4 141.3L193.2 141.1L194.9 140.9L196.7 140.6L198.4 140.5L200.0 140.3L201.8 140.1L203.6 140.0L205.2 139.9L207.0 139.8L208.7 139.7L210.4 139.7L212.1 139.6L213.8 139.6L215.6 139.7L217.3 139.7L219.0 139.8L220.7 139.9L222.4 140.0L224.1 140.1L225.8 140.2L227.6 140.4L229.3 140.5L231.0 140.7L232.7 140.8L234.4 141.0L236.2 141.1L237.9 141.3L239.6 141.4L241.3 141.6L243.0 141.7L244.7 141.8L246.5 141.9L248.2 142.1L249.9 142.2L251.6 142.2L253.3 142.3L255.1 142.4L256.8 142.5L258.5 142.5L260.2 142.6L261.9 142.6L263.6 142.7L265.4 142.7L267.1 142.7L268.8 142.7L270.5 142.7L272.2 142.8L273.9 142.8L275.7 142.8L277.4 142.8L279.1 142.8L280.8 142.8L282.5 142.8L284.3 142.8L286.0 142.8L287.7 142.8L289.4 142.8L291.1 142.8L292.8 142.8L294.6 142.8L296.3 142.8L298.0 142.8" class="line accent" style="stroke-width:1.2;stroke-opacity:.6"/>
+<path d="M42.0 178.2L62.8 186.1L75.0 191.8L83.7 195.8L90.4 198.5L95.9 200.4L100.5 201.6L104.5 202.4L108.0 202.7L111.2 202.9L114.1 202.8L116.7 202.6L119.1 202.4L121.3 202.1L123.4 201.7L125.3 201.3L127.2 200.9L128.9 200.5L132.0 199.7L133.5 199.4L134.9 199.0L136.2 198.6L138.7 198.0L139.9 197.6L142.2 197.0L143.2 196.7L145.2 196.2L147.1 195.6L148.9 195.1L150.5 194.7L152.1 194.2L153.6 193.8L155.0 193.3L157.1 192.7L159.0 192.1L160.8 191.6L162.4 191.0L164.0 190.5L165.6 190.0L167.5 189.4L169.3 188.8L171.0 188.2L172.6 187.6L174.5 186.9L175.9 186.4L177.6 185.8L179.5 185.0L181.3 184.3L183.0 183.6L184.6 183.0L186.4 182.2L188.1 181.4L189.7 180.7L191.4 179.9L193.2 179.0L194.9 178.2L196.7 177.2L198.4 176.3L200.0 175.4L201.8 174.4L203.6 173.4L205.2 172.4L207.0 171.2L208.7 170.1L210.4 169.0L212.1 167.8L213.8 166.6L215.6 165.4L217.3 164.1L219.0 162.8L220.7 161.5L222.4 160.2L224.1 158.9L225.8 157.6L227.6 156.2L229.3 154.9L231.0 153.5L232.7 152.2L234.4 150.9L236.2 149.6L237.9 148.4L239.6 147.2L241.3 146.1L243.0 145.0L244.7 144.0L246.5 143.0L248.2 142.1L249.9 141.3L251.6 140.5L253.3 139.8L255.1 139.2L256.8 138.7L258.5 138.2L260.2 137.7L261.9 137.4L263.6 137.1L265.4 136.8L267.1 136.6L268.8 136.4L270.5 136.3L272.2 136.2L273.9 136.1L275.7 136.0L277.4 135.9L279.1 135.9L280.8 135.9L282.5 135.9L284.3 135.8L286.0 135.8L287.7 135.8L289.4 135.8L291.1 135.8L292.8 135.8L294.6 135.8L296.3 135.8L298.0 135.8" class="line accent" style="stroke-width:1.2;stroke-opacity:.6"/>
+<path d="M42.0 121.2L62.8 133.5L75.0 141.0L83.7 145.6L90.4 148.4L95.9 149.7L100.5 150.1L104.5 149.8L108.0 149.0L111.2 147.9L114.1 146.5L116.7 145.0L119.1 143.4L121.3 141.8L123.4 140.2L125.3 138.6L127.2 137.0L128.9 135.4L132.0 132.4L133.5 131.0L134.9 129.6L136.2 128.3L138.7 125.7L139.9 124.5L142.2 122.2L143.2 121.1L145.2 119.0L147.1 117.1L148.9 115.2L150.5 113.5L152.1 111.8L153.6 110.2L155.0 108.7L157.1 106.6L159.0 104.6L160.8 102.8L162.4 101.1L164.0 99.5L165.6 98.1L167.5 96.3L169.3 94.7L171.0 93.2L172.6 91.9L174.5 90.4L175.9 89.3L177.6 88.2L179.5 86.9L181.3 85.8L183.0 84.9L184.6 84.1L186.4 83.3L188.1 82.6L189.7 82.0L191.4 81.4L193.2 80.9L194.9 80.4L196.7 80.0L198.4 79.6L200.0 79.3L201.8 78.9L203.6 78.6L205.2 78.4L207.0 78.1L208.7 77.8L210.4 77.6L212.1 77.3L213.8 77.1L215.6 76.8L217.3 76.6L219.0 76.3L220.7 76.1L222.4 75.8L224.1 75.6L225.8 75.3L227.6 75.1L229.3 74.8L231.0 74.6L232.7 74.3L234.4 74.1L236.2 73.8L237.9 73.6L239.6 73.4L241.3 73.2L243.0 73.0L244.7 72.8L246.5 72.7L248.2 72.5L249.9 72.4L251.6 72.3L253.3 72.2L255.1 72.1L256.8 72.0L258.5 72.0L260.2 71.9L261.9 71.9L263.6 71.8L265.4 71.8L267.1 71.8L268.8 71.8L270.5 71.8L272.2 71.7L273.9 71.7L275.7 71.7L277.4 71.7L279.1 71.7L280.8 71.7L282.5 71.7L284.3 71.7L286.0 71.7L287.7 71.7L289.4 71.7L291.1 71.7L292.8 71.7L294.6 71.7L296.3 71.7L298.0 71.7" class="line accent" style="stroke-width:1.2;stroke-opacity:.6"/>
+<path d="M42.0 103.9L62.8 115.6L75.0 124.8L83.7 132.3L90.4 138.3L95.9 143.1L100.5 147.1L104.5 150.3L108.0 152.9L111.2 155.0L114.1 156.7L116.7 158.1L119.1 159.2L121.3 160.1L123.4 160.8L125.3 161.4L127.2 161.8L128.9 162.2L132.0 162.6L133.5 162.8L134.9 162.8L136.2 162.9L138.7 162.8L139.9 162.8L142.2 162.6L143.2 162.5L145.2 162.2L147.1 161.9L148.9 161.6L150.5 161.3L152.1 161.0L153.6 160.7L155.0 160.3L157.1 159.9L159.0 159.4L160.8 159.0L162.4 158.6L164.0 158.2L165.6 157.8L167.5 157.3L169.3 156.9L171.0 156.5L172.6 156.2L174.5 155.8L175.9 155.5L177.6 155.1L179.5 154.8L181.3 154.4L183.0 154.1L184.6 153.8L186.4 153.6L188.1 153.3L189.7 153.0L191.4 152.8L193.2 152.5L194.9 152.3L196.7 152.0L198.4 151.7L200.0 151.5L201.8 151.2L203.6 150.9L205.2 150.7L207.0 150.4L208.7 150.1L210.4 149.8L212.1 149.4L213.8 149.1L215.6 148.7L217.3 148.3L219.0 147.9L220.7 147.5L222.4 147.0L224.1 146.6L225.8 146.1L227.6 145.6L229.3 145.1L231.0 144.6L232.7 144.1L234.4 143.6L236.2 143.1L237.9 142.6L239.6 142.1L241.3 141.6L243.0 141.1L244.7 140.7L246.5 140.3L248.2 139.9L249.9 139.5L251.6 139.2L253.3 138.9L255.1 138.6L256.8 138.3L258.5 138.1L260.2 137.9L261.9 137.8L263.6 137.6L265.4 137.5L267.1 137.4L268.8 137.3L270.5 137.3L272.2 137.2L273.9 137.2L275.7 137.1L277.4 137.1L279.1 137.1L280.8 137.1L282.5 137.1L284.3 137.1L286.0 137.1L287.7 137.1L289.4 137.1L291.1 137.1L292.8 137.1L294.6 137.1L296.3 137.1L298.0 137.1" class="line accent" style="stroke-width:1.2;stroke-opacity:.6"/>
+<path d="M42.0 137.0L62.8 153.8L75.0 164.9L83.7 172.7L90.4 178.3L95.9 182.2L100.5 184.8L104.5 186.5L108.0 187.5L111.2 188.0L114.1 188.1L116.7 188.0L119.1 187.8L121.3 187.4L123.4 187.0L125.3 186.5L127.2 186.1L128.9 185.7L132.0 184.8L133.5 184.5L134.9 184.1L136.2 183.8L138.7 183.3L139.9 183.1L142.2 182.7L143.2 182.5L145.2 182.3L147.1 182.1L148.9 181.9L150.5 181.8L152.1 181.7L153.6 181.7L155.0 181.6L157.1 181.6L159.0 181.6L160.8 181.6L162.4 181.7L164.0 181.7L165.6 181.8L167.5 181.9L169.3 181.9L171.0 182.0L172.6 182.1L174.5 182.2L175.9 182.2L177.6 182.3L179.5 182.4L181.3 182.5L183.0 182.5L184.6 182.6L186.4 182.6L188.1 182.7L189.7 182.7L191.4 182.7L193.2 182.7L194.9 182.7L196.7 182.6L198.4 182.6L200.0 182.5L201.8 182.4L203.6 182.3L205.2 182.1L207.0 182.0L208.7 181.8L210.4 181.6L212.1 181.4L213.8 181.2L215.6 181.0L217.3 180.7L219.0 180.5L220.7 180.2L222.4 180.0L224.1 179.7L225.8 179.4L227.6 179.1L229.3 178.8L231.0 178.5L232.7 178.2L234.4 178.0L236.2 177.7L237.9 177.4L239.6 177.2L241.3 176.9L243.0 176.7L244.7 176.5L246.5 176.3L248.2 176.1L249.9 175.9L251.6 175.8L253.3 175.6L255.1 175.5L256.8 175.4L258.5 175.3L260.2 175.2L261.9 175.1L263.6 175.0L265.4 175.0L267.1 174.9L268.8 174.9L270.5 174.9L272.2 174.8L273.9 174.8L275.7 174.8L277.4 174.8L279.1 174.8L280.8 174.8L282.5 174.8L284.3 174.8L286.0 174.8L287.7 174.8L289.4 174.8L291.1 174.8L292.8 174.8L294.6 174.8L296.3 174.8L298.0 174.8" class="line accent" style="stroke-width:1.2;stroke-opacity:.6"/>
+<path d="M42.0 47.9L62.8 66.7L75.0 81.7L83.7 93.9L90.4 103.9L95.9 112.1L100.5 118.7L104.5 124.1L108.0 128.5L111.2 132.1L114.1 135.0L116.7 137.4L119.1 139.4L121.3 141.0L123.4 142.3L125.3 143.4L127.2 144.3L128.9 145.0L132.0 146.1L133.5 146.5L134.9 146.8L136.2 147.0L138.7 147.3L139.9 147.4L142.2 147.5L143.2 147.5L145.2 147.4L147.1 147.3L148.9 147.1L150.5 146.9L152.1 146.6L153.6 146.3L155.0 146.1L157.1 145.6L159.0 145.1L160.8 144.7L162.4 144.2L164.0 143.7L165.6 143.2L167.5 142.5L169.3 141.9L171.0 141.3L172.6 140.6L174.5 139.8L175.9 139.2L177.6 138.5L179.5 137.6L181.3 136.7L183.0 135.9L184.6 135.1L186.4 134.3L188.1 133.4L189.7 132.6L191.4 131.7L193.2 130.8L194.9 130.0L196.7 129.1L198.4 128.2L200.0 127.4L201.8 126.6L203.6 125.8L205.2 125.0L207.0 124.2L208.7 123.4L210.4 122.7L212.1 122.0L213.8 121.2L215.6 120.5L217.3 119.8L219.0 119.1L220.7 118.4L222.4 117.8L224.1 117.1L225.8 116.5L227.6 115.8L229.3 115.2L231.0 114.6L232.7 114.0L234.4 113.4L236.2 112.9L237.9 112.3L239.6 111.8L241.3 111.3L243.0 110.9L244.7 110.5L246.5 110.1L248.2 109.7L249.9 109.4L251.6 109.1L253.3 108.8L255.1 108.5L256.8 108.3L258.5 108.1L260.2 108.0L261.9 107.8L263.6 107.7L265.4 107.6L267.1 107.5L268.8 107.4L270.5 107.4L272.2 107.3L273.9 107.3L275.7 107.3L277.4 107.3L279.1 107.2L280.8 107.2L282.5 107.2L284.3 107.2L286.0 107.2L287.7 107.2L289.4 107.2L291.1 107.2L292.8 107.2L294.6 107.2L296.3 107.2L298.0 107.2" class="line accent" style="stroke-width:1.2;stroke-opacity:.6"/>
+<path d="M42.0 64.4L62.8 81.9L75.0 94.0L83.7 102.4L90.4 108.3L95.9 112.3L100.5 114.9L104.5 116.6L108.0 117.5L111.2 117.8L114.1 117.8L116.7 117.4L119.1 116.9L121.3 116.1L123.4 115.3L125.3 114.5L127.2 113.5L128.9 112.6L132.0 110.7L133.5 109.8L134.9 108.8L136.2 107.9L138.7 106.2L139.9 105.4L142.2 103.8L143.2 103.1L145.2 101.7L147.1 100.3L148.9 99.1L150.5 98.0L152.1 96.9L153.6 95.9L155.0 95.0L157.1 93.7L159.0 92.6L160.8 91.5L162.4 90.6L164.0 89.7L165.6 88.9L167.5 87.9L169.3 87.1L171.0 86.3L172.6 85.6L174.5 84.8L175.9 84.2L177.6 83.6L179.5 82.9L181.3 82.3L183.0 81.7L184.6 81.2L186.4 80.7L188.1 80.3L189.7 79.9L191.4 79.5L193.2 79.1L194.9 78.8L196.7 78.5L198.4 78.2L200.0 77.9L201.8 77.7L203.6 77.4L205.2 77.2L207.0 77.0L208.7 76.8L210.4 76.6L212.1 76.3L213.8 76.1L215.6 75.9L217.3 75.6L219.0 75.4L220.7 75.1L222.4 74.8L224.1 74.5L225.8 74.2L227.6 73.9L229.3 73.6L231.0 73.3L232.7 72.9L234.4 72.6L236.2 72.3L237.9 71.9L239.6 71.6L241.3 71.3L243.0 71.0L244.7 70.7L246.5 70.4L248.2 70.1L249.9 69.8L251.6 69.6L253.3 69.4L255.1 69.2L256.8 69.0L258.5 68.8L260.2 68.7L261.9 68.5L263.6 68.4L265.4 68.3L267.1 68.3L268.8 68.2L270.5 68.1L272.2 68.1L273.9 68.0L275.7 68.0L277.4 68.0L279.1 68.0L280.8 68.0L282.5 68.0L284.3 68.0L286.0 68.0L287.7 67.9L289.4 67.9L291.1 67.9L292.8 67.9L294.6 67.9L296.3 67.9L298.0 67.9" class="line accent" style="stroke-width:1.2;stroke-opacity:.6"/>
+<path d="M42.0 105.0L62.8 119.5L75.0 130.1L83.7 138.1L90.4 144.2L95.9 148.9L100.5 152.5L104.5 155.2L108.0 157.3L111.2 158.9L114.1 160.0L116.7 160.9L119.1 161.5L121.3 162.0L123.4 162.3L125.3 162.5L127.2 162.7L128.9 162.7L132.0 162.8L133.5 162.7L134.9 162.7L136.2 162.6L138.7 162.4L139.9 162.3L142.2 162.1L143.2 162.0L145.2 161.7L147.1 161.5L148.9 161.2L150.5 161.0L152.1 160.7L153.6 160.5L155.0 160.2L157.1 159.8L159.0 159.5L160.8 159.1L162.4 158.7L164.0 158.4L165.6 158.0L167.5 157.6L169.3 157.1L171.0 156.7L172.6 156.2L174.5 155.7L175.9 155.3L177.6 154.8L179.5 154.2L181.3 153.6L183.0 153.1L184.6 152.6L186.4 152.0L188.1 151.4L189.7 150.9L191.4 150.2L193.2 149.6L194.9 149.0L196.7 148.3L198.4 147.7L200.0 147.0L201.8 146.4L203.6 145.7L205.2 145.1L207.0 144.4L208.7 143.7L210.4 143.0L212.1 142.4L213.8 141.7L215.6 141.0L217.3 140.3L219.0 139.7L220.7 139.1L222.4 138.4L224.1 137.8L225.8 137.2L227.6 136.6L229.3 136.1L231.0 135.5L232.7 135.0L234.4 134.5L236.2 134.0L237.9 133.5L239.6 133.1L241.3 132.7L243.0 132.3L244.7 132.0L246.5 131.6L248.2 131.4L249.9 131.1L251.6 130.8L253.3 130.6L255.1 130.4L256.8 130.3L258.5 130.1L260.2 130.0L261.9 129.9L263.6 129.8L265.4 129.7L267.1 129.7L268.8 129.6L270.5 129.6L272.2 129.5L273.9 129.5L275.7 129.5L277.4 129.5L279.1 129.5L280.8 129.5L282.5 129.5L284.3 129.5L286.0 129.5L287.7 129.5L289.4 129.5L291.1 129.5L292.8 129.5L294.6 129.5L296.3 129.5L298.0 129.5" class="line curve" style="stroke-width:3.6"/>
+<text x="298.0" y="29.2" class="label" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:5">굵은 선: 기댓값</text>
+<text x="298.0" y="50.0" class="label accent" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:5">점선: 끝에서 가장 작은 쌍</text>
+</svg>
+  <figcaption><b>기록 열두 쌍의 검증 오차와 기댓값.</b> 점선인 한 쌍에서는 검증 오차가 5000번에서 가장 작았다.</figcaption>
+</figure>
+
+<p>훈련 기록과 검증 기록을 같은 규칙으로 10만 쌍 만들어 5000번까지 훈련했다. 검증 오차는 약 0.7%에서는 5000번에 가장 작았고, 나머지에서는 그 전에 가장 작았다. 가장 작았던 때의 가중치를 쓰면 <a href="#note-records">새 기록의 오차</a>는 평균 0.333이고, 5000번 고친 가중치를 쓰면 0.500이다. 새 기록에도 온도계의 오차가 있으므로 실제 기온을 그대로 예측해도 0.25다.</p>
+
+<p>그런데 가장 작은 검증 오차를 평균하면 0.304로, 0.333보다 작다. 여러 검증 오차 가운데 <a href="892-cross-validation.html#smallest">가장 작은 값을 택했기</a> 때문이다. 그래서 새 기록의 오차는 이 값으로 적지 않고 <a href="892-cross-validation.html#test">시험 자료</a>로 추정한다.</p>
+
+<p>위의 증명은 선형 모형에만 쓸 수 있다. 하지만 <a href="#note-records">network로 한 실험</a>에서도 검증 오차는 대부분 다시 커졌고, 가장 작았던 때의 가중치가 새 기록을 평균적으로 더 잘 예측했다.</p>
+
+<div class="box proof" id="note-records">
+  <p class="box-label">덧붙임 · 기온의 기록과 수직인 열</p>
+  <details>
+  <summary>펼쳐 보기</summary>
+  <ul>
+  <li><b>기록을 만든 규칙.</b> 시각은 $x_i=\frac{i+1/2}{16}$ $(i=0,\ldots,15)$이다. 실제 기온 $6x(1-x^2)$에 평균 0, 표준편차 0.5인 정규분포의 오차를 서로 독립으로 더했다. 첫 그림의 기록만 흔한 모양을 정해 소수 첫째 자리로 반올림했다.</li>
+  <li><b>훈련 기록.</b> −0.4, 0.9, 1.5, 1.6, 2.3, 1.8, 1.3, 2.2, 2.5, 2.5, 1.9, 1.1, 2.9, 1.5, 1.2, 0.0</li>
+  <li><b>검증 기록.</b> −0.2, 0.9, 1.4, 0.8, 1.3, 1.5, 1.5, 1.8, 2.2, 1.4, 3.3, 1.4, 1.6, 2.3, 0.8, 0.4</li>
+  <li><b>Cosine의 합.</b> $1\le m\le31$인 정수 $m$에서 $\sum_i\cos m\pi x_i=0$이다. 0이 아닌 $2\sin\frac{m\pi}{32}$를 곱하면 각 항이 $\sin\frac{m\pi(i+1)}{16}-\sin\frac{m\pi i}{16}$이 되고, 모두 더하면 $\sin m\pi=0$만 남는다.</li>
+  <li><b>서로 다른 열.</b> $1\le l\lt j\le15$이면 $\cos j\pi x\cos l\pi x=\frac12\bigl(\cos(j+l)\pi x+\cos(j-l)\pi x\bigr)$이다. $j+l$과 $j-l$은 모두 1 이상 31 이하이므로, 두 cosine을 각각 모든 $x_i$에서 더하면 0이고 두 열의 내적도 0이다. $j=0$의 열과 다른 열의 내적 $\frac1j\sum_i\cos j\pi x_i$도 0이다.</li>
+  <li><b>열의 길이.</b> $1\le j\le15$이면 $\cos^2j\pi x=\frac12(1+\cos2j\pi x)$이고 $2\le2j\le30$이므로, 모든 $x_i$에서 더하면 $\frac{16}2=8$이다. $j$로 나눈 열의 길이의 제곱은 $\frac8{j^2}$이다.</li>
+  <li><b>새 기록의 오차.</b> 예측과 실제 기온의 차를 제곱해 16개 시각에서 평균하고, 새 온도계의 오차의 분산 0.25를 더했다.</li>
+  <li><b>Network의 실험.</b> Network 500개를 저마다 새 기록으로 훈련했다. 입력은 $2x-1$, hidden unit은 50개이고 ReLU를 쓴다. 가중치는 He initialization으로, hidden unit의 상수는 평균 0, 분산 1인 정규분포로 뽑고 마지막 상수는 0에서 시작한다. 제곱 오차의 평균을 Adam($\eta=0.01$)으로 줄인다. Adam의 나머지 설정은 글자 실험과 같다. 5000번 고치며 매번 검증 오차를 구한다. 약 98%에서 5000번의 검증 오차가 최솟값보다 5% 넘게 컸다. 새 기록의 오차는 5000번 고친 가중치를 쓰면 평균 약 0.47, 검증 오차가 가장 작았던 때의 가중치를 쓰면 약 0.32다.</li>
+  </ul>
+  </details>
+</div>
+
+<h2 id="guarantee">처음 보는 그림에서도 예측이 그대로일까</h2>
+
+<p>예를 더하는 방법도 가중치로 살펴보자. 맞바꾼 그림을 훈련에 넣으면, 훈련에 없던 그림에서도 맞바꾸기 전과 뒤의 예측이 같을까?</p>
+
+<p>입력의 성분이 둘, 예측이 $\beta_1x_1+\beta_2x_2$이고, 변형은 두 성분을 맞바꾸는 것이라고 하자. 훈련 자료가 입력 $(2,0)$, 답 1 하나뿐이면, 0에서 시작해 제곱 오차를 끝까지 줄일 때 가중치는 $\left(\frac12,0\right)$에 가까워진다. $(0,2)$의 예측은 0이다. 여기에 입력 $(0,2)$, 답 1을 더하면 가중치는 $\left(\frac12,\frac12\right)$에 가까워진다.</p>
+
+<figure id="fig-plane">
+  <div class="small-multiples two planes"><div><p class="cell-title">예 하나로 훈련</p><svg class="plot" viewBox="0 0 208 258" width="208" height="258" role="img" aria-label="예 하나로 훈련. (0, 2)의 예측은 0">
+<path d="M30.0 196.0L196.4 196.0" class="axis"/>
+<path d="M30.0 196.0L30.0 29.6" class="axis"/>
+<text x="82.0" y="213.0" class="tick" text-anchor="middle">1</text>
+<text x="22.0" y="148.0" class="tick" text-anchor="end">1</text>
+<text x="134.0" y="213.0" class="tick" text-anchor="middle">2</text>
+<text x="22.0" y="96.0" class="tick" text-anchor="end">2</text>
+<text x="186.0" y="213.0" class="tick" text-anchor="middle">3</text>
+<text x="22.0" y="44.0" class="tick" text-anchor="end">3</text>
+<path d="M30.0 196.0L191.2 34.8" class="line muted dashed"/>
+<path d="M82.0 196.0L82.0 34.8" class="line accent"/>
+<text x="78.0" y="47.8" class="label accent" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:5">0.5</text>
+<path d="M134.0 196.0L134.0 34.8" class="line accent"/>
+<text x="130.0" y="47.8" class="label accent" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:5">1</text>
+<path d="M186.0 196.0L186.0 34.8" class="line accent"/>
+<text x="182.0" y="47.8" class="label accent" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:5">1.5</text>
+<circle cx="134.0" cy="196.0" r="5.5" class="dot curve"/>
+<circle cx="30.0" cy="92.0" r="5" class="dot hollow"/>
+<text x="196.4" y="231.0" class="axis-label" text-anchor="end">x₁</text>
+<text x="37.0" y="34.8" class="axis-label" text-anchor="start">x₂</text>
+<text x="104.0" y="250.0" class="label" text-anchor="middle">(0, 2)의 예측: 0</text>
+</svg></div><div><p class="cell-title">맞바꾼 예도 훈련</p><svg class="plot" viewBox="0 0 208 258" width="208" height="258" role="img" aria-label="맞바꾼 예도 훈련. (0, 2)의 예측은 1">
+<path d="M30.0 196.0L196.4 196.0" class="axis"/>
+<path d="M30.0 196.0L30.0 29.6" class="axis"/>
+<text x="82.0" y="213.0" class="tick" text-anchor="middle">1</text>
+<text x="22.0" y="148.0" class="tick" text-anchor="end">1</text>
+<text x="134.0" y="213.0" class="tick" text-anchor="middle">2</text>
+<text x="22.0" y="96.0" class="tick" text-anchor="end">2</text>
+<text x="186.0" y="213.0" class="tick" text-anchor="middle">3</text>
+<text x="22.0" y="44.0" class="tick" text-anchor="end">3</text>
+<path d="M30.0 196.0L191.2 34.8" class="line muted dashed"/>
+<path d="M82.0 196.0L30.0 144.0" class="line accent"/>
+<text x="61.0" y="167.0" class="label accent" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:5">0.5</text>
+<path d="M134.0 196.0L30.0 92.0" class="line accent"/>
+<text x="87.0" y="141.0" class="label accent" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:5">1</text>
+<path d="M186.0 196.0L30.0 40.0" class="line accent"/>
+<text x="113.0" y="115.0" class="label accent" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:5">1.5</text>
+<circle cx="134.0" cy="196.0" r="5.5" class="dot curve"/>
+<circle cx="30.0" cy="92.0" r="5.5" class="dot curve"/>
+<text x="196.4" y="231.0" class="axis-label" text-anchor="end">x₁</text>
+<text x="37.0" y="34.8" class="axis-label" text-anchor="start">x₂</text>
+<text x="104.0" y="250.0" class="label" text-anchor="middle">(0, 2)의 예측: 1</text>
+</svg></div></div>
+  <figcaption><b>예측이 같은 점을 이은 선.</b> 두 성분을 맞바꾸면 점선 $x_1=x_2$에 대해 대칭인 점이 되고, 점선 위의 점은 그대로다. 속이 찬 점은 훈련에 쓴 입력이다.</figcaption>
+</figure>
+
+<p>오른쪽 그림에서는 어느 점에서나 맞바꾸어도 예측이 같다.</p>
+
+<div class="box theorem" id="thm-swap">
+  <p class="box-label">정리 · 맞바꾼 예를 모두 넣은 선형 모형</p>
+  <p>$S$는 입력의 성분의 자리를 바꾸는 행렬이고, 두 번 쓰면 처음으로 돌아온다. 점수는 $\beta^Tx+b$다. 훈련 자료에서 $(x,y)$와 $(Sx,y)$는 언제나 같은 횟수만큼 나온다. 모든 예에 점수로 미분할 수 있는 같은 loss를 쓰고, 고칠 때마다 모든 예의 gradient를 더한다.</p>
+  <p>$\beta=0$에서 gradient descent를 시작하면, 몇 번을 고친 뒤에도 <b>훈련에 없던 입력까지 모든 $x$에서</b> $x$와 $Sx$의 점수가 같다.</p>
+</div>
+
+<div class="box proof" id="proof-swap">
+  <p class="box-label">증명 · $S\beta=\beta$가 계속 유지된다</p>
+  <details>
+  <summary>증명 보기</summary>
+  <ol>
+  <li><b>$S\beta=\beta$이면 모든 $x$에서 $x$와 $Sx$의 점수가 같다.</b>
+  <ul>
+  <li>두 번 쓰면 처음으로 돌아오므로 $S$는 성분을 둘씩 맞바꾸거나 그대로 둔다. $i$번째와 $j$번째를 맞바꾸면 $S$의 $(i,j)$ 성분과 $(j,i)$ 성분이 모두 1이다. 그래서 $S^T=S$다.</li>
+  <li>따라서 $\beta^T(Sx)=(S\beta)^Tx=\beta^Tx$다.</li>
+  </ul>
+  </li>
+  <li><b>한 번 고친 뒤에도 $S\beta=\beta$다.</b>
+  <ul>
+  <li>$x_i$와 $Sx_i$는 점수도 답도 같으므로, loss를 점수로 미분한 값도 같다. 이 값을 $d_i$로 쓴다.</li>
+  <li>$Sx_i\ne x_i$인 예는 $(Sx_i,y_i)$와 하나씩 짝짓는다. 두 예의 loss를 $\beta$로 미분해 더하면 $d_i(x_i+Sx_i)$다. $S(x_i+Sx_i)=Sx_i+x_i$이므로 $S$를 곱해도 그대로다. $Sx_i=x_i$인 예의 gradient $d_ix_i$도 그대로다.</li>
+  <li>$\beta$에서 이런 벡터의 합의 $\eta$배를 빼도 $S$를 곱했을 때 그대로다. $b$는 두 점수에 똑같이 더해지므로 상관없다.</li>
+  </ul>
+  </li>
+  <li><b>몇 번을 고쳐도 성립한다.</b> 처음에는 $\beta=0$이므로 $S\beta=\beta$다. 2번을 되풀이하면 된다.</li>
+  </ol>
+  <p><b>이 증명이 뜻하는 것.</b> 훈련에 없던 입력에서도 점수가 같은 까닭은, 가중치의 성분을 $S$로 맞바꾸어도 가중치가 그대로이기 때문이다.</p>
+  </details>
+</div>
+
+<p>훈련 자료를 모두 맞혔다는 것만으로는 부족하다. 맞바꾸어도 그대로인 입력 $(1,1)$, 답 2를 가중치 $(2,0)$은 정확히 맞히지만, $(2,0)$의 예측은 4이고 $(0,2)$의 예측은 0이다.</p>
+
+<p>처음 가중치를 난수로 뽑은 network에는 이 정리를 쓸 수 없다. <a href="#table-letters">앞의 실험</a>에서 왼쪽 글자의 시험 그림을 잡음과 함께 맞바꾸면, 맞바꾼 그림을 넣어 훈련한 network의 예측은 평균 약 10%의 그림에서 달라졌다. 넣지 않았을 때는 약 50%다. 하지만 모든 그림에서 예측이 그대로인 network는 600개 가운데 하나도 없었다. 자리를 옮겨도 예측이 그대로이게 network의 구조를 정하는 방법은 <a href="966-convolutional-neural-networks.html">convolutional neural network</a> 장에서 다룬다.</p>
+
+<h2 id="answer">벌점 없이 overfitting 줄이기</h2>
+
+<div class="box key" id="box-answer">
+  <p class="box-label">처음 질문에 대한 답</p>
+  <p>줄일 수 있지만, 언제나 막을 수 있는 것은 아니다.</p>
+  <ul>
+  <li><b>Early stopping.</b> 훈련하며 검증 오차를 구하고, 가장 작았던 때의 가중치를 쓴다. 기온의 예에서는 느린 출렁임의 가중치가 먼저 끝까지 훈련한 값에 가까워져서, 온도계의 오차가 예측에 많이 들어가기 전에 멈출 수 있었다.</li>
+  <li><b>Data augmentation.</b> 입력을 변형해도 바른 답이 같으면, 원래 답을 붙여 훈련 자료에 더한다. 글자의 예에서는 왼쪽 글자에만 맞는 규칙을 덜 배워서, 오른쪽 글자의 정확도가 0.50에서 0.81로 높아졌다.</li>
+  </ul>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>기온의 예에서는 가중치와 기록이 똑같이 16개였다. 여기에 특징을 더 붙이면 훈련 기록을 정확히 맞히는 가중치가 무수히 많아진다. 0에서 시작한 gradient descent는 step size가 알맞으면 그 가운데 가장 짧은 것에 수렴한다. 특징을 늘릴수록 이 가중치로 구한 새 기록의 오차는 어떻게 될까? <a href="965-deep-learning-generalization.html">Double descent와 implicit regularization</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+  <li>Early stopping에서는 멈춘 때가 아니라 <a href="#def-early-stopping">그때까지 검증 오차가 가장 작았던 때의 가중치</a>를 쓴다. 그 검증 오차를 새 예의 오차로 적지 않는다.</li>
+  <li>선형 모형의 제곱 오차를 0에서 시작한 gradient descent로 줄인다고 하자. $\eta\sigma_1^2\le1$이면 <a href="#thm-steps">singular value가 큰 방향일수록 끝까지 훈련한 값에 곱하는 비율이 빨리 1에 가까워진다</a>. 벌점을 줄 때와 비슷하지만 그 비율은 대체로 다르다.</li>
+  <li>변형한 예를 더하기 전에 <a href="#def-data-augmentation">바른 답이 그대로인지</a> 확인한다. 변형한 예를 더해도 처음 보는 입력에서는 변형하기 전과 뒤의 예측이 다를 수 있다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-patience">
+  <p class="box-label">질문 1 · 언제 멈추고 무엇을 쓸까</p>
+  <p>검증 오차를 차례로 구하면 0.90, 0.60, 0.50, 0.55, 0.52, 0.48, 0.53, 0.54, 0.56이다. Patience가 2일 때와 3일 때, 각각 몇 번째에서 멈추고 몇 번째 가중치를 쓸까?</p>
+  <details><summary>답 보기</summary>
+  <p>Patience가 2이면 다섯 번째에서 멈추고 세 번째 가중치를 쓴다. 다섯 번째의 0.52는 바로 앞보다 작지만 최솟값 0.50보다 작지 않다.</p>
+  <p>Patience가 3이면 여섯 번째에서 새 최솟값 0.48이 나온다. 그 뒤로 세 번 이어서 새 최솟값이 없으므로 아홉 번째에서 멈추고 여섯 번째 가중치를 쓴다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-steps">
+  <p class="box-label">질문 2 · 두 번 고친 가중치와 극한</p>
+  <p>$\frac12(\beta_1+3\beta_2-10)^2$을 $(0,0)$에서 시작해 $\eta=\frac1{20}$인 gradient descent로 줄인다. 두 번 고친 가중치와 한없이 고칠 때의 극한은 무엇일까?</p>
+  <details><summary>답 보기</summary>
+  <p>$\sigma^2=1+9=10$이므로 $\eta\sigma^2=\frac12$이고, 극한은 가장 짧은 해 $(1,3)$이다. 두 번 고친 가중치는 여기에 $1-\left(\frac12\right)^2=\frac34$을 곱한 $\left(\frac34,\frac94\right)$이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-sentence">
+  <p class="box-label">질문 3 · 틀린 문장 고치기</p>
+  <p>‘선형 모형의 제곱 오차를 0에서 시작한 gradient descent로 줄인다. 이때 가중치가 수렴하면 고치는 동안 가중치의 길이는 줄지 않는다.’ 질문 2의 식을 $\eta=\frac3{20}$으로 두 번 고쳐 보고, $\eta\sigma_1^2$이 얼마 이하이면 길이가 줄지 않는지 쓰자.</p>
+  <details><summary>답 보기</summary>
+  <p>$\eta\sigma^2=\frac32$이므로 질문 2와 같은 $(1,3)$에 수렴한다. 여기에 곱하는 비율은 한 번 고치면 $\frac32$, 두 번 고치면 $1-\left(-\frac12\right)^2=\frac34$이다. 가중치는 $\left(\frac32,\frac92\right)$에서 $\left(\frac34,\frac94\right)$로 짧아진다.</p>
+  <p>‘$\eta\sigma_1^2\le1$이면 가중치의 길이는 줄지 않는다’로 고친다. $\eta\sigma_1^2\lt2$이면 수렴하지만, 방금 본 것처럼 도중에 짧아질 수도 있다.</p>
+  </details>
+</div>
+
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const counts = [0, 1, 2, 3, 5, 10, 20, 24, 50, 100, 200, 500, 1000, 5000];
+  const train = [-0.4, 0.9, 1.5, 1.6, 2.3, 1.8, 1.3, 2.2, 2.5, 2.5, 1.9, 1.1, 2.9, 1.5, 1.2, 0.0];
+  const valid = [-0.2, 0.9, 1.4, 0.8, 1.3, 1.5, 1.5, 1.8, 2.2, 1.4, 3.3, 1.4, 1.6, 2.3, 0.8, 0.4];
+  const times = train.map((_, i) => (i + 0.5) / 16);
+  const wave = (j, x) => j === 0 ? 1 : Math.cos(j * Math.PI * x) / j;
+  const size = j => j === 0 ? 16 : 8 / (j * j);
+  // 열이 서로 수직이므로 끝까지 훈련한 가중치를 내적 하나로 구한다.
+  const last = train.map((_, j) => times.reduce((s, x, i) => s + wave(j, x) * train[i], 0) / size(j));
+  const slider = document.getElementById('steps-range');
+  const ratio = j => 1 - Math.pow(1 - size(j) / 16, counts[Number(slider.value)]);
+  const predict = x => last.reduce((s, b, j) => s + ratio(j) * b * wave(j, x), 0);
+  const error = y => times.reduce((s, x, i) => s + Math.pow(y[i] - predict(x), 2), 0) / 16;
+  const curve = Plot.create(document.getElementById('steps-curve'), {
+    x: [0, 1], y: [-1, 3.6], aspect: 0.5, maxWidth: 500, pad: {l: 36, r: 20, t: 10, b: 28},
+    xTicks: [0, 0.25, 0.5, 0.75, 1], xFormat: () => '', yTicks: [-1, 0, 1, 2, 3],
+    label: '두 온도계의 기록과 예측 곡선. 손잡이로 고친 횟수를 바꾼다.'
+  }, function (fig) {
+    [0, 0.25, 0.5, 0.75, 1].forEach(x => fig.text([x, -1], (6 + 16 * x) + '시', {dy: 18, anchor: 'middle', cls: 'muted'}));
+    valid.forEach((y, i) => fig.point([times[i], y], {cls: 'hollow', r: 3.6}));
+    fig.curve(predict, {cls: 'accent'});
+    train.forEach((y, i) => fig.point([times[i], y], {cls: 'curve', r: 4}));
+  });
+  const bars = Plot.create(document.getElementById('steps-bars'), {
+    x: [0, 17], y: [0, 1.05], aspect: 0.36, maxWidth: 500, pad: {l: 36, r: 20, t: 10, b: 40},
+    xTicks: [1, 4, 7, 10, 13, 16], xFormat: x => x - 1, yTicks: [0, 0.5, 1], xLabel: '항의 번호 j(0은 일정한 수)',
+    label: '일정한 수와 출렁임마다 끝까지 훈련한 가중치에 곱하는 비율'
+  }, function (fig) {
+    for (let j = 0; j < 16; j++) fig.rect([j + 0.64, 0], [j + 1.36, ratio(j)], {cls: 'fill-accent'}).setAttribute('style', 'fill:var(--accent);fill-opacity:.8');
+  });
+  function draw() {
+    const k = counts[Number(slider.value)];
+    const show = e => e < 0.001 ? '0.001보다 작음' : (e + 1e-9).toFixed(3);
+    document.getElementById('steps-number').textContent = k;
+    document.getElementById('steps-train').textContent = show(error(train));
+    document.getElementById('steps-valid').textContent = show(error(valid));
+    slider.setAttribute('aria-valuetext', k + '번');
+    curve.redraw();
+    bars.redraw();
+  }
+  slider.addEventListener('input', draw);
+  draw();
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
