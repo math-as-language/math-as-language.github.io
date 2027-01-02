@@ -5,18 +5,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kernel method · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="machine-learning">
 <meta name="book:order" content="4845">
-<meta name="book:summary" content="직선으로 갈리지 않는 자료는 특징을 더하면 갈린다. 특징이 끝없이 많아도 계산할 수 있는가?">
+<meta name="book:summary" content="직선 하나로 갈리지 않는 자료도 특징을 더하면 갈릴 수 있다. 특징이 끝없이 많아도 계산할 수 있는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="직선으로 갈리지 않는 자료는 특징을 더하면 갈린다. 특징이 끝없이 많아도 계산할 수 있는가?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<style>
+.mm-key { text-align:center; font:14px/1.65 var(--sans); margin:0 0 .4em; }
+.mm-key .is-one { color:var(--accent); }
+.mm-key .is-zero { color:var(--warm); }
+.chapter .table-wrap :is(td,th) { text-align:center; padding-inline:6px; }
+#terms-read { display:flex; flex-wrap:wrap; justify-content:center; gap:2px 18px; margin:.5em 0 0; font:15px/1.6 var(--sans); font-variant-numeric:tabular-nums; }
+#terms-read i { font-family:serif; }
+#terms-n { display:inline-block; min-width:1.4em; }
+</style>
+<meta name="description" content="직선 하나로 갈리지 않는 자료도 특징을 더하면 갈릴 수 있다. 특징이 끝없이 많아도 계산할 수 있는가?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/911-kernel-methods.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
 <meta property="og:title" content="Kernel method">
-<meta property="og:description" content="직선으로 갈리지 않는 자료는 특징을 더하면 갈린다. 특징이 끝없이 많아도 계산할 수 있는가?">
+<meta property="og:description" content="직선 하나로 갈리지 않는 자료도 특징을 더하면 갈릴 수 있다. 특징이 끝없이 많아도 계산할 수 있는가?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/911-kernel-methods.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -33,10 +43,640 @@
 
 <header class="chapter-head">
   <h1>Kernel method</h1>
-  <p class="lead">직선으로 갈리지 않는 자료는 특징을 더하면 갈린다. 특징이 끝없이 많아도 계산할 수 있는가?</p>
+  <p class="lead">직선 하나로 갈리지 않는 자료도 특징을 더하면 갈릴 수 있다. 특징이 끝없이 많아도 계산할 수 있는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="surrounded">둘러싸인 네 점</h2>
+
+<p>실제 답이 1인 점 넷을 실제 답이 0인 점 넷이 둘러싸고 있다. 1번부터 4번은 $(1,0)$, $(0,1)$, $(-1,0)$, $(0,-1)$이고, 5번부터 8번은 $(2,0)$, $(0,2)$, $(-2,0)$, $(0,-2)$다.</p>
+
+<figure id="fig-surrounded">
+<p class="mm-key"><span class="is-one">●</span> 실제 답 1　<span class="is-zero">▲</span> 실제 답 0</p>
+<svg class="plot" viewBox="0 0 362.8 344.4" width="362.8" role="img" aria-label="원점 둘레의 네 점과 그 바깥의 네 점. 수평인 직선 하나의 위쪽에는 6번만 있다.">
+  <path class="grid" d="M51.4 14V336.4"/>
+  <path class="grid" d="M113.4 14V336.4"/>
+  <path class="grid" d="M175.4 14V336.4"/>
+  <path class="grid" d="M237.4 14V336.4"/>
+  <path class="grid" d="M299.4 14V336.4"/>
+  <path class="grid" d="M8 299.2H342.8"/>
+  <path class="grid" d="M8 237.2H342.8"/>
+  <path class="grid" d="M8 175.2H342.8"/>
+  <path class="grid" d="M8 113.2H342.8"/>
+  <path class="grid" d="M8 51.2H342.8"/>
+  <path class="axis" d="M8 175.2H342.8"/>
+  <path class="axis" d="M175.4 14V336.4"/>
+  <path class="line curve" d="M8 82.2L342.8 82.2"/>
+  <text class="label" x="351.8" y="180.2" text-anchor="middle">s</text>
+  <text class="label" x="165.4" y="18" text-anchor="middle">t</text>
+  <circle class="dot accent" cx="237.4" cy="175.2" r="6"/>
+  <text class="label" x="252.4" y="166.2" text-anchor="middle">1번</text>
+  <circle class="dot accent" cx="175.4" cy="113.2" r="6"/>
+  <text class="label" x="193.4" y="106.2" text-anchor="middle">2번</text>
+  <circle class="dot accent" cx="113.4" cy="175.2" r="6"/>
+  <text class="label" x="98.4" y="166.2" text-anchor="middle">3번</text>
+  <circle class="dot accent" cx="175.4" cy="237.2" r="6"/>
+  <text class="label" x="194.4" y="251.2" text-anchor="middle">4번</text>
+  <path class="dot warm" d="M299.4 168.2l7 13h-14Z"/>
+  <text class="label" x="312.4" y="162.2" text-anchor="middle">5번</text>
+  <path class="dot warm" d="M175.4 44.2l7 13h-14Z"/>
+  <text class="label" x="194.4" y="54.2" text-anchor="middle">6번</text>
+  <path class="dot warm" d="M51.4 168.2l7 13h-14Z"/>
+  <text class="label" x="38.4" y="162.2" text-anchor="middle">7번</text>
+  <path class="dot warm" d="M175.4 292.2l7 13h-14Z"/>
+  <text class="label" x="195.4" y="307.2" text-anchor="middle">8번</text>
+</svg>
+<figcaption><b>바깥쪽 네 점에 둘러싸인 안쪽 네 점.</b> 격자 한 칸은 1이다. 실선은 시험 삼아 그은 직선이다. 아래쪽을 1로 예측하면 바깥쪽 점 가운데 6번만 맞고 5번, 7번, 8번은 틀린다.</figcaption>
+</figure>
+
+<p>어떤 직선으로도 두 무리를 가를 수 없다. 두 점이 직선의 같은 쪽에 있으면 그 한가운데도 같은 쪽에 있다. 원점은 1번과 3번의 한가운데이면서 5번과 7번의 한가운데다. 두 무리를 가르는 직선이 있다면 원점이 그 양쪽에 모두 있어야 한다.</p>
+
+<p>앞 장의 <a href="910-support-vector-machines.html#def-soft-margin">soft margin 문제</a>는 가를 수 없는 자료에서도 풀 수 있었다. $C$를 잘 정하면 여기서도 쓸 만한 직선을 얻을까?</p>
+
+<p>어느 양수 $C$에서도 얻지 못한다. 모든 점 $x$를 $-x$로 바꾸어도 안쪽 네 점과 바깥쪽 네 점의 모임은 그대로다. $(-w,b)$로 구한 $x$의 점수는 $(w,b)$로 구한 $-x$의 점수와 같다. 그래서 $(w,b)$가 optimal solution이면 $(-w,b)$도 optimal solution이다. 그런데 <a href="910-support-vector-machines.html#thm-solution">optimal solution의 $w$는 하나뿐</a>이므로 $w=-w$, 즉 $w=0$이다. 점수가 모든 입력에서 $b$로 같아 여덟 점에 같은 예측을 하고, 넷을 틀린다.</p>
+
+<p>그림의 직선은 셋만 틀린다. 그런데 soft margin 문제의 목적함수는 틀린 점의 수가 아니라 $\frac12\lVert w\rVert^2+C\sum_i\xi_i$다. 각 $\xi_i$를 가능한 한 작게 잡으면 $\sum_i\xi_i$는 hinge loss의 합과 같다. 이 직선은 optimal solution이 아니다.</p>
+
+<h2 id="features">제곱을 특징으로</h2>
+
+<p>직선으로 안 되면 무엇을 더해야 할까? 안쪽 점과 바깥쪽 점은 원점까지의 거리가 다르다. 점 $x=(s,t)$에서 $s^2+t^2$은 안쪽 점이면 1, 바깥쪽 점이면 4다. 그래서 $s$와 $t$ 대신 $s^2$과 $t^2$을 좌표로 쓰고, 1과 4의 한가운데인 $s^2+t^2=\frac52$로 나누어 보자.</p>
+
+<figure id="fig-lift">
+<p class="mm-key"><span class="is-one">●</span> 실제 답 1　<span class="is-zero">▲</span> 실제 답 0</p>
+<div class="small-multiples two">
+<div><p class="cell-title">특징의 평면</p><svg class="plot" viewBox="0 0 256.2 260.2" width="256.2" role="img" aria-label="가로축이 s의 제곱, 세로축이 t의 제곱인 평면. 두 좌표의 합이 안쪽 점은 1, 바깥쪽 점은 4이고 직선 하나로 갈린다.">
+  <path class="grid" d="M41 20V234.2"/>
+  <path class="grid" d="M83 20V234.2"/>
+  <path class="grid" d="M125 20V234.2"/>
+  <path class="grid" d="M167 20V234.2"/>
+  <path class="grid" d="M209 20V234.2"/>
+  <path class="grid" d="M20 213.2H234.2"/>
+  <path class="grid" d="M20 171.2H234.2"/>
+  <path class="grid" d="M20 129.2H234.2"/>
+  <path class="grid" d="M20 87.2H234.2"/>
+  <path class="grid" d="M20 45.2H234.2"/>
+  <path class="axis" d="M20 213.2H234.2"/>
+  <path class="axis" d="M41 20V234.2"/>
+  <text class="tick" x="83" y="235.2" text-anchor="middle">1</text>
+  <text class="tick" x="209" y="235.2" text-anchor="middle">4</text>
+  <text class="tick" x="29" y="176.2" text-anchor="end">1</text>
+  <text class="tick" x="29" y="50.2" text-anchor="end">4</text>
+  <path class="line curve" d="M167 234.2L20 87.2"/>
+  <text class="label" x="244.2" y="218.2" text-anchor="middle">s²</text>
+  <text class="label" x="29" y="22" text-anchor="middle">t²</text>
+  <circle class="dot accent" cx="83" cy="213.2" r="6"/>
+  <text class="label" x="87" y="201.2" text-anchor="middle">1, 3번</text>
+  <circle class="dot accent" cx="41" cy="171.2" r="6"/>
+  <text class="label" x="70" y="176.2" text-anchor="middle">2, 4번</text>
+  <path class="dot warm" d="M209 206.2l7 13h-14Z"/>
+  <text class="label" x="205" y="199.2" text-anchor="middle">5, 7번</text>
+  <path class="dot warm" d="M41 38.2l7 13h-14Z"/>
+  <text class="label" x="71" y="50.2" text-anchor="middle">6, 8번</text>
+</svg></div>
+<div><p class="cell-title">원래 평면</p><svg class="plot" viewBox="0 0 244 230" width="244" role="img" aria-label="원래 평면. 안쪽 네 점은 원의 안에, 바깥쪽 네 점은 원의 밖에 있다.">
+  <path class="grid" d="M36 14V222"/>
+  <path class="grid" d="M76 14V222"/>
+  <path class="grid" d="M116 14V222"/>
+  <path class="grid" d="M156 14V222"/>
+  <path class="grid" d="M196 14V222"/>
+  <path class="grid" d="M8 198H224"/>
+  <path class="grid" d="M8 158H224"/>
+  <path class="grid" d="M8 118H224"/>
+  <path class="grid" d="M8 78H224"/>
+  <path class="grid" d="M8 38H224"/>
+  <path class="axis" d="M8 118H224"/>
+  <path class="axis" d="M116 14V222"/>
+  <circle class="line curve" cx="116" cy="118" r="63.2"/>
+  <text class="label" x="233" y="123" text-anchor="middle">s</text>
+  <text class="label" x="106" y="18" text-anchor="middle">t</text>
+  <circle class="dot accent" cx="156" cy="118" r="6"/>
+  <circle class="dot accent" cx="116" cy="78" r="6"/>
+  <circle class="dot accent" cx="76" cy="118" r="6"/>
+  <circle class="dot accent" cx="116" cy="158" r="6"/>
+  <path class="dot warm" d="M196 111l7 13h-14Z"/>
+  <path class="dot warm" d="M116 31l7 13h-14Z"/>
+  <path class="dot warm" d="M36 111l7 13h-14Z"/>
+  <path class="dot warm" d="M116 191l7 13h-14Z"/>
+</svg></div>
+</div>
+<figcaption><b>새 좌표에서는 직선, 원래 좌표에서는 원.</b> 특징의 평면에는 점이 둘씩 겹쳐 있다. 직선과 원은 모두 $s^2+t^2=\frac52$이고, 원점이 있는 쪽을 1로 예측한다.</figcaption>
+</figure>
+
+<p>새 평면에서는 직선 하나로 갈린다. 원래 평면에서 $s^2+t^2=\frac52$는 원의 방정식이다.</p>
+
+<div class="box definition" id="def-basis">
+<p class="box-label">정의 · basis function expansion</p>
+<p>입력 $x\in\mathbb R^d$에서 미리 정한 함수 $\varphi_1,\dots,\varphi_p$의 값을 구해 벡터 $\varphi(x)=(\varphi_1(x),\dots,\varphi_p(x))$를 만든다. $x$ 대신 $\varphi(x)$를 써서 점수를 $w^\top\varphi(x)+b$로 구하는 것을 <b>basis function expansion</b>이라고 한다.</p>
+<p>$\varphi_j$를 basis function, 그 값을 특징이라고 한다.</p>
+</div>
+
+<p>$\varphi$는 ‘파이’라고 읽는다. 앞의 예에서는 $\varphi(x)=(s^2,t^2)$이다. Basis function이라는 이름은 vector space의 basis와 다른 뜻이다.</p>
+
+<p>변수가 100개이면 그림을 그려 특징을 찾을 수 없다. 쓸 만한 특징을 모두 넣으면 어떨까?</p>
+
+<div class="box attempt" id="attempt-list">
+<p class="box-label">시도 · 다섯 번까지 곱한 항을 모두 특징으로 쓴다</p>
+<p>변수 $x_1,\dots,x_{100}$을 같은 것도 되풀이해 다섯 번까지 곱한다. 다섯 번보다 적게 곱할 때 남은 자리를 1로 채우면, 1과 변수를 합친 101가지에서 순서 없이 다섯을 뽑는 일이 된다. 같은 것을 여러 번 뽑아도 된다.</p>
+<p>이렇게 뽑는 방법의 수는 <a href="027-permutations-and-combinations.html#buns">같은 것을 여러 개 골라도 되는 경우의 수</a> ${}_{n+r-1}\mathrm C_r$에 $n=101$, $r=5$를 넣어 구한다.</p>
+$${}_{105}\mathrm C_5=96{,}560{,}646$$
+<p class="verdict"><b>막힌 곳.</b> 1만 다섯 번 뽑은 항은 상수이고 점수에는 이미 상수 $b$가 있다. 이 항을 빼도 특징이 96,560,645개다. 훈련 예 하나마다 약 1억 개의 수를 적어야 하고, $w$의 성분도 그만큼이다.</p>
+</div>
+
+<h2 id="dual">$\alpha$만으로 푸는 문제</h2>
+
+<p>특징을 꼭 적어야 할까? 앞 장에서 $w=\sum_i\alpha_iy_ix_i$였으므로 점수는 $\sum_i\alpha_iy_ix_i^\top x+b$다. 예측할 때는 입력의 내적만 있으면 된다. $\alpha$를 구할 때도 그럴까? $w$와 $b$를 없애고 $\alpha$만 변수인 문제를 만들어 보자.</p>
+
+<p>특징이 유한 개이면 아래의 $x_i$를 $\varphi(x_i)$로 바꾸어 읽어도 된다. 그러면 특징을 쓰는 문제의 결과가 된다.</p>
+
+<h3 id="eliminate">$w$와 $b$를 없애기</h3>
+
+<p><a href="788-lagrangian-duality.html#def-dual-function">Dual function</a>은 제약의 일부에만 multiplier를 곱해 만들어도 된다. $\xi_i\ge0$은 그대로 지키고, 제약 $1-\xi_i-y_i(w^\top x_i+b)\le0$에만 $\alpha_i\ge0$을 곱해 목적함수에 더한다.</p>
+$$\begin{aligned}
+&amp;\tfrac12\lVert w\rVert^2+C\sum_i\xi_i\\
+&amp;\quad+\sum_i\alpha_i\big\{1-\xi_i-y_i(w^\top x_i+b)\big\}
+\end{aligned}$$
+<p>$v=\sum_i\alpha_iy_ix_i$라고 쓰고 변수마다 항을 모은다.</p>
+$$\begin{aligned}
+&amp;\tfrac12\lVert w\rVert^2-w^\top v-b\sum_i\alpha_iy_i\\
+&amp;\quad+\sum_i\alpha_i+\sum_i(C-\alpha_i)\xi_i
+\end{aligned}$$
+<p>$\alpha$를 정해 두고 $w$, $b$, $\xi_i$를 바꾸며 이 값을 가장 작게 하자. Dual problem에서는 이렇게 구한 값을 가장 크게 하므로, 값이 끝없이 작아지는 $\alpha$는 뺀다.</p>
+<ul>
+<li>$b$의 항: $\sum_i\alpha_iy_i\ne0$이면 $b$만 바꾸어도 값이 끝없이 작아진다. 그래서 $\sum_i\alpha_iy_i=0$이어야 하고, 그러면 $b$가 없어진다.</li>
+<li>$\xi_i$의 항: $\alpha_i>C$이면 $\xi_i$를 키울수록 값이 끝없이 작아진다. $\alpha_i\le C$이면 $\xi_i=0$일 때 가장 작고 그 값은 0이다.</li>
+<li>$w$의 항: $\frac12\lVert w\rVert^2-w^\top v=\frac12\lVert w-v\rVert^2-\frac12\lVert v\rVert^2$이므로 $w=v$일 때 가장 작다.</li>
+</ul>
+<p>남는 것은 $\sum_i\alpha_i-\frac12\lVert v\rVert^2$이다. $\lVert v\rVert^2=v^\top v$를 전개하면 입력은 두 입력의 내적으로만 나온다.</p>
+
+<div class="box theorem" id="formula-dual">
+<p class="box-label">공식 · soft margin 문제의 dual problem</p>
+<p>$0\le\alpha_i\le C$, $\sum_i\alpha_iy_i=0$에서 다음을 가장 크게 한다.</p>
+$$\sum_i\alpha_i-\frac12\sum_i\sum_j\alpha_i\alpha_jy_iy_j\,x_i^\top x_j$$
+</div>
+
+<p>변수는 $\alpha_i$뿐이고 훈련 입력은 $x_i^\top x_j$에만 있다. 목적함수의 부호를 바꾸어 가장 작게 하는 문제로 쓰면 <a href="776-convex-optimization-problems.html#def-quadratic">quadratic program</a>이므로, 훈련 예가 많으면 프로그램으로 푼다.</p>
+
+<h3 id="recover">$b$도 내적으로 구하기</h3>
+
+<p>이 문제를 풀면 원래 문제도 풀릴까? 식에서 사라진 $b$는 어떻게 구할까?</p>
+
+<div class="box theorem" id="thm-dual">
+<p class="box-label">정리 · dual problem으로 $w$와 $b$ 구하기</p>
+<p>훈련 예가 하나 이상 유한 개이고 입력은 $\mathbb R^d$의 벡터이며 $C>0$이라고 하자.</p>
+<ol>
+<li>Dual problem에는 optimal solution이 있다. 그때의 값은 soft margin 문제의 가장 작은 값과 같다.</li>
+<li>Dual problem의 어느 optimal solution $\alpha$로 구해도 $\sum_i\alpha_iy_ix_i$는 soft margin 문제의 optimal solution의 $w$와 같다.</li>
+<li>$0&lt;\alpha_i&lt;C$인 $i$가 있으면 $b=y_i-\sum_j\alpha_jy_j\,x_j^\top x_i$다. 없으면 훈련 예 $k$마다 $y_k-\sum_j\alpha_jy_j\,x_j^\top x_k$를 구하고, 그 가운데 hinge loss의 합이 가장 작은 것을 $b$로 쓴다.</li>
+</ol>
+</div>
+
+<p>셋째 항목의 까닭은 앞 장에 있다. $0&lt;\alpha_i&lt;C$이면 <a href="910-support-vector-machines.html#table-kinds">$y_i(w^\top x_i+b)=1$</a>이다. 양변에 $y_i$를 곱하면 $w^\top x_i+b=y_i$이므로 $b$를 얻는다. 이런 $i$가 없어도 $w$를 정하면 hinge loss의 합은 <a href="910-support-vector-machines.html#exists">어떤 $k$번 점의 점수가 $y_k$가 되는 $b$</a>에서 가장 작다. 어느 쪽이든 내적만 있으면 된다.</p>
+
+<div class="box proof" id="proof-dual">
+<details>
+<summary>증명 · 두 문제의 값이 같으면 부등식이 모두 등호가 된다</summary>
+<p>유도에서 쓴 Lagrangian을 $L(w,b,\xi,\alpha)$, dual function을 $q(\alpha)$라고 하자. 두 문제의 값이 같음을 먼저 보이고, 두 값 사이의 부등식에서 $w$와 $b$를 얻는다.</p>
+<ol>
+<li><b>Dual problem에는 optimal solution이 있고, 그 값은 원래 문제의 가장 작은 값과 같다.</b>
+<ul>
+<li>원래 문제에는 <a href="910-support-vector-machines.html#thm-solution">optimal solution</a> $(w^*,b^*,\xi^*)$가 있다.</li>
+<li>목적함수는 미분가능한 convex function이고, 제약은 모두 일차식이며 만족하는 점이 있으므로 <a href="787-constraint-qualification.html#def-slater">Slater’s condition</a>이 성립한다.</li>
+<li><a href="788-lagrangian-duality.html#thm-strong">Strong duality</a>는 $\xi_i\ge0$처럼 일부 제약에 multiplier를 곱하지 않아도 성립한다. 그래서 $q(\alpha)$가 원래 문제의 가장 작은 값과 같은 $\alpha$가 있다. <a href="788-lagrangian-duality.html#thm-weak">Weak duality</a>에 따라 $q$는 이보다 클 수 없다.</li>
+</ul>
+</li>
+<li><b>Dual problem의 optimal solution $\alpha$에서 $w^*=\sum_i\alpha_iy_ix_i$이고 $(C-\alpha_i)\xi_i^*=0$이다.</b>
+<ul>
+<li>$q(\alpha)$는 Lagrangian의 가장 작은 값이므로 $L(w^*,b^*,\xi^*,\alpha)$ 이하다.</li>
+<li>$(w^*,b^*,\xi^*)$는 제약을 만족하므로 Lagrangian에 더한 항은 모두 0 이하다. 그래서 $L(w^*,b^*,\xi^*,\alpha)$는 원래 문제의 가장 작은 값 이하다.</li>
+<li>1단계에 따라 양 끝이 같으므로 세 값이 모두 같다. 그래서 $(w^*,b^*,\xi^*)$는 Lagrangian을 가장 작게 한다.</li>
+<li>$w$의 항은 $w=v$에서만 가장 작으므로 $w^*=v=\sum_i\alpha_iy_ix_i$다. $\xi_i$의 항의 가장 작은 값은 0이므로 $(C-\alpha_i)\xi_i^*=0$이다.</li>
+</ul>
+</li>
+<li><b>$0&lt;\alpha_i&lt;C$이면 $y_i\big((w^*)^\top x_i+b^*\big)=1$이다.</b>
+<ul>
+<li>Lagrangian의 값이 원래 문제의 값과 같으므로 더한 항의 합은 0이다. 각 항이 0 이하이므로 모두 0이다.</li>
+<li>$\alpha_i>0$이므로 $y_i\big((w^*)^\top x_i+b^*\big)=1-\xi_i^*$이고, $\alpha_i&lt;C$이므로 2단계에 따라 $\xi_i^*=0$이다.</li>
+</ul>
+</li>
+</ol>
+<p>0과 $C$ 사이의 $\alpha_i$가 없는 예도 있다. 앞 장의 다섯 점에서 $C=\frac14$이면 $\alpha_i$가 모두 0이나 $C$다. 1번부터 구한 $b$의 후보는 $\frac34,-\frac14,0,\frac14,2$이고 hinge loss의 합은 $\frac{11}4,\frac72,3,\frac{11}4,4$다. 합이 가장 작은 두 후보 $\frac34$와 $\frac14$ 가운데 하나를 $b$로 쓴다.</p>
+<p><b>이 증명이 뜻하는 것.</b> 특징 벡터를 몰라도 훈련 예끼리의 내적으로 optimal solution의 $\alpha$와 $b$를 하나 구할 수 있다. 두 문제의 값이 같아 그 사이의 부등식에서 등호가 성립하고, 거기서 $w=v$가 나온다.</p>
+</details>
+</div>
+
+<p>앞 장의 다섯 점에서 확인하자. <a href="910-support-vector-machines.html#find">$C=\frac12$일 때</a> $\alpha=(\frac7{18},\frac12,0,\frac7{18},\frac12)$이므로 합은 $\frac{16}9$이고, $w=(-\frac12,\frac23)$이므로 $\lVert w\rVert^2=\frac{25}{36}$이다. Dual problem의 값은 $\frac{16}9-\frac{25}{72}=\frac{103}{72}$이다. 원래 문제에서는 모자란 만큼의 합이 $\frac{13}6$이라 $\frac{25}{72}+\frac12\cdot\frac{13}6=\frac{103}{72}$으로 같다.</p>
+
+<h2 id="kernel">특징을 적지 않고</h2>
+
+<p>이제 필요한 것은 내적 $\varphi(x)^\top\varphi(x')$뿐이다. 그래도 특징이 1억 개면 1억 번 곱해야 한다. 특징을 적지 않고 내적을 바로 구할 수는 없을까?</p>
+
+<p>제곱한 특징으로 돌아가 $x=(s,t)$, $x'=(s',t')$이라고 하자. 원래 입력의 내적 $x^\top x'=ss'+tt'$을 제곱해 본다.</p>
+$$(x^\top x')^2=s^2s'^2+2\,st\,s't'+t^2t'^2$$
+<p>$(s^2,t^2)$끼리의 내적은 첫 항과 끝 항의 합이다. 가운데 항까지 얻으려면 $st$도 특징으로 써야 한다. 계수 2는 $\sqrt2\cdot\sqrt2$이므로 $st$와 $s't'$에 $\sqrt2$를 하나씩 곱한다. 그러면 특징은 $\varphi(x)=(s^2,\sqrt2\,st,t^2)$이다.</p>
+
+<figure id="fig-routes">
+<svg class="plot" viewBox="0 0 336 300" width="336" role="img" aria-label="두 입력에서 같은 내적에 이르는 두 방법. 왼쪽은 특징을 셋씩 적어 곱해 더하고, 오른쪽은 원래 내적을 제곱한다. 둘 다 1이다.">
+<rect x="98" y="6" width="140" height="46" rx="7" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/><text class="label" x="168.0" y="24.5" text-anchor="middle">x = (1, 2)</text><text class="label" x="168.0" y="43.5" text-anchor="middle">x′ = (3, −1)</text>
+<rect x="4" y="92" width="156" height="66" rx="7" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/><text class="label" x="82.0" y="111" text-anchor="middle">특징 셋씩 적기</text><text class="label" x="82.0" y="130" text-anchor="middle">(1, 2√2, 4)</text><text class="label" x="82.0" y="149" text-anchor="middle">(9, −3√2, 1)</text>
+<rect x="4" y="198" width="156" height="50" rx="7" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/><text class="label" x="82.0" y="218.5" text-anchor="middle">곱해서 더하기</text><text class="label" x="82.0" y="237.5" text-anchor="middle">9 − 12 + 4</text>
+<rect x="190" y="92" width="142" height="66" rx="7" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/><text class="label" x="261.0" y="120.5" text-anchor="middle">내적 구하기</text><text class="label" x="261.0" y="139.5" text-anchor="middle">1·3 + 2·(−1) = 1</text>
+<rect x="190" y="198" width="142" height="50" rx="7" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.3"/><text class="label" x="261.0" y="218.5" text-anchor="middle">제곱하기</text><text class="label" x="261.0" y="237.5" text-anchor="middle">1² = 1</text>
+<text class="label" x="82" y="288" text-anchor="middle">1</text>
+<text class="label" x="261" y="288" text-anchor="middle">1</text>
+<text class="label" x="171" y="288" text-anchor="middle">같은 수</text>
+<path class="line muted" d="M130 52L90.4 88"/><path transform="translate(86 92) rotate(137.7)" style="fill:var(--muted)" d="M0 0l-9 -4.5 1.5 4.5 -1.5 4.5Z"/>
+<path class="line muted" d="M206 52L251.3 88.3"/><path transform="translate(256 92) rotate(38.7)" style="fill:var(--muted)" d="M0 0l-9 -4.5 1.5 4.5 -1.5 4.5Z"/>
+<path class="line muted" d="M82 158L82 192"/><path transform="translate(82 198) rotate(90.0)" style="fill:var(--muted)" d="M0 0l-9 -4.5 1.5 4.5 -1.5 4.5Z"/>
+<path class="line muted" d="M261 158L261 192"/><path transform="translate(261 198) rotate(90.0)" style="fill:var(--muted)" d="M0 0l-9 -4.5 1.5 4.5 -1.5 4.5Z"/>
+<path class="line muted" d="M82 248L82 267"/><path transform="translate(82 273) rotate(90.0)" style="fill:var(--muted)" d="M0 0l-9 -4.5 1.5 4.5 -1.5 4.5Z"/>
+<path class="line muted" d="M261 248L261 267"/><path transform="translate(261 273) rotate(90.0)" style="fill:var(--muted)" d="M0 0l-9 -4.5 1.5 4.5 -1.5 4.5Z"/>
+</svg>
+<figcaption><b>특징의 내적을 구하는 두 방법.</b> 오른쪽에서는 특징을 적지 않는다.</figcaption>
+</figure>
+
+<p>$x=(1,2)$, $x'=(3,-1)$이면 $(s^2,t^2)$끼리의 내적은 $9+4=13$이지만, 세 특징의 내적은 $9-12+4=1$로 $(3-2)^2$과 같다. 여덟 점에서는 $s$나 $t$가 0이라 $st=0$이므로 두 내적이 같다.</p>
+
+<div class="box definition" id="def-kernel">
+<p class="box-label">정의 · kernel과 kernel trick</p>
+<p>두 입력에 실수 하나를 정하는 함수 $k$가 있다. <b>모든 입력 $x$, $x'$에서 같은 $\varphi$로</b> 다음이 성립하면 $k$를 <b>kernel</b>이라고 한다.</p>
+$$k(x,x')=\varphi(x)^\top\varphi(x')$$
+<p>특징 $\varphi_1,\varphi_2,\dots$는 끝없이 많아도 된다. 그때는 모든 $x$에서 $\sum_j\varphi_j(x)^2$이 수렴해야 하고, 우변은 $\sum_j\varphi_j(x)\varphi_j(x')$을 뜻한다.</p>
+<p>입력을 내적으로만 쓰는 방법에서 내적을 kernel의 값으로 바꾸는 것을 <b>kernel trick</b>이라 하고, 이렇게 푸는 방법을 <b>kernel method</b>라고 한다.</p>
+</div>
+
+<p>$\lvert ab\rvert\le\frac12(a^2+b^2)$이므로 제곱의 합이 수렴하면 내적의 급수도 <a href="068-alternating-series.html#thm-absolute-convergence">absolutely convergent</a>하다. 이 장에서는 특징을 $\varphi_1,\varphi_2,\dots$로 늘어놓을 수 있는 경우만 다룬다. Linear map의 <a href="087-kernel-and-image.html">kernel</a>이나 convolution의 filter를 부르는 kernel과는 이름만 같다.</p>
+
+<h3 id="solve-table">표만으로 여덟 점 풀기</h3>
+
+<p>$C=1$로 두고 $k(x,x')=(x^\top x')^2$으로 여덟 점을 가르자. 훈련 예마다 짝지어 kernel의 값을 구하면 다음 표가 된다.</p>
+
+<figure id="fig-gram">
+<svg class="plot" viewBox="0 0 350 264" width="350" role="img" aria-label="여덟 점끼리의 kernel 값 8행 8열과 새 입력 (1,1)과의 값 한 열. 안쪽끼리는 0과 1, 안쪽과 바깥쪽은 0과 4, 바깥쪽끼리는 0과 16이다.">
+<rect x="34" y="42" width="124" height="108" class="band"/>
+<rect x="158" y="150" width="124" height="108" class="band warm"/>
+<text class="tick" x="158" y="13" text-anchor="middle">훈련 표</text>
+<text class="tick" x="324" y="13" text-anchor="middle">새 입력</text>
+<text class="label" x="324" y="33" text-anchor="middle">(1, 1)</text>
+<text class="label" x="49.5" y="33" text-anchor="middle">1</text>
+<text class="label" x="22" y="60.5" text-anchor="middle">1</text>
+<text class="label" x="49.5" y="60.5" text-anchor="middle">1</text>
+<text class="label muted" x="80.5" y="60.5" text-anchor="middle">0</text>
+<text class="label" x="111.5" y="60.5" text-anchor="middle">1</text>
+<text class="label muted" x="142.5" y="60.5" text-anchor="middle">0</text>
+<text class="label" x="173.5" y="60.5" text-anchor="middle">4</text>
+<text class="label muted" x="204.5" y="60.5" text-anchor="middle">0</text>
+<text class="label" x="235.5" y="60.5" text-anchor="middle">4</text>
+<text class="label muted" x="266.5" y="60.5" text-anchor="middle">0</text>
+<text class="label" x="324" y="60.5" text-anchor="middle">1</text>
+<text class="label" x="80.5" y="33" text-anchor="middle">2</text>
+<text class="label" x="22" y="87.5" text-anchor="middle">2</text>
+<text class="label muted" x="49.5" y="87.5" text-anchor="middle">0</text>
+<text class="label" x="80.5" y="87.5" text-anchor="middle">1</text>
+<text class="label muted" x="111.5" y="87.5" text-anchor="middle">0</text>
+<text class="label" x="142.5" y="87.5" text-anchor="middle">1</text>
+<text class="label muted" x="173.5" y="87.5" text-anchor="middle">0</text>
+<text class="label" x="204.5" y="87.5" text-anchor="middle">4</text>
+<text class="label muted" x="235.5" y="87.5" text-anchor="middle">0</text>
+<text class="label" x="266.5" y="87.5" text-anchor="middle">4</text>
+<text class="label" x="324" y="87.5" text-anchor="middle">1</text>
+<text class="label" x="111.5" y="33" text-anchor="middle">3</text>
+<text class="label" x="22" y="114.5" text-anchor="middle">3</text>
+<text class="label" x="49.5" y="114.5" text-anchor="middle">1</text>
+<text class="label muted" x="80.5" y="114.5" text-anchor="middle">0</text>
+<text class="label" x="111.5" y="114.5" text-anchor="middle">1</text>
+<text class="label muted" x="142.5" y="114.5" text-anchor="middle">0</text>
+<text class="label" x="173.5" y="114.5" text-anchor="middle">4</text>
+<text class="label muted" x="204.5" y="114.5" text-anchor="middle">0</text>
+<text class="label" x="235.5" y="114.5" text-anchor="middle">4</text>
+<text class="label muted" x="266.5" y="114.5" text-anchor="middle">0</text>
+<text class="label" x="324" y="114.5" text-anchor="middle">1</text>
+<text class="label" x="142.5" y="33" text-anchor="middle">4</text>
+<text class="label" x="22" y="141.5" text-anchor="middle">4</text>
+<text class="label muted" x="49.5" y="141.5" text-anchor="middle">0</text>
+<text class="label" x="80.5" y="141.5" text-anchor="middle">1</text>
+<text class="label muted" x="111.5" y="141.5" text-anchor="middle">0</text>
+<text class="label" x="142.5" y="141.5" text-anchor="middle">1</text>
+<text class="label muted" x="173.5" y="141.5" text-anchor="middle">0</text>
+<text class="label" x="204.5" y="141.5" text-anchor="middle">4</text>
+<text class="label muted" x="235.5" y="141.5" text-anchor="middle">0</text>
+<text class="label" x="266.5" y="141.5" text-anchor="middle">4</text>
+<text class="label" x="324" y="141.5" text-anchor="middle">1</text>
+<text class="label" x="173.5" y="33" text-anchor="middle">5</text>
+<text class="label" x="22" y="168.5" text-anchor="middle">5</text>
+<text class="label" x="49.5" y="168.5" text-anchor="middle">4</text>
+<text class="label muted" x="80.5" y="168.5" text-anchor="middle">0</text>
+<text class="label" x="111.5" y="168.5" text-anchor="middle">4</text>
+<text class="label muted" x="142.5" y="168.5" text-anchor="middle">0</text>
+<text class="label" x="173.5" y="168.5" text-anchor="middle">16</text>
+<text class="label muted" x="204.5" y="168.5" text-anchor="middle">0</text>
+<text class="label" x="235.5" y="168.5" text-anchor="middle">16</text>
+<text class="label muted" x="266.5" y="168.5" text-anchor="middle">0</text>
+<text class="label" x="324" y="168.5" text-anchor="middle">4</text>
+<text class="label" x="204.5" y="33" text-anchor="middle">6</text>
+<text class="label" x="22" y="195.5" text-anchor="middle">6</text>
+<text class="label muted" x="49.5" y="195.5" text-anchor="middle">0</text>
+<text class="label" x="80.5" y="195.5" text-anchor="middle">4</text>
+<text class="label muted" x="111.5" y="195.5" text-anchor="middle">0</text>
+<text class="label" x="142.5" y="195.5" text-anchor="middle">4</text>
+<text class="label muted" x="173.5" y="195.5" text-anchor="middle">0</text>
+<text class="label" x="204.5" y="195.5" text-anchor="middle">16</text>
+<text class="label muted" x="235.5" y="195.5" text-anchor="middle">0</text>
+<text class="label" x="266.5" y="195.5" text-anchor="middle">16</text>
+<text class="label" x="324" y="195.5" text-anchor="middle">4</text>
+<text class="label" x="235.5" y="33" text-anchor="middle">7</text>
+<text class="label" x="22" y="222.5" text-anchor="middle">7</text>
+<text class="label" x="49.5" y="222.5" text-anchor="middle">4</text>
+<text class="label muted" x="80.5" y="222.5" text-anchor="middle">0</text>
+<text class="label" x="111.5" y="222.5" text-anchor="middle">4</text>
+<text class="label muted" x="142.5" y="222.5" text-anchor="middle">0</text>
+<text class="label" x="173.5" y="222.5" text-anchor="middle">16</text>
+<text class="label muted" x="204.5" y="222.5" text-anchor="middle">0</text>
+<text class="label" x="235.5" y="222.5" text-anchor="middle">16</text>
+<text class="label muted" x="266.5" y="222.5" text-anchor="middle">0</text>
+<text class="label" x="324" y="222.5" text-anchor="middle">4</text>
+<text class="label" x="266.5" y="33" text-anchor="middle">8</text>
+<text class="label" x="22" y="249.5" text-anchor="middle">8</text>
+<text class="label muted" x="49.5" y="249.5" text-anchor="middle">0</text>
+<text class="label" x="80.5" y="249.5" text-anchor="middle">4</text>
+<text class="label muted" x="111.5" y="249.5" text-anchor="middle">0</text>
+<text class="label" x="142.5" y="249.5" text-anchor="middle">4</text>
+<text class="label muted" x="173.5" y="249.5" text-anchor="middle">0</text>
+<text class="label" x="204.5" y="249.5" text-anchor="middle">16</text>
+<text class="label muted" x="235.5" y="249.5" text-anchor="middle">0</text>
+<text class="label" x="266.5" y="249.5" text-anchor="middle">16</text>
+<text class="label" x="324" y="249.5" text-anchor="middle">4</text>
+<path style="stroke:var(--muted);stroke-width:2" d="M34 42v216M34 42h248M304 42h40"/>
+<path style="stroke:var(--rule);stroke-width:0.8" d="M65 42v216M34 69h248M304 69h40"/>
+<path style="stroke:var(--rule);stroke-width:0.8" d="M96 42v216M34 96h248M304 96h40"/>
+<path style="stroke:var(--rule);stroke-width:0.8" d="M127 42v216M34 123h248M304 123h40"/>
+<path style="stroke:var(--muted);stroke-width:2" d="M158 42v216M34 150h248M304 150h40"/>
+<path style="stroke:var(--rule);stroke-width:0.8" d="M189 42v216M34 177h248M304 177h40"/>
+<path style="stroke:var(--rule);stroke-width:0.8" d="M220 42v216M34 204h248M304 204h40"/>
+<path style="stroke:var(--rule);stroke-width:0.8" d="M251 42v216M34 231h248M304 231h40"/>
+<path style="stroke:var(--muted);stroke-width:2" d="M282 42v216M34 258h248M304 258h40"/>
+<path style="stroke:var(--muted);stroke-width:2" d="M304 42v216M344 42v216"/>
+</svg>
+<figcaption><b>$k(x,x')=(x^\top x')^2$의 값.</b> 행과 열의 번호는 점의 번호다. 칠한 곳은 실제 답이 같은 점끼리의 값이다. 왼쪽 표로 $\alpha$와 $b$를 구하고, 오른쪽 열은 새 입력의 점수를 구할 때만 쓴다.</figcaption>
+</figure>
+
+<p>안쪽과 바깥쪽에 점이 넷씩 대칭으로 놓여 있으므로, 여덟 $\alpha_i$가 모두 $a$라고 짐작하자. 그러면 $\sum_i\alpha_iy_i=0$이다. 1번 행에서 안쪽 칸의 합은 2, 바깥쪽 칸의 합은 8이다. 5번 행에서는 8과 32다. 부호를 곱해 더하면 안쪽의 네 행에서 $2-8$씩, 바깥쪽의 네 행에서 $32-8$씩이므로 이중합은 $4(2-8)+4(32-8)=72$다.</p>
+$$8a-\tfrac12\cdot72a^2=\tfrac49-36\big(a-\tfrac19\big)^2$$
+<p>이 값은 $a=\frac19$에서 $\frac49$로 가장 크다. $0&lt;\frac19&lt;C$이므로 <a href="#thm-dual">정리의 셋째 항목</a>으로 $b$를 구한다. 1번에서 $b=1-\frac19(2-8)=\frac53$이다.</p>
+
+<p>아직은 $\alpha_i$가 모두 같은 경우만 비교했다. 짐작이 맞는지는 <a href="910-support-vector-machines.html#thm-kkt">KKT conditions</a>로 확인한다. 안쪽 점의 점수는 $\frac19(2-8)+\frac53=1$, 바깥쪽 점의 점수는 $\frac19(8-32)+\frac53=-1$이다. 모든 점에서 점수가 $y_i$와 같아 $\xi_i=0$이고 $0\le\alpha_i\le C$이므로 조건을 모두 만족한다. 그래서 이 점수가 optimal solution의 점수다.</p>
+
+<p>새 입력 $(1,1)$의 점수를 구하려면 훈련 예와의 kernel 값 여덟 개가 더 필요하다. 표의 오른쪽 열이다. 안쪽은 모두 1, 바깥쪽은 모두 4이므로 점수는 $\frac19(4\cdot1-4\cdot4)+\frac53=\frac13$이고 1로 예측한다. 특징은 한 번도 적지 않았다.</p>
+
+<p>같은 방법으로 $(s,t)$의 점수를 구하면 $\frac53-\frac23(s^2+t^2)$이다. 0이 되는 곳은 <a href="#fig-lift">앞에서 본 원</a> $s^2+t^2=\frac52$다.</p>
+
+<h2 id="build">Kernel 만들기</h2>
+
+<p>처음에 막힌 것은 변수 100개를 다섯 번까지 곱한 특징이었다. 이 특징들의 내적도 한 번에 구할 수 있을까?</p>
+
+<p>$1+x^\top x'$은 특징 $(1,s,t)$의 내적이다. 이 kernel을 제곱하면 어떤 특징의 내적이 될까? 두 내적을 곱해 전개하면 한쪽에서 하나, 다른 쪽에서 하나씩 특징을 뽑아 곱한 항이 모두 나온다.</p>
+
+<figure id="fig-grid">
+<svg class="plot" viewBox="0 0 294 194" width="294" role="img" aria-label="특징 1, s, t를 가로와 세로에 놓고 곱한 아홉 칸. s, t, st가 두 번씩 나온다.">
+<text class="label" x="99.0" y="76.0" text-anchor="middle">1</text>
+<rect x="136" y="48" width="74" height="46" class="band"/>
+<text class="label" x="173.0" y="76.0" text-anchor="middle">s</text>
+<rect x="210" y="48" width="74" height="46" class="band"/>
+<text class="label" x="247.0" y="76.0" text-anchor="middle">t</text>
+<text class="label" x="99.0" y="37" text-anchor="middle">1</text><text class="label" x="42" y="76.0" text-anchor="middle">1</text>
+<rect x="62" y="94" width="74" height="46" class="band"/>
+<text class="label" x="99.0" y="122.0" text-anchor="middle">s</text>
+<text class="label" x="173.0" y="122.0" text-anchor="middle">s²</text>
+<rect x="210" y="94" width="74" height="46" class="band"/>
+<text class="label" x="247.0" y="122.0" text-anchor="middle">st</text>
+<text class="label" x="173.0" y="37" text-anchor="middle">s</text><text class="label" x="42" y="122.0" text-anchor="middle">s</text>
+<rect x="62" y="140" width="74" height="46" class="band"/>
+<text class="label" x="99.0" y="168.0" text-anchor="middle">t</text>
+<rect x="136" y="140" width="74" height="46" class="band"/>
+<text class="label" x="173.0" y="168.0" text-anchor="middle">st</text>
+<text class="label" x="247.0" y="168.0" text-anchor="middle">t²</text>
+<text class="label" x="247.0" y="37" text-anchor="middle">t</text><text class="label" x="42" y="168.0" text-anchor="middle">t</text>
+<text class="label" x="42" y="37" text-anchor="middle">×</text>
+<path style="stroke:var(--muted);stroke-width:1.3" d="M62 48v138M62 48h222"/>
+<path style="stroke:var(--muted);stroke-width:1.3" d="M136 48v138M62 94h222"/>
+<path style="stroke:var(--muted);stroke-width:1.3" d="M210 48v138M62 140h222"/>
+<path style="stroke:var(--muted);stroke-width:1.3" d="M284 48v138M62 186h222"/>
+</svg>
+<figcaption><b>$(1+x^\top x')^2$의 특징 아홉.</b> 행과 열에 적은 두 특징을 곱해 칸을 채웠다. 칠한 칸의 특징은 대각선 맞은편에 한 번 더 나온다.</figcaption>
+</figure>
+
+<p>$s$, $t$, $st$는 두 번씩 나온다. 같은 특징 둘의 내적 $ss'+ss'=2ss'$은 특징 $\sqrt2\,s$ 하나의 내적과 같다. 그래서 $(1+x^\top x')^2$은 $(1,\sqrt2\,s,\sqrt2\,t,s^2,\sqrt2\,st,t^2)$의 내적이고, 두 번까지 곱한 항이 빠짐없이 들어 있다.</p>
+
+<div class="box theorem" id="thm-build">
+<p class="box-label">정리 · kernel의 합과 곱</p>
+<p>$k_1$, $k_2$가 특징이 유한 개인 kernel이면 다음도 특징이 유한 개인 kernel이다.</p>
+<ul>
+<li>합 $k_1(x,x')+k_2(x,x')$</li>
+<li>곱 $k_1(x,x')\,k_2(x,x')$</li>
+</ul>
+</div>
+
+<p>$k_1$의 특징을 $\varphi_a$, $k_2$의 특징을 $\psi_c$라고 하자. $\psi$는 ‘프사이’라고 읽는다. 합은 두 특징 벡터를 이어 붙인 벡터의 내적이다. 곱은 다음과 같이 전개된다.</p>
+$$\begin{aligned}
+&amp;\sum_a\varphi_a(x)\varphi_a(x')\sum_c\psi_c(x)\psi_c(x')\\
+&amp;=\sum_{a,c}\big\{\varphi_a(x)\psi_c(x)\big\}\big\{\varphi_a(x')\psi_c(x')\big\}
+\end{aligned}$$
+<p>그래서 $\varphi_a\psi_c$를 모두 모은 벡터의 내적이다.</p>
+
+<div class="box theorem" id="formula-polynomial">
+<p class="box-label">공식 · polynomial kernel</p>
+<p>$m$이 양의 정수이면 다음은 kernel이다. 변수를 같은 것도 되풀이해 $m$번까지 곱한 항이 모두 특징에 들어 있고, 항마다 양수가 곱해져 있다.</p>
+$$k(x,x')=(1+x^\top x')^m$$
+</div>
+
+<p>$1+x^\top x'$을 $m$번 곱한 것이므로 <a href="#thm-build">앞의 정리</a>에 따라 kernel이다. $m$개의 괄호마다 1이나 변수 하나를 뽑아 곱하므로 $m$번까지 곱한 항이 모두 나온다.</p>
+
+<p>변수가 100개일 때 이렇게 양수를 곱한 항을 다섯 번까지 쓰면 $(1+x^\top x')^5$이다. 100쌍의 곱을 더한 내적에 1을 더하고 다섯제곱하면 된다. 다만 곱한 양수에 따라 벌점이 달라지므로, 항을 그대로 특징으로 쓸 때와 optimal solution이 다를 수 있다.</p>
+
+<h2 id="infinite">끝없이 많은 특징</h2>
+
+<p>다섯 번에서 멈추지 않고 몇 번이든 곱한 항을 모두 쓰면 특징이 끝없이 많다. 그래도 내적을 구할 수 있을까? 수 하나인 입력 $u$, $u'$부터 보자. 거듭제곱 $(uu')^m$을 그대로 모두 더하면 $\lvert uu'\rvert\ge1$일 때 수렴하지 않는다. 항마다 $m!$로 나누면 <a href="069-taylor-series.html#formula-series">합이 $e^{uu'}$으로 수렴한다</a>. 여기에 $e^{-u^2/2}$과 $e^{-u'^2/2}$을 곱하면 값이 $u-u'$만으로 정해진다.</p>
+$$\begin{aligned}
+&amp;\sum_{m=0}^\infty\Big(e^{-u^2/2}\frac{u^m}{\sqrt{m!}}\Big)\Big(e^{-u'^2/2}\frac{u'^m}{\sqrt{m!}}\Big)\\
+&amp;=e^{-u^2/2}\,e^{-u'^2/2}\,e^{uu'}=e^{-(u-u')^2/2}
+\end{aligned}$$
+<p>좌변은 끝없이 많은 특징 $e^{-u^2/2}\frac{u^m}{\sqrt{m!}}$의 내적이다. 우변은 지수함수를 한 번만 계산하면 된다.</p>
+
+<p>특징을 몇 개만 쓴 내적은 이 값에 얼마나 가까울까? $u'=1$로 두자. $u=3$에서 차이가 0.001보다 작아지려면 특징이 몇 개 필요한지 짐작한 뒤 손잡이를 움직여 보자.</p>
+
+<figure id="fig-terms" class="interactive">
+<p class="mm-key">굵은 실선: 처음 몇 개의 특징만 쓴 내적　파선: kernel의 값</p>
+<div class="plot-host" id="terms-plot"></div>
+<p class="readout" id="terms-read" aria-live="polite"><span><i>u</i> = 3에서 내적 <b id="terms-sum">0.0067</b></span><span>kernel <b>0.1353</b></span><span>차이 <b id="terms-gap">0.1286</b></span></p>
+<div class="controls"><div class="control"><label for="terms-range">특징의 수 <b id="terms-n">1</b></label><input id="terms-range" type="range" min="1" max="12" step="1" value="1"></div></div>
+<figcaption><b>특징을 늘리면 내적이 kernel의 값으로 수렴한다.</b> 가로축은 $u$이고 $u'=1$이다. 점은 $u=3$에서의 두 값이다. 속이 빈 점이 kernel의 값이다.</figcaption>
+</figure>
+
+<p>$u=3$에서 차이는 8개일 때 약 0.0016, 9개일 때 약 0.0005이므로 9개가 필요하다. $u$가 음수이면 항의 부호가 번갈아 바뀌어 부분합이 kernel의 값 위아래를 오가며 수렴한다. 실제로 내적을 구할 때는 이렇게 더하지 않고 지수함수의 식을 바로 계산한다.</p>
+
+<div class="box theorem" id="thm-gaussian">
+<p class="box-label">정리 · Gaussian kernel</p>
+<p>$\sigma>0$이고 입력이 $\mathbb R^d$의 벡터이면 다음은 kernel이다. 이 함수를 <b>Gaussian kernel</b>이라고 한다.</p>
+$$k(x,x')=\exp\Big(-\frac{\lVert x-x'\rVert^2}{2\sigma^2}\Big)$$
+</div>
+
+<p>두 입력이 같으면 1이고 멀수록 0에 가까워진다. $\sigma$가 크면 더 천천히 작아진다. 그래서 점수를 구할 때 가까운 훈련 예의 $\alpha_iy_i$에 더 큰 수를 곱한다.</p>
+
+<p>Kernel인 까닭은 수 하나일 때와 같다. $\lVert x-x'\rVert^2=\lVert x\rVert^2-2x^\top x'+\lVert x'\rVert^2$이므로 $g(x)=\exp\big(-\frac{\lVert x\rVert^2}{2\sigma^2}\big)$으로 쓰면 다음과 같다.</p>
+$$k(x,x')=\sum_{m=0}^\infty\frac{g(x)\,(x^\top x')^m\,g(x')}{\sigma^{2m}\,m!}$$
+<p>$m$마다 $(x^\top x')^m$은 <a href="#thm-build">특징이 유한 개인 kernel</a>이다. $m=0$이면 특징은 상수 1 하나다. 이 특징들에 $\frac{g(x)}{\sigma^m\sqrt{m!}}$을 곱하고 $m=0,1,2,\dots$의 차례로 이어 붙이면 된다. $x$의 특징을 제곱해 더한 급수는 $k(x,x)=1$로 수렴한다.</p>
+
+<h3 id="finite-table">표는 유한하다</h3>
+
+<p><a href="#thm-dual">앞의 정리</a>는 특징이 유한 개일 때만 쓸 수 있다. 특징이 끝없이 많아도 $\alpha$만 구하면 될까?</p>
+
+<p>$w$를 훈련 예의 특징 벡터에 수를 곱해 더한 벡터와, 그 특징 벡터 모두와 orthogonal인 나머지로 나누자. 나머지를 버려도 훈련 예의 점수는 그대로이고, 나머지가 0이 아니면 벌점은 줄어든다. 그래서 optimal solution에는 나머지가 없다.</p>
+
+<div class="box theorem" id="thm-infinite">
+<p class="box-label">정리 · 특징이 끝없이 많을 때의 soft margin 문제</p>
+<p>훈련 예가 하나 이상 유한 개이고 $C>0$이며 $k$는 <a href="#def-kernel">kernel</a>이라고 하자. 특징이 끝없이 많으면 $w$는 성분의 제곱의 합이 수렴하는 수열 가운데에서 찾는다.</p>
+<p>$\varphi(x_i)$를 입력으로 쓴 soft margin 문제에는 optimal solution이 있다. <a href="#formula-dual">Dual problem</a>의 $x_i^\top x_j$를 $k(x_i,x_j)$로 바꾸어 $\alpha$를 구하면, 입력 $x$의 점수는 다음과 같다.</p>
+$$\sum_i\alpha_iy_i\,k(x_i,x)+b$$
+<p>$b$는 <a href="#thm-dual">앞의 정리</a>의 셋째 항목에서 내적을 $k$로 바꾸어 구한다.</p>
+</div>
+
+<div class="box proof" id="proof-infinite">
+<details>
+<summary>증명 · 훈련 예의 특징 벡터가 만드는 공간으로 옮긴다</summary>
+<p>특징이 유한 개이면 앞의 정리에서 $x_i$를 $\varphi(x_i)$로 바꾸면 된다. 끝없이 많을 때는 유한 개의 좌표로 옮겨 같은 정리를 쓴다.</p>
+<ol>
+<li><b>제곱의 합이 수렴하는 수열에서는 <a href="091-inner-product-spaces.html#def-inner-product">inner product</a>를 쓸 수 있다.</b>
+<ul>
+<li>$(a_j+c_j)^2\le2a_j^2+2c_j^2$이므로 이런 수열끼리 더해도, 수를 곱해도 제곱의 합이 수렴한다.</li>
+<li>$\langle a,c\rangle=\sum_ja_jc_j$는 수렴하고 inner product의 세 규칙을 만족한다. 점수는 $\langle w,\varphi(x)\rangle+b$다.</li>
+</ul>
+</li>
+<li><b>$w$는 훈련 예의 특징 벡터의 span $U$에 있는 것만 보면 된다.</b>
+<ul>
+<li>$U$는 유한 개의 벡터의 span이므로, <a href="091-inner-product-spaces.html#thm-nearest-inner">$w-p$가 $U$의 모든 벡터와 orthogonal인 $p\in U$</a>가 있다.</li>
+<li>$\langle w-p,\varphi(x_i)\rangle=0$이므로 $w$를 $p$로 바꾸어도 훈련 예의 점수와 hinge loss는 그대로다.</li>
+<li>$p$와 $w-p$가 orthogonal이므로 $\lVert w\rVert^2=\lVert p\rVert^2+\lVert w-p\rVert^2$이다. $w\ne p$이면 벌점이 줄어드므로 optimal solution의 $w$는 $U$에 있다.</li>
+</ul>
+</li>
+<li><b>$U$에서의 문제는 입력이 유한 개의 수인 soft margin 문제와 같다.</b>
+<ul>
+<li>$U\ne\{0\}$이면 서로 orthogonal이고 길이가 1인 $e_1,\dots,e_r$로 $U$를 span할 수 있다. 이때 $\varphi(x_i)$의 좌표를 $c_i\in\mathbb R^r$로 쓴다.</li>
+<li>$w=\sum_ja_je_j$이면 점수는 $a^\top c_i+b$, 벌점은 $\lVert w\rVert^2=\lVert a\rVert^2$이므로 입력이 $c_i$인 soft margin 문제다.</li>
+<li>$U=\{0\}$이면 $r=1$, $c_i=0$으로 둔다. 모든 훈련 예의 점수가 $b$인 것도 같다.</li>
+</ul>
+</li>
+<li><b>$\alpha$와 $b$, 새 입력의 점수를 $k$로 구한다.</b>
+<ul>
+<li>$c_i^\top c_j=\langle\varphi(x_i),\varphi(x_j)\rangle=k(x_i,x_j)$다. 그래서 앞의 정리로 $\alpha$와 $b$를 $k(x_i,x_j)$만으로 구한다.</li>
+<li>그때 $a=\sum_i\alpha_iy_ic_i$이므로 $w=\sum_i\alpha_iy_i\varphi(x_i)$다. $\varphi(x)$와의 inner product를 구하면 정리의 점수가 된다.</li>
+</ul>
+</li>
+</ol>
+<p><b>이 증명이 뜻하는 것.</b> 특징이 아무리 많아도 훈련 예가 $n$개면 $w$는 그 $n$개의 특징 벡터로 만들 수 있다. 벌점 $\lVert w\rVert^2$이 있어서 훈련 예의 점수에 쓰이지 않는 성분은 남지 않는다.</p>
+</details>
+</div>
+
+<p>$\sigma$와 $C$의 값은 후보를 여러 개 놓고 <a href="892-cross-validation.html">cross-validation</a>으로 정한다.</p>
+
+<h2 id="answer">처음 질문의 답</h2>
+
+<div class="box key" id="box-answer">
+<p class="box-label">특징이 끝없이 많아도 계산할 수 있는가</p>
+<p><b>훈련 예가 하나 이상 유한 개이고 특징의 내적을 바로 구하는 kernel이 있으면 계산할 수 있다.</b> $C>0$인 soft margin 문제에서는 $\alpha$와 $b$를 구할 때도, 예측할 때도 특징이 내적으로만 쓰이기 때문이다.</p>
+<p>Gaussian kernel은 끝없이 많은 특징의 내적을 $\exp$ 한 번으로 구한다. 훈련 예가 $n$개면 $n\times n$개의 값으로 $\alpha$와 $b$를 구하고, 새 입력의 점수에는 훈련 예와의 kernel 값 $n$개만 더 쓴다.</p>
+</div>
+
+<p>특징을 더한다고 모든 자료가 갈리는 것은 아니다. 입력이 같은데 실제 답이 다른 두 예는 특징도 같으므로 점수도 같다.</p>
+
+<h2 id="open">아직 남은 질문</h2>
+<ul>
+<li>두 입력이 비슷할수록 큰 수를 정하는 함수라면 무엇이든 kernel로 써도 될까? <a href="912-reproducing-kernel-hilbert-spaces.html">Positive definite kernel과 RKHS</a> 장에서 다룰 예정이다.</li>
+<li>훈련 예가 백만 개이면 표의 칸은 $10^{12}$개다. 표를 다 채우지 않고 풀 수 있을까? <a href="1252-kernel-approximation.html">Random features와 Nyström approximation</a> 장에서 다룰 예정이다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+<div class="box recap">
+<p class="box-label">이 장에서 기억할 것</p>
+<p>훈련 예가 하나 이상 유한 개이고 $C>0$이라고 하자.</p>
+<ul>
+<li>Soft margin 문제의 <a href="#formula-dual">dual problem</a>에서 훈련 입력은 내적으로만 쓰인다. $\alpha$와 $b$, 새 입력의 점수를 모두 내적으로 구한다. <a href="#thm-infinite">특징이 끝없이 많아도</a> 내적을 kernel의 값으로 바꾸어 구한다.</li>
+<li><a href="#def-kernel">Kernel</a>은 모든 입력에서 같은 $\varphi$로 구한 특징 벡터의 내적이다. 특징을 적지 않고 이 값만 쓴다.</li>
+<li>특징이 유한 개인 <a href="#thm-build">kernel의 합과 곱</a>은 kernel이다. $m$이 양의 정수이면 $(1+x^\top x')^m$의 특징에는 변수를 $m$번까지 곱한 항이 모두 들어 있다.</li>
+</ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="q-trays">
+<p class="box-label">질문 1 · kernel로 점수 구하기</p>
+<p><a href="909-maximal-margin-classifier.html#q-trays">모종판</a>의 온도에서 22.5를 빼고 5로 나눈 수를 $u$라고 하자. $k(u,u')=uu'+u^2u'^2$으로 배웠더니 $b=\frac54$이고, 아래 세 판에서만 $\alpha_i$가 0이 아니었다.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>온도</th><th>$u$</th><th>$y_i$</th><th>$\alpha_i$</th></tr></thead>
+<tbody>
+<tr><td>15 °C</td><td>$-\frac32$</td><td>−1</td><td>$\frac16$</td></tr>
+<tr><td>25 °C</td><td>$\frac12$</td><td>+1</td><td>$\frac12$</td></tr>
+<tr><td>30 °C</td><td>$\frac32$</td><td>−1</td><td>$\frac13$</td></tr>
+</tbody>
+</table>
+</div>
+<p>17.5 °C는 $u=-1$이다. 특징을 적지 않고 이 판의 점수를 구해 보자. 1과 0 가운데 무엇으로 예측하는가?</p>
+<details><summary>답 보기</summary>
+<p>세 판과의 kernel 값은 차례로 $\frac32+\frac94=\frac{15}4$, $-\frac12+\frac14=-\frac14$, $-\frac32+\frac94=\frac34$이다. $\alpha_iy_i$를 곱하면 $-\frac58$, $-\frac18$, $-\frac14$이고 합은 $-1$이다. 점수는 $-1+\frac54=\frac14$이므로 1로 예측한다.</p>
+</details>
+</div>
+
+<div class="box try" id="q-same">
+<p class="box-label">질문 2 · 같은 항을 쓰면 경계도 같을까</p>
+<p>입력이 수 하나이고 훈련 예는 둘이다. $u=0$의 실제 답은 0, $u=1$의 실제 답은 1이고 $C=2$다. 특징 $(u,u^2)$를 쓸 때와 kernel $(1+uu')^2$을 쓸 때, 0과 1 사이의 경계가 같은가?</p>
+<details><summary>답 보기</summary>
+<p>다르다. $\sum_i\alpha_iy_i=0$이므로 두 $\alpha_i$는 같다. 그 수를 $a$라고 하자.</p>
+<p>특징 $(u,u^2)$에서는 $k(0,u)=0$이고 $k(1,1)=2$다. $2a-a^2$은 $a=1$에서 가장 크고, $b=-1$이라 점수는 $u+u^2-1$이다. 경계는 약 0.618이다.</p>
+<p>$(1+uu')^2$에서는 $k(0,u)=1$이고 $k(1,1)=4$다. $2a-\frac12(1-2+4)a^2$은 $a=\frac23$에서 가장 크다. 점수는 $\frac23\{(1+u)^2-1\}-1$이고 경계는 약 0.581이다.</p>
+<p>둘째 kernel에서는 특징 $u$에 $\sqrt2$가 곱해져 있어 벌점이 다르다.</p>
+</details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const range = document.getElementById('terms-range');
+  const kernel = u => Math.exp(-(u - 1) * (u - 1) / 2);
+  // 특징 count개를 쓴 내적
+  function partial(u, count) {
+    let term = 1, sum = 0;
+    for (let m = 0; m < count; m++) { sum += term; term *= u / (m + 1); }
+    return Math.exp(-(u * u + 1) / 2) * sum;
+  }
+  const fig = Plot.create(document.getElementById('terms-plot'), {
+    x: [-2, 3.2], y: [-0.2, 1.1], aspect: 0.66, maxWidth: 520,
+    xTicks: [-2, -1, 1, 2, 3], yTicks: [0.5, 1],
+    xFormat: () => '', yFormat: () => '',
+    pad: {l: 34, r: 24, t: 14, b: 26},
+    label: '특징의 수를 늘리면 처음 몇 개만 쓴 내적의 그래프가 Gaussian kernel의 그래프에 가까워진다.'
+  }, function (fig) {
+    const count = Number(range.value);
+    [-2, -1, 0, 1, 2, 3].forEach(v => fig.text([v, -0.2], String(v).replace('-', '−'), {dy: 17, anchor: 'middle', cls: 'tick'}));
+    [0, 0.5, 1].forEach(v => fig.text([-2, v], String(v), {dx: -7, dy: 4, anchor: 'end', cls: 'tick'}));
+    fig.text([3.2, 0], 'u', {dx: 8, dy: 5, anchor: 'start'});
+    fig.curve(u => partial(u, count), {cls: 'accent'}).style.strokeWidth = '3.4';
+    fig.curve(kernel, {cls: 'curve dashed'});
+    fig.point([3, kernel(3)], {cls: 'hollow', r: 6});
+    fig.point([3, partial(3, count)], {cls: 'accent', r: 4});
+  });
+  function show() {
+    const count = Number(range.value), value = partial(3, count);
+    document.getElementById('terms-n').textContent = count;
+    range.setAttribute('aria-valuetext', count + '개');
+    document.getElementById('terms-sum').textContent = value.toFixed(4);
+    document.getElementById('terms-gap').textContent = (kernel(3) - value).toFixed(count > 8 ? 6 : 4);
+    fig.redraw();
+  }
+  range.addEventListener('input', show);
+  show();
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
