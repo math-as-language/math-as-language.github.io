@@ -5,14 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Probability calibration과 scoring rule · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="machine-learning">
 <meta name="book:order" content="4810">
 <meta name="book:summary" content="모형이 &quot;비 올 확률 70%&quot;라고 말할 때, 그 확률이 맞는지 어떻게 따지고 채점하는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
+<script src="../assets/js/plot.js" defer></script>
+<style>
+:is(#table-expected, #table-scores, #table-unknown) table { width:100%; max-width:560px; font-variant-numeric:tabular-nums; }
+:is(#table-expected, #table-scores, #table-unknown) :is(td, th) { padding-inline:5px; text-align:center; }
+#table-unknown :is(td, th) { padding-inline:3px; }
+@media (max-width: 380px) { :is(#table-expected, #table-scores, #table-unknown) table { font-size:.85em; } }
+</style>
 <meta name="description" content="모형이 &quot;비 올 확률 70%&quot;라고 말할 때, 그 확률이 맞는지 어떻게 따지고 채점하는가?">
-<meta name="robots" content="noindex">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/904-uncertainty-quantification.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
 <meta property="og:title" content="Probability calibration과 scoring rule">
@@ -36,7 +43,598 @@
   <p class="lead">모형이 &quot;비 올 확률 70%&quot;라고 말할 때, 그 확률이 맞는지 어떻게 따지고 채점하는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">둘 다 여드레를 맞힌 두 예보</h2>
+
+<p>두 일기예보 A와 B가 100일 동안 아침마다 그날 비 올 확률을 말했다. 설명에 쓰려고 지어낸 기록이다. 그 가운데 처음 열흘을 보자.</p>
+
+<figure id="fig-ten-days">
+  <svg class="plot" viewBox="0 0 348 124" width="348" height="124" role="img" aria-label="처음 열흘. A는 차례로 20%, 70%, 20%, 20%, 70%, 20%, 70%, 20%, 20%, 70%라고 했다. B는 A가 70%라고 한 날에 99%, 20%라고 한 날에 1%라고 했다. 비는 2, 5, 6, 10째 날에 왔다.">
+    <text x="30.0" y="18.0" class="tick" text-anchor="end">날</text>
+    <text x="30.0" y="48.0" class="label" text-anchor="end">A</text>
+    <text x="30.0" y="78.0" class="label" text-anchor="end">B</text>
+    <text x="30.0" y="110.0" class="label" text-anchor="end">비</text>
+    <text x="54.0" y="18.0" class="tick" text-anchor="middle">1</text>
+    <text x="54.0" y="48.0" class="tick" text-anchor="middle">20%</text>
+    <text x="54.0" y="78.0" class="tick" text-anchor="middle">1%</text>
+    <rect x="44.0" y="95.0" width="20.0" height="20.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <text x="85.0" y="18.0" class="tick" text-anchor="middle">2</text>
+    <text x="85.0" y="48.0" class="tick" text-anchor="middle">70%</text>
+    <text x="85.0" y="78.0" class="tick" text-anchor="middle">99%</text>
+    <rect x="75.0" y="95.0" width="20.0" height="20.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <text x="116.0" y="18.0" class="tick" text-anchor="middle">3</text>
+    <text x="116.0" y="48.0" class="tick" text-anchor="middle">20%</text>
+    <text x="116.0" y="78.0" class="tick" text-anchor="middle">1%</text>
+    <rect x="106.0" y="95.0" width="20.0" height="20.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <text x="147.0" y="18.0" class="tick" text-anchor="middle">4</text>
+    <text x="147.0" y="48.0" class="tick" text-anchor="middle">20%</text>
+    <text x="147.0" y="78.0" class="tick" text-anchor="middle">1%</text>
+    <rect x="137.0" y="95.0" width="20.0" height="20.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <text x="178.0" y="18.0" class="tick" text-anchor="middle">5</text>
+    <text x="178.0" y="48.0" class="tick" text-anchor="middle">70%</text>
+    <text x="178.0" y="78.0" class="tick" text-anchor="middle">99%</text>
+    <rect x="168.0" y="95.0" width="20.0" height="20.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <text x="209.0" y="18.0" class="tick" text-anchor="middle">6</text>
+    <text x="209.0" y="48.0" class="tick" text-anchor="middle">20%</text>
+    <text x="209.0" y="78.0" class="tick" text-anchor="middle">1%</text>
+    <rect x="199.0" y="95.0" width="20.0" height="20.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <text x="240.0" y="18.0" class="tick" text-anchor="middle">7</text>
+    <text x="240.0" y="48.0" class="tick" text-anchor="middle">70%</text>
+    <text x="240.0" y="78.0" class="tick" text-anchor="middle">99%</text>
+    <rect x="230.0" y="95.0" width="20.0" height="20.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <text x="271.0" y="18.0" class="tick" text-anchor="middle">8</text>
+    <text x="271.0" y="48.0" class="tick" text-anchor="middle">20%</text>
+    <text x="271.0" y="78.0" class="tick" text-anchor="middle">1%</text>
+    <rect x="261.0" y="95.0" width="20.0" height="20.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <text x="302.0" y="18.0" class="tick" text-anchor="middle">9</text>
+    <text x="302.0" y="48.0" class="tick" text-anchor="middle">20%</text>
+    <text x="302.0" y="78.0" class="tick" text-anchor="middle">1%</text>
+    <rect x="292.0" y="95.0" width="20.0" height="20.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <text x="333.0" y="18.0" class="tick" text-anchor="middle">10</text>
+    <text x="333.0" y="48.0" class="tick" text-anchor="middle">70%</text>
+    <text x="333.0" y="78.0" class="tick" text-anchor="middle">99%</text>
+    <rect x="323.0" y="95.0" width="20.0" height="20.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+  </svg>
+  <figcaption><b>처음 열흘의 두 예보와 실제 날씨.</b> 칠한 칸은 비가 온 날, 빈 칸은 비가 오지 않은 날이다. 50%보다 크게 말하면 비가 온다고 예측한 것으로 세자. 그러면 두 예보 모두 여섯째 날과 일곱째 날만 틀렸다.</figcaption>
+</figure>
+
+<p>둘째 날 A는 70%, B는 99%라고 했고 비가 왔다. 70%와 99% 가운데 어느 쪽이 비 올 확률을 더 잘 말한 것일까? 하루의 결과만으로는 알 수 없다. 비 올 확률이 정말 70%인 날에도 비는 오거나 오지 않거나 둘 중 하나이기 때문이다. 이 열흘을 포함한 100일을 모두 보자.</p>
+
+<div class="box attempt" id="attempt-hits">
+  <p class="box-label">시도 · 맞힌 날을 센다</p>
+  <p>A와 B는 같은 40일에 50%보다 크게 말했고, 그 가운데 28일에 비가 왔다. 나머지 60일에는 둘 다 50%보다 작게 말했고, 그 가운데 48일에 비가 오지 않았다. 둘 다 $28+48=76$일을 맞혔다.</p>
+  <p class="verdict"><b>막힌 곳.</b> 51%라고 하든 99%라고 하든 비가 온다는 예측으로 똑같이 센다. 그래서 A의 70%와 B의 99%를 비교할 수 없다.</p>
+</div>
+
+<p class="question">모형이 "비 올 확률 70%"라고 말할 때, 그 확률이 맞는지 어떻게 따지고 채점하는가?</p>
+
+<h2 id="calibration">Calibration: 같은 확률을 말한 날끼리 모으기</h2>
+
+<p>확률이 70%인 일이 서로 독립으로 아주 많이 되풀이되면, 그 일이 일어난 비율은 70%에 가까울 것이다. 그러니 하루씩 보지 말고 A가 70%라고 말한 날만 모아 보자. 100일 동안 A가 말한 확률은 70%와 20% 두 가지뿐이다. A가 70%라고 한 날에 B는 99%라고 했고, A가 20%라고 한 날에 B는 1%라고 했다.</p>
+
+<figure id="fig-groups">
+  <svg class="plot" viewBox="0 0 340 140" width="340" height="140" role="img" aria-label="왼쪽은 A가 70%, B가 99%라고 한 40일이고 28일 비가 왔다. 오른쪽은 A가 20%, B가 1%라고 한 60일이고 12일 비가 왔다.">
+    <text x="6.0" y="16.0" class="label" text-anchor="start">A 70% · B 99%</text>
+    <rect x="6.0" y="26.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="21.0" y="26.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="36.0" y="26.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="51.0" y="26.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="66.0" y="26.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="81.0" y="26.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="96.0" y="26.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="111.0" y="26.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="126.0" y="26.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="141.0" y="26.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="6.0" y="41.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="21.0" y="41.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="36.0" y="41.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="51.0" y="41.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="66.0" y="41.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="81.0" y="41.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="96.0" y="41.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="111.0" y="41.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="126.0" y="41.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="141.0" y="41.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="6.0" y="56.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="21.0" y="56.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="36.0" y="56.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="51.0" y="56.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="66.0" y="56.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="81.0" y="56.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="96.0" y="56.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="111.0" y="56.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="126.0" y="56.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="141.0" y="56.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="6.0" y="71.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="21.0" y="71.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="36.0" y="71.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="51.0" y="71.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="66.0" y="71.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="81.0" y="71.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="96.0" y="71.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="111.0" y="71.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="126.0" y="71.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="141.0" y="71.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <text x="6.0" y="104.0" class="label" text-anchor="start">40일 가운데 28일 비</text>
+    <text x="184.0" y="16.0" class="label" text-anchor="start">A 20% · B 1%</text>
+    <rect x="184.0" y="26.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="199.0" y="26.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="214.0" y="26.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="229.0" y="26.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="244.0" y="26.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="259.0" y="26.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="274.0" y="26.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="289.0" y="26.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="304.0" y="26.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="319.0" y="26.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="184.0" y="41.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="199.0" y="41.0" width="12.0" height="12.0" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/>
+    <rect x="214.0" y="41.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="229.0" y="41.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="244.0" y="41.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="259.0" y="41.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="274.0" y="41.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="289.0" y="41.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="304.0" y="41.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="319.0" y="41.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="184.0" y="56.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="199.0" y="56.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="214.0" y="56.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="229.0" y="56.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="244.0" y="56.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="259.0" y="56.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="274.0" y="56.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="289.0" y="56.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="304.0" y="56.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="319.0" y="56.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="184.0" y="71.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="199.0" y="71.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="214.0" y="71.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="229.0" y="71.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="244.0" y="71.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="259.0" y="71.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="274.0" y="71.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="289.0" y="71.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="304.0" y="71.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="319.0" y="71.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="184.0" y="86.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="199.0" y="86.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="214.0" y="86.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="229.0" y="86.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="244.0" y="86.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="259.0" y="86.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="274.0" y="86.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="289.0" y="86.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="304.0" y="86.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="319.0" y="86.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="184.0" y="101.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="199.0" y="101.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="214.0" y="101.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="229.0" y="101.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="244.0" y="101.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="259.0" y="101.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="274.0" y="101.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="289.0" y="101.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="304.0" y="101.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <rect x="319.0" y="101.0" width="12.0" height="12.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1"/>
+    <text x="184.0" y="134.0" class="label" text-anchor="start">60일 가운데 12일 비</text>
+  </svg>
+  <figcaption><b>같은 확률을 말한 날끼리 모은 100일.</b> 칸 하나가 하루이고 칠한 칸은 비가 온 날이다. 비가 온 날을 앞에 모아 그렸다.</figcaption>
+</figure>
+
+<p>A가 70%라고 한 40일 가운데 28일, 즉 70%에 비가 왔다. 20%라고 한 60일에는 12일, 즉 20%에 비가 왔다. 두 비율 모두 A가 말한 확률과 같다. 같은 40일에 B가 말한 99%는 비율보다 29%포인트 높고, 같은 60일에 말한 1%는 비율보다 19%포인트 낮다.</p>
+
+<p>지금까지는 기록에서 말한 확률과 비율을 비교했다. 이제 같은 성질을 확률로 정의하자. 기록한 100일 가운데 하루를 뽑는 것이 아니다. 예보가 같은 방법으로 계속 확률을 말한다고 하고, 그런 날 가운데 하루를 생각하자. 그날 예보가 말한 확률을 $Q$, 그날 비가 오면 1이고 오지 않으면 0인 확률변수를 $Y$라고 하자.</p>
+
+<div class="box definition" id="def-calibration">
+  <p class="box-label">정의 · calibration</p>
+  <p>예보가 말하는 확률 $Q$의 값은 유한 가지라고 하자. $P(Q=q)&gt;0$인 모든 $q$에서 다음이 성립하면 이 예보는 calibrated라고 하고, 이 성질을 <b>calibration</b>이라고 한다.</p>
+  $$P(Y=1\mid Q=q)=q$$
+  <p>$q$라고 말한 날에 비가 올 확률이 $q$라는 뜻이다.</p>
+</div>
+
+<p>70%라고 말한 날 하루하루의 비 올 확률이 모두 70%라는 뜻은 아니다. 비 올 확률이 60%인 날과 80%인 날이 절반씩 있어도, 그날들을 모으면 70%다.</p>
+
+<p>Calibration은 비가 아닌 것을 예측할 때도 따진다. <a href="902-naive-bayes.html#copies">Naive Bayes classifier 장의 메일</a>에서는 늘 함께 나오는 무료와 0원을 따로 세어서, 둘이 모두 있는 메일이 스팸일 확률을 약 94%라고 했다. 그 장의 자료에서 둘이 모두 있는 메일은 100통이고, 그 가운데 80통이 스팸이었다. 스팸일 확률을 같게 말한 메일끼리 모아 스팸이 몇 통인지 세면 이런 차이를 찾을 수 있다.</p>
+
+<h3 id="few-days">며칠이나 모아야 할까</h3>
+
+<p>정의에 나오는 것은 확률이고 기록에서 구한 것은 비율이다. 그래서 100일의 기록에서 두 비율이 꼭 맞아도 A가 calibrated라고 확정할 수는 없다. 거꾸로 calibrated인 예보도 날이 적으면 비율이 다르게 나올 수 있다.</p>
+
+<p>70%라고 말한 날마다 실제로 비 올 확률이 0.7이고, 날마다 비가 오는지는 서로 독립이라고 하자. 그래도 열흘 가운데 꼭 7일 비가 올 확률은 0.267뿐이다. 비가 온 비율이 0.6 이상 0.8 이하일 확률은 열흘이면 0.700이고 100일이면 0.979다. 예보가 정확해도 열흘만 모으면 비율이 이 범위를 벗어날 확률이 0.3이니, 날을 많이 모아야 한다.</p>
+
+<h3 id="constant">늘 40%라고 말하는 예보</h3>
+
+<p>비율이 맞으면 좋은 예보일까? 셋째 예보 C는 비가 온 날이 전체의 40%라는 지난 기록만 보고 날마다 40%라고 말했다. 이 100일에도 $28+12=40$일 비가 왔다. C가 40%라고 한 100일 가운데 40%에 비가 왔으니 비율이 꼭 맞는다.</p>
+
+<figure id="fig-reliability">
+  <div class="plot-host" id="reliability-plot"></div>
+  <figcaption><b>말한 확률과 비가 온 비율.</b> 점이 대각선 위에 있으면 둘이 같다. A의 두 점과 C의 한 점은 대각선 위에 있고, B의 두 점은 벗어나 있다.</figcaption>
+</figure>
+
+<p>이렇게 말한 확률을 가로로, 그때 일이 일어난 비율을 세로로 하여 점을 찍은 그림을 <b>reliability diagram</b>이라고 한다.</p>
+
+<p class="margin-note">말한 확률이 여러 가지이면 0%부터 10%까지처럼 구간으로 묶고, 구간마다 말한 확률의 평균과 일이 일어난 비율로 점을 찍는다.</p>
+
+<p>이 100일에서 A와 C는 말한 값마다 비율이 일치한다. 그런데 A가 70%라고 한 40일은 20%라고 한 60일보다 비가 온 비율이 높았다. A는 비가 온 비율이 높은 묶음에 더 높은 확률을 말했고, C는 두 묶음에 똑같이 40%라고 말했다. 말한 확률과 비율이 같은지만 보아서는 이 차이를 알 수 없다.</p>
+
+<h2 id="honest">100%라고 부풀리면 유리한 채점</h2>
+
+<p>이 100일에서는 A와 C 모두 비율이 맞는다. 날마다 말한 확률과 결과의 거리를 재면 어떨까? 말한 확률을 $q$, 결과를 $y$라고 하자. 비가 오면 $y=1$, 오지 않으면 $y=0$이다. 거리 $|q-y|$가 작을수록 좋은 점수라고 하자.</p>
+
+<div class="box attempt" id="attempt-gap">
+  <p class="box-label">시도 · 말한 확률과 결과의 거리로 채점한다</p>
+  <p>비 올 확률이 정말 0.7인 날을 생각하자. 70%라고 말하면 점수는 비가 올 때 0.3, 오지 않을 때 0.7이므로 기댓값은 $0.7\cdot0.3+0.3\cdot0.7=0.42$다. 100%라고 말하면 점수는 비가 올 때 0, 오지 않을 때 1이므로 기댓값은 $0.3$이다.</p>
+  <p class="verdict"><b>막힌 곳.</b> 비 올 확률이 70%인 것을 아는 사람도 100%라고 부풀려 말하는 쪽이 유리하다.</p>
+</div>
+
+<p>왜 그럴까? 비 올 확률을 $p$라고 하자. 거리의 기댓값은 다음과 같고, $q$에 대한 그래프는 직선이다.</p>
+$$p(1-q)+(1-p)q=p+(1-2p)q$$
+<p>$p&gt;\frac12$이면 기울기 $1-2p$가 음수라서 $q=1$에서 가장 작다. $p&lt;\frac12$이면 기울기가 양수라서 $q=0$에서 가장 작다. $p=\frac12$이면 기울기가 0이라서 모든 $q$에서 값이 같다. 끝이 아니라 중간에서 가장 작아지는 식을 쓰려고 거리를 제곱해 보자. $p$를 0.7에서 0.4로 옮기면 두 그래프에서 가장 낮은 점은 각각 어디로 옮겨 갈까? 예상한 뒤 손잡이를 움직여 보자.</p>
+
+<figure class="interactive" id="fig-expected">
+  <div class="small-multiples two">
+  <div><p class="cell-title">거리 $|q-y|$의 기댓값</p><div class="plot-host" id="gap-plot"></div></div>
+  <div><p class="cell-title">거리의 제곱 $(q-y)^2$의 기댓값</p><div class="plot-host" id="square-plot"></div></div>
+  </div>
+  <div class="readout" aria-live="polite">
+    <div>거리의 기댓값은 <b id="gap-best">q = 1</b>에서 가장 작다</div>
+    <div>제곱의 기댓값은 <b id="square-best">q = 0.70</b>에서 가장 작다</div>
+  </div>
+  <div class="controls">
+  <div class="control">
+  <label for="p-range">실제 확률 $p$ <b id="p-number" style="display:inline-block;min-width:2.3em">0.70</b></label>
+  <input type="range" id="p-range" min="1" max="19" step="1" value="14" aria-valuetext="실제 확률 0.70">
+  </div>
+  </div>
+  <figcaption><b>점수의 기댓값이 가장 작은 곳.</b> 가로는 말한 확률 $q$이고, 세로 점선은 실제 확률 $p$다. 점은 기댓값이 가장 작은 곳이다. $p=0.5$이면 거리의 기댓값이 모든 $q$에서 같아서 그 직선 전체를 굵게 그렸다.</figcaption>
+</figure>
+
+<p>거리의 기댓값이 가장 작은 곳은 $q=1$에서 $q=0$으로 건너뛴다. 제곱의 기댓값이 가장 작은 곳은 0.7에서 0.4로, 실제 확률과 함께 옮겨 간다. 제곱으로 채점하면 실제 확률을 그대로 말하는 것이 가장 유리하다. 이런 채점에 이름을 붙이자.</p>
+
+<div class="box definition" id="def-proper">
+  <p class="box-label">정의 · proper scoring rule</p>
+  <p>확률을 $q$라고 말하고 결과가 $y$일 때의 점수를 $S(q,y)$라고 쓴다. $0\le q\le1$이고 $y$는 0이나 1이다. 점수는 작을수록 좋고, $+\infty$일 수도 있다. 실제 확률이 $p$이면 점수의 기댓값은 다음과 같다. 확률이 0인 결과의 항은 더하지 않는다.</p>
+  $$p\,S(q,1)+(1-p)\,S(q,0)$$
+  <p>0 이상 1 이하인 모든 $p$에서 $q=p$일 때 이 기댓값이 가장 작으면 $S$를 <b>proper scoring rule</b>이라고 한다. 모든 $p$에서 기댓값이 가장 작은 $q$가 $p$뿐이면 <b>strictly proper</b>라고 한다.</p>
+</div>
+
+<p>$|q-y|$는 proper가 아니다. 처음처럼 50%보다 크게 말하면 비가 온다고, 그렇지 않으면 오지 않는다고 예측한 것으로 세자. 틀린 날을 1점, 맞힌 날을 0점으로 하는 채점은 proper이지만 strictly proper는 아니다. 실제 확률이 0.7이면 70%라고 말하든 51%나 99%라고 말하든 틀릴 확률이 똑같이 0.3이기 때문이다. 처음에 맞힌 날의 수로 A와 B를 비교하지 못한 까닭이 이것이다.</p>
+
+<p class="margin-note">Strictly proper인 것만 proper라고 부르는 책도 있다. 점수의 부호를 바꾸어 클수록 좋다고 정하는 책도 있다.</p>
+
+<h2 id="scores">Brier score와 log score</h2>
+
+<p>방금 본 점수 $(q-y)^2$을 <b>Brier score</b>라고 한다. 실제 확률을 말할 때만 기댓값이 가장 작은 점수는 이것 말고도 있다. <a href="305-kl-divergence.html#data">KL divergence 장</a>에서는 실제로 나온 결과마다 값을 하나씩 적었다. 그 결과를 얼마의 확률로 말했는지 보고, 그 확률의 자연로그에 음의 부호를 붙인 값이다. 비가 오면 $-\ln q$, 오지 않으면 $-\ln(1-q)$다. 이 점수를 <b>log score</b>라고 한다. 나온 결과의 확률을 0이라고 말했으면 점수는 $+\infty$다. 두 점수 모두 strictly proper라는 것을 증명하자.</p>
+
+<p class="margin-note"><a href="954-neural-networks.html#formula-cross-entropy">Neural network 장</a>에서는 이 값을 cross-entropy loss라고 한다.</p>
+
+<div class="box theorem" id="thm-proper">
+  <p class="box-label">정리 · Brier score와 log score는 strictly proper다</p>
+  <p>실제 확률이 $p$이고 말한 확률이 $q$일 때 점수의 기댓값은 다음과 같다. $0\le p\le1$, $0\le q\le1$이다.</p>
+  <ul>
+  <li>Brier score: $p(1-p)+(q-p)^2$</li>
+  <li>Log score: $H(p)+D_{\mathrm{KL}}(p\|q)$</li>
+  </ul>
+  <p>여기서 $H(p)$는 비가 올 확률이 $p$, 오지 않을 확률이 $1-p$인 분포의 entropy다. $D_{\mathrm{KL}}(p\|q)$는 $q$로 정한 분포에 대한 이 분포의 KL divergence다. 둘 다 자연로그로 구한다. 따라서 두 기댓값 모두 $q=p$일 때만 가장 작다.</p>
+</div>
+
+<div class="box proof" id="proof-proper">
+  <p class="box-label">증명 · 왜 실제 확률을 말할 때만 기댓값이 가장 작을까</p>
+  <p>기댓값을 $q$가 없는 항과, $q=p$일 때만 0인 항으로 나눈다.</p>
+  <ol>
+  <li><b>Brier score의 기댓값은 $q=p$일 때만 가장 작다.</b>
+  <ul>
+  <li>기댓값을 전개한다.
+  $$\begin{aligned}&amp;p(1-q)^2+(1-p)q^2\\&amp;=p-2pq+q^2\\&amp;=p-p^2+(q-p)^2\end{aligned}$$</li>
+  <li>$p-p^2=p(1-p)$에는 $q$가 없고, $(q-p)^2$은 $q=p$일 때만 0이다.</li>
+  </ul>
+  </li>
+  <li><b>Log score의 기댓값도 $q=p$일 때만 가장 작다.</b>
+  <ul>
+  <li>$p&gt;0$인데 $q=0$이거나 $p&lt;1$인데 $q=1$이면, 양수의 확률로 점수가 $+\infty$이므로 기댓값도 $+\infty$다. KL divergence도 이때 $\infty$로 정했다.</li>
+  <li>그 밖의 경우 기댓값은 실제 분포로 평균한 cross-entropy이므로 <a href="305-kl-divergence.html#formula-cross">cross-entropy의 공식</a>에 따라 $H(p)+D_{\mathrm{KL}}(p\|q)$다. $p=q=0$이거나 $p=q=1$이면 두 항 모두 0이다.</li>
+  <li>$H(p)$는 유한하고 $q$가 없다. <a href="305-kl-divergence.html#thm-nonnegative">KL divergence는 0 이상이고 두 분포가 같을 때만 0</a>이다.</li>
+  </ul>
+  </li>
+  </ol>
+  <p><b>이 증명이 뜻하는 것.</b> 말을 바꾸어 줄일 수 있는 것은 실제 확률과 달라서 더해진 항뿐이다. 남은 항은 실제 확률을 아는 사람도 줄이지 못한다. 그래서 실제 확률보다 높게 말하든 낮게 말하든, 실제 확률을 그대로 말할 때보다 기댓값이 크다.</p>
+</div>
+
+<div class="table-wrap" id="table-expected">
+<table>
+  <caption>실제 확률이 0.7인 날, 말한 확률에 따른 점수의 기댓값</caption>
+  <thead><tr><th>말한 확률</th><th>거리</th><th>Brier</th><th>log</th></tr></thead>
+  <tbody>
+  <tr><th>51%</th><td>0.496</td><td>0.246</td><td>0.685</td></tr>
+  <tr><th>70%</th><td>0.420</td><td><b>0.210</b></td><td><b>0.611</b></td></tr>
+  <tr><th>99%</th><td>0.304</td><td>0.294</td><td>1.389</td></tr>
+  <tr><th>100%</th><td><b>0.300</b></td><td>0.300</td><td>$+\infty$</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>굵은 수가 열마다 가장 작은 값이다. 거리의 기댓값은 100%라고 말할 때 가장 작고, 두 strictly proper 점수의 기댓값은 70%라고 말할 때 가장 작다.</p>
+
+<h2 id="split">100일의 예보를 채점한다</h2>
+
+<p>실제로 채점할 때는 그날의 비 올 확률 $p$를 모른다. 대신 날마다 나온 결과로 점수를 매겨 100일의 평균을 구하자.</p>
+
+<div class="table-wrap" id="table-scores">
+<table>
+  <caption>세 예보의 100일 평균 점수</caption>
+  <thead><tr><th>예보</th><th>말한 확률</th><th>맞힌 날</th><th>Brier</th><th>log</th></tr></thead>
+  <tbody>
+  <tr><th>A</th><td>70%, 20%</td><td>76</td><td>0.180</td><td>0.545</td></tr>
+  <tr><th>B</th><td>99%, 1%</td><td>76</td><td>0.235</td><td>1.113</td></tr>
+  <tr><th>C</th><td>40%</td><td>60</td><td>0.240</td><td>0.673</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>C는 늘 50%보다 작게 말했으므로 비가 오지 않은 60일을 맞힌 것으로 센다. 맞힌 날의 수로는 같았던 A와 B의 점수가 다르다. 두 점수 모두 A가 가장 작다. 그런데 C도 비율이 맞는데 왜 A보다 점수가 클까? A가 70%라고 한 40일부터 계산해 보자. 이 가운데 70%에 비가 왔으므로, 이날들에 모두 $q$라고 말했다면 Brier score의 평균은 다음과 같다.</p>
+$$0.7(1-q)^2+0.3q^2=0.21+(q-0.7)^2$$
+
+<p>앞의 정리에서 실제 확률 $p$ 대신 기록의 비율 0.7을 대입한 식이다. A는 0.7이라고 했으므로 0.21이고, B는 0.99라고 했으므로 $0.21+0.29^2=0.2941$이다. 나머지 60일의 식은 $0.16+(q-0.2)^2$이어서 A는 0.16, B는 $0.16+0.19^2=0.1961$이다. 두 묶음의 날 수가 다르므로, 예보마다 40일의 평균에는 $\frac{40}{100}$을, 60일의 평균에는 $\frac{60}{100}$을 곱해 더하면 표의 0.180과 0.235가 나온다.</p>
+
+<p>다른 기록에서도 이렇게 계산할 수 있다. $n$일을 말한 확률이 같은 날끼리 묶자. $k$번째 묶음은 $q_k$라고 말한 $n_k$일이고, 그 가운데 비가 온 비율은 $\hat p_k$다.</p>
+
+<div class="box theorem" id="formula-split">
+  <p class="box-label">공식 · 평균 점수를 두 합으로 나누기</p>
+  <p>$n\ge1$이고, 날이 하나도 없는 묶음은 두지 않는다. Brier score의 평균은 다음과 같다.</p>
+  $$\begin{aligned}&amp;\sum_k\frac{n_k}n(q_k-\hat p_k)^2\\&amp;\quad+\sum_k\frac{n_k}n\,\hat p_k(1-\hat p_k)\end{aligned}$$
+  <p>Log score의 평균은 다음과 같다. 나온 결과의 확률을 0이라고 말한 날이 있으면 $+\infty$다.</p>
+  $$\begin{aligned}&amp;\sum_k\frac{n_k}nD_{\mathrm{KL}}(\hat p_k\|q_k)\\&amp;\quad+\sum_k\frac{n_k}nH(\hat p_k)\end{aligned}$$
+  <p>두 점수 모두, 첫 합은 모든 묶음에서 $q_k=\hat p_k$일 때만 0이다.</p>
+</div>
+
+<p>첫 합은 말한 확률이 비율과 달라서 더해진 값이다. 둘째 합은 날을 어떻게 묶었는지에 따라 달라진다.</p>
+
+<p>묶음을 더 잘게 나누면 둘째 합은 커지지 않는다. 한 묶음에서 나뉜 묶음끼리 비가 온 비율이 다른 곳이 하나라도 있으면 작아진다. 묶음의 모든 날에 그 묶음의 비율을 말했다고 해 보자. 나누기 전에는 첫 합이 0이라서 평균 점수가 둘째 합과 같다. 나누어 계산해도 평균 점수는 그대로인데, 이번에는 0 이상인 첫 합이 들어 있으므로 둘째 합은 그만큼 작다.</p>
+
+<figure id="fig-split">
+  <svg class="plot" viewBox="0 0 348 182" width="348" height="182" role="img" aria-label="Brier score의 평균. A는 첫 합 0과 둘째 합 0.180, B는 0.055와 0.180, C는 0과 0.240이다.">
+    <defs><pattern id="split-key" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0M-1 1L1 -1M5 7L7 5" style="fill:none;stroke:var(--accent);stroke-width:1.8"/></pattern></defs>
+    <rect x="6.0" y="5.0" width="18.0" height="13.0" style="fill:url(#split-key);stroke:var(--accent);stroke-width:1.4"/>
+    <text x="30.0" y="16.0" class="label" text-anchor="start">첫 합: 말한 확률과 비율이 달라서 더해진 값</text>
+    <rect x="6.0" y="27.0" width="18.0" height="13.0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+    <text x="30.0" y="38.0" class="label" text-anchor="start">둘째 합: 날을 묶은 방법에 따라 정해지는 값</text>
+    <text x="20.0" y="75.0" class="label" text-anchor="middle">A</text>
+    <rect x="36.0" y="56.0" width="190.8" height="28.0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+    <text x="131.4" y="75.0" class="label" text-anchor="middle">0.180</text>
+    <text x="232.8" y="75.0" class="label" text-anchor="start">0.180</text>
+    <text x="20.0" y="117.0" class="label" text-anchor="middle">B</text>
+    <rect x="36.0" y="98.0" width="190.8" height="28.0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+    <text x="131.4" y="117.0" class="label" text-anchor="middle">0.180</text>
+    <rect x="226.8" y="98.0" width="58.6" height="28.0" style="fill:url(#split-key);stroke:var(--accent);stroke-width:1.4"/>
+    <text x="256.1" y="117" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:5;stroke-linejoin:round">0.055</text>
+    <text x="291.4" y="117.0" class="label" text-anchor="start">0.235</text>
+    <text x="20.0" y="159.0" class="label" text-anchor="middle">C</text>
+    <rect x="36.0" y="140.0" width="254.4" height="28.0" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4"/>
+    <text x="163.2" y="159.0" class="label" text-anchor="middle">0.240</text>
+    <text x="296.4" y="159.0" class="label" text-anchor="start">0.240</text>
+  </svg>
+  <figcaption><b>Brier score의 평균을 나눈 두 합.</b> A와 B는 날을 똑같이 묶어서 둘째 합이 같다. A와 C는 첫 합이 0이다.</figcaption>
+</figure>
+
+<p>C는 100일이 한 묶음이라 둘째 합이 $0.4\cdot0.6=0.24$다. A가 말한 확률로 나눈 두 묶음에서는 비가 온 비율이 70%와 20%로 다르므로 둘째 합이 0.18로 더 작다. C의 점수는 비가 온 비율이 다른 두 묶음에 같은 확률을 말해서 두 값의 차인 0.06만큼 크다. 이렇게 평균 점수 하나에는 기록에서 말한 확률이 비율과 얼마나 다른지와, 비가 온 비율이 다른 날들에 다른 확률을 말했는지가 함께 들어 있다.</p>
+
+<p>이제 <a href="903-evaluating-classifiers.html#open">Confusion matrix와 ROC curve 장에 남은 질문</a>에도 답할 수 있다. ROC curve는 점수의 순서만 쓰므로 A의 확률을 모두 절반으로 줄여 35%와 10%라고 해도 그대로다. 그러나 35%라고 한 날의 70%에 비가 왔으니 비율이 맞지 않고, Brier score의 평균은 0.180에서 0.235로 커진다.</p>
+
+<h3 id="two-scores">두 점수의 순위가 다를 때</h3>
+
+<p>표에서 Brier score로는 B가 C보다 좋은데, log score로는 C가 B보다 좋다. B가 비 올 확률을 1%라고 했는데 비가 온 날이 12일이고, 99%라고 했는데 비가 오지 않은 날이 12일이다. 이 24일에 B는 실제로 나온 결과의 확률을 1%라고 말했다. 이런 날 log score는 $-\ln0.01\approx4.605$이지만 Brier score는 $0.99^2\approx0.980$이고, 아무리 커도 1이다. Strictly proper는 실제 확률을 말할 때만 기댓값이 가장 작다는 뜻이다. 실제와 다른 두 예보 가운데 어느 쪽이 나은지는 정해 주지 않으므로, 두 예보의 순위는 점수에 따라 다를 수 있다.</p>
+
+<p>기록으로 구한 평균은 기댓값이 아니다. 날이 적으면 실제 확률을 말한 예보의 평균이 우연히 더 클 수도 있다. 자료로 배운 모형이라면 <a href="889-generalization.html#test">배울 때 쓰지 않은 자료</a>로 채점한다.</p>
+
+<h2 id="answer">70%가 맞는지 따지고 채점하는 법</h2>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">처음 질문에 대한 답</p>
+  <p><b>70%라고 말한 날을 많이 모아 비가 온 비율이 70%에 가까운지 따진다. 채점할 때는 실제 확률을 말할 때만 기댓값이 가장 작은 점수, 즉 strictly proper인 점수를 날마다 매겨 평균한다.</b></p>
+  <ul>
+  <li>A가 70%라고 한 40일 가운데 28일, 즉 70%에 비가 왔다. 같은 날에 B가 말한 99%는 이 비율과 다르다.</li>
+  <li>맞힌 날은 둘 다 76일이지만 Brier score의 평균은 A가 0.180, B가 0.235다. 실제 확률보다 높게 말하면, 그대로 말할 때보다 Brier score의 기댓값이 크다.</li>
+  </ul>
+</div>
+
+<p>아래 접힌 상자 두 개는 읽지 않아도 뒤의 확인 질문을 풀 수 있다.</p>
+
+<h3 id="temperature">지나치게 큰 확률 고치기</h3>
+
+<details>
+<summary>Temperature scaling: 수 하나로 확률을 고치는 방법</summary>
+
+<p><a href="902-naive-bayes.html#copies">Naive Bayes classifier 장</a>에는 스팸과 일반 메일이 100통씩 있었다. 무료와 0원이 함께 있는 메일이 100통이고 그 가운데 80통이 스팸이다. 둘 다 없는 메일도 100통이고 스팸은 20통이다. 그런데 두 낱말을 따로 세어 계산하면 스팸일 확률이 둘 다 있는 메일에서는 $\frac{16}{17}$, 둘 다 없는 메일에서는 $\frac1{17}$로 나온다.</p>
+
+<p><a href="354-logistic-regression.html#def-log-odds">Odds</a>로 쓰면 둘 다 있는 메일에서 실제로는 $\frac{80}{20}=4$인데 $16=4^2$이라고 말한 것이다. 그래서 log odds는 실제의 2배다. 둘 다 없는 메일에서도 $\ln\frac1{16}=2\ln\frac14$이므로 2배다. 그러면 log odds를 2로 나누면 된다.</p>
+
+<div class="box definition" id="def-temperature">
+  <p class="box-label">정의 · temperature scaling</p>
+  <p>모형이 말한 확률 $q$가 $0&lt;q&lt;1$일 때, log odds $\ln\frac q{1-q}$를 양수 $T$로 나눈 뒤 다시 확률로 바꾸는 것을 <b>temperature scaling</b>이라고 한다. $T$는 모든 예에 똑같이 쓴다. $T$를 정할 때는 양수 몇 개를 후보로 두고, 모형을 훈련할 때 쓰지 않은 자료에서 log score의 평균이 가장 작은 후보를 고른다.</p>
+</div>
+
+<p>이 메일에서는 모든 양수 $T$ 가운데 $T=2$일 때 두 확률이 실제 비율 0.8과 0.2가 되므로 log score의 평균이 가장 작다. 평균은 0.615에서 0.500으로 줄어든다. 확률이 $\frac12$보다 큰지 작은지는 바뀌지 않으므로 기준이 $\frac12$인 예측은 그대로다. $T$를 정한 자료로 다시 채점하면 점수가 실제보다 좋게 나올 수 있으니, 얼마나 좋아졌는지는 또 다른 자료로 잰다.</p>
+
+<p>수 하나로 모두 맞출 수는 없을 때도 있다. 예보 B에서는 $T\approx3.99$일 때 평균이 가장 작은데, 99%와 1%가 76%와 24%로 바뀐다. 실제 비율인 70%와 20%에 가까워지지만 같지는 않다.</p>
+
+<p class="margin-note">결과가 세 가지 이상이면 <a href="355-multinomial-logistic-regression.html#def-softmax">softmax function</a>에 대입하는 수를 모두 $T$로 나눈다.</p>
+
+</details>
+
+<h3 id="unknown">같은 확률을 말해도 아는 정도가 다를 때</h3>
+
+<details>
+<summary>Epistemic uncertainty: 확률을 몰라서 더해진 분산</summary>
+
+<p>두 예보가 같은 확률을 말하면 내일 결과가 어느 쪽이든 점수가 같다. 그 확률을 알아낸 근거도 같을까? 첫째 예보에는 내일과 조건이 같았던 날 5일의 기록을 썼고, 그 가운데 4일 비가 왔다. 둘째 예보에는 그런 날 698일의 기록을 썼고, 그 가운데 499일 비가 왔다.</p>
+
+<p>비 올 확률을 모르므로 확률변수 $\Theta$로 나타내자. 두 예보 모두 0부터 1까지의 uniform distribution을 prior로 쓴다. $\Theta=\theta$일 때 기록한 날과 내일 모두 비 올 확률이 $\theta$이고, 날마다 비가 오는지는 서로 독립이라고 하자. 그러면 <a href="329-bayesian-inference.html#formula-posterior">posterior</a>는 parameter가 각각 5, 2와 500, 200인 beta distribution이다. <a href="332-posterior-predictive-distribution.html#formula-next">내일 비 올 확률</a>은 posterior의 평균이다.</p>
+$$\frac{4+1}{5+2}=\frac57,\qquad\frac{499+1}{698+2}=\frac57$$
+
+<p>둘 다 내일 비 올 확률을 약 71%라고 말한다. 그러나 $\Theta$의 분포는 다르다.</p>
+
+<figure id="fig-posteriors">
+  <div class="plot-host" id="posterior-plot"></div>
+  <figcaption><b>평균이 $\frac57$로 같은 두 posterior.</b> 점선은 5일, 실선은 698일의 기록으로 구한 분포다. 0.5 근처와 0.9 근처에서 점선은 0보다 높고, 실선은 거의 0이다.</figcaption>
+</figure>
+
+<p>이 차이를 분산으로 재자. 기록한 자료를 $D$라고 하고, 내일 비가 오면 $Y=1$, 오지 않으면 $Y=0$이라고 하자. $\Theta$를 알면 $Y$의 평균은 $E(Y\mid\Theta,D)=\Theta$이고 분산은 $V(Y\mid\Theta,D)=\Theta(1-\Theta)$다. 자료 $D$를 본 뒤의 분포에 <a href="279-law-of-total-variance.html#thm-total-variance">law of total variance</a>를 쓰면 분산이 둘로 나뉜다.</p>
+
+<div class="box definition" id="def-epistemic">
+  <p class="box-label">정의 · aleatoric uncertainty, epistemic uncertainty</p>
+  <p>$\Theta=\theta$일 때 자료 $D$와 내일의 결과 $Y$는 서로 독립이고 $P(Y=1\mid\Theta=\theta)=\theta$라고 하자. 그러면 다음이 성립한다.</p>
+  $$\begin{aligned}V(Y\mid D)&amp;=E\bigl(\Theta(1-\Theta)\mid D\bigr)\\&amp;\quad+V(\Theta\mid D)\end{aligned}$$
+  <p>첫 항은 비 올 확률 $\Theta$를 알아도 남는 분산이고 <b>aleatoric uncertainty</b>라고 한다. 둘째 항은 $\Theta$를 몰라서 더해진 분산이고 <b>epistemic uncertainty</b>라고 한다.</p>
+</div>
+
+<p class="margin-note">여기서는 두 uncertainty를 분산으로 쟀다. Entropy로 재는 책도 있다.</p>
+
+<p>$Y$는 0이나 1이고 1일 확률이 $\frac57$이므로 $V(Y\mid D)=\frac57\cdot\frac27=\frac{10}{49}$이다. 둘째 항은 <a href="275-order-statistics.html#thm-beta-moments">beta distribution의 분산</a>이고, 첫 항은 전체에서 둘째 항을 뺀 값이다.</p>
+
+<div class="table-wrap" id="table-unknown">
+<table>
+  <caption>내일 비 올 확률이 $\frac57$로 같은 두 예보에서 $Y$의 분산</caption>
+  <thead><tr><th>비가 온 날</th><th>전체</th><th>aleatoric</th><th>epistemic</th></tr></thead>
+  <tbody>
+  <tr><th>5일 가운데<br>4일</th><td>0.2041</td><td>0.1786</td><td>0.0255</td></tr>
+  <tr><th>698일 가운데<br>499일</th><td>0.2041</td><td>0.2038</td><td>0.0003</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>기록한 날이 많아지면 epistemic uncertainty는 0에 가까워진다. 이 prior로 $m$일의 기록을 썼을 때 이 값은 $\frac1{4(m+3)}$ 이하이기 때문이다. Posterior의 평균을 $\mu$라고 하면 $\Theta$의 분산은 $\frac{\mu(1-\mu)}{m+3}$이고, $\mu(1-\mu)$는 $\frac14$ 이하다. Aleatoric uncertainty는 확률을 정확히 알아도 $\theta(1-\theta)$만큼 남는다. 비 올 확률이 0.5라고 말한다고 해서 epistemic uncertainty가 큰 것은 아니다. 공정한 동전처럼 확률이 0.5인 것을 정확히 알면 0이다.</p>
+
+</details>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>사람마다 어떤 일이 일어날 확률을 예측하고, 사람들을 두 집단으로 나누어 보자. 두 집단 모두에서 말한 확률과 실제 비율이 같으면 그 예측은 두 집단에 공평할까? <a href="905-algorithmic-fairness.html">Fairness in classification</a> 장에서 다룰 예정이다.</p>
+
+<p>개와 고양이 사진으로 훈련한 neural network에 자동차 사진을 입력하면, 답을 모른다는 것을 수로 나타낼 수 있을까? <a href="1295-bayesian-neural-networks.html">Bayesian neural network</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+  <li><a href="#def-calibration">Calibration</a>은 같은 확률을 말한 날끼리 모았을 때 비 올 확률이 말한 확률과 같다는 성질이다. 기록에서는 비가 온 비율을 말한 확률과 비교한다. 날이 적으면 calibrated인 예보에서도 둘이 우연히 다를 수 있다.</li>
+  <li><a href="#constant">말한 값마다 비율이 맞아도</a>, 비가 온 비율이 높은 묶음에 더 높은 확률을 말했는지는 따로 보아야 한다.</li>
+  <li><a href="#thm-proper">Brier score와 log score</a>는 strictly proper다. 실제 확률을 말할 때만 점수의 기댓값이 가장 작다.</li>
+  <li>말한 확률이 같은 날끼리 묶으면 Brier score의 평균도 log score의 평균도 <a href="#formula-split">두 합으로 나뉜다</a>. 첫 합은 말한 확률이 비율과 달라서 더해진 값이고, 둘째 합은 날을 어떻게 묶었는지에 따라 정해지는 값이다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-split">
+  <p class="box-label">질문 1 · 평균 점수 나누기</p>
+  <p>어느 예보가 100일 가운데 20일에는 60%, 80일에는 30%라고 말했다. 비는 각각 16일씩 왔다. Brier score의 평균을 두 합으로 나누어 구해 보자.</p>
+  <details><summary>답 보기</summary>
+  <p>비가 온 비율은 $\frac{16}{20}=0.8$과 $\frac{16}{80}=0.2$다. 첫 합은 $0.2\cdot0.2^2+0.8\cdot0.1^2=0.016$, 둘째 합은 $0.2\cdot0.16+0.8\cdot0.16=0.16$이므로 평균은 0.176이다.</p>
+  <p>0.185를 얻었다면 날의 비율 0.2와 0.8을 곱하지 않고 두 묶음을 똑같이 평균한 것이다. 0.232를 얻었다면 둘째 합에서 비가 온 비율 대신 말한 확률로 $q(1-q)$를 계산한 것이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-double">
+  <p class="box-label">질문 2 · 비가 온 날만 2배로 채점하면</p>
+  <p>비가 온 날의 Brier score만 2배로 하자. 비가 오면 $2(1-q)^2$, 오지 않으면 $q^2$이다. 실제 확률이 $\frac12$일 때 $q=\frac12$과 $q=\frac23$에서 점수의 기댓값을 비교하자. 이 점수는 proper scoring rule일까?</p>
+  <details><summary>답 보기</summary>
+  <p>기댓값은 $q=\frac12$이면 $\frac12\cdot\frac12+\frac12\cdot\frac14=\frac38$, $q=\frac23$이면 $\frac12\cdot\frac29+\frac12\cdot\frac49=\frac13$이다. 실제 확률이 아닌 $\frac23$에서 더 작으므로 proper가 아니다. 모든 $p$에서 성립해야 하는 성질이므로 반례 하나로 충분하다.</p>
+  <p>비가 온 날과 오지 않은 날의 Brier score를 똑같이 2배로 하면 기댓값도 2배가 될 뿐이므로 strictly proper다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-sentences">
+  <p class="box-label">질문 3 · 틀린 문장 고치기</p>
+  <p>다음 세 문장은 왜 틀렸을까?</p>
+  <ol>
+  <li>비 올 확률이 70%라고 했는데 비가 오지 않았으니 틀린 예보다.</li>
+  <li>같은 확률을 말한 날끼리 모았을 때 비가 온 비율이 늘 말한 확률과 같으면, 그보다 좋은 예보는 없다.</li>
+  <li>70%라고 한 40일 가운데 28일 비가 왔으니, 앞으로도 이 예보가 70%라고 한 날에 비 올 확률은 정확히 70%다.</li>
+  </ol>
+  <details><summary>답 보기</summary>
+  <ol>
+  <li>비 올 확률이 정말 70%인 날에도 비가 오지 않을 확률이 30%다. 70%라고 한 날을 많이 모아 비율을 보아야 한다.</li>
+  <li>이 100일에 늘 40%라고 한 <a href="#constant">예보 C</a>도 비가 온 비율이 40%로 같았지만, 두 점수의 평균은 모두 A가 더 작았다.</li>
+  <li>40일의 비율은 <a href="#few-days">우연히 70%가 될 수도 있다</a>. 비 올 확률이 65%여도 40일 가운데 28일 비가 올 수 있다. 기록에서 비율이 일치했다고만 말할 수 있다.</li>
+  </ol>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const byId = id => document.getElementById(id);
+  const NS = 'http://www.w3.org/2000/svg';
+  const layerOf = fig => fig.text([0, 0], '').parentNode;
+  function mark(fig, p, shape) {
+    const x = fig.sx(p[0]), y = fig.sy(p[1]), node = document.createElementNS(NS, 'path');
+    node.setAttribute('d', shape === 'square' ? `M${x - 5} ${y - 5}h10v10h-10Z` : `M${x} ${y - 7}L${x + 7} ${y + 5}H${x - 7}Z`);
+    node.setAttribute('style', `fill:var(--paper);stroke:var(--${shape === 'square' ? 'warm' : 'ink'});stroke-width:2`);
+    layerOf(fig).appendChild(node);
+  }
+  Plot.create(byId('reliability-plot'), {
+    x: [0, 1], y: [0, 1], aspect: 0.86, maxWidth: 360, pad: {l: 44, r: 20, t: 30, b: 44},
+    xTicks: [0, 0.2, 0.4, 0.7, 1], yTicks: [0, 0.2, 0.4, 0.7, 1], xLabel: '말한 확률',
+    label: '말한 확률과 비가 온 비율. A는 (0.7, 0.7)과 (0.2, 0.2), B는 (0.99, 0.7)과 (0.01, 0.2), C는 (0.4, 0.4)다.'
+  }, function (fig) {
+    fig.line([0, 0], [1, 1], {cls: 'muted dashed'});
+    fig.text([0, 1], '비가 온 비율', {cls: 'muted', dx: -34, dy: -12});
+    [[0.7, 0.7], [0.2, 0.2]].forEach(p => { fig.point(p, {cls: 'accent', r: 6}); fig.text(p, 'A', {cls: 'accent', dx: -19, dy: -6}); });
+    mark(fig, [0.99, 0.7], 'square'); fig.text([0.99, 0.7], 'B', {cls: 'warm', dx: -5, dy: 22});
+    mark(fig, [0.01, 0.2], 'square'); fig.text([0.01, 0.2], 'B', {cls: 'warm', dx: 11, dy: -9});
+    mark(fig, [0.4, 0.4], 'triangle'); fig.text([0.4, 0.4], 'C', {dx: 12, dy: 14});
+  });
+  const slider = byId('p-range');
+  const actual = () => Number(slider.value) / 20;
+  const gap = q => actual() * (1 - q) + (1 - actual()) * q;
+  const square = q => actual() * (1 - q) * (1 - q) + (1 - actual()) * q * q;
+  function expected(id, fn, best, name) {
+    return Plot.create(byId(id), {
+      x: [0, 1], y: [0, 1], aspect: 0.74, maxWidth: 330, pad: {l: 34, r: 16, t: 24, b: 42},
+      xTicks: [0, 0.5, 1], yTicks: [0, 0.5, 1], xLabel: '말한 확률 q', label: name + '의 기댓값과 가장 낮은 점'
+    }, function (fig) {
+      const p = actual();
+      fig.line([p, 0], [p, 1], {cls: 'muted'}).setAttribute('style', 'stroke-width:2;stroke-dasharray:2 4');
+      fig.text([p, 1], 'p', {anchor: 'middle', dy: -7, cls: 'muted'});
+      fig.curve(fn, {cls: 'curve'});
+      const q = best(p);
+      if (q === null) fig.line([0, 0.5], [1, 0.5], {cls: 'accent'}).setAttribute('style', 'stroke-width:5');
+      else fig.point([q, fn(q)], {cls: 'accent', r: 6});
+    });
+  }
+  const end = p => p > 0.5 ? 1 : p < 0.5 ? 0 : null;
+  const plots = [expected('gap-plot', gap, end, '거리'), expected('square-plot', square, p => p, '거리의 제곱')];
+  function draw() {
+    const p = actual(), q = end(p), name = p.toFixed(2);
+    byId('p-number').textContent = name;
+    byId('gap-best').textContent = q === null ? '모든 q' : 'q = ' + q;
+    byId('square-best').textContent = 'q = ' + name;
+    slider.setAttribute('aria-valuetext', '실제 확률 ' + name);
+    plots.forEach(f => f.redraw());
+  }
+  slider.addEventListener('input', draw);
+  draw();
+  Plot.create(byId('posterior-plot'), {
+    x: [0, 1], y: [0, 25], aspect: 0.6, maxWidth: 400, pad: {l: 16, r: 16, t: 20, b: 44},
+    xTicks: [0, 0.2, 0.4, 0.6, 0.8, 1], yTicks: [], xLabel: '비 올 확률 θ',
+    label: '평균이 5/7인 두 posterior. 5일의 기록으로 구한 분포는 넓고 낮으며, 698일의 기록으로 구한 분포는 5/7 근처에서 좁고 높다.'
+  }, function (fig) {
+    const few = t => 30 * Math.pow(t, 4) * (1 - t);
+    // ln B(500, 200)의 부호를 바꾼 값
+    const many = t => t <= 0 || t >= 1 ? 0 : Math.exp(420.3502317561 + 499 * Math.log(t) + 199 * Math.log(1 - t));
+    fig.curve(few, {cls: 'accent dashed'});
+    fig.curve(many, {cls: 'curve', from: 0, to: 0.62});
+    fig.curve(many, {cls: 'curve', from: 0.62, to: 0.81});
+    fig.curve(many, {cls: 'curve', from: 0.81, to: 1});
+    fig.text([0.68, 20], '698일', {anchor: 'end'});
+    fig.text([0.5, 3.6], '5일', {cls: 'accent', anchor: 'end'});
+  });
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
