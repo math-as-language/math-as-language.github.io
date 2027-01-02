@@ -5,14 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hierarchical clustering과 density-based clustering · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="machine-learning">
 <meta name="book:order" content="4890">
 <meta name="book:summary" content="묶음의 수를 미리 정하지 않고, 둥글지 않은 묶음도 찾을 수 있는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
+<script src="../assets/js/plot.js" defer></script>
+<style>
+#table-line :is(td,th) { text-align:center; padding-inline:6px; }
+#cut-plot .axis { display:none; }
+@media (max-width:340px) { #table-line :is(td,th) { padding-inline:3px; font-size:14px; } }
+</style>
 <meta name="description" content="묶음의 수를 미리 정하지 않고, 둥글지 않은 묶음도 찾을 수 있는가?">
-<meta name="robots" content="noindex">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/920-hierarchical-clustering.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
 <meta property="og:title" content="Hierarchical clustering과 density-based clustering">
@@ -36,7 +42,786 @@
   <p class="lead">묶음의 수를 미리 정하지 않고, 둥글지 않은 묶음도 찾을 수 있는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">중심으로 나눌 수 없는 고리</h2>
+
+<p>아래 그림의 왼쪽에는 점 8개와 24개가 고리 두 개를 이룬다. 두 원의 중심은 모두 (0,&nbsp;0)이고 반지름은 1과 3이다. 점은 원마다 같은 간격으로 놓았다. 고리대로 두 묶음으로 나누고 싶다.</p>
+
+<p>앞 장의 <a href="919-clustering.html#def-kmeans">k-means clustering</a>부터 써 보자. 묶음이 둘이라는 것까지 알려 주고 $k=2$로 둔다.</p>
+
+<figure id="fig-rings">
+  <div class="small-multiples two">
+  <div><p class="cell-title">점 32개</p><svg class="plot" viewBox="0 0 264 264" width="264" height="264" role="img" aria-label="반지름이 1인 원 위의 점 8개와 반지름이 3인 원 위의 점 24개">
+    <circle cx="170.0" cy="132.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="158.9" cy="105.1" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="132.0" cy="94.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="105.1" cy="105.1" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="94.0" cy="132.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="105.1" cy="158.9" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="132.0" cy="170.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="158.9" cy="158.9" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="246.0" cy="132.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="242.1" cy="102.5" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="230.7" cy="75.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="212.6" cy="51.4" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="189.0" cy="33.3" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="161.5" cy="21.9" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="132.0" cy="18.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="102.5" cy="21.9" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="75.0" cy="33.3" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="51.4" cy="51.4" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="33.3" cy="75.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="21.9" cy="102.5" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="18.0" cy="132.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="21.9" cy="161.5" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="33.3" cy="189.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="51.4" cy="212.6" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="75.0" cy="230.7" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="102.5" cy="242.1" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="132.0" cy="246.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="161.5" cy="242.1" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="189.0" cy="230.7" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="212.6" cy="212.6" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="230.7" cy="189.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="242.1" cy="161.5" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+  </svg></div>
+  <div><p class="cell-title">k = 2로 나눈 결과</p><svg class="plot" viewBox="0 0 264 264" width="264" height="264" role="img" aria-label="직선 하나가 두 고리를 가로질러 점을 16개씩 나눈다. 중심은 직선의 양쪽에 하나씩 있다">
+    <path d="M16.1 180.0L247.9 84.0" class="line warm" style="stroke-dasharray:6 4"/>
+    <circle cx="170.0" cy="132.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <rect x="153.9" y="100.1" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="127.0" y="89.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="100.1" y="100.1" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="89.0" y="127.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="105.1" cy="158.9" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="132.0" cy="170.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="158.9" cy="158.9" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="246.0" cy="132.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="242.1" cy="102.5" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <rect x="225.7" y="70.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="207.6" y="46.4" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="184.0" y="28.3" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="156.5" y="16.9" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="127.0" y="13.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="97.5" y="16.9" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="70.0" y="28.3" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="46.4" y="46.4" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="28.3" y="70.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="16.9" y="97.5" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="13.0" y="127.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="16.9" y="156.5" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="33.3" cy="189.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="51.4" cy="212.6" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="75.0" cy="230.7" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="102.5" cy="242.1" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="132.0" cy="246.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="161.5" cy="242.1" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="189.0" cy="230.7" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="212.6" cy="212.6" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="230.7" cy="189.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="242.1" cy="161.5" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <path d="M155.3 177.2l11 11l-11 11l-11 -11z" class="line accent" style="fill:none;stroke-width:2.6"/><circle cx="155.3" cy="188.2" r="2" style="fill:var(--accent)"/>
+    <path d="M108.7 64.8l11 11l-11 11l-11 -11z" class="line accent" style="fill:none;stroke-width:2.6"/><circle cx="108.7" cy="75.8" r="2" style="fill:var(--accent)"/>
+  </svg></div>
+  </div>
+  <figcaption><b>두 고리와 k-means clustering.</b> 오른쪽에서 동그라미와 네모가 두 cluster, 마름모가 중심이다. 점선은 두 중심까지의 거리가 같은 직선이다. 두 고리가 모두 갈렸다.</figcaption>
+</figure>
+
+<div class="box attempt" id="attempt-kmeans">
+  <p class="box-label">시도 · 중심 두 개로 나눈다</p>
+  <p>고리대로 나누면 비용이 가장 작을까? 안쪽 고리의 평균도, 바깥 고리의 평균도 (0,&nbsp;0)이다. 두 중심이 같은 자리에 놓인다. 점에서 중심까지의 거리가 1인 점이 8개, 3인 점이 24개이므로 비용은 $8\times1^2+24\times3^2=224$다.</p>
+  <p class="verdict"><b>막힌 곳.</b> 그림의 오른쪽처럼 나누면 비용은 약 142.1로 더 작다. 비용을 줄이려 하면 고리가 갈린다.</p>
+</div>
+
+<p>묶음의 수를 몰라서 막힌 것이 아니다. 두 중심 가운데 더 가까운 쪽에 점을 배정해 비용을 가장 작게 하면, 두 고리는 두 cluster가 되지 않는다. 바깥 고리에서 마주 보는 두 점은 6만큼 떨어져 있다. 그런데도 한 묶음으로 보이는 것은 바로 옆의 점이 가깝고, 그 점의 옆에도 가까운 점이 있기 때문이다.</p>
+
+<p>그러면 중심을 두지 말고 가까운 점을 따라가 보자. 따라가다 보면 물음이 하나 더 생긴다. 점 몇 개만 이어져 있어도 한 묶음으로 보아야 할까? 이 물음은 고리를 나눈 다음에 다시 꺼낸다. 묶음은 앞 장처럼 cluster라고 하자.</p>
+
+<p class="question">묶음의 수를 미리 정하지 않고, 둥글지 않은 묶음도 찾을 수 있는가?</p>
+
+<h2 id="merge">가까운 cluster부터 합치기</h2>
+
+<p>고리보다 간단한 자료에서 시작하자. 수직선 위에 점 0, 3, 7, 12가 있다. 처음에는 점마다 cluster가 하나씩이다. 가장 가까운 두 점은 거리가 3인 0과 3이므로 {0,&nbsp;3}으로 합친다.</p>
+
+<p>다음에는 7을 어디와 합쳐야 할까? 12까지의 거리는 5다. {0,&nbsp;3}까지의 거리는 어느 점에서 재느냐에 따라 다르다. 3에서 재면 4, 0에서 재면 7이다. 점이 여럿인 cluster 사이의 거리부터 정해야 한다.</p>
+
+<div class="box definition" id="def-linkage">
+  <p class="box-label">정의 · linkage</p>
+  <p>겹치는 점이 없고 비어 있지 않은 두 cluster를 $A$, $B$라고 하자. $A$의 점 하나와 $B$의 점 하나로 만든 모든 쌍의 <a href="899-nearest-neighbors.html#distance">거리</a>로 두 cluster 사이의 거리 $D(A,B)$를 정하는 방법을 <b>linkage</b>라고 한다.</p>
+  <ul>
+  <li><b>Single linkage</b>: 가장 짧은 거리</li>
+  <li><b>Complete linkage</b>: 가장 긴 거리</li>
+  <li><b>Average linkage</b>: 모든 쌍의 거리를 더해 쌍의 수로 나눈 평균</li>
+  </ul>
+</div>
+
+<figure id="fig-linkage">
+  <div class="small-multiples">
+  <div><p class="cell-title">Single: 가장 짧은 거리</p><svg class="plot" viewBox="0 0 194 114" width="194" height="114" role="img" aria-label="Single: 가장 짧은 거리">
+    <path d="M56.0 28.0L130.8 62.0" class="line accent" style="stroke-width:2"/>
+    <circle cx="22.0" cy="62.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="56.0" cy="28.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <rect x="125.8" y="57.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="166.6" y="16.2" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="159.8" y="91.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+  </svg></div>
+  <div><p class="cell-title">Complete: 가장 긴 거리</p><svg class="plot" viewBox="0 0 194 114" width="194" height="114" role="img" aria-label="Complete: 가장 긴 거리">
+    <path d="M22.0 62.0L171.6 21.2" class="line accent" style="stroke-width:2"/>
+    <circle cx="22.0" cy="62.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="56.0" cy="28.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <rect x="125.8" y="57.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="166.6" y="16.2" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="159.8" y="91.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+  </svg></div>
+  <div><p class="cell-title">Average: 여섯 거리의 평균</p><svg class="plot" viewBox="0 0 194 114" width="194" height="114" role="img" aria-label="Average: 여섯 거리의 평균">
+    <path d="M56.0 28.0L130.8 62.0" class="line accent" style="stroke-width:2"/>
+    <path d="M22.0 62.0L130.8 62.0" class="line accent" style="stroke-width:2"/>
+    <path d="M56.0 28.0L171.6 21.2" class="line accent" style="stroke-width:2"/>
+    <path d="M56.0 28.0L164.8 96.0" class="line accent" style="stroke-width:2"/>
+    <path d="M22.0 62.0L164.8 96.0" class="line accent" style="stroke-width:2"/>
+    <path d="M22.0 62.0L171.6 21.2" class="line accent" style="stroke-width:2"/>
+    <circle cx="22.0" cy="62.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="56.0" cy="28.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <rect x="125.8" y="57.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="166.6" y="16.2" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="159.8" y="91.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+  </svg></div>
+  </div>
+  <figcaption><b>같은 두 cluster, 세 가지 거리.</b> 동그라미 두 개가 한 cluster, 네모 세 개가 다른 cluster다. 그은 선의 길이를 쓴다.</figcaption>
+</figure>
+
+<p>{0,&nbsp;3}에서 7까지의 거리는 single linkage로 4, average linkage로 $\frac{7+4}2=5.5$, complete linkage로 7이다. 7에서 12까지는 세 방법 모두 5다. Single linkage를 쓰면 7을 {0,&nbsp;3}과 합치고, average linkage나 complete linkage를 쓰면 7을 12와 합친다.</p>
+
+<div class="table-wrap" id="table-line">
+<table>
+<caption>네 점을 하나로 합칠 때까지. 괄호 안은 합칠 때의 거리다.</caption>
+<thead><tr><th>linkage</th><th>첫째</th><th>둘째</th><th>셋째</th></tr></thead>
+<tbody>
+<tr><td>single</td><td>{0, 3} (3)</td><td>{0, 3, 7} (4)</td><td>모두 (5)</td></tr>
+<tr><td>average</td><td>{0, 3} (3)</td><td>{7, 12} (5)</td><td>모두 (8)</td></tr>
+<tr><td>complete</td><td>{0, 3} (3)</td><td>{7, 12} (5)</td><td>모두 (12)</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="box definition" id="def-agglomerative">
+  <p class="box-label">정의 · agglomerative clustering과 dendrogram</p>
+  <p>Linkage를 하나 정하고 점마다 cluster를 하나씩 만든다. $D(A,B)$가 가장 작은 두 cluster를 합치는 일을 cluster가 하나 남을 때까지 되풀이한다. 이 방법을 <b>agglomerative clustering</b>이라고 한다. 두 cluster를 합칠 때의 $D(A,B)$를 그 합치기의 <b>높이</b>라고 한다. 합친 차례와 높이를 나무 모양으로 그린 것이 <b>dendrogram</b>이다.</p>
+  <p>$D(A,B)$가 가장 작은 쌍이 여럿이면 무엇을 먼저 합치느냐에 따라 결과가 달라질 수 있다. 그래서 점의 번호로 차례를 정한다. Cluster마다 가장 작은 번호를 적고, 쌍의 두 번호를 작은 것부터 늘어놓는다. 첫 번호가 작은 쌍을, 첫 번호도 같으면 둘째 번호가 작은 쌍을 먼저 합친다.</p>
+</div>
+
+<p>점이 $n$개이면 $n-1$번 합친다. 이처럼 큰 cluster 안에 작은 cluster가 층층이 들어 있게 만드는 방법을 통틀어 <b>hierarchical clustering</b>이라고 한다. 전체에서 시작해 나누어 내려가는 방법도 있지만 이 장에서는 합치는 방법만 쓴다.</p>
+
+<h2 id="dendrogram">Dendrogram을 어디서 자를까</h2>
+
+<p>앞의 표에서 single linkage와 complete linkage의 줄을 나무로 그리면 다음과 같다.</p>
+
+<figure id="fig-dendrogram">
+  <div class="small-multiples two">
+  <div><p class="cell-title">Single linkage</p><svg class="plot" viewBox="0 0 250 232" width="250" height="232" role="img" aria-label="0과 3은 높이 3, 7은 높이 4, 12는 높이 5에서 합친다">
+    <path d="M30 206H236" class="grid"/>
+    <text x="24.0" y="210.0" class="tick" text-anchor="end">0</text>
+    <path d="M30 161H236" class="grid"/>
+    <text x="24.0" y="165.0" class="tick" text-anchor="end">3</text>
+    <path d="M30 116H236" class="grid"/>
+    <text x="24.0" y="120.0" class="tick" text-anchor="end">6</text>
+    <path d="M30 71H236" class="grid"/>
+    <text x="24.0" y="75.0" class="tick" text-anchor="end">9</text>
+    <path d="M30 26H236" class="grid"/>
+    <text x="24.0" y="30.0" class="tick" text-anchor="end">12</text>
+    <text x="30.0" y="15.0" class="axis-label" text-anchor="start">높이</text>
+    <path d="M50 206V161H104V206" class="line curve" style="fill:none"/>
+    <path d="M77.0 161V146H158V206" class="line curve" style="fill:none"/>
+    <path d="M117.5 146V131H212V206" class="line curve" style="fill:none"/>
+    <path d="M164.75 131v-8" class="line curve"/>
+    <path d="M30.0 138.5L236.0 138.5" class="line warm" style="stroke-dasharray:6 4"/>
+    <text x="50.0" y="225.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">0</text>
+    <text x="104.0" y="225.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">3</text>
+    <text x="158.0" y="225.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">7</text>
+    <text x="212.0" y="225.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">12</text>
+  </svg></div>
+  <div><p class="cell-title">Complete linkage</p><svg class="plot" viewBox="0 0 250 232" width="250" height="232" role="img" aria-label="0과 3은 높이 3, 7과 12는 높이 5, 두 cluster는 높이 12에서 합친다">
+    <path d="M30 206H236" class="grid"/>
+    <text x="24.0" y="210.0" class="tick" text-anchor="end">0</text>
+    <path d="M30 161H236" class="grid"/>
+    <text x="24.0" y="165.0" class="tick" text-anchor="end">3</text>
+    <path d="M30 116H236" class="grid"/>
+    <text x="24.0" y="120.0" class="tick" text-anchor="end">6</text>
+    <path d="M30 71H236" class="grid"/>
+    <text x="24.0" y="75.0" class="tick" text-anchor="end">9</text>
+    <path d="M30 26H236" class="grid"/>
+    <text x="24.0" y="30.0" class="tick" text-anchor="end">12</text>
+    <text x="30.0" y="15.0" class="axis-label" text-anchor="start">높이</text>
+    <path d="M50 206V161H104V206" class="line curve" style="fill:none"/>
+    <path d="M158 206V131H212V206" class="line curve" style="fill:none"/>
+    <path d="M77.0 161V26H185.0V131" class="line curve" style="fill:none"/>
+    <path d="M131.0 26v-8" class="line curve"/>
+    <path d="M30.0 138.5L236.0 138.5" class="line warm" style="stroke-dasharray:6 4"/>
+    <text x="50.0" y="225.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">0</text>
+    <text x="104.0" y="225.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">3</text>
+    <text x="158.0" y="225.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">7</text>
+    <text x="212.0" y="225.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">12</text>
+  </svg></div>
+  </div>
+  <figcaption><b>네 점의 dendrogram.</b> 맨 아래의 수가 점이고, 가로선의 높이가 합친 높이다. 점선은 높이 4.5에서 자르는 자리다.</figcaption>
+</figure>
+
+<p>두 점이 처음으로 같은 cluster에 드는 높이는, 맨 아래의 두 점에서 가지를 따라 올라가다 두 가지가 처음 이어지는 가로선에서 읽는다. 이 높이는 두 점 사이의 거리와 다를 수 있다. 오른쪽 나무에서 3과 7은 바로 옆에 있고 거리도 4지만 높이 12에서야 만난다. 가지의 왼쪽과 오른쪽을 바꾸어 그려도 같은 나무이므로, 옆에 있다는 것만으로는 가깝다고 할 수 없다.</p>
+
+<p>높이 $h$에서 <b>자른다</b>는 것은 높이가 $h$ 이하인 합치기만 모두 한다는 뜻이다. 높이 4.5에서 자르면 single linkage는 {0,&nbsp;3,&nbsp;7}과 {12} 둘로, complete linkage는 {0,&nbsp;3}, {7}, {12} 셋으로 나눈다. 그림에서는 점선과 만나는 세로선을 센다. 왼쪽은 둘, 오른쪽은 셋이다. 세로선 하나에서 아래로 이어진 점들이 cluster 하나다. Cluster의 수는 나무를 다 그린 뒤 높이를 정하면 따라 나온다.</p>
+
+<p>이렇게 자를 수 있는 것은 높이가 도중에 낮아지지 않기 때문이다. 가장 작은 거리 $h$에서 $A$와 $B$를 합쳤다고 하자. 다른 cluster $C$에서 $D(A,C)$와 $D(B,C)$는 모두 $h$ 이상이다. 합친 cluster에서 $C$까지의 거리는 single linkage이면 둘 중 작은 값, complete linkage이면 큰 값이다. Average linkage이면 $A$와 $B$의 점의 수를 가중치로 쓴 두 값의 평균이다. 어느 것이든 $h$ 이상이다. 이번에 합치지 않은 다른 cluster끼리의 거리도 가장 작은 거리 $h$ 이상이다. 그래서 다음 높이도 $h$ 이상이다.</p>
+
+<p>높이로 자를 때는 높이가 같은 합치기를 한꺼번에 하므로, 어느 높이에서 잘라도 나오지 않는 cluster의 수가 있을 수 있다. 마지막 두 합치기의 높이가 같으면 그 높이에서 cluster는 셋 이상에서 바로 하나로 줄어든다. 둘은 나오지 않는다. 둘을 얻으려면 높이로 자르는 대신 합치기를 한 번 남기고 멈추어야 한다.</p>
+
+<h2 id="rings">이웃을 따라 고리 한 바퀴</h2>
+
+<p>이제 고리로 돌아가자. 점의 번호는 안쪽 고리부터 매긴다. 고리마다 오른쪽 끝, 곧 $x$축의 양의 방향에 있는 점에서 시작해 시계 반대 방향으로 돈다. 안쪽이 1번부터 8번, 바깥쪽이 9번부터 32번이다.</p>
+
+<p>안쪽 점과 바깥쪽 점이 처음으로 한 cluster에 드는 것은 몇 번째 합치기일까? 세 linkage에서 각각 예상한 뒤 손잡이를 움직여 보자.</p>
+
+<figure class="interactive" id="fig-cut">
+  <div class="plot-host" id="cut-plot"></div>
+  <p class="readout" id="cut-readout" aria-live="polite"><span>높이 <b id="cut-height">–</b></span><span>지금 cluster <b id="cut-count">32개</b></span><span id="cut-all">아직 합치지 않음</span></p>
+  <div class="controls">
+    <div class="button-row" role="group" aria-label="linkage"><button type="button" class="tap" data-link="single" aria-pressed="true">single</button><button type="button" class="tap" data-link="average" aria-pressed="false">average</button><button type="button" class="tap" data-link="complete" aria-pressed="false">complete</button></div>
+    <div class="control"><label for="cut-step">합친 횟수 <b id="cut-number">0</b></label><input type="range" id="cut-step" min="0" max="31" step="1" value="0" aria-valuetext="0번"></div>
+  </div>
+  <figcaption><b>두 고리의 점을 차례로 합치기.</b> 방금 합친 두 cluster의 점을 네모와 세모로 그렸다. 강조한 선은 높이를 구하는 데 쓴 쌍을 잇는다. Single은 가장 짧은 거리, complete는 가장 긴 거리, average는 모든 쌍의 거리의 평균이 높이다. 회색 선은 같은 cluster라는 표시일 뿐 높이와는 관계없다. 화면의 높이는 반올림한 값이지만, 그 높이까지 합친 cluster의 수는 반올림하기 전의 높이로 센다.</figcaption>
+</figure>
+
+<p>Single linkage에서는 마지막 31번째에야 섞인다. Average linkage에서는 29번째, complete linkage에서는 26번째에 벌써 섞인다. 한 번 합친 점은 다시 떼지 않으므로 그 뒤에는 고리대로 나눌 수 없다. Complete linkage의 마지막 두 높이는 모두 6이다. 그래서 30번 합친 직후에는 cluster가 둘이지만, 높이 6에서 자르면 하나다.</p>
+
+<figure id="fig-two-clusters">
+  <div class="small-multiples two">
+  <div><p class="cell-title">Single linkage</p><svg class="plot" viewBox="0 0 264 264" width="264" height="264" role="img" aria-label="Single linkage: 8개와 24개">
+    <path d="M170.0 132.0L158.9 105.1" class="line muted" style="stroke-width:1.5"/>
+    <path d="M170.0 132.0L158.9 158.9" class="line muted" style="stroke-width:1.5"/>
+    <path d="M158.9 105.1L132.0 94.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M132.0 94.0L105.1 105.1" class="line muted" style="stroke-width:1.5"/>
+    <path d="M105.1 105.1L94.0 132.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M94.0 132.0L105.1 158.9" class="line muted" style="stroke-width:1.5"/>
+    <path d="M105.1 158.9L132.0 170.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M246.0 132.0L242.1 102.5" class="line muted" style="stroke-width:1.5"/>
+    <path d="M246.0 132.0L242.1 161.5" class="line muted" style="stroke-width:1.5"/>
+    <path d="M242.1 102.5L230.7 75.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M230.7 75.0L212.6 51.4" class="line muted" style="stroke-width:1.5"/>
+    <path d="M212.6 51.4L189.0 33.3" class="line muted" style="stroke-width:1.5"/>
+    <path d="M189.0 33.3L161.5 21.9" class="line muted" style="stroke-width:1.5"/>
+    <path d="M161.5 21.9L132.0 18.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M132.0 18.0L102.5 21.9" class="line muted" style="stroke-width:1.5"/>
+    <path d="M102.5 21.9L75.0 33.3" class="line muted" style="stroke-width:1.5"/>
+    <path d="M75.0 33.3L51.4 51.4" class="line muted" style="stroke-width:1.5"/>
+    <path d="M51.4 51.4L33.3 75.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M33.3 75.0L21.9 102.5" class="line muted" style="stroke-width:1.5"/>
+    <path d="M21.9 102.5L18.0 132.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M18.0 132.0L21.9 161.5" class="line muted" style="stroke-width:1.5"/>
+    <path d="M21.9 161.5L33.3 189.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M33.3 189.0L51.4 212.6" class="line muted" style="stroke-width:1.5"/>
+    <path d="M51.4 212.6L75.0 230.7" class="line muted" style="stroke-width:1.5"/>
+    <path d="M75.0 230.7L102.5 242.1" class="line muted" style="stroke-width:1.5"/>
+    <path d="M102.5 242.1L132.0 246.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M132.0 246.0L161.5 242.1" class="line muted" style="stroke-width:1.5"/>
+    <path d="M161.5 242.1L189.0 230.7" class="line muted" style="stroke-width:1.5"/>
+    <path d="M189.0 230.7L212.6 212.6" class="line muted" style="stroke-width:1.5"/>
+    <path d="M212.6 212.6L230.7 189.0" class="line muted" style="stroke-width:1.5"/>
+    <circle cx="170.0" cy="132.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="158.9" cy="105.1" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="132.0" cy="94.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="105.1" cy="105.1" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="94.0" cy="132.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="105.1" cy="158.9" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="132.0" cy="170.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="158.9" cy="158.9" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <rect x="241.0" y="127.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="237.1" y="97.5" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="225.7" y="70.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="207.6" y="46.4" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="184.0" y="28.3" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="156.5" y="16.9" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="127.0" y="13.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="97.5" y="16.9" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="70.0" y="28.3" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="46.4" y="46.4" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="28.3" y="70.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="16.9" y="97.5" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="13.0" y="127.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="16.9" y="156.5" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="28.3" y="184.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="46.4" y="207.6" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="70.0" y="225.7" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="97.5" y="237.1" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="127.0" y="241.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="156.5" y="237.1" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="184.0" y="225.7" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="207.6" y="207.6" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="225.7" y="184.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="237.1" y="156.5" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+  </svg></div>
+  <div><p class="cell-title">Average와 complete linkage</p><svg class="plot" viewBox="0 0 264 264" width="264" height="264" role="img" aria-label="Average와 complete linkage: 24개와 8개">
+    <path d="M170.0 132.0L158.9 105.1" class="line muted" style="stroke-width:1.5"/>
+    <path d="M170.0 132.0L158.9 158.9" class="line muted" style="stroke-width:1.5"/>
+    <path d="M158.9 105.1L132.0 94.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M132.0 94.0L105.1 105.1" class="line muted" style="stroke-width:1.5"/>
+    <path d="M105.1 105.1L94.0 132.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M94.0 132.0L105.1 158.9" class="line muted" style="stroke-width:1.5"/>
+    <path d="M105.1 158.9L132.0 170.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M170.0 132.0L246.0 132.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M246.0 132.0L242.1 102.5" class="line muted" style="stroke-width:1.5"/>
+    <path d="M242.1 102.5L230.7 75.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M230.7 75.0L212.6 51.4" class="line muted" style="stroke-width:1.5"/>
+    <path d="M212.6 51.4L189.0 33.3" class="line muted" style="stroke-width:1.5"/>
+    <path d="M189.0 33.3L161.5 21.9" class="line muted" style="stroke-width:1.5"/>
+    <path d="M161.5 21.9L132.0 18.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M132.0 18.0L102.5 21.9" class="line muted" style="stroke-width:1.5"/>
+    <path d="M102.5 21.9L75.0 33.3" class="line muted" style="stroke-width:1.5"/>
+    <path d="M75.0 33.3L51.4 51.4" class="line muted" style="stroke-width:1.5"/>
+    <path d="M51.4 51.4L33.3 75.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M33.3 75.0L21.9 102.5" class="line muted" style="stroke-width:1.5"/>
+    <path d="M21.9 102.5L18.0 132.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M18.0 132.0L21.9 161.5" class="line muted" style="stroke-width:1.5"/>
+    <path d="M21.9 161.5L33.3 189.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M33.3 189.0L51.4 212.6" class="line muted" style="stroke-width:1.5"/>
+    <path d="M75.0 230.7L102.5 242.1" class="line muted" style="stroke-width:1.5"/>
+    <path d="M102.5 242.1L132.0 246.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M132.0 246.0L161.5 242.1" class="line muted" style="stroke-width:1.5"/>
+    <path d="M161.5 242.1L189.0 230.7" class="line muted" style="stroke-width:1.5"/>
+    <path d="M189.0 230.7L212.6 212.6" class="line muted" style="stroke-width:1.5"/>
+    <path d="M212.6 212.6L230.7 189.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M230.7 189.0L242.1 161.5" class="line muted" style="stroke-width:1.5"/>
+    <circle cx="170.0" cy="132.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="158.9" cy="105.1" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="132.0" cy="94.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="105.1" cy="105.1" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="94.0" cy="132.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="105.1" cy="158.9" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="132.0" cy="170.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="158.9" cy="158.9" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="246.0" cy="132.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="242.1" cy="102.5" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="230.7" cy="75.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="212.6" cy="51.4" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="189.0" cy="33.3" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="161.5" cy="21.9" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="132.0" cy="18.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="102.5" cy="21.9" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="75.0" cy="33.3" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="51.4" cy="51.4" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="33.3" cy="75.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="21.9" cy="102.5" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="18.0" cy="132.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="21.9" cy="161.5" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="33.3" cy="189.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="51.4" cy="212.6" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <rect x="70.0" y="225.7" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="97.5" y="237.1" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="127.0" y="241.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="156.5" y="237.1" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="184.0" y="225.7" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="207.6" y="207.6" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="225.7" y="184.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="237.1" y="156.5" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+  </svg></div>
+  </div>
+  <figcaption><b>30번 합쳐 cluster가 둘 남았을 때.</b> 동그라미와 네모가 두 cluster다. 회색 선은 같은 cluster의 점을 이어 보인 것이다. Average와 complete의 결과는 이 예에서 서로 같다. 점의 수는 양쪽 그림 모두 8개와 24개지만, 오른쪽은 고리대로 나뉜 것이 아니다. 안쪽 고리의 8개가 바깥 고리의 16개와 한 cluster에 들었다.</figcaption>
+</figure>
+
+<p>Single linkage의 높이를 계산해 보자. 반지름이 $r$인 원에서 이웃한 두 점이 중심과 이루는 각이 $\theta$이면 두 점 사이의 거리는 $2r\sin\frac\theta2$다. 안쪽은 점이 8개라 $\theta=45^\circ$이고 거리는 $2\sin22.5^\circ\approx0.765$다. 바깥쪽은 24개라 $\theta=15^\circ$이고 거리는 $6\sin7.5^\circ\approx0.783$이다. 안쪽 점과 바깥쪽 점은 가장 가까울 때 $3-1=2$만큼 떨어져 있다.</p>
+
+<p>그래서 먼저 7번 합쳐 안쪽 고리를, 다음 23번 합쳐 바깥 고리를 만든다. 두 고리는 높이 2에서 합친다. 높이 1에서 자르면 바로 두 고리다. $6\sin7.5^\circ$ 이상이고 2보다 작은 높이라면 어디서 잘라도 결과가 같다. 이렇게 다음 합치기의 높이가 크게 뛰는 곳은 자를 자리의 단서가 된다. 그런 곳이 언제나 뚜렷한 것은 아니다.</p>
+
+<p>Complete linkage는 높이가 같은 쌍을 어떤 차례로 합쳐도 이 고리를 찾지 못한다. 바깥 고리를 한 cluster로 모으려면 6만큼 떨어진 마주 보는 두 점을 한 cluster에 넣어야 한다. 안쪽 점과 바깥쪽 점은 아무리 멀어도 $1+3=4$만큼 떨어져 있어서, 그 전에 안쪽과 바깥쪽이 섞인다.</p>
+
+<div class="box proof" id="proof-complete">
+  <details>
+  <summary><span>증명 · complete linkage가 두 고리를 찾지 못하는 까닭</span></summary>
+  <p>두 고리대로 나뉘는 단계가 있다고 가정하자. 한 번 합친 점은 떼지 않으므로, 그때까지 안쪽 점과 바깥쪽 점이 섞인 적이 없다.</p>
+  <p>바깥 고리가 한 cluster가 되기까지, 바깥 고리에서 마주 보는 두 점이 처음으로 같은 cluster에 드는 합치기가 있다. 바깥 고리에서 가장 먼 거리는 6이므로 그 높이는 6이다.</p>
+  <p>그 합치기를 하기 직전에는 안쪽 점만 든 cluster와 바깥쪽 점만 든 cluster가 있다. 둘 사이의 complete linkage 거리는 4 이하다. 가장 작은 거리부터 합치므로 높이가 6인 합치기를 먼저 할 수 없다. 모순이다.</p>
+  </details>
+</div>
+
+<h3 id="chain">이어 갈 수 있으면 한 cluster</h3>
+
+<p>Single linkage로 자른 cluster는 합친 차례를 몰라도 알 수 있다.</p>
+
+<div class="box theorem" id="thm-chain">
+  <p class="box-label">정리 · single linkage로 자른 cluster</p>
+  <p>점이 유한 개이고 $h\ge0$이라고 하자. Single linkage의 dendrogram을 높이 $h$에서 자를 때, 두 점이 같은 cluster에 들 필요충분조건은 한 점에서 출발해 한 번에 거리 $h$ 이하인 점으로만 옮겨 가며 다른 점에 이를 수 있는 것이다. 높이가 같은 쌍을 어떤 차례로 합쳐도 그렇다.</p>
+</div>
+
+<p>서로 다른 두 cluster 사이에 길이가 $h$ 이하인 선이 하나라도 있으면 아직 합칠 것이 남았다. 그래서 자른 뒤에는 짧은 선이 모두 cluster 안에 들어 있다.</p>
+
+<div class="box proof" id="proof-chain">
+  <details>
+  <summary><span>증명 · 이어 갈 수 있는 점끼리 모이는 까닭</span></summary>
+  <p>먼저 같은 cluster의 점은 이어 갈 수 있음을, 다음으로 이어 갈 수 있는 점은 같은 cluster에 있음을 보인다.</p>
+  <ol>
+    <li><b>같은 cluster의 두 점은 이어 갈 수 있다.</b>
+      <ul>
+        <li>처음에는 cluster마다 점이 하나이므로 성립한다.</li>
+        <li>높이가 $h$ 이하인 합치기를 할 때는 두 cluster 사이에 거리가 $h$ 이하인 쌍이 있다.</li>
+        <li>합치기 전에 각 cluster 안에서 이어 갈 수 있었다면, 이 쌍을 거쳐 합친 cluster의 모든 점을 이어 갈 수 있다.</li>
+      </ul>
+    </li>
+    <li><b>이어 갈 수 있는 두 점은 같은 cluster에 있다.</b>
+      <ul>
+        <li>이어 갈 수 있는데 서로 다른 cluster에 있다고 가정하자. 옮겨 가는 도중에 한 cluster에서 다른 cluster로 넘어가는 걸음이 있다.</li>
+        <li>그 걸음의 거리가 $h$ 이하이므로 두 cluster 사이의 거리도 $h$ 이하다.</li>
+        <li>그러면 다음 합치기의 높이도 $h$ 이하다. 높이가 $h$ 이하인 합치기를 모두 했다는 것과 모순이다.</li>
+      </ul>
+    </li>
+  </ol>
+  <p><b>이 증명이 뜻하는 것.</b> 멀리 떨어진 두 점도 가까운 이웃을 거치면 한 cluster가 된다. 그래서 높이 1에서 자르면 바깥 고리에서 6만큼 떨어진 두 점도 같은 cluster에 든다. 중심에서 얼마나 먼지는 한 번도 쓰지 않았다.</p>
+  </details>
+</div>
+
+<p>가까운 쌍부터 잇는 이 방법은 <a href="045-network-optimization.html#def-tree">최소 생성수형도</a>를 구하는 크루스칼 알고리즘과 같다. 모든 두 점을 변으로 잇고 거리를 가중치로 적은 그래프를 생각하자. 짧은 변부터 보면서 이미 이어진 두 점의 변은 건너뛴다. 넣는 변 하나가 single linkage의 합치기 하나다. 길이가 같은 변도 같은 차례로 보면 그렇다. 높이 $h$에서 자르는 것은 완성된 나무에서 $h$보다 긴 변을 빼는 것이다.</p>
+
+<h2 id="dbscan">이웃이 많은 점에서만 더 나아가기</h2>
+
+<h3 id="bridge">점 세 개가 만든 다리</h3>
+
+<p>미뤄 둔 물음을 꺼내자. 점 몇 개만 이어져 있어도 한 cluster로 보아야 할까? 가로와 세로에 점이 3개씩 있는 격자 두 개를 점 세 개로 이었다. 점의 $x$좌표는 왼쪽 격자가 0, 1, 2, 오른쪽 격자가 6, 7, 8이고 $y$좌표는 모두 0, 1, 2다. 다리는 (3,&nbsp;1), (4,&nbsp;1), (5,&nbsp;1)이다.</p>
+
+<figure id="fig-bridge">
+  <svg class="plot" viewBox="0 0 288 104" width="288" height="104" role="img" aria-label="3×3 격자 두 개와 그 사이를 잇는 점 세 개. 이웃한 점 사이의 거리는 모두 1">
+    <path d="M20.0 53.0L20.0 84.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M20.0 22.0L20.0 53.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M51.0 84.0L20.0 84.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M51.0 53.0L20.0 53.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M51.0 53.0L51.0 84.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M51.0 22.0L20.0 22.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M51.0 22.0L51.0 53.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M82.0 84.0L51.0 84.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M82.0 53.0L51.0 53.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M82.0 53.0L82.0 84.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M82.0 22.0L51.0 22.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M82.0 22.0L82.0 53.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M113.0 53.0L82.0 53.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M144.0 53.0L113.0 53.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M175.0 53.0L144.0 53.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M206.0 53.0L175.0 53.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M206.0 53.0L206.0 84.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M206.0 22.0L206.0 53.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M237.0 84.0L206.0 84.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M237.0 53.0L206.0 53.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M237.0 53.0L237.0 84.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M237.0 22.0L206.0 22.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M237.0 22.0L237.0 53.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M268.0 84.0L237.0 84.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M268.0 53.0L237.0 53.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M268.0 53.0L268.0 84.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M268.0 22.0L237.0 22.0" class="line muted" style="stroke-width:1.5"/>
+    <path d="M268.0 22.0L268.0 53.0" class="line muted" style="stroke-width:1.5"/>
+    <circle cx="20.0" cy="84.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="20.0" cy="53.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="20.0" cy="22.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="51.0" cy="84.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="51.0" cy="53.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="51.0" cy="22.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="82.0" cy="84.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="82.0" cy="53.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="82.0" cy="22.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="113.0" cy="53.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="144.0" cy="53.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="175.0" cy="53.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="206.0" cy="84.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="206.0" cy="53.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="206.0" cy="22.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="237.0" cy="84.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="237.0" cy="53.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="237.0" cy="22.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="268.0" cy="84.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="268.0" cy="53.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="268.0" cy="22.0" r="5" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+  </svg>
+  <figcaption><b>다리로 이은 두 격자.</b> 점은 모두 21개다. 회색 선의 길이는 모두 1이다.</figcaption>
+</figure>
+
+<p>Single linkage의 높이는 20번 모두 1이다. 1보다 낮은 높이에서 자르면 점 21개가 따로 떨어지고, 1 이상에서 자르면 모두 한 cluster다. 높이를 어떻게 정해도 두 격자로 나뉘지 않는다. 이렇게 점들이 한 줄로 이어져 멀리 있는 점까지 한 cluster가 되는 것을 <b>chaining</b>이라고 한다.</p>
+
+<p>다리의 점과 격자의 점은 무엇이 다를까? 바로 옆의 점까지의 거리는 모두 1로 같다. 다른 것은 가까이에 있는 점의 수다.</p>
+
+<h3 id="density">DBSCAN: 이웃의 수까지 보기</h3>
+
+<div class="box definition" id="def-dbscan">
+  <p class="box-label">정의 · DBSCAN</p>
+  <p>반지름 $\varepsilon\gt0$과 1 이상의 정수 MinPts를 정하고, 점마다 번호를 매긴다.</p>
+  <ol>
+  <li><b>Core point.</b> 어떤 점에서 거리가 $\varepsilon$ 이하인 점을 자기 자신까지 넣어 센다. MinPts개 이상이면 그 점을 core point라고 한다.</li>
+  <li><b>Cluster.</b> 거리가 $\varepsilon$ 이하인 core point끼리 잇는다. 서로 이어 갈 수 있는 core point끼리 모아 cluster를 하나씩 만든다. 이어진 core point가 없으면 혼자서 cluster 하나를 이룬다.</li>
+  <li><b>Border point.</b> Core point가 아니지만 어떤 core point에서 거리가 $\varepsilon$ 이하인 점이다. 그 core point의 cluster에 넣는다. 그런 cluster가 둘 이상이면, cluster마다 core point의 가장 작은 번호를 비교해 그 번호가 가장 작은 cluster에만 넣는다.</li>
+  <li><b>Noise.</b> 나머지 점이다. 어느 cluster에도 넣지 않는다.</li>
+  </ol>
+</div>
+
+<p>이처럼 점이 빽빽한 곳을 이어 cluster로 삼는 방법을 <b>density-based clustering</b>이라고 한다. Core point에서는 다음 점으로 나아갈 수 있고, border point에는 닿기만 하고 멈춘다.</p>
+
+<p>두 격자에서 이웃한 점까지의 거리가 1이므로 $\varepsilon=1$로 두자. 다리의 점은 자기 자신까지 넣어 세어도 3개뿐이다. 다리에서 더 나아가지 않도록 MinPts는 4로 둔다.</p>
+
+<ul>
+<li>자기 자신까지 세면 격자 가운데의 점과 다리에 닿은 (2,&nbsp;1), (6,&nbsp;1)에서는 각각 5개다. 나머지 변 가운데의 점에서는 각각 4개다. 모두 4개 이상이므로 core point다. 격자마다 가운데의 점 하나와 변 가운데의 점 넷이 core point이고 서로 이어진다.</li>
+<li>격자의 꼭짓점 여덟 곳에서 세면 각각 3개다. Core point는 아니지만 변 가운데의 core point에서 거리가 1이므로 border point다.</li>
+<li>다리의 세 점에서 세어도 각각 3개다. 양 끝의 (3,&nbsp;1)과 (5,&nbsp;1)은 격자의 core point에 닿으므로 border point다. 가운데 (4,&nbsp;1)은 거리 1인 두 점이 모두 core point가 아니므로 noise다.</li>
+</ul>
+
+<figure id="fig-core">
+  <svg class="plot" viewBox="0 0 288 28" width="288" height="28" aria-hidden="true">
+    <rect x="5.0" y="9.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <text x="22.0" y="19.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">core point</text>
+    <circle cx="112.0" cy="14.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="124.0" y="19.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">border point</text>
+    <path d="M224.0 8.0l12 12M224.0 20.0l12 -12" class="line warm" style="stroke-width:3"/>
+    <text x="244.0" y="19.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">noise</text>
+  </svg>
+  <svg class="plot" viewBox="0 0 288 148" width="288" height="148" role="img" aria-label="격자마다 가운데와 변의 가운데 점 5개가 core point, 꼭짓점 4개와 다리 끝의 점 1개가 border point다. 다리 한가운데 점은 noise다">
+    <circle cx="51" cy="61" r="31" class="line accent" style="fill:none;stroke-width:2"/>
+    <circle cx="144" cy="61" r="31" class="line accent" style="fill:none;stroke-width:2"/>
+    <circle cx="20.0" cy="92.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <rect x="15.0" y="56.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="20.0" cy="30.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <rect x="46.0" y="87.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="46.0" y="56.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="46.0" y="25.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="82.0" cy="92.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <rect x="77.0" y="56.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="82.0" cy="30.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="113.0" cy="61.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <path d="M138.0 55.0l12 12M138.0 67.0l12 -12" class="line warm" style="stroke-width:3"/>
+    <circle cx="175.0" cy="61.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <circle cx="206.0" cy="92.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <rect x="201.0" y="56.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="206.0" cy="30.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <rect x="232.0" y="87.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="232.0" y="56.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <rect x="232.0" y="25.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="268.0" cy="92.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <rect x="263.0" y="56.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <circle cx="268.0" cy="30.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="51.0" y="140.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">10개</text>
+    <text x="237.0" y="140.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">10개</text>
+    <text x="144.0" y="140.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">1개</text>
+  </svg>
+  <figcaption><b>ε = 1, MinPts = 4일 때의 DBSCAN.</b> 반지름이 1인 두 원 안과 둘레 위의 점을 세면 왼쪽은 5개, 오른쪽은 3개다. 아래의 수는 왼쪽 cluster, noise, 오른쪽 cluster의 점의 수다.</figcaption>
+</figure>
+
+<p>다리의 점은 core point가 아니라서 그곳에서 더 나아가지 못한다. 그래서 점이 10개씩 든 두 cluster로 나뉘고 한 점이 남는다.</p>
+
+<p>걸음마다 core point에서 출발해 거리 $\varepsilon$ 이하인 점으로 옮겨 가며 $q$에서 $p$에 이를 수 있으면, $p$는 $q$에서 <b>density-reachable</b>이라고 한다. 한 걸음도 옮기지 않은 $p=q$도 포함한다. 다리 끝의 (3,&nbsp;1)은 격자 가운데의 (1,&nbsp;1)에서 density-reachable이다. 거꾸로 (1,&nbsp;1)은 (3,&nbsp;1)에서 density-reachable이 아니다. (3,&nbsp;1)이 core point가 아니라 첫걸음을 뗄 수 없기 때문이다.</p>
+
+<p>고리도 찾을까? $\varepsilon=1$, MinPts를 3으로 두자. 고리의 점마다 자기 자신과 양옆의 점을 더해 꼭 3개이므로 32개가 모두 core point다. 같은 고리의 이웃은 1보다 가깝고 다른 고리의 점은 2 이상 떨어져 있다. 그래서 두 고리가 나온다. $\varepsilon=0.77$이면 안쪽 고리는 그대로 한 cluster지만, 바깥 고리에서는 이웃까지 닿지 못해 24개가 모두 noise가 된다.</p>
+
+<p>모든 점이 core point이면 DBSCAN은 높이 $\varepsilon$에서 자른 single linkage와 같다. MinPts가 1이면 언제나 그렇다. MinPts를 늘리면 세어서 MinPts개가 안 되는 점은 다른 점을 잇지 못한다.</p>
+
+<div class="box" id="box-outlier">
+  <p class="box-label">더 알아보기 · outlier detection</p>
+  <details>
+  <summary>남은 점은 이상한 점일까</summary>
+  <p>나머지 자료와 크게 다른 점을 <b>outlier</b>라 하고, 그런 점을 찾는 일을 <b>outlier detection</b>이라고 한다. 평소와 다른 카드 결제를 찾는 일이 그 예다. DBSCAN의 noise를 outlier의 후보로 삼을 수 있다.</p>
+  <p>다만 noise인지 아닌지는 $\varepsilon$과 MinPts에 따라 달라진다. 다리로 이은 두 격자에서 $\varepsilon$을 1로 두고 MinPts를 3으로 낮추면 (4,&nbsp;1)도 core point가 된다. Noise라고 해서 잘못 적은 기록이라고 할 수는 없다.</p>
+  </details>
+</div>
+
+<h2 id="answer">수 대신 정하는 것</h2>
+
+<div class="box key" id="box-answer">
+  <p class="box-label">처음 질문에 대한 답</p>
+  <p>찾을 수 있는 경우가 있다. 묶음의 수를 미리 정하지 않고도 single linkage와 DBSCAN으로 두 고리를 찾았다. 대신 가까움의 기준을 정해야 하고, 그 기준에 따라 결과가 달라진다.</p>
+  <ul>
+  <li><b>고리를 찾은 까닭.</b> 같은 고리에서는 이웃한 점이 1보다 가깝고 두 고리 사이는 2 이상이다. Single linkage는 높이 1에서 잘랐고, DBSCAN은 $\varepsilon$을 1로, MinPts를 3으로 두었다.</li>
+  <li><b>Hierarchical clustering에서 정하는 것.</b> Linkage와 자르는 높이다. 이 장에서 정한 차례로 합쳤을 때 average linkage와 complete linkage는 이 고리를 찾지 못했다.</li>
+  <li><b>DBSCAN에서 정하는 것.</b> $\varepsilon$과 MinPts다. 다리로 이은 두 격자는 single linkage를 어느 높이에서 잘라도 나뉘지 않았다. DBSCAN에서 $\varepsilon$을 1로, MinPts를 4로 두자 두 cluster로 나뉘고 한 점이 noise로 남았다.</li>
+  <li><b>여전히 먼저 정하는 것.</b> 변수의 단위를 바꾸면 거리가 달라지므로 <a href="899-nearest-neighbors.html#scaling">변수의 크기를 어떻게 맞출지</a>는 나누기 전에 정한다.</li>
+  </ul>
+</div>
+
+<div class="box" id="box-kleinberg">
+  <p class="box-label">더 알아보기 · Kleinberg’s impossibility theorem</p>
+  <details>
+  <summary>기준을 사람이 정하지 않는 방법은 없을까</summary>
+  <p>점 $n$개($n\ge2$)를 정해 두자. 두 점 사이의 거리를 모두 적은 것을 $d$라고 하자. $d(x,x)=0$이고, 서로 다른 두 점의 거리는 양수이며, $d(x,y)=d(y,x)$다. $d$를 받아 점들을 비어 있지 않고 겹치지 않는 cluster로 빠짐없이 나누는 규칙을 $f$라고 하자. 다음 세 성질은 모두 그럴듯해 보인다.</p>
+  <ul>
+  <li><b>Scale invariance</b>: 모든 거리에 같은 양수 $\alpha$를 곱해도 결과가 같다. 곧 $f(\alpha d)=f(d)$다.</li>
+  <li><b>Richness</b>: 점들을 나누는 방법마다 그 결과가 나오는 $d$가 있다.</li>
+  <li><b>Consistency</b>: $f(d)$에서 같은 cluster에 든 점 사이의 거리는 늘리지 않고, 다른 cluster에 든 점 사이의 거리는 줄이지 않고 $d'$을 만들면 $f(d')=f(d)$다.</li>
+  </ul>
+  <p><b>정리.</b> 세 성질을 모두 만족하는 $f$는 없다.</p>
+  <p><b>증명.</b> 셋을 모두 만족하는 $f$가 있다고 가정하자. Richness에 따라 점을 모두 따로 나누는 $d_1$과, 그와 다르게 나누는 $d_2$가 있다. 서로 다른 두 점의 모든 쌍에서 $\frac{d_1(x,y)}{d_2(x,y)}$를 구하고 그 가운데 가장 큰 값을 $\alpha$라고 하자. 그러면 모든 쌍에서 $\alpha d_2(x,y)\ge d_1(x,y)$다.</p>
+  <p>Scale invariance에 따라 $f(\alpha d_2)=f(d_2)$다. 한편 $f(d_1)$에서는 모든 점이 서로 다른 cluster에 있고, $\alpha d_2$는 $d_1$의 거리를 줄이지 않고 만든 것이다. Consistency에 따라 $f(\alpha d_2)=f(d_1)$이다. 그러면 $f(d_2)=f(d_1)$인데, 둘이 다르게 나눈다고 했으므로 모순이다.</p>
+  <p>이 정리는 좋은 방법이 없다는 뜻이 아니라, 세 성질 가운데 적어도 하나는 포기해야 한다는 뜻이다. 예를 들어 single linkage를 정해 둔 높이 $h\gt0$에서 자르면 scale invariance가 깨진다. 가장 먼 두 점이 $h$보다 가까워질 만큼 모든 거리를 줄이면 cluster가 하나가 되고, 가장 가까운 두 점이 $h$보다 멀어질 만큼 늘리면 모두 따로 떨어진다.</p>
+  </details>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>삼각형 두 개를 선 하나로 이으면 여섯 꼭짓점이 모두 이어진다. 이어 갈 수 있는지만 보면 cluster는 하나다. 어느 선을 끊어야 두 묶음이 드러날까? 점을 하나씩 따라가지 않고 그래프 전체를 보고 끊을 선을 정하는 방법은 <a href="921-spectral-clustering.html">spectral clustering</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+  <li>Agglomerative clustering은 가까운 cluster부터 합친다. 무엇을 cluster 사이의 거리로 쓰는지, 곧 <a href="#def-linkage">linkage</a>에 따라 결과가 달라질 수 있다.</li>
+  <li>Dendrogram을 높이 $h$에서 자르면 <a href="#dendrogram">높이가 $h$ 이하인 합치기를 모두</a> 한 결과가 나온다.</li>
+  <li>Single linkage의 dendrogram을 높이 $h$에서 자르면, 한 번에 거리 $h$ 이하씩 옮겨 가며 <a href="#thm-chain">서로 이를 수 있는 점</a>끼리 한 cluster가 된다. 높이 1에서 자르면 두 고리는 따로 나뉘지만, 다리로 이은 두 격자는 한 cluster가 된다.</li>
+  <li><a href="#def-dbscan">DBSCAN</a>은 가까이에 점이 충분한 core point에서만 다음 점으로 나아간다. Core point가 아니고 어느 core point에서도 거리가 $\varepsilon$ 이하가 아닌 점은 noise로 남긴다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-linkage">
+  <p class="box-label">질문 1 · 수직선 위의 다섯 점</p>
+  <p>점 0, 2, 5, 9, 16을 complete linkage로 합쳐 cluster가 셋 남았을 때 멈추자. 그때까지의 높이와 세 cluster를 구해 보자. Single linkage이면 무엇이 달라질까?</p>
+  <details><summary>답 보기</summary>
+  <p>Complete linkage는 먼저 높이 2에서 {0,&nbsp;2}를 만든다. 5에서 {0,&nbsp;2}까지의 거리는 더 먼 0에서 잰 5이고, 9까지의 거리는 4다. 그래서 높이 4에서 {5,&nbsp;9}를 만든다. 세 cluster는 {0,&nbsp;2}, {5,&nbsp;9}, {16}이다.</p>
+  <p>Single linkage는 5에서 {0,&nbsp;2}까지의 거리를 가까운 2에서 재어 3으로 본다. 높이 2와 3에서 합쳐 {0,&nbsp;2,&nbsp;5}, {9}, {16}이 된다.</p>
+  <p>Complete linkage에서 {0,&nbsp;2,&nbsp;5}가 나왔다면 가까운 점에서 거리를 재지 않았는지 확인해 보자.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-dbscan">
+  <p class="box-label">질문 2 · 두 쪽에 닿는 점</p>
+  <p>수직선 위의 점 0, 1, 2, 3, 5, 7, 8, 9에 작은 수부터 차례로 번호를 매겼다. 점은 번호가 아니라 이 수로 부른다. $\varepsilon=2$이고 MinPts는 4다. DBSCAN으로 나누어 보자. 큰 수부터 번호를 매기면 무엇이 달라질까?</p>
+  <details><summary>답 보기</summary>
+  <p>자기 자신까지 넣어 세면 차례로 3, 4, 4, 4, 3, 4, 3, 3개다. Core point는 1, 2, 3, 7이다. 1, 2, 3은 서로 이어지고, 7은 3에서 4만큼 떨어져 있어 따로 cluster를 이룬다. 0은 앞의 cluster에, 8과 9는 뒤의 cluster에 닿는다.</p>
+<figure id="fig-border">
+  <svg class="plot" viewBox="0 0 288 94" width="288" height="94" role="img" aria-label="수직선 위의 여덟 점. 1, 2, 3, 7이 core point이고 5는 3과 7에서 모두 거리가 2다">
+    <path d="M18 60H270" class="axis"/>
+    <path d="M102 50Q130.0 18 153 49" class="line accent" style="fill:none"/>
+    <text x="130.0" y="22.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">2</text>
+    <path d="M214 50Q186.0 18 163 49" class="line accent" style="fill:none"/>
+    <text x="186.0" y="22.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">2</text>
+    <circle cx="18.0" cy="60.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="18.0" y="86.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">0</text>
+    <rect x="41.0" y="55.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <text x="46.0" y="86.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">1</text>
+    <rect x="69.0" y="55.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <text x="74.0" y="86.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">2</text>
+    <rect x="97.0" y="55.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <text x="102.0" y="86.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">3</text>
+    <circle cx="158.0" cy="60.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="158.0" y="86.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">5</text>
+    <rect x="209.0" y="55.0" width="10" height="10" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <text x="214.0" y="86.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">7</text>
+    <circle cx="242.0" cy="60.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="242.0" y="86.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">8</text>
+    <circle cx="270.0" cy="60.0" r="5" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="270.0" y="86.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">9</text>
+  </svg>
+  <figcaption><b>양쪽에 닿는 점 5.</b> 네모가 core point다. 5는 3과 7에서 거리가 모두 2다.</figcaption>
+</figure>
+  <p>5는 3과 7에 모두 닿는다. 작은 수부터 번호를 매기면 {0,&nbsp;1,&nbsp;2,&nbsp;3,&nbsp;5}와 {7,&nbsp;8,&nbsp;9}다. 큰 수부터 매기면 7의 번호가 1, 2, 3의 번호보다 작다. 그래서 5만 다른 cluster로 바뀌어 {0,&nbsp;1,&nbsp;2,&nbsp;3}과 {5,&nbsp;7,&nbsp;8,&nbsp;9}가 된다.</p>
+  <p>모두 한 cluster가 되었다면 core point가 아닌 5에서 더 나아가지 않았는지 확인해 보자. 모두 noise가 되었다면 자기 자신을 세었는지, 거리가 꼭 2인 점도 넣었는지 확인해 보자.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-sentence">
+  <p class="box-label">질문 3 · 틀린 문장 고치기</p>
+  <p>다음 두 문장은 왜 틀렸을까?</p>
+  <ol>
+  <li>‘Dendrogram의 맨 아래에서 바로 옆에 있는 두 점은 서로 가깝다.’</li>
+  <li>‘MinPts를 2로 두면, 점 0, 1, 2, 5, 6, 7, 20, 24, 28에서 세 점씩 모인 세 묶음을 모두 찾는 $\varepsilon$이 있다.’</li>
+  </ol>
+  <details><summary>답 보기</summary>
+  <p><b>첫째 문장.</b> 가지의 왼쪽과 오른쪽은 바꾸어 그려도 된다. 두 점이 처음 만나는 높이를 보아야 한다. <a href="#fig-dendrogram">네 점의 dendrogram</a>에서 complete linkage의 3과 7은 바로 옆에 있지만 높이 12에서 만난다.</p>
+  <p><b>둘째 문장.</b> 20, 24, 28을 이으려면 $\varepsilon$이 4 이상이어야 한다. 그러면 거리가 3인 2와 5도 이어져 앞의 두 묶음이 하나가 된다. $\varepsilon$이 4보다 작으면 20, 24, 28은 모두 noise다. 점이 빽빽한 정도가 묶음마다 크게 다르면 $\varepsilon$ 하나로 모두 찾지 못할 수 있다.</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const byId = id => document.getElementById(id);
+  const ring = (n, r) => Array.from({length: n}, (v, i) => [r * Math.cos(2 * Math.PI * i / n), r * Math.sin(2 * Math.PI * i / n)]);
+  const P = ring(8, 1).concat(ring(24, 3));
+  const d = P.map(a => P.map(b => Math.hypot(a[0] - b[0], a[1] - b[1])));
+  const TIE = 1e-9; // 계산 오차보다 작은 차이는 같은 거리로 본다.
+  const pairs = (A, B) => A.flatMap(a => B.map(b => [a, b]));
+  function between(A, B, link) {
+    const v = pairs(A, B).map(p => d[p[0]][p[1]]);
+    if (link === 'single') return Math.min(...v);
+    if (link === 'complete') return Math.max(...v);
+    return v.reduce((s, x) => s + x, 0) / v.length;
+  }
+  function run(link) {
+    let C = P.map((p, i) => [i]);
+    const states = [{clusters: C, height: null}];
+    while (C.length > 1) {
+      let best = null;
+      for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) {
+        const h = between(C[i], C[j], link);
+        if (!best || h < best.h - TIE) best = {h: h, i: i, j: j};
+      }
+      const A = C[best.i], B = C[best.j];
+      let used = pairs(A, B);
+      if (link !== 'average') used = [used.find(p => Math.abs(d[p[0]][p[1]] - best.h) < TIE)];
+      C = C.filter((c, i) => i !== best.i && i !== best.j).concat([A.concat(B).sort((x, y) => x - y)]).sort((x, y) => x[0] - y[0]);
+      states.push({clusters: C, height: best.h, A: A, B: B, used: used});
+    }
+    return states;
+  }
+  // 같은 cluster라는 표시로 그을 선: 점들을 잇는 가장 짧은 나무
+  function tree(c) {
+    const inside = [c[0]], rest = c.slice(1), edges = [];
+    while (rest.length) {
+      let best = null;
+      inside.forEach(a => rest.forEach(b => { if (!best || d[a][b] < d[best[0]][best[1]] - TIE) best = [a, b]; }));
+      edges.push(best); inside.push(best[1]); rest.splice(rest.indexOf(best[1]), 1);
+    }
+    return edges;
+  }
+  const all = {single: run('single'), average: run('average'), complete: run('complete')};
+  let link = 'single';
+  const slider = byId('cut-step'), buttons = Array.from(document.querySelectorAll('#fig-cut [data-link]'));
+  const number = h => String(Number((h + 1e-9).toFixed(3)));
+  const plot = Plot.create(byId('cut-plot'), {
+    x: [-3.4, 3.4], y: [-3.4, 3.4], aspect: 1, maxWidth: 288, pad: {l: 8, r: 8, t: 8, b: 8},
+    xTicks: [], yTicks: [],
+    label: '두 고리의 점 32개. 손잡이로 가까운 cluster를 하나씩 합친다.'
+  }, function (fig) {
+    const s = all[link][Number(slider.value)];
+    const layer = fig.text([0, 0], '').parentNode;
+    const add = function (tag, attrs) {
+      const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      Object.keys(attrs).forEach(k => node.setAttribute(k, attrs[k]));
+      layer.appendChild(node);
+    };
+    s.clusters.forEach(c => tree(c).forEach(e => fig.line(P[e[0]], P[e[1]], {cls: 'muted'}).setAttribute('style', 'stroke-width:1.5')));
+    (s.used || []).forEach(e => fig.line(P[e[0]], P[e[1]], {cls: 'accent'}).setAttribute('style', s.used.length > 1 ? 'stroke-width:.8' : 'stroke-width:3'));
+    P.forEach(function (p, i) {
+      const x = fig.sx(p[0]), y = fig.sy(p[1]);
+      if (s.A && s.A.includes(i)) add('rect', {x: x - 5, y: y - 5, width: 10, height: 10, style: 'fill:var(--ink);stroke:var(--paper);stroke-width:1'});
+      else if (s.B && s.B.includes(i)) add('path', {d: `M${x} ${y - 6.5}l6.5 11.5h-13z`, style: 'fill:var(--ink);stroke:var(--paper);stroke-width:1'});
+      else add('circle', {cx: x, cy: y, r: 4.5, style: 'fill:var(--paper);stroke:var(--ink);stroke-width:1.8'});
+    });
+  });
+  function draw() {
+    const t = Number(slider.value), states = all[link], s = states[t];
+    byId('cut-number').textContent = `${t}번`;
+    byId('cut-count').textContent = `${s.clusters.length}개`;
+    if (t === 0) {
+      byId('cut-height').textContent = '–';
+      byId('cut-all').textContent = '아직 합치지 않음';
+    } else {
+      const left = states.filter(q => q.height === null || q.height <= s.height + TIE).pop().clusters.length;
+      byId('cut-height').textContent = (Math.abs(s.height - Math.round(s.height)) < TIE ? '' : '약 ') + number(s.height);
+      byId('cut-all').innerHTML = `이 높이까지 모두 합치면 cluster <b>${left}개</b>`;
+    }
+    slider.setAttribute('aria-valuetext', `${t}번, cluster ${s.clusters.length}개`);
+    plot.redraw();
+  }
+  buttons.forEach(b => b.addEventListener('click', function () {
+    link = b.dataset.link;
+    buttons.forEach(o => o.setAttribute('aria-pressed', String(o === b)));
+    draw();
+  }));
+  slider.addEventListener('input', draw);
+  draw();
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
