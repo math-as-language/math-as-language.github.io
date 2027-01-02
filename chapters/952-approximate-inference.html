@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Variational inference · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="machine-learning">
 <meta name="book:order" content="5050">
 <meta name="book:summary" content="posterior distribution을 구하는 일을, 쉬운 분포 가운데 가장 가까운 것을 찾는 최적화로 바꿀 수 있는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
+<script src="../assets/js/plot.js" defer></script>
 <meta name="description" content="posterior distribution을 구하는 일을, 쉬운 분포 가운데 가장 가까운 것을 찾는 최적화로 바꿀 수 있는가?">
-<meta name="robots" content="noindex">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/952-approximate-inference.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
 <meta property="og:title" content="Variational inference">
@@ -36,7 +37,458 @@
   <p class="lead">posterior distribution을 구하는 일을, 쉬운 분포 가운데 가장 가까운 것을 찾는 최적화로 바꿀 수 있는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">봉우리와 꼬리 가운데 어디에 맞출까</h2>
+
+<p><a href="951-laplace-approximation.html#log-odds">Laplace approximation</a> 장의 모종판으로 돌아가자. 다섯 판 가운데 네 판에서 싹이 텄고, 싹틀 확률 $\theta$의 prior는 0부터 1까지의 uniform distribution이다. $\theta$를 정하면 판마다 싹틀 확률은 $\theta$이고, 각 판에서 싹이 트는 사건은 서로 독립이다. 그 장에서는 log odds $t=\ln\frac\theta{1-\theta}$의 posterior를 평균이 약 0.916, 표준편차가 약 0.837인 정규분포로 근사했다.</p>
+
+<figure id="fig-question">
+  <div class="plot-host" id="question-plot"></div>
+  <figcaption><b>같은 posterior를 근사한 두 정규분포.</b> 청록색 점선은 봉우리에서 구한 Laplace approximation(첫째)이고, 주황 실선은 평균이 1.1, 표준편차가 0.9인 정규분포(둘째)다. 검은 실선은 posterior이고, 답을 확인하려고 그렸다.</figcaption>
+</figure>
+
+<p>$t=0.5$에서는 첫째의 밀도가, $t=3$에서는 둘째의 밀도가 posterior의 밀도에 더 가깝다. 분포 전체를 비교하면 어느 쪽이 더 가까울까?</p>
+
+<p>모르는 값이 많은 모형에서는 검은 선을 그리기 어렵다. 그래서 다음 함수만 써서 비교하자. 어느 네 판에서 텄는지까지 적은 자료의 likelihood는 $\theta^4(1-\theta)$다. Prior의 밀도 1을 곱하고, 변수를 $t$로 바꾸면서 <a href="268-transformation-of-random-variables.html#thm-one-way">$\theta(1-\theta)$를 곱한다</a>.</p>
+$$\begin{aligned}a(t)&=\theta^4(1-\theta)\cdot\theta(1-\theta)\\&=\theta^5(1-\theta)^2,\quad\theta=\frac1{1+e^{-t}}\end{aligned}$$
+<p>$a(t)$를 그 전체 적분으로 나누면 posterior의 밀도다. 그런데 이 적분의 값은 아직 모른다.</p>
+
+<p class="question">posterior distribution을 구하는 일을, 쉬운 분포 가운데 가장 가까운 것을 찾는 최적화로 바꿀 수 있는가?</p>
+
+<h2 id="distance">근사분포로 평균한다</h2>
+
+<p>두 분포가 얼마나 다른지는 KL divergence로 나타낼 수 있다. <a href="305-kl-divergence.html#def-kl">KL divergence</a> 장에서는 두 확률의 비에 로그를 취하고 실제 분포로 평균했다. 여기서는 실제 분포인 posterior를 모르므로 근사분포로 평균한다. 모르는 값을 모두 묶어 $z$, 근사분포의 밀도를 $q(z)$, posterior의 밀도를 $r(z)$로 쓰자. 모종판에서는 $z=t$다. 결과가 유한 개일 때의 합을 적분으로 바꾼다.</p>
+
+<div class="box definition" id="def-kl-density">
+  <p class="box-label">정의 · 밀도의 KL divergence</p>
+  <p>$q$와 $r$는 같은 변수의 밀도다. 밀도가 $q$인 분포에서 $r(z)=0$일 확률이 0이고, 아래 식의 적분할 함수에 절댓값을 취해 적분해도 수렴하면, $r$에 대한 $q$의 KL divergence는 다음과 같다. $q(z)\gt0$인 곳에서만 적분한다.</p>
+  $$D_{\mathrm{KL}}(q\|r)=\int_{q\gt0}q(z)\ln\frac{q(z)}{r(z)}\,dz$$
+  <p>그 밖에는 $D_{\mathrm{KL}}(q\|r)=\infty$로 정한다.</p>
+</div>
+
+<p>$y\gt0$이면 $\ln y\le y$이므로 $q\ln\frac rq\le r$이다. 그래서 적분할 함수의 음수 부분을 모두 모아도 크기가 1 이하이고, 발산한다면 한없이 커지는 쪽이다.</p>
+
+<p>다음 정리가 있어 이 수가 0에 가까울수록 가까운 근사라고 할 수 있다.</p>
+
+<div class="box theorem" id="thm-kl-density">
+  <p class="box-label">정리 · 밀도의 KL divergence는 0 이상이다</p>
+  <p>$D_{\mathrm{KL}}(q\|r)\ge0$이다. 등호는 $q$와 $r$가 같은 분포를 나타낼 때만 성립한다.</p>
+</div>
+
+<div class="box proof" id="proof-kl-density">
+  <p class="box-label">증명 · 비를 뒤집어 평균한다</p>
+  <p>$\infty$이면 더 보일 것이 없으므로 유한하다고 하자. 밀도가 $q$인 $Z$로 $Y=\frac{r(Z)}{q(Z)}$를 만든다.</p>
+  <ol>
+    <li><b>$Y$는 확률 1로 양수이고 $E(Y)\le1$이다.</b>
+      <ul>
+        <li>$q=0$인 곳과 $r=0$인 곳에 $Z$가 있을 확률은 0이다. 그곳에서 $Y=1$로 정해도 평균은 그대로다.</li>
+        <li>$E(Y)$는 $q\gt0$인 곳에서 $q\cdot\frac rq=r$를 적분한 값이므로 1 이하다.</li>
+      </ul>
+    </li>
+    <li><b>$D_{\mathrm{KL}}(q\|r)\ge-\ln E(Y)\ge0$이다.</b>
+      <ul>
+        <li>$E(-\ln Y)=D_{\mathrm{KL}}(q\|r)$이고 $-\ln$은 strictly convex다. 두 평균이 유한하므로 <a href="302-entropy.html#thm-jensen">Jensen's inequality</a>를 쓸 수 있다.</li>
+      </ul>
+    </li>
+    <li><b>등호이면 같은 분포이고, 같은 분포이면 등호다.</b>
+      <ul>
+        <li>등호이면 $Y$는 확률 1로 상수이고 $E(Y)=1$이므로 그 상수는 1이다. 그래서 밀도가 $q$인 분포에서 $r=q$일 확률은 1이다.</li>
+        <li>$E(Y)=1$이므로 밀도가 $r$인 분포에서도 $q\gt0$일 확률은 1이다. 그래서 두 분포는 같다.</li>
+        <li>거꾸로 같은 분포이면 두 밀도는 확률이 0인 부분을 빼고 같으므로 적분은 0이다. $\blacksquare$</li>
+      </ul>
+    </li>
+  </ol>
+</div>
+
+<p>$\theta$에서 바로 비교하면 안 된다. $\theta$를 정규분포로 근사하면 $\theta$가 0보다 작거나 1보다 클 확률이 양수다. Posterior의 밀도는 <a href="951-laplace-approximation.html#compare">그곳에서 0</a>이므로 어떤 정규분포를 써도 KL divergence가 $\infty$다. Log odds는 모든 실수가 될 수 있어 이런 일이 없다.</p>
+
+<div class="box attempt" id="attempt-direct">
+  <p class="box-label">시도 · KL divergence를 바로 계산한다</p>
+  <p>두 정규분포에서 $D_{\mathrm{KL}}(q\|r)$를 계산하자. 나누는 수를 $s=\int a(t)\,dt$로 쓰면 $r(t)=\frac{a(t)}s$이므로, 평균할 로그는 $\ln\frac{q(t)}{r(t)}=\ln\frac{q(t)\,s}{a(t)}$다.</p>
+  <p><b>막힌 곳.</b> $q$와 $a$는 알지만 $s$를 모른다.</p>
+</div>
+
+<h2 id="bound">모르는 것은 상수 하나뿐이다</h2>
+
+<p>로그의 성질로 $\ln\frac{qs}a=\ln s-\ln\frac aq$다. 모르는 $\ln s$는 $t$와도 $q$와도 관계없는 수다. <a href="936-expectation-maximization.html#one-seed">EM algorithm</a> 장에서 씨앗 한 알의 log likelihood를 나눈 방법이고, 합을 적분으로 바꾼다. 일반적으로 $a(z)$는 prior와 likelihood의 곱, 곧 모르는 값이 $z$이고 자료도 지금 관측한 값일 확률이나 밀도다.</p>
+
+<p>다음 정리를 쓰면 $s$를 몰라도 여러 근사를 비교할 수 있다.</p>
+
+<div class="box theorem" id="thm-split-density">
+  <p class="box-label">정리 · $\ln s$를 둘로 나누기</p>
+  <p>$a(z)\ge0$이고 $s=\int a(z)\,dz$는 양수인 유한한 수라고 하자. $q$는 $z$의 밀도이고 $r=\frac as$다. 밀도가 $q$인 분포에서 $a(z)=0$일 확률이 0이고, 아래 식의 적분할 함수에 절댓값을 취해 적분해도 수렴하면 다음과 같이 정한다.</p>
+  $$F(q)=\int_{q\gt0}q(z)\ln\frac{a(z)}{q(z)}\,dz$$
+  <p>그 밖에는 $F(q)=-\infty$로 정한다. $F(q)$가 유한하면 다음이 성립한다.</p>
+  $$\ln s=F(q)+D_{\mathrm{KL}}(q\|r)$$
+  <p>언제나 $F(q)\le\ln s$이고, 등호는 $q$와 $r$가 같은 분포를 나타낼 때만 성립한다.</p>
+</div>
+
+<p>증명. 밀도가 $q$인 분포에서 $a=0$일 확률이 양수이면, 그곳에서는 $r$도 0이므로 $F=-\infty$이고 $D_{\mathrm{KL}}=\infty$다. 그렇지 않으면 확률 1로 $\ln\frac aq+\ln\frac qr=\ln s$다. 두 로그의 합이 유한한 상수이므로, 절댓값을 $q$로 평균한 값은 둘 다 유한하거나 둘 다 발산한다. 발산하면 $F=-\infty$, $D_{\mathrm{KL}}=\infty$이고, 유한하면 등식을 $q$로 평균해 정리의 식을 얻는다. 부등식과 등호 조건은 앞의 정리에서 나온다. $\blacksquare$</p>
+
+<p>$z$의 값이 유한 개이면 적분을 합으로 바꾼다. <a href="936-expectation-maximization.html#thm-split">EM algorithm</a> 장의 정리와 같은 식이다.</p>
+
+<div class="box definition" id="def-elbo">
+  <p class="box-label">정의 · evidence lower bound</p>
+  <p>$F(q)$를 evidence lower bound(ELBO)라고 한다. $s$의 이름이 evidence이고, $F(q)$는 $\ln s$의 하계다.</p>
+</div>
+
+<p>$\ln s$는 어느 근사에서나 같다. 그래서 두 근사의 하계가 모두 유한하면, 하계가 더 큰 근사의 KL divergence가 두 하계의 차만큼 작다.</p>
+
+<div class="box definition" id="def-vi">
+  <p class="box-label">정의 · variational inference</p>
+  <p>계산하기 쉬운 분포의 모임을 정한다. 그 안에 $F(q)$가 유한한 $q$가 있다고 하자. 모임 안에서 $F(q)$를 되도록 크게 하는 $q$를 찾아 posterior 대신 쓰는 방법을 variational inference(변분 추론)라고 한다.</p>
+</div>
+
+<p>$F(q)$가 가장 큰 $q$가 모임에 있으면, 그 $q$의 $D_{\mathrm{KL}}(q\|r)$가 모임에서 가장 작다. EM algorithm의 E step에서는 $q$를 posterior로 정했지만, 여기서는 posterior를 구할 수 없어 모임 안에서만 찾는다. 모임을 먼저 정규분포 전체로, 다음에는 변수들이 서로 독립인 분포 전체로 정해 보자. $s$는 몰라도 되지만 $\ln\frac aq$를 $q$로 평균하는 일은 남는다.</p>
+
+<h2 id="normal">가장 가까운 정규분포</h2>
+
+<p>모종판에서 평균이 $m$, 분산이 $v$인 정규분포의 밀도를 $q$로 쓰자. $\ln\theta=t-\ln(1+e^t)$이고 $\ln(1-\theta)=-\ln(1+e^t)$이므로 $\ln a(t)=5t-7\ln(1+e^t)$다. 또 $-\ln q(t)=\frac12\ln(2\pi v)+\frac{(t-m)^2}{2v}$이고, 마지막 항의 평균은 $\frac12$이다. $T$가 이 정규분포를 따를 때 하계는</p>
+$$\begin{aligned}F(q)={}&5m-7E\bigl(\ln(1+e^T)\bigr)\\&+\frac12\ln(2\pi v)+\frac12\end{aligned}$$
+<p>이다. 남은 평균은 구간을 잘게 나누어 컴퓨터로 구한다. 평균을 봉우리에 그대로 두는 것이 가장 좋을까?</p>
+
+<figure class="interactive" id="fig-normal">
+  <div class="plot-host" id="normal-plot"></div>
+  <div class="plot-host" id="bar-plot"></div>
+  <p class="readout" aria-live="polite"><span>하계 $F$ <b id="normal-f">−3.428</b></span><span>KL divergence <b id="normal-kl">0.026</b></span></p>
+  <div class="controls">
+    <div class="control"><label for="normal-m">평균 $m$ <b id="normal-m-out">0.916</b></label><input type="range" id="normal-m" min="-10" max="30" step="1" value="9" aria-valuetext="0.916"></div>
+    <div class="control"><label for="normal-sd">표준편차 $\sqrt v$ <b id="normal-sd-out">0.837</b></label><input type="range" id="normal-sd" min="10" max="40" step="1" value="17" aria-valuetext="0.837"></div>
+    <div class="button-row"><button type="button" class="tap" id="normal-reset">Laplace 값으로</button></div>
+  </div>
+  <figcaption><b>$\ln s$는 그대로이고 하계와 KL divergence만 달라진다.</b> 위의 검은 실선은 posterior, 청록색 점선은 $q$다. 아래 막대는 −4에서 시작해 언제나 $\ln s\approx-3.401$에서 끝난다. 하계가 −4 이상이면 주황 부분의 길이가 KL divergence다. −4보다 작으면 막대가 모두 주황이고 그 일부만 보인다. 표시한 값은 각각 반올림했다.</figcaption>
+</figure>
+
+<p>첫 그림의 둘째 근사는 하계가 약 −3.413으로 첫째보다 커서 더 가깝다. 손잡이의 눈금에서는 둘째의 하계가 가장 크고, 눈금 사이까지 찾으면 평균 약 1.068, 표준편차 약 0.897에서 하계가 −3.412, KL divergence가 0.011이다. Posterior의 평균은 1.083, 표준편차는 0.931이다. 긴 오른쪽 꼬리까지 비교하므로 평균과 표준편차가 첫째보다 크고 posterior의 값에 가깝다.</p>
+
+<p>$s$를 몰라도 두 KL divergence의 차는 안다. 그러나 각각 얼마인지는 모른다.</p>
+
+<h2 id="mean-field">두 알을 독립이라고 두면</h2>
+
+<p>씨앗의 품종이 1번인지 2번인지 모른다. 무게를 한 알씩 재면 번호의 posterior도 씨앗마다 따로 구한다. 두 알을 함께 검사하면 두 번호를 함께 생각해야 한다. 이런 검사로 100알이 이어져 있으면 번호를 정하는 방법은 $2^{100}$가지여서 하나씩 모두 더할 수 없다.</p>
+
+<p>두 알의 번호를 $z=(z_1,z_2)$라고 하자. 두 알은 서로 독립으로 뽑았고, 각 알이 1번일 확률은 $p$다. 같은 품종인지 알려 주는 검사는 두 번호가 무엇이든 0.95의 확률로 맞고, 결과는 ‘같다’였다. 지어낸 예다. $p=\frac12$이면 번호가 같은 두 칸에서 $a$는 각각 $\frac14\cdot0.95$, 다른 두 칸에서는 각각 $\frac14\cdot0.05$다. 네 값을 더하면 $s=\frac12$이고, $s$로 나눈 posterior는 같은 칸마다 0.475, 다른 칸마다 0.025다. 검사 결과를 알아도 각 알이 1번일 확률은 여전히 $\frac12$이다.</p>
+
+<p>알마다 정한 확률을 곱해 네 칸을 근사하자.</p>
+
+<div class="box definition" id="def-mean-field">
+  <p class="box-label">정의 · mean-field approximation</p>
+  <p>$z=(z_1,\ldots,z_d)$라고 하자. $z_1,\ldots,z_d$가 서로 독립인 다음 분포 전체를 모임으로 정하고 variational inference로 구한 근사를 mean-field approximation(평균장 근사)이라고 한다.</p>
+  $$q(z)=q_1(z_1)\,q_2(z_2)\cdots q_d(z_d)$$
+</div>
+
+<figure id="fig-tables">
+  <svg class="plot" viewBox="0 0 332 166" width="332" height="166" role="img" aria-label="두 알의 번호에 따른 네 칸의 확률. posterior는 번호가 같은 두 칸이 0.475씩이다. 각 알이 1번일 확률을 0.5로 정해 곱하면 네 칸이 0.25씩이다. 0.924로 정해 곱하면 둘 다 1번인 칸이 0.854다.">
+    <text x="65" y="15" class="label" text-anchor="middle">posterior</text>
+    <text x="43.5" y="44" class="tick" text-anchor="middle">1</text>
+    <text x="15" y="77.5" class="tick" text-anchor="end">1</text>
+    <text x="86.5" y="44" class="tick" text-anchor="middle">2</text>
+    <text x="15" y="120.5" class="tick" text-anchor="end">2</text>
+    <rect x="22" y="52" width="43" height="43" style="fill:var(--accent);fill-opacity:0.29;stroke:var(--ink);stroke-width:1"/>
+    <text x="43.5" y="78.0" class="label" text-anchor="middle">0.475</text>
+    <rect x="65" y="52" width="43" height="43" style="fill:var(--accent);fill-opacity:0.06;stroke:var(--ink);stroke-width:1"/>
+    <text x="86.5" y="78.0" class="label" text-anchor="middle">0.025</text>
+    <rect x="22" y="95" width="43" height="43" style="fill:var(--accent);fill-opacity:0.06;stroke:var(--ink);stroke-width:1"/>
+    <text x="43.5" y="121.0" class="label" text-anchor="middle">0.025</text>
+    <rect x="65" y="95" width="43" height="43" style="fill:var(--accent);fill-opacity:0.29;stroke:var(--ink);stroke-width:1"/>
+    <text x="86.5" y="121.0" class="label" text-anchor="middle">0.475</text>
+    <text x="171" y="15" class="label" text-anchor="middle">0.5로 정한 곱</text>
+    <text x="149.5" y="44" class="tick" text-anchor="middle">1</text>
+    <text x="192.5" y="44" class="tick" text-anchor="middle">2</text>
+    <rect x="128" y="52" width="43" height="43" style="fill:var(--accent);fill-opacity:0.17;stroke:var(--ink);stroke-width:1"/>
+    <text x="149.5" y="78.0" class="label" text-anchor="middle">0.250</text>
+    <rect x="171" y="52" width="43" height="43" style="fill:var(--accent);fill-opacity:0.17;stroke:var(--ink);stroke-width:1"/>
+    <text x="192.5" y="78.0" class="label" text-anchor="middle">0.250</text>
+    <rect x="128" y="95" width="43" height="43" style="fill:var(--accent);fill-opacity:0.17;stroke:var(--ink);stroke-width:1"/>
+    <text x="149.5" y="121.0" class="label" text-anchor="middle">0.250</text>
+    <rect x="171" y="95" width="43" height="43" style="fill:var(--accent);fill-opacity:0.17;stroke:var(--ink);stroke-width:1"/>
+    <text x="192.5" y="121.0" class="label" text-anchor="middle">0.250</text>
+    <text x="277" y="15" class="label" text-anchor="middle">0.924로 정한 곱</text>
+    <text x="255.5" y="44" class="tick" text-anchor="middle">1</text>
+    <text x="298.5" y="44" class="tick" text-anchor="middle">2</text>
+    <rect x="234" y="52" width="43" height="43" style="fill:var(--accent);fill-opacity:0.48;stroke:var(--ink);stroke-width:1"/>
+    <text x="255.5" y="78.0" class="label" text-anchor="middle">0.854</text>
+    <rect x="277" y="52" width="43" height="43" style="fill:var(--accent);fill-opacity:0.09;stroke:var(--ink);stroke-width:1"/>
+    <text x="298.5" y="78.0" class="label" text-anchor="middle">0.070</text>
+    <rect x="234" y="95" width="43" height="43" style="fill:var(--accent);fill-opacity:0.09;stroke:var(--ink);stroke-width:1"/>
+    <text x="255.5" y="121.0" class="label" text-anchor="middle">0.070</text>
+    <rect x="277" y="95" width="43" height="43" style="fill:var(--accent);fill-opacity:0.05;stroke:var(--ink);stroke-width:1"/>
+    <text x="298.5" y="121.0" class="label" text-anchor="middle">0.006</text>
+    <text x="22" y="158" class="axis-label">가로줄은 첫째 알, 세로줄은 둘째 알의 번호</text>
+  </svg>
+  <figcaption><b>네 칸의 posterior와 두 근사.</b> 두 번호가 독립이라고 보고, 각 알이 1번일 확률을 가운데에서는 0.5로, 오른쪽에서는 0.924로 정했다.</figcaption>
+</figure>
+
+<p>두 번호가 독립이면, 두 번호가 같을 확률은 크면서 각 알이 1번일 확률은 $\frac12$인 이 posterior를 나타낼 수 없다. 0.5로 정한 곱은 한 알씩 볼 때의 확률은 posterior와 같지만, 칸마다 $q\ln\frac qr$를 더한 KL divergence가 $\frac12\ln\frac{0.25}{0.475}+\frac12\ln\frac{0.25}{0.025}\approx0.830$이다. 0.924로 정한 곱에서는 약 0.620으로 더 작다. 0.924는 두 알의 확률을 번갈아 고쳐 얻었다.</p>
+
+<p>다음 정리는 나머지 인수를 그대로 둘 때 가장 좋은 $q_i$를 식 하나로 알려 준다. $\ln a$를 나머지 인수로 평균한 값이 클수록 확률을 크게 정하는 식이다. 로그를 평균했으므로 지수함수로 되돌리고, 합이 1이 되게 나눈다.</p>
+
+<div class="box theorem" id="thm-update">
+  <p class="box-label">정리 · 인수 하나를 고치는 식</p>
+  <p>$z_i$마다 값이 유한 개이고 모든 $z$에서 $a(z)\gt0$이라고 하자. $z_i=w$로 정하고, 나머지 변수의 분포 $q_j$를 모두 곱한 분포로 구한 평균을 $E_{-i}$로 쓴다.</p>
+  $$\begin{gathered}b(w)=e^{E_{-i}(\ln a(z))}\quad(z_i=w)\\q_i(w)=\frac{b(w)}{\sum_{w'}b(w')}\end{gathered}$$
+  <p>나머지 인수를 그대로 두고 $q_i$를 바꿀 때 $F(q)$는 이 $q_i$에서만 가장 크다.</p>
+  <p>$z_i$가 연속확률변수이면 합을 적분으로 바꾼다. 이때는 $a\gt0$이고 $b$의 적분이 양수인 유한한 수이며, 그대로 두는 인수마다 $E_{q_j}|\ln q_j|$가 유한하다고 하자. 비교하는 $q_i$와 고친 $q_i$에서는 $E_q|\ln a|$와 $E_{q_i}|\ln q_i|$도 유한하다고 하자.</p>
+</div>
+
+<p>증명. 값이 유한 개일 때를 보자. $q(z)\gt0$인 항만 더한다. $\ln q(z)=\ln q_i(z_i)+\sum_{j\ne i}\ln q_j(z_j)$이고, $\ln q_j(z_j)$를 $q$로 평균한 값은 $q_i$의 확률의 합이 1이므로 $q_i$를 바꾸어도 그대로다. 그래서 $q_i$가 들어 있는 부분은 다음뿐이다.</p>
+$$\sum_{w:\,q_i(w)\gt0}q_i(w)\bigl(\ln b(w)-\ln q_i(w)\bigr)$$
+<p>경우가 유한하고 $a\gt0$이므로 $b(w)$와 그 합 $B$는 양수인 유한한 수다. 정리의 분포를 $q_i^*=\frac bB$로 쓰면 $\ln b=\ln B+\ln q_i^*$이므로 위의 합은 $\ln B-D_{\mathrm{KL}}(q_i\|q_i^*)$다. <a href="305-kl-divergence.html#thm-nonnegative">KL divergence는 0 이상이고 두 분포가 같을 때만 0</a>이므로, 위의 합은 $q_i=q_i^*$일 때만 가장 크다. 연속확률변수이면 정리의 조건에서 $F$를 이렇게 나눌 수 있고, 마지막에 밀도의 정리를 쓴다. $\blacksquare$</p>
+
+<p>두 알에 써 보자. $y=q_2(1)$이라고 하고 $q_1$을 고친다. $\ln b(1)-\ln b(2)$는 새 $q_1$에서 첫째 알이 1번일 확률의 log odds다. 둘째 알이 1번이면 $\ln a(1,1)-\ln a(2,1)=\ln\frac p{1-p}+\ln19$이고, 2번이면 $\ln a(1,2)-\ln a(2,2)=\ln\frac p{1-p}-\ln19$다. 19는 $\frac{0.95}{0.05}$이다. 확률 $y$와 $1-y$로 평균한다.</p>
+$$\begin{aligned}&\ln\frac{q_1(1)}{1-q_1(1)}\\&=\ln\frac p{1-p}+(2y-1)\ln19\end{aligned}$$
+<p>$q_2$를 고칠 때는 왼쪽의 $q_1(1)$을 $q_2(1)$로 바꾸고 $y$에 $q_1(1)$을 대입한다. $p=\frac12$, $y=0.6$이면 log odds는 $0.2\ln19$이고, 새 $q_1(1)$은 $\frac{19^{0.2}}{1+19^{0.2}}\approx0.643$이다.</p>
+
+<div class="table-wrap" id="table-steps">
+<table style="font-size:.85em">
+  <caption>$p=\frac12$이고 $q_2(1)=0.6$에서 시작해 번갈아 고친 값</caption>
+  <thead><tr><th>고친 것</th><th>$q_1(1)$</th><th>$q_2(1)$</th><th>$F$</th></tr></thead>
+  <tbody>
+  <tr><th>$q_1$</th><td>0.643</td><td>0.600</td><td>−1.501</td></tr>
+  <tr><th>$q_2$</th><td>0.643</td><td>0.699</td><td>−1.479</td></tr>
+  <tr><th>$q_1$</th><td>0.764</td><td>0.699</td><td>−1.442</td></tr>
+  <tr><th>$q_2$</th><td>0.764</td><td>0.825</td><td>−1.395</td></tr>
+  <tr><th>⋯</th><td>⋯</td><td>⋯</td><td>⋯</td></tr>
+  <tr><th>거의 그대로</th><td>0.924</td><td>0.924</td><td>−1.313</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>정리에 따라 고칠 때마다 하계는 줄지 않는다. 또 $\ln s$보다 클 수 없으므로 <a href="067-infinite-series.html#monotone-convergence">하계의 값은 한 수에 수렴한다</a>.</p>
+
+<h2 id="starts">수렴한 하계는 언제나 최댓값일까</h2>
+
+<p>$p=\frac12$일 때 $q_2(1)=0.4$에서 시작하면 두 확률 $q_1(1)$, $q_2(1)$은 약 0.076에 가까워진다. 하계는 0.6에서 시작했을 때와 같다. 꼭 0.5에서 시작하면 log odds가 0이어서 두 확률은 계속 0.5다. 이때의 하계는 −1.524로 더 작다.</p>
+
+<figure id="fig-hills">
+  <div class="plot-host" id="hills-plot"></div>
+  <figcaption><b>$q_1(1)$과 $q_2(1)$을 같은 값으로 정했을 때의 하계.</b> $p=\frac12$이고, 가로축이 그 값이다. 번갈아 고치는 과정은 아니다.</figcaption>
+</figure>
+
+<p>$p=0.55$로 바꾸자. 처음 $q_2(1)$이 0.9이면 두 확률은 약 0.943에 가까워지고 하계는 −1.149다. 처음 $q_2(1)$이 0.1이면 두 확률은 약 0.109에 가까워지고 하계는 −1.488로 더 작다. 시작값을 여럿 시험해도, 그 가운데 가장 큰 하계가 모임에서도 가장 큰지는 알 수 없다.</p>
+
+<p>하계가 더 큰 근사의 0.943도 posterior에서 구한 확률과 많이 다르다. 네 칸의 $a$를 더하면 $s=0.5045$이므로, posterior에서 한 알이 1번일 확률은 $\frac{0.55^2\cdot0.95+0.55\cdot0.45\cdot0.05}{0.5045}\approx0.594$다.</p>
+
+<h2 id="direction">평균하는 분포를 바꾸면</h2>
+
+<p>지금까지는 $q$로 평균했다. Posterior를 알아서 $r$로 평균할 수 있다면 가장 가까운 곱도 같을까? $p=\frac12$인 두 알에서는 다르다. 각 알이 1번일 확률을 0.5로 정한 곱이 가장 가깝다.</p>
+
+<p>$r_1$, $r_2$는 두 알 각각의 posterior다. $\ln\frac r{q_1q_2}=\ln\frac r{r_1r_2}+\ln\frac{r_1}{q_1}+\ln\frac{r_2}{q_2}$를 $r$로 평균하면 다음과 같다.</p>
+$$\begin{aligned}&D_{\mathrm{KL}}(r\|q_1q_2)\\&=D_{\mathrm{KL}}(r\|r_1r_2)\\&\quad+D_{\mathrm{KL}}(r_1\|q_1)+D_{\mathrm{KL}}(r_2\|q_2)\end{aligned}$$
+<p>첫 항은 $q$를 바꾸어도 그대로이고, 나머지 두 항은 0 이상이다. 그래서 $q_1=r_1$, $q_2=r_2$일 때만 전체가 가장 작다. $p=\frac12$이면 두 확률이 0.5다.</p>
+
+<p>$q$로 평균하면 0.924로 정한 곱이 더 가까웠다. 두 곱 모두 번호가 다른 칸에서 $q$가 $r$보다 커서 $\ln\frac qr$가 양수인데, 0.924로 정한 곱은 그런 칸의 확률이 더 작다.</p>
+
+<div class="box theorem" id="thm-narrow">
+  <p class="box-label">정리 · 상관관계가 있는 정규분포를 독립인 곱으로 근사하기</p>
+  <p>$r$는 두 분산이 $\sigma_1^2$, $\sigma_2^2$이고 상관계수가 $\rho$인 <a href="290-bivariate-normal.html#thm-density">bivariate normal distribution</a>의 joint density다. $\sigma_1,\sigma_2\gt0$이고 $-1\lt\rho\lt1$이다. 분산이 양수인 두 정규분포의 밀도를 곱한 $q$ 가운데</p>
+  <ul>
+    <li>$D_{\mathrm{KL}}(q\|r)$는 평균이 $r$와 같고 분산이 $(1-\rho^2)\sigma_1^2$, $(1-\rho^2)\sigma_2^2$일 때만 가장 작다.</li>
+    <li>$D_{\mathrm{KL}}(r\|q)$는 평균과 분산이 모두 $r$와 같을 때만 가장 작다.</li>
+  </ul>
+</div>
+
+<div class="box proof" id="proof-narrow">
+  <details>
+  <summary><span>증명 · 평균과 분산이 든 항을 따로 본다</span></summary>
+  <p>$i$째 변수의 분산을 $q$에서 구한 값을 $v_i$라 하고, 평균을 $q$에서 구한 값에서 $r$에서 구한 값을 뺀 수를 $d_i$라 하자. $u_i=\frac{d_i}{\sigma_i}$로 쓴다.</p>
+  <ol>
+    <li><b>$D_{\mathrm{KL}}(q\|r)$에서 평균과 분산은 서로 다른 항에 있다.</b>
+      <ul>
+        <li>$q$에서 두 변수는 독립이다. 각 변수에서 $q$로 구한 평균을 빼고 곱하면 그 곱의 평균은 0이다. 그래서 $r$의 지수를 $q$로 평균해도 $v_1$과 $v_2$가 섞인 항은 없다. $v_i$와 $d_i$가 없는 항을 빼면 다음과 같다.
+        $$\begin{aligned}&\frac12\sum_i\frac{v_i}{(1-\rho^2)\sigma_i^2}\\&-\frac12\sum_i\ln v_i\\&+\frac{(u_1-\rho u_2)^2}{2(1-\rho^2)}+\frac{u_2^2}2\end{aligned}$$</li>
+      </ul>
+    </li>
+    <li><b>$D_{\mathrm{KL}}(q\|r)$가 가장 작은 $q$는 하나뿐이다.</b>
+      <ul>
+        <li>셋째 줄은 $u_1=u_2=0$일 때만 가장 작은 값 0이다. 그래서 $q$의 평균은 $r$와 같다.</li>
+        <li>$v_i$로 미분하면 $\frac12\bigl(\frac1{(1-\rho^2)\sigma_i^2}-\frac1{v_i}\bigr)$이다. $v_i$가 $(1-\rho^2)\sigma_i^2$보다 작으면 음수, 크면 양수이므로 그곳에서만 가장 작다.</li>
+      </ul>
+    </li>
+    <li><b>$D_{\mathrm{KL}}(r\|q)$가 가장 작은 $q$는 평균과 분산이 $r$와 같다.</b>
+      <ul>
+        <li>$r$의 $i$째 변수에서 $q$의 평균을 뺀 값을 제곱해 평균하면 $\sigma_i^2+d_i^2$이다. $q$가 들어 있는 항은 $\frac12\sum_i\bigl(\ln v_i+\frac{\sigma_i^2+d_i^2}{v_i}\bigr)$다.</li>
+        <li>$v_i$가 무엇이든 $d_i=0$일 때만 가장 작다. 그때 괄호를 $v_i$로 미분하면 $\frac{v_i-\sigma_i^2}{v_i^2}$이고, $v_i$가 $\sigma_i^2$보다 작으면 음수, 크면 양수다. $\blacksquare$</li>
+      </ul>
+    </li>
+  </ol>
+  </details>
+</div>
+
+<figure id="fig-narrow">
+  <svg class="plot" viewBox="0 0 332 300" width="332" height="300" role="img" aria-label="상관계수가 0.9인 정규분포의 기운 타원과, 두 방향에서 구한 독립인 근사의 원. 작은 원의 반지름은 0.87, 큰 원의 반지름은 2다.">
+    <path d="M28 150L272 150M150 28L150 272" class="axis"/>
+    <path d="M258.0 52.8L257.9 50.5L257.4 48.4L256.7 46.6L255.6 45.1L254.3 43.9L252.7 43.0L250.8 42.4L248.7 42.1L246.2 42.0L243.5 42.3L240.6 42.8L237.4 43.7L233.9 44.8L230.3 46.3L226.4 48.0L222.3 50.0L218.0 52.2L213.5 54.8L208.8 57.6L204.0 60.6L199.0 63.9L193.9 67.5L188.7 71.2L183.4 75.2L178.0 79.4L172.5 83.7L166.9 88.3L161.3 93.0L155.7 97.9L150.0 102.9L144.3 108.1L138.7 113.3L133.1 118.7L127.5 124.2L122.0 129.7L116.6 135.3L111.3 140.9L106.1 146.5L101.0 152.2L96.0 157.8L91.2 163.5L86.5 169.0L82.0 174.6L77.7 180.1L73.6 185.4L69.7 190.7L66.1 195.9L62.6 201.0L59.4 205.9L56.5 210.6L53.8 215.2L51.3 219.6L49.2 223.9L47.3 227.9L45.7 231.7L44.4 235.3L43.3 238.6L42.6 241.7L42.1 244.6L42.0 247.2L42.1 249.5L42.6 251.6L43.3 253.4L44.4 254.9L45.7 256.1L47.3 257.0L49.2 257.6L51.3 257.9L53.8 258.0L56.5 257.7L59.4 257.2L62.6 256.3L66.1 255.2L69.7 253.7L73.6 252.0L77.7 250.0L82.0 247.8L86.5 245.2L91.2 242.4L96.0 239.4L101.0 236.1L106.1 232.5L111.3 228.8L116.6 224.8L122.0 220.6L127.5 216.3L133.1 211.7L138.7 207.0L144.3 202.1L150.0 197.1L155.7 191.9L161.3 186.7L166.9 181.3L172.5 175.8L178.0 170.3L183.4 164.7L188.7 159.1L193.9 153.5L199.0 147.8L204.0 142.2L208.8 136.5L213.5 131.0L218.0 125.4L222.3 119.9L226.4 114.6L230.3 109.3L233.9 104.1L237.4 99.0L240.6 94.1L243.5 89.4L246.2 84.8L248.7 80.4L250.8 76.1L252.7 72.1L254.3 68.3L255.6 64.7L256.7 61.4L257.4 58.3L257.9 55.4Z" class="line curve"/>
+    <path d="M197.1 150.0L197.0 147.5L196.8 145.1L196.5 142.6L196.0 140.2L195.5 137.8L194.8 135.5L193.9 133.1L193.0 130.9L191.9 128.6L190.8 126.5L189.5 124.4L188.1 122.3L186.6 120.4L185.0 118.5L183.3 116.7L181.5 115.0L179.6 113.4L177.7 111.9L175.6 110.5L173.5 109.2L171.4 108.1L169.1 107.0L166.9 106.1L164.5 105.2L162.2 104.5L159.8 104.0L157.4 103.5L154.9 103.2L152.5 103.0L150.0 102.9L147.5 103.0L145.1 103.2L142.6 103.5L140.2 104.0L137.8 104.5L135.5 105.2L133.1 106.1L130.9 107.0L128.6 108.1L126.5 109.2L124.4 110.5L122.3 111.9L120.4 113.4L118.5 115.0L116.7 116.7L115.0 118.5L113.4 120.4L111.9 122.3L110.5 124.4L109.2 126.5L108.1 128.6L107.0 130.9L106.1 133.1L105.2 135.5L104.5 137.8L104.0 140.2L103.5 142.6L103.2 145.1L103.0 147.5L102.9 150.0L103.0 152.5L103.2 154.9L103.5 157.4L104.0 159.8L104.5 162.2L105.2 164.5L106.1 166.9L107.0 169.1L108.1 171.4L109.2 173.5L110.5 175.6L111.9 177.7L113.4 179.6L115.0 181.5L116.7 183.3L118.5 185.0L120.4 186.6L122.3 188.1L124.4 189.5L126.5 190.8L128.6 191.9L130.9 193.0L133.1 193.9L135.5 194.8L137.8 195.5L140.2 196.0L142.6 196.5L145.1 196.8L147.5 197.0L150.0 197.1L152.5 197.0L154.9 196.8L157.4 196.5L159.8 196.0L162.2 195.5L164.5 194.8L166.9 193.9L169.1 193.0L171.4 191.9L173.5 190.8L175.6 189.5L177.7 188.1L179.6 186.6L181.5 185.0L183.3 183.3L185.0 181.5L186.6 179.6L188.1 177.7L189.5 175.6L190.8 173.5L191.9 171.4L193.0 169.1L193.9 166.9L194.8 164.5L195.5 162.2L196.0 159.8L196.5 157.4L196.8 154.9L197.0 152.5Z" class="line accent"/>
+    <path d="M258.0 150.0L257.9 144.3L257.4 138.7L256.7 133.1L255.6 127.5L254.3 122.0L252.7 116.6L250.8 111.3L248.7 106.1L246.2 101.0L243.5 96.0L240.6 91.2L237.4 86.5L233.9 82.0L230.3 77.7L226.4 73.6L222.3 69.7L218.0 66.1L213.5 62.6L208.8 59.4L204.0 56.5L199.0 53.8L193.9 51.3L188.7 49.2L183.4 47.3L178.0 45.7L172.5 44.4L166.9 43.3L161.3 42.6L155.7 42.1L150.0 42.0L144.3 42.1L138.7 42.6L133.1 43.3L127.5 44.4L122.0 45.7L116.6 47.3L111.3 49.2L106.1 51.3L101.0 53.8L96.0 56.5L91.2 59.4L86.5 62.6L82.0 66.1L77.7 69.7L73.6 73.6L69.7 77.7L66.1 82.0L62.6 86.5L59.4 91.2L56.5 96.0L53.8 101.0L51.3 106.1L49.2 111.3L47.3 116.6L45.7 122.0L44.4 127.5L43.3 133.1L42.6 138.7L42.1 144.3L42.0 150.0L42.1 155.7L42.6 161.3L43.3 166.9L44.4 172.5L45.7 178.0L47.3 183.4L49.2 188.7L51.3 193.9L53.8 199.0L56.5 204.0L59.4 208.8L62.6 213.5L66.1 218.0L69.7 222.3L73.6 226.4L77.7 230.3L82.0 233.9L86.5 237.4L91.2 240.6L96.0 243.5L101.0 246.2L106.1 248.7L111.3 250.8L116.6 252.7L122.0 254.3L127.5 255.6L133.1 256.7L138.7 257.4L144.3 257.9L150.0 258.0L155.7 257.9L161.3 257.4L166.9 256.7L172.5 255.6L178.0 254.3L183.4 252.7L188.7 250.8L193.9 248.7L199.0 246.2L204.0 243.5L208.8 240.6L213.5 237.4L218.0 233.9L222.3 230.3L226.4 226.4L230.3 222.3L233.9 218.0L237.4 213.5L240.6 208.8L243.5 204.0L246.2 199.0L248.7 193.9L250.8 188.7L252.7 183.4L254.3 178.0L255.6 172.5L256.7 166.9L257.4 161.3L257.9 155.7Z" class="line warm dashed"/>
+    <text x="270" y="44" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">r</text>
+    <text x="180" y="198" class="label accent" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">q로 평균</text>
+    <text x="212" y="262" class="label warm" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">r로 평균</text>
+    <text x="278" y="146" class="axis-label">첫째</text>
+    <text x="156" y="26" class="axis-label">둘째</text>
+    <text x="42" y="165" class="tick" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">−2</text>
+    <text x="96" y="165" class="tick" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">−1</text>
+    <text x="204" y="165" class="tick" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">1</text>
+    <text x="258" y="165" class="tick" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">2</text>
+  </svg>
+  <figcaption><b>어느 분포로 평균하는지에 따라 달라지는 근사.</b> 두 분산이 1이고 상관계수가 0.9인 $r$를 독립인 정규분포의 곱으로 근사했다. 세 곡선은 모두 밀도가 가운데 값의 $e^{-2}$배인 등고선이다. 원의 반지름은 그 분포의 표준편차의 두 배다. 표준편차는 작은 원에서 $\sqrt{0.19}\approx0.436$, 큰 원에서 1이다.</figcaption>
+</figure>
+
+<p>$\rho=0$이면 두 답이 같다. $\rho\ne0$이면 variational inference처럼 $D_{\mathrm{KL}}(q\|r)$를 가장 작게 할 때, 각 변수의 표준편차가 $r$에서 구한 표준편차보다 작다. 그래서 모르는 값을 실제보다 잘 안다고 여길 수 있다. 다만 모든 분포에서 표준편차가 작아지는 것은 아니다.</p>
+
+<div class="box proof" id="box-ep">
+  <details>
+  <summary><span>더 알아보기 · expectation propagation</span></summary>
+  <p>$D_{\mathrm{KL}}(r\|q)$의 방향을 인수마다 쓰는 방법이다. 모르는 값은 실수 하나이고, $a=a_0\cdots a_n$은 prior와 관측값마다의 likelihood의 곱이다. 인수 $a_k$마다 로그가 이차 이하의 다항식인 함수 $b_k$를 두고, $q\propto\prod_lb_l$인 정규분포를 쓴다. $b_k$ 하나의 적분은 발산해도 된다. $k$를 바꾸며 다음을 되풀이한다.</p>
+  <ol>
+    <li>곱에서 $b_k$를 $a_k$로 바꾼 $a_k\prod_{l\ne k}b_l$을 그 적분으로 나누어 $r_k$를 만든다.</li>
+    <li>평균과 분산이 $r_k$와 같은 정규분포를 새 $q$로 정한다. $D_{\mathrm{KL}}(r_k\|q)$가 유한한 정규분포가 있으면, 이때만 이 값이 가장 작다.</li>
+    <li>새 $b_k$를 $\frac q{\prod_{l\ne k}b_l}$로 정한다. 상수배는 무시한다.</li>
+  </ol>
+  <p>이 방법이 expectation propagation(기댓값 전파)이다. 1에서 나누는 적분과 $r_k$의 분산이 모두 양수인 유한한 수일 때 할 수 있다. 전체 posterior와의 $D_{\mathrm{KL}}(r\|q)$를 줄이는 방법은 아니고, 되풀이해도 수렴하지 않을 수도 있다.</p>
+  </details>
+</div>
+
+<h2 id="answer">최적화로 바꾸어 얻은 것과 잃은 것</h2>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">처음 질문의 답</p>
+  <p>바꿀 수 있다. 쉬운 분포의 모임을 정하고, 그 안에서 evidence lower bound $F(q)$가 가장 큰 $q$를 찾는다. 그런 $q$가 있고 $F(q)$가 유한하면, 그 $q$가 모임에서 $D_{\mathrm{KL}}(q\|r)$로 posterior $r$에 가장 가깝다. Posterior는 아는 함수 $a$를 그 전체 합이나 적분 $s$로 나눈 것이다. $s$는 몰라도 되지만, $\ln\frac aq$를 $q$로 평균할 수는 있어야 한다.</p>
+  <p>모임에 posterior가 없으면 찾은 $q$도 posterior와 다르다. Mean-field approximation에서 정리의 식으로 인수를 하나씩 고치면 하계는 줄지 않는다. 그래도 시작값에 따라 모임의 가장 큰 하계보다 작은 값으로 수렴할 수 있다.</p>
+</div>
+
+<h3 id="open">아직 남은 질문</h3>
+
+<p>$\ln\frac aq$를 $q$로 평균하는 계산을 식으로 할 수 없을 때는 $q$에서 뽑은 표본으로 하계를 키울 수 있을까? 이 질문은 <a href="1254-black-box-variational-inference.html">black-box variational inference</a> 장에서, mean-field approximation으로 글의 주제를 찾는 방법은 <a href="953-topic-models.html">topic model</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li>$F(q)$가 유한하면 $\ln s=F(q)+D_{\mathrm{KL}}(q\|r)$다. 같은 자료와 모형에서는 하계가 큰 쪽이 posterior에 더 가깝다.</li>
+    <li>Mean field에서는 인수 하나를 고치는 정리의 조건에서, $z_i$의 값마다 $\ln a$를 나머지 인수들로 평균해 $q_i$를 고친다. 이렇게 고치면 하계는 줄지 않지만, 하계가 더 큰 곱이 있을 수 있다.</li>
+    <li>상관계수가 $0\lt|\rho|\lt1$인 bivariate normal distribution $r$를 독립인 정규분포의 곱으로 근사하면, $D_{\mathrm{KL}}(q\|r)$가 가장 작은 $q$의 표준편차는 각 변수에서 $r$의 표준편차보다 작다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-nine">
+  <p class="box-label">질문 1 · 두 번 고치기</p>
+  <p>두 알의 예에서 $p=\frac12$은 그대로 두고, 검사가 맞을 확률만 0.9로 바꾸자. $q_2(1)=1$에서 시작해 $q_1$을 고치고 이어 $q_2$를 고치면 $q_1(1)$과 $q_2(1)$은 얼마일까?</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>$\frac{0.9}{0.1}=9$이므로 새 log odds는 $(2y-1)\ln9$다. $y=1$이면 odds가 9이므로 $q_1(1)=0.9$다. 이어 $y=0.9$이면 odds가 $9^{0.8}\approx5.80$이므로 $q_2(1)\approx0.853$이다.</p>
+    <p>로그 대신 확률을 평균하면 $q_2(1)$이 0.82가 된다. 복습할 곳은 <a href="#thm-update">인수 하나를 고치는 식</a>이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-two-bounds">
+  <p class="box-label">질문 2 · 하계의 비교</p>
+  <p>모종판 다섯의 자료에서 두 정규분포의 하계는 −3.428과 −3.412였다. $s$를 모른다면 어느 쪽이 얼마나 더 가까울까? 열 판 가운데 정해진 여덟 판에서만 싹이 텄다는 자료에서, 정규분포로 얻는 가장 큰 하계는 약 −6.214다. 이 정규분포의 KL divergence는 다섯 판에서 하계가 −3.412인 정규분포보다 클까?</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>하계가 −3.412인 정규분포의 KL divergence가 약 0.016만큼 작다.</p>
+    <p>자료가 다르면 $\ln s$도 다를 수 있으므로 하계만으로는 알 수 없다. 열 판에서는 $\ln s\approx-6.205$다. KL divergence는 약 0.009로, 다섯 판의 0.011보다 작다. 복습할 곳은 <a href="#bound">하계를 만든 절</a>이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-sentence">
+  <p class="box-label">질문 3 · 틀린 문장 고치기</p>
+  <p>‘독립인 곱으로 근사하면 분산은 언제나 참보다 작다.’ 두 알 가운데 적어도 하나는 1번이고, 가능한 세 경우의 posterior가 $\frac13$씩이라고 하자. 첫째 알이 1번일 확률이 1인 곱 가운데 $D_{\mathrm{KL}}(q\|r)$가 가장 작은 $q$를 구하자. 둘째 알이 1번이면 1, 아니면 0인 확률변수의 분산을 이 $q$와 posterior $r$에서 구해 비교하자.</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>$q_2(1)=y$라고 하면 KL divergence는 $y\ln(3y)+(1-y)\ln\bigl(3(1-y)\bigr)$이고, $y=\frac12$에서 $\ln\frac32$로 가장 작다. 이때 분산은 $\frac14$이다. Posterior에서 둘째 알이 1번일 확률은 $\frac23$이므로 분산은 $\frac29$로 더 작다.</p>
+    <p>두 알을 바꾸어도 가장 작은 값은 같다. 첫째 알이 1번일 확률과 둘째 알이 1번일 확률이 둘 다 1보다 작으면, 둘 다 2번일 확률이 양수여서 KL divergence가 $\infty$다. 이보다 가까운 곱은 없다. 분산이 작다고 증명한 것은 상관계수가 $0\lt|\rho|\lt1$인 <a href="#thm-narrow">bivariate normal distribution을 독립인 정규분포의 곱으로 근사했을 때</a>다.</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  function byId(id) { return document.getElementById(id); }
+  function normal(x, m, s) { return Math.exp(-(x - m) * (x - m) / (2 * s * s)) / (s * Math.sqrt(2 * Math.PI)); }
+  function lnA(t) { return 5 * t - 7 * Math.log(1 + Math.exp(t)); }
+  function post(t) { return 30 * Math.exp(lnA(t)); }
+  var M = Math.log(2.5), S = Math.sqrt(0.7), LNS = -Math.log(30);
+  function bound(m, s) {
+    /* 표준정규분포의 -8부터 8까지를 320칸으로 나눈 합 */
+    var sum = 0;
+    for (var i = -160; i <= 160; i++) sum += normal(i / 20, 0, 1) * lnA(m + s * i / 20) / 20;
+    return sum + Math.log(s) + 0.5 * Math.log(2 * Math.PI) + 0.5;
+  }
+  function show(v) { return (v < 0 ? '−' : '') + Math.abs(v).toFixed(3); }
+  var pad = { l: 16, r: 16, t: 14, b: 40 };
+
+  Plot.create(byId('question-plot'), { x: [-2, 4.5], y: [0, 0.5], xTicks: [-2, -1, 0, 1, 2, 3, 4], yTicks: [], aspect: 0.66, maxWidth: 480, pad: pad, xLabel: 't (log odds)', yLabel: '밀도', label: 'log odds의 posterior와 두 정규분포. t가 0.5일 때는 첫째인 청록색 점선이, 3일 때는 둘째인 주황 실선이 posterior인 검은 실선에 더 가깝다' }, function (fig) {
+    fig.curve(post, { cls: 'curve' });
+    fig.curve(function (t) { return normal(t, M, S); }, { cls: 'accent dashed' });
+    fig.curve(function (t) { return normal(t, 1.1, 0.9); }, { cls: 'warm' });
+    fig.text([-0.1, 0.27], '첫째', { cls: 'accent', anchor: 'end' });
+    fig.text([2.05, 0.3], '둘째', { cls: 'warm' });
+    fig.text([3, 0.075], 'posterior', {});
+  });
+
+  var m = M, sd = S, low = -4;
+  var curves = Plot.create(byId('normal-plot'), { x: [-3, 5], y: [0, 0.8], xTicks: [-2, 0, 2, 4], yTicks: [], aspect: 0.5, maxWidth: 480, pad: pad, xLabel: 't (log odds)', yLabel: '밀도', label: 'posterior와, 손잡이로 평균과 표준편차를 정한 정규분포' }, function (fig) {
+    fig.curve(post, { cls: 'curve' });
+    fig.curve(function (t) { return normal(t, m, sd); }, { cls: 'accent dashed' });
+  });
+  var bar = Plot.create(byId('bar-plot'), { x: [-4, -3.36], y: [0, 1], xTicks: [-4, -3.8, -3.6, -3.4], yTicks: [], aspect: 0.2, maxWidth: 480, pad: { l: 20, r: 16, t: 18, b: 24 }, xFormat: function (v) { return '−' + Math.abs(v).toFixed(1); }, label: '−4부터 ln s까지 그린 막대. 하계부터 ln s까지가 주황이고, 하계가 −4보다 작으면 전체가 주황이다' }, function (fig) {
+    var f = Math.max(low, bound(m, sd));
+    fig.rect([low, 0.1], [f, 0.9], { cls: 'fill-accent' });
+    fig.rect([f, 0.1], [LNS, 0.9], { cls: 'fill-warm' });
+    fig.line([LNS, 0], [LNS, 1], { cls: 'curve' });
+    fig.text([LNS, 1], 'ln s', { anchor: 'middle', dy: -5 });
+  });
+  var inM = byId('normal-m'), inS = byId('normal-sd');
+  function update(a, b) {
+    var f = bound(m, sd);
+    byId('normal-m-out').textContent = a;
+    byId('normal-sd-out').textContent = b;
+    inM.setAttribute('aria-valuetext', a);
+    inS.setAttribute('aria-valuetext', b);
+    byId('normal-f').textContent = show(f);
+    byId('normal-kl').textContent = show(LNS - f);
+    curves.redraw();
+    bar.redraw();
+  }
+  var textM = '0.916', textS = '0.837';
+  inM.addEventListener('input', function () {
+    m = Number(inM.value) / 10;
+    textM = (m < 0 ? '−' : '') + Math.abs(m).toFixed(1);
+    update(textM, textS);
+  });
+  inS.addEventListener('input', function () {
+    sd = Number(inS.value) / 20;
+    textS = sd.toFixed(2);
+    update(textM, textS);
+  });
+  byId('normal-reset').addEventListener('click', function () {
+    inM.value = 9; inS.value = 17;
+    m = M; sd = S;
+    textM = '0.916'; textS = '0.837';
+    update(textM, textS);
+  });
+
+  /* 가로축이 그림 아래에 놓이도록 1.6을 더한 높이로 그린다 */
+  function seeds(u) {
+    var same = u * u + (1 - u) * (1 - u);
+    return 1.6 + same * Math.log(0.2375) + (1 - same) * Math.log(0.0125) - 2 * (u * Math.log(u) + (1 - u) * Math.log(1 - u));
+  }
+  Plot.create(byId('hills-plot'), { x: [0, 1], y: [0, 0.42], xTicks: [0, 0.25, 0.5, 0.75, 1], yTicks: [0, 0.1, 0.2, 0.3], aspect: 0.62, maxWidth: 440, pad: { l: 46, r: 16, t: 24, b: 42 }, yFormat: function (v) { return '−' + (1.6 - v).toFixed(1); }, xLabel: '각 알이 1번일 확률', yLabel: '하계 F', label: 'p가 2분의 1이고 각 알이 1번일 확률을 같게 정했을 때의 하계. 그 확률이 0.076과 0.924일 때 가장 크고, 그 사이에서는 0.5일 때 가장 작다' }, function (fig) {
+    fig.curve(seeds, { from: 0.001, to: 0.999, cls: 'curve' });
+    [[0.0761312, '0.076'], [0.9238688, '0.924'], [0.5, '0.5']].forEach(function (d) {
+      var y = seeds(d[0]);
+      fig.point([d[0], y], { cls: 'accent', r: 4 });
+      fig.text([d[0], y], d[1], { anchor: 'middle', dy: d[0] === 0.5 ? 20 : -9 });
+    });
+  });
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
