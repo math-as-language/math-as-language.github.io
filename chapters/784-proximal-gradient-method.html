@@ -3,20 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>proximal gradient method · 수학이라는 언어</title>
+<title>Proximal gradient method: 미분가능한 부분만 이차식으로 어림하기 · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="optimization">
 <meta name="book:order" content="4210">
-<meta name="book:summary" content="매끄러운 부분과 꺾인 부분이 더해진 함수는 어떻게 걸어 내려가나?">
+<meta name="book:summary" content="절댓값처럼 그래프가 꺾인 함수를 더해도, 최솟값과의 차에 대해 gradient descent와 같은 상계를 얻을 수 있을까?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
-<meta name="description" content="매끄러운 부분과 꺾인 부분이 더해진 함수는 어떻게 걸어 내려가나?">
-<meta name="robots" content="noindex">
+<script src="../assets/js/plot.js" defer></script>
+<meta name="description" content="절댓값처럼 그래프가 꺾인 함수를 더해도, 최솟값과의 차에 대해 gradient descent와 같은 상계를 얻을 수 있을까?">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/784-proximal-gradient-method.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
-<meta property="og:title" content="proximal gradient method">
-<meta property="og:description" content="매끄러운 부분과 꺾인 부분이 더해진 함수는 어떻게 걸어 내려가나?">
+<meta property="og:title" content="Proximal gradient method: 미분가능한 부분만 이차식으로 어림하기">
+<meta property="og:description" content="절댓값처럼 그래프가 꺾인 함수를 더해도, 최솟값과의 차에 대해 gradient descent와 같은 상계를 얻을 수 있을까?">
 <meta property="og:url" content="https://math-as-language.github.io/chapters/784-proximal-gradient-method.html">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://math-as-language.github.io/assets/preview-ko.png">
@@ -32,13 +33,447 @@
 <article class="chapter">
 
 <header class="chapter-head">
-  <h1>proximal gradient method</h1>
-  <p class="lead">매끄러운 부분과 꺾인 부분이 더해진 함수는 어떻게 걸어 내려가나?</p>
+  <h1>Proximal gradient method: 미분가능한 부분만 이차식으로 어림하기</h1>
+  <p class="lead">절댓값처럼 그래프가 꺾인 함수를 더해도, 최솟값과의 차에 대해 gradient descent와 같은 상계를 얻을 수 있을까?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<h2 id="problem">0을 조금 지나치면 어떻게 될까</h2>
+
+<p>꺾인 함수를 더한 문제에서 먼저 <a href="779-subgradient-method.html#def-subgradient-method">subgradient method</a>를 써 보자. 두 변수의 값에 계수 $u$와 $v$를 곱해 더해서 결과를 예측한다. 기록은 둘이다.</p>
+
+<ul>
+<li>두 변수의 값이 3과 2일 때 결과는 7이었다. 예측은 $3u+2v$다.</li>
+<li>두 변수의 값이 2와 3일 때 결과는 4였다. 예측은 $2u+3v$다.</li>
+</ul>
+
+<p><a href="089-orthogonality.html">Least squares</a>로 구한 계수는 $(2.6,-0.4)$이고 두 기록에 꼭 맞는다. 그런데 예측에 쓰는 변수를 줄이고 싶으면 계수 가운데 일부가 0이어야 한다. 그래서 오차의 제곱의 합에 $\frac12$을 곱하고, 계수의 절댓값의 합에 3을 곱해 더한 $F$를 가장 작게 하자.</p>
+
+$$\begin{aligned}
+f(u,v)&amp;=\tfrac12(3u+2v-7)^2\\
+&amp;\quad+\tfrac12(2u+3v-4)^2\\
+h(u,v)&amp;=3(|u|+|v|)\\
+F(u,v)&amp;=f(u,v)+h(u,v)
+\end{aligned}$$
+
+<p>이런 문제를 lasso라고 한다. 왜 절댓값의 합을 더하는지는 <a href="897-high-dimensional-regression.html">Subset selection과 lasso</a> 장에서 다룰 예정이고, 여기서는 $F$를 줄이는 방법을 찾는다. 답은 $(2,0)$이고 최솟값은 6.5다. 답이라는 것은 <a href="#fixed">뒤에서</a> 확인한다. $v$가 정확히 0이므로 둘째 변수는 예측에 쓰지 않아도 된다.</p>
+
+<figure id="fig-swing"><div class="small-multiples two"><div><p class="cell-title">계수 $v$</p>
+<div class="plot-host" id="swing-v"></div></div>
+<div><p class="cell-title">$F$의 값과 최솟값의 차</p>
+<div class="plot-host" id="swing-gap"></div></div></div><figcaption><b>$(0,0)$에서 출발한 두 방법, 10번 움직인 뒤부터.</b> 25번까지는 점이 겹친다. 그 뒤 subgradient method의 $v$는 0 근처에서 되풀이해 커지고, 이 장에서 만들 방법의 $v$는 0이다.</figcaption></figure>
+
+<p>왜 한쪽만 0을 지나칠까? Subgradient method의 계산을 보자. $f$의 gradient는 다음과 같다.</p>
+
+$$\nabla f(u,v)=\begin{pmatrix}13u+12v-29\\12u+13v-26\end{pmatrix}$$
+
+<p>$f$의 Hessian matrix의 eigenvalue는 25와 1이므로 $f$는 <a href="773-gradient-descent.html#def-l-smooth">25-smooth</a>다. Gradient descent에서처럼 step size를 $\frac1{25}$로 정하자.</p>
+
+<div class="box attempt" id="attempt-subgradient"><p class="box-label">시도 · $F$의 subgradient를 구해 뺀다</p>
+<p>$3|v|$의 subgradient로 $v\gt0$이면 3, $v\lt0$이면 −3, $v=0$이면 0을 쓴다. $u$에서도 그렇게 정한다. $\frac1{25}$을 곱해 빼므로, 현재 $v$가 양수이면 $f$의 gradient로 움직인 수에서 0.12를 더 빼고, 음수이면 0.12를 더한다.</p>
+<div class="table-wrap" id="table-swing"><table><caption><b>$(0,0)$에서 출발한 결과.</b></caption><thead><tr><th>횟수</th><th>$v$</th><th>$F-6.5$</th></tr></thead><tbody><tr><td>25</td><td>0.0206</td><td>0.0322</td></tr>
+<tr><td>26</td><td>−0.0010</td><td>0.0155</td></tr>
+<tr><td>27</td><td>0.2182</td><td>0.4822</td></tr>
+<tr><td>28</td><td>0.0735</td><td>0.0922</td></tr></tbody></table></div>
+<p>26번 뒤 $v$는 0을 조금 지나쳐 음수가 된다. 그러면 다음에는 0.12를 빼지 않고 더한다. $f$의 gradient로 움직이면 0.0982인데, 여기에 0.12를 더해 0.2182가 된다.</p>
+<p class="verdict"><b>막힌 곳.</b> $v$가 0에 가까워도 부호가 바뀌면 다음 계산이 크게 달라진다. 300번까지 움직여도 $v$가 다시 정확히 0이 된 적은 없고, $F$의 값과 최솟값의 차는 가장 작을 때 약 0.0106이다.</p></div>
+
+<p>Step size를 바꾸면 차를 더 줄일 수 있다. 쓴 subgradient의 길이가 모두 어떤 수 이하라고 하자. 움직일 횟수 $N$에 맞추어 일정한 step size를 정하면, 기록한 가장 작은 함숫값과 최솟값의 차의 상계는 <a href="779-subgradient-method.html#fixed-count">$\frac1{\sqrt N}$에 비례했다</a>. 한편 최솟점이 있는 $L$-smooth convex function을 step size가 $\frac1L$인 gradient descent로 줄이면, 최솟값과의 차의 상계는 <a href="774-gradient-descent-convergence.html#thm-convex">횟수에 반비례했다</a>.</p>
+
+<p class="question">절댓값처럼 꺾인 함수를 더해도 gradient descent와 같은 상계를 얻을 수 있을까?</p>
+
+<h2 id="split">두 항 중 하나만 이차식으로 어림한다</h2>
+
+<p>$F$에서 꺾인 것은 $h$뿐이고 $f$는 미분가능하다. 그래서 두 항을 다르게 다루어 보자. 이 장에서는 다음 조건을 가정한다.</p>
+
+<ul id="assumptions">
+<li>$f$는 $\mathbb R^n$에서 정의된 실숫값 convex function이고, $L\gt0$이며 $L$-smooth다.</li>
+<li>$h$는 $\mathbb R^n$에서 정의된 실숫값 convex function이다. 꺾인 점이 있어도 된다.</li>
+</ul>
+
+<p>먼저 $h$가 없을 때 gradient descent로 다음 점을 어떻게 구하는지 다시 보자. 현재 점이 $y$이면 <a href="773-gradient-descent.html#thm-descent-lemma">descent lemma</a>에 따라 모든 $z$에서 다음이 성립한다.</p>
+
+$$\begin{aligned}
+f(z)&amp;\le f(y)+\nabla f(y)^T(z-y)\\
+&amp;\quad+\tfrac L2\lVert z-y\rVert^2
+\end{aligned}$$
+
+<p>우변은 $z$의 이차식이다. $a=y-\frac1L\nabla f(y)$라고 하고 완전제곱식으로 고치면 우변은 이렇게 된다.</p>
+
+$$\tfrac L2\lVert z-a\rVert^2+f(y)-\tfrac1{2L}\lVert\nabla f(y)\rVert^2$$
+
+<p>뒤의 두 항은 $z$와 관계없으므로 우변은 $z=a$에서 가장 작다. $a$는 step size가 $\frac1L$인 gradient descent로 움직인 점이다. 즉 gradient descent에서는 매번 상계를 가장 작게 하는 점으로 움직인다.</p>
+
+<p>$h$를 더해도 이렇게 할 수 있다. $f$만 상계로 바꾸고 $h$는 그대로 둔다. 그러면 꺾인 점이 상계에도 남는다. 현재 점 $y$에서 만든 $F$의 상계를 $U$라고 하자.</p>
+
+$$\begin{aligned}
+U(z)&amp;=f(y)+\nabla f(y)^T(z-y)\\
+&amp;\quad+\tfrac L2\lVert z-y\rVert^2+h(z)
+\end{aligned}$$
+
+<p>모든 $z$에서 $F(z)\le U(z)$이고, $z=y$이면 두 값이 같다.</p>
+
+<figure id="fig-upper"><div class="plot-host" id="upper-plot"></div><figcaption><b>$y=2$에서 만든 상계.</b> $f(z)=\frac12(z-1)^2$, $h(z)=\frac12|z|$이고 $L=2$로 정했다. $F$와 $U$는 2에서 만나고, $U$는 1.25에서 가장 작다. 두 그래프 모두 0에서 꺾인다.</figcaption></figure>
+
+<p>다음 점은 $U$를 가장 작게 하는 점으로 정한다. 그림에서는 2에서 1.25로 간다. $F$의 최솟점은 0.5이므로 한 번에 도착하지는 않는다. 그래도 $F(1.25)\le U(1.25)\lt U(2)=F(2)$이므로 $F$의 값은 작아진다. 앞의 완전제곱식을 쓰면 $z$와 관계없는 항을 빼고 이렇게 쓸 수 있다.</p>
+
+<div class="box definition" id="def-proximal-gradient"><p class="box-label">정의 · proximal gradient method</p>
+<p>$f$와 $h$가 <a href="#assumptions">위의 조건</a>을 만족한다고 하자. 점 $x_0\in\mathbb R^n$에서 시작해 $k=0,1,2,\ldots$에서 다음 계산을 되풀이하는 방법을 <b>proximal gradient method</b>라고 한다.</p>
+<ol><li>$a_k=x_k-\frac1L\nabla f(x_k)$를 구한다.</li>
+<li>다음 함수를 가장 작게 하는 점 $z$를 $x_{k+1}$로 정한다.
+$$h(z)+\tfrac L2\lVert z-a_k\rVert^2$$</li></ol></div>
+
+<p>$h=0$이면 $x_{k+1}=a_k$이고 gradient descent와 같다. 둘째 계산을 쉽게 할 수 있어야 이 방법이 쓸모 있다. 어려우면 한 번 움직일 때마다 어려운 최소화 문제를 풀어야 한다.</p>
+
+<h2 id="operator">어느 점까지 옮길까</h2>
+
+<p>둘째 계산에서는 $h$의 값을 작게 하면서 $a_k$에서 너무 멀어지지 않는 점을 찾는다. 이 계산에 이름을 붙이고, 그런 점이 하나인지 확인하자. $\frac L2$은 $\frac1{2\eta}$로 쓴다. $\eta=\frac1L$이면 둘은 같다.</p>
+
+<div class="box definition" id="def-prox"><p class="box-label">정의 · proximal operator</p>
+<p>$h$가 $\mathbb R^n$에서 정의된 실숫값 convex function이고 $\eta\gt0$이라고 하자. 점 $a\in\mathbb R^n$마다 다음 함수를 가장 작게 하는 점 $z$를 $\operatorname{prox}_{\eta h}(a)$로 쓴다.</p>
+$$q(z)=h(z)+\frac1{2\eta}\lVert z-a\rVert^2$$
+<p>$a$에 이 점을 대응시키는 함수를 $\eta h$의 <b>proximal operator</b>라고 한다.</p></div>
+
+<p>$C$가 비어 있지 않은 closed convex set일 때, $h$ 대신 '$z$는 $C$의 점이어야 한다'는 조건을 두면 $a$에서 가장 가까운 $C$의 점, 즉 <a href="778-projected-gradient-methods.html#def-projection">projection</a>을 얻는다. Proximal gradient method는 이제 한 줄로 쓸 수 있다.</p>
+
+$$x_{k+1}=\operatorname{prox}_{\frac1Lh}\bigl(x_k-\tfrac1L\nabla f(x_k)\bigr)$$
+
+<p>가장 작게 하는 점인지는 <a href="777-subgradients.html#def-subgradient">subgradient</a>로 확인한다.</p>
+
+<div class="box theorem" id="thm-prox"><p class="box-label">정리 · proximal operator의 값</p>
+<p>$h$와 $\eta$가 정의의 조건을 만족하면 모든 $a$에서 $q$의 최솟점은 정확히 하나 있다. 점 $p$가 그 점일 필요충분조건은 다음과 같다.</p>
+$$\tfrac1\eta(a-p)\in\partial h(p)$$</div>
+
+<p><b>조건을 만족하는 점은 하나뿐인 최솟점이다.</b> 조건은 모든 $z$에서 $h(z)\ge h(p)+\frac1\eta(a-p)^T(z-p)$라는 뜻이다. 거리의 제곱은 $z-a=(p-a)+(z-p)$로 나누어 전개한다.</p>
+
+$$\begin{aligned}
+&amp;\tfrac1{2\eta}\lVert z-a\rVert^2\\
+&amp;=\tfrac1{2\eta}\lVert p-a\rVert^2+\tfrac1\eta(p-a)^T(z-p)\\
+&amp;\quad+\tfrac1{2\eta}\lVert z-p\rVert^2
+\end{aligned}$$
+
+<p>둘을 더하면 inner product가 든 항이 서로 없어진다.</p>
+
+<div id="gap">
+$$q(z)\ge q(p)+\tfrac1{2\eta}\lVert z-p\rVert^2$$
+</div>
+
+<p>$z\ne p$이면 $q(z)\gt q(p)$이므로 $p$는 하나뿐인 최솟점이다. 이 부등식은 상계를 구할 때 다시 쓴다.</p>
+
+<p><b>최솟점은 조건을 만족한다.</b> $p$가 최솟점이면, $p$에서 $z$까지 가는 벡터의 $t$배만큼 간 점에서도 $q$의 값은 $q(p)$ 이상이다($0\lt t\le1$). $h$가 convex이므로 $h(p+t(z-p))\le(1-t)h(p)+th(z)$다. 이를 $q(p)\le q(p+t(z-p))$에 대입하고 정리한 뒤 $t$로 나눈다.</p>
+
+$$\begin{aligned}
+0&amp;\le h(z)-h(p)-\tfrac1\eta(a-p)^T(z-p)\\
+&amp;\quad+\tfrac t{2\eta}\lVert z-p\rVert^2
+\end{aligned}$$
+
+<p>$t$를 0에 가까워지게 하면 마지막 항이 없어지고 조건의 부등식이 남는다.</p>
+
+<p><b>최솟점은 있다.</b> $q$의 값이 <a href="448-completeness.html#def-sup-inf">하한</a>에 가까운 두 점이 서로 멀리 떨어져 있으면, 두 점의 중점에서는 거리의 제곱 때문에 값이 하한보다 작아진다. 그럴 수 없으므로 값이 하한에 가까워지는 점들은 한 점에 모인다.</p>
+
+<div class="box proof" id="proof-exists"><p class="box-label">증명 · $q$의 최솟점이 있다</p><details><summary>증명 보기</summary>
+<p>값이 하한에 가까워지는 점들의 극한이 최솟점임을 보인다.</p>
+<ol><li><b>$q$의 값에는 하한 $m$이 있다.</b><ul><li>$a$에는 $h$의 <a href="777-subgradients.html#thm-existence">subgradient $g$가 있다</a>. 그러므로 $q(z)\ge h(a)+g^T(z-a)+\frac1{2\eta}\lVert z-a\rVert^2$이다.</li>
+<li>완전제곱식으로 고치면 우변은 $h(a)-\frac\eta2\lVert g\rVert^2$ 이상이다.</li>
+<li>$q$의 값의 하한을 $m$이라 하고, $q(z_i)\to m$인 점 $z_1,z_2,\ldots$을 잡는다.</li></ul></li>
+<li><b>$z_i$는 어떤 점 $p$에 수렴한다.</b><ul><li>중점에서 $a$까지의 거리의 제곱은, 두 점에서 $a$까지의 거리의 제곱의 평균보다 $\frac14\lVert z_i-z_j\rVert^2$만큼 작다.</li>
+<li>중점에서 $h$의 값은 두 점에서의 값의 평균 이하이고, $q$의 값은 $m$ 이상이다. 그래서 다음이 성립한다.
+$$\begin{aligned}m&amp;\le\tfrac12\bigl(q(z_i)+q(z_j)\bigr)\\&amp;\quad-\tfrac1{8\eta}\lVert z_i-z_j\rVert^2\end{aligned}$$</li>
+<li>$i$와 $j$가 커지면 $\lVert z_i-z_j\rVert\to0$이다. 성분마다 Cauchy sequence이므로 <a href="448-completeness.html#thm-cauchy">수렴한다</a>.</li></ul></li>
+<li><b>$q(p)=m$이다.</b><ul><li>$p$에서 $h$의 subgradient $s$를 하나 잡으면 $q(z_i)\ge h(p)+s^T(z_i-p)+\frac1{2\eta}\lVert z_i-a\rVert^2$이다.</li>
+<li>$i$를 한없이 키우면 좌변은 $m$에, 우변은 $q(p)$에 수렴하므로 $m\ge q(p)$다. $m$은 하한이므로 $q(p)\ge m$이다.</li></ul></li></ol>
+<p><b>이 증명이 뜻하는 것.</b> 거리의 제곱을 더하면 값이 거의 가장 작은 점들이 서로 가까이 모인다. $h$만으로는 최솟점이 없거나 여럿일 수 있다. $h(z)=z$에는 최솟점이 없고, $h=0$에서는 모든 점이 최솟점이다.</p></details></div>
+
+<h2 id="soft">어떤 수가 정확히 0이 될까</h2>
+
+<p>여는 문제의 $h$에서 proximal operator를 계산하자. $\lambda\gt0$이고 $h(z)=\lambda(|z_1|+\cdots+|z_n|)$이면 $q(z)$는 성분마다 따로 계산한 값의 합이다.</p>
+
+$$q(z)=\sum_{i=1}^n\Bigl(\lambda|z_i|+\tfrac1{2\eta}(z_i-a_i)^2\Bigr)$$
+
+<p>그래서 한 성분씩 가장 작게 하면 된다. $i$번째 성분의 답을 $p_i$라고 하자. 정리의 조건에 따라 $\frac1\eta(a_i-p_i)$는 $p_i$에서 $\lambda|z_i|$의 subgradient다.</p>
+
+<ul>
+<li>$p_i\gt0$이면 subgradient는 $\lambda$뿐이므로 $p_i=a_i-\eta\lambda$다. $a_i\gt\eta\lambda$일 때다.</li>
+<li>$p_i\lt0$이면 subgradient는 $-\lambda$뿐이므로 $p_i=a_i+\eta\lambda$다. $a_i\lt-\eta\lambda$일 때다.</li>
+<li>$p_i=0$이면 $-\lambda$부터 $\lambda$까지 모두 subgradient이므로 $|a_i|\le\eta\lambda$이면 된다.</li>
+</ul>
+
+<div class="box theorem" id="formula-soft"><p class="box-label">공식 · 절댓값의 합의 proximal operator</p>
+<p>$h(z)=\lambda(|z_1|+\cdots+|z_n|)$, $\lambda\gt0$, $\eta\gt0$일 때 $\operatorname{prox}_{\eta h}(a)$의 $i$번째 성분은 다음과 같다. 이 계산을 <b>soft thresholding</b>이라고 한다.</p>
+$$\begin{cases}a_i-\eta\lambda&amp;(a_i\gt\eta\lambda)\\0&amp;(|a_i|\le\eta\lambda)\\a_i+\eta\lambda&amp;(a_i\lt-\eta\lambda)\end{cases}$$</div>
+
+<figure id="fig-prox"><div class="small-multiples two"><div><p class="cell-title">$|z|+\frac12(z-a)^2$의 그래프</p>
+<div class="plot-host" id="prox-q"></div></div>
+<div><p class="cell-title">$a$에 따른 $\operatorname{prox}_{\eta h}(a)$</p>
+<div class="plot-host" id="prox-out"></div></div></div><figcaption><b>$\eta=1$, $\lambda=1$일 때의 soft thresholding.</b> 첫째 그림에서 $a=2$이면 1에서, $a=0.6$이면 꺾인 점 0에서 가장 작다. 둘째 그림의 점선은 $a$를 바꾸지 않은 값이고, $a$가 −1부터 1까지이면 결과는 모두 0이다.</figcaption></figure>
+
+<p>꺾인 점 0에는 subgradient가 많아서, $a_i$가 이 구간의 어디에 있어도 결과는 정확히 0이다. 여는 문제로 돌아가자. $\eta\lambda=\frac1{25}\cdot3=0.12$다.</p>
+
+<p><b>첫 번째 이동.</b> $(0,0)$에서 $f$의 gradient는 $(-29,-26)$이므로 $a_0=(1.16,1.04)$다. 두 성분에서 0.12씩 빼면 $x_1=(1.04,0.92)$다.</p>
+
+<p><b>두 번째부터 25번째까지.</b> Subgradient method로 한 번 움직인 점은 $(1.16,1.04)$였다. $(0,0)$에서 $h$의 subgradient를 $(0,0)$으로 정했기 때문이다. 그런데 $f$의 gradient로 움직인 점은 $u-v$만으로 정해진다.</p>
+
+$$\begin{aligned}
+&amp;\begin{pmatrix}u\\v\end{pmatrix}-\tfrac1{25}\nabla f(u,v)\\
+&amp;=\tfrac1{25}\begin{pmatrix}29+12(u-v)\\26-12(u-v)\end{pmatrix}
+\end{aligned}$$
+
+<p>한 번 움직인 점은 두 방법 모두 $u-v=0.12$이므로, $f$의 gradient로 움직이면 $(1.2176,0.9824)$로 같아진다. 0.12씩 빼면 둘째 점은 $(1.0976,0.8624)$다. 그 뒤 25번째까지는 0.12를 빼기 전에도 뺀 뒤에도 두 성분이 양수여서, 두 방법 모두 0.12씩 뺀다.</p>
+
+<p><b>26번째 이동.</b> $f$의 gradient로 움직인 $v$는 약 0.11897로, 0.12보다 작다. Subgradient method에서는 여기서도 0.12를 빼므로 $v$가 음수가 된다. Proximal gradient method에서는 0.11897이 0.12 이하이므로 $v$가 정확히 0이 된다. 이때 $u$는 약 1.9610이다.</p>
+
+<p><b>그 뒤.</b> $v=0$이고 $1.96\le u\le2$이면 다음 $u$는 $2+0.48(u-2)$이므로 이 범위에 머문다. $f$의 gradient로 움직인 $v$는 $\frac{26-12u}{25}$이고 0.08 이상 0.1 이하여서 다음 $v$도 0이다. 따라서 $v$는 계속 0이고 점은 $(2,0)$에 수렴한다.</p>
+
+<h2 id="bound">최솟값과의 차는 얼마나 줄어들까</h2>
+
+<p>이제 조건을 만족하는 모든 $f$와 $h$에서 상계를 구하자. 한 번 움직인 뒤의 값을 점 $z$의 값과 비교한다. 뒤에서 $z$에 현재 점과 최솟점을 대입한다.</p>
+
+<div class="box theorem" id="thm-one-move"><p class="box-label">정리 · 한 번 움직인 뒤의 함숫값</p>
+<p>$f$와 $h$가 <a href="#assumptions">이 장의 조건</a>을 만족하고 $F=f+h$라고 하자. 점 $y\in\mathbb R^n$에서 한 번 움직인 점을 $y^+=\operatorname{prox}_{\frac1Lh}\bigl(y-\frac1L\nabla f(y)\bigr)$라고 하면, 모든 $z\in\mathbb R^n$에서 다음이 성립한다.</p>
+$$\begin{aligned}
+&amp;F(y^+)\le F(z)\\
+&amp;+\tfrac L2\bigl(\lVert y-z\rVert^2-\lVert y^+-z\rVert^2\bigr)
+\end{aligned}$$</div>
+
+<p>$y$에서 만든 상계 $U$를 거쳐 세 부등식을 잇는다.</p>
+
+<ol id="three-inequalities">
+<li>$F(y^+)\le U(y^+)$다. $U$는 $F$의 상계다.</li>
+<li>$U(y^+)+\frac L2\lVert z-y^+\rVert^2\le U(z)$다. $\eta=\frac1L$, $a=y-\frac1L\nabla f(y)$로 정하면 $U$는 $q$에 $z$와 관계없는 수를 더한 것이다. $y^+$가 $q$의 최솟점이므로 <a href="#gap">앞에서 얻은 부등식</a>을 쓸 수 있다.</li>
+<li>$U(z)\le F(z)+\frac L2\lVert z-y\rVert^2$이다. $f$가 convex이므로 <a href="145-convexity.html#thm-convex-tests">tangent plane의 높이</a> $f(y)+\nabla f(y)^T(z-y)$는 $f(z)$ 이하다.</li>
+</ol>
+
+<p>1과 2에서 $F(y^+)\le U(z)-\frac L2\lVert z-y^+\rVert^2$이고, 여기에 3을 대입하면 정리의 부등식이다.</p>
+
+<h3 id="fixed">움직여도 제자리이면 최솟점이다</h3>
+
+<p>$y^+=y$이면 정리의 괄호 안이 0이므로 모든 $z$에서 $F(y)\le F(z)$다. 즉 $y$는 $F$의 최솟점이다. 거꾸로 $y$가 최솟점이면 $F(y)\le F(y^+)$다. 정리에 $z=y$를 대입하면 $F(y^+)\le F(y)-\frac L2\lVert y^+-y\rVert^2$이므로 $y^+=y$여야 한다.</p>
+
+<p>여는 문제의 $(2,0)$에서 $f$의 gradient는 $(-3,-2)$다. $\frac1{25}$을 곱해 빼면 $(2.12,0.08)$이고, soft thresholding을 하면 다시 $(2,0)$이다. 그러므로 $(2,0)$은 $F$의 최솟점이다.</p>
+
+<h3 id="sum">거리의 제곱의 차를 더한다</h3>
+
+<div class="box theorem" id="thm-convergence"><p class="box-label">정리 · proximal gradient method의 수렴</p>
+<p>$f$와 $h$가 <a href="#assumptions">이 장의 조건</a>을 만족하고, $F=f+h$의 최솟점 $x^*$가 있다고 하자. 어느 점 $x_0\in\mathbb R^n$에서 출발해도 <a href="#def-proximal-gradient">proximal gradient method</a>로 움직이면 모든 $k\ge1$에서 다음이 성립한다. 최솟점이 여럿이면 $x^*$는 그 가운데 어느 점이어도 된다.</p>
+$$F(x_k)-F(x^*)\le\frac{L\lVert x_0-x^*\rVert^2}{2k}$$</div>
+
+<p>최솟점이 있다는 조건은 따로 필요하다. 움직일 때마다 $q$의 최솟점은 있지만 $F$의 최솟점은 없을 수 있다. $f(z)=0$, $h(z)=z$가 그렇다.</p>
+
+<p>오차를 $e_k=F(x_k)-F(x^*)$라고 하자. 앞 정리에 $y=x_i$, $z=x_i$를 대입하면 $F(x_{i+1})\le F(x_i)$이므로 오차는 커지지 않는다. $z=x^*$를 대입하면 다음과 같다.</p>
+
+$$e_{i+1}\le\tfrac L2\bigl(\lVert x_i-x^*\rVert^2-\lVert x_{i+1}-x^*\rVert^2\bigr)$$
+
+<p>$i=0$부터 $k-1$까지 더하면 <a href="774-gradient-descent-convergence.html#sum-of-distances">중간에 나오는 거리의 제곱이 없어진다</a>. 더한 오차는 모두 $e_k$ 이상이다.</p>
+
+$$\begin{aligned}
+k\,e_k&amp;\le\sum_{i=0}^{k-1}e_{i+1}\\
+&amp;\le\tfrac L2\bigl(\lVert x_0-x^*\rVert^2-\lVert x_k-x^*\rVert^2\bigr)
+\end{aligned}$$
+
+<p>마지막 거리의 제곱은 0 이상이므로 빼지 않아도 부등식이 성립한다. $k$로 나누면 정리의 상계다. Gradient descent에서 $f$만 줄일 때의 <a href="774-gradient-descent-convergence.html#thm-convex">상계</a>와 식이 같고, $x^*$가 $F$의 최솟점이라는 것만 다르다.</p>
+
+<p>여는 문제에서는 $L=25$, $\lVert x_0-x^*\rVert^2=4$이므로 상계는 $\frac{50}k$이다. 10번 뒤의 상계는 5이고 실제 차는 약 0.735다.</p>
+
+<h2 id="fast">미리 움직이면 상계도 더 작아질까</h2>
+
+<p>$f$만 줄일 때는 <a href="782-accelerated-gradient-methods.html#def-nesterov">Nesterov&#x27;s accelerated gradient method</a>로 더 작은 상계를 얻었다. 지난 이동의 일부만큼 미리 움직인 점 $y_k$에서 gradient를 구하는 방법이었다. $y_k$에서 proximal gradient method의 계산을 해 보자.</p>
+
+<div class="box definition" id="def-accelerated"><p class="box-label">정의 · accelerated proximal gradient method</p>
+<p>$f$와 $h$가 <a href="#assumptions">이 장의 조건</a>을 만족한다고 하자. 점 $x_0\in\mathbb R^n$에서 시작하고 $x_{-1}=x_0$으로 정한다. $k=0,1,2,\ldots$에서 다음 계산을 되풀이하는 방법을 <b>accelerated proximal gradient method</b>라고 한다.</p>
+$$\begin{aligned}
+y_k&amp;=x_k+\beta_k(x_k-x_{k-1})\\
+x_{k+1}&amp;=\operatorname{prox}_{\frac1Lh}\bigl(y_k-\tfrac1L\nabla f(y_k)\bigr)
+\end{aligned}$$
+<p>$\beta_0=0$이고, $k\ge1$이면 $\beta_k=\dfrac{k-1}{k+2}$이다.</p></div>
+
+<div class="box theorem" id="thm-accelerated"><p class="box-label">정리 · accelerated proximal gradient method의 수렴</p>
+<p>$f$와 $h$가 이 장의 조건을 만족하고, $F=f+h$의 최솟점 $x^*$가 있다고 하자. 어느 점 $x_0\in\mathbb R^n$에서 출발해도 위의 방법으로 움직이면 모든 $k\ge1$에서 다음이 성립한다.</p>
+$$F(x_k)-F(x^*)\le\frac{2L\lVert x_0-x^*\rVert^2}{(k+1)^2}$$</div>
+
+<p>$F$에는 gradient가 없는 점이 있을 수 있으므로 <a href="782-accelerated-gradient-methods.html#two-comparisons">accelerated gradient method의 증명</a>을 그대로 쓸 수는 없다. Gradient 대신 쓸 벡터가 필요하다. $x_{k+1}$에서 $y_k$로 가는 벡터에 $L$을 곱해 $g_k=L(y_k-x_{k+1})$이라고 하자. $h=0$이면 $g_k=\nabla f(y_k)$다.</p>
+
+<p><b>두 점과 비교한다.</b> <a href="#thm-one-move">한 번 움직인 뒤의 정리</a>에 $y=y_k$를 대입한다. $x_{k+1}=y_k-\frac1Lg_k$이므로 거리의 제곱의 차를 전개하면 다음과 같다.</p>
+
+$$\begin{aligned}
+&amp;F(x_{k+1})-F(z)\\
+&amp;\le g_k^T(y_k-z)-\tfrac1{2L}\lVert g_k\rVert^2
+\end{aligned}$$
+
+<p>$z$에 $x_k$와 $x^*$를 대입한다.</p>
+
+$$\begin{aligned}
+e_{k+1}&amp;\le e_k+g_k^T(y_k-x_k)-\tfrac1{2L}\lVert g_k\rVert^2\\
+e_{k+1}&amp;\le g_k^T(y_k-x^*)-\tfrac1{2L}\lVert g_k\rVert^2
+\end{aligned}$$
+
+<p>$\nabla f(y_k)$가 $g_k$로 바뀌었을 뿐, 그 증명에서 더한 두 식과 같다. $g_k$가 어떤 함수의 gradient일 필요는 없다.</p>
+
+<p><b>두 식을 더한다.</b> 그 증명에서 <a href="782-accelerated-gradient-methods.html#choose-beta">정한 수</a> $t_k=\frac{k+2}2$를 그대로 쓴다. 첫째 식에 0 이상인 $t_k-1$을 곱해 둘째 식에 더하고, 전체에 $t_k$를 곱한다. $w_k=t_ky_k-(t_k-1)x_k$라고 하면 우변은 <a href="782-accelerated-gradient-methods.html#to-distance">거리의 제곱이 줄어든 양</a>이 된다.</p>
+
+$$\begin{aligned}
+&amp;t_k^2e_{k+1}-(t_k^2-t_k)e_k\\
+&amp;\le\tfrac L2\bigl(\lVert w_k-x^*\rVert^2\\
+&amp;\qquad-\lVert w_k-\tfrac{t_k}Lg_k-x^*\rVert^2\bigr)
+\end{aligned}$$
+
+<p><b>이웃한 식을 잇는다.</b> $x_{k+1}=y_k-\frac1Lg_k$이므로 $w_k-\frac{t_k}Lg_k=t_kx_{k+1}-(t_k-1)x_k$이고, $t_{k+1}\beta_{k+1}=t_k-1$이므로 이 점은 <a href="782-accelerated-gradient-methods.html#choose-beta">다음 식의 $w_{k+1}$이다</a>. 또 $t_k^2-t_k=t_{k-1}^2-\frac14$이고 $e_k\ge0$이므로, 다음 양은 $k\ge1$에서 늘지 않는다.</p>
+
+$$t_{k-1}^2e_k+\tfrac L2\lVert w_k-x^*\rVert^2$$
+
+<p>$t_0=1$, $w_0=x_0$이므로 앞의 부등식에 $k=0$을 대입하면, $k=1$일 때의 이 양은 $\frac L2\lVert x_0-x^*\rVert^2$ 이하다. 그래서 $t_{k-1}^2e_k$도 $\frac L2\lVert x_0-x^*\rVert^2$ 이하이고, $t_{k-1}^2=\frac{(k+1)^2}4$으로 나누면 정리의 상계다.</p>
+
+<figure id="fig-errors"><div class="plot-host" id="errors-plot"></div><figcaption><b>$(0,0)$에서 출발했을 때 $F$의 값과 최솟값의 차.</b> 세로축은 눈금 한 칸마다 10배가 된다. 가속한 방법의 차는 12번 뒤 약 0.0038에서 13번 뒤 약 0.0227로 커진다.</figcaption></figure>
+
+<p>여는 문제에서 10번 뒤의 차는 proximal gradient method에서 약 0.735, 가속한 방법에서 약 0.163이다. 가속한 방법의 상계는 $\frac{200}{(k+1)^2}$이므로 10번 뒤에 약 1.65다. 가속한 방법에서 $v$는 12번째 이동에서 처음 정확히 0이 된다. 그러나 이때 $u$가 2를 지나치고 지난 이동을 이어 가므로 다음 차는 커진다. 문제와 출발점이 다르면 비교 결과도 다를 수 있다.</p>
+
+<aside class="margin-note">Lasso에 쓴 proximal gradient method를 ISTA라고 한다. 이를 가속한 FISTA에서는 $\beta_k$를 다른 식으로 정한다.</aside>
+
+<div class="box key" id="answer"><p class="box-label">처음 질문의 답</p>
+<p>얻을 수 있다. 미분가능한 $f$만 이차식으로 어림하고, 더한 함수 $h$는 그대로 둔 채 둘의 합을 가장 작게 하는 점으로 움직인다. $f$가 convex이고 $L$-smooth, $h$가 convex이며 $F=f+h$의 최솟점 $x^*$가 있다고 하자. $k\ge1$번 움직인 뒤 $F$의 값과 최솟값의 차의 상계는 gradient descent와 같은 $\frac{L\lVert x_0-x^*\rVert^2}{2k}$이다. <a href="#def-accelerated">가속한 방법</a>에서는 $\frac{2L\lVert x_0-x^*\rVert^2}{(k+1)^2}$이다. 움직일 때마다 $h$의 proximal operator를 계산할 수 있어야 한다.</p></div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>Proximal operator는 $h$에만 썼다. 거리의 제곱을 더해 가장 작게 하는 계산을 줄이려는 함수 전체에 하면 무엇을 얻을까? <a href="785-proximal-point-algorithm.html">Proximal point algorithm</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="box-recap"><p class="box-label">이 장에서 기억할 것</p><ul>
+<li>$f$가 convex이고 $L$-smooth, $h$가 convex일 때 <a href="#def-proximal-gradient">proximal gradient method</a>는 $f$의 gradient에 $\frac1L$을 곱해 뺀 뒤 $h$의 proximal operator를 계산한다.</li>
+<li>$h$가 convex이고 $\eta\gt0$이면 <a href="#def-prox">$\operatorname{prox}_{\eta h}(a)$</a>는 $h(z)+\frac1{2\eta}\lVert z-a\rVert^2$을 가장 작게 하는 하나뿐인 점 $z$다.</li>
+<li>$h$가 절댓값의 합에 양수 $\lambda$를 곱한 것이면, $|a_i|\le\eta\lambda$일 때 $\operatorname{prox}_{\eta h}(a)$의 $i$번째 성분은 <a href="#formula-soft">정확히 0이다</a>.</li>
+<li>$F=f+h$의 최솟점이 있으면 $F$의 값과 최솟값의 차의 상계는 $\frac1k$에, 가속하면 $\frac1{(k+1)^2}$에 비례한다.</li></ul></div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="question-soft"><p class="box-label">질문 1</p>
+<p>$h(z)=2(|z_1|+\cdots+|z_5|)$이고 $\eta=\frac12$이다. $a=(3,\,-0.7,\,-1.5,\,1,\,-1)$일 때 $\operatorname{prox}_{\eta h}(a)$를 구해 보자.</p><details><summary>답 보기</summary>
+<p>$\eta\lambda=\frac12\cdot2=1$이므로 $(2,0,-0.5,0,0)$이다. 절댓값이 꼭 1인 성분도 0이 된다.</p>
+<p>$(1,0,0,0,0)$이 나왔다면 $\eta\lambda$가 아니라 $\lambda$를 쓴 것이다.</p></details></div>
+
+<div class="box try" id="question-slope"><p class="box-label">질문 2</p>
+<p>"여는 문제의 $(2,0)$에서 $f$를 $v$로 편미분한 값은 −2다. 그러니 $v$를 조금 늘리면 $F$가 줄어든다." 맞는지 확인해 보자.</p><details><summary>답 보기</summary>
+<p>맞지 않다. $v\gt0$이면 $f(2,v)-f(2,0)=-2v+\frac{13}2v^2$이고 $h$는 $3v$만큼 커진다. 그래서 $F(2,v)-F(2,0)=v+\frac{13}2v^2\gt0$이다.</p></details></div>
+
+<div class="box try" id="question-enough"><p class="box-label">질문 3</p>
+<p>여는 문제처럼 $L=25$이고 $\lVert x_0-x^*\rVert=2$다. $F$의 값과 최솟값의 차를 0.5 이하로 만들기에 충분한 횟수를 두 수렴 정리로 각각 구해 보자. 그보다 한 번 적게 움직이면 0.5 이하로 만들 수 없을까?</p><details><summary>답 보기</summary>
+<p>$\frac{50}k\le0.5$에서 $k\ge100$이고, $\frac{200}{(k+1)^2}\le0.5$에서 $k+1\ge20$이다. 100번과 19번이면 충분하다.</p>
+<p>99번이나 18번으로는 안 된다는 뜻이 아니다. 여는 문제에서 차가 처음 0.5 이하가 된 것은 proximal gradient method로 14번, 가속한 방법으로 8번 움직인 뒤다.</p></details></div>
 
 </article>
 </main>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  function host(id) { return document.getElementById(id); }
+  function minus(v) { return String(Math.round(v * 100) / 100).replace('-', '−'); }
+  function trail(fig, pts, cls, r) {
+    for (var i = 0; i + 1 < pts.length; i++) fig.line(pts[i], pts[i + 1], { cls: cls });
+    pts.forEach(function (p) { fig.point(p, { cls: cls, r: r }); });
+  }
+
+  /* 여는 문제 */
+  function grad(x) { return [13 * x[0] + 12 * x[1] - 29, 12 * x[0] + 13 * x[1] - 26]; }
+  function gap(x) {
+    var r = 3 * x[0] + 2 * x[1] - 7, s = 2 * x[0] + 3 * x[1] - 4;
+    return (r * r + s * s) / 2 + 3 * (Math.abs(x[0]) + Math.abs(x[1])) - 6.5;
+  }
+  function soft(t, c) { return Math.sign(t) * Math.max(Math.abs(t) - c, 0); }
+  function prox(y) { var g = grad(y); return y.map(function (t, i) { return soft(t - g[i] / 25, 0.12); }); }
+  function subgradient(n) {
+    var xs = [[0, 0]];
+    for (var k = 0; k < n; k++) {
+      var x = xs[k], g = grad(x);
+      xs.push([0, 1].map(function (i) { return x[i] - (g[i] + 3 * Math.sign(x[i])) / 25; }));
+    }
+    return xs;
+  }
+  function proximal(n, fast) {
+    var xs = [[0, 0]];
+    for (var k = 0; k < n; k++) {
+      var b = fast && k ? (k - 1) / (k + 2) : 0, x = xs[k], old = xs[Math.max(k - 1, 0)];
+      xs.push(prox([x[0] + b * (x[0] - old[0]), x[1] + b * (x[1] - old[1])]));
+    }
+    return xs;
+  }
+  function byCount(xs, from, fn) { return xs.slice(from).map(function (x, i) { return [from + i, fn(x)]; }); }
+
+  var sub = subgradient(50), basic = proximal(50, false), fast = proximal(50, true);
+  function swing(id, fn, y, yTicks, label, nameAt) {
+    Plot.create(host(id), {
+      x: [10, 50], y: y, aspect: 0.8, maxWidth: 380, pad: { l: 36, r: 12, t: 12, b: 42 },
+      xTicks: [], yTicks: yTicks, yFormat: minus, label: label
+    }, function (fig) {
+      trail(fig, byCount(sub, 10, fn), 'warm', 2.4);
+      trail(fig, byCount(basic, 10, fn), 'accent', 2.4);
+      fig.text(nameAt, 'subgradient method', { cls: 'warm', anchor: 'end' });
+      fig.text([50, y[0]], '이 장의 방법', { cls: 'accent', dy: id === 'swing-v' ? -5 : -4, anchor: 'end' });
+      [10, 20, 30, 40, 50].forEach(function (k) { fig.text([k, y[0]], String(k), { dy: 17, anchor: 'middle' }).setAttribute('class', 'tick'); });
+      fig.text([50, y[0]], '움직인 횟수 k', { cls: 'muted', dy: 35, anchor: 'end' });
+    });
+  }
+  swing('swing-v', function (x) { return x[1]; }, [-0.12, 0.52], [0, 0.2, 0.4],
+    '계수 v. 두 방법 모두 v가 10번 뒤 0.48에서 25번 뒤 0.02까지 줄어든다. 그 뒤 subgradient method의 v는 0.2 근처까지 커졌다가 줄기를 되풀이하고, 이 장의 방법의 v는 0이다', [50, 0.28]);
+  swing('swing-gap', gap, [-0.12, 0.8], [0, 0.2, 0.4, 0.6],
+    'F의 값과 최솟값의 차. 두 방법 모두 이 차가 25번 뒤 0.03까지 줄어든다. Subgradient method에서는 27번 뒤 차가 약 0.48까지 커지고, 그 뒤에도 약 0.46에서 0.48까지 커졌다가 줄어들기를 되풀이한다. 이 장의 방법에서는 차가 0에 가까워진다', [50, 0.56]);
+
+  Plot.create(host('upper-plot'), {
+    x: [-0.9, 3.1], y: [0, 3.6], aspect: 0.62, maxWidth: 480, pad: { l: 30, r: 14, t: 14, b: 34 },
+    xTicks: [1, 2, 3], yTicks: [1, 2], xFormat: minus,
+    label: 'F와 상계 U의 그래프. U는 F보다 낮지 않고 z가 2일 때 만난다. U는 1.25에서, F는 0.5에서 가장 작다. 둘 다 0에서 꺾인다'
+  }, function (fig) {
+    function F(z) { return (z - 1) * (z - 1) / 2 + Math.abs(z) / 2; }
+    function U(z) { return 0.5 + (z - 2) + (z - 2) * (z - 2) + Math.abs(z) / 2; }
+    [[-0.9, 0], [0, 3.1]].forEach(function (s) {
+      fig.curve(F, { cls: 'curve', from: s[0], to: s[1] });
+      fig.curve(U, { cls: 'accent', from: s[0], to: s[1] });
+    });
+    fig.point([2, 1.5], { cls: 'curve', r: 5 });
+    fig.point([1.25, U(1.25)], { cls: 'accent', r: 5 });
+    fig.text([1.25, U(1.25)], '1.25', { cls: 'accent', dy: -11, anchor: 'middle' });
+    fig.text([0.18, U(0.18)], 'U', { cls: 'accent', dx: 9, dy: 2 });
+    fig.text([2.75, F(2.75)], 'F', { dx: 8, dy: 14 });
+    fig.text([2, 1.5], 'y = 2', { dx: 10, dy: 12 });
+  });
+
+  Plot.create(host('prox-q'), {
+    x: [-1.2, 3.2], y: [0, 4], aspect: 0.8, maxWidth: 380, pad: { l: 30, r: 12, t: 12, b: 34 },
+    xTicks: [-1, 1, 2, 3], yTicks: [1, 2, 3, 4], xFormat: minus,
+    label: 'a가 2이면 그래프는 1에서 가장 낮고, a가 0.6이면 꺾인 점 0에서 가장 낮다'
+  }, function (fig) {
+    [[2, 'accent', 1], [0.6, 'warm', 0]].forEach(function (s) {
+      var q = function (z) { return Math.abs(z) + (z - s[0]) * (z - s[0]) / 2; };
+      fig.curve(q, { cls: s[1], from: -1.2, to: 0 });
+      fig.curve(q, { cls: s[1], from: 0, to: 3.2 });
+      fig.point([s[2], q(s[2])], { cls: s[1], r: 5 });
+    });
+    fig.text([2.55, 2.1], 'a = 2', { cls: 'accent', dx: 4 });
+    fig.text([1.9, 2.75], 'a = 0.6', { cls: 'warm', dx: -8, dy: -4, anchor: 'end' });
+  });
+  Plot.create(host('prox-out'), {
+    x: [-3, 3], y: [-2.2, 2.2], aspect: 0.8, maxWidth: 380, pad: { l: 14, r: 12, t: 12, b: 12 },
+    xTicks: [-3, -2, -1, 1, 2, 3], yTicks: [-2, -1, 1, 2], xFormat: minus, yFormat: minus,
+    label: '가로축은 a, 세로축은 결과다. a가 −1부터 1까지이면 결과는 0이고, 그 밖에서는 기울기가 1인 직선이다'
+  }, function (fig) {
+    fig.line([-3, -3], [3, 3], { cls: 'muted dashed' });
+    fig.line([-3, -2], [-1, 0], { cls: 'accent' });
+    fig.line([-1, 0], [1, 0], { cls: 'accent' });
+    fig.line([1, 0], [3, 2], { cls: 'accent' });
+    fig.point([-1, 0], { cls: 'accent', r: 4 });
+    fig.point([1, 0], { cls: 'accent', r: 4 });
+  });
+
+  Plot.create(host('errors-plot'), {
+    x: [0, 25], y: [-6.6, 0.8], aspect: 0.64, maxWidth: 560, pad: { l: 72, r: 14, t: 14, b: 44 },
+    xTicks: [], yTicks: [-6, -5, -4, -3, -2, -1, 0], yFormat: function (e) { return e < 0 ? (Math.pow(10, e)).toFixed(-e) : '1'; },
+    label: 'F의 값과 최솟값의 차. proximal gradient method에서는 이 차가 1번 뒤 1.81에서 25번 뒤 0.03까지 매번 줄어든다. 가속한 방법에서는 12번 뒤 0.0038, 13번 뒤 0.0227이고 20번 뒤 0.0000066까지 오르내리며 줄어든다'
+  }, function (fig) {
+    function log(x) { return Math.log(gap(x)) / Math.LN10; }
+    trail(fig, byCount(basic.slice(0, 26), 1, log), 'accent', 3);
+    trail(fig, byCount(fast.slice(0, 26), 1, log), 'curve', 3);
+    fig.text([25, 0.15], 'proximal gradient', { cls: 'accent', anchor: 'end' });
+    fig.text([11.6, -3.4], '가속한 방법', { anchor: 'end' });
+    [5, 10, 15, 20, 25].forEach(function (k) { fig.text([k, -6.6], String(k), { dy: 17, anchor: 'middle' }).setAttribute('class', 'tick'); });
+    fig.text([25, -6.6], '움직인 횟수 k', { cls: 'muted', dy: 36, anchor: 'end' });
+  });
+});
+</script>
 </body>
 </html>
