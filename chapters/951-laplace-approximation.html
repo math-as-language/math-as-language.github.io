@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Laplace approximation · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="machine-learning">
 <meta name="book:order" content="5045">
 <meta name="book:summary" content="posterior distribution을 닫힌 식으로 구할 수 없을 때, 가장 손쉬운 근사는 무엇이고 어디서 틀리는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
+<script src="../assets/js/plot.js" defer></script>
 <meta name="description" content="posterior distribution을 닫힌 식으로 구할 수 없을 때, 가장 손쉬운 근사는 무엇이고 어디서 틀리는가?">
-<meta name="robots" content="noindex">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/951-laplace-approximation.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
 <meta property="og:title" content="Laplace approximation">
@@ -36,7 +37,466 @@
   <p class="lead">posterior distribution을 닫힌 식으로 구할 수 없을 때, 가장 손쉬운 근사는 무엇이고 어디서 틀리는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">여섯 비행으로 얻은 1.7%</h2>
+
+<p><a href="354-logistic-regression.html#separated">Logistic regression</a> 장에서는 우주왕복선을 발사할 때의 온도와 고무 고리의 손상을 기록한 자료를 썼다. 그 가운데 이어진 여섯 비행만 보자. 화씨 57도와 63도에서는 로켓 이음매의 주 고리가 하나 이상 상했고, 67, 70, 72, 73도에서는 하나도 상하지 않았다.</p>
+
+<p>$x=\text{온도}-65$로 쓰고, 고리가 하나라도 상할 확률의 log odds를 $\beta_0+\beta_1x$라고 하자. 이 자료에는 likelihood가 가장 큰 계수가 없다. 그래서 두 계수의 prior를 서로 독립인 표준정규분포로 정하고, posterior의 확률밀도함수가 가장 큰 계수를 <a href="354-logistic-regression.html#prior">구했다</a>. 약 $(-0.016,-0.804)$다. 이 계수를 대입하면 70도의 log odds는 약 −4.04이고, 상할 확률은 약 0.017이다.</p>
+
+<figure id="fig-question">
+  <div class="small-multiples two">
+    <div><p class="cell-title">확률밀도함수가 가장 큰 계수 한 쌍</p><div class="plot-host" id="one-plot"></div></div>
+    <div><p class="cell-title">posterior에서 뽑은 계수 30쌍</p><div class="plot-host" id="many-plot"></div></div>
+  </div>
+  <figcaption><b>같은 여섯 비행에서 나온 곡선들.</b> 검은 점은 비행의 결과이고, 곡선의 높이는 그 온도에서 고리가 하나라도 상할 확률이다. 세로선 위의 작은 점은 70도의 확률이다. 오른쪽의 계수는 두 계수의 평면을 작은 칸으로 나누고, prior와 likelihood의 곱에 비례하는 확률로 뽑았다.</figcaption>
+</figure>
+
+<p>오른쪽에서는 70도의 확률이 여러 가지로 나온다. 비행이 여섯 번뿐이라 계수를 잘 모르기 때문이다. 0.017이 얼마나 불확실한지 알려면 계수의 posterior를 알아야 한다.</p>
+
+<p><a href="329-bayesian-inference.html#formula-posterior">Posterior의 공식</a>은 계수가 둘이어도 같다. Prior의 joint density에 likelihood를 곱하고, 그 곱을 두 계수로 적분한 값으로 나눈다. 이번 곱은 아는 분포의 꼴이 아니어서 나누는 수를 바로 알 수 없다. 그림의 계수를 뽑을 때처럼 평면을 칸으로 나누고, 칸마다 곱의 값에 넓이를 곱해 더하면 어림할 수는 있다. 축마다 100칸이면 계수가 둘일 때 $100^2$칸이지만, 20개이면 $100^{20}$칸이라 컴퓨터로도 다 더할 수 없다.</p>
+
+<p>나누는 수를 몰라도 확률밀도함수가 가장 큰 곳은 찾을 수 있고, 두 곳에서 값의 비도 나누는 수가 약분되므로 안다. 이것만으로 posterior가 얼마나 퍼져 있는지 알 수 있을까?</p>
+
+<p class="question">posterior distribution을 닫힌 식으로 구할 수 없을 때, 가장 손쉬운 근사는 무엇이고 어디서 틀리는가?</p>
+
+<h2 id="peak">봉우리에서 로그를 이차식으로 바꾼다</h2>
+
+<p>참 답을 아는 문제에서 해 보자. 모종판 다섯 가운데 네 판에서 싹이 텄다. 이 장에서 예로 정한 수다. 판마다 싹틀 확률은 $\theta$로 같고, $\theta$를 정하면 판끼리 독립이다. $\theta$의 prior는 0부터 1까지의 uniform distribution이다. 그러면 posterior의 확률밀도함수는 $0\lt\theta\lt1$에서 $\theta^4(1-\theta)$에 비례한다. <a href="329-bayesian-inference.html#formula-posterior">$\alpha=5$, $\beta=2$인 beta distribution</a>이지만, 나누는 수를 잠시 모른다고 하자.</p>
+
+<p>이 확률밀도함수를 $f$라고 하자. 로그를 구하면 나누는 수의 로그를 빼게 된다. 이 값은 $\theta$와 관계없는 상수이므로 미분하면 없어진다.</p>
+$$\ln f(\theta)=4\ln\theta+\ln(1-\theta)+(\text{상수})$$
+$$\begin{aligned}
+(\ln f)'(\theta)&=\frac4\theta-\frac1{1-\theta}\\[6pt]
+(\ln f)''(\theta)&=-\frac4{\theta^2}-\frac1{(1-\theta)^2}
+\end{aligned}$$
+<p>기울기가 0인 곳은 $4(1-\theta)=\theta$에서 $\theta=0.8$이다. 이계도함수는 언제나 음수이므로 여기가 $\ln f$의 최댓점이고, 로그는 증가함수이므로 $f$의 최댓점이다. Posterior의 확률밀도함수가 가장 큰 점을 $\theta_{\text{MAP}}$로 쓴다. <a href="893-regularization.html#prior">Regularization</a> 장에서는 이 점으로 추정하는 방법을 MAP라고 했다.</p>
+
+<p>0.8에서 이계도함수는 $-(6.25+25)=-31.25$다. <a href="069-taylor-series.html#thm-taylor">Taylor's theorem</a>에 따라 0.8 근처에서는 $\ln f$를 이차식으로 어림할 수 있다. 기울기가 0이므로 일차항은 없다.</p>
+$$\ln f(\theta)\approx\ln f(0.8)-\frac{31.25}2(\theta-0.8)^2$$
+<p>지수로 올리면 $f(\theta)$는 대략 $e^{-31.25(\theta-0.8)^2/2}$에 비례한다. 평균이 0.8, 분산이 $\frac1{31.25}=0.032$인 정규분포의 꼴이다. 표준편차는 약 0.179다. 정규분포의 나누는 수는 알고 있으므로 적분하지 않아도 된다.</p>
+
+<figure id="fig-log">
+  <div class="small-multiples two">
+    <div><p class="cell-title">로그</p><div class="plot-host" id="log-plot"></div></div>
+    <div><p class="cell-title">확률밀도함수</p><div class="plot-host" id="density-plot"></div></div>
+  </div>
+  <figcaption><b>로그의 포물선과 정규분포.</b> 검은 실선이 참 posterior, 청록색 점선이 근사다. 왼쪽은 최댓값을 0으로 맞추었고, 오른쪽은 두 곡선의 넓이를 모두 1로 맞추었다. 칠한 넓이는 근사에서 $\theta$가 1보다 클 확률의 대부분이다. 그림은 $\theta=1.3$에서 끝난다.</figcaption>
+</figure>
+
+<p>$f$를 바로 이차식으로 어림하면 먼 곳에서 음수가 되어 확률밀도함수로 쓸 수 없다. 로그를 어림한 뒤 지수로 올리면 언제나 양수다.</p>
+
+<div class="box definition" id="def-laplace">
+  <p class="box-label">정의 · Laplace approximation, 모르는 값이 하나일 때</p>
+  <p>$\Theta$는 연속확률변수이고 $f$는 posterior의 확률밀도함수다. $\theta_{\text{MAP}}$는 $f$의 최댓점이고 $\Theta$의 범위의 안쪽 점이라고 하자. 그 근처에서 $f\gt0$이고 $\ln f$의 이계도함수가 연속이라고 하자. 다음 $J$가 양수일 때, 평균이 $\theta_{\text{MAP}}$이고 분산이 $\frac1J$인 정규분포를 그 점에서 구한 posterior의 Laplace approximation이라고 한다.</p>
+  $$J=-(\ln f)''(\theta_{\text{MAP}})$$
+</div>
+
+<p>최댓점이 여럿이면 조건을 만족하는 최댓점마다 근사가 하나씩 있다. 안쪽 최댓점에서 $\ln f$의 기울기는 0이고 이계도함수는 0 이하다. 음수이면 부호를 바꾼 뒤 역수를 취해 분산을 얻는다.</p>
+
+<p>적분하지 않고 최댓점과 그곳의 이계도함수만 구하면 되므로 손쉽다. 대신 먼 곳의 모양은 쓰지 않는다. Posterior의 확률이 대부분 봉우리 근처에 있고, 그 범위에서 로그가 이차식에 가까울 때 잘 맞을 것으로 기대한다.</p>
+
+<h2 id="compare">참 답과 비교한다</h2>
+
+<div class="table-wrap" id="table-compare">
+<table class="explain">
+  <caption><b>싹틀 확률의 posterior와 근사.</b> 다섯 판 가운데 네 판에서 싹이 텄다</caption>
+  <thead><tr><th></th><th>참 posterior</th><th>근사</th></tr></thead>
+  <tbody>
+    <tr><th>평균</th><td>0.714</td><td>0.8</td></tr>
+    <tr><th>표준편차</th><td>0.160</td><td>0.179</td></tr>
+    <tr><th>가운데 95%</th><td>0.36–0.96</td><td>0.45–1.15</td></tr>
+    <tr><th>$\theta$가 1보다 클 확률</th><td>0</td><td>0.132</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>가운데 95%는 양쪽에 2.5%씩 남긴 <a href="329-bayesian-inference.html#def-credible-interval">credible interval</a>이다. 참 posterior는 왼쪽 꼬리가 길지만 정규분포는 좌우 대칭이다. 게다가 근사에서는 싹틀 확률 $\theta$가 1보다 클 확률이 약 13%다.</p>
+
+<h3 id="log-odds">범위가 실수 전체인 변수로 바꾸면</h3>
+
+<p>모든 실수가 될 수 있는 변수에서 근사한 뒤 확률로 되돌리면 1보다 큰 값이 나오지 않는다. Log odds $t=\ln\frac\theta{1-\theta}$를 쓰자. 거꾸로 $\theta=\frac1{1+e^{-t}}$이고, $\theta$를 $t$로 미분하면 $\theta(1-\theta)$다. <a href="268-transformation-of-random-variables.html#thm-one-way">변수를 바꾼 확률밀도함수</a>에는 이 값을 곱하므로, $t$의 확률밀도함수는 $\theta^5(1-\theta)^2$에 비례한다. 그 로그를 $t$로 미분하자.</p>
+$$\begin{aligned}
+&\frac d{dt}\{5\ln\theta+2\ln(1-\theta)\}\\[4pt]
+&=\Big(\frac5\theta-\frac2{1-\theta}\Big)\theta(1-\theta)\\[4pt]
+&=5-7\theta
+\end{aligned}$$
+<p>0이 되는 곳은 $\theta=\frac57$, 즉 $t=\ln\frac52\approx0.916$이다. 한 번 더 $t$로 미분하면 $-7\theta(1-\theta)$이므로 $J=7\cdot\frac57\cdot\frac27=\frac{10}7$이다. $t$를 근사한 정규분포의 표준편차는 약 0.837이고, 가운데 95%는 −0.724부터 2.556까지다. 두 끝을 확률로 되돌리면 0.33과 0.93이다.</p>
+
+<figure id="fig-log-odds">
+  <div class="small-multiples two">
+    <div><p class="cell-title">log odds에서 근사한다</p><div class="plot-host" id="odds-plot"></div></div>
+    <div><p class="cell-title">확률로 되돌린다</p><div class="plot-host" id="back-plot"></div></div>
+  </div>
+  <figcaption><b>Log odds에서 구한 근사를 확률로 되돌리면 0과 1 사이에만 있다.</b> 검은 실선이 참 posterior다. 청록색 점선은 왼쪽에서는 정규분포, 오른쪽에서는 그것을 확률로 되돌린 분포다.</figcaption>
+</figure>
+
+<p>0.33–0.93의 두 끝은 $\theta$에서 구한 0.45–1.15의 두 끝보다 참 구간 0.36–0.96에 각각 더 가깝다. 되돌린 점선의 꼭대기는 $\frac57$이 아니라 약 0.79다. 확률로 되돌릴 때는 확률밀도함수를 $\theta(1-\theta)$로 나누므로 가장 큰 곳도 옮겨 간다. 이렇게 같은 posterior라도 어떤 변수로 쓰는지에 따라 최댓점과 근사가 달라질 수 있다. 이 예에서는 나아졌지만, 언제나 그런 것은 아니다.</p>
+
+<h3 id="more">판이 늘어나면</h3>
+
+<p>다시 $\theta$에서 근사하자. 싹튼 판의 비율은 0.8로 두고 판의 수를 두 배씩 늘린다. 근사에서 $\theta$가 1보다 클 확률이 처음으로 1%보다 작아지는 눈금은 몇 판일까? </p>
+
+<figure class="interactive" id="fig-more">
+  <div class="plot-host" id="more-plot"></div>
+  <p class="readout" id="more-readout" aria-live="polite"><span style="flex-basis:100%;text-align:center">근사에서 θ가 1보다 클 확률 <b id="more-over">0.1318</b></span> <span style="flex-basis:100%;text-align:center">가운데 95%: 근사 <b id="more-approx">0.449–1.151</b></span> <span style="flex-basis:100%;text-align:center">참 posterior <b id="more-true">0.359–0.957</b></span></p>
+  <div class="controls">
+    <div class="control"><label for="more-n">모종판의 수 <b id="more-value" style="display:inline-block;min-width:2.4em">5</b></label><input type="range" id="more-n" min="0" max="7" step="1" value="0"></div>
+  </div>
+  <figcaption><b>싹튼 비율이 0.8로 같을 때 판의 수와 근사.</b> 가로축을 근사의 표준편차로 나누었으므로 점선인 정규분포는 움직이지 않는다. 검은 실선이 참 posterior이고, 세로선은 $\theta=1$인 곳이다. 160판부터는 세로선이 그림의 오른쪽 밖에 있다.</figcaption>
+</figure>
+
+<p>20판에서는 1.27%, 40판에서는 0.08%이므로 답은 40판이다. 근사의 표준편차가 작아져, 0.8부터 1까지의 거리가 그 표준편차의 여러 배가 된다. 검은 실선도 점선에 가까워진다. 비율이 그대로이면 이것을 구간의 확률로 증명할 수 있다.</p>
+
+<div class="box theorem" id="thm-more">
+  <p class="box-label">정리 · 비율이 그대로이고 횟수가 늘 때</p>
+  <p>$\theta$를 정하면 시행은 서로 독립이고 시행마다 어떤 사건이 일어날 확률은 $\theta$다. $\theta$의 prior는 0부터 1까지의 uniform distribution이다. $r$은 $0\lt r\lt1$인 유리수이고, $rn$이 정수인 $n$만 생각한다. $n$번 가운데 사건이 일어난 횟수를 $X$라고 하자. $X=rn$이면 posterior의 최댓점은 $r$이고, 근사의 표준편차는 $s_n=\sqrt{r(1-r)/n}$이다. $a\lt b$인 두 수를 정하면, $n\to\infty$일 때 $P(r+as_n\le\Theta\le r+bs_n\mid X=rn)$은 표준정규분포의 $a$부터 $b$까지의 확률에 수렴한다.</p>
+</div>
+
+<div class="box proof" id="proof-more">
+  <p class="box-label">증명 · 비율이 그대로이고 횟수가 늘 때</p>
+  <details>
+    <summary>증명 보기</summary>
+    <p>봉우리를 확대하면 가운데의 로그는 $-\frac{z^2}2$에 가까워지고 먼 곳의 넓이는 작다는 것을 보인다.</p>
+    <ol>
+      <li><b>구하는 확률은 $e^{h_n(z)}$을 $a$부터 $b$까지 적분한 값과 전체에서 적분한 값의 비다.</b>
+        <ul>
+          <li>$g(\theta)=r\ln\theta+(1-r)\ln(1-\theta)$라고 하면 posterior의 확률밀도함수는 $e^{ng(\theta)}$에 비례한다.</li>
+          <li>$\theta=r+s_nz$로 바꾸고 $h_n(z)=n\{g(r+s_nz)-g(r)\}$이라 하자. $0\lt\theta\lt1$이 아닌 $z$에서는 $e^{h_n(z)}$을 0으로 둔다. 분자와 분모에 똑같이 곱한 $s_ne^{ng(r)}$은 약분된다.</li>
+        </ul>
+      </li>
+      <li><b>양수 $M$을 정하면 $|z|\le M$에서 $\left|h_n(z)+\frac{z^2}2\right|$의 최댓값은 0에 가까워진다.</b>
+        <ul>
+          <li>$g'(r)=0$, $g''(r)=-\frac1{r(1-r)}$이다. 그래서 $J=-ng''(r)=\frac1{s_n^2}$이다.</li>
+          <li>$0\lt r+s_nz\lt1$이면 Taylor's theorem과 $ns_n^2=r(1-r)$에 따라 $r$과 $r+s_nz$ 사이에 다음 식을 만족하는 $\xi$가 있다.
+            $$h_n(z)=\frac{r(1-r)}2g''(\xi)z^2$$</li>
+          <li>$\xi$에 $r$을 넣으면 $-\frac{z^2}2$이다. $n$이 크면 $|z|\le M$인 $z$는 모두 앞의 조건을 만족한다. $|\xi-r|\le s_nM\to0$이고 $g''$는 $r$에서 연속이므로, 두 식의 차는 $|z|\le M$ 전체에서 0에 가까워진다.</li>
+        </ul>
+      </li>
+      <li><b>$|z|\gt M$인 부분의 적분은 $n$과 관계없는 작은 수를 넘지 않는다.</b>
+        <ul>
+          <li>$0\lt\theta\lt1$에서 $g''(\theta)=-\frac r{\theta^2}-\frac{1-r}{(1-\theta)^2}\le-1$이다.</li>
+          <li>$c=\frac{r(1-r)}2$라고 하면 둘째 단계의 식에서 $h_n(z)\le-cz^2$이고, $|z|\ge1$이면 $-c|z|$ 이하다. $M\ge1$일 때 $e^{-c|z|}$을 $z\lt-M$과 $z\gt M$에서 <a href="066-improper-integrals.html#def-improper-integral">적분해 더하면</a> $\frac2ce^{-cM}$이다. $e^{h_n(z)}$을 적분한 합은 그 이하다.</li>
+          <li>$c\lt\frac12$이므로 $e^{-z^2/2}$의 적분도 이 수를 넘지 않는다.</li>
+        </ul>
+      </li>
+      <li><b>분모는 $\sqrt{2\pi}$에, 분자는 $e^{-z^2/2}$을 $a$부터 $b$까지 적분한 값에 수렴한다.</b>
+        <ul>
+          <li>먼저 $M$을 $|a|$, $|b|$보다 크고 셋째 단계의 수가 충분히 작아지게 정한다.</li>
+          <li>0 이하에서 $e^x$의 기울기는 1 이하다. 그래서 $-M$부터 $M$까지 $e^{h_n(z)}$과 $e^{-z^2/2}$을 적분한 두 값의 차의 절댓값은 둘째 단계의 최댓값의 $2M$배 이하이고, 0에 가까워진다. $a$부터 $b$까지도 같다.</li>
+          <li>$\sqrt{2\pi}$는 0이 아니므로 비도 수렴하고, 극한은 표준정규분포의 확률이다. $\blacksquare$</li>
+        </ul>
+      </li>
+    </ol>
+    <p><b>이 증명이 뜻하는 것.</b> 비율이 그대로이고 자료가 쌓이면 봉우리가 좁아지고, 그 좁은 범위에서 log posterior는 포물선에 가깝다. 먼 곳의 넓이가 작다는 것도 확인해야 분포 전체를 어림할 수 있다.</p>
+  </details>
+</div>
+
+<p>비율이 바뀌거나 prior가 다를 때도 비슷한지는 <a href="335-bernstein-von-mises.html">Bernstein–von Mises theorem</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="flights">계수가 둘이면 굽은 정도는 행렬이다</h2>
+
+<h3 id="matrix">이계도함수 대신 Hessian matrix</h3>
+
+<p>모르는 값이 여럿일 때도 방법은 같다. Posterior의 joint density $f$의 안쪽 최댓점 $\beta_{\text{MAP}}$에서 $h$만큼 움직이자. $\ln f$의 gradient가 영벡터이므로, <a href="130-multivariable-extrema.html#thm-taylor">여러 변수의 Taylor's theorem</a>에 따라 최댓값과의 차를 이차항으로 어림한다. 이 점에서 구한 $\ln f$의 Hessian matrix에 음의 부호를 붙인 행렬을 $J$라고 하자.</p>
+$$\ln f(\beta_{\text{MAP}}+h)\approx\ln f(\beta_{\text{MAP}})-\frac12h^TJh$$
+<p><a href="291-multivariate-normal.html#thm-density">Multivariate normal distribution의 joint density</a>에 평균과 $h$의 합을 대입하면 $e$의 지수는 $-\frac12h^T\Sigma^{-1}h$다. 두 식을 비교하면 $\Sigma^{-1}=J$이므로 covariance matrix는 $J^{-1}$이다.</p>
+
+<div class="box definition" id="def-laplace-matrix">
+  <p class="box-label">정의 · Laplace approximation, 모르는 값이 여럿일 때</p>
+  <p>$f$는 모르는 값 $d$개의 posterior의 joint density이고, $\beta_{\text{MAP}}$는 $f$의 최댓점이며 범위의 안쪽 점이다. 그 근처에서 $f\gt0$이고 $\ln f$가 $C^2$라고 하자. 다음 $J$가 <a href="098-positive-definite-matrices.html#def-positive-definite">positive definite</a>일 때 $N(\beta_{\text{MAP}},J^{-1})$을 그 점에서 구한 posterior의 Laplace approximation이라고 한다.</p>
+  $$J=-H_{\ln f}(\beta_{\text{MAP}})$$
+</div>
+
+<p>Log posterior의 Hessian matrix 자체는 negative definite이므로 부호를 먼저 바꾼다.</p>
+
+<p>계수에 prior를 정하고 posterior로 답하는 logistic regression을 Bayesian logistic regression이라고 한다. 계수가 둘이고 prior를 covariance matrix가 positive definite인 정규분포로 정하면, 다음 정리에 따라 이 근사를 구할 수 있다.</p>
+
+<div class="box theorem" id="thm-logistic">
+  <p class="box-label">정리 · Bayesian logistic regression의 최댓점</p>
+  <p>계수는 $\beta=(\beta_0,\beta_1)^T$이고 prior는 $N(m_0,S_0)$이며 $S_0$은 positive definite다. $x_i$는 첫 성분이 1, 둘째 성분이 정해진 설명변수의 값인 열벡터다. 계수를 정하면 0 또는 1인 결과들은 서로 독립이고, $i$째 결과가 1일 확률 $p_i$의 log odds는 $x_i^T\beta$다. 그러면 결과가 무엇이든 posterior의 최댓점은 하나 있다. Log posterior의 Hessian matrix에 음의 부호를 붙인 행렬은 모든 $\beta$에서 다음과 같고 positive definite다.</p>
+  $$S_0^{-1}+\sum p_i(1-p_i)\,x_ix_i^T$$
+</div>
+
+<p>관측한 $i$째 결과를 $y_i$라고 하자. Log posterior는 상수를 빼면 log likelihood에서 $\frac12(\beta-m_0)^TS_0^{-1}(\beta-m_0)$를 뺀 것이다. Log likelihood의 gradient는 <a href="354-logistic-regression.html#formula-score">$\sum(y_i-p_i)x_i$</a>였으므로 log posterior의 gradient는 $\sum(y_i-p_i)x_i-S_0^{-1}(\beta-m_0)$이다. $p_i$를 log odds로 미분하면 $p_i(1-p_i)$다. 이를 써서 log posterior의 gradient를 미분하고 부호를 바꾸면 정리의 행렬이 된다. <a href="354-logistic-regression.html#eq-curvature">Logistic regression</a> 장의 $J$는 likelihood만으로 구했으므로 $S_0^{-1}$이 없었다.</p>
+
+<p>$v$가 영벡터가 아니면 $v^TS_0^{-1}v\gt0$이고, $p_i(1-p_i)(v^Tx_i)^2\ge0$이다. 그래서 이 행렬은 어디서나 positive definite이고 log posterior는 <a href="145-convexity.html#thm-convex-tests">strictly concave</a>다. 최댓점이 둘이면 그 사이에 더 큰 값이 있어야 하므로 많아야 하나다. 또 log likelihood는 0 이하이고, 빼는 이차식은 $\beta$가 멀어지면 한없이 커진다. 그래서 $m_0$을 포함하는 충분히 큰 닫힌 정사각형 밖에서는 log posterior가 $m_0$에서보다 작다. <a href="130-multivariable-extrema.html#closed-square">정사각형 안의 최댓점</a>이 전체의 최댓점이다. $\blacksquare$</p>
+
+<h3 id="six">여섯 비행의 근사</h3>
+
+<p>$m_0$은 영벡터이고 $S_0=I$다. 정리의 행렬이 어디서나 positive definite이고 log posterior가 멀리서 한없이 작아지므로, <a href="794-multivariable-newton-method.html#thm-damped">damped Newton method</a>는 어디서 시작해도 최댓점에 수렴한다. 이렇게 구하면 $\beta_{\text{MAP}}\approx(-0.016,-0.804)^T$이고, 이곳에서 $J$와 covariance matrix는 다음과 같다.</p>
+$$\begin{aligned}
+J&\approx\begin{pmatrix}1.302&0.103\\0.103&2.915\end{pmatrix}\\[6pt]
+J^{-1}&\approx\begin{pmatrix}0.770&-0.027\\-0.027&0.344\end{pmatrix}
+\end{aligned}$$
+
+<p>비행 23회 전체로도 같은 $x$와 prior로 계산하자. 계수가 둘뿐이므로 참 posterior는 칸을 나누어 수치적분할 수 있다.</p>
+
+<figure id="fig-contours">
+  <div class="small-multiples two">
+    <div><p class="cell-title">여섯 비행</p><div class="plot-host" id="six-plot"></div></div>
+    <div><p class="cell-title">비행 23회</p><div class="plot-host" id="all-plot"></div></div>
+  </div>
+  <figcaption><b>두 계수의 참 posterior와 근사.</b> 실선 위에서는 참 log posterior가, 점선 위에서는 근사의 로그가 최댓값보다 1 또는 3만큼 작다. 점은 $\beta_{\text{MAP}}$, 가로선은 $\beta_1=0$이다. 두 그림의 세로 눈금이 다르다.</figcaption>
+</figure>
+
+<p>여섯 비행에서 참 posterior는 $\beta_1$이 작은 쪽으로 길게 뻗어 있다. 근사의 타원은 $\beta_{\text{MAP}}$를 중심으로 점대칭이어서 아래쪽으로만 길게 뻗은 모양을 나타내지 못한다. $\beta_1$이 양수일 확률은 근사로 0.085, 수치적분으로 0.0012다. 비행 23회에서는 0.013과 0.0009다.</p>
+
+<h2 id="predict">70도의 확률을 구간으로 답한다</h2>
+
+<p>처음의 70도로 돌아가자. $x=5$이므로 log odds는 $\beta_0+5\beta_1$이다. $\beta$를 근사한 정규분포로 보면 이 <a href="291-multivariate-normal.html#thm-linear-image">일차결합</a>도 정규분포를 따른다. 평균은 약 −4.04, 분산은 $0.770-2\cdot5\cdot0.0273+5^2\cdot0.3441\approx9.10$, 표준편차는 약 3.02다. Log odds의 가운데 95%는 −9.95부터 1.87까지이고, 두 끝을 $\frac1{1+e^{-t}}$에 대입하면 확률은 0.00부터 0.87까지다. 0.00은 반올림한 값이고 0은 아니다.</p>
+
+<figure id="fig-ranges">
+  <div class="plot-host" id="ranges-plot"></div>
+  <figcaption><b>70도에서 고리가 상할 확률의 95% credible interval.</b> 속이 빈 점은 $\beta_{\text{MAP}}$를 대입한 확률이다. 네 구간은 위에서부터 0.00–0.87, 0.00–0.26, 0.09–0.47, 0.06–0.43이다.</figcaption>
+</figure>
+
+<p>여섯 비행에서 근사한 구간의 오른쪽 끝은 수치적분한 값의 세 배가 넘는다. 비행 23회에서는 두 구간이 훨씬 가깝다. 다만 두 자료는 비행의 수뿐 아니라 발사 때의 온도도 다르므로, 수가 늘어서 가까워졌다고만 할 수는 없다.</p>
+
+<p>다음 비행에서 고리가 상할 확률을 한 수로 답해 보자. 계수를 정하면 다음 비행의 결과는 앞의 결과와 독립이라고 가정하고, 계수마다 구한 확률을 <a href="332-posterior-predictive-distribution.html#thm-predictive">posterior로 평균</a>한다. 근사에서는 log odds가 정규분포를 따르므로 $\frac1{1+e^{-t}}$을 그 분포로 평균하는 적분 하나만 컴퓨터로 구하면 된다.</p>
+
+<div class="table-wrap" id="table-predict">
+<table class="explain">
+  <caption><b>다음 비행에서 고리가 상할 확률을 세 가지로 구한 값</b></caption>
+  <thead><tr><th>자료와 온도</th><th>MAP 대입</th><th>근사로 평균</th><th>수치적분</th></tr></thead>
+  <tbody>
+    <tr><th>6회, 70도</th><td>0.017</td><td>0.124</td><td>0.034</td></tr>
+    <tr><th>6회, 60도</th><td>0.982</td><td>0.868</td><td>0.959</td></tr>
+    <tr><th>23회, 70도</th><td>0.233</td><td>0.246</td><td>0.220</td></tr>
+    <tr><th>23회, 60도</th><td>0.753</td><td>0.723</td><td>0.766</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>마지막 열은 참 posterior로 평균한 값이다. 표의 네 경우에서는 $\beta_{\text{MAP}}$를 대입한 값이 근사로 평균한 값보다 여기에 더 가깝다. 평균할 때 쓴 정규분포가 참 posterior와 다르기 때문이다. 여섯 비행의 70도에서 $\beta_1\gt0$인 부분이 평균에 보탠 값은 근사에서 0.060, 참 posterior에서 0.001이다. 나머지 부분이 보탠 값도 0.064와 0.033으로 다르다. 다른 온도에서는 근사로 평균한 값이 더 가까울 수도 있다.</p>
+
+<p>수치적분한 값도 이 모형과 prior에서의 답이고, 실제로 상하는 비율은 아니다.</p>
+
+<h2 id="wrong">한 점의 굽은 정도로는 알 수 없는 모양</h2>
+
+<p><b>최댓점이 안쪽에 없을 때.</b> 모종판 다섯에서 모두 싹이 텄다면 posterior의 확률밀도함수는 $0\lt\theta\lt1$에서 $6\theta^5$이다. 1에 가까워질수록 커지기만 하므로 최댓점이 없다. 1까지 포함해도 최댓점은 끝이고 그곳의 기울기는 0이 아니다. 그래서 $\theta$에서는 정의를 쓸 수 없다. Log odds로 바꾸면 확률밀도함수가 $\theta^6(1-\theta)$에 비례하므로 $\theta=\frac67$에 해당하는 곳에 최댓점이 있어 근사를 구할 수 있다.</p>
+
+<figure id="fig-edge">
+  <div class="plot-host" id="edge-plot"></div>
+  <figcaption><b>다섯 판에서 모두 싹이 텄을 때의 posterior.</b> Uniform prior를 썼다.</figcaption>
+</figure>
+
+<p><b>꼭대기가 너무 평평할 때.</b> 확률밀도함수 $f$가 $e^{-\theta^4}$에 비례하면 최댓점 0은 안쪽에 있지만 그곳에서 $\ln f$의 이계도함수가 0이다. $J=0$이라 $\frac1J$을 구할 수 없다.</p>
+
+<p><b>봉우리가 둘일 때.</b> <a href="330-conjugate-priors.html#caution">휜 동전</a>의 앞면이 나올 확률이 0.2 근처이거나 0.8 근처라고 믿어, $\alpha=5$, $\beta=17$인 beta distribution과 $\alpha=17$, $\beta=5$인 것을 반씩 섞어 prior로 정하자. 열 번 던져 앞면이 다섯 번 나오면 posterior는 $\alpha=10$, $\beta=22$인 것과 $\alpha=22$, $\beta=10$인 것을 반씩 섞은 분포다. 섞은 두 분포는 0.5를 중심으로 서로 대칭이고 앞면과 뒷면이 다섯 번씩이라, 두 분포에서 이 자료가 나올 확률이 같기 때문이다. 그래서 posterior도 대칭이고, 앞면이 나올 확률이 0.5보다 작을 확률은 0.5다. 왼쪽 최댓점 0.300에서 구한 근사는 표준편차가 0.084이고, 이 확률을 0.992로 어림한다.</p>
+
+<figure id="fig-two">
+  <div class="plot-host" id="two-plot"></div>
+  <figcaption><b>왼쪽 봉우리에서 구한 근사에는 오른쪽 봉우리가 없다.</b> 검은 실선이 참 posterior, 청록색 점선이 근사다.</figcaption>
+</figure>
+
+<h2 id="answer">처음 질문에 답하기</h2>
+
+<div class="box key" id="key-answer">
+  <p class="box-label">처음 질문의 답</p>
+  <p>손쉬운 근사는 log posterior를 안쪽 최댓점 근처에서 이차식으로 바꾸어 정규분포를 얻는 Laplace approximation이다. 평균은 그 최댓점이고, covariance matrix는 그곳에서 구한 log posterior의 Hessian matrix에 음의 부호를 붙인 행렬의 역행렬이다. Log posterior가 그 근처에서 $C^2$이고 음의 부호를 붙인 행렬이 positive definite일 때 쓸 수 있다.</p>
+  <p>최댓점 한 곳의 위치와 굽은 정도만 쓰므로, 한쪽으로 긴 모양과 다른 봉우리를 나타내지 못한다. 여섯 비행에서 70도에 고리가 상할 확률의 가운데 95%는 근사로 0.00–0.87, 수치적분으로 0.00–0.26이다.</p>
+</div>
+
+<h3 id="open">아직 남은 질문</h3>
+
+<p>최댓점 하나만 보지 않고 분포 전체와 비교해 가장 가까운 정규분포를 찾을 수는 없을까? 이 질문은 <a href="952-approximate-inference.html">variational inference</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li>안쪽 최댓점에서 구한 log posterior의 Hessian matrix에 음의 부호를 붙인 행렬 $J$가 positive definite라고 하자. 그 점에서 log posterior를 이차식으로 바꾸고 지수로 올려 전체 적분을 1로 맞추면, 평균이 최댓점이고 covariance matrix가 $J^{-1}$인 정규분포를 얻는다. 모르는 값이 하나이면 분산은 $\frac1J$이다.</li>
+    <li>같은 posterior라도 변수를 바꾸면 근사가 달라질 수 있다. 모종판 다섯의 예에서는 log odds에서 근사하자 $\theta$가 1보다 클 확률이 0이 되고 가운데 95%가 참 구간에 가까워졌다.</li>
+    <li>$\theta$를 정하면 시행이 서로 독립이고 일어날 확률이 모두 $\theta$이며 prior가 uniform distribution이라고 하자. 일어난 비율이 0과 1 사이의 수로 그대로이고 횟수가 늘면 근사는 점점 잘 맞는다. 최댓점이 안쪽에 없거나 $J$가 positive definite가 아니면 쓸 수 없고, 기운 모양이나 봉우리가 여럿인 모양에서는 크게 틀릴 수 있다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-nine">
+  <p class="box-label">1 · 열 판 가운데 아홉 판</p>
+  <p>모종판 열 판 가운데 아홉 판에서 싹이 텄다. Prior는 0부터 1까지의 uniform distribution이다. $\theta$에서 Laplace approximation을 구하고, 그 근사의 가운데 95%를 구하자. 1보다 큰 끝을 1로 바꾸면 여전히 가운데 95%일까?</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>$\ln f=9\ln\theta+\ln(1-\theta)+(\text{상수})$의 최댓점은 0.9다. $J=\frac9{0.81}+\frac1{0.01}\approx111.1$이므로 분산은 0.009, 표준편차는 약 0.095다. $0.9\pm1.96\cdot0.095$에서 0.71–1.09를 얻는다.</p>
+    <p>1보다 큰 끝을 1로 바꾸면 가운데 95%가 아니다. 이 근사에서 $\theta$가 1보다 클 확률이 약 14.6%이므로 $\theta$가 0.71과 1 사이일 확률은 약 83%다. 복습할 곳은 <a href="#def-laplace">정의</a>와 <a href="#compare">참 답과 비교한 절</a>이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-robot">
+  <p class="box-label">2 · 로봇의 위치</p>
+  <p><a href="330-conjugate-priors.html#balance">복도의 로봇</a>의 위치를 모른다. Prior는 평균 100 m, 분산 36 m²인 정규분포다. 위치를 세 번 측정한 값의 평균은 110 m다. 오차는 위치와 독립이고 서로도 독립이며, 평균 0, 분산 64 m²인 정규분포를 따른다. Laplace approximation은 참 posterior와 얼마나 다른가?</p>
+  <details>
+    <summary>답 보기</summary>
+    <p>똑같다. Log posterior는 <a href="330-conjugate-priors.html#parabolas">이차식 둘의 합</a>이라 이차식으로 바꾸어도 달라지지 않는다. $J=\frac1{36}+\frac3{64}=\frac{43}{576}$이므로 분산은 약 13.40 m²이고, 최댓점은 약 106.28 m다. 복습할 곳은 <a href="#peak">로그를 이차식으로 바꾼 절</a>이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-sentences">
+  <p class="box-label">3 · 틀린 문장 고치기</p>
+  <p>다음 문장은 모두 틀렸다. 바르게 고치자.</p>
+  <ul>
+    <li>가: 안쪽 최댓점에서 log posterior의 Hessian matrix가 $-4$와 $-1$을 대각성분으로 하는 대각행렬이면, 근사의 covariance matrix는 이 행렬의 역행렬이다.</li>
+    <li>나: 안쪽 봉우리가 하나뿐이면 Laplace approximation은 참 posterior와 거의 같다.</li>
+    <li>다: Uniform prior에서 모종판이 아주 많으면, 모두 싹이 터도 $\theta$에서 Laplace approximation을 구할 수 있다.</li>
+  </ul>
+  <details>
+    <summary>답 보기</summary>
+    <ul>
+      <li>가: 부호를 먼저 바꾼다. Covariance matrix의 대각성분은 $\frac14$과 1이다. 부호를 바꾸지 않으면 분산이 음수가 된다.</li>
+      <li>나: 많이 다를 수 있다. 여섯 비행의 posterior는 봉우리가 하나뿐이지만 $\beta_1$이 양수일 확률이 근사로는 0.085, 수치적분으로는 0.0012다.</li>
+      <li>다: $n$판에서 모두 싹이 트면 $0\lt\theta\lt1$에서 posterior의 확률밀도함수는 $(n+1)\theta^n$이다. $n$이 커도 안쪽에 최댓점이 없다.</li>
+    </ul>
+    <p>복습할 곳은 <a href="#def-laplace-matrix">행렬로 쓴 정의</a>, <a href="#six">여섯 비행</a>, <a href="#wrong">안쪽 최댓점이 없는 예</a>다.</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  function byId(id) { return document.getElementById(id); }
+  function sig(t) { return 1 / (1 + Math.exp(-t)); }
+  function normal(x, m, s) { return Math.exp(-(x - m) * (x - m) / (2 * s * s)) / (s * Math.sqrt(2 * Math.PI)); }
+  function lnBeta(a, b) {
+    /* a, b는 자연수. B(a, b)의 로그 */
+    var s = -Math.log(a);
+    for (var i = 1; i < b; i++) s += Math.log(i / (a + i));
+    return s;
+  }
+  function beta(t, a, b) {
+    if (t <= 0 || t >= 1) return 0;
+    return Math.exp((a - 1) * Math.log(t) + (b - 1) * Math.log(1 - t) - lnBeta(a, b));
+  }
+  var small = { l: 34, r: 12, t: 14, b: 40 };
+  var SIX = [[57, 1], [63, 1], [67, 0], [70, 0], [72, 0], [73, 0]];
+  var ALL = [53, 57, 58, 63, 70, 70, 75].map(function (T) { return [T, 1]; }).concat(
+    [66, 67, 67, 67, 68, 69, 70, 70, 72, 73, 75, 76, 76, 78, 79, 81].map(function (T) { return [T, 0]; }));
+
+  /* 첫 그림 */
+  var DRAWS = [[0.6, -2.1], [-0.85, -1.4], [0.8, -1.25], [-0.6, -1.8], [0.75, -2.0], [-1.2, -1.25], [-0.8, -0.95], [-0.25, -0.85], [-1.1, -0.4], [-0.45, -1.45],
+    [-1.1, -0.25], [-1.65, -0.4], [0.3, -2.35], [-0.7, -1.15], [1.0, -0.95], [-0.6, -0.5], [-0.05, -1.65], [-1.6, -0.75], [0.3, -1.0], [0.9, -0.4],
+    [-0.45, -1.7], [-0.95, -1.5], [0.75, -1.05], [0.35, -0.8], [0.45, -0.45], [1.1, -1.15], [-1.1, -1.35], [-2.55, -0.45], [-1.6, -1.9], [1.05, -0.7]];
+  function flightPlot(id, list, label) {
+    Plot.create(byId(id), { x: [55, 75], y: [-0.06, 1.06], xTicks: [55, 60, 65, 70, 75], yTicks: [0, 0.5, 1], aspect: 0.8, maxWidth: 340, pad: small, xLabel: '온도(화씨)', label: label }, function (fig) {
+      fig.line([70, 0], [70, 1], { cls: 'warm dashed' });
+      list.forEach(function (b) {
+        var path = fig.curve(function (T) { return sig(b[0] + b[1] * (T - 65)); }, { cls: 'accent' });
+        if (list.length > 1) { path.style.strokeWidth = 1.2; path.style.strokeOpacity = 0.6; }
+      });
+      SIX.forEach(function (d) { fig.point(d, { cls: 'curve', r: 4 }); });
+      list.forEach(function (b) { fig.point([70, sig(b[0] + b[1] * 5)], { cls: 'warm', r: 2.8 }); });
+      if (list.length === 1) fig.text([70, 0.017], '0.017', { cls: 'warm', dx: 7, dy: -9 });
+    });
+  }
+  flightPlot('one-plot', [[-0.0163, -0.8042]], '여섯 비행의 결과와 계수 한 쌍으로 그린 확률의 곡선. 70도에서 약 0.017이다');
+  flightPlot('many-plot', DRAWS, '여섯 비행의 결과와 posterior에서 뽑은 계수 30쌍으로 그린 확률의 곡선. 70도의 확률이 26가지다');
+
+  /* 모종판 */
+  var S = Math.sqrt(0.032);
+  function lf(t) { return 4 * Math.log(t / 0.8) + Math.log((1 - t) / 0.2); }
+  Plot.create(byId('log-plot'), { x: [0, 1.3], y: [-4, 0.5], xTicks: [0, 0.4, 0.8, 1.2], yTicks: [-4, -2, 0], aspect: 0.85, maxWidth: 340, pad: small, label: '로그 posterior와 0.8에서 맞닿은 포물선' }, function (fig) {
+    fig.curve(lf, { from: 0.15, to: 0.9995, cls: 'curve' });
+    fig.curve(function (t) { return -31.25 / 2 * (t - 0.8) * (t - 0.8); }, { cls: 'accent dashed' });
+    fig.point([0.8, 0], { cls: 'curve', r: 4 });
+  });
+  Plot.create(byId('density-plot'), { x: [0, 1.3], y: [0, 2.8], xTicks: [0, 0.4, 0.8, 1.2], yTicks: [0, 1, 2], aspect: 0.85, maxWidth: 340, pad: small, xLabel: 'θ', label: '참 posterior와 평균 0.8, 표준편차 0.179인 정규분포. 정규분포는 1보다 큰 쪽에도 넓이가 있다' }, function (fig) {
+    for (var i = 0; i < 60; i++) fig.rect([1 + i * 0.005, 0], [1 + (i + 1) * 0.005, normal(1 + (i + 0.5) * 0.005, 0.8, S)], { cls: 'fill-warm' });
+    fig.curve(function (t) { return beta(t, 5, 2); }, { to: 1, cls: 'curve' });
+    fig.curve(function (t) { return normal(t, 0.8, S); }, { cls: 'accent dashed' });
+  });
+
+  /* log odds */
+  var M = Math.log(2.5), SO = Math.sqrt(0.7);
+  Plot.create(byId('odds-plot'), { x: [-2.5, 5], y: [0, 0.55], xTicks: [-2, 0, 2, 4], yTicks: [0, 0.25, 0.5], aspect: 0.85, maxWidth: 340, pad: small, xLabel: 'log odds', label: 'log odds의 참 확률밀도함수와 근사한 정규분포' }, function (fig) {
+    fig.curve(function (t) { var p = sig(t); return beta(p, 5, 2) * p * (1 - p); }, { cls: 'curve' });
+    fig.curve(function (t) { return normal(t, M, SO); }, { cls: 'accent dashed' });
+  });
+  Plot.create(byId('back-plot'), { x: [0, 1.3], y: [0, 2.8], xTicks: [0, 0.4, 0.8, 1.2], yTicks: [0, 1, 2], aspect: 0.85, maxWidth: 340, pad: small, xLabel: 'θ', label: '확률로 되돌린 근사와 참 posterior. 둘 다 0과 1 사이에만 있다' }, function (fig) {
+    fig.curve(function (t) { return beta(t, 5, 2); }, { to: 1, cls: 'curve' });
+    fig.curve(function (t) { return t <= 0 || t >= 1 ? 0 : normal(Math.log(t / (1 - t)), M, SO) / (t * (1 - t)); }, { to: 1, cls: 'accent dashed' });
+  });
+
+  /* 판을 늘리는 조작 그림. 구간은 미리 계산한 값이다. */
+  var ROWS = [
+    ['0.1318', '0.449–1.151', '0.359–0.957'], ['0.0569', '0.552–1.048', '0.482–0.940'],
+    ['0.0127', '0.625–0.975', '0.581–0.918'], ['0.0008', '0.676–0.924', '0.651–0.894'],
+    ['0.0001보다 작음', '0.712–0.888', '0.699–0.873'], ['0.0001보다 작음', '0.738–0.862', '0.731–0.855'],
+    ['0.0001보다 작음', '0.756–0.844', '0.753–0.840'], ['0.0001보다 작음', '0.769–0.831', '0.767–0.829']];
+  var input = byId('more-n');
+  function count() { return 5 * Math.pow(2, Number(input.value)); }
+  var more = Plot.create(byId('more-plot'), { x: [-4.4, 4.8], y: [0, 0.5], xTicks: [-4, -2, 0, 2, 4], yTicks: [0, 0.2, 0.4], aspect: 0.6, maxWidth: 460, pad: small, xLabel: '(θ − 0.8) ÷ 근사의 표준편차', label: '판의 수에 따라 표준정규분포에 가까워지는 참 posterior와 θ=1의 위치' }, function (fig) {
+    var n = count(), s = Math.sqrt(0.16 / n), k = Math.round(0.8 * n);
+    fig.line([0.2 / s, 0], [0.2 / s, 0.46], { cls: 'warm dashed' });
+    if (0.2 / s < 4.6) fig.text([0.2 / s, 0.46], 'θ = 1', { cls: 'warm', anchor: 'middle', dy: -4 });
+    fig.curve(function (z) { return s * beta(0.8 + s * z, k + 1, n - k + 1); }, { to: Math.min(4.8, 0.2 / s), cls: 'curve' });
+    fig.curve(function (z) { return normal(z, 0, 1); }, { cls: 'accent dashed' });
+  });
+  function writeMore() {
+    var row = ROWS[Number(input.value)];
+    byId('more-value').textContent = count();
+    byId('more-over').textContent = row[0];
+    byId('more-approx').textContent = row[1];
+    byId('more-true').textContent = row[2];
+  }
+  input.addEventListener('input', function () { writeMore(); more.redraw(); });
+  writeMore();
+  more.redraw();
+
+  /* 등고선: 최댓점에서 여러 방향으로 나가 로그가 정해진 만큼 작아지는 곳을 찾는다. */
+  function contourPlot(id, data, b, J, opts) {
+    function lp(u, v) {
+      return data.reduce(function (acc, d) { var t = u + v * (d[0] - 65); return acc + d[1] * t - Math.log(1 + Math.exp(-Math.abs(t))) - Math.max(t, 0); }, -(u * u + v * v) / 2);
+    }
+    var top = lp(b[0], b[1]);
+    Plot.create(byId(id), Object.assign({ aspect: 1, maxWidth: 340, pad: small, xLabel: 'β₀', yLabel: 'β₁' }, opts), function (fig) {
+      fig.line([opts.x[0], 0], [opts.x[1], 0], { cls: 'muted' });
+      [1, 3].forEach(function (drop) {
+        var exact = [], oval = [];
+        for (var i = 0; i <= 96; i++) {
+          var a = 2 * Math.PI * i / 96, c = Math.cos(a), e = Math.sin(a) * opts.ratio;
+          var lo = 0, hi = 40;
+          for (var k = 0; k < 50; k++) { var m = (lo + hi) / 2; if (top - lp(b[0] + m * c, b[1] + m * e) < drop) lo = m; else hi = m; }
+          exact.push([b[0] + lo * c, b[1] + lo * e]);
+          var r = Math.sqrt(2 * drop / (J[0] * c * c + 2 * J[1] * c * e + J[2] * e * e));
+          oval.push([b[0] + r * c, b[1] + r * e]);
+        }
+        for (i = 0; i < 96; i++) {
+          fig.line(exact[i], exact[i + 1], { cls: 'curve' });
+          if (i % 2 === 0) fig.line(oval[i], oval[i + 1], { cls: 'accent' });
+        }
+      });
+      fig.point(b, { cls: 'curve', r: 4 });
+    });
+  }
+  contourPlot('six-plot', SIX, [-0.01628, -0.80423], [1.30171, 0.10328, 2.91456], { x: [-3, 3], y: [-3.5, 1], xTicks: [-3, 3], yTicks: [-3, -2, -1, 1], ratio: 0.7, label: '여섯 비행의 참 log posterior의 등고선과 근사의 타원. 참 등고선은 아래로 더 길다' });
+  contourPlot('all-plot', ALL, [-0.03953, -0.23085], [4.28403, 9.86796, 116.82306], { x: [-2, 2], y: [-0.7, 0.1], xTicks: [-2, 2], yTicks: [-0.6, -0.4, -0.2], ratio: 0.2, label: '비행 23회의 참 log posterior의 등고선과 근사의 타원. 두 모양이 여섯 비행보다 가깝다' });
+
+  /* 70도의 구간 */
+  Plot.create(byId('ranges-plot'), { x: [0, 1], y: [0, 6], xTicks: [0, 0.25, 0.5, 0.75, 1], yTicks: [], aspect: 0.62, maxWidth: 460, pad: { l: 14, r: 16, t: 8, b: 42 }, xLabel: '70도에서 상할 확률', label: '여섯 비행과 비행 23회의 95% 구간을 근사와 수치적분으로 구해 비교한 그림' }, function (fig) {
+    [[5, 0, 0.867, 0.0173, 'accent', '6회, 근사'], [3.7, 0, 0.2585, 0.0173, 'curve', '6회, 수치적분'],
+      [2.1, 0.0923, 0.4747, 0.2326, 'accent', '23회, 근사'], [0.8, 0.0645, 0.4282, 0.2326, 'curve', '23회, 수치적분']].forEach(function (r) {
+      fig.line([r[1], r[0]], [r[2], r[0]], { cls: r[4] }).style.strokeWidth = 5;
+      fig.point([r[3], r[0]], { cls: 'hollow', r: 4.5 });
+      fig.text([r[2], r[0]], r[5], r[2] > 0.7 ? { dx: 0, dy: -10, anchor: 'end' } : { dx: 10, dy: 5 });
+    });
+  });
+
+  /* 끝과 두 봉우리 */
+  Plot.create(byId('edge-plot'), { x: [0, 1.2], y: [0, 6.6], xTicks: [0, 0.25, 0.5, 0.75, 1], yTicks: [0, 3, 6], aspect: 0.55, maxWidth: 420, pad: small, xLabel: 'θ', label: '0부터 1까지 계속 커지는 확률밀도함수. θ의 5제곱에 6을 곱한 함수다' }, function (fig) {
+    fig.line([1, 0], [1, 6], { cls: 'muted dashed' });
+    fig.curve(function (t) { return 6 * Math.pow(t, 5); }, { to: 1, cls: 'curve' });
+    fig.point([1, 6], { cls: 'hollow' });
+  });
+  Plot.create(byId('two-plot'), { x: [0, 1], y: [0, 5.2], xTicks: [0, 0.3, 0.5, 0.7, 1], yTicks: [0, 2, 4], aspect: 0.6, maxWidth: 440, pad: small, xLabel: '앞면이 나올 확률', label: '봉우리가 둘인 posterior와 왼쪽 봉우리에서 구한 정규분포' }, function (fig) {
+    fig.curve(function (t) { return (beta(t, 10, 22) + beta(t, 22, 10)) / 2; }, { cls: 'curve' });
+    fig.curve(function (t) { return normal(t, 0.300015, 0.083704); }, { cls: 'accent dashed' });
+  });
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
