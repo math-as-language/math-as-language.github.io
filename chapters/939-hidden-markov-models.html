@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hidden Markov model · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="machine-learning">
 <meta name="book:order" content="4985">
 <meta name="book:summary" content="상태는 보이지 않고 그 흔적만 보이는 사슬에서, 지금 상태의 확률을 길이에 비례하는 셈으로 구할 수 있는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
+<script src="../assets/js/plot.js" defer></script>
 <meta name="description" content="상태는 보이지 않고 그 흔적만 보이는 사슬에서, 지금 상태의 확률을 길이에 비례하는 셈으로 구할 수 있는가?">
-<meta name="robots" content="noindex">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/939-hidden-markov-models.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
 <meta property="og:title" content="Hidden Markov model">
@@ -36,7 +37,756 @@
   <p class="lead">상태는 보이지 않고 그 흔적만 보이는 사슬에서, 지금 상태의 확률을 길이에 비례하는 셈으로 구할 수 있는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">주사위는 보이지 않고 눈만 보인다</h2>
+
+<p>딜러가 주사위를 계속 던진다. 대개 공정한 주사위를 쓰지만, 가끔 6이 잘 나오는 속임수 주사위로 바꾼다. 손이 가려져 있어 주사위는 보이지 않는다.</p>
+
+<p class="question">눈이 하나 더 나올 때마다, 처음부터 다시 계산하지 않고 지금 속임수 주사위일 확률을 고칠 수 있을까?</p>
+
+<figure id="fig-rolls">
+  <svg class="plot" viewBox="0 0 339.5 232" width="339.5" height="232" role="img" aria-label="위는 공정한 주사위, 가려진 손, 속임수 주사위. 아래는 나온 눈 100개이고 6에 색을 칠했다. 100번째 눈 아래의 굵은 칸에 물음표가 있다.">
+    <rect x="4.0" y="6.0" width="104.0" height="58.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.2;rx:8"/>
+    <text x="56.0" y="29.0" class="label" text-anchor="middle">공정한 주사위</text>
+    <text x="56.0" y="50.0" class="tick" text-anchor="middle">눈마다 1/6</text>
+    <rect x="118.0" y="6.0" width="104.0" height="58.0" style="fill:var(--ink-soft);stroke:none;rx:8"/>
+    <text x="170" y="42" text-anchor="middle" style="fill:var(--paper);font-size:14px;font-weight:600">가려진 손</text>
+    <rect x="232.0" y="6.0" width="104.0" height="58.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.2;rx:8"/>
+    <text x="284.0" y="29.0" class="label" text-anchor="middle">속임수 주사위</text>
+    <text x="284.0" y="50.0" class="tick" text-anchor="middle">6이 1/2</text>
+    <text x="13.0" y="97.0" class="tick" text-anchor="middle">4</text>
+    <text x="29.4" y="97.0" class="tick" text-anchor="middle">1</text>
+    <text x="45.8" y="97.0" class="tick" text-anchor="middle">2</text>
+    <text x="62.2" y="97.0" class="tick" text-anchor="middle">4</text>
+    <text x="78.6" y="97.0" class="tick" text-anchor="middle">3</text>
+    <text x="95.0" y="97.0" class="tick" text-anchor="middle">2</text>
+    <rect x="103.9" y="82.5" width="15.0" height="19.0" style="fill:var(--accent);rx:3"/>
+    <text x="111.4" y="97.0" text-anchor="middle" style="fill:var(--paper);font-size:13px;font-weight:700">6</text>
+    <text x="127.8" y="97.0" class="tick" text-anchor="middle">3</text>
+    <text x="144.2" y="97.0" class="tick" text-anchor="middle">4</text>
+    <text x="160.6" y="97.0" class="tick" text-anchor="middle">2</text>
+    <text x="177.0" y="97.0" class="tick" text-anchor="middle">2</text>
+    <text x="193.4" y="97.0" class="tick" text-anchor="middle">1</text>
+    <text x="209.8" y="97.0" class="tick" text-anchor="middle">1</text>
+    <text x="226.2" y="97.0" class="tick" text-anchor="middle">1</text>
+    <text x="242.6" y="97.0" class="tick" text-anchor="middle">3</text>
+    <text x="259.0" y="97.0" class="tick" text-anchor="middle">2</text>
+    <text x="275.4" y="97.0" class="tick" text-anchor="middle">1</text>
+    <rect x="284.3" y="82.5" width="15.0" height="19.0" style="fill:var(--accent);rx:3"/>
+    <text x="291.8" y="97.0" text-anchor="middle" style="fill:var(--paper);font-size:13px;font-weight:700">6</text>
+    <rect x="300.7" y="82.5" width="15.0" height="19.0" style="fill:var(--accent);rx:3"/>
+    <text x="308.2" y="97.0" text-anchor="middle" style="fill:var(--paper);font-size:13px;font-weight:700">6</text>
+    <text x="324.6" y="97.0" class="tick" text-anchor="middle">5</text>
+    <text x="13.0" y="122.0" class="tick" text-anchor="middle">4</text>
+    <text x="29.4" y="122.0" class="tick" text-anchor="middle">1</text>
+    <text x="45.8" y="122.0" class="tick" text-anchor="middle">5</text>
+    <rect x="54.7" y="107.5" width="15.0" height="19.0" style="fill:var(--accent);rx:3"/>
+    <text x="62.2" y="122.0" text-anchor="middle" style="fill:var(--paper);font-size:13px;font-weight:700">6</text>
+    <text x="78.6" y="122.0" class="tick" text-anchor="middle">4</text>
+    <text x="95.0" y="122.0" class="tick" text-anchor="middle">5</text>
+    <text x="111.4" y="122.0" class="tick" text-anchor="middle">1</text>
+    <rect x="120.3" y="107.5" width="15.0" height="19.0" style="fill:var(--accent);rx:3"/>
+    <text x="127.8" y="122.0" text-anchor="middle" style="fill:var(--paper);font-size:13px;font-weight:700">6</text>
+    <text x="144.2" y="122.0" class="tick" text-anchor="middle">3</text>
+    <rect x="153.1" y="107.5" width="15.0" height="19.0" style="fill:var(--accent);rx:3"/>
+    <text x="160.6" y="122.0" text-anchor="middle" style="fill:var(--paper);font-size:13px;font-weight:700">6</text>
+    <text x="177.0" y="122.0" class="tick" text-anchor="middle">4</text>
+    <text x="193.4" y="122.0" class="tick" text-anchor="middle">4</text>
+    <text x="209.8" y="122.0" class="tick" text-anchor="middle">4</text>
+    <text x="226.2" y="122.0" class="tick" text-anchor="middle">2</text>
+    <rect x="235.1" y="107.5" width="15.0" height="19.0" style="fill:var(--accent);rx:3"/>
+    <text x="242.6" y="122.0" text-anchor="middle" style="fill:var(--paper);font-size:13px;font-weight:700">6</text>
+    <text x="259.0" y="122.0" class="tick" text-anchor="middle">1</text>
+    <text x="275.4" y="122.0" class="tick" text-anchor="middle">4</text>
+    <rect x="284.3" y="107.5" width="15.0" height="19.0" style="fill:var(--accent);rx:3"/>
+    <text x="291.8" y="122.0" text-anchor="middle" style="fill:var(--paper);font-size:13px;font-weight:700">6</text>
+    <text x="308.2" y="122.0" class="tick" text-anchor="middle">4</text>
+    <text x="324.6" y="122.0" class="tick" text-anchor="middle">1</text>
+    <rect x="5.5" y="132.5" width="15.0" height="19.0" style="fill:var(--accent);rx:3"/>
+    <text x="13.0" y="147.0" text-anchor="middle" style="fill:var(--paper);font-size:13px;font-weight:700">6</text>
+    <text x="29.4" y="147.0" class="tick" text-anchor="middle">4</text>
+    <text x="45.8" y="147.0" class="tick" text-anchor="middle">2</text>
+    <text x="62.2" y="147.0" class="tick" text-anchor="middle">2</text>
+    <text x="78.6" y="147.0" class="tick" text-anchor="middle">3</text>
+    <rect x="87.5" y="132.5" width="15.0" height="19.0" style="fill:var(--accent);rx:3"/>
+    <text x="95.0" y="147.0" text-anchor="middle" style="fill:var(--paper);font-size:13px;font-weight:700">6</text>
+    <text x="111.4" y="147.0" class="tick" text-anchor="middle">3</text>
+    <text x="127.8" y="147.0" class="tick" text-anchor="middle">1</text>
+    <text x="144.2" y="147.0" class="tick" text-anchor="middle">5</text>
+    <text x="160.6" y="147.0" class="tick" text-anchor="middle">4</text>
+    <text x="177.0" y="147.0" class="tick" text-anchor="middle">4</text>
+    <rect x="185.9" y="132.5" width="15.0" height="19.0" style="fill:var(--accent);rx:3"/>
+    <text x="193.4" y="147.0" text-anchor="middle" style="fill:var(--paper);font-size:13px;font-weight:700">6</text>
+    <text x="209.8" y="147.0" class="tick" text-anchor="middle">5</text>
+    <rect x="218.7" y="132.5" width="15.0" height="19.0" style="fill:var(--accent);rx:3"/>
+    <text x="226.2" y="147.0" text-anchor="middle" style="fill:var(--paper);font-size:13px;font-weight:700">6</text>
+    <rect x="235.1" y="132.5" width="15.0" height="19.0" style="fill:var(--accent);rx:3"/>
+    <text x="242.6" y="147.0" text-anchor="middle" style="fill:var(--paper);font-size:13px;font-weight:700">6</text>
+    <text x="259.0" y="147.0" class="tick" text-anchor="middle">3</text>
+    <rect x="267.9" y="132.5" width="15.0" height="19.0" style="fill:var(--accent);rx:3"/>
+    <text x="275.4" y="147.0" text-anchor="middle" style="fill:var(--paper);font-size:13px;font-weight:700">6</text>
+    <text x="291.8" y="147.0" class="tick" text-anchor="middle">3</text>
+    <text x="308.2" y="147.0" class="tick" text-anchor="middle">4</text>
+    <rect x="317.1" y="132.5" width="15.0" height="19.0" style="fill:var(--accent);rx:3"/>
+    <text x="324.6" y="147.0" text-anchor="middle" style="fill:var(--paper);font-size:13px;font-weight:700">6</text>
+    <text x="13.0" y="172.0" class="tick" text-anchor="middle">5</text>
+    <text x="29.4" y="172.0" class="tick" text-anchor="middle">2</text>
+    <rect x="38.3" y="157.5" width="15.0" height="19.0" style="fill:var(--accent);rx:3"/>
+    <text x="45.8" y="172.0" text-anchor="middle" style="fill:var(--paper);font-size:13px;font-weight:700">6</text>
+    <text x="62.2" y="172.0" class="tick" text-anchor="middle">1</text>
+    <text x="78.6" y="172.0" class="tick" text-anchor="middle">5</text>
+    <text x="95.0" y="172.0" class="tick" text-anchor="middle">5</text>
+    <text x="111.4" y="172.0" class="tick" text-anchor="middle">2</text>
+    <text x="127.8" y="172.0" class="tick" text-anchor="middle">1</text>
+    <text x="144.2" y="172.0" class="tick" text-anchor="middle">5</text>
+    <text x="160.6" y="172.0" class="tick" text-anchor="middle">2</text>
+    <text x="177.0" y="172.0" class="tick" text-anchor="middle">3</text>
+    <text x="193.4" y="172.0" class="tick" text-anchor="middle">4</text>
+    <text x="209.8" y="172.0" class="tick" text-anchor="middle">4</text>
+    <text x="226.2" y="172.0" class="tick" text-anchor="middle">2</text>
+    <text x="242.6" y="172.0" class="tick" text-anchor="middle">2</text>
+    <text x="259.0" y="172.0" class="tick" text-anchor="middle">5</text>
+    <text x="275.4" y="172.0" class="tick" text-anchor="middle">2</text>
+    <text x="291.8" y="172.0" class="tick" text-anchor="middle">1</text>
+    <text x="308.2" y="172.0" class="tick" text-anchor="middle">3</text>
+    <text x="324.6" y="172.0" class="tick" text-anchor="middle">2</text>
+    <text x="13.0" y="197.0" class="tick" text-anchor="middle">1</text>
+    <text x="29.4" y="197.0" class="tick" text-anchor="middle">3</text>
+    <text x="45.8" y="197.0" class="tick" text-anchor="middle">5</text>
+    <rect x="54.7" y="182.5" width="15.0" height="19.0" style="fill:var(--accent);rx:3"/>
+    <text x="62.2" y="197.0" text-anchor="middle" style="fill:var(--paper);font-size:13px;font-weight:700">6</text>
+    <text x="78.6" y="197.0" class="tick" text-anchor="middle">3</text>
+    <rect x="87.5" y="182.5" width="15.0" height="19.0" style="fill:var(--accent);rx:3"/>
+    <text x="95.0" y="197.0" text-anchor="middle" style="fill:var(--paper);font-size:13px;font-weight:700">6</text>
+    <text x="111.4" y="197.0" class="tick" text-anchor="middle">5</text>
+    <text x="127.8" y="197.0" class="tick" text-anchor="middle">1</text>
+    <text x="144.2" y="197.0" class="tick" text-anchor="middle">1</text>
+    <text x="160.6" y="197.0" class="tick" text-anchor="middle">5</text>
+    <rect x="169.5" y="182.5" width="15.0" height="19.0" style="fill:var(--accent);rx:3"/>
+    <text x="177.0" y="197.0" text-anchor="middle" style="fill:var(--paper);font-size:13px;font-weight:700">6</text>
+    <text x="193.4" y="197.0" class="tick" text-anchor="middle">2</text>
+    <text x="209.8" y="197.0" class="tick" text-anchor="middle">3</text>
+    <text x="226.2" y="197.0" class="tick" text-anchor="middle">3</text>
+    <text x="242.6" y="197.0" class="tick" text-anchor="middle">5</text>
+    <rect x="251.5" y="182.5" width="15.0" height="19.0" style="fill:var(--accent);rx:3"/>
+    <text x="259.0" y="197.0" text-anchor="middle" style="fill:var(--paper);font-size:13px;font-weight:700">6</text>
+    <text x="275.4" y="197.0" class="tick" text-anchor="middle">5</text>
+    <text x="291.8" y="197.0" class="tick" text-anchor="middle">1</text>
+    <rect x="300.7" y="182.5" width="15.0" height="19.0" style="fill:var(--accent);rx:3"/>
+    <text x="308.2" y="197.0" text-anchor="middle" style="fill:var(--paper);font-size:13px;font-weight:700">6</text>
+    <text x="324.6" y="197.0" class="tick" text-anchor="middle">5</text>
+    <rect x="316.1" y="206.0" width="17.0" height="21.0" style="fill:var(--paper);stroke:var(--accent);stroke-width:3;rx:3"/>
+    <text x="324.6" y="222.0" class="label accent" text-anchor="middle">?</text>
+    <text x="309.6" y="222.0" class="label accent" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">지금 속임수 주사위일 확률?</text>
+  </svg>
+  <figcaption><b>눈은 보이지만 주사위는 보이지 않는다.</b> 나온 눈 100개를 왼쪽 위부터 한 줄에 스무 개씩 적었다. 색을 칠한 칸이 6이다.</figcaption>
+</figure>
+
+<p>6은 공정한 주사위에서도 나오므로, 눈만 보고 어느 주사위인지 단정할 수는 없다. 그래서 확률을 구한다. 규칙은 다음과 같이 정한다.</p>
+
+<ul>
+  <li><b>눈.</b> 공정한 주사위에서는 눈마다 확률이 $\frac16$이다. 속임수 주사위에서는 6이 $\frac12$, 나머지 다섯 눈이 $\frac1{10}$씩이다.</li>
+  <li><b>바꾸는 확률.</b> 던질 때마다, 바로 앞에 공정한 주사위를 썼으면 0.1의 확률로, 속임수 주사위를 썼으면 0.2의 확률로 다른 주사위로 바꾼다.</li>
+  <li><b>처음.</b> 첫 주사위는 두 가지가 반반이다.</li>
+</ul>
+
+<p>그림의 눈 100개는 이 규칙대로 주사위를 100번 던지는 모의실험을 컴퓨터로 한 번 해서 얻었다.</p>
+
+<h2 id="model">Hidden Markov model: 보이지 않는 번호가 이어진다</h2>
+
+<p>공정한 주사위를 1번, 속임수 주사위를 2번이라고 하자. $t$번째에 쓴 주사위의 번호를 $z_t$, 나온 눈을 $x_t$로 쓴다. <a href="935-mixture-models.html#mixture">Mixture model</a>에서도 보이지 않는 번호를 뽑고 그 번호의 분포에서 값을 뽑았다. 그때는 번호를 매번 독립으로 뽑았지만, 이번에는 바로 앞의 번호에 따라 뽑는다.</p>
+
+<p>첫 눈이 6이라고 하자. 1번이면서 6이 나올 확률은 $\frac12\cdot\frac16=\frac1{12}$, 2번이면서 6이 나올 확률은 $\frac12\cdot\frac12=\frac14$이다. 6이 나왔다는 것을 알 때 2번일 확률은 <a href="046-conditional-probability.html#formula-conditional">조건부확률</a>의 정의에 따라 구한다.</p>
+$$\frac{\frac14}{\frac1{12}+\frac14}=\frac34$$
+
+<p>이어서 3과 6이 나왔다. 세 번 던진 주사위의 번호를 차례로 적은 것을 경로라고 하자. 경로가 2, 2, 1이고 눈이 차례로 6, 3, 6일 확률은 얼마일까?</p>
+
+<figure id="fig-model">
+  <svg class="plot" viewBox="0 0 339.5 270" width="339.5" height="270" role="img" aria-label="세 시각마다 state 1과 2가 있고, 앞 시각의 state에서 다음 state로 가는 화살표에 확률을 적었다. 굵은 경로 2, 2, 1에서 눈 6, 3, 6이 나온다.">
+    <text x="58.0" y="18.0" class="axis-label" text-anchor="middle">1번째</text>
+    <text x="176.0" y="18.0" class="axis-label" text-anchor="middle">2번째</text>
+    <text x="294.0" y="18.0" class="axis-label" text-anchor="middle">3번째</text>
+    <path d="M76.0 62.0L157.0 62.0" style="fill:none;stroke:var(--muted);stroke-width:1.2"/>
+    <path d="M157.0 62.0L150.7 59.0L150.7 65.0Z" style="fill:var(--muted)"/>
+    <path d="M72.3 72.9L160.9 140.5" style="fill:none;stroke:var(--muted);stroke-width:1.2"/>
+    <path d="M160.9 140.5L157.7 134.2L154.0 139.1Z" style="fill:var(--muted)"/>
+    <path d="M72.3 141.1L160.9 73.5" style="fill:none;stroke:var(--muted);stroke-width:1.2"/>
+    <path d="M160.9 73.5L154.0 74.9L157.7 79.8Z" style="fill:var(--muted)"/>
+    <path d="M76.0 152.0L157.0 152.0" style="fill:none;stroke:var(--accent);stroke-width:3"/>
+    <path d="M157.0 152.0L150.7 149.0L150.7 155.0Z" style="fill:var(--accent)"/>
+    <path d="M194.0 62.0L275.0 62.0" style="fill:none;stroke:var(--muted);stroke-width:1.2"/>
+    <path d="M275.0 62.0L268.7 59.0L268.7 65.0Z" style="fill:var(--muted)"/>
+    <path d="M190.3 72.9L278.9 140.5" style="fill:none;stroke:var(--muted);stroke-width:1.2"/>
+    <path d="M278.9 140.5L275.7 134.2L272.0 139.1Z" style="fill:var(--muted)"/>
+    <path d="M190.3 141.1L278.9 73.5" style="fill:none;stroke:var(--accent);stroke-width:3"/>
+    <path d="M278.9 73.5L272.0 74.9L275.7 79.8Z" style="fill:var(--accent)"/>
+    <path d="M194.0 152.0L275.0 152.0" style="fill:none;stroke:var(--muted);stroke-width:1.2"/>
+    <path d="M275.0 152.0L268.7 149.0L268.7 155.0Z" style="fill:var(--muted)"/>
+    <text x="117.0" y="55.0" class="tick" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">0.9</text>
+    <text x="90.0" y="80.0" class="tick" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">0.1</text>
+    <text x="90.0" y="141.0" class="tick" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">0.2</text>
+    <text x="117.0" y="169.0" class="label accent" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">0.8</text>
+    <text x="208.0" y="141.0" class="label accent" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">0.2</text>
+    <circle cx="58" cy="62" r="17" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.2"/>
+    <text x="58.0" y="67.0" class="label" text-anchor="middle">1</text>
+    <circle cx="58" cy="152" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2.4"/>
+    <text x="58.0" y="157.0" class="label" text-anchor="middle">2</text>
+    <circle cx="176" cy="62" r="17" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.2"/>
+    <text x="176.0" y="67.0" class="label" text-anchor="middle">1</text>
+    <circle cx="176" cy="152" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2.4"/>
+    <text x="176.0" y="157.0" class="label" text-anchor="middle">2</text>
+    <circle cx="294" cy="62" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2.4"/>
+    <text x="294.0" y="67.0" class="label" text-anchor="middle">1</text>
+    <circle cx="294" cy="152" r="17" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.2"/>
+    <text x="294.0" y="157.0" class="label" text-anchor="middle">2</text>
+    <path d="M58.0 170.0L58.0 226.0" style="fill:none;stroke:var(--accent);stroke-width:3"/>
+    <path d="M58.0 226.0L61.0 219.7L55.0 219.7Z" style="fill:var(--accent)"/>
+    <path d="M176.0 170.0L176.0 226.0" style="fill:none;stroke:var(--accent);stroke-width:3"/>
+    <path d="M176.0 226.0L179.0 219.7L173.0 219.7Z" style="fill:var(--accent)"/>
+    <path d="M311.0 68.0C340.0 100.0 338.0 190.0 312.0 228.0" style="fill:none;stroke:var(--accent);stroke-width:3"/>
+    <path d="M309.0 233.0L311.5 223.5L317.0 228.0Z" style="fill:var(--accent)"/>
+    <text x="66.0" y="203.0" class="label accent" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">1/2</text>
+    <text x="184.0" y="203.0" class="label accent" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">1/10</text>
+    <text x="318.0" y="203.0" class="label accent" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">1/6</text>
+    <rect x="43.0" y="230.0" width="30.0" height="30.0" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.4;rx:5"/>
+    <text x="58.0" y="250.0" class="label" text-anchor="middle">6</text>
+    <rect x="161.0" y="230.0" width="30.0" height="30.0" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.4;rx:5"/>
+    <text x="176.0" y="250.0" class="label" text-anchor="middle">3</text>
+    <rect x="279.0" y="230.0" width="30.0" height="30.0" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.4;rx:5"/>
+    <text x="294.0" y="250.0" class="label" text-anchor="middle">6</text>
+    <text x="20.0" y="110.0" class="label accent" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">1/2</text>
+    <path d="M24.0 116.0L42.0 139.0" style="fill:none;stroke:var(--accent);stroke-width:3"/>
+    <path d="M42.0 139.0L40.5 132.2L35.7 135.9Z" style="fill:var(--accent)"/>
+    <text x="117.0" y="250.0" class="axis-label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">나온 눈</text>
+    <text x="235.0" y="250.0" class="axis-label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">나온 눈</text>
+  </svg>
+  <figcaption><b>경로와 눈이 함께 나올 확률.</b> 동그라미는 보이지 않는 주사위, 네모는 나온 눈이다. 굵은 화살표를 따라 적힌 여섯 수를 곱하면, 주사위가 2, 2, 1의 차례이고 눈이 6, 3, 6일 확률이다.</figcaption>
+</figure>
+
+<p>첫 번호의 확률에 첫 눈의 확률을 곱한다. 이어서 다음 번호가 나올 확률과 그 번호에서 눈이 나올 확률을 번갈아 곱한다.</p>
+$$\tfrac12\cdot\tfrac12\cdot0.8\cdot\tfrac1{10}\cdot0.2\cdot\tfrac16=\tfrac1{1500}$$
+
+<p>이 곱이 모형의 정의다. <a href="385-markov-chain.html#def-transition-matrix">Markov chain</a>에서처럼 번호 하나하나를 state라고 하고, state $i$에서 다음에 $j$로 갈 확률 $p_{ij}$를 행렬 $P$의 $i$행 $j$열에 적는다. 그 장에서는 시각을 0부터 셌지만 여기서는 1부터 센다.</p>
+$$P=\begin{pmatrix}0.9&amp;0.1\\0.2&amp;0.8\end{pmatrix}$$
+
+<div class="box definition" id="def-hmm">
+  <p class="box-label">정의 · hidden Markov model</p>
+  <p>State는 $1,\ldots,k$이고 관측은 이산확률변수다($k\ge1$). 다음 세 가지를 정한다. $P$와 $f_j$는 시각이 달라도 같다.</p>
+  <ul>
+    <li>$\mu_1(j)$: 첫 state가 $j$일 확률</li>
+    <li>$p_{ij}$: 지금 state가 $i$일 때 다음 state가 $j$일 확률. transition matrix $P$의 성분이다.</li>
+    <li>$f_j(x)$: state가 $j$일 때 $x$를 관측할 확률. <b>emission probability</b>라고 한다.</li>
+  </ul>
+  <p>State $z_1,\ldots,z_n$은 보이지 않고 $x_1,\ldots,x_n$만 관측한다($n\ge1$). 둘의 joint distribution이 다음과 같은 모형을 <b>hidden Markov model</b>(은닉 마르코프 모형)이라고 한다. $n=1$이면 앞의 두 인자만 있다.</p>
+  $$\mu_1(z_1)f_{z_1}(x_1)\prod_{t=2}^np_{z_{t-1}z_t}f_{z_t}(x_t)$$
+</div>
+
+<p>관측한 값도 $x_t$로 쓴다. 이 곱에서 모형의 성질 세 가지를 얻는다.</p>
+
+<ul>
+  <li><b>State는 Markov chain이다.</b> 관측의 모든 값에 걸쳐 더하면 $f$의 합이 1이므로, 경로의 확률은 $\mu_1(z_1)p_{z_1z_2}\cdots p_{z_{n-1}z_n}$이다. 확률이 양수이고 $i$에서 끝난 경로 뒤에 $j$를 이으면 확률은 $p_{ij}$배가 된다. 그래서 다음 state가 $j$일 조건부확률은 $p_{ij}$이고, $i$보다 앞의 state에 따라 달라지지 않는다.</li>
+  <li><b>State를 모두 알면 관측은 서로 독립이다.</b> 확률이 양수인 경로에서 정의의 곱을 경로의 확률로 나누면 $f_{z_1}(x_1)\cdots f_{z_n}(x_n)$이 남는다. 그래서 $x_t$는 그때의 state의 분포 $f_{z_t}$를 따른다.</li>
+  <li><b>값이 이산인 유한 mixture model도 이 모형으로 나타낼 수 있다.</b> $P$의 모든 행이 $\mu_1$과 같으면 정의의 곱은 시각마다 $\mu_1(z_t)f_{z_t}(x_t)$를 곱한 것이다. 그러면 시각이 다른 쌍 $(z_t,x_t)$는 서로 독립이다. 확률이 0인 번호를 빼면 mixture model과 같다.</li>
+</ul>
+
+<p>이제 눈 6, 3, 6을 보고 지금, 즉 셋째가 2번일 확률을 구하자. 첫 눈에서처럼 2번인 경우의 확률을 전체로 나눈다. 경로마다 눈 6, 3, 6과 함께 나올 확률을 구한다. 분자는 셋째가 2인 네 확률의 합, 분모는 여덟 확률의 합이다.</p>
+
+<div class="table-wrap" id="table-paths">
+<table>
+  <caption>경로와 눈 6, 3, 6이 함께 나올 확률</caption>
+  <thead><tr><th>앞의 두 번호</th><th>셋째가 1</th><th>셋째가 2</th></tr></thead>
+  <tbody>
+  <tr><th>1, 1</th><td>$\frac3{1600}$</td><td>$\frac1{1600}$</td></tr>
+  <tr><th>1, 2</th><td>$\frac1{36000}$</td><td>$\frac1{3000}$</td></tr>
+  <tr><th>2, 1</th><td>$\frac1{800}$</td><td>$\frac1{2400}$</td></tr>
+  <tr><th>2, 2</th><td>$\frac1{1500}$</td><td>$\frac1{125}$</td></tr>
+  <tr><th>합</th><td>$\frac{11}{2880}$</td><td>$\frac3{320}$</td></tr>
+  </tbody>
+</table>
+</div>
+$$\frac{\frac3{320}}{\frac{11}{2880}+\frac3{320}}=\frac{27}{38}\approx0.711$$
+
+<div class="box attempt" id="attempt-paths">
+  <p class="box-label">시도 · 눈 100개에서도 경로를 모두 적는다</p>
+  <p>이번에는 경로마다 눈 100개와 함께 나올 확률을 구한다. 마지막이 2인 것의 합을 전체의 합으로 나누면 맞는 답이 나온다.</p>
+  <p class="verdict"><b>막힌 곳.</b> 눈이 하나 늘 때마다 경로의 수는 2배가 된다. 100개면 $2^{100}$개, 약 $1.27\times10^{30}$개다. 경로 하나에 곱셈이 199번이다.</p>
+</div>
+
+<p>그런데 표를 만들 때 같은 계산을 되풀이했다. 경로 1, 1, 2와 2, 1, 2의 마지막 두 인자는 모두 $0.1\cdot\frac12$이다. 둘째가 1이고 셋째가 2라는 것이 같기 때문이다.</p>
+
+<h2 id="forward">Forward recursion: 같은 state에서 끝난 경로를 더해 둔다</h2>
+
+<p>둘째 시각까지의 경로는 넷이다. 경로 1, 1이 눈 6, 3과 함께 나올 확률은 $\frac12\cdot\frac16\cdot0.9\cdot\frac16=\frac1{80}$이다. 이런 확률 넷을 둘째가 1인 것끼리, 2인 것끼리 더한다. 셋째 시각에는 이 두 합만 있으면 된다.</p>
+
+<figure id="fig-merge">
+  <svg class="plot" viewBox="0 0 339.5 204" width="339.5" height="204" role="img" aria-label="둘째 시각까지의 경로 넷이 눈 6, 3과 함께 나올 확률을 둘째 state마다 더하면 1/48과 1/48이다. 1번의 합에는 0.1과 1/2을, 2번의 합에는 0.8과 1/2을 곱해 더하면 3/320이다.">
+    <text x="66.0" y="20.0" class="axis-label" text-anchor="middle">둘째까지의 경로</text>
+    <text x="186.0" y="20.0" class="axis-label" text-anchor="middle">더한 값</text>
+    <text x="300.0" y="20.0" class="axis-label" text-anchor="middle">셋째가 2</text>
+    <text x="10.0" y="55.0" class="label" text-anchor="start">1 → 1</text>
+    <text x="66.0" y="55.0" class="tick" text-anchor="start">1/80</text>
+    <text x="10.0" y="87.0" class="label" text-anchor="start">2 → 1</text>
+    <text x="66.0" y="87.0" class="tick" text-anchor="start">1/120</text>
+    <text x="10.0" y="143.0" class="label" text-anchor="start">1 → 2</text>
+    <text x="66.0" y="143.0" class="tick" text-anchor="start">1/1200</text>
+    <text x="10.0" y="175.0" class="label" text-anchor="start">2 → 2</text>
+    <text x="66.0" y="175.0" class="tick" text-anchor="start">1/50</text>
+    <path d="M112.0 50.0L154.0 62.0" style="fill:none;stroke:var(--muted);stroke-width:1.4"/>
+    <path d="M154.0 62.0L148.8 57.3L147.1 63.2Z" style="fill:var(--muted)"/>
+    <path d="M112.0 82.0L154.0 70.0" style="fill:none;stroke:var(--muted);stroke-width:1.4"/>
+    <path d="M154.0 70.0L147.1 68.8L148.8 74.7Z" style="fill:var(--muted)"/>
+    <path d="M112.0 138.0L154.0 150.0" style="fill:none;stroke:var(--muted);stroke-width:1.4"/>
+    <path d="M154.0 150.0L148.8 145.3L147.1 151.2Z" style="fill:var(--muted)"/>
+    <path d="M112.0 170.0L154.0 158.0" style="fill:none;stroke:var(--muted);stroke-width:1.4"/>
+    <path d="M154.0 158.0L147.1 156.8L148.8 162.7Z" style="fill:var(--muted)"/>
+    <circle cx="173" cy="66" r="17" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.2"/>
+    <text x="173.0" y="71.0" class="label" text-anchor="middle">1</text>
+    <circle cx="173" cy="154" r="17" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.2"/>
+    <text x="173.0" y="159.0" class="label" text-anchor="middle">2</text>
+    <text x="173.0" y="100.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">1/48</text>
+    <text x="173.0" y="188.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">1/48</text>
+    <path d="M191.0 69.0L280.0 104.0" style="fill:none;stroke:var(--accent);stroke-width:2.4"/>
+    <path d="M280.0 104.0L275.2 98.9L273.0 104.5Z" style="fill:var(--accent)"/>
+    <path d="M191.0 151.0L280.0 116.0" style="fill:none;stroke:var(--accent);stroke-width:2.4"/>
+    <path d="M280.0 116.0L273.0 115.5L275.2 121.1Z" style="fill:var(--accent)"/>
+    <circle cx="300" cy="110" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2.4"/>
+    <text x="300.0" y="115.0" class="label" text-anchor="middle">2</text>
+    <text x="244.0" y="72.0" class="label accent" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">× 0.1 × 1/2</text>
+    <text x="244.0" y="160.0" class="label accent" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">× 0.8 × 1/2</text>
+    <text x="300.0" y="145.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">3/320</text>
+  </svg>
+  <figcaption><b>같은 시각에 같은 state에서 끝난 경로의 확률을 더한다.</b> 셋째가 2일 때 곱할 두 수는 둘째 state가 같으면 같다. 그래서 먼저 더하고, 합마다 그 두 수를 한 번씩만 곱한다.</figcaption>
+</figure>
+
+<p><a href="045-network-optimization.html#key-distance">동적 계획법</a>과 생각이 같다. 그때는 지점마다 가장 짧은 거리 하나를 적었고, 여기서는 state마다 경로의 확률을 더한 값 하나를 적는다.</p>
+
+<div class="box theorem" id="thm-forward">
+  <p class="box-label">정리 · forward recursion</p>
+  <p>Hidden Markov model에서 $t$번째까지의 관측이 $x_1,\ldots,x_t$이고 $t$번째 state가 $j$일 확률을 $\alpha_t(j)$로 쓰자.</p>
+  $$\alpha_t(j)=P(x_1,\ldots,x_t,\,z_t=j)$$
+  <p>그러면 다음이 성립한다. 둘째 식은 $2\le t\le n$일 때다.</p>
+  $$\begin{aligned}\alpha_1(j)&amp;=\mu_1(j)f_j(x_1)\\\alpha_t(j)&amp;=\Bigl(\sum_{i=1}^k\alpha_{t-1}(i)p_{ij}\Bigr)\\&amp;\qquad\times f_j(x_t)\\\sum_{j=1}^k\alpha_t(j)&amp;=P(x_1,\ldots,x_t)\end{aligned}$$
+</div>
+
+<p>증명은 세 단계다.</p>
+
+<ol id="proof-forward">
+  <li><b>$t$번째까지의 확률도 정의와 같은 꼴의 곱이다.</b> $t$번째 뒤의 관측과 state를 마지막부터 모두 더해 없앤다. 마지막 관측에 걸쳐 더하면 $\sum_xf_j(x)=1$이고, 그다음 마지막 state에 걸쳐 더하면 $\sum_jp_{ij}=1$이다. 이렇게 한 시각씩 없애면 $t$번째 시각까지의 인자만 남는다.</li>
+  <li><b>$z_t=j$인 경로의 곱을 모두 더하면 recursion이 나온다.</b> $z_t=j$이고 바로 앞 state가 $i$인 경로에는 모두 마지막 두 인자 $p_{ij}f_j(x_t)$가 있다. 이 인자를 밖으로 묶으면 나머지의 합은 $\alpha_{t-1}(i)$다. $i$마다 구해 더하면 둘째 식이다. $t=1$이면 $z_1=j$인 경로가 하나뿐이라 첫째 식이다.</li>
+  <li><b>$\alpha_t(j)$를 $j$마다 더하면 관측의 확률이다.</b> $t$번째 state는 $1,\ldots,k$ 가운데 꼭 하나이기 때문이다.</li>
+</ol>
+
+<div class="table-wrap" id="table-forward">
+<table>
+  <caption>눈 6, 3, 6에서 구한 $\alpha_t$</caption>
+  <thead><tr><th>시각 $t$</th><th>1</th><th>2</th><th>3</th></tr></thead>
+  <tbody>
+  <tr><th>$\alpha_t(1)$</th><td>$\frac1{12}$</td><td>$\frac1{48}$</td><td>$\frac{11}{2880}$</td></tr>
+  <tr><th>$\alpha_t(2)$</th><td>$\frac14$</td><td>$\frac1{48}$</td><td>$\frac3{320}$</td></tr>
+  <tr><th>합</th><td>$\frac13$</td><td>$\frac1{24}$</td><td>$\frac{19}{1440}$</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>시각 3의 열은 여덟 경로의 표에서 구한 합과 같다. 이제 곱셈의 수를 세자. 첫 시각에는 $k$번이다. 그다음부터는 시각마다 $j$ 하나에 $p_{ij}$를 $k$번, $f_j$를 한 번 곱하므로 $k^2+k$번이다. 모두 더하면 $k+(n-1)(k^2+k)$번이고, $k=2$, $n=100$이면 596번이다. State의 수 $k$가 정해져 있으면 길이 $n$의 일차식이다.</p>
+
+<h2 id="filtering">Filtering: 옮기고, 곱하고, 나눈다</h2>
+
+<p>둘째 눈까지 보았을 때 $\alpha_2(1)$과 $\alpha_2(2)$는 모두 $\frac1{48}$이다. 지금 속임수 주사위일 확률도 $\frac1{48}$일까? 아니다. $\alpha_2(2)$에는 눈 6, 3이 나올 확률까지 들어 있다. 눈을 이미 보았으므로 두 수의 합 $\frac1{24}$로 나누어야 하고, 답은 $\frac12$이다.</p>
+
+<div class="box definition" id="def-filtering">
+  <p class="box-label">정의 · filtering</p>
+  <p>$P(x_1,\ldots,x_t)\gt0$이라고 하자. $t$번째까지의 관측만 쓰는 조건부확률 $P(z_t=j\mid x_1,\ldots,x_t)$를 state $j$마다 구하는 일을 <b>filtering</b>이라고 한다.</p>
+</div>
+
+<p>나누기를 마지막까지 미루면 컴퓨터에서 문제가 생긴다. 이 예에서 눈 하나의 확률은 어느 주사위에서나 $\frac12$ 이하다. 그래서 $n$개를 본 뒤의 $\alpha_n(j)$는 $2^{-n}$ 이하다. 널리 쓰는 <a href="115-numerical-methods.html#def-floating-point">floating point</a> 형식 binary64에서 가장 작은 양수는 $2^{-1074}$이다. 눈이 1,100개면 $\alpha_n(j)$의 참값을 가장 가까운 수로 반올림해도 0이다. 이런 underflow가 생기면 나눌 때 $\frac00$이 된다.</p>
+
+<p>그래서 시각마다 나눈다. 첫 눈 6을 본 뒤의 확률 $\frac14$, $\frac34$에서 시작해, 둘째 눈 3을 보고 고쳐 보자.</p>
+
+<figure id="fig-step">
+  <svg class="plot" viewBox="0 0 339.5 212" width="339.5" height="212" role="img" aria-label="1번과 2번의 막대 네 쌍. 첫 눈을 본 뒤 첫 주사위의 확률은 1/4과 3/4, 둘째 눈을 보기 전 둘째 주사위의 확률은 3/8과 5/8이다. 눈 3의 확률을 곱하면 1/16과 1/16, 합으로 나누면 1/2과 1/2이다.">
+    <rect x="12.0" y="117.5" width="28.0" height="32.5" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.4"/>
+    <text x="26.0" y="111.5" class="label" text-anchor="middle">1/4</text>
+    <text x="26.0" y="166.0" class="tick" text-anchor="middle">1</text>
+    <rect x="46.0" y="52.5" width="28.0" height="97.5" style="fill:var(--accent)"/>
+    <text x="60.0" y="46.5" class="label" text-anchor="middle">3/4</text>
+    <text x="60.0" y="166.0" class="tick" text-anchor="middle">2</text>
+    <path d="M6.0 150.0L80.0 150.0" class="axis"/>
+    <text x="43.0" y="188.0" class="axis-label" text-anchor="middle">첫 눈 뒤</text>
+    <rect x="96.0" y="101.2" width="28.0" height="48.8" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.4"/>
+    <text x="110.0" y="95.2" class="label" text-anchor="middle">3/8</text>
+    <text x="110.0" y="166.0" class="tick" text-anchor="middle">1</text>
+    <rect x="130.0" y="68.8" width="28.0" height="81.2" style="fill:var(--accent)"/>
+    <text x="144.0" y="62.8" class="label" text-anchor="middle">5/8</text>
+    <text x="144.0" y="166.0" class="tick" text-anchor="middle">2</text>
+    <path d="M90.0 150.0L164.0 150.0" class="axis"/>
+    <text x="127.0" y="188.0" class="axis-label" text-anchor="middle">둘째 눈을</text>
+    <text x="127.0" y="205.0" class="axis-label" text-anchor="middle">보기 전 <tspan font-style="italic">q</tspan>₂</text>
+    <rect x="180.0" y="141.9" width="28.0" height="8.1" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.4"/>
+    <text x="194.0" y="135.9" class="label" text-anchor="middle">1/16</text>
+    <text x="194.0" y="166.0" class="tick" text-anchor="middle">1</text>
+    <rect x="214.0" y="141.9" width="28.0" height="8.1" style="fill:var(--accent)"/>
+    <text x="228.0" y="135.9" class="label" text-anchor="middle">1/16</text>
+    <text x="228.0" y="166.0" class="tick" text-anchor="middle">2</text>
+    <path d="M174.0 150.0L248.0 150.0" class="axis"/>
+    <text x="211.0" y="188.0" class="axis-label" text-anchor="middle">눈 3의 확률을</text>
+    <text x="211.0" y="205.0" class="axis-label" text-anchor="middle">곱한 뒤</text>
+    <rect x="264.0" y="85.0" width="28.0" height="65.0" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.4"/>
+    <text x="278.0" y="79.0" class="label" text-anchor="middle">1/2</text>
+    <text x="278.0" y="166.0" class="tick" text-anchor="middle">1</text>
+    <rect x="298.0" y="85.0" width="28.0" height="65.0" style="fill:var(--accent)"/>
+    <text x="312.0" y="79.0" class="label" text-anchor="middle">1/2</text>
+    <text x="312.0" y="166.0" class="tick" text-anchor="middle">2</text>
+    <path d="M258.0 150.0L332.0 150.0" class="axis"/>
+    <text x="295.0" y="188.0" class="axis-label" text-anchor="middle">합으로</text>
+    <text x="295.0" y="205.0" class="axis-label" text-anchor="middle">나눈 뒤</text>
+  </svg>
+  <figcaption><b>눈 하나마다 확률을 고치는 차례.</b> 빈 막대는 공정한 주사위(1), 칠한 막대는 속임수 주사위(2)다. 셋째 쌍은 합이 $\frac18$이라 아직 확률분포가 아니다.</figcaption>
+</figure>
+
+<ol>
+  <li><b>옮긴다.</b> 첫 눈만 보았을 때 둘째가 2일 확률은 $q_2(2)=\frac14\cdot0.1+\frac34\cdot0.8=\frac58$이다. <a href="385-markov-chain.html#formula-distribution">분포를 적은 행벡터를 $P$의 왼쪽에 곱하는</a> 계산이다.</li>
+  <li><b>곱한다.</b> 눈 3의 확률을 곱하면 1번은 $\frac38\cdot\frac16=\frac1{16}$, 2번은 $\frac58\cdot\frac1{10}=\frac1{16}$이다.</li>
+  <li><b>나눈다.</b> 두 수의 합을 $c_2$로 쓰면 $c_2=\frac18$이다. 나누면 둘 다 $\frac12$이다.</li>
+</ol>
+
+<p>나눈 뒤의 확률을 $\hat\alpha_t(j)$로 쓰고 ‘알파 햇’이라고 읽는다.</p>
+
+<div class="box theorem" id="thm-filtering">
+  <p class="box-label">정리 · 시각마다 나누는 forward recursion</p>
+  <p>$P(x_1,\ldots,x_n)\gt0$이라고 하자. $q_1=\mu_1$로 두고 $t=1,\ldots,n$의 차례로 다음을 구한다.</p>
+  $$\begin{aligned}q_t(j)&amp;=\sum_{i=1}^k\hat\alpha_{t-1}(i)p_{ij}\quad(t\ge2)\\c_t&amp;=\sum_{j=1}^kq_t(j)f_j(x_t)\\\hat\alpha_t(j)&amp;=\frac{q_t(j)f_j(x_t)}{c_t}\end{aligned}$$
+  <p>그러면 $\hat\alpha_t(j)=P(z_t=j\mid x_1,\ldots,x_t)$이고 $P(x_1,\ldots,x_n)=c_1c_2\cdots c_n$이다.</p>
+</div>
+
+<p>증명. 관측 전체의 확률이 양수이므로, 앞부분 $x_1,\ldots,x_t$의 확률도 양수다. 첫 시각에는 $q_1(j)f_j(x_1)=\alpha_1(j)$이고 그 합은 $c_1=P(x_1)$이다. 나누면 $\hat\alpha_1(j)=P(z_1=j\mid x_1)$이다.</p>
+
+<p>이제 $\hat\alpha_{t-1}$까지 맞다고 하자. 즉 $\hat\alpha_{t-1}(i)=\alpha_{t-1}(i)/P(x_1,\ldots,x_{t-1})$이다. Forward recursion의 양변을 $P(x_1,\ldots,x_{t-1})$로 나눈다.</p>
+$$\begin{aligned}&amp;\frac{\alpha_t(j)}{P(x_1,\ldots,x_{t-1})}\\&amp;=\Bigl(\sum_i\hat\alpha_{t-1}(i)p_{ij}\Bigr)f_j(x_t)\\&amp;=q_t(j)f_j(x_t)\end{aligned}$$
+
+<p>$j$마다 더하면 오른쪽은 $c_t$, 왼쪽은 다음 값이 된다.</p>
+$$\begin{aligned}c_t&amp;=\frac{P(x_1,\ldots,x_t)}{P(x_1,\ldots,x_{t-1})}\\&amp;=P(x_t\mid x_1,\ldots,x_{t-1})\end{aligned}$$
+
+<p>앞의 식을 이 $c_t$로 나누면 구하려던 $\hat\alpha_t(j)=\alpha_t(j)/P(x_1,\ldots,x_t)$를 얻는다. $c_1,\ldots,c_n$을 모두 곱하면 차례로 약분되어 $P(x_1,\ldots,x_n)$만 남는다. $\blacksquare$</p>
+
+<p>새 눈이 나오면 지난 눈을 다시 꺼낼 필요가 없다. 한 시각 이전의 확률 $k$개와 새 눈만 있으면 된다. 곱셈의 수는 나누지 않을 때와 같고 나눗셈이 시각마다 $k$번 더해진다. 그러므로 $k$가 정해져 있으면, 지금 state의 확률을 길이에 비례하는 계산으로 구할 수 있다. 지금 state만 묻는다면 $c_t$를 모두 곱할 필요도 없다. $c_t$의 참값이 0이면 이 모형에서 나올 수 없는 기록이므로 멈춘다. 컴퓨터로 구한 값이 0이면 반올림 때문일 수도 있다.</p>
+
+<figure id="fig-filter">
+  <svg class="plot" viewBox="0 0 339.5 232" width="339.5" height="232" role="img" aria-label="시각마다 그때까지 나온 눈만으로 구한, 그때의 주사위가 속임수일 확률의 꺾은선. 마지막 값은 0.32다. 실제로 속임수 주사위를 쓴 시각에는 빗금을 그었다.">
+    <defs><pattern id="loaded-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V6" style="stroke:var(--warm);stroke-width:2.4"/></pattern></defs>
+    <rect x="36.0" y="34.0" width="1.4" height="144.0" style="fill:url(#loaded-hatch);opacity:.55"/>
+    <rect x="75.3" y="34.0" width="2.7" height="144.0" style="fill:url(#loaded-hatch);opacity:.55"/>
+    <rect x="126.7" y="34.0" width="18.9" height="144.0" style="fill:url(#loaded-hatch);opacity:.55"/>
+    <rect x="170.0" y="34.0" width="13.5" height="144.0" style="fill:url(#loaded-hatch);opacity:.55"/>
+    <rect x="191.7" y="34.0" width="2.7" height="144.0" style="fill:url(#loaded-hatch);opacity:.55"/>
+    <rect x="264.7" y="34.0" width="2.7" height="144.0" style="fill:url(#loaded-hatch);opacity:.55"/>
+    <path d="M36.0 178.0L304.0 178.0" class="grid"/>
+    <text x="30.0" y="182.0" class="tick" text-anchor="end">0</text>
+    <path d="M36.0 106.0L304.0 106.0" class="grid"/>
+    <text x="30.0" y="110.0" class="tick" text-anchor="end">0.5</text>
+    <path d="M36.0 34.0L304.0 34.0" class="grid"/>
+    <text x="30.0" y="38.0" class="tick" text-anchor="end">1</text>
+    <text x="36.0" y="210.0" class="tick" text-anchor="middle">1</text>
+    <text x="87.4" y="210.0" class="tick" text-anchor="middle">20</text>
+    <text x="141.6" y="210.0" class="tick" text-anchor="middle">40</text>
+    <text x="195.7" y="210.0" class="tick" text-anchor="middle">60</text>
+    <text x="249.9" y="210.0" class="tick" text-anchor="middle">80</text>
+    <text x="304.0" y="210.0" class="tick" text-anchor="middle">100</text>
+    <path d="M52.2 182.0L52.2 191.0" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+    <path d="M82.0 182.0L82.0 191.0" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+    <path d="M84.7 182.0L84.7 191.0" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+    <path d="M98.3 182.0L98.3 191.0" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+    <path d="M109.1 182.0L109.1 191.0" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+    <path d="M114.5 182.0L114.5 191.0" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+    <path d="M128.0 182.0L128.0 191.0" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+    <path d="M136.2 182.0L136.2 191.0" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+    <path d="M144.3 182.0L144.3 191.0" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+    <path d="M157.8 182.0L157.8 191.0" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+    <path d="M174.1 182.0L174.1 191.0" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+    <path d="M179.5 182.0L179.5 191.0" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+    <path d="M182.2 182.0L182.2 191.0" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+    <path d="M187.6 182.0L187.6 191.0" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+    <path d="M195.7 182.0L195.7 191.0" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+    <path d="M203.8 182.0L203.8 191.0" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+    <path d="M260.7 182.0L260.7 191.0" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+    <path d="M266.1 182.0L266.1 191.0" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+    <path d="M279.6 182.0L279.6 191.0" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+    <path d="M293.2 182.0L293.2 191.0" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+    <path d="M301.3 182.0L301.3 191.0" class="line" style="stroke:var(--ink);stroke-width:1.8"/>
+    <path d="M36.0 124.0L38.7 141.4L41.4 151.0L44.1 156.0L46.8 158.5L49.5 159.7L52.2 118.8L54.9 138.3L57.7 149.4L60.4 155.1L63.1 158.1L65.8 159.5L68.5 160.3L71.2 160.6L73.9 160.8L76.6 160.9L79.3 160.9L82.0 120.1L84.7 84.5L87.4 116.5L90.1 137.0L92.8 148.6L95.6 154.8L98.3 113.5L101.0 135.2L103.7 147.6L106.4 154.3L109.1 113.0L111.8 134.9L114.5 95.4L117.2 123.8L119.9 141.2L122.6 150.9L125.3 155.9L128.0 114.7L130.7 135.9L133.5 148.0L136.2 106.8L138.9 131.1L141.6 145.4L144.3 104.4L147.0 129.6L149.7 144.5L152.4 152.6L155.1 156.8L157.8 115.6L160.5 136.5L163.2 148.3L165.9 154.6L168.6 157.8L171.4 159.4L174.1 118.4L176.8 138.1L179.5 98.1L182.2 71.2L184.9 106.9L187.6 76.2L190.3 110.6L193.0 133.4L195.7 94.2L198.4 123.0L201.1 140.8L203.8 100.3L206.5 127.0L209.3 143.1L212.0 151.9L214.7 156.4L217.4 158.7L220.1 159.9L222.8 160.4L225.5 160.7L228.2 160.8L230.9 160.9L233.6 160.9L236.3 160.9L239.0 160.9L241.7 161.0L244.4 161.0L247.2 161.0L249.9 161.0L252.6 161.0L255.3 161.0L258.0 161.0L260.7 120.2L263.4 139.1L266.1 98.9L268.8 126.1L271.5 142.6L274.2 151.6L276.9 156.3L279.6 115.1L282.3 136.1L285.1 148.2L287.8 154.5L290.5 157.8L293.2 116.6L295.9 137.1L298.6 148.7L301.3 107.4L304.0 131.5" class="line curve" style="stroke-width:1.8"/>
+    <circle cx="304.0" cy="131.5" r="4.5" class="dot accent"/>
+    <text x="311.0" y="136.5" class="label accent" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">0.32</text>
+    <text x="36.0" y="18.0" class="axis-label" text-anchor="start">지금까지의 눈으로 구한, 속임수일 확률</text>
+    <text x="304.0" y="228.0" class="axis-label" text-anchor="end">던진 순서</text>
+    <text x="16.0" y="195.0" class="label" text-anchor="end">6</text>
+  </svg>
+  <figcaption><b>눈 하나마다 고친 확률.</b> 아래의 짧은 선은 6이 나온 시각이다. 빗금은 기록을 만들 때 속임수 주사위를 쓴 시각이고, 이 정보는 계산에 쓰지 않았다.</figcaption>
+</figure>
+
+<p>처음에 물은 100번째의 확률은 약 0.32다. 이 기록에서는 6이 나올 때마다 확률이 커졌지만, 0.5를 넘은 것은 6이 가까이에 둘 이상 나왔을 때뿐이다.</p>
+
+<h2 id="smoothing">Smoothing: 뒤에 나온 눈으로 지난 시각을 다시 본다</h2>
+
+<p>다시 눈 6, 3, 6으로 돌아가자. 둘째 눈 3까지 보았을 때 둘째가 속임수일 확률은 반반이었다. 셋째 눈 6까지 본 지금도 둘째는 반반일까?</p>
+
+<p>둘째가 2인 경로는 넷이다. 앞부분의 합 $\alpha_2(2)=\frac1{48}$은 이미 안다. 뒷부분의 합만 새로 구한다.</p>
+
+<figure id="fig-split">
+  <svg class="plot" viewBox="0 0 339.5 226" width="339.5" height="226" role="img" aria-label="둘째 시각의 state 2로 들어오는 두 앞부분의 합 1/48과, 그 뒤로 이어지는 두 뒷부분의 합 13/30.">
+    <text x="52.0" y="18.0" class="axis-label" text-anchor="middle">첫째</text>
+    <text x="170.0" y="18.0" class="axis-label" text-anchor="middle">둘째</text>
+    <text x="288.0" y="18.0" class="axis-label" text-anchor="middle">셋째</text>
+    <path d="M70.0 60.0L151.0 99.0" style="fill:none;stroke:var(--muted);stroke-width:2"/>
+    <path d="M151.0 99.0L146.6 93.5L144.0 99.0Z" style="fill:var(--muted)"/>
+    <path d="M70.0 160.0L151.0 119.0" style="fill:none;stroke:var(--muted);stroke-width:2"/>
+    <path d="M151.0 119.0L144.0 119.1L146.8 124.6Z" style="fill:var(--muted)"/>
+    <path d="M189.0 103.0L269.0 62.0" style="fill:none;stroke:var(--accent);stroke-width:2.4"/>
+    <path d="M269.0 62.0L262.0 62.2L264.8 67.6Z" style="fill:var(--accent)"/>
+    <path d="M189.0 117.0L269.0 158.0" style="fill:none;stroke:var(--accent);stroke-width:2.4"/>
+    <path d="M269.0 158.0L264.8 152.4L262.0 157.8Z" style="fill:var(--accent)"/>
+    <circle cx="52" cy="54" r="17" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.2"/>
+    <text x="52.0" y="59.0" class="label" text-anchor="middle">1</text>
+    <circle cx="52" cy="166" r="17" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.2"/>
+    <text x="52.0" y="171.0" class="label" text-anchor="middle">2</text>
+    <circle cx="170" cy="110" r="17" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:2.4"/>
+    <text x="170.0" y="115.0" class="label" text-anchor="middle">2</text>
+    <circle cx="288" cy="54" r="17" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.2"/>
+    <text x="288.0" y="59.0" class="label" text-anchor="middle">1</text>
+    <circle cx="288" cy="166" r="17" style="fill:var(--paper);stroke:var(--muted);stroke-width:1.2"/>
+    <text x="288.0" y="171.0" class="label" text-anchor="middle">2</text>
+    <text x="112.0" y="64.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">1/1200</text>
+    <text x="112.0" y="166.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">1/50</text>
+    <text x="228.0" y="64.0" class="label accent" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">1/30</text>
+    <text x="228.0" y="166.0" class="label accent" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">2/5</text>
+    <text x="85.0" y="212.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">앞의 합 1/48</text>
+    <text x="170.0" y="212.0" class="label" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">×</text>
+    <text x="255.0" y="212.0" class="label accent" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">뒤의 합 13/30</text>
+  </svg>
+  <figcaption><b>둘째가 2인 네 경로.</b> 어느 앞부분에도 두 뒷부분을 모두 이을 수 있다. 그래서 네 곱의 합은 앞의 합과 뒤의 합을 곱한 값이다.</figcaption>
+</figure>
+
+<p>둘째가 2일 때 뒷부분의 합은 $0.2\cdot\frac16+0.8\cdot\frac12=\frac{13}{30}$이다. 둘째가 1이면 $0.9\cdot\frac16+0.1\cdot\frac12=\frac15$이다. 앞의 합과 곱한 뒤, 두 곱의 합으로 나눈다.</p>
+$$\frac{\frac1{48}\cdot\frac{13}{30}}{\frac1{48}\cdot\frac15+\frac1{48}\cdot\frac{13}{30}}=\frac{13}{19}\approx0.684$$
+
+<p>둘째가 속임수일 확률이 커졌다. 둘째가 1일 때보다 2일 때 셋째 눈으로 6이 더 잘 나오기 때문이다.</p>
+
+<div class="box definition" id="def-smoothing">
+  <p class="box-label">정의 · smoothing</p>
+  <p>$P(x_1,\ldots,x_n)\gt0$이고 $1\le t\le n$이라고 하자. 관측 $n$개를 모두 쓰는 조건부확률 $P(z_t=i\mid x_1,\ldots,x_n)$을 state $i$마다 구하는 일을 <b>smoothing</b>이라고 한다. $t=n$이면 filtering과 같다.</p>
+</div>
+
+<div class="box theorem" id="thm-smoothing">
+  <p class="box-label">정리 · backward recursion과 smoothing</p>
+  <p>$t$번째 state $i$ 뒤로 이어지는 모든 뒷부분의 곱을 더한 값을 $\beta_t(i)$로 쓰자. 마지막 시각 뒤에는 곱할 것이 없으므로 $\beta_n(i)=1$로 둔다. 그러면 $1\le t\le n-1$에서 다음이 성립한다.</p>
+  $$\beta_t(i)=\sum_{j=1}^kp_{ij}f_j(x_{t+1})\beta_{t+1}(j)$$
+  <p>또 $1\le t\le n$에서 다음이 성립한다.</p>
+  <ul>
+    <li>$P(x_1,\ldots,x_n,\,z_t=i)=\alpha_t(i)\beta_t(i)$</li>
+    <li>$t\lt n$이고 $P(z_t=i)\gt0$이면 $\beta_t(i)=P(x_{t+1},\ldots,x_n\mid z_t=i)$</li>
+    <li>$P(x_1,\ldots,x_n)\gt0$이면 다음과 같다.</li>
+  </ul>
+  $$\begin{aligned}&amp;P(z_t=i\mid x_1,\ldots,x_n)\\&amp;=\frac{\alpha_t(i)\beta_t(i)}{\sum_l\alpha_t(l)\beta_t(l)}\end{aligned}$$
+</div>
+
+<p>Forward recursion과 backward recursion을 함께 쓰는 이 방법을 <b>forward–backward algorithm</b>(전향-후향 알고리즘)이라고 한다.</p>
+
+<p>증명에서는 그림처럼, $t$번째 state가 $i$인 경로를 앞부분과 뒷부분으로 나눈다.</p>
+
+<ol id="proof-smoothing">
+  <li><b>뒷부분을 다음 state마다 묶으면 recursion이 나온다.</b> $t=n-1$이면 합은 $\sum_jp_{ij}f_j(x_n)$이고, $\beta_n(j)=1$이므로 식과 같다. 그보다 이전이면 다음 state $j$마다 뒷부분을 묶는다. 공통인 $p_{ij}f_j(x_{t+1})$을 밖으로 빼면 나머지의 합이 $\beta_{t+1}(j)$다.</li>
+  <li><b>앞의 합과 뒤의 합을 곱하면 joint probability다.</b> 어느 앞부분에도 모든 뒷부분을 이을 수 있다. 그래서 <a href="385-markov-chain.html#thm-chapman-kolmogorov">Chapman–Kolmogorov equations</a>의 증명에서처럼 분배법칙으로 묶인다. 이것이 첫째 식이다. $i$마다 더한 값 $P(x_1,\ldots,x_n)$으로 나누면 셋째 식이다.</li>
+  <li><b>$\beta_t(i)$는 뒤의 관측의 조건부확률이다.</b> $t\lt n$일 때 첫째 식을 $x_1,\ldots,x_t$의 모든 값에 걸쳐 더한다. $\beta_t(i)$에는 이 값들이 없고 $\alpha_t(i)$의 합은 $P(z_t=i)$다. 그래서 $P(x_{t+1},\ldots,x_n,\,z_t=i)=P(z_t=i)\beta_t(i)$이다. $P(z_t=i)\gt0$이면 이 값으로 나누어 둘째 식을 얻는다. $\blacksquare$</li>
+</ol>
+
+<p><b>앞과 뒤의 관측.</b> $t\lt n$이고 $P(z_t=i)\gt0$이라고 하자. $z_t=i$임을 알면 $t$번째까지의 관측과 그 뒤의 관측은 <a href="276-conditional-distributions.html#conditional-independence">conditionally independent</a>다. 첫째 식을 $P(z_t=i)$로 나누면 $\frac{\alpha_t(i)}{P(z_t=i)}$와 $\beta_t(i)$의 곱이 되고, 둘은 각각 앞의 관측과 뒤의 관측의 조건부확률이기 때문이다.</p>
+
+<div class="table-wrap" id="table-compare">
+<table style="font-size:.9em">
+  <caption>눈 6, 3, 6에서 구한 $\beta_t$와, 속임수 주사위일 확률</caption>
+  <thead><tr><th>시각 $t$</th><th>1</th><th>2</th><th>3</th></tr></thead>
+  <tbody>
+  <tr><th>$\beta_t(1)$</th><td>$\frac{103}{3000}$</td><td>$\frac15$</td><td>1</td></tr>
+  <tr><th>$\beta_t(2)$</th><td>$\frac{31}{750}$</td><td>$\frac{13}{30}$</td><td>1</td></tr>
+  <tr><th>filtering</th><td>0.750</td><td>0.500</td><td>0.711</td></tr>
+  <tr><th>smoothing</th><td>0.783</td><td>0.684</td><td>0.711</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>$\beta_t(i)$는 state의 확률이 아니므로 $i$마다 더해도 1이 아닐 수 있다. 뒤에서부터 한 시각을 계산할 때도 $f_j(x_{t+1})\beta_{t+1}(j)$를 $j$마다 먼저 구해 두면 곱셈은 $k^2+k$번이다. 앞뒤를 모두 해도 계산은 여전히 길이에 비례한다.</p>
+
+<div class="box" id="box-scaled">
+  <p class="box-label">더 알아보기 · 뒤쪽도 나누기</p>
+  <details>
+  <summary><span>긴 기록에서 $\beta_t$가 너무 작아지지 않게 하려면</span></summary>
+  <p>$\beta_t(i)$는 뒷부분마다 확률을 곱한 뒤 모두 더한 값이다. 뒤에 관측이 많이 남아 있으면 이 합도 너무 작아져 0으로 저장될 수 있다. 관측 전체의 확률이 양수일 때 $\hat\beta_n(i)=1$에서 시작해, 앞에서 구한 $c_{t+1}$로 시각마다 나눈다.</p>
+  $$\hat\beta_t(i)=\frac1{c_{t+1}}\sum_{j=1}^kp_{ij}f_j(x_{t+1})\hat\beta_{t+1}(j)$$
+  <p>$\hat\beta_{t+1}=\beta_{t+1}/(c_{t+2}\cdots c_n)$을 넣으면 $\hat\beta_t=\beta_t/(c_{t+1}\cdots c_n)$이다. $t+1=n$이면 나누는 수가 없다. $\hat\alpha_t=\alpha_t/(c_1\cdots c_t)$와 곱하면 $\alpha_t\beta_t$를 $c_1\cdots c_n=P(x_1,\ldots,x_n)$으로 한 번 나눈 값이 된다.</p>
+  $$P(z_t=i\mid x_1,\ldots,x_n)=\hat\alpha_t(i)\hat\beta_t(i)$$
+  <p>$\hat\beta_t(i)$는 확률이 아니며 1보다 클 수도 있다.</p>
+  </details>
+</div>
+
+<h3 id="revise">눈을 더 보면 지난 시각의 확률은 어떻게 바뀔까</h3>
+
+<p>눈 100개의 기록에서 52번째 눈은 6이다. 여기까지 보았을 때 52번째가 속임수일 확률은 0.414다. 53번째 눈 5를 보면 이 확률은 커질까, 작아질까? 그 뒤로도 계속 같은 쪽으로 바뀔까?</p>
+
+<figure class="interactive" id="fig-revise">
+  <div class="plot-host" id="revise-plot"></div>
+  <p class="readout" aria-live="polite"><span>마지막에 본 눈 <b id="revise-roll">6</b></span><span>52번째 <b id="revise-fixed">0.414</b></span><span>마지막 시각 <b id="revise-last">0.414</b></span></p>
+  <div class="controls">
+    <div class="control">
+      <label for="revise-seen">본 눈의 수 <b id="revise-number">52</b></label>
+      <input type="range" id="revise-seen" min="52" max="100" step="1" value="52">
+    </div>
+    <div class="button-row"><button type="button" class="tap" id="revise-prev" disabled>하나 덜 보기</button><button type="button" class="tap" id="revise-next">하나 더 보기</button></div>
+  </div>
+  <figcaption><b>시각마다 속임수 주사위일 확률.</b> 진한 선은 지금까지 본 눈을 모두 써서, 옅은 선은 마지막 눈을 빼고 구했다. 네모는 52번째, 동그라미는 마지막에 본 눈이 나온 시각이다.</figcaption>
+</figure>
+
+<p>52번째의 확률은 53번째 눈 5를 보면 0.414에서 0.333으로 작아지고, 54번째 눈 6을 보면 0.459로 커진다. 52번째 앞뒤 시각의 확률도 함께 바뀐다. 100개를 모두 보면 52번째의 확률은 0.544다. 이 기록에서는 새 눈에서 멀리 떨어진 시각일수록 확률이 대체로 적게 바뀐다.</p>
+
+<h2 id="answer">지금 state의 확률과 지난 state의 확률</h2>
+
+<div class="box key" id="box-answer">
+  <p class="box-label">처음 질문에 대한 답</p>
+  <p>구할 수 있다. State의 수가 정해져 있고, 첫 state의 확률, state $i$ 다음에 $j$가 올 확률 $p_{ij}$, state $j$에서 각 값을 관측할 확률 $f_j$를 알며, 모형에서 나올 수 있는 기록일 때다.</p>
+  <ul>
+    <li><b>지금 state.</b> 지금까지의 관측만 쓴다. 한 시각 이전의 확률에 $P$를 곱해 옮기고, state마다 새 관측의 확률을 곱하고, 그 곱들의 합으로 나눈다.</li>
+    <li><b>지난 state.</b> 그 뒤의 관측까지 쓴다. State $i$마다 앞의 합 $\alpha_t(i)$와 뒤의 합 $\beta_t(i)$를 곱하고, 그 곱들의 합으로 나눈다.</li>
+    <li><b>계산의 양.</b> 시각마다 하는 계산의 수가 길이와 관계없으므로, 전체 계산은 길이에 비례한다.</li>
+  </ul>
+</div>
+
+<p>옮기는 단계와 곱해 나누는 단계를 되풀이하는 이 방법을 Bayes filter라고도 한다. 실수인 state가 선형으로 바뀌고 잡음이 Gaussian인 경우는 <a href="438-kalman-filter.html">Kalman filter</a> 장에서 다룰 예정이다.</p>
+
+<div class="box" id="box-semi">
+  <p class="box-label">더 알아보기 · hidden semi-Markov model</p>
+  <details>
+  <summary><span>한 state에 머무는 시간은 어떤 분포를 따를까</span></summary>
+  <p>State $i$에 막 들어갔다고 하자. 기록이 끝난 뒤에도 Markov chain은 계속된다고 보고, 들어간 시각부터 이어서 머무는 시각의 수를 $d$로 쓴다. $0\lt p_{ii}\lt1$이면 $d-1$번 머문 뒤 한 번 나가므로 확률은 다음과 같다.</p>
+  $$p_{ii}^{d-1}(1-p_{ii}),\qquad d=1,2,\ldots$$
+  <p>나가는 것을 성공으로 본 <a href="207-geometric-distribution.html#def-geometric">geometric distribution</a>이다. 평균은 $\frac1{1-p_{ii}}$이다. 공정한 주사위는 평균 10번, 속임수 주사위는 평균 5번 이어서 쓴다. $p_{ii}$가 이 범위의 어떤 값이어도 확률이 가장 큰 길이는 1이다. $p_{ii}=0$이면 한 번 만에 나가고, 1이면 나가지 않는다.</p>
+  <p>한 번 쓰고 바꿀 확률보다 두 번 쓰고 바꿀 확률이 더 큰 주사위라면, 머무는 길이를 이 분포로 나타낼 수 없다. <b>Hidden semi-Markov model</b>에서는 state마다 머무는 길이의 분포를 따로 정한다. State에 들어갈 때 머물 길이를 뽑고, 그동안 시각마다 그 state의 분포에서 관측값을 뽑는다. 그 길이가 끝나면 다른 state로 간다.</p>
+  </details>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<ul>
+  <li>눈을 모두 본 뒤 시각마다 확률이 가장 큰 state를 차례로 이으면, 확률이 가장 큰 경로가 될까? <a href="940-viterbi-algorithm.html">Viterbi algorithm</a> 장에서 다룰 예정이다.</li>
+  <li>여기서는 주사위를 바꾸는 확률과 눈의 확률을 미리 알았다. 나온 눈만 보고 이 확률들을 구하는 방법은 <a href="941-baum-welch-algorithm.html">Baum–Welch algorithm</a> 장에서 다룰 예정이다.</li>
+</ul>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+    <li>Hidden Markov model에서 보이지 않는 state의 열은 Markov chain이다. State를 모두 알면 관측은 서로 독립이고, 각 관측은 그때의 state의 분포를 따른다.</li>
+    <li>같은 시각에 같은 state에서 끝난 경로는, 그때까지의 관측과 함께 나올 확률을 더해 수 하나로 적어도 된다. 그 뒤에 곱할 수가 같기 때문이다.</li>
+    <li>모형의 확률을 알고 나올 수 있는 기록이면, 한 시각 이전의 확률과 새 관측만으로 지금 state의 확률을 구할 수 있다(filtering).</li>
+    <li>뒤의 관측을 더 보면 지난 state의 확률도 달라질 수 있다(smoothing).</li>
+  </ul>
+</div>
+
+<h2 id="questions">확인 질문</h2>
+
+<p>세 질문 모두 이 장에서 정한 주사위의 규칙을 쓴다.</p>
+
+<div class="box try" id="check-step">
+  <p class="box-label">질문 1 · 6이 두 번 이어서 나오면</p>
+  <p>첫 눈이 6이면 속임수 주사위일 확률은 $\frac34$이다. 둘째 눈도 6이다. 두 눈을 보고 구한, 둘째가 속임수일 확률은 얼마일까?</p>
+  <details><summary>답 보기</summary>
+  <p>첫 눈만 보았을 때 둘째가 1번일 확률은 $\frac14\cdot0.9+\frac34\cdot0.2=\frac38$, 2번일 확률은 $\frac58$이다. 6의 확률을 곱하면 $\frac38\cdot\frac16=\frac1{16}$과 $\frac58\cdot\frac12=\frac5{16}$이고, 합으로 나누면 2번은 $\frac56\approx0.833$이다.</p>
+  <p>옮기는 단계를 빠뜨리면 0.9, $P$의 행과 열을 바꾸면 약 0.867, 둘째 눈의 확률을 곱하지 않으면 0.625가 나온다. 나누지 않으면 0.3125다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-smooth">
+  <p class="box-label">질문 2 · 그다음 눈까지 보면</p>
+  <p>이어서 셋째 눈이 3이다. 눈 6, 6, 3을 모두 보고 구한, 둘째가 속임수일 확률은 얼마일까? $\alpha_2(1)=\frac1{48}$, $\alpha_2(2)=\frac5{48}$이다.</p>
+  <details><summary>답 보기</summary>
+  <p>뒷부분의 합은 $\beta_2(1)=0.9\cdot\frac16+0.1\cdot\frac1{10}=\frac4{25}$, $\beta_2(2)=0.2\cdot\frac16+0.8\cdot\frac1{10}=\frac{17}{150}$이다. $\beta_2(1)=\frac{24}{150}$이므로 앞의 합과 곱한 두 수의 비는 $1\cdot24:5\cdot17=24:85$이다. 답은 $\frac{85}{109}\approx0.780$이고, 3을 보기 전의 $\frac56$보다 작다.</p>
+  <p>뒤의 눈을 쓰지 않으면 0.833이 그대로 나온다. $\alpha_2$를 곱하지 않고 $\beta_2$만 합으로 나누면 약 0.415가 나온다. 약 0.564는 둘째가 아니라 셋째가 속임수일 확률이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-sentence">
+  <p class="box-label">질문 3 · 틀린 문장 고치기</p>
+  <p>다음 두 문장은 왜 틀렸을까?</p>
+  <ol>
+  <li>‘$\beta_2(1)$과 $\beta_2(2)$는 둘째 state의 확률이므로 더하면 1이어야 한다.’</li>
+  <li>‘새 눈이 나온 뒤 지금 속임수일 확률을 구하려면 지난 눈을 모두 다시 계산에 넣어야 한다.’</li>
+  </ol>
+  <details><summary>답 보기</summary>
+  <p>첫째 문장. $\beta_2(i)$는 둘째 state가 $i$일 때 그 뒤의 눈이 나올 확률이다. 조건이 서로 다르므로 더해서 1이어야 할 까닭이 없다. 눈 6, 3, 6에서는 합이 $\frac{19}{30}$이다.</p>
+  <p>둘째 문장. 한 시각 이전에 구한 두 확률만 있으면 된다. 그 확률을 옮기고, 주사위마다 새 눈의 확률을 곱하고, 두 곱의 합으로 나눈다.</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const byId = id => document.getElementById(id);
+  const rolls = '4124326342211132166541564516364442614641642236315446566363465261552152344225213213563651156233565165'.split('').map(Number);
+  const P = [[0.9, 0.1], [0.2, 0.8]];
+  const emit = (j, x) => j === 0 ? 1 / 6 : (x === 6 ? 0.5 : 0.1);
+  /* 처음 n개의 눈을 써서 시각마다 2번일 확률을 구한다. */
+  function posterior(n) {
+    const a = [], c = [];
+    for (let t = 0; t < n; t++) {
+      const q = t === 0 ? [0.5, 0.5] : [0, 1].map(j => a[t - 1][0] * P[0][j] + a[t - 1][1] * P[1][j]);
+      const w = q.map((v, j) => v * emit(j, rolls[t]));
+      c.push(w[0] + w[1]);
+      a.push(w.map(v => v / c[t]));
+    }
+    const out = new Array(n);
+    let b = [1, 1];
+    for (let t = n - 1; t >= 0; t--) {
+      out[t] = a[t][1] * b[1];
+      if (t > 0) b = [0, 1].map(i => (P[i][0] * emit(0, rolls[t]) * b[0] + P[i][1] * emit(1, rolls[t]) * b[1]) / c[t]);
+    }
+    return out;
+  }
+  const slider = byId('revise-seen'), prev = byId('revise-prev'), next = byId('revise-next');
+  const show = v => (v + 1e-9).toFixed(3);
+  const from = 40;
+  const plot = Plot.create(byId('revise-plot'), {
+    x: [40, 100], y: [0, 1], aspect: .62, maxWidth: 520, pad: {l: 38, r: 14, t: 28, b: 42},
+    xTicks: [40, 52, 60, 70, 80, 90, 100], yTicks: [0, 0.5, 1], xLabel: '던진 순서',
+    label: '지금까지 본 눈을 모두 써서 시각마다 구한 속임수 주사위일 확률. 40번째 시각부터 그렸다.'
+  }, function (fig) {
+    const n = Number(slider.value), now = posterior(n), before = posterior(n - 1);
+    const draw = (v, cls) => { for (let t = from; t < v.length; t++) fig.line([t, v[t - 1]], [t + 1, v[t]], {cls: cls}); };
+    fig.text([40, 1], '속임수일 확률', {dy: -11, cls: 'muted'});
+    fig.line([52, 0], [52, 1], {cls: 'muted dashed'});
+    draw(before, 'muted');
+    draw(now, 'curve');
+    fig.point([n, now[n - 1]], {cls: 'accent', r: 8});
+    const box = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    Object.entries({x: fig.sx(52) - 4, y: fig.sy(now[51]) - 4, width: 8, height: 8, style: 'fill:var(--ink);stroke:var(--paper);stroke-width:1'}).forEach(([k, v]) => box.setAttribute(k, v));
+    fig.text([40, 0], '').parentNode.appendChild(box);
+  });
+  function draw() {
+    const n = Number(slider.value), p = posterior(n);
+    byId('revise-number').textContent = n;
+    byId('revise-roll').textContent = rolls[n - 1];
+    byId('revise-fixed').textContent = show(p[51]);
+    byId('revise-last').textContent = show(p[n - 1]);
+    prev.disabled = n === 52;
+    next.disabled = n === 100;
+    plot.redraw();
+  }
+  const move = d => () => { slider.value = Number(slider.value) + d; draw(); };
+  prev.addEventListener('click', move(-1));
+  next.addEventListener('click', move(1));
+  slider.addEventListener('input', draw);
+  draw();
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
