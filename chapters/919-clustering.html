@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>k-means clustering · 수학이라는 언어</title>
 <meta name="book:kind" content="chapter">
-<meta name="book:status" content="planned">
+<meta name="book:status" content="review">
 <meta name="book:part" content="machine-learning">
 <meta name="book:order" content="4885">
 <meta name="book:summary" content="답이 적히지 않은 자료에서 &quot;비슷한 것끼리 묶기&quot;를 식으로 적으면 무엇을 줄이는 문제가 되고, 그 문제는 풀리는가?">
 <link rel="stylesheet" href="../assets/css/book.css">
 <script src="../assets/js/book.js"></script>
+<script src="../assets/js/plot.js" defer></script>
 <meta name="description" content="답이 적히지 않은 자료에서 &quot;비슷한 것끼리 묶기&quot;를 식으로 적으면 무엇을 줄이는 문제가 되고, 그 문제는 풀리는가?">
-<meta name="robots" content="noindex">
+<link rel="canonical" href="https://math-as-language.github.io/chapters/919-clustering.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="수학이라는 언어">
 <meta property="og:title" content="k-means clustering">
@@ -36,7 +37,948 @@
   <p class="lead">답이 적히지 않은 자료에서 &quot;비슷한 것끼리 묶기&quot;를 식으로 적으면 무엇을 줄이는 문제가 되고, 그 문제는 풀리는가?</p>
 </header>
 
-<p class="planned-note">이 페이지는 아직 준비 중입니다. 위의 질문에 답하는 글이 될 예정입니다. <a href="../map.html">지도</a>에서 지금 읽을 수 있는 장을 찾아보세요.</p>
+<!-- BODY:START -->
+
+<h2 id="problem">답이 없는 기록을 둘로 나누기</h2>
+
+<p>가게에서 손님마다 쿠폰을 한 장씩 보내려 한다. 쿠폰은 두 가지다. 비슷한 손님에게는 같은 쿠폰을 보내고 싶다. 손님 여섯 명이 한 달에 온 횟수와 한 번에 산 물건 수는 다음과 같다. 설명에 쓰려고 만든 기록이다.</p>
+
+<figure id="fig-customers">
+  <svg class="plot" viewBox="0 0 252.0 374.0" width="252.0" height="374.0" role="img" aria-label="손님 여섯 명. 1번 (3,3), 2번 (4,8), 3번 (6,1), 4번 (6,2), 5번 (7,6), 6번 (7,7)">
+    <path d="M34.0 26V332.0" class="grid"/>
+    <text x="34.0" y="349.0" class="tick" text-anchor="middle">2</text>
+    <path d="M68.0 26V332.0" class="grid"/>
+    <text x="68.0" y="349.0" class="tick" text-anchor="middle">3</text>
+    <path d="M102.0 26V332.0" class="grid"/>
+    <text x="102.0" y="349.0" class="tick" text-anchor="middle">4</text>
+    <path d="M136.0 26V332.0" class="grid"/>
+    <text x="136.0" y="349.0" class="tick" text-anchor="middle">5</text>
+    <path d="M170.0 26V332.0" class="grid"/>
+    <text x="170.0" y="349.0" class="tick" text-anchor="middle">6</text>
+    <path d="M204.0 26V332.0" class="grid"/>
+    <text x="204.0" y="349.0" class="tick" text-anchor="middle">7</text>
+    <path d="M238.0 26V332.0" class="grid"/>
+    <text x="238.0" y="349.0" class="tick" text-anchor="middle">8</text>
+    <path d="M34 332.0H238.0" class="grid"/>
+    <text x="27" y="336.0" class="tick" text-anchor="end">0</text>
+    <path d="M34 298.0H238.0" class="grid"/>
+    <text x="27" y="302.0" class="tick" text-anchor="end">1</text>
+    <path d="M34 264.0H238.0" class="grid"/>
+    <text x="27" y="268.0" class="tick" text-anchor="end">2</text>
+    <path d="M34 230.0H238.0" class="grid"/>
+    <text x="27" y="234.0" class="tick" text-anchor="end">3</text>
+    <path d="M34 196.0H238.0" class="grid"/>
+    <text x="27" y="200.0" class="tick" text-anchor="end">4</text>
+    <path d="M34 162.0H238.0" class="grid"/>
+    <text x="27" y="166.0" class="tick" text-anchor="end">5</text>
+    <path d="M34 128.0H238.0" class="grid"/>
+    <text x="27" y="132.0" class="tick" text-anchor="end">6</text>
+    <path d="M34 94.0H238.0" class="grid"/>
+    <text x="27" y="98.0" class="tick" text-anchor="end">7</text>
+    <path d="M34 60.0H238.0" class="grid"/>
+    <text x="27" y="64.0" class="tick" text-anchor="end">8</text>
+    <path d="M34 26.0H238.0" class="grid"/>
+    <text x="27" y="30.0" class="tick" text-anchor="end">9</text>
+    <path d="M34 26V332.0H238.0" class="axis" style="fill:none"/>
+    <text x="238.0" y="367.0" class="axis-label" text-anchor="end">한 달에 온 횟수</text>
+    <text x="34" y="17" class="axis-label" text-anchor="start">한 번에 산 물건 수</text>
+    <circle cx="68.0" cy="230.0" r="6" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <text x="79.0" y="235.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">1번</text>
+    <circle cx="102.0" cy="60.0" r="6" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <text x="113.0" y="65.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">2번</text>
+    <circle cx="170.0" cy="298.0" r="6" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <text x="181.0" y="303.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">3번</text>
+    <circle cx="170.0" cy="264.0" r="6" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <text x="181.0" y="269.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">4번</text>
+    <circle cx="204.0" cy="128.0" r="6" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <text x="215.0" y="133.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">5번</text>
+    <circle cx="204.0" cy="94.0" r="6" style="fill:var(--muted);stroke:var(--paper);stroke-width:1"/>
+    <text x="215.0" y="99.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">6번</text>
+  </svg>
+  <figcaption><b>여섯 손님의 기록.</b> 누구에게 어떤 쿠폰을 보낼지는 적혀 있지 않다.</figcaption>
+</figure>
+
+<p>1번 손님은 2번과 4번 가운데 누구와 묶어야 할까? 무엇을 보고 정해야 할까?</p>
+
+<p><a href="899-nearest-neighbors.html#nearest">k-nearest neighbors</a>를 쓸 때는 가까운 예의 답을 따랐다. 이번 기록에는 따를 답이 없다. 손님을 몇 명이나 잘못 배정했는지도 셀 수 없다. 입력과 실제 답을 함께 보고 배우는 <a href="889-generalization.html#def-supervised">supervised learning</a>과는 다른 일이다.</p>
+
+<div class="box definition" id="def-unsupervised">
+  <p class="box-label">정의 · unsupervised learning과 clustering</p>
+  <p>답이 적혀 있지 않은 입력만 보고 자료의 구조를 찾는 일을 <b>unsupervised learning</b>이라고 한다. 비슷한 입력끼리 모이도록 자료를 나누는 <b>clustering</b>이 그 예다. 나누어 생긴 모임 하나하나를 <b>cluster</b>라고 한다.</p>
+</div>
+
+<p>여섯 명을 둘로 나누는 방법은 여러 가지다. 어느 쪽이 더 나은지 비교하려면 기준부터 정해야 한다.</p>
+
+<p class="question">‘비슷한 것끼리 묶기’를 식으로 적으면 무엇을 줄이는 문제가 되고, 그 문제는 풀리는가?</p>
+
+<h2 id="cost">k-means clustering: 얼마나 비슷한지 비용으로 적기</h2>
+
+<p>Cluster마다 대표하는 점을 하나 두자. 이 점을 <b>중심</b>이라고 한다. 손님이 자기 cluster의 중심에 가까우면 같은 cluster의 손님끼리도 가깝다. 얼마나 가까운지는 <a href="899-nearest-neighbors.html#distance">Euclidean distance</a>의 제곱으로 나타내자. 거리를 그대로 쓸 수도 있지만, 제곱을 쓰면 가장 좋은 중심을 쉽게 구할 수 있다.</p>
+
+<p>손님 $i$의 두 수를 모은 벡터를 $x_i$로, 손님 $i$가 든 cluster의 번호를 $z_i$로 쓰자. Cluster $j$의 중심은 $m_j$다. 번호는 이름일 뿐이라 1과 2를 서로 바꾸어도 같은 방법으로 나눈 것이다.</p>
+
+<p>손님 $i$가 cluster $j$에 들었다면, 즉 $z_i=j$이면 이 손님의 비용은 다음과 같다.</p>
+$$\lVert x_i-m_j\rVert^2$$
+
+<p>여섯 명의 비용을 모두 더한 값이 나누기 전체의 비용이다. 손님마다 자기 cluster의 번호 $z_i$를 $j$ 자리에 넣으면 한 식으로 쓸 수 있다.</p>
+$$\sum_{i=1}^{6}\lVert x_i-m_{z_i}\rVert^2$$
+
+<h3 id="center">중심은 어디에 두어야 할까</h3>
+
+<p>1번, 3번, 4번 손님이 한 cluster에 들었다고 하자. 세 점은 (3,&nbsp;3), (6,&nbsp;1), (6,&nbsp;2)다. 중심을 3번 손님의 자리 (6,&nbsp;1)에 두면 비용은 $13+0+1=14$다. 세 점의 평균 (5,&nbsp;2)에 두면 $5+2+1=8$로 줄어든다.</p>
+
+<figure id="fig-pull">
+  <div class="small-multiples two">
+  <div><p class="cell-title">중심이 평균 (5, 2)일 때: 5 + 2 + 1 = 8</p><svg class="plot" viewBox="0 0 288.0 228.0" width="288.0" height="228.0" role="img" aria-label="중심이 평균 (5, 2)일 때: 5 + 2 + 1 = 8. 세 손님에서 중심까지의 거리의 제곱">
+    <path d="M34.0 26V186.0" class="grid"/>
+    <text x="34.0" y="203.0" class="tick" text-anchor="middle">2</text>
+    <path d="M74.0 26V186.0" class="grid"/>
+    <text x="74.0" y="203.0" class="tick" text-anchor="middle">3</text>
+    <path d="M114.0 26V186.0" class="grid"/>
+    <text x="114.0" y="203.0" class="tick" text-anchor="middle">4</text>
+    <path d="M154.0 26V186.0" class="grid"/>
+    <text x="154.0" y="203.0" class="tick" text-anchor="middle">5</text>
+    <path d="M194.0 26V186.0" class="grid"/>
+    <text x="194.0" y="203.0" class="tick" text-anchor="middle">6</text>
+    <path d="M234.0 26V186.0" class="grid"/>
+    <text x="234.0" y="203.0" class="tick" text-anchor="middle">7</text>
+    <path d="M274.0 26V186.0" class="grid"/>
+    <text x="274.0" y="203.0" class="tick" text-anchor="middle">8</text>
+    <path d="M34 186.0H274.0" class="grid"/>
+    <text x="27" y="190.0" class="tick" text-anchor="end">0</text>
+    <path d="M34 146.0H274.0" class="grid"/>
+    <text x="27" y="150.0" class="tick" text-anchor="end">1</text>
+    <path d="M34 106.0H274.0" class="grid"/>
+    <text x="27" y="110.0" class="tick" text-anchor="end">2</text>
+    <path d="M34 66.0H274.0" class="grid"/>
+    <text x="27" y="70.0" class="tick" text-anchor="end">3</text>
+    <path d="M34 26.0H274.0" class="grid"/>
+    <text x="27" y="30.0" class="tick" text-anchor="end">4</text>
+    <path d="M34 26V186.0H274.0" class="axis" style="fill:none"/>
+    <text x="274.0" y="221.0" class="axis-label" text-anchor="end">한 달에 온 횟수</text>
+    <text x="34" y="17" class="axis-label" text-anchor="start">한 번에 산 물건 수</text>
+    <path d="M74.0 66.0L154.0 106.0" class="line curve"/>
+    <path d="M194.0 146.0L154.0 106.0" class="line curve"/>
+    <path d="M194.0 106.0L154.0 106.0" class="line curve"/>
+    <circle cx="74.0" cy="66.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="63.0" y="71.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="end">1번</text>
+    <circle cx="194.0" cy="146.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="209.0" y="151.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">3번</text>
+    <circle cx="194.0" cy="106.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="209.0" y="111.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">4번</text>
+    <path d="M154.0 94.0l12 12l-12 12l-12 -12z" class="line accent" style="fill:none;stroke-width:2.6"/><circle cx="154.0" cy="106.0" r="2" style="fill:var(--accent)"/>
+    <text x="154.0" y="106.0" class="label accent" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="end"></text>
+    <text x="114.0" y="79.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">5</text>
+    <text x="170.0" y="140.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">2</text>
+    <text x="174.0" y="99.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">1</text>
+  </svg></div>
+  <div><p class="cell-title">중심이 3번 (6, 1)일 때: 13 + 0 + 1 = 14</p><svg class="plot" viewBox="0 0 288.0 228.0" width="288.0" height="228.0" role="img" aria-label="중심이 3번 (6, 1)일 때: 13 + 0 + 1 = 14. 세 손님에서 중심까지의 거리의 제곱">
+    <path d="M34.0 26V186.0" class="grid"/>
+    <text x="34.0" y="203.0" class="tick" text-anchor="middle">2</text>
+    <path d="M74.0 26V186.0" class="grid"/>
+    <text x="74.0" y="203.0" class="tick" text-anchor="middle">3</text>
+    <path d="M114.0 26V186.0" class="grid"/>
+    <text x="114.0" y="203.0" class="tick" text-anchor="middle">4</text>
+    <path d="M154.0 26V186.0" class="grid"/>
+    <text x="154.0" y="203.0" class="tick" text-anchor="middle">5</text>
+    <path d="M194.0 26V186.0" class="grid"/>
+    <text x="194.0" y="203.0" class="tick" text-anchor="middle">6</text>
+    <path d="M234.0 26V186.0" class="grid"/>
+    <text x="234.0" y="203.0" class="tick" text-anchor="middle">7</text>
+    <path d="M274.0 26V186.0" class="grid"/>
+    <text x="274.0" y="203.0" class="tick" text-anchor="middle">8</text>
+    <path d="M34 186.0H274.0" class="grid"/>
+    <text x="27" y="190.0" class="tick" text-anchor="end">0</text>
+    <path d="M34 146.0H274.0" class="grid"/>
+    <text x="27" y="150.0" class="tick" text-anchor="end">1</text>
+    <path d="M34 106.0H274.0" class="grid"/>
+    <text x="27" y="110.0" class="tick" text-anchor="end">2</text>
+    <path d="M34 66.0H274.0" class="grid"/>
+    <text x="27" y="70.0" class="tick" text-anchor="end">3</text>
+    <path d="M34 26.0H274.0" class="grid"/>
+    <text x="27" y="30.0" class="tick" text-anchor="end">4</text>
+    <path d="M34 26V186.0H274.0" class="axis" style="fill:none"/>
+    <text x="274.0" y="221.0" class="axis-label" text-anchor="end">한 달에 온 횟수</text>
+    <text x="34" y="17" class="axis-label" text-anchor="start">한 번에 산 물건 수</text>
+    <path d="M74.0 66.0L194.0 146.0" class="line curve"/>
+    <path d="M194.0 106.0L194.0 146.0" class="line curve"/>
+    <circle cx="74.0" cy="66.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="63.0" y="71.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="end">1번</text>
+    <circle cx="194.0" cy="146.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="209.0" y="151.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">3번</text>
+    <circle cx="194.0" cy="106.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="209.0" y="111.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">4번</text>
+    <path d="M194.0 134.0l12 12l-12 12l-12 -12z" class="line accent" style="fill:none;stroke-width:2.6"/><circle cx="194.0" cy="146.0" r="2" style="fill:var(--accent)"/>
+    <text x="194.0" y="146.0" class="label accent" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="end"></text>
+    <text x="134.0" y="97.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">13</text>
+    <text x="185.0" y="131.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">1</text>
+  </svg></div>
+  </div>
+  <figcaption><b>중심의 자리에 따라 달라지는 비용.</b> 마름모가 중심이다. 선 옆의 수는 손님에서 중심까지의 거리의 제곱이다.</figcaption>
+</figure>
+
+<p>평균보다 더 좋은 자리도 있을까?</p>
+
+<div class="box theorem" id="thm-mean">
+  <p class="box-label">정리 · 거리의 제곱의 합이 가장 작은 중심</p>
+  <p>점 $x_1,\ldots,x_n$의 평균을 $\bar x$로 쓰자. 어떤 점 $a$에서도 다음 식이 성립한다.</p>
+  $$\begin{aligned}\sum_{i=1}^n\lVert x_i-a\rVert^2&amp;=\sum_{i=1}^n\lVert x_i-\bar x\rVert^2\\&amp;\quad+n\lVert\bar x-a\rVert^2\end{aligned}$$
+  <p>그래서 거리의 제곱의 합은 $a=\bar x$일 때만 가장 작다.</p>
+</div>
+
+<p>$x_i-a$를 $(x_i-\bar x)+(\bar x-a)$로 나누어 보자. 길이의 제곱은 자기 자신과의 <a href="037-vectors.html#formula-dot">내적</a>이므로 다음과 같이 전개된다.</p>
+$$\begin{aligned}\lVert x_i-a\rVert^2&amp;=\lVert x_i-\bar x\rVert^2\\&amp;\quad+2(x_i-\bar x)\cdot(\bar x-a)\\&amp;\quad+\lVert\bar x-a\rVert^2\end{aligned}$$
+
+<p>$n$개를 모두 더하면 가운데 항은 $2\bigl(\sum_i(x_i-\bar x)\bigr)\cdot(\bar x-a)$가 된다. $\sum_ix_i=n\bar x$이므로 편차의 합은 영벡터이고, 이 항은 0이다. 마지막 항은 $i$와 관계없으므로 $n$배가 된다. 이렇게 정리의 식을 얻는다.</p>
+
+<p>3번 손님의 자리 $a$에서 평균까지의 거리의 제곱은 2다. 정리로 계산한 비용 $8+3\times2=14$는 앞에서 구한 값과 같다. <a href="318-maximum-likelihood.html#normal-mean">정규분포의 평균을 추정할 때</a>도 수에 대한 같은 식을 썼다.</p>
+
+<p>이 비용은 같은 cluster의 손님끼리 얼마나 비슷한지도 나타낸다. 정리의 $a$에 cluster의 점 $x_l$을 하나씩 넣어 평균하자. 오른쪽의 첫째 항은 $a$와 관계없으므로 그대로다. 둘째 항의 평균은 $\sum_l\lVert\bar x-x_l\rVert^2$이라 첫째 항과 같다. 그래서 2배가 된다.</p>
+$$\frac1n\sum_{l=1}^n\sum_{i=1}^n\lVert x_i-x_l\rVert^2=2\sum_{i=1}^n\lVert x_i-\bar x\rVert^2$$
+
+<p>왼쪽은 두 점 사이의 거리의 제곱을 모두 더해 $n$으로 나눈 값이다. $i$와 $l$을 서로 바꾼 것도 따로 더하므로 한 쌍이 두 번씩 들어간다. 1번, 3번, 4번 손님이면 $\frac{2\times(13+10+1)}3=16$이고, 오른쪽의 $2\times8$과 같다.</p>
+
+<p>입력이 있는 cluster마다 평균을 중심으로 삼고 왼쪽의 값을 구해 모두 더하면 전체 비용의 2배다. 그래서 중심을 평균에 두고 여러 방법으로 나누어 비교하면, 이 합이 작을수록 전체 비용도 작다.</p>
+
+<p>이제 배정과 중심을 함께 정하는 문제로 적을 수 있다.</p>
+
+<div class="box definition" id="def-kmeans">
+  <p class="box-label">정의 · k-means clustering</p>
+  <p>입력 $x_1,\ldots,x_n$은 수 $d$개로 이루어진 벡터다. 서로 다른 입력은 $r$개이고, cluster의 수 $k$는 $1\le k\le r$인 정수로 미리 정한다. 입력마다 cluster의 번호 $z_i$를 1부터 $k$까지의 정수 가운데 하나로 정하는 것을 <b>배정</b>이라고 한다. 배정 $z_1,\ldots,z_n$과 중심 $m_1,\ldots,m_k$를 정해 다음 <b>비용</b>을 가장 작게 하는 문제를 <b>k-means clustering</b>이라고 한다.</p>
+  $$\sum_{i=1}^n\lVert x_i-m_{z_i}\rVert^2$$
+  <p>입력이 하나도 배정되지 않은 cluster가 있어도 된다.</p>
+</div>
+
+<p>여기서 $k$는 cluster의 수다. k-nearest neighbors의 이웃의 수나 k-fold cross-validation의 묶음의 수와는 다르다.</p>
+
+<div class="box" id="box-medoids">
+  <p class="box-label">더 알아보기 · k-medoids clustering</p>
+  <details>
+  <summary>평균 대신 실제 손님을 중심으로 쓰면</summary>
+  <p>평균 (5,&nbsp;2)에는 손님이 없다. 대표로 실제 손님을 내세우고 싶으면 두 가지를 바꾼다. 중심을 cluster에 든 입력 가운데에서만 정하고, 거리의 제곱 대신 거리를 더한다. Cluster에서 이 합이 가장 작은 입력을 <b>medoid</b>라고 한다. Medoid를 중심으로 써서 거리의 합을 줄이도록 나누는 방법이 <b>k-medoids clustering</b>이다.</p>
+  <p>1번, 3번, 4번 손님에서 다른 두 손님까지의 거리를 더하면 차례로 $\sqrt{13}+\sqrt{10}\approx6.77$, $\sqrt{13}+1\approx4.61$, $\sqrt{10}+1\approx4.16$이다. 4번이 medoid다. 두 입력 사이의 거리만 있으면 되므로 평균을 구할 수 없는 자료에도 쓸 수 있다.</p>
+  </details>
+</div>
+
+<h2 id="number">모두 비교하면 풀릴까</h2>
+
+<p>앞에서는 cluster의 수 $k$를 미리 정했다. 쿠폰을 몇 가지 만들지도 비용이 가장 작아지게 정하면 안 될까? 여섯 손님의 기록에서 $k$마다 가장 작은 비용은 다음과 같다.</p>
+
+<figure id="fig-kcost">
+  <svg class="plot" viewBox="0 0 340 230" width="340" height="230" role="img" aria-label="cluster의 수가 1부터 6까지일 때 가장 작은 비용은 55, 16, 8.5, 1, 0.5, 0이다.">
+    <path d="M40 188.0H326" class="grid"/><text x="33" y="192.0" class="tick" text-anchor="end">0</text>
+    <path d="M40 136.0H326" class="grid"/><text x="33" y="140.0" class="tick" text-anchor="end">20</text>
+    <path d="M40 84.0H326" class="grid"/><text x="33" y="88.0" class="tick" text-anchor="end">40</text>
+    <path d="M40 32.0H326" class="grid"/><text x="33" y="36.0" class="tick" text-anchor="end">60</text>
+    <path d="M40 26V188H326" class="axis" style="fill:none"/>
+    <rect x="58" y="45.0" width="24" height="143.0" class="area fill-accent"/>
+    <text x="70" y="38.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">55</text><text x="70" y="205" class="tick" text-anchor="middle">1</text>
+    <rect x="104" y="146.4" width="24" height="41.6" class="area fill-accent"/>
+    <text x="116" y="139.4" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">16</text><text x="116" y="205" class="tick" text-anchor="middle">2</text>
+    <rect x="150" y="165.9" width="24" height="22.1" class="area fill-accent"/>
+    <text x="162" y="158.9" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">8.5</text><text x="162" y="205" class="tick" text-anchor="middle">3</text>
+    <rect x="196" y="185.4" width="24" height="2.6" class="area fill-accent"/>
+    <text x="208" y="178.4" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">1</text><text x="208" y="205" class="tick" text-anchor="middle">4</text>
+    <rect x="242" y="186.7" width="24" height="1.3" class="area fill-accent"/>
+    <text x="254" y="179.7" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">0.5</text><text x="254" y="205" class="tick" text-anchor="middle">5</text>
+    <text x="300" y="181.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">0</text><text x="300" y="205" class="tick" text-anchor="middle">6</text>
+    <text x="326" y="223" class="axis-label" text-anchor="end">cluster의 수 k</text><text x="40" y="17" class="axis-label" text-anchor="start">가장 작은 비용</text>
+  </svg>
+  <figcaption><b>$k$마다 가장 작은 비용.</b> 이 여섯 손님의 예에서는 cluster의 수를 1개에서 6개까지 하나씩 늘릴 때마다 가장 작은 비용이 줄어든다.</figcaption>
+</figure>
+
+<p>손님마다 cluster를 하나씩 만들면 비용은 0이다. 이것은 묶지 않은 것과 같다.</p>
+
+<div class="box theorem" id="thm-more">
+  <p class="box-label">정리 · cluster의 수와 가장 작은 비용</p>
+  <p>서로 다른 입력이 $r$개이고 $1\le k\le r$이면, k-means clustering의 비용에는 가장 작은 값이 있다. 비용이 가장 작을 때는 모든 cluster에 입력이 있다. $k\lt r$이면 cluster가 $k+1$개일 때의 가장 작은 비용은 $k$개일 때보다 작다.</p>
+</div>
+
+<p>배정은 유한 개다. 배정을 하나 정하면 입력이 있는 cluster마다 평균이 가장 좋은 중심이다. 빈 cluster의 중심은 비용과 관계없다. 그래서 배정마다 가장 작은 비용을 구해 비교하면 그 가운데 가장 작은 값이 있다.</p>
+
+<p>입력이 있는 cluster가 $r$개보다 적다고 하자. <a href="027-permutations-and-combinations.html#formula-pigeonhole">비둘기집의 원리</a>에 따라 서로 다른 두 입력이 함께 든 cluster가 있다. 둘 가운데 적어도 하나는 중심과 다른 점이다. 이 입력을 떼어 내 아무 입력도 없는 cluster로 옮기고 그 중심을 이 입력의 자리에 두면, 이 입력의 비용은 0이 되고 나머지 비용은 그대로다.</p>
+
+<p>빈 cluster가 있으면 그곳으로 옮겨 비용을 줄일 수 있다. 그래서 비용이 가장 작을 때는 빈 cluster가 없다. 빈 cluster가 없어도 $k\lt r$이면 cluster를 하나 더 만들어 그곳으로 옮기면 된다.</p>
+
+<p>따라서 비용만으로 $k$를 정하면 언제나 $k=r$이 된다. $k$는 쿠폰의 가짓수처럼 나누는 목적에 맞게 정한다. 아래에서는 $k=2$로 정해 두고 가장 작은 비용을 찾는다.</p>
+
+<h3 id="count">나누는 방법은 몇 가지일까</h3>
+
+<p>비용이 가장 작을 때는 빈 cluster가 없으므로, 여섯 명을 두 cluster에 모두 한 명 이상 들게 나누는 방법만 비교하면 된다. 손님마다 번호가 두 가지이므로 배정은 <a href="027-permutations-and-combinations.html">중복순열</a>의 수 $2^6$가지다. 번호 1과 2를 바꾼 것은 같은 방법이라 반으로 줄고, 한쪽이 빈 것을 빼면 $2^5-1=31$가지다.</p>
+
+<p>31가지마다 평균을 중심으로 두고 비용을 계산하면 {1,&nbsp;3,&nbsp;4}와 {2,&nbsp;5,&nbsp;6}으로 나눌 때 가장 작다. 중심은 (5,&nbsp;2)와 (6,&nbsp;7)이고 비용은 $8+8=16$이다. 둘째로 작은 비용은 27.25다. 처음에 물은 1번 손님은 4번과 함께 묶인다.</p>
+
+<p>단위를 바꾸면 답도 달라질 수 있다. 물건 수를 열 개 단위로 적으면 세로의 차이가 작아져 {1,&nbsp;2}와 {3,&nbsp;4,&nbsp;5,&nbsp;6}의 비용이 가장 작다. 변수의 크기를 <a href="899-nearest-neighbors.html#scaling">어떻게 맞출지</a>도 나누기 전에 정해야 한다.</p>
+
+<div class="box attempt" id="attempt-all">
+  <p class="box-label">시도 · 나누는 방법을 모두 비교한다</p>
+  <p>손님이 100명이어도 똑같이 모두 비교하면 가장 작은 비용을 찾을 수 있다.</p>
+  <p class="verdict"><b>막힌 곳.</b> 둘로 나누는 방법만 $2^{99}-1\approx6.3\times10^{29}$가지다. 1초에 10억 가지를 비교해도 약 20조 년이 걸린다.</p>
+</div>
+
+<p>모두 비교할 수 없다면, 한 가지 방법으로 나눈 뒤 조금씩 고쳐 비용을 줄여 보자.</p>
+
+<h2 id="lloyd">Lloyd’s algorithm: 배정과 평균을 번갈아 하기</h2>
+
+<p>배정과 중심을 한꺼번에 가장 좋게 정하기는 어렵다. 하지만 하나를 정해 두면 다른 하나는 쉽다. 중심을 정해 두면 손님마다 가장 가까운 중심에 배정하면 된다. 배정을 정해 두면 cluster마다 평균을 중심으로 삼으면 된다. 그래서 둘을 번갈아 한다.</p>
+
+<div class="box definition" id="def-lloyd">
+  <p class="box-label">정의 · Lloyd’s algorithm</p>
+  <p>서로 다른 입력 $k$개의 자리를 처음 중심으로 정하고 다음을 되풀이한다.</p>
+  <ol>
+  <li><b>배정.</b> 입력마다 가장 가까운 중심의 cluster에 배정한다. 가장 가까운 중심이 둘 이상이고 지금 든 cluster의 중심이 그 가운데 하나이면 배정을 그대로 둔다. 첫 배정이거나 지금 든 cluster의 중심이 그 가운데 없으면, 가장 가까운 중심들 가운데 번호가 가장 작은 중심의 cluster에 배정한다.</li>
+  <li><b>확인.</b> 둘째 배정부터는 바로 앞의 배정과 비교한다. 모두 같으면 멈춘다.</li>
+  <li><b>평균.</b> Cluster마다 배정된 입력의 평균으로 중심을 옮긴다. 빈 cluster의 중심은 그대로 둔다.</li>
+  </ol>
+</div>
+
+<p>거리가 같을 때의 규칙은 여섯 손님의 예에서는 쓸 일이 없다. 왜 필요한지는 멈추는 까닭을 따질 때 본다.</p>
+
+<h3 id="run">5번과 6번 손님에서 시작하면</h3>
+
+<p>처음 중심을 5번 손님의 (7,&nbsp;6)과 6번 손님의 (7,&nbsp;7)로 정하자. 2번 손님에서 두 중심까지의 거리의 제곱은 $3^2+2^2=13$과 $3^2+1^2=10$이므로 cluster 2에 배정한다. 1번, 3번, 4번, 5번은 모두 중심 1에 더 가깝다. 비용은 $25+10+26+17+0+0=78$이다.</p>
+
+<p>이제 평균을 구한다. Cluster 1에 든 네 명의 평균은 (5.5,&nbsp;3)이고 cluster 2에 든 두 명의 평균은 (5.5,&nbsp;7.5)다. 중심을 옮기면 비용은 28로 줄어든다.</p>
+
+<p>중심이 옮겨졌으므로 다시 배정한다. 5번 손님에서 두 중심까지의 거리의 제곱은 11.25와 4.5다. 5번만 cluster 2로 옮기고, 비용은 $11.25-4.5=6.75$만큼 줄어 21.25가 된다. 다시 평균을 구하면 중심은 (5,&nbsp;2)와 (6,&nbsp;7)이고 비용은 16이다. 한 번 더 배정해도 아무도 옮기지 않으므로 멈춘다.</p>
+
+<figure id="fig-steps">
+  <svg class="plot" viewBox="0 0 300 28" width="300" height="28" aria-hidden="true">
+    <circle cx="12.0" cy="14.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="30" y="19" class="label" text-anchor="start">cluster 1</text>
+    <rect x="110.0" y="8.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <text x="134" y="19" class="label" text-anchor="start">cluster 2</text>
+    <path d="M222.0 2.0l12 12l-12 12l-12 -12z" class="line accent" style="fill:none;stroke-width:2.6"/><circle cx="222.0" cy="14.0" r="2" style="fill:var(--accent)"/>
+    <text x="238" y="19" class="label" text-anchor="start">중심</text>
+  </svg>
+  <div class="small-multiples two">
+  <div><p class="cell-title">배정: 비용 78</p><svg class="plot" viewBox="0 0 264.0 392.0" width="264.0" height="392.0" role="img" aria-label="배정: 비용 78. 1번은 cluster 1, 2번은 cluster 2, 3번은 cluster 1, 4번은 cluster 1, 5번은 cluster 1, 6번은 cluster 2">
+    <path d="M34.0 26V350.0" class="grid"/>
+    <text x="34.0" y="367.0" class="tick" text-anchor="middle">2</text>
+    <path d="M70.0 26V350.0" class="grid"/>
+    <text x="70.0" y="367.0" class="tick" text-anchor="middle">3</text>
+    <path d="M106.0 26V350.0" class="grid"/>
+    <text x="106.0" y="367.0" class="tick" text-anchor="middle">4</text>
+    <path d="M142.0 26V350.0" class="grid"/>
+    <text x="142.0" y="367.0" class="tick" text-anchor="middle">5</text>
+    <path d="M178.0 26V350.0" class="grid"/>
+    <text x="178.0" y="367.0" class="tick" text-anchor="middle">6</text>
+    <path d="M214.0 26V350.0" class="grid"/>
+    <text x="214.0" y="367.0" class="tick" text-anchor="middle">7</text>
+    <path d="M250.0 26V350.0" class="grid"/>
+    <text x="250.0" y="367.0" class="tick" text-anchor="middle">8</text>
+    <path d="M34 350.0H250.0" class="grid"/>
+    <text x="27" y="354.0" class="tick" text-anchor="end">0</text>
+    <path d="M34 314.0H250.0" class="grid"/>
+    <text x="27" y="318.0" class="tick" text-anchor="end">1</text>
+    <path d="M34 278.0H250.0" class="grid"/>
+    <text x="27" y="282.0" class="tick" text-anchor="end">2</text>
+    <path d="M34 242.0H250.0" class="grid"/>
+    <text x="27" y="246.0" class="tick" text-anchor="end">3</text>
+    <path d="M34 206.0H250.0" class="grid"/>
+    <text x="27" y="210.0" class="tick" text-anchor="end">4</text>
+    <path d="M34 170.0H250.0" class="grid"/>
+    <text x="27" y="174.0" class="tick" text-anchor="end">5</text>
+    <path d="M34 134.0H250.0" class="grid"/>
+    <text x="27" y="138.0" class="tick" text-anchor="end">6</text>
+    <path d="M34 98.0H250.0" class="grid"/>
+    <text x="27" y="102.0" class="tick" text-anchor="end">7</text>
+    <path d="M34 62.0H250.0" class="grid"/>
+    <text x="27" y="66.0" class="tick" text-anchor="end">8</text>
+    <path d="M34 26.0H250.0" class="grid"/>
+    <text x="27" y="30.0" class="tick" text-anchor="end">9</text>
+    <path d="M34 26V350.0H250.0" class="axis" style="fill:none"/>
+    <text x="250.0" y="385.0" class="axis-label" text-anchor="end">한 달에 온 횟수</text>
+    <text x="34" y="17" class="axis-label" text-anchor="start">한 번에 산 물건 수</text>
+    <path d="M70.0 242.0L214.0 134.0" class="line muted" style="stroke-width:1.3"/>
+    <path d="M106.0 62.0L214.0 98.0" class="line muted" style="stroke-width:1.3"/>
+    <path d="M178.0 314.0L214.0 134.0" class="line muted" style="stroke-width:1.3"/>
+    <path d="M178.0 278.0L214.0 134.0" class="line muted" style="stroke-width:1.3"/>
+    <path d="M34.0 116.0L250.0 116.0" class="line warm" style="stroke-dasharray:6 4"/>
+    <circle cx="70.0" cy="242.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="59.0" y="247.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="end">1</text>
+    <rect x="100.0" y="56.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <text x="95.0" y="67.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="end">2</text>
+    <circle cx="178.0" cy="314.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="193.0" y="319.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">3</text>
+    <circle cx="178.0" cy="278.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="193.0" y="283.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">4</text>
+    <circle cx="214.0" cy="134.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="229.0" y="139.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">5</text>
+    <rect x="208.0" y="92.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <text x="229.0" y="103.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">6</text>
+    <path d="M214.0 122.0l12 12l-12 12l-12 -12z" class="line accent" style="fill:none;stroke-width:2.6"/><circle cx="214.0" cy="134.0" r="2" style="fill:var(--accent)"/>
+    <text x="198.0" y="139.0" class="label accent" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="end">중심 1</text>
+    <path d="M214.0 86.0l12 12l-12 12l-12 -12z" class="line accent" style="fill:none;stroke-width:2.6"/><circle cx="214.0" cy="98.0" r="2" style="fill:var(--accent)"/>
+    <text x="198.0" y="103.0" class="label accent" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="end">중심 2</text>
+  </svg></div>
+  <div><p class="cell-title">평균: 비용 28</p><svg class="plot" viewBox="0 0 264.0 392.0" width="264.0" height="392.0" role="img" aria-label="평균: 비용 28. 1번은 cluster 1, 2번은 cluster 2, 3번은 cluster 1, 4번은 cluster 1, 5번은 cluster 1, 6번은 cluster 2">
+    <path d="M34.0 26V350.0" class="grid"/>
+    <text x="34.0" y="367.0" class="tick" text-anchor="middle">2</text>
+    <path d="M70.0 26V350.0" class="grid"/>
+    <text x="70.0" y="367.0" class="tick" text-anchor="middle">3</text>
+    <path d="M106.0 26V350.0" class="grid"/>
+    <text x="106.0" y="367.0" class="tick" text-anchor="middle">4</text>
+    <path d="M142.0 26V350.0" class="grid"/>
+    <text x="142.0" y="367.0" class="tick" text-anchor="middle">5</text>
+    <path d="M178.0 26V350.0" class="grid"/>
+    <text x="178.0" y="367.0" class="tick" text-anchor="middle">6</text>
+    <path d="M214.0 26V350.0" class="grid"/>
+    <text x="214.0" y="367.0" class="tick" text-anchor="middle">7</text>
+    <path d="M250.0 26V350.0" class="grid"/>
+    <text x="250.0" y="367.0" class="tick" text-anchor="middle">8</text>
+    <path d="M34 350.0H250.0" class="grid"/>
+    <text x="27" y="354.0" class="tick" text-anchor="end">0</text>
+    <path d="M34 314.0H250.0" class="grid"/>
+    <text x="27" y="318.0" class="tick" text-anchor="end">1</text>
+    <path d="M34 278.0H250.0" class="grid"/>
+    <text x="27" y="282.0" class="tick" text-anchor="end">2</text>
+    <path d="M34 242.0H250.0" class="grid"/>
+    <text x="27" y="246.0" class="tick" text-anchor="end">3</text>
+    <path d="M34 206.0H250.0" class="grid"/>
+    <text x="27" y="210.0" class="tick" text-anchor="end">4</text>
+    <path d="M34 170.0H250.0" class="grid"/>
+    <text x="27" y="174.0" class="tick" text-anchor="end">5</text>
+    <path d="M34 134.0H250.0" class="grid"/>
+    <text x="27" y="138.0" class="tick" text-anchor="end">6</text>
+    <path d="M34 98.0H250.0" class="grid"/>
+    <text x="27" y="102.0" class="tick" text-anchor="end">7</text>
+    <path d="M34 62.0H250.0" class="grid"/>
+    <text x="27" y="66.0" class="tick" text-anchor="end">8</text>
+    <path d="M34 26.0H250.0" class="grid"/>
+    <text x="27" y="30.0" class="tick" text-anchor="end">9</text>
+    <path d="M34 26V350.0H250.0" class="axis" style="fill:none"/>
+    <text x="250.0" y="385.0" class="axis-label" text-anchor="end">한 달에 온 횟수</text>
+    <text x="34" y="17" class="axis-label" text-anchor="start">한 번에 산 물건 수</text>
+    <path d="M70.0 242.0L160.0 242.0" class="line muted" style="stroke-width:1.3"/>
+    <path d="M106.0 62.0L160.0 80.0" class="line muted" style="stroke-width:1.3"/>
+    <path d="M178.0 314.0L160.0 242.0" class="line muted" style="stroke-width:1.3"/>
+    <path d="M178.0 278.0L160.0 242.0" class="line muted" style="stroke-width:1.3"/>
+    <path d="M214.0 134.0L160.0 242.0" class="line muted" style="stroke-width:1.3"/>
+    <path d="M214.0 98.0L160.0 80.0" class="line muted" style="stroke-width:1.3"/>
+    <circle cx="70.0" cy="242.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="59.0" y="247.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="end">1</text>
+    <rect x="100.0" y="56.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <text x="95.0" y="67.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="end">2</text>
+    <circle cx="178.0" cy="314.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="193.0" y="319.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">3</text>
+    <circle cx="178.0" cy="278.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="193.0" y="283.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">4</text>
+    <circle cx="214.0" cy="134.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="229.0" y="139.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">5</text>
+    <rect x="208.0" y="92.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <text x="229.0" y="103.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">6</text>
+    <path d="M160.0 230.0l12 12l-12 12l-12 -12z" class="line accent" style="fill:none;stroke-width:2.6"/><circle cx="160.0" cy="242.0" r="2" style="fill:var(--accent)"/>
+    <text x="151.0" y="264.0" class="label accent" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="end">중심 1</text>
+    <path d="M160.0 68.0l12 12l-12 12l-12 -12z" class="line accent" style="fill:none;stroke-width:2.6"/><circle cx="160.0" cy="80.0" r="2" style="fill:var(--accent)"/>
+    <text x="160.0" y="63.0" class="label accent" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">중심 2</text>
+  </svg></div>
+  <div><p class="cell-title">다시 배정: 비용 21.25</p><svg class="plot" viewBox="0 0 264.0 392.0" width="264.0" height="392.0" role="img" aria-label="다시 배정: 비용 21.25. 1번은 cluster 1, 2번은 cluster 2, 3번은 cluster 1, 4번은 cluster 1, 5번은 cluster 2, 6번은 cluster 2">
+    <path d="M34.0 26V350.0" class="grid"/>
+    <text x="34.0" y="367.0" class="tick" text-anchor="middle">2</text>
+    <path d="M70.0 26V350.0" class="grid"/>
+    <text x="70.0" y="367.0" class="tick" text-anchor="middle">3</text>
+    <path d="M106.0 26V350.0" class="grid"/>
+    <text x="106.0" y="367.0" class="tick" text-anchor="middle">4</text>
+    <path d="M142.0 26V350.0" class="grid"/>
+    <text x="142.0" y="367.0" class="tick" text-anchor="middle">5</text>
+    <path d="M178.0 26V350.0" class="grid"/>
+    <text x="178.0" y="367.0" class="tick" text-anchor="middle">6</text>
+    <path d="M214.0 26V350.0" class="grid"/>
+    <text x="214.0" y="367.0" class="tick" text-anchor="middle">7</text>
+    <path d="M250.0 26V350.0" class="grid"/>
+    <text x="250.0" y="367.0" class="tick" text-anchor="middle">8</text>
+    <path d="M34 350.0H250.0" class="grid"/>
+    <text x="27" y="354.0" class="tick" text-anchor="end">0</text>
+    <path d="M34 314.0H250.0" class="grid"/>
+    <text x="27" y="318.0" class="tick" text-anchor="end">1</text>
+    <path d="M34 278.0H250.0" class="grid"/>
+    <text x="27" y="282.0" class="tick" text-anchor="end">2</text>
+    <path d="M34 242.0H250.0" class="grid"/>
+    <text x="27" y="246.0" class="tick" text-anchor="end">3</text>
+    <path d="M34 206.0H250.0" class="grid"/>
+    <text x="27" y="210.0" class="tick" text-anchor="end">4</text>
+    <path d="M34 170.0H250.0" class="grid"/>
+    <text x="27" y="174.0" class="tick" text-anchor="end">5</text>
+    <path d="M34 134.0H250.0" class="grid"/>
+    <text x="27" y="138.0" class="tick" text-anchor="end">6</text>
+    <path d="M34 98.0H250.0" class="grid"/>
+    <text x="27" y="102.0" class="tick" text-anchor="end">7</text>
+    <path d="M34 62.0H250.0" class="grid"/>
+    <text x="27" y="66.0" class="tick" text-anchor="end">8</text>
+    <path d="M34 26.0H250.0" class="grid"/>
+    <text x="27" y="30.0" class="tick" text-anchor="end">9</text>
+    <path d="M34 26V350.0H250.0" class="axis" style="fill:none"/>
+    <text x="250.0" y="385.0" class="axis-label" text-anchor="end">한 달에 온 횟수</text>
+    <text x="34" y="17" class="axis-label" text-anchor="start">한 번에 산 물건 수</text>
+    <path d="M70.0 242.0L160.0 242.0" class="line muted" style="stroke-width:1.3"/>
+    <path d="M106.0 62.0L160.0 80.0" class="line muted" style="stroke-width:1.3"/>
+    <path d="M178.0 314.0L160.0 242.0" class="line muted" style="stroke-width:1.3"/>
+    <path d="M178.0 278.0L160.0 242.0" class="line muted" style="stroke-width:1.3"/>
+    <path d="M214.0 134.0L160.0 80.0" class="line muted" style="stroke-width:1.3"/>
+    <path d="M214.0 98.0L160.0 80.0" class="line muted" style="stroke-width:1.3"/>
+    <path d="M34.0 161.0L250.0 161.0" class="line warm" style="stroke-dasharray:6 4"/>
+    <circle cx="70.0" cy="242.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="59.0" y="247.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="end">1</text>
+    <rect x="100.0" y="56.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <text x="95.0" y="67.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="end">2</text>
+    <circle cx="178.0" cy="314.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="193.0" y="319.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">3</text>
+    <circle cx="178.0" cy="278.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="193.0" y="283.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">4</text>
+    <rect x="208.0" y="128.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <text x="229.0" y="139.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">5</text>
+    <rect x="208.0" y="92.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <text x="229.0" y="103.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">6</text>
+    <path d="M160.0 230.0l12 12l-12 12l-12 -12z" class="line accent" style="fill:none;stroke-width:2.6"/><circle cx="160.0" cy="242.0" r="2" style="fill:var(--accent)"/>
+    <text x="151.0" y="264.0" class="label accent" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="end">중심 1</text>
+    <path d="M160.0 68.0l12 12l-12 12l-12 -12z" class="line accent" style="fill:none;stroke-width:2.6"/><circle cx="160.0" cy="80.0" r="2" style="fill:var(--accent)"/>
+    <text x="160.0" y="63.0" class="label accent" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">중심 2</text>
+  </svg></div>
+  <div><p class="cell-title">다시 평균: 비용 16</p><svg class="plot" viewBox="0 0 264.0 392.0" width="264.0" height="392.0" role="img" aria-label="다시 평균: 비용 16. 1번은 cluster 1, 2번은 cluster 2, 3번은 cluster 1, 4번은 cluster 1, 5번은 cluster 2, 6번은 cluster 2">
+    <path d="M34.0 26V350.0" class="grid"/>
+    <text x="34.0" y="367.0" class="tick" text-anchor="middle">2</text>
+    <path d="M70.0 26V350.0" class="grid"/>
+    <text x="70.0" y="367.0" class="tick" text-anchor="middle">3</text>
+    <path d="M106.0 26V350.0" class="grid"/>
+    <text x="106.0" y="367.0" class="tick" text-anchor="middle">4</text>
+    <path d="M142.0 26V350.0" class="grid"/>
+    <text x="142.0" y="367.0" class="tick" text-anchor="middle">5</text>
+    <path d="M178.0 26V350.0" class="grid"/>
+    <text x="178.0" y="367.0" class="tick" text-anchor="middle">6</text>
+    <path d="M214.0 26V350.0" class="grid"/>
+    <text x="214.0" y="367.0" class="tick" text-anchor="middle">7</text>
+    <path d="M250.0 26V350.0" class="grid"/>
+    <text x="250.0" y="367.0" class="tick" text-anchor="middle">8</text>
+    <path d="M34 350.0H250.0" class="grid"/>
+    <text x="27" y="354.0" class="tick" text-anchor="end">0</text>
+    <path d="M34 314.0H250.0" class="grid"/>
+    <text x="27" y="318.0" class="tick" text-anchor="end">1</text>
+    <path d="M34 278.0H250.0" class="grid"/>
+    <text x="27" y="282.0" class="tick" text-anchor="end">2</text>
+    <path d="M34 242.0H250.0" class="grid"/>
+    <text x="27" y="246.0" class="tick" text-anchor="end">3</text>
+    <path d="M34 206.0H250.0" class="grid"/>
+    <text x="27" y="210.0" class="tick" text-anchor="end">4</text>
+    <path d="M34 170.0H250.0" class="grid"/>
+    <text x="27" y="174.0" class="tick" text-anchor="end">5</text>
+    <path d="M34 134.0H250.0" class="grid"/>
+    <text x="27" y="138.0" class="tick" text-anchor="end">6</text>
+    <path d="M34 98.0H250.0" class="grid"/>
+    <text x="27" y="102.0" class="tick" text-anchor="end">7</text>
+    <path d="M34 62.0H250.0" class="grid"/>
+    <text x="27" y="66.0" class="tick" text-anchor="end">8</text>
+    <path d="M34 26.0H250.0" class="grid"/>
+    <text x="27" y="30.0" class="tick" text-anchor="end">9</text>
+    <path d="M34 26V350.0H250.0" class="axis" style="fill:none"/>
+    <text x="250.0" y="385.0" class="axis-label" text-anchor="end">한 달에 온 횟수</text>
+    <text x="34" y="17" class="axis-label" text-anchor="start">한 번에 산 물건 수</text>
+    <path d="M70.0 242.0L142.0 278.0" class="line muted" style="stroke-width:1.3"/>
+    <path d="M106.0 62.0L178.0 98.0" class="line muted" style="stroke-width:1.3"/>
+    <path d="M178.0 314.0L142.0 278.0" class="line muted" style="stroke-width:1.3"/>
+    <path d="M178.0 278.0L142.0 278.0" class="line muted" style="stroke-width:1.3"/>
+    <path d="M214.0 134.0L178.0 98.0" class="line muted" style="stroke-width:1.3"/>
+    <path d="M214.0 98.0L178.0 98.0" class="line muted" style="stroke-width:1.3"/>
+    <path d="M34.0 162.8L250.0 206.0" class="line warm" style="stroke-dasharray:6 4"/>
+    <circle cx="70.0" cy="242.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="59.0" y="247.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="end">1</text>
+    <rect x="100.0" y="56.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <text x="95.0" y="67.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="end">2</text>
+    <circle cx="178.0" cy="314.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="193.0" y="319.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">3</text>
+    <circle cx="178.0" cy="278.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="193.0" y="283.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">4</text>
+    <rect x="208.0" y="128.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <text x="229.0" y="139.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">5</text>
+    <rect x="208.0" y="92.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <text x="229.0" y="103.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">6</text>
+    <path d="M142.0 266.0l12 12l-12 12l-12 -12z" class="line accent" style="fill:none;stroke-width:2.6"/><circle cx="142.0" cy="278.0" r="2" style="fill:var(--accent)"/>
+    <text x="142.0" y="261.0" class="label accent" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">중심 1</text>
+    <path d="M178.0 86.0l12 12l-12 12l-12 -12z" class="line accent" style="fill:none;stroke-width:2.6"/><circle cx="178.0" cy="98.0" r="2" style="fill:var(--accent)"/>
+    <text x="178.0" y="81.0" class="label accent" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">중심 2</text>
+  </svg></div>
+  </div>
+  <figcaption><b>배정과 평균을 두 번씩 한 과정.</b> 점선은 두 중심에서 거리가 같은 점을 모은 직선이다. 이 예에서는 배정할 때 점선 위에 있는 손님이 없다. 손님마다 점선을 기준으로 자기와 같은 쪽에 있는 중심의 cluster에 배정한다. 마지막 칸에서 한 번 더 배정해도 여섯 손님의 배정은 그대로다.</figcaption>
+</figure>
+
+<p>두 번째 배정 뒤에 평균을 다시 구해 얻은 비용 16은 31가지를 모두 비교해 찾은 가장 작은 비용과 같다. 손님이 더 많아도 이렇게 늘 멈출까?</p>
+
+<h3 id="stop">언제나 멈추는 까닭</h3>
+
+<p>비용은 78, 28, 21.25, 16으로 한 번도 늘지 않았다. 배정할 때는 손님마다 가장 가까운 중심을 따르므로 누구의 비용도 늘지 않는다. 평균을 구할 때는 <a href="#thm-mean">평균이 가장 좋은 중심</a>이므로 비용이 늘지 않는다.</p>
+
+<p>늘지 않는다는 것만으로는 멈춘다고 할 수 없다. 비용이 같은 배정 사이를 끝없이 오갈 수도 있기 때문이다. 그래서 거리가 같을 때의 규칙이 필요하다. 이 규칙에 따르면 이미 배정된 손님은 더 가까운 중심이 있을 때만 옮긴다. 옮긴 손님의 비용은 반드시 줄고, 다른 손님의 비용은 늘지 않는다. 그러므로 배정이 바뀌면 전체 비용은 반드시 전보다 작아진다.</p>
+
+<div class="box theorem" id="thm-stop">
+  <p class="box-label">정리 · Lloyd’s algorithm은 멈춘다</p>
+  <p>입력이 $n$개이고 cluster가 $k$개이면, 위에서 정의한 Lloyd’s algorithm에서 배정과 평균은 비용을 늘리지 않는다. 첫 배정 뒤에 배정이 바뀌는 것은 많아야 $k^n-1$번이고, 그 뒤 멈춘다.</p>
+</div>
+
+<div class="box proof" id="proof-stop">
+  <details>
+  <summary><span>증명 · 왜 유한 번 만에 멈출까</span></summary>
+  <p>평균을 구한 뒤의 비용을 차례로 비교한다. 배정이 바뀔 때마다 이 비용이 작아지면 같은 배정이 두 번 나올 수 없다.</p>
+  <ol>
+    <li><b>배정이 바뀌면 다음 평균 뒤의 비용은 앞의 평균 뒤의 비용보다 작다.</b>
+      <ul>
+        <li>배정할 때 누구의 비용도 늘지 않는다. 배정이 바뀐 입력은 전보다 더 가까운 중심의 cluster에 배정되므로 그 입력의 비용이 줄어든다. 따라서 배정이 바뀌면 전체 비용이 줄어든다.</li>
+        <li>이어서 평균을 구할 때 입력이 있는 cluster의 비용은 늘지 않는다. 빈 cluster에는 더할 비용이 없다.</li>
+      </ul>
+    </li>
+    <li><b>평균을 구한 뒤의 비용은 배정만으로 정해진다.</b>
+      <ul>
+        <li>입력이 있는 cluster의 중심은 배정된 입력의 평균이다. 이 평균은 배정으로 정해진다.</li>
+        <li>빈 cluster의 중심은 어디에 있든 비용에 들어가지 않는다.</li>
+      </ul>
+    </li>
+    <li><b>평균을 구할 때 쓴 배정은 모두 서로 다르다.</b>
+      <ul>
+        <li>멈추기 전에는 배정이 매번 바뀌므로, 1에 따라 평균 뒤의 비용은 차례로 작아진다.</li>
+        <li>같은 배정으로 평균을 두 번 구했다면 2에 따라 두 비용이 같아야 한다. 비용이 차례로 작아지므로 그럴 수 없다.</li>
+      </ul>
+    </li>
+    <li><b>배정은 많아야 $k^n-1$번 바뀐다.</b>
+      <ul>
+        <li>입력마다 번호가 $k$가지이므로 배정은 모두 $k^n$가지다. 그래서 평균은 많아야 $k^n$번 구한다.</li>
+        <li>첫 배정을 빼면 바뀐 배정은 많아야 $k^n-1$가지다. 마지막으로 한 번 더 배정했을 때 그대로이면 멈춘다.</li>
+      </ul>
+    </li>
+  </ol>
+  <p><b>이 증명이 뜻하는 것.</b> 멈추는 까닭은 두 가지가 함께 있기 때문이다. 배정이 바뀔 때마다 비용이 줄고, 배정은 유한 개다. 비용이 줄기만 하고 끝없이 새로운 값이 나올 수 있다면 멈춘다고 할 수 없다. $k^n$은 배정을 모두 센 수일 뿐이다. 5번과 6번에서 시작했을 때는 배정이 한 번만 바뀌고 멈췄다.</p>
+  </details>
+</div>
+
+<div class="box" id="box-ties">
+  <p class="box-label">더 알아보기 · 거리가 같을 때와 빈 cluster</p>
+  <details>
+  <summary>규칙을 자세히 정한 까닭</summary>
+  <p><b>거리가 같을 때.</b> 거리가 같은 입력을 매번 아무 쪽에나 배정하면 끝나지 않을 수도 있다. 입력이 (−3,&nbsp;0), (3,&nbsp;0), (0,&nbsp;2), (0,&nbsp;−2), (0,&nbsp;1), (0,&nbsp;−1)이고 처음 중심이 (−3,&nbsp;0)과 (3,&nbsp;0)이라고 하자. 세로축의 네 점은 두 중심에서 거리가 같다. (0,&nbsp;±2)를 cluster 1에, (0,&nbsp;±1)을 cluster 2에 배정하면 평균은 (−1,&nbsp;0)과 (1,&nbsp;0)이고 비용은 22다. 네 점은 이번에도 두 중심에서 거리가 같다. 두 쌍을 맞바꾸어 배정해도 평균과 비용이 그대로라, 맞바꾸기를 끝없이 되풀이할 수 있다.</p>
+  <p><b>빈 cluster.</b> $k=2$이면 빈 cluster가 생기지 않는다. 평면에서 먼저 생각하자. 두 중심까지의 거리가 같은 점들을 모으면 직선이 된다. 처음 두 중심은 이 직선의 양쪽에 하나씩 있고, 각 중심과 같은 자리에 있는 입력은 그 중심의 cluster에 배정된다. 같은 cluster의 나머지 입력은 그 중심과 같은 쪽에 있거나 직선 위에 있다. 따라서 각 cluster의 평균은 직선 위가 아니라 그 중심과 같은 쪽에 있다. 그래서 두 평균은 서로 다르다. 새 중심으로 직선을 다시 그어도, cluster 1의 입력이 모두 중심 2 쪽이나 직선 위에 있을 수는 없다. 그랬다면 그 평균인 중심 1도 그쪽에 있어야 한다. 그러므로 cluster 1에는 다시 배정되는 입력이 있고, cluster 2도 마찬가지다. 변수가 셋 이상이면 직선 대신 평면이나 그보다 차원이 큰 공간으로 나누어도 까닭은 같다. 수직선에서는 두 중심의 중점이 양쪽을 가른다.</p>
+  <p>$k\ge3$이면 빌 수 있다. 입력 (3,&nbsp;8), (0,&nbsp;0), (1,&nbsp;11), (5,&nbsp;0), (8,&nbsp;2)에서 처음 중심을 차례로 (8,&nbsp;2), (0,&nbsp;0), (5,&nbsp;0)으로 정하자. 첫 배정의 번호는 1,&nbsp;2,&nbsp;2,&nbsp;3,&nbsp;1이고, 평균을 구한 뒤 다시 배정하면 2,&nbsp;3,&nbsp;2,&nbsp;3,&nbsp;3이 되어 cluster 1이 빈다.</p>
+  </details>
+</div>
+
+<p>멈췄다는 것은 모든 손님이 가장 가까운 중심에 배정되어 있고, 손님이 있는 cluster의 중심이 평균이라는 뜻이다. 배정만 고치거나 중심만 고쳐서는 비용을 더 줄일 수 없다. 그렇다면 이 비용이 가장 작은 비용일까?</p>
+
+<h2 id="start">멈춘 곳이 가장 좋은 답일까</h2>
+
+<p>여섯 손님 가운데 두 명의 자리를 처음 중심으로 정하는 방법은 15가지다. 이번에는 1번과 4번에서 시작해 보자. 비용이 얼마일 때 멈출까? 먼저 예상하고 손잡이를 움직여 보자.</p>
+
+<figure class="interactive" id="fig-starts">
+  <svg class="plot" viewBox="0 0 300 28" width="300" height="28" aria-hidden="true">
+    <circle cx="12.0" cy="14.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="30" y="19" class="label" text-anchor="start">cluster 1</text>
+    <rect x="110.0" y="8.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <text x="134" y="19" class="label" text-anchor="start">cluster 2</text>
+    <path d="M222.0 2.0l12 12l-12 12l-12 -12z" class="line accent" style="fill:none;stroke-width:2.6"/><circle cx="222.0" cy="14.0" r="2" style="fill:var(--accent)"/>
+    <text x="238" y="19" class="label" text-anchor="start">중심</text>
+  </svg>
+  <div class="plot-host" id="starts-plot"></div>
+  <p class="readout" aria-live="polite"><span id="starts-state">처음 중심</span><span>비용 <b id="starts-cost">–</b></span></p>
+  <div class="controls">
+    <div class="control">
+      <label for="starts-pair">처음 중심</label>
+      <select class="field" id="starts-pair"><option value="0,1">1번과 2번</option><option value="0,2">1번과 3번</option><option value="0,3" selected>1번과 4번</option><option value="0,4">1번과 5번</option><option value="0,5">1번과 6번</option><option value="1,2">2번과 3번</option><option value="1,3">2번과 4번</option><option value="1,4">2번과 5번</option><option value="1,5">2번과 6번</option><option value="2,3">3번과 4번</option><option value="2,4">3번과 5번</option><option value="2,5">3번과 6번</option><option value="3,4">4번과 5번</option><option value="3,5">4번과 6번</option><option value="4,5">5번과 6번</option></select>
+    </div>
+    <div class="control">
+      <label for="starts-step">진행 <b id="starts-number">0</b></label>
+      <input type="range" id="starts-step" min="0" max="3" step="1" value="0" aria-valuetext="처음 중심">
+    </div>
+  </div>
+  <figcaption><b>처음 중심을 바꾸어 Lloyd’s algorithm 하기.</b> 손잡이를 한 칸 옮길 때마다 배정과 평균을 번갈아 한다. 회색 점은 아직 배정하지 않은 손님이다.</figcaption>
+</figure>
+
+<p>1번과 4번에서 시작하면 {1,&nbsp;2}와 {3,&nbsp;4,&nbsp;5,&nbsp;6}으로 나뉘고 비용 40에서 멈춘다. 중심은 (3.5,&nbsp;5.5)와 (6.5,&nbsp;4)다. 2번 손님에서 두 중심까지의 거리의 제곱은 6.5와 22.25이므로 2번은 옮기지 않는다. 다른 손님도 지금의 중심이 더 가깝다.</p>
+
+<p>15가지를 모두 해 보면 1번과 4번, 2번과 6번에서 시작한 두 가지는 40에서, 나머지 13가지는 16에서 멈춘다. 16이 가장 작다는 것은 <a href="#count">31가지를 모두 비교해서</a> 알았다. 멈췄다는 사실만으로는 알 수 없다.</p>
+
+<h3 id="rectangle">얼마나 나쁠 수 있을까</h3>
+
+<p>이번에는 손님 네 명이 직사각형의 꼭짓점에 있다고 하자. 자리는 (1,&nbsp;1), (1,&nbsp;2), (5,&nbsp;1), (5,&nbsp;2)다. 1번과 2번에서 시작하면 3번은 1번과, 4번은 2번과 묶인다. 평균은 (3,&nbsp;1)과 (3,&nbsp;2)다. 손님마다 중심까지의 거리의 제곱이 4이므로 비용은 16이고, 다시 배정해도 그대로다. 1번과 3번에서 시작하면 가까운 두 명끼리 묶여 비용이 $4\times\frac14=1$이다.</p>
+
+<figure id="fig-rectangle">
+  <svg class="plot" viewBox="0 0 300 28" width="300" height="28" aria-hidden="true">
+    <circle cx="12.0" cy="14.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="30" y="19" class="label" text-anchor="start">cluster 1</text>
+    <rect x="110.0" y="8.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <text x="134" y="19" class="label" text-anchor="start">cluster 2</text>
+    <path d="M222.0 2.0l12 12l-12 12l-12 -12z" class="line accent" style="fill:none;stroke-width:2.6"/><circle cx="222.0" cy="14.0" r="2" style="fill:var(--accent)"/>
+    <text x="238" y="19" class="label" text-anchor="start">중심</text>
+  </svg>
+  <div class="small-multiples two">
+  <div><p class="cell-title">1번과 2번에서 시작: 비용 16</p><svg class="plot" viewBox="0 0 294.0 191.0" width="294.0" height="191.0" role="img" aria-label="1번과 2번에서 시작: 비용 16">
+    <path d="M34.0 26V149.0" class="grid"/>
+    <text x="34.0" y="166.0" class="tick" text-anchor="middle">0</text>
+    <path d="M75.0 26V149.0" class="grid"/>
+    <text x="75.0" y="166.0" class="tick" text-anchor="middle">1</text>
+    <path d="M116.0 26V149.0" class="grid"/>
+    <text x="116.0" y="166.0" class="tick" text-anchor="middle">2</text>
+    <path d="M157.0 26V149.0" class="grid"/>
+    <text x="157.0" y="166.0" class="tick" text-anchor="middle">3</text>
+    <path d="M198.0 26V149.0" class="grid"/>
+    <text x="198.0" y="166.0" class="tick" text-anchor="middle">4</text>
+    <path d="M239.0 26V149.0" class="grid"/>
+    <text x="239.0" y="166.0" class="tick" text-anchor="middle">5</text>
+    <path d="M280.0 26V149.0" class="grid"/>
+    <text x="280.0" y="166.0" class="tick" text-anchor="middle">6</text>
+    <path d="M34 149.0H280.0" class="grid"/>
+    <text x="27" y="153.0" class="tick" text-anchor="end">0</text>
+    <path d="M34 108.0H280.0" class="grid"/>
+    <text x="27" y="112.0" class="tick" text-anchor="end">1</text>
+    <path d="M34 67.0H280.0" class="grid"/>
+    <text x="27" y="71.0" class="tick" text-anchor="end">2</text>
+    <path d="M34 26.0H280.0" class="grid"/>
+    <text x="27" y="30.0" class="tick" text-anchor="end">3</text>
+    <path d="M34 26V149.0H280.0" class="axis" style="fill:none"/>
+    <text x="280.0" y="184.0" class="axis-label" text-anchor="end">한 달에 온 횟수</text>
+    <text x="34" y="17" class="axis-label" text-anchor="start">한 번에 산 물건 수</text>
+    <path d="M75.0 108.0L157.0 108.0" class="line muted" style="stroke-width:1.3"/>
+    <path d="M75.0 67.0L157.0 67.0" class="line muted" style="stroke-width:1.3"/>
+    <path d="M239.0 108.0L157.0 108.0" class="line muted" style="stroke-width:1.3"/>
+    <path d="M239.0 67.0L157.0 67.0" class="line muted" style="stroke-width:1.3"/>
+    <circle cx="75.0" cy="108.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="75.0" y="130.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">1번</text>
+    <rect x="69.0" y="61.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <text x="75.0" y="55.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">2번</text>
+    <circle cx="239.0" cy="108.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="239.0" y="130.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">3번</text>
+    <rect x="233.0" y="61.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <text x="239.0" y="55.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">4번</text>
+    <path d="M157.0 96.0l12 12l-12 12l-12 -12z" class="line accent" style="fill:none;stroke-width:2.6"/><circle cx="157.0" cy="108.0" r="2" style="fill:var(--accent)"/>
+    <text x="157.0" y="135.0" class="label accent" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">중심 1</text>
+    <path d="M157.0 55.0l12 12l-12 12l-12 -12z" class="line accent" style="fill:none;stroke-width:2.6"/><circle cx="157.0" cy="67.0" r="2" style="fill:var(--accent)"/>
+    <text x="157.0" y="50.0" class="label accent" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">중심 2</text>
+  </svg></div>
+  <div><p class="cell-title">1번과 3번에서 시작: 비용 1</p><svg class="plot" viewBox="0 0 294.0 191.0" width="294.0" height="191.0" role="img" aria-label="1번과 3번에서 시작: 비용 1">
+    <path d="M34.0 26V149.0" class="grid"/>
+    <text x="34.0" y="166.0" class="tick" text-anchor="middle">0</text>
+    <path d="M75.0 26V149.0" class="grid"/>
+    <text x="75.0" y="166.0" class="tick" text-anchor="middle">1</text>
+    <path d="M116.0 26V149.0" class="grid"/>
+    <text x="116.0" y="166.0" class="tick" text-anchor="middle">2</text>
+    <path d="M157.0 26V149.0" class="grid"/>
+    <text x="157.0" y="166.0" class="tick" text-anchor="middle">3</text>
+    <path d="M198.0 26V149.0" class="grid"/>
+    <text x="198.0" y="166.0" class="tick" text-anchor="middle">4</text>
+    <path d="M239.0 26V149.0" class="grid"/>
+    <text x="239.0" y="166.0" class="tick" text-anchor="middle">5</text>
+    <path d="M280.0 26V149.0" class="grid"/>
+    <text x="280.0" y="166.0" class="tick" text-anchor="middle">6</text>
+    <path d="M34 149.0H280.0" class="grid"/>
+    <text x="27" y="153.0" class="tick" text-anchor="end">0</text>
+    <path d="M34 108.0H280.0" class="grid"/>
+    <text x="27" y="112.0" class="tick" text-anchor="end">1</text>
+    <path d="M34 67.0H280.0" class="grid"/>
+    <text x="27" y="71.0" class="tick" text-anchor="end">2</text>
+    <path d="M34 26.0H280.0" class="grid"/>
+    <text x="27" y="30.0" class="tick" text-anchor="end">3</text>
+    <path d="M34 26V149.0H280.0" class="axis" style="fill:none"/>
+    <text x="280.0" y="184.0" class="axis-label" text-anchor="end">한 달에 온 횟수</text>
+    <text x="34" y="17" class="axis-label" text-anchor="start">한 번에 산 물건 수</text>
+    <path d="M75.0 108.0L75.0 87.5" class="line muted" style="stroke-width:1.3"/>
+    <path d="M75.0 67.0L75.0 87.5" class="line muted" style="stroke-width:1.3"/>
+    <path d="M239.0 108.0L239.0 87.5" class="line muted" style="stroke-width:1.3"/>
+    <path d="M239.0 67.0L239.0 87.5" class="line muted" style="stroke-width:1.3"/>
+    <circle cx="75.0" cy="108.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="75.0" y="130.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">1번</text>
+    <circle cx="75.0" cy="67.0" r="6" style="fill:var(--paper);stroke:var(--ink);stroke-width:2"/>
+    <text x="75.0" y="55.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">2번</text>
+    <rect x="233.0" y="102.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <text x="239.0" y="130.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">3번</text>
+    <rect x="233.0" y="61.0" width="12" height="12" style="fill:var(--ink);stroke:var(--paper);stroke-width:1"/>
+    <text x="239.0" y="55.0" class="label" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="middle">4번</text>
+    <path d="M75.0 75.5l12 12l-12 12l-12 -12z" class="line accent" style="fill:none;stroke-width:2.6"/><circle cx="75.0" cy="87.5" r="2" style="fill:var(--accent)"/>
+    <text x="92.0" y="92.5" class="label accent" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="start">중심 1</text>
+    <path d="M239.0 75.5l12 12l-12 12l-12 -12z" class="line accent" style="fill:none;stroke-width:2.6"/><circle cx="239.0" cy="87.5" r="2" style="fill:var(--accent)"/>
+    <text x="222.0" y="92.5" class="label accent" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round" text-anchor="end">중심 2</text>
+  </svg></div>
+  </div>
+  <figcaption><b>같은 네 손님, 다른 처음 중심.</b> 두 경우 모두 Lloyd’s algorithm이 멈춘 모습이다.</figcaption>
+</figure>
+
+<p>직사각형의 가로를 4에서 1보다 큰 수 $w$로 바꾸자. 1번과 2번에서 시작하면 손님마다 자기 cluster의 중심까지의 거리의 제곱이 $\frac{w^2}4$이므로 비용 $w^2$에서 멈춘다. 세로로 이웃한 두 명씩 묶으면 비용은 여전히 1이므로 가장 작은 비용은 1을 넘지 않는다. 따라서 멈춘 비용은 가장 작은 비용의 $w^2$배 이상이다. $w$는 얼마든지 크게 할 수 있으므로, 멈춘 비용이 가장 작은 비용의 몇 배를 넘지 않는다고 미리 말할 수 없다.</p>
+
+<h3 id="plusplus">k-means++: 처음 중심을 떨어뜨려 정하기</h3>
+
+<p>네 손님의 예에서 처음 중심 두 명을 정하는 방법은 6가지다. 왼쪽의 두 명이나 오른쪽의 두 명으로 정하면 비용 16에서, 나머지 네 가지에서는 1에서 멈춘다. 6가지가 나올 확률이 같다면 16에서 멈출 확률은 $\frac13$이다.</p>
+
+<p>처음 중심을 바꾸어 여러 번 하고 비용이 가장 작은 결과를 쓰면 된다. 서로 독립으로 다섯 번 하면 모두 16에서 멈출 확률은 $(\frac13)^5\approx0.004$다. 처음부터 중심을 서로 떨어뜨려 정하는 방법도 있다.</p>
+
+<div class="box definition" id="def-plusplus">
+  <p class="box-label">정의 · k-means++</p>
+  <p>첫째 중심은 입력 $n$개 가운데 하나를 같은 확률로 뽑아 정한다. 둘째부터는 이미 정한 중심 가운데 가장 가까운 것까지의 거리의 제곱을 입력마다 구하고, 이 값에 비례하는 확률로 입력 하나를 뽑는다. 중심이 $k$개가 되면 Lloyd’s algorithm을 시작한다. 이 방법을 <b>k-means++</b>라고 한다.</p>
+</div>
+
+<p>가장 먼 입력으로 바로 정하면 안 될까? 입력이 0, 1, 100이고 중심을 두 개 정한다고 하자. 첫째 중심이 무엇이든 가장 먼 입력을 둘째로 정하면 100은 꼭 두 중심에 든다. 확률로 뽑으면 먼 입력이 뽑히기 쉬우면서도 다른 입력이 뽑힐 수 있다.</p>
+
+<p>네 손님의 예에서 첫째 중심이 1번이라고 하자. 1번에서 2번, 3번, 4번까지의 거리의 제곱은 1, 16, 17이다. 비용 16에서 멈추는 것은 같은 왼쪽의 2번이 뽑힐 때뿐이다. 2번이 뽑힐 확률은 $\frac1{1+16+17}=\frac1{34}$이다. 첫째 중심이 다른 손님이어도 세 거리의 제곱은 1, 16, 17이다. 그래서 16에서 멈출 확률은 $\frac13$에서 $\frac1{34}\approx0.029$로 줄어든다.</p>
+
+<p>멈춘 비용의 기댓값은 $16\times\frac1{34}+1\times\frac{33}{34}=\frac{49}{34}\approx1.44$다. 처음 중심으로 삼을 두 손님의 쌍을 여섯 쌍 가운데 같은 확률로 뽑을 때의 기댓값 $16\times\frac13+1\times\frac23=6$보다 작다.</p>
+
+<div class="box theorem" id="thm-plusplus">
+  <p class="box-label">정리 · k-means++의 비용</p>
+  <p>입력을 정해 두고 k-means++로 처음 중심을 뽑는다. 가장 가까운 중심에 처음 배정했을 때 비용의 <a href="047-random-variables.html#def-expectation">기댓값</a>은 가장 작은 비용의 $8(\ln k+2)$배를 넘지 않는다.</p>
+</div>
+
+<p>이 정리는 증명하지 않고 받아들인다. Lloyd’s algorithm을 이어서 해도 비용이 늘지 않으므로 멈춘 비용의 기댓값도 이 값을 넘지 않는다. 기댓값에 관한 정리이므로, 한 번 해서 얻은 비용은 이보다 클 수도 있다. $k=2$이면 $8(\ln2+2)\approx21.5$배다. 네 손님의 예에서는 기댓값이 가장 작은 비용의 약 1.44배로, 이보다 훨씬 작다.</p>
+
+<h2 id="answer">줄이는 문제와 그 답</h2>
+
+<div class="box key" id="box-answer">
+  <p class="box-label">처음 질문에 대한 답</p>
+  <p><b>입력에서 자기 cluster의 중심까지의 거리의 제곱을 모두 더한 비용을 가장 작게 하는 문제가 된다. 답은 있지만, 어떤 자료에서나 빠르게 정확한 답을 찾는 방법은 알려져 있지 않다.</b></p>
+  <ul>
+  <li><b>답이 있는 까닭.</b> Cluster의 수를 정하면 가능한 배정은 유한 개다. 배정마다 입력이 있는 cluster는 평균을 중심으로 삼을 때 비용이 가장 작고, 빈 cluster는 중심을 어디에 두어도 비용이 같다.</li>
+  <li><b>빠른 방법이 알려져 있지 않다는 말.</b> 모두 비교하기가 오래 걸린다는 것만으로는 이렇게 말할 수 없다. 더 빠른 방법이 있을 수도 있기 때문이다. 근거는 바로 아래 <a href="#box-exact">‘모두 비교하지 않는 정확한 방법’</a>에 적었다.</li>
+  <li><b>실제로 쓰는 방법.</b> Lloyd’s algorithm은 유한 번 만에 멈춘다. 하지만 멈춘 비용이 가장 작은 비용보다 클 수 있다.</li>
+  <li><b>더 나은 답을 얻으려면.</b> 처음 중심을 바꾸어 여러 번 하거나 k-means++로 처음 중심을 정한다. 그래도 가장 작은 비용을 얻는다는 보장은 없다.</li>
+  <li><b>사람이 정하는 것.</b> Cluster의 수와 변수의 단위는 자료를 나누기 전에 정한다. 뚜렷하게 나뉘지 않는 자료도 비용이 가장 작을 때는 $k$개로 나뉘므로, 결과만으로 원래 그런 구분이 있었다고 할 수는 없다.</li>
+  </ul>
+</div>
+
+<div class="box" id="box-exact">
+  <p class="box-label">더 알아보기 · 정확한 답을 찾는 계산</p>
+  <details>
+  <summary>모두 비교하지 않는 정확한 방법</summary>
+  <p>모두 비교하기에 너무 많다고 해서 정확히 풀 수 없다는 뜻은 아니다. Cluster의 수 $k$와 변수의 수 $d$를 정해 두면, 계산 횟수가 $n^{kd+1}$에 비례하는 값을 넘지 않는 정확한 방법이 알려져 있다. $k$나 $d$가 커지면 지수 $kd+1$도 커진다.</p>
+  <p>$d$도 입력에 따라 커질 수 있으면 이 문제는 $k=2$일 때도 NP-hard다. NP-hard인 문제를 언제나 입력 크기의 다항식 이하의 시간에 푸는 방법은 알려져 있지 않다. 이 말의 정확한 뜻은 <a href="720-np-completeness.html">NP-completeness</a> 장에서 다룰 예정이다.</p>
+  </details>
+</div>
+
+<h2 id="open">아직 남은 질문</h2>
+
+<p>평면에서 서로 다른 두 중심까지의 거리가 같은 점들은 <a href="#fig-steps">점선</a> 같은 직선을 이룬다. 이 직선이 두 cluster의 경계가 되고, 직선 위의 점은 거리가 같을 때의 규칙에 따라 배정한다. 안쪽 고리와 그것을 둘러싼 바깥 고리로 놓인 점들은 직선 하나로 나눌 수 없다. 이런 모양은 어떻게 나누어야 할까? <a href="920-hierarchical-clustering.html">Hierarchical clustering</a> 장에서 다룰 예정이다.</p>
+
+<p>두 중심의 한가운데쯤에 있는 손님도 지금은 한쪽에만 배정한다. 어느 쪽인지를 확률로 나타내는 방법은 <a href="935-mixture-models.html">mixture model</a> 장에서 다룰 예정이다.</p>
+
+<h2 id="recap">돌아보기</h2>
+
+<div class="box recap" id="recap-box">
+  <p class="box-label">이 장에서 기억할 것</p>
+  <ul>
+  <li>거리의 제곱의 합이 가장 작은 중심은 <a href="#thm-mean">평균</a>이다.</li>
+  <li>Lloyd’s algorithm이 <a href="#thm-stop">멈추는 까닭</a>은 배정이 바뀔 때마다 비용이 줄고 배정이 유한 개이기 때문이다.</li>
+  <li>멈춘 비용은 <a href="#start">처음 중심에 따라 달라질 수 있다</a>. 멈췄다고 해서 가장 작은 비용인 것은 아니다.</li>
+  <li>Cluster의 수가 서로 다른 입력의 수에 이를 때까지는 cluster를 하나씩 늘릴 때마다 <a href="#thm-more">가장 작은 비용이 줄어든다</a>. 그래서 비용만으로 cluster의 수를 정하지 않는다.</li>
+  </ul>
+</div>
+
+<h3 id="questions">확인 질문</h3>
+
+<div class="box try" id="check-run">
+  <p class="box-label">질문 1 · 수직선 위의 네 점</p>
+  <p>입력이 0, 2, 4, 12이고 처음 중심은 0과 2다. Lloyd’s algorithm을 멈출 때까지 해 보자. 평균을 구할 때마다 비용을 적고, 마지막 배정까지 쓰자.</p>
+  <details><summary>답 보기</summary>
+  <p>첫 배정은 {0}과 {2,&nbsp;4,&nbsp;12}다. 평균은 0과 6이고 비용은 $16+4+36=56$이다. 2는 이제 0에 더 가까우므로 {0,&nbsp;2}와 {4,&nbsp;12}가 된다. 평균은 1과 8이고 비용은 $1+1+16+16=34$다.</p>
+  <p>4에서 1과 8까지의 거리는 3과 4이므로 {0,&nbsp;2,&nbsp;4}와 {12}가 된다. 평균은 2와 12이고 비용은 $4+0+4+0=8$이다. 한 번 더 배정해도 {0,&nbsp;2,&nbsp;4}와 {12}라서 멈춘다.</p>
+  <p>56에서 끝났다면 중심을 옮긴 뒤 다시 배정하지 않은 것이다. 마지막 비용이 4라면 거리를 제곱하지 않은 것이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-plusplus">
+  <p class="box-label">질문 2 · 셋째 중심이 뽑힐 확률</p>
+  <p>입력은 0, 2, 6, 7이고 $k=3$이다. k-means++에서 첫째 중심이 0, 둘째 중심이 6으로 정해졌다. 셋째 중심이 2일 확률은 얼마일까?</p>
+  <details><summary>답 보기</summary>
+  <p>2에서 가장 가까운 중심은 0이고 거리의 제곱은 4다. 7에서 가장 가까운 중심은 6이고 거리의 제곱은 1이다. 0과 6은 이미 중심이라 거리가 0이므로 뽑히지 않는다. 확률은 $\frac4{4+1}=\frac45$다.</p>
+  <p>$\frac23$가 나왔다면 거리를 제곱하지 않은 것이다. $\frac4{53}$가 나왔다면 둘째 중심을 빼고 0까지의 거리만 본 것이다.</p>
+  </details>
+</div>
+
+<div class="box try" id="check-sentence">
+  <p class="box-label">질문 3 · 틀린 문장 고치기</p>
+  <p>다음 두 문장은 왜 틀렸을까?</p>
+  <ol>
+  <li>‘여섯 손님의 예에서 비용이 40일 때 한 번 더 배정해도 그대로였다. 그러므로 40이 가장 작은 비용이다.’</li>
+  <li>‘서로 다른 입력이 20개보다 많다. $k$를 1부터 20까지 바꾸며 가장 작은 비용을 정확히 구했더니 20에서 가장 작았다. 그러므로 손님은 스무 종류다.’</li>
+  </ol>
+  <details><summary>답 보기</summary>
+  <p>첫째 문장. 배정이 그대로라는 것은 손님마다 지금의 중심이 가장 가깝다는 뜻이다. 배정과 중심을 함께 바꾸면 비용이 더 작을 수 있다. 실제로 {1,&nbsp;3,&nbsp;4}와 {2,&nbsp;5,&nbsp;6}으로 나누면 16이다.</p>
+  <p>둘째 문장. 서로 다른 입력이 20개보다 많으면 어떤 자료에서도 20에서 가장 작다. Cluster가 20개보다 적으면 중심과 다른 입력이 있고, 이 입력을 떼어 내 혼자 cluster를 만들면 비용이 줄기 때문이다. 그래서 이 결과로는 손님이 몇 종류인지 알 수 없다.</p>
+  </details>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const byId = id => document.getElementById(id);
+  const X = [[3, 3], [4, 8], [6, 1], [6, 2], [7, 6], [7, 7]];
+  const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+  const total = (z, m) => X.reduce((s, x, i) => s + d2(x, m[z[i]]), 0);
+  // 처음 중심에서 멈출 때까지의 상태를 차례로 모은다. 여섯 손님의 15가지에서는 거리가 같은 경우와 빈 cluster가 없다.
+  function run(pair) {
+    let m = pair.map(i => X[i]), z = null;
+    const states = [{name: '처음 중심', z: null, m: m, cost: null}];
+    for (;;) {
+      const centers = m;
+      const next = X.map(x => d2(x, centers[0]) < d2(x, centers[1]) ? 0 : 1);
+      const same = z !== null && next.every((v, i) => v === z[i]);
+      z = next;
+      states.push({name: same ? '다시 배정: 그대로라 멈춤' : '배정', z: z, m: m, cost: total(z, m), cut: true});
+      if (same) return states;
+      const labels = z;
+      m = [0, 1].map(j => {
+        const group = X.filter((x, i) => labels[i] === j);
+        return [0, 1].map(c => group.reduce((s, x) => s + x[c], 0) / group.length);
+      });
+      states.push({name: '평균', z: z, m: m, cost: total(z, m)});
+    }
+  }
+  const pick = byId('starts-pair'), slider = byId('starts-step');
+  let states = [];
+  const plot = Plot.create(byId('starts-plot'), {
+    x: [2, 8], y: [0, 10], aspect: 1.6, maxWidth: 264, pad: {l: 30, r: 12, t: 10, b: 42},
+    xTicks: [2, 3, 4, 5, 6, 7, 8], yTicks: [0, 2, 4, 6, 8, 10],
+    xLabel: '한 달에 온 횟수', yLabel: '한 번에 산 물건 수',
+    label: '여섯 손님의 배정과 두 중심. 손잡이로 Lloyd’s algorithm을 한 단계씩 진행한다.'
+  }, function (fig) {
+    if (!states.length) return;
+    const s = states[Number(slider.value)];
+    const layer = fig.text([2, 0], '').parentNode;
+    const add = function (tag, attrs) {
+      const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      Object.keys(attrs).forEach(k => node.setAttribute(k, attrs[k]));
+      layer.appendChild(node);
+    };
+    const halo = node => node.setAttribute('style', 'paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round');
+    if (s.z) X.forEach((x, i) => fig.line(x, s.m[s.z[i]], {cls: 'muted'}).setAttribute('style', 'stroke-width:1.3'));
+    if (s.cut) {
+      const [p, q] = s.m, c = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], v = [q[1] - p[1], p[0] - q[0]];
+      fig.line([c[0] - 20 * v[0], c[1] - 20 * v[1]], [c[0] + 20 * v[0], c[1] + 20 * v[1]], {cls: 'warm'}).setAttribute('style', 'stroke-dasharray:6 4');
+    }
+    X.forEach(function (x, i) {
+      const px = fig.sx(x[0]), py = fig.sy(x[1]);
+      if (s.z && s.z[i] === 1) add('rect', {x: px - 6, y: py - 6, width: 12, height: 12, style: 'fill:var(--ink);stroke:var(--paper);stroke-width:1'});
+      else add('circle', {cx: px, cy: py, r: 6, style: s.z ? 'fill:var(--paper);stroke:var(--ink);stroke-width:2' : 'fill:var(--muted);stroke:var(--paper);stroke-width:1'});
+      halo(fig.text(x, String(i + 1), i < 2 ? {dx: -16, dy: 5, anchor: 'end'} : {dx: 15, dy: 5}));
+    });
+    s.m.forEach(function (m, j) {
+      const px = fig.sx(m[0]), py = fig.sy(m[1]);
+      add('path', {d: `M${px} ${py - 12}l12 12l-12 12l-12 -12z`, class: 'line accent', style: 'fill:none;stroke-width:2.6'});
+      add('circle', {cx: px, cy: py, r: 2, style: 'fill:var(--accent)'});
+      const onCustomer = X.some((x, i) => i >= 2 && d2(x, m) === 0);
+      halo(fig.text(m, `중심 ${j + 1}`, onCustomer ? {dx: -16, dy: 5, anchor: 'end', cls: 'accent'} : {dx: 0, dy: -17, anchor: 'middle', cls: 'accent'}));
+    });
+  });
+  function draw() {
+    const s = states[Number(slider.value)];
+    byId('starts-number').textContent = `${slider.value} / ${states.length - 1}`;
+    byId('starts-state').textContent = s.name;
+    byId('starts-cost').textContent = s.cost === null ? '–' : String(Number((s.cost + 1e-9).toFixed(2)));
+    slider.setAttribute('aria-valuetext', s.name);
+    plot.redraw();
+  }
+  function reset() {
+    states = run(pick.value.split(',').map(Number));
+    slider.max = states.length - 1;
+    slider.value = 0;
+    draw();
+  }
+  pick.addEventListener('change', reset);
+  slider.addEventListener('input', draw);
+  reset();
+});
+</script>
+
+<!-- BODY:END -->
 
 </article>
 </main>
